@@ -1,4 +1,4 @@
-// Dev startup guard for the standalone game player (applications/studio/public/player/, git-ignored). Publishing
+// Dev startup guard for the standalone application player (applications/studio/public/player/, git-ignored). Publishing
 // fetches that bundle, so it has to exist and match the engine -- but rebuilding it on every
 // `npm run studio:dev` / `desktop:dev` cost a full Vite build each launch for a file most dev
 // sessions never touch. It is rebuilt only when it is missing, built against an older player contract,

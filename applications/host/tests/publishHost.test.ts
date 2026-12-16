@@ -1,6 +1,6 @@
-// Publish ▸ Host (publishHost.ts): the folder a developer deploys. The built host and allocator, the same game as the
-// web build, and a starting point for each kind of hosting. (The image itself was built and run in Docker: see the
-// phase-9 notes in docs/design/netsync.md.)
+// Publish ▸ Host (publishHost.ts): the folder a developer deploys. The built host and allocator, the same application
+// as the web build, and a starting point for each kind of hosting. (The image itself was built and run in Docker: see
+// the phase-9 notes in docs/design/netsync.md.)
 import { describe, expect, it } from 'vitest';
 import { hostDependencies, publishHostFiles } from '../src/publishHost';
 

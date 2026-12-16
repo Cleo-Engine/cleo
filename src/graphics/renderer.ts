@@ -158,7 +158,7 @@ export interface PrepareShadersOptions {
     warmup?: SweepWarmup;
     /**
      * The switchable effects the project can turn on in play (render/switchableEffects.ts: those its scripts
-     * name), prepared whatever their settings, with those on now. Absent: a published game prepares what its
+     * name), prepared whatever their settings, with those on now. Absent: a published application prepares what its
      * program list ships, anything else every switchable effect.
      */
     switchable?: ReadonlySet<SwitchableEffect>;
@@ -201,7 +201,7 @@ function customMaterialsOf(scene: Scene): CustomMaterial[] {
         const mat = landscape.terrain.material;
         if (mat instanceof CustomMaterial) found.add(mat);
     }
-    // Every camera's, not the active one's: the game camera's effects are what Play looks through first.
+    // Every camera's, not the active one's: the application camera's effects are what Play looks through first.
     for (const camera of scene.cameras)
         for (const mat of camera.screenMaterials)
             if (mat instanceof CustomMaterial && mat.renderMode === 'screen') found.add(mat);
@@ -225,7 +225,7 @@ interface RendererConfig {
      * recording why in {@link backendFallbackReason}. Only read at device acquisition.
      */
     backend?: BackendKind;
-    /** Programs to build at boot (a published game's list). Absent: every program. */
+    /** Programs to build at boot (a published application's list). Absent: every program. */
     programs?: readonly string[];
     /** Use build-time program variants (implied by `programs`). See programVariants.ts. */
     shaderVariants?: boolean;
@@ -1002,7 +1002,7 @@ export class Renderer {
         this._passes.beginScreenFrame(this._panesLive && this._layout ? this._paneRects[this._layout.primary] : null);
         // The editing view is the main pane unless another pane is flagged main (ViewPane.main).
         this._view.mainPane = !(this._panesLive && this._layout) || mainPaneOf(this._layout) === this._layout.primary;
-        // A 2D game camera sizes its projection from the screen, in art pixels: fitted before either frame
+        // A 2D camera sizes its projection from the screen, in art pixels: fitted before either frame
         // builds its matrices from it.
         const active = scene.activeCamera;
         if (isCamera2D(active)) active.fitView(this._renderWidth, this._renderHeight);
@@ -1042,13 +1042,13 @@ export class Renderer {
      * Build every shader `scene` can draw with before it is shown, and resolve once all of it is in: Studio
      * holds its loading screen on this, so nothing pops in or stalls the first time it is seen.
      *
-     *  - Every custom material on its models and landscapes, and EVERY 3D camera's screen materials (the game
+     *  - Every custom material on its models and landscapes, and EVERY 3D camera's screen materials (the application
      *    camera's, which nothing looks through until Play), compiled in the background where the device can.
      *  - The screen materials' pipelines, started at once: no frame would ask for them yet.
      *  - A few frames of the scene drawn with nothing culled (no frustum or occlusion test, every LOD level,
      *    nothing a draw distance hides), so every material, water body and particle system off screen asks for
      *    its pipeline too. On WebGPU those are built off the main thread (PipelineCache.getOrDefer).
-     *  - Any warm-up of a published game's recorded pipelines still under way (`warmPipelines`).
+     *  - Any warm-up of a published application's recorded pipelines still under way (`warmPipelines`).
      *  - With `warmup`, copies of what the scene can spawn (a muzzle flash, a bullet hole) drawn with it, their
      *    particle systems emitting: a template only a script instantiates otherwise met its pipelines the frame
      *    it first appeared, and a GPU particle system or a decal compiles on the spot.
@@ -1106,7 +1106,7 @@ export class Renderer {
 
     /**
      * The switchable effects a sweep runs whatever their settings: `switchable` (what the project's scripts can
-     * turn on) or, without it, what a published game's program list ships, each with the effects on right now
+     * turn on) or, without it, what a published application's program list ships, each with the effects on right now
      * (motion blur runs only while something moves, so the sweep has to ask for it). Null, every effect, when
      * neither is known.
      */
@@ -1177,7 +1177,7 @@ export class Renderer {
     /**
      * Ask for the pipelines of the effects a script can switch on that keep history (render/effectPrefetch.ts),
      * each subsystem by the shapes its passes draw in; and, where the programs are built per shadow filter (a
-     * published game), the deferred lighting of the other filter, which switching it builds on the spot. Only
+     * published application), the deferred lighting of the other filter, which switching it builds on the spot. Only
      * those in `forced` (null: all), the sweep's switchable effects; fog and clouds when the scene has them. A
      * failure here only means that effect builds when it first runs, as before.
      */
@@ -1546,7 +1546,7 @@ export class Renderer {
         // Particles step with no weather and no depth to collide against (no snapshot is taken in 2D).
         this._particlePasses.invalidateCollision();
         this._particlePasses.simulateParticles(scene, null);
-        // Pixel-perfect when the game's 2D camera asks for it, and never for a capture, a thumbnail or a movie,
+        // Pixel-perfect when the application's 2D camera asks for it, and never for a capture, a thumbnail or a movie,
         // which draw at their own size.
         const camera2D = isCamera2D(scene.activeCamera) ? scene.activeCamera : null;
         const pixel = camera2D && camera2D.pixelPerfect && !this._thumbnailMode && !this._subsystems.capture.presentTarget
@@ -3465,7 +3465,7 @@ export class Renderer {
     public get effectsFollowTimeScale(): boolean { return this._wind.effectsFollowTimeScale; }
     public set effectsFollowTimeScale(on: boolean) { this._wind.effectsFollowTimeScale = !!on; }
     /**
-     * The game's time scale for the coming frame, which the render clock runs at while
+     * The application's time scale for the coming frame, which the render clock runs at while
      * `effectsFollowTimeScale` is on. The engine passes it before every render (1 while paused).
      */
     public setEffectsTimeScale(scale: number): void {

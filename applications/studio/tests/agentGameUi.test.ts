@@ -3,8 +3,8 @@ import { Scene, UIRootNode, UIButtonNode, UISliderNode, UITextNode, UITextInputN
 import { UIPointerRouter, UI_ELEMENT, type PointerEl, type PointerInit } from '../src/features/agentBridge/uiPointer'
 import { uiLine, uiOutline, uiStateLines } from '../src/features/agentBridge/uiOutline'
 
-// An agent meets the game's UI as a player does: a press over a button reaches the button (not the game), a screen
-// on top takes the click, and ui tree says what each element shows and where it is.
+// An agent meets the application's UI as a player does: a press over a button reaches the button (not the application),
+// a screen on top takes the click, and ui tree says what each element shows and where it is.
 
 class FakeEl implements PointerEl {
   constructor(public name: string, public parentElement: FakeEl | null = null, private ui = false) {}
@@ -27,7 +27,7 @@ function page() {
   const play = new FakeEl('play', panel, true)
   const label = new FakeEl('play-label', play)
   const quit = new FakeEl('quit', panel, true)
-  // Left half: the Play button (its label in the middle); right half: Quit; below y 100: the game.
+  // Left half: the Play button (its label in the middle); right half: Quit; below y 100: the application.
   const hitAt = (x: number, y: number): PointerEl | null => y >= 100 ? canvas : x < 50 ? (x > 20 && x < 30 ? label : play) : quit
   const events: { on: string; type: string; init: PointerInit }[] = []
   const router = new UIPointerRouter(hitAt, canvas, (target, type, init) => events.push({ on: (target as FakeEl).name, type, init }))

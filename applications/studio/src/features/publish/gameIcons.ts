@@ -1,5 +1,5 @@
-// The published game's icon (Options ▸ Project ▸ Published game ▸ Icon): one image asset made into the files a
-// publish ships beside the game, icon.png and icon.ico.
+// The published application's icon (Options ▸ Project ▸ Published application ▸ Icon): one image asset made into the
+// files a publish ships beside the application, icon.png and icon.ico.
 //
 //   - icon.png, 512 px: the desktop window's icon on Linux, the macOS bundle's (electron-builder makes the .icns
 //     from it, and wants 512 or more), and the web page's favicon and home-screen icon;
@@ -20,7 +20,7 @@ export const ICON_PNG_SIZE = 512
 /** Smaller than this, the icon is scaled up and the big sizes come out soft. */
 export const ICON_MIN_SOURCE = 256
 
-/** The icon files a publish writes beside the game. Raw buffers: they cross into the worker and over IPC. */
+/** The icon files a publish writes beside the application. Raw buffers: they cross into the worker and over IPC. */
 export interface GameIconFiles {
   png: ArrayBuffer
   ico: ArrayBuffer
@@ -135,8 +135,8 @@ export async function textureSourceBlob(textureId: string, textures: readonly Te
 }
 
 /**
- * The game's icon files, made from the project's icon texture: none when it has no icon, or when the image's bytes
- * are gone (said in `warnings`; the game then keeps the default icon).
+ * The application's icon files, made from the project's icon texture: none when it has no icon, or when the image's
+ * bytes are gone (said in `warnings`; the application then keeps the default icon).
  */
 export async function gameIconFiles(
   textureId: string, textures: readonly TextureAsset[],
@@ -150,7 +150,7 @@ export async function gameIconFiles(
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 /**
- * The player's index.html, as this game's page: its title in `<title>` (the player also sets it at boot, but a
+ * The player's index.html, as this application's page: its title in `<title>` (the player also sets it at boot, but a
  * tab and a bookmark read the file's), and its icon linked when it ships one. The player's own template is not
  * touched, so nothing here needs a player rebuild.
  */

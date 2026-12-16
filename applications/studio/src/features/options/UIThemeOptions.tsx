@@ -16,8 +16,8 @@ function IconButton({ title, onClick, children }: { title: string; onClick: () =
 }
 
 // Options ▸ Project ▸ UI theme: the project's styles (each a named look a UI element points at, with its states, a
-// transition and sounds), the tokens they read, and the fonts the game loads. Kept in the project's settings and in a
-// published game's config; the engine's uiTheme.ts reads it.
+// transition and sounds), the tokens they read, and the fonts the application loads. Kept in the project's settings and
+// in a published application's config; the engine's uiTheme.ts reads it.
 
 type Kind = 'color' | 'number' | 'vec2' | 'vec4' | 'text'
 

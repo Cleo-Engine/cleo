@@ -204,7 +204,7 @@ export default function MenuBar() {
       toast.error(`Could not check for updates: ${e?.message ?? e}`);
     }
   };
-  // Project ▸ Features, and Publish's question when the game uses one the project leaves out.
+  // Project ▸ Features, and Publish's question when the application uses one the project leaves out.
   const [showFeatures, setShowFeatures] = useState(false);
   const [showAddons, setShowAddons] = useState(false);
   const [featureCheck, setFeatureCheck] = useState<{ uses: FeatureUsage; answer: (enable: string[] | null) => void } | null>(null);
@@ -212,7 +212,7 @@ export default function MenuBar() {
   // A parsed bundle awaiting the user's Replace/Merge choice (ImportBundleModal).
   const [pendingBundle, setPendingBundle] = useState<BundleData | null>(null);
   // Current renderer look (post/SSAO/motion-blur/clear color) — embedded in exports/publishes so the
-  // standalone game reproduces what Studio is showing instead of falling back to renderer defaults.
+  // standalone application reproduces what Studio is showing instead of falling back to renderer defaults.
   const renderSettings = () => instance?.renderer.getRenderSettings();
   // Import/export/publish are project-level and stay tied to the scene: they act on the whole project, so a
   // library tab (template, (terrain-)material, mesh, script) has nothing for them to operate on.
@@ -344,21 +344,22 @@ export default function MenuBar() {
     try {
       if (!editorScene) throw new Error('No scene to publish');
 
-      // Who the game is (Options ▸ Project ▸ Published game). A project from before it had an app id of its own
-      // keeps the one its installers were always given, frozen now so that renaming the game later cannot change it.
+      // Who the application is (Options ▸ Project ▸ Published application). A project from before it had an app id of
+      // its own keeps the one its installers were always given, frozen now so that renaming the application later
+      // cannot change it.
       const appId = resolveAppId(projectSettings, projectName);
       if (!projectSettings.identity.appId)
         setProjectSettings(prev => (prev.identity.appId ? prev : { ...prev, identity: { ...prev.identity, appId } }));
       const game = { name: gameName || 'Cleo Game', version: projectSettings.identity.version, appId };
-      // The graphics API the game runs on (Options ▸ Project ▸ Published game): "same as Studio" is the one this
-      // Studio was set to run on (Options ▸ Engine ▸ Renderer), as it is now.
+      // The graphics API the application runs on (Options ▸ Project ▸ Published application): "same as Studio" is the
+      // one this Studio was set to run on (Options ▸ Engine ▸ Renderer), as it is now.
       const chosen = publishGraphicsOf(projectSettings.publish);
       const graphicsBackend = chosen === 'editor' ? readBackendPreference() : chosen;
 
       task.setStep(0, { status: 'running', detail: 'Embedding textures' });
       let data: any;
       try {
-        // Multi-scene game data: the open scene from the live editor (unsaved edits included), every other
+        // Multi-scene application data: the open scene from the live editor (unsaved edits included), every other
         // scene loaded + re-resolved against the current libraries, textures embedded once. Scripts can
         // switch scenes at runtime via App.loadScene.
         data = await buildMultiSceneGameData({
@@ -367,9 +368,9 @@ export default function MenuBar() {
           // `rigs` is load-bearing: publish flattens each shipped animation's rig back into `sourceSkin`,
           // and without the table here every animation carrying only a `rigId` ships unretargetable.
           // Controllers, masks, poses and fields re-embed state machines in every scene that ships (see
-          // `reembedMachine`); `poseAssets` also carries clip pose offsets into the published game.
+          // `reembedMachine`); `poseAssets` also carries clip pose offsets into the published application.
           // `particleSystems` lets the resync refresh a CLOSED scene's embedded effects before it ships —
-          // the game itself needs no library, the copies ride inside the scenes. `sequences` does the same for
+          // the application itself needs no library, the copies ride inside the scenes. `sequences` does the same for
           // a closed scene's cinematics.
           libs: { materials, models, templates, terrainMaterials, scripts: scriptAssets, tilesets, aiBrains, animations, rigs,
             animControllers, boneMasks, poseAssets, animationFields, particleSystems, spriteEffects, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets },
@@ -383,12 +384,12 @@ export default function MenuBar() {
           audio: audioSettings,
           // Engine runtime + window options (Options ▸ Engine / Project ▸ General), into `config`.
           projectSettings,
-          // What this session drew, so the published game can build those pipelines up front. The more of
-          // the game was played (Play or Simulate) before publishing, the more of them there are.
+          // What this session drew, so the published application can build those pipelines up front. The more of
+          // the application was played (Play or Simulate) before publishing, the more of them there are.
           pipelines: instance?.renderer.pipelineRecipes(),
           game,
           graphicsBackend,
-          // The game uses a feature the project leaves out (Project ▸ Features): ask. Turning one back on is
+          // The application uses a feature the project leaves out (Project ▸ Features): ask. Turning one back on is
           // for good, as if done in Project ▸ Features.
           onDisabledFeatureUse: uses => new Promise<string[] | null>(resolve => {
             setFeatureCheck({ uses, answer: enable => {
@@ -407,15 +408,15 @@ export default function MenuBar() {
       task.setStep(1, { status: 'running', detail: 'Obfuscating scripts, packing assets' });
       let message: string;
       try {
-        // The game's icon, made from its image (gameIcons.ts): none keeps the default one.
+        // The application's icon, made from its image (gameIcons.ts): none keeps the default one.
         const icon = await gameIconFiles(projectSettings.identity.icon, textures);
         for (const warning of icon.warnings) Logger.warn(warning, 'Publish');
-        // The splash the page opens with (Options ▸ Project ▸ Published game ▸ Splash and loading): the game's name
-        // and version in Cleo's look, or the project's, and the images it shows.
+        // The splash the page opens with (Options ▸ Project ▸ Published application ▸ Splash and loading): the
+        // application's name and version in Cleo's look, or the project's, and the images it shows.
         const splash = await splashFiles(projectSettings, game, textures);
         for (const warning of splash.warnings) Logger.warn(warning, 'Publish');
-        // CREDITS.txt: who made the downloaded assets the built game names, and their licenses (assetSources/credits.ts).
-        // Read from the game data itself, before the packer turns it into game.bin.
+        // CREDITS.txt: who made the downloaded assets the built application names, and their licenses
+        // (assetSources/credits.ts). Read from the application data itself, before the packer turns it into game.bin.
         const libs = { models, materials, textures };
         const credits = creditsText(sourceCredits(libs, collectPublishedAssetIds(data, libs)), game);
         // The build says what it is on (compressing textures can take a while the first time), under this step.
@@ -435,7 +436,7 @@ export default function MenuBar() {
     }
   };
 
-  // The game's name: Options ▸ Project ▸ Published game ▸ Title, else the project name. A native publish
+  // The application's name: Options ▸ Project ▸ Published application ▸ Title, else the project name. A native publish
   // saves into a folder of this name; the browser download is a slug of it.
   const gameName = projectSettings.publish.title.trim() || projectName.trim();
   const publishTo = (target: PublishTarget) => target === 'web'
@@ -448,9 +449,10 @@ export default function MenuBar() {
         appId: data.game?.appId, version: data.game?.version,
       }, { icons, splash, onProgress, credits }));
 
-  // Every publish opens on its settings first (publish/PublishSettingsModal.tsx): the Published game options, checked,
-  // for the developer to accept or stop. Accepting builds from the NEXT render (publishGo), so the build reads the
-  // settings as the window left them (a title typed there names the game), not as they were when the menu was clicked.
+  // Every publish opens on its settings first (publish/PublishSettingsModal.tsx): the Published application options,
+  // checked, for the developer to accept or stop. Accepting builds from the NEXT render (publishGo), so the build reads
+  // the settings as the window left them (a title typed there names the application), not as they were when the menu
+  // was clicked.
   const [publishAsk, setPublishAsk] = useState<PublishTarget | null>(null);
   const [publishGo, setPublishGo] = useState<PublishTarget | null>(null);
   useEffect(() => {
@@ -471,7 +473,7 @@ export default function MenuBar() {
   const onPublishDesktop = (installer: boolean) => setPublishAsk(installer ? 'installer' : 'desktop');
 
   // Play in window. The window opens inside this click (a web popup needs its user activation) and the
-  // build follows; pressed while a window game runs, Play resumes it or brings its window forward.
+  // build follows; pressed while a window application runs, Play resumes it or brings its window forward.
   const windowActive = windowSession.active;
   const windowSize = () => ({
     width: projectSettings.publish.width, height: projectSettings.publish.height,
@@ -483,7 +485,8 @@ export default function MenuBar() {
   // Or stopped in VS Code's (Debug scripts with ▸ VS Code): Play lets it go, as VS Code's Continue does.
   const vscodeStopped = windowActive && !!windowSession.sessionId && vscodeDebug.stopped.includes(windowSession.sessionId);
   // Until the project (or a scene, an import) has opened, Studio's scene is not the project's yet: a new
-  // game would play the empty boot scene. Only STARTING one waits (playGate.ts); a running game is never held.
+  // application would play the empty boot scene. Only STARTING one waits (playGate.ts); a running application is never
+  // held.
   const load = useLoad();
   const openingReason = playBlockedReason({ sceneReady: isSceneReady, openSceneId, load });
   const startBlocked = !!openingReason && !windowActive && playState === 'stopped';

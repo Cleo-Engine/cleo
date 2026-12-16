@@ -15,8 +15,8 @@ import { scriptDebugger, useScriptDebugger } from '../scriptDebugger/debugSessio
 import { panelSelection, subscribePanelSelection } from '../sceneInspector/panelSelection'
 import { playLabel, saveLabel, selectionLabel, type PlayPhase, type StatusTone } from './statusLabels'
 
-// Studio's own items in the bottom bar (StudioStatusBar): the save, the game running, the selection. Each says nothing
-// when it has nothing to say. Their wording is statusLabels.ts.
+// Studio's own items in the bottom bar (StudioStatusBar): the save, the application running, the selection. Each says
+// nothing when it has nothing to say. Their wording is statusLabels.ts.
 
 const TONE_TEXT: Record<StatusTone, string> = {
   normal: '',
@@ -91,7 +91,7 @@ export function PlayStatus() {
   }, [eventEmitter])
   // A session that ended without the event (a project switch) is over all the same.
   useEffect(() => { if (!isPlayMode) setPhase('stopped') }, [isPlayMode])
-  // The time scale is a field the game's scripts set: read four times a second, only while a game runs.
+  // The time scale is a field the application's scripts set: read four times a second, only while an application runs.
   useEffect(() => {
     if (phase === 'stopped' || !instance) { setTimeScale(1); return }
     const read = () => setTimeScale(instance.timeScale)

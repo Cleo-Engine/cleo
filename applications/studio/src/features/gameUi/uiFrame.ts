@@ -1,12 +1,12 @@
-// UI mode's device frame: the screen a game's UI is laid out for while it is authored. With a frame chosen, the UI is
-// solved at that screen's size (not the viewport panel's), drawn in a box of that size scaled to fit the panel, and
-// zoomed and panned like a 2D canvas; the safe area a phone's notch or a TV's overscan leaves is drawn over it. The
+// UI mode's device frame: the screen an application's UI is laid out for while it is authored. With a frame chosen, the
+// UI is solved at that screen's size (not the viewport panel's), drawn in a box of that size scaled to fit the panel,
+// and zoomed and panned like a 2D canvas; the safe area a phone's notch or a TV's overscan leaves is drawn over it. The
 // frame is an editor preference; zoom and pan are the session's (uiFrameStore.ts). Pure: tested without a DOM.
 
 export interface UIFramePreset {
   id: string
   label: string
-  /** The screen in CSS pixels, as the game's UI viewport sees it. */
+  /** The screen in CSS pixels, as the application's UI viewport sees it. */
   width: number
   height: number
   /** Device pixels per CSS pixel: what a Canvas with Constant Physical scaling reads. */
@@ -15,7 +15,7 @@ export interface UIFramePreset {
   safe: [number, number, number, number]
 }
 
-/** No frame: the UI is laid out for the viewport panel, as the game would be in a window of that size. */
+/** No frame: the UI is laid out for the viewport panel, as the application would be in a window of that size. */
 export const VIEWPORT_FRAME = 'viewport'
 
 const NONE: [number, number, number, number] = [0, 0, 0, 0]

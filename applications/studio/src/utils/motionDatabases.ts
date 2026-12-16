@@ -6,8 +6,8 @@ import type { PrefabStamp } from '../features/prefabs/manifest'
 // it compares to choose a frame, and how fast it re-chooses. Like a blend space it belongs to a RIG, whose skeleton
 // and clip names it is written against, and like one it is embedded: an AnimationState stores `motion.databaseId`
 // AND a copy in `motion.database`, written on Apply and refreshed when the asset is saved, so a state carries what it
-// plays through scene saves, templates and the published game. What is derived from the clips (the feature table)
-// is baked where it plays and never stored.
+// plays through scene saves, templates and the published application. What is derived from the clips (the feature
+// table) is baked where it plays and never stored.
 
 export type { MotionDatabase, MotionDatabaseEntry, MotionFeatureBone, MotionTrajectory }
 

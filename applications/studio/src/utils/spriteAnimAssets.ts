@@ -16,7 +16,7 @@ export interface SpriteAnimAsset {
   /** The tileset the frames are tiles of. Linking a sprite gives it this tileset too. */
   tilesetId: string | null
   set: SpriteAnimationSet
-  /** The game's own machine parameters (a script's `setParam` / `fireTrigger`), beyond what a body feeds. */
+  /** The application's own machine parameters (a script's `setParam` / `fireTrigger`), beyond what a body feeds. */
   parameters?: SpriteAnimParam[]
   /** Where each state sits on the graph, by state name. */
   layout?: Record<string, [number, number]>
@@ -33,7 +33,7 @@ export const SPRITE_ANIM_DRAG_MIME = 'text/cleo-spriteanim'
 
 /**
  * What an Animated Sprite under a Character Body 2D sets on its machine every frame (AnimatedSpriteNode._updateClips).
- * `dashed` is a game's own trigger, but the sprite lowers it every frame as it does the body's.
+ * `dashed` is an application's own trigger, but the sprite lowers it every frame as it does the body's.
  */
 export const BODY_PARAMS: readonly SpriteAnimParam[] = [
   { name: 'grounded', type: 'bool' },

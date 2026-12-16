@@ -1,4 +1,4 @@
-// A NetSync world in one process, for the host's tests: a game on a HostRuntime, its session and sync, optional
+// A NetSync world in one process, for the host's tests: an application on a HostRuntime, its session and sync, optional
 // remote control, and peers that each hold their own copy of the scene (parsed from the same game.bin, not
 // simulated) on loopback links with chosen conditions. Everything runs on one ManualScheduler: `run(n)` plays n
 // host ticks, 1/30 s of simulated time each, and lets every peer follow and send its commands.
@@ -19,14 +19,14 @@ export const TICK_MS = 1000 / 30;
 export const LOSSY: LinkConditions = { latencyMs: 75, jitterMs: 15, loss: 0.05, seed: 3 };
 export const TCP: LinkConditions = { latencyMs: 75, jitterMs: 15, loss: 0.05, tcp: true, seed: 4 };
 
-/** The game's manifest (templates, scenes), read from game.bin. */
+/** The application's manifest (templates, scenes), read from game.bin. */
 export async function manifestOf(bin: Uint8Array): Promise<any> {
     return (await readGameHeader(bufferSource(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer))).manifest;
 }
 
 /**
- * A game's source and header, read once per bin: sixteen peers joining one game read it once, not sixteen times.
- * buildGameScene copies the scene JSON it inflates, so the header it reads from is never changed.
+ * An application's source and header, read once per bin: sixteen peers joining one application read it once, not
+ * sixteen times. buildGameScene copies the scene JSON it inflates, so the header it reads from is never changed.
  */
 const games = new WeakMap<Uint8Array, Promise<{ source: ReturnType<typeof bufferSource>; header: Awaited<ReturnType<typeof readGameHeader>> }>>();
 function gameOf(bin: Uint8Array) {
@@ -39,7 +39,7 @@ function gameOf(bin: Uint8Array) {
     return game;
 }
 
-/** The same game's entry scene, parsed but not started: what a peer draws. */
+/** The same application's entry scene, parsed but not started: what a peer draws. */
 export async function peerScene(bin: Uint8Array, prepare?: (json: any) => void): Promise<Scene> {
     const { source, header } = await gameOf(bin);
     const built = await buildGameScene({ source, header, claimed: new Set() }, (header.manifest as any).entry, undefined, prepare);
@@ -99,7 +99,7 @@ export interface WorldOptions {
     scripts?: boolean;
     /** Animation: followed characters' animators driven by the host's parameters and events. */
     anim?: boolean;
-    /** The session's game mode, for the game's scripts (`this.net.mode`). */
+    /** The session's game mode, for the application's scripts (`this.net.mode`). */
     mode?: string;
 }
 
@@ -167,8 +167,8 @@ export async function world(bin: Uint8Array, options: WorldOptions = {}) {
                 if (intent && p.commands) p.commands.update(intent);
                 if (p.carry) { const h = p.hold?.(tick) ?? null; p.carry.update(tick, h?.pos ?? null, h?.rot ?? null); }
             }
-            // A real turn of the event loop every second of game time. The manual clock only ever yields to promise
-            // callbacks, so a long run held the loop for its whole length: vitest's worker could not report
+            // A real turn of the event loop every second of application time. The manual clock only ever yields to
+            // promise callbacks, so a long run held the loop for its whole length: vitest's worker could not report
             // ("Timeout calling onTaskUpdate") and its own test timer could not fire.
             if (i % 30 === 29) await new Promise<void>(resolve => setImmediate(resolve));
         }

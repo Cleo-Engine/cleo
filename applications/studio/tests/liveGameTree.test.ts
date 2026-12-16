@@ -6,9 +6,9 @@ import { withEdit } from '../src/features/playWindow/liveGame';
 import { WindowPlayController, type WindowPlayEnv } from '../src/features/playWindow/playWindowController';
 import type { LiveTreeNode, PlayMessage } from '../src/features/playWindow/protocol';
 
-// Studio's Game tree: the scene tree and inspector of a game running in a window. The game side reads its scene into
-// plain data and takes edits back (liveTree.ts); Studio draws the rows (liveRows.ts) and talks to the game through the
-// play window's controller.
+// Studio's Application tree: the scene tree and inspector of an application running in a window. The application side
+// reads its scene into plain data and takes edits back (liveTree.ts); Studio draws the rows (liveRows.ts) and talks to
+// the application through the play window's controller.
 
 const GUARD = `import { Node } from 'cleo'
 export default class Guard extends Node {

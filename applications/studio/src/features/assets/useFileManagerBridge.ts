@@ -24,8 +24,8 @@ import { applyImportRewrites, importRewritesFor } from './assetOps'
 import { planDuplicate, withoutSharedSources, type PlannedCopy } from './duplicatePlan'
 
 /**
- * What Poly Haven and Creator allow (utils/assetRoots.ts): their assets move into the game's folders, nothing goes
- * into them, and Creator's stay Creator's. Says why, and returns true, when `reason` refuses the operation.
+ * What Poly Haven and Creator allow (utils/assetRoots.ts): their assets move into the application's folders, nothing
+ * goes into them, and Creator's stay Creator's. Says why, and returns true, when `reason` refuses the operation.
  */
 function refused(reason: string | null): boolean {
   if (!reason) return false
@@ -65,7 +65,8 @@ export function useFileManagerBridge() {
   sceneRef.current = mainScene
   const engineRef = useRef(instance)
   engineRef.current = instance
-  // The game's icon and cover (Options ▸ Project ▸ Published game) name textures that no scene or asset does.
+  // The application's icon and cover (Options ▸ Project ▸ Published application) name textures that no scene or asset
+  // does.
   const identityRef = useRef(projectSettings.identity)
   identityRef.current = projectSettings.identity
   const heldBySettings = (entry: VfsEntry) =>
@@ -387,8 +388,8 @@ export function useFileManagerBridge() {
     })
 
     // --- move (cut/paste, and our own drag-to-folder) ------------------------------------------------
-    // Out of Poly Haven or Creator into the game's folders is fine (a Creator asset stays linked and stays where it
-    // is put, utils/vfs.ts reconcileVfs); into either, never.
+    // Out of Poly Haven or Creator into the application's folders is fine (a Creator asset stays linked and stays where
+    // it is put, utils/vfs.ts reconcileVfs); into either, never.
     api.intercept('move-files', (cfg: any) => {
       if (cfg.skipProvider) return true
       const roots = externalRootsRef.current
@@ -418,7 +419,7 @@ export function useFileManagerBridge() {
     })
 
     // --- copy (duplicate) ---------------------------------------------------------------------------
-    // Copying out of Poly Haven or Creator makes the game an independent copy; nothing is copied into them.
+    // Copying out of Poly Haven or Creator makes the application an independent copy; nothing is copied into them.
     api.intercept('copy-files', (cfg: any) => {
       if (cfg.skipProvider) return true
       return !refused(copyRefusal(cfg.target ?? '/', externalRootsRef.current))
@@ -510,7 +511,8 @@ export function useFileManagerBridge() {
 function selectSoon(api: IApi, paths: readonly string[]) {
   if (!paths.length) return
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    // Only what the panel shows: a copy that landed elsewhere (out of Poly Haven, into the game) stays unselected.
+    // Only what the panel shows: a copy that landed elsewhere (out of Poly Haven, into the application) stays
+    // unselected.
     const state: any = (api as any).getState?.()
     const shown = state?.panels?.[state?.activePanel ?? 0]?.path
     const present = paths.filter(p => dirOf(p) === shown && !!api.getFile(p))

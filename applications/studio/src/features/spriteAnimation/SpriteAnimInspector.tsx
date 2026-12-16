@@ -332,7 +332,7 @@ function ParametersCard() {
   )
 }
 
-/** The game's own parameters' names, editable. */
+/** The application's own parameters' names, editable. */
 function OwnParamNames() {
   const { asset, update } = useSpriteAnim()
   const own = asset?.parameters ?? []

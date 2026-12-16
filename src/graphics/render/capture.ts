@@ -90,7 +90,7 @@ export class Capture {
     /**
      * Render `scene` offscreen at `size`x`size` as a base64 PNG with a TRANSPARENT background; the
      * visible canvas is never bound. The pipeline is restored BEFORE the await, never in a `finally`
-     * around it — a game-loop frame landing mid-suspension would render through the retarget.
+     * around it — an application-loop frame landing mid-suspension would render through the retarget.
      */
     public async screenshotOffscreen(scene: Scene, size: number = 256): Promise<string> {
         if (size <= 0) return '';
@@ -139,7 +139,7 @@ export class Capture {
         this._passes.drawFullscreenAndEnd(pass);
 
         // Viewport restored BEFORE the await, for the same reason the capture above restores its
-        // buffers first: a game-loop frame that lands while this is suspended must find the live
+        // buffers first: an application-loop frame that lands while this is suspended must find the live
         // viewport, not the preview's 2:1 one.
         this._passes.setViewport(this._host.renderWidth, this._host.renderHeight);
 

@@ -1043,8 +1043,8 @@ export class ParticleRenderer {
 
     /**
      * Build one recorded particle pipeline ahead of use, off the main thread: a remembered recipe (Studio's last
-     * sessions) or one a published game shipped. Resolves true when it built one. Null when there is nothing to do
-     * (built, building, or this device has no off-thread builds).
+     * sessions) or one a published application shipped. Resolves true when it built one. Null when there is nothing to
+     * do (built, building, or this device has no off-thread builds).
      */
     public warmRecipe(recipe: ParticleRecipe): Promise<boolean> | null {
         if (!device.capabilities.conventions.pipelineCreationCompiles) return null;
@@ -1471,7 +1471,7 @@ export class ParticleRenderer {
         try {
             return shaders.getShader(particleDrawProgramName(mesh, true)) !== shaders.find(particleDrawProgramName(mesh, false));
         } catch {
-            // Not shipped (a published game whose program list left it out): the base program serves.
+            // Not shipped (a published application whose program list left it out): the base program serves.
             return false;
         }
     }

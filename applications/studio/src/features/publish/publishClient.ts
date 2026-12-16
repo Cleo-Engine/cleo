@@ -22,18 +22,18 @@ export interface PublishResult {
 /** What a desktop publish tells the shell, beside the files. */
 export interface DesktopPublishOptions {
   installer: boolean;
-  /** The game's name: the shell saves the build in a folder of that name inside the one picked. */
+  /** The application's name: the shell saves the build in a folder of that name inside the one picked. */
   name?: string;
   window?: PublishWindowSettings;
-  /** The game's data folder under the player's app data (Options ▸ Project ▸ Saves). */
+  /** The application's data folder under the player's app data (Options ▸ Project ▸ Saves). */
   savesFolder?: string;
-  /** The game's application id (Options ▸ Project ▸ Published game ▸ App id): every installer of it shares it. */
+  /** The application's app id (Options ▸ Project ▸ Published application ▸ App id): every installer of it shares it. */
   appId?: string;
-  /** The game's version (Options ▸ Project ▸ Published game ▸ Version): its package's and its installer's. */
+  /** The application's version (Options ▸ Project ▸ Published application ▸ Version): its package's and its installer's. */
   version?: string;
 }
 
-/** What the page and its files say about the game beyond its data: its title, its icon and its splash. */
+/** What the page and its files say about the application beyond its data: its title, its icon and its splash. */
 export interface PublishExtras {
   /** The page's `<title>`. */
   title?: string;
@@ -47,15 +47,15 @@ export interface PublishExtras {
   /** What the build is doing while it runs ("Compressing textures (3/12)"), for the publish task's step. */
   onProgress?: (detail: string) => void;
   /**
-   * CREDITS.txt, written beside index.html (and beside a desktop game's executable): who made the downloaded
-   * assets the game ships (features/assetSources/credits.ts). Absent or empty: no file.
+   * CREDITS.txt, written beside index.html (and beside a desktop application's executable): who made the downloaded
+   * assets the application ships (features/assetSources/credits.ts). Absent or empty: no file.
    */
   credits?: string;
 }
 
 // Exposed by the Electron preload (window.cleoDesktop) when running in the desktop app.
 export interface DesktopBridge {
-  // `name` is the game's name: the shell saves the build in a folder of that name inside the one picked.
+  // `name` is the application's name: the shell saves the build in a folder of that name inside the one picked.
   publishWeb: (files: PublishFiles, options?: { name?: string }) => Promise<PublishResult>;
   publishDesktop: (files: PublishFiles, options: DesktopPublishOptions) => Promise<PublishResult>;
 }
@@ -75,9 +75,9 @@ const STALE_PLAYER_HINT =
   'Run "npm run build:player" (repo root), then reload Studio.';
 
 // Load the prebuilt player templates (`npm run build:player` into public/player/, served same-origin by
-// both the dev server and the production editor build): index.html and the player modules this game needs.
-// build.json says which those are -- the core every game ships, plus the chunks of each optional part it
-// uses (its physics backend: only a Rapier game carries Rapier, only a Jolt game Jolt). See
+// both the dev server and the production editor build): index.html and the player modules this application needs.
+// build.json says which those are -- the core every application ships, plus the chunks of each optional part it
+// uses (its physics backend: only a Rapier application carries Rapier, only a Jolt application Jolt). See
 // vite.player.config.ts and playerManifest.ts.
 // public/player/ is git-ignored and no build step depends on it, so a bundle can silently drift behind
 // the packer; the contract check stops the publish instead. See pack.ts PLAYER_CONTRACT.
@@ -119,7 +119,7 @@ async function loadPlayerTemplates(config: any): Promise<PlayerTemplates & { bui
 }
 
 /**
- * The shaders this game ships, from the player's shader library (shaders.json beside it): every module's base
+ * The shaders this application ships, from the player's shader library (shaders.json beside it): every module's base
  * program, the variants its program list names, and the GLSL only when it may run on WebGL 2. See
  * shaderSelection.ts.
  */
@@ -129,7 +129,7 @@ async function loadShaderLibrary(build: PlayerBuild, config: any): Promise<Shade
   if (!res?.ok) throw new Error(`Player bundle is incomplete: its shader library is missing. ${STALE_PLAYER_HINT}`);
   const library = (await res.json())?.modules as ShaderLibraryJson | undefined;
   if (!library) throw new Error(`The player's shader library cannot be read. ${STALE_PLAYER_HINT}`);
-  // The shader modules of the features the game was built without (config.features, buildMultiSceneGameData).
+  // The shader modules of the features the application was built without (config.features, buildMultiSceneGameData).
   const built: string[] | undefined = config?.features;
   const leaveOut = new Set(built ? FEATURES.filter(f => !built.includes(f.id)).flatMap(f => f.shaderModules ?? []) : []);
   return selectShaders(library, {
@@ -148,7 +148,7 @@ async function loadShaderLibrary(build: PlayerBuild, config: any): Promise<Shade
  */
 async function assemble(data: any, zip: boolean, extras: PublishExtras = {}) {
   const { build, ...loaded } = await loadPlayerTemplates(data?.config);
-  // The page as this game's: its title, its icon when it ships one, and its splash (the start-up screen it shows
+  // The page as this application's: its title, its icon when it ships one, and its splash (the start-up screen it shows
   // before anything has loaded, src/core/screens/cleoPage.ts), with the images that splash shows.
   const icons = extras.icons ?? undefined;
   const splash: SplashFiles = extras.splash ?? { page: { name: extras.title?.trim() || 'Cleo Game', version: '' }, images: await cleoLogoFiles() };
@@ -204,7 +204,7 @@ export async function publishWeb(data: any, name?: string, extras: PublishExtras
   return `Downloaded ${file}.zip (unzip and serve over HTTP)`;
 }
 
-// Desktop publish (Electron only). Scaffolds a runnable Electron game, optionally packaged into
+// Desktop publish (Electron only). Scaffolds a runnable Electron application, optionally packaged into
 // a native installer via electron-builder.
 export async function publishDesktop(
   data: any,
@@ -214,7 +214,7 @@ export async function publishDesktop(
   const bridge = getDesktopBridge();
   if (!bridge) throw new Error('Desktop publishing is only available in the Cleo desktop app.');
   const files = await assemblePublishFiles(data, { title: options.window?.title?.trim() || options.name, ...extras });
-  // The window settings travel to the desktop shell, which writes them next to the game's main.js
+  // The window settings travel to the desktop shell, which writes them next to the application's main.js
   // (window size, fullscreen, title) and names the installer after the title; the app id and version go into
   // its package and its installer.
   const res = await bridge.publishDesktop(files, {

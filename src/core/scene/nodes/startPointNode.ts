@@ -177,7 +177,7 @@ function rootIdOf(templateNode: any): string {
     return typeof templateNode?.id === 'string' ? templateNode.id : '';
 }
 
-/** Whether a scene makes players: one that runs (Play, a published game), never one being edited. */
+/** Whether a scene makes players: one that runs (Play, a published application), never one being edited. */
 function startPointsRun(scene: Scene | null | undefined): boolean {
     return !!scene && scene.spawnRulesEnabled !== false && !CleoEngine.authoringMode;
 }

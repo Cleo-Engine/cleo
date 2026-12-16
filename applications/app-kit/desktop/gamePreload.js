@@ -1,4 +1,4 @@
-// The preload of a published desktop game. It gives the page one thing: `window.cleoSaves`, the save files
+// The preload of a published desktop application. It gives the page one thing: `window.cleoSaves`, the save files
 // SaveGame writes through (src/core/save/stores.ts createBridgeSaveStore). Slot names in, text out; the main
 // process (gameSaves.js) owns the folder and checks every slot.
 //

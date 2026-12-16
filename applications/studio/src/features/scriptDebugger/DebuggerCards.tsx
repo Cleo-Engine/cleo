@@ -31,7 +31,7 @@ function Card({ title, tone = 'info', children }: { title: ReactNode; tone?: 'in
   );
 }
 
-/** In the browser: the game window's own developer tools are the debugger. */
+/** In the browser: the application window's own developer tools are the debugger. */
 export function BrowserDebugging() {
   const target = usePlayTarget();
   return (

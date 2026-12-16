@@ -1,5 +1,6 @@
 // What the Weather feature adds to the engine API (scripts' `import { ... } from 'cleo'`, and the full barrel
-// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published game loads the feature as a chunk.
+// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published application loads the feature as a
+// chunk.
 export {
     WeatherNode, WEATHER_DEFAULTS, MIN_WEATHER_VOLUME_SIZE, PRECIPITATION_KINDS, parsePrecipitationSprite,
     type WeatherOptions, type PrecipitationKind, type PrecipitationSprite,

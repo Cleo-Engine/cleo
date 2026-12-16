@@ -3,9 +3,9 @@ import { dbToGain, mixerShapeOf, duckKey, levelKey, sendKey } from './mixerConfi
 import type { BusConfig, MixerConfig } from './mixerConfig';
 
 /**
- * The mixer's Web Audio graph, built from a {@link MixerConfig}. ONE builder for the live game (buses.ts, on howler's
- * context) and for a movie's offline mix (movieAudio.ts, on an OfflineAudioContext), so a render hears exactly the
- * routing, inserts and levels the game does.
+ * The mixer's Web Audio graph, built from a {@link MixerConfig}. ONE builder for the live application (buses.ts, on
+ * howler's context) and for a movie's offline mix (movieAudio.ts, on an OfflineAudioContext), so a render hears exactly
+ * the routing, inserts and levels the application does.
  *
  * Per bus:
  *

@@ -1,5 +1,5 @@
-// cleo-host as a whole (docs/design/netsync.md §7, §7.2): the game running headless, the NetSync session on top of
-// it, the listener players connect to, and the host contract — the HTTP control port, the lifecycle adapter, join
+// cleo-host as a whole (docs/design/netsync.md §7, §7.2): the application running headless, the NetSync session on top
+// of it, the listener players connect to, and the host contract — the HTTP control port, the lifecycle adapter, join
 // tokens, draining. main.ts reads the settings and calls startHost; tests call it directly.
 //
 // A host's session goes through:
@@ -54,7 +54,7 @@ export interface StartHostOptions {
     lifecycle?: HostLifecycle;
     /** What "exit" means: the CLI exits the process; tests get told. */
     exit?: (code: number) => void;
-    /** The game itself, instead of settings.game's file (the dev host: Studio sends it). */
+    /** The application itself, instead of settings.application's file (the dev host: Studio sends it). */
     game?: { bin: Uint8Array; scripts?: string };
 }
 
@@ -111,8 +111,8 @@ export class HostApp {
         if (this.state !== 'ready') return false;
         this.sessionSpec = spec;
         this._persistent = persistent;
-        // A fresh match for the session: its scene, set up for its mode (the game's scripts read `this.net.mode` as
-        // the scene starts, and a warm host started its scene before it had a session).
+        // A fresh match for the session: its scene, set up for its mode (the application's scripts read `this.net.mode`
+        // as the scene starts, and a warm host started its scene before it had a session).
         if (this.runtime && (spec.scene || spec.mode)) await this.runtime.loadScene(spec.scene ?? this.runtime.sceneName);
         this._setState('allocated');
         this._log('info', `session ${spec.id} allocated${spec.mode ? ` (${spec.mode})` : ''}`, { session: spec.id, mode: spec.mode, scene: this.runtime?.sceneName });
@@ -214,7 +214,7 @@ export class HostApp {
         const log = options.log ?? createLog(settings.log);
         const exit = options.exit ?? ((code) => process.exit(code));
 
-        // The game.
+        // The application.
         let runtime: HostRuntime | null = null;
         let web: WebBuild | null = null;
         let contentHash = 'dev';
@@ -238,8 +238,8 @@ export class HostApp {
                 bin = await packExampleGame(settings.example!);
             }
             const t0 = performance.now();
-            // The game's own NetSync settings decide what the flags and environment left open — the tick rate too,
-            // which the runtime needs from the start.
+            // The application's own NetSync settings decide what the flags and environment left open — the tick rate
+            // too, which the runtime needs from the start.
             const header = await readGameHeader(bufferSource(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer));
             const tickRate = withGameDefaults(settings, (header.manifest as any).config?.netsync).tickRate;
             runtime = await HostRuntime.open({ bin, scripts }, { tickRate, physicsBackend: settings.physics, logging: settings.verbose });
@@ -275,7 +275,7 @@ export class HostApp {
             webSocketPort: settings.tcpPort,
             onLink: (link) => session.accept(link),
             log: (line) => log('info', line),
-            // --serve: the published game, from memory, on this port.
+            // --serve: the published application, from memory, on this port.
             onHttp: (_req, res, url) => {
                 if (!web) return false;
                 const file = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
@@ -287,7 +287,8 @@ export class HostApp {
             },
         });
 
-        // The session's mode, else the game's own (Project › NetSync › Game mode: what Play › Multiplayer plays).
+        // The session's mode, else the application's own (Project › NetSync › Game mode: what Play › Multiplayer
+        // plays).
         const modeOf = () => app?.sessionSpec?.mode || (typeof runtime?.config?.netsync?.mode === 'string' ? runtime.config.netsync.mode : '');
         const { sync, remote } = runtime ? HostApp._play(runtime, session, game, tickRate, log, modeOf) : { sync: null, remote: null };
         const lifecycle = options.lifecycle ?? createLifecycle(settings.lifecycle, (l) => log('info', l));
@@ -305,13 +306,13 @@ export class HostApp {
         return app;
     }
 
-    /** Everything that plays the game with the peers: control, sync, scripts, carrying, weapons, animation. */
+    /** Everything that plays the application with the peers: control, sync, scripts, carrying, weapons, animation. */
     private static _play(runtime: HostRuntime, session: HostSession, game: ReturnType<typeof withGameDefaults>, tickRate: number, log: HostLog,
                          modeOf: () => string) {
         // Control: a joining player gets a character the level placed for a player while one is free (a Player
         // Spawn's player counts: it is made at the start, on the same ids everywhere, like a placed one), then a copy
-        // of the player template (when the game names one) spread out from the spawn point, else a copy of a Player
-        // Spawn's template at that spawn, the spawns taken in turn; it goes when the player leaves, and a level
+        // of the player template (when the application names one) spread out from the spawn point, else a copy of a
+        // Player Spawn's template at that spawn, the spawns taken in turn; it goes when the player leaves, and a level
         // character goes back to waiting.
         const characters = new Map<number, Node>();
         const spawned = new Set<ControllerNode>();
@@ -369,7 +370,7 @@ export class HostApp {
         // Animation level of detail and the physics simulation range measure from the players' characters.
         runtime.focusPoints = () => [...session.peers.keys()].map((id) => remote.controllerOf(id)?.controlled?.worldPosition).filter((p): p is any => !!p);
         const anim = new AnimHost(session, sync);
-        // Tick 0 of the game is tick 0 of the session clock, so a tick number means the same moment to both.
+        // Tick 0 of the application is tick 0 of the session clock, so a tick number means the same moment to both.
         runtime.start(performance.now() - session.timeMs());
         let last = 0;
         runtime.onTick = (tick) => {

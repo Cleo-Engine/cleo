@@ -9,7 +9,7 @@ import { assetUseEffects } from '../src/features/agentBridge/effects/assetEffect
 import type { ScriptAsset } from '../src/utils/scripts'
 
 // The Effects a change tool's answer ends with (agentBridge/effects/): what a scene, script or settings change does to
-// the game, so the agent learns it in the same answer instead of from a test run.
+// the application, so the agent learns it in the same answer instead of from a test run.
 
 const texts = (effects: { text: string }[]) => effects.map(e => e.text).join('\n')
 

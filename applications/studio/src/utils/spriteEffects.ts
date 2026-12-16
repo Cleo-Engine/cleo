@@ -11,7 +11,8 @@ import { cryptoRandomId } from './ids'
  * ## Embedded, not referenced
  *
  * As a particle system's: `SpriteEffectNode.effect` is the runtime copy and `spriteEffectId` says where it came
- * from, so a published game plays it with no library. {@link reembedSpriteEffects} carries an edit out to the nodes.
+ * from, so a published application plays it with no library. {@link reembedSpriteEffects} carries an edit out to the
+ * nodes.
  *
  * ## The Creator's defaults
  *

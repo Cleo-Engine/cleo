@@ -1,7 +1,7 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
 import hostConfig from './vite.config';
 
-// The host's tests open real sockets (UDP for WebTransport, TCP for WebSocket) on free ports, and run games on
+// The host's tests open real sockets (UDP for WebTransport, TCP for WebSocket) on free ports, and run applications on
 // a headless engine.
 export default mergeConfig(hostConfig, defineConfig({
     test: {

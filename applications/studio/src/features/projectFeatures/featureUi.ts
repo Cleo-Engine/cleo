@@ -66,7 +66,7 @@ export const featureOfNewAsset = (label: string) => owner(FEATURE_NEW_ASSETS, la
 export const featureOfMode = (mode: string) => owner(FEATURE_MODES, mode)
 
 export interface ProjectFeatures {
-  /** The features the project's games carry. */
+  /** The features the project's applications carry. */
   readonly enabled: ReadonlySet<string>;
   /** Whether a feature is on; no feature (core) always is. */
   isOn(id: string | undefined): boolean;

@@ -1,5 +1,5 @@
 /**
- * What the sound does that game logic follows, as events: a Music node's sections, bars, beats, stingers and its
+ * What the sound does that application logic follows, as events: a Music node's sections, bars, beats, stingers and its
  * music's event tracks, a Dialogue node's lines. Each node fires on a channel of its own choosing (`channel`; by
  * default `music` and `dialogue`): AT the node (so `@eventListener` on it or an ancestor hears it), then to the
  * channel's own listeners (`@onEvent('music:Bar')`, `@onEvent('music:*')`). A name an author wrote (a dialogue line's

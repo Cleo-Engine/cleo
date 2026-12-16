@@ -7,7 +7,7 @@
 // for that tick. A request is applied once, whenever its command arrives; a tick with no command repeats the last
 // one's movement for a moment (`holdTicks`), then the character stops.
 //
-// Control is the game's decision: the host asks `control(peer)` for a controller when a peer joins (spawn a
+// Control is the application's decision: the host asks `control(peer)` for a controller when a peer joins (spawn a
 // player template, or take a seat in the scene) and tells the peer which character is theirs.
 
 import { ByteReader, ByteWriter } from '../bytes';

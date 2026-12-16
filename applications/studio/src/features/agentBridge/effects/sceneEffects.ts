@@ -6,16 +6,17 @@ import type { GetHost } from '../bridgeHost'
 import { count, note, warn, type Effect } from './effects'
 import { scriptFacts } from './scriptFacts'
 
-// What a scene change does to the game, for the Effects of scene_edit (and of a material or asset linked to nodes):
-// bodies that will fall, shapes that touch nothing, what the game camera will not see, a scene nothing lights, the
-// scripts it starts and the names they look up, the scenes a template change reaches. Only the nodes the call touched
-// (and what is under them) are looked at, so a big scene stays cheap. Bounds-based: each line says what it checked.
+// What a scene change does to the application, for the Effects of scene_edit (and of a material or asset linked to
+// nodes): bodies that will fall, shapes that touch nothing, what the application camera will not see, a scene nothing
+// lights, the scripts it starts and the names they look up, the scenes a template change reaches. Only the nodes the
+// call touched (and what is under them) are looked at, so a big scene stays cheap. Bounds-based: each line says what it
+// checked.
 
 /** Most nodes looked at, the touched ones and what is under them. */
 const NODES_MAX = 200
 /** A body resting this close above a support stands on it (metres). */
 const REST_GAP = 0.05
-/** The aspect the game camera is checked at when the viewport says nothing: a wide screen, which sees the most. */
+/** The aspect the application camera is checked at when the viewport says nothing: a wide screen, which sees the most. */
 const CHECK_ASPECT = 16 / 9
 
 export interface SceneEffectsInput {
@@ -60,7 +61,7 @@ function inScope(scene: Scene, touched: readonly Node[]): Node[] {
   return [...out]
 }
 
-/** The camera the game starts with: the first active camera of the scene's own (user) nodes, breadth first. */
+/** The camera the application starts with: the first active camera of the scene's own (user) nodes, breadth first. */
 export function gameCamera(scene: Scene, dimension: '2D' | '3D'): Node | null {
   const want = dimension === '2D' ? 'camera2D' : 'camera'
   let level: Node[] = [scene.root]
@@ -158,7 +159,7 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
     if (sc && (sc[0] === 0 || sc[1] === 0 || sc[2] === 0)) out.push(warn(`${path(n)} has a scale of 0: it is invisible and its shapes are flat.`))
   }
 
-  // The game camera: what of the touched nodes it will not see, or that the scene has none.
+  // The application camera: what of the touched nodes it will not see, or that the scene has none.
   if (dimension === '3D') {
     const visual = nodes.filter(n => has3DBounds(n) && n.visible !== false)
     if (visual.length) {

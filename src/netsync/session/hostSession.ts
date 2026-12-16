@@ -19,7 +19,7 @@ import {
 } from './messages';
 
 export interface HostSessionOptions {
-    /** Hash of the game content (see hashContent); a peer with a different one is refused. */
+    /** Hash of the application content (see hashContent); a peer with a different one is refused. */
     contentHash: string;
     /** Simulation rate, Hz. Default 30. */
     tickRate?: number;

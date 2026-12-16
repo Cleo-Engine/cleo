@@ -84,7 +84,7 @@ const trackLabel = (t: SequenceTrack): string => {
 }
 
 /**
- * The slot a track drives, when it drives one (a renderer or game property, the cut, events, spawns and the
+ * The slot a track drives, when it drives one (a renderer or application property, the cut, events, spawns and the
  * director's script do not).
  */
 const slotOf = (t: SequenceTrack): string | undefined =>

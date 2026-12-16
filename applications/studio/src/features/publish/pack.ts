@@ -1,4 +1,4 @@
-// Publish-time packer: turn a built game-data object into ONE self-contained binary — `game.bin`.
+// Publish-time packer: turn a built application-data object into ONE self-contained binary — `game.bin`.
 // Numeric arrays are written as raw little-endian bytes and textures as their ORIGINAL compressed
 // PNG/JPEG bytes, so the player maps typed arrays straight onto the downloaded ArrayBuffer with no
 // parse and no copy (see player/unpack.ts).
@@ -61,7 +61,7 @@ const PAYLOAD_MIN_BYTES = 64;
 /**
  * Player contract — a SECOND version number, orthogonal to PACK_VERSION above.
  *
- * PACK_VERSION stays 1 so already-published games stay loadable, but ignoring an unknown field does not
+ * PACK_VERSION stays 1 so already-published applications stay loadable, but ignoring an unknown field does not
  * always degrade gracefully: a player that ignores `heightChunk` renders a flat landscape and logs
  * nothing. The player build stamps this number into `public/player/build.json`, publishClient compares
  * it before shipping the bundle, and the player re-checks `manifest.contract` at boot.
@@ -103,12 +103,12 @@ export interface PackManifest {
   format: 'cleopak';
   version: number;
   /**
-   * A 64-bit fingerprint of everything the game is (manifest and every chunk), hex: equal only for the same
+   * A 64-bit fingerprint of everything the application is (manifest and every chunk), hex: equal only for the same
    * build. What a NetSync host and its players compare before a player may join (docs/design/netsync.md §6.1),
    * so neither has to hash a game.bin of tens of megabytes. Absent on packs before 2026-11-20.
    */
   contentHash?: string;
-  /** See PLAYER_CONTRACT. Absent on games published before the guard existed. */
+  /** See PLAYER_CONTRACT. Absent on applications published before the guard existed. */
   contract?: number;
   entry: string;
   /** `render`: the scene's render settings, applied as it starts. Absent before contract 14. */
@@ -116,16 +116,16 @@ export interface PackManifest {
   /** Baked node templates for runtime scene.instantiate. Global, like textures — not per scene. */
   templates?: { id: string; name: string; node: any }[];
   /**
-   * Shared animation clips, ONCE for the whole game, in their source rig's space, plus which model asset
+   * Shared animation clips, ONCE for the whole application, in their source rig's space, plus which model asset
    * plays which. An asset-backed clip is absent from every serialized node; the player retargets these
-   * onto each character at scene load (player/animations.ts). Both absent on older published games.
+   * onto each character at scene load (player/animations.ts). Both absent on older published applications.
    */
   animations?: { id: string; name: string; clips: any[]; sourceSkin: any }[];
   modelAnimations?: Record<string, string[]>;
   /**
    * Rig retarget corrections, flattened to model id -> animation id -> overrides (see
    * buildMultiSceneGameData), as player/animations.ts reads them. Packs before 2026-11 dropped them here, so
-   * those games play every corrected clip uncorrected. No contract bump: the player already reads the field.
+   * those applications play every corrected clip uncorrected. No contract bump: the player already reads the field.
    */
   retargets?: Record<string, Record<string, { sourceName: string; targetName: string | null }[]>>;
   /**
@@ -135,45 +135,45 @@ export interface PackManifest {
   postures?: Record<string, Record<string, { bones: { name: string; rotation?: number[]; translation?: number[] }[]; weight: number }>>;
   /**
    * Script module SOURCES by module id, only in a pack whose scripts were NOT extracted (Play in window: the
-   * scene JSON keeps each node's `script` source and the engine compiles it). A published game moves them
+   * scene JSON keeps each node's `script` source and the engine compiles it). A published application moves them
    * into game.scripts.js (extractScripts), so it never carries this; the only reader is Studio's own
    * play window, built with this packer, so no contract bump either.
    */
   modules?: Record<string, string>;
   /**
-   * The game's one asset table (src/core/properties/fieldRefs.ts): each material and tileset a script field
+   * The application's one asset table (src/core/properties/fieldRefs.ts): each material and tileset a script field
    * names, once, as the JSON the engine parses when a field asks for it. Absent when no field names one.
    */
   assets?: { materials?: Record<string, unknown>; tilesets?: Record<string, unknown> };
   /**
-   * The game's shader library: each shipped shader module's text and reflection, by module id, as the
-   * published player's own shaders.json has them (publish/shaderSelection.ts picks the part this game uses).
+   * The application's shader library: each shipped shader module's text and reflection, by module id, as the
+   * published player's own shaders.json has them (publish/shaderSelection.ts picks the part this application uses).
    * The player's shader imports are handles onto it (src/graphics/shaderLibrary.ts). Absent from a Play in
    * window pack: that page is built by Studio, its shaders inline.
    */
   shaders?: Record<string, { base: any; variants?: Record<string, any> }>;
   config?: any;
   /**
-   * Who the game is (Options ▸ Project ▸ Published game): its name, its version and its application id, what an
-   * updater compares a download with what is installed by (docs/design/game-updates.md). Absent from packs before
-   * 2026-11-21 and from Play in window's. No player reads it yet, so no contract bump.
+   * Who the application is (Options ▸ Project ▸ Published application): its name, its version and its application id,
+   * what an updater compares a download with what is installed by (docs/design/game-updates.md). Absent from
+   * packs before 2026-11-21 and from Play in window's. No player reads it yet, so no contract bump.
    */
   game?: { name: string; version: string; appId: string };
   /**
-   * How the game's loading screens look and the intro cards it starts with (Options ▸ Project ▸ Published game ▸
-   * Splash and loading), as the engine's LoadingScreen style and Splash cards, images named by texture id. Only
-   * what differs from Cleo's own splash; absent when nothing does. A published page carries the same in
+   * How the application's loading screens look and the intro cards it starts with (Options ▸ Project ▸ Published
+   * application ▸ Splash and loading), as the engine's LoadingScreen style and Splash cards, images named by texture
+   * id. Only what differs from Cleo's own splash; absent when nothing does. A published page carries the same in
    * `window.CLEO_GAME_INFO`, which the player prefers (its images are files the page shows before game.bin loads).
    * Player contract 59.
    */
   splash?: { style: Record<string, unknown>; cards: { image?: string; text?: string; seconds: number }[]; madeWithCleo: boolean };
-  /** The startup script's module id: run as the game starts, before anything loads (contract 59). */
+  /** The startup script's module id: run as the application starts, before anything loads (contract 59). */
   startupScript?: string;
   geometries: Record<string, PackedGeometry>;
   textures: PackedTexture[];
-  /** Absent on games published before audio existed, which read back as games with no sound. */
+  /** Absent on applications published before audio existed, which read back as applications with no sound. */
   sounds?: PackedSound[];
-  /** GI Volume bakes (`.cgib`), by bake id. Absent on older games and on games with none. */
+  /** GI Volume bakes (`.cgib`), by bake id. Absent on older applications and on applications with none. */
   giBakes?: { id: string; o: number; l: number }[];
   /**
    * The scans the scenes show (Point Clouds' octrees, Gaussian Splats' captures), by asset id: each one's header and
@@ -361,7 +361,7 @@ function sameGeometry(a: GeoArrays, b: GeoArrays): boolean {
 }
 
 /**
- * Pack a built game-data object into a `game.bin` buffer.
+ * Pack a built application-data object into a `game.bin` buffer.
  * `data` is MUTATED: each `model.geometry` is replaced by a `model.geometryRef` into the manifest's
  * geometry table. Safe because the caller sends the object into the worker by structured clone.
  */

@@ -11,7 +11,7 @@
  * deciding what to do about a wall does not, and keeping them apart is what lets the interesting half be
  * tested without standing up a world.
  *
- * Everything is PLANAR relative to `up`, never to +Y, so a game with unusual gravity keeps working — the
+ * Everything is PLANAR relative to `up`, never to +Y, so an application with unusual gravity keeps working — the
  * same rule the rest of the engine's measured motion follows.
  *
  * `wander` is the only behaviour with state, and it is driven by `noise1` rather than `Math.random()`:

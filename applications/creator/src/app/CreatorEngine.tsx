@@ -9,7 +9,7 @@ import { abandonBoot, bootLoad, finishIfSettled } from './bootLoad';
 import { creatorZoomContext } from './zoomPick';
 
 // Cleo Creator hosts one CleoEngine, exactly as the Editor does, so a preview looks the way the asset
-// will in a game: the same renderer, the same lighting model, the same terrain. The difference is that
+// will in an application: the same renderer, the same lighting model, the same terrain. The difference is that
 // there is no project and no scene to save -- just a preview stage each tool dresses with its output.
 
 export interface CreatorEngineState {

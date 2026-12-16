@@ -15,8 +15,8 @@ import { useAssetLibrary } from '../AssetLibraryContext'
 import GameIdentityRows from './GameIdentityRows'
 import SplashOptions from './SplashOptions'
 
-// Options ▸ Project ▸ Published game, on its own so the publish window (publish/PublishSettingsModal.tsx) shows the
-// same page the Options panel does: one set of controls over the one project settings store.
+// Options ▸ Project ▸ Published application, on its own so the publish window (publish/PublishSettingsModal.tsx) shows
+// the same page the Options panel does: one set of controls over the one project settings store.
 
 /** The project's name, as the project record has it (machine-local metadata, not project storage). */
 export function useProjectName(): string {
@@ -32,9 +32,9 @@ export function useProjectName(): string {
 }
 
 /**
- * Options ▸ Project ▸ Published game: everything a publish (web, desktop, desktop installer) makes the game from that
- * is not its content. The scene it starts in and the scenes it carries; the graphics API and the physics it runs on;
- * how its window and its installer present it.
+ * Options ▸ Project ▸ Published application: everything a publish (web, desktop, desktop installer) makes the
+ * application from that is not its content. The scene it starts in and the scenes it carries; the graphics API and the
+ * physics it runs on; how its window and its installer present it.
  */
 export default function PublishedGameOptions() {
   const { sceneList, mainSceneId, setMainScene, projectSettings, setProjectSettings, instance } = useCleoEngine()

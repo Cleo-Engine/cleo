@@ -468,7 +468,7 @@ export class SkyPasses {
         this._shaderManager.setUniform('u_level', 0);
         this._passes.drawFullscreenAndEnd(pass);
 
-        // Restored before the await, for the same reason `renderProbePreview` does it: a game-loop
+        // Restored before the await, for the same reason `renderProbePreview` does it: an application-loop
         // frame that lands while this is suspended must find the live viewport, not the 32x16 one.
         this._passes.setViewport(this._host.renderWidth, this._host.renderHeight);
 
@@ -929,7 +929,7 @@ export class SkyPasses {
     }
 
     // ---- Cloud sky bake ----------------------------------------------------------------------------
-    // With `bakeIntoSky`, play mode (and a published game) does not raymarch the clouds every frame:
+    // With `bakeIntoSky`, play mode (and a published application) does not raymarch the clouds every frame:
     // they are painted once over a copy of the atmosphere, into a cubemap that is then drawn, fogged
     // with and projected into the sky light exactly like the atmosphere's own. The bake is redone at
     // load rather than saved, so it costs the project nothing; a moving sun re-bakes it a face a frame.

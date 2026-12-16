@@ -4,7 +4,7 @@ import { runtimeSockets, type RigSocket } from '../src/utils/rigAssets'
 import { applySockets } from '../src/utils/placedAnimation'
 
 // Sockets are authored on the rig but must travel inside the model's skin: that is what templates,
-// bundles and the published game carry, and the runtime never sees a rig.
+// bundles and the published application carry, and the runtime never sees a rig.
 
 const socket = (over: Partial<RigSocket> = {}): RigSocket =>
   ({ id: 's1', name: 'RightHandSocket', bone: 'mixamorig:RightHand', offset: { t: [0, 0, 0.1] }, previewModelId: 'm9', ...over })

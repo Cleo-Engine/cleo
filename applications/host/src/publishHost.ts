@@ -1,10 +1,10 @@
-// Publish ▸ Host (docs/design/netsync.md §7.2): a game's dedicated host as a folder a developer deploys wherever they
-// choose. The same game.bin and game.scripts.js as the web build (one content hash), the built cleo-host and
-// cleo-allocator, and the files each kind of hosting starts from:
+// Publish ▸ Host (docs/design/netsync.md §7.2): an application's dedicated host as a folder a developer deploys
+// wherever they choose. The same game.bin and game.scripts.js as the web build (one content hash), the built cleo-host
+// and cleo-allocator, and the files each kind of hosting starts from:
 //
 //   cleo-host.mjs, cleo-allocator.mjs, chunks/    the host and the allocator + gateway (npm run build:host)
 //   package.json                                  their npm dependencies (the WebTransport addon is native)
-//   game/game.bin, game/game.scripts.js           the game
+//   game/game.bin, game/game.scripts.js           the application
 //   Dockerfile                                    the container image: node:24-trixie-slim (glibc ≥ 2.38)
 //   docker-compose.yml, netsync.hosting.json      one VPS: two warm hosts and the allocator + gateway on 443
 //   deploy/cleo-host@.service                     one VPS without Docker: systemd, one unit per host
@@ -12,7 +12,7 @@
 //   deploy/edgegap.md                             Edgegap: the app version's settings
 //   README.md                                     what to do with each
 //
-// Moving between providers is a template and two adapter names; the image and the game stay the same.
+// Moving between providers is a template and two adapter names; the image and the application stay the same.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -29,7 +29,7 @@ export function hostDependencies(): Record<string, string> {
 }
 
 export interface PublishHostInput {
-    /** The game, as published for the web. */
+    /** The application, as published for the web. */
     bin: Uint8Array;
     scripts: string;
     /** A name for the image and services: lowercase, digits and dashes. */

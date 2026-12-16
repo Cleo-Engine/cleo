@@ -116,7 +116,7 @@ describe('RenderSettings survives save, publish and export', () => {
 
     it('does not persist the debug channel', () => {
         // `debugView` blits an internal buffer instead of the frame. It is a way of LOOKING at a scene,
-        // not part of it, and a published game that opened on the normal channel would be a bug.
+        // not part of it, and a published application that opened on the normal channel would be a bug.
         expect(serializedKeys()).not.toContain('debugView');
         expect(interfaceKeys()).not.toContain('debugView');
     });
@@ -159,7 +159,7 @@ describe('nothing between the ends drops a key', () => {
 
     it('publishes the settings object wholesale rather than key by key', () => {
         // The moment this becomes a hand-listed set of fields, every future setting ships missing from
-        // published games and nothing says so.
+        // published applications and nothing says so.
         expect(BUILD).toContain('config.render = sources.settings');
     });
 

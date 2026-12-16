@@ -2,16 +2,16 @@ import { CREATOR_ROOT } from '../features/creator/creatorPins'
 import { folderSegment } from '../features/assetSources/ingestFolders'
 import { isUnder } from './vfs'
 
-// The Assets explorer's roots. The game's own assets live under `/` (shown as "<Project> Files"); what came from
+// The Assets explorer's roots. The application's own assets live under `/` (shown as "<Project> Files"); what came from
 // elsewhere sits beside it, one root per origin: a folder per asset source (`/Poly Haven`, where its downloads land,
 // see assetSources/ingestFolders.ts) and `/Creator` (the Cleo Creator sync, creator/creatorPins.ts). Those stay
 // ordinary folders of the index -- same paths, same place on disk -- and only the explorer draws them as roots.
 //
-// One-way: what is in an external root can be moved (or copied) into the game's folders, nothing goes into one,
+// One-way: what is in an external root can be moved (or copied) into the application's folders, nothing goes into one,
 // and the roots themselves stay put. Pure, so the explorer, its drag patch, the agent bridge and the tests read the
 // same rules.
 
-/** The game's root. */
+/** The application's root. */
 export const GAME_ROOT = '/'
 
 /** A root's display name: '/Poly Haven' -> 'Poly Haven'. */
@@ -33,7 +33,7 @@ export function externalRootsOf(folders: Iterable<string>, sourceNames: Iterable
   return have.has(CREATOR_ROOT) ? [...ordered, CREATOR_ROOT] : ordered
 }
 
-/** The external root `path` lives in (the root itself included), or null for the game's own. */
+/** The external root `path` lives in (the root itself included), or null for the application's own. */
 export function externalRootOf(path: string, roots: readonly string[]): string | null {
   return roots.find(root => isUnder(path, root)) ?? null
 }
@@ -51,7 +51,7 @@ const closedRoot = (verb: string, root: string): string =>
 
 /**
  * Why `from` cannot move to `to` (the folder it goes into, or its new path), or null. Refused: a root itself, and
- * anything into an external root -- from the game, from another root, or within the same one.
+ * anything into an external root -- from the application, from another root, or within the same one.
  */
 export function moveRefusal(from: string, to: string, roots: readonly string[]): string | null {
   if (from === GAME_ROOT || roots.includes(from)) return `${from === GAME_ROOT ? 'The root' : rootName(from)} stays where it is: move what is inside it.`
@@ -73,14 +73,15 @@ export function createRefusal(parent: string, roots: readonly string[]): string 
 
 /**
  * Cleo Creator's assets follow its saves, wherever they sit: a name or a deletion made here is undone by the next
- * sync. Moving one into the game's folders is fine (it stays linked); `what` is the refused operation ("Renaming").
+ * sync. Moving one into the application's folders is fine (it stays linked); `what` is the refused operation
+ * ("Renaming").
  */
 export const creatorManaged = (what: string): string =>
   `${what} is not possible for an asset Cleo Creator keeps in step with its own: do it in Cleo Creator, or duplicate the asset to have a copy of your own.`
 
 /**
  * Why `path` cannot be renamed, or null. `linked`: it is an asset the Creator sync keeps (creatorPins), which can
- * sit outside /Creator once moved into the game's folders. Poly Haven's downloads can be renamed.
+ * sit outside /Creator once moved into the application's folders. Poly Haven's downloads can be renamed.
  */
 export function renameRefusal(path: string, roots: readonly string[], linked = false): string | null {
   if (path === GAME_ROOT) return 'The root keeps its name.'

@@ -46,7 +46,7 @@ function assignIds(json: any, map: Map<string, string>, newId: (oldId: string) =
         const id = newId(json.id);
         map.set(json.id, id);
         // The id this node was COPIED from, so anything keyed by the original id still resolves after
-        // renumbering (a published game attaches precompiled scripts this way).
+        // renumbering (a published application attaches precompiled scripts this way).
         json.__sourceId = json.__sourceId ?? json.id;
         json.id = id;
     }

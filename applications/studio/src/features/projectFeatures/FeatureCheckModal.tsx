@@ -3,7 +3,7 @@ import { Button, DocScope, Modal, ModalFooter, ModalHeader } from '@cleo/app-kit
 import type { FeatureUsage } from '../publish/featureUsage'
 import ExperimentalTag from './ExperimentalTag'
 
-// Asked by Publish when the game uses features the project leaves out (Project ▸ Features): turn them back on
+// Asked by Publish when the application uses features the project leaves out (Project ▸ Features): turn them back on
 // for good, publish without them (their nodes are dropped from the build, nothing in the project changes), or
 // stop. buildMultiSceneGameData waits on the answer (onDisabledFeatureUse).
 

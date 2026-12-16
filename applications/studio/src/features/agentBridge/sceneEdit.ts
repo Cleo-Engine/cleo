@@ -791,7 +791,7 @@ export async function sceneEdit(p: any, getHost: GetHost, signal?: AbortSignal):
   else if (atomic) head = `${failure}\nNothing was changed: the whole call was rolled back. Fix that op and send the call again.`
   else head = `${failure}\n${done.length ? `Ops 1-${done.length} were applied (one undo step "${label}"); fix the failed op and send the rest again.` : 'Nothing was changed.'}`
   const lines = [head, ...(failure && atomic ? [] : done), ...(failure ? [] : notes)]
-  // What the change does to the game (effects/sceneEffects.ts), when it went in.
+  // What the change does to the application (effects/sceneEffects.ts), when it went in.
   if (!failure || !atomic) {
     try {
       const block = effectsBlock(sceneEffects(sceneEffectsInput(getHost, scene, [...ctx.touched])))

@@ -115,7 +115,8 @@ export default function UIEditorLayer() {
     const previewing = picking && authoringState.preview;
 
     // UI mode's device frame: the UI is laid out for that screen, drawn scaled into the panel. Never in Play, which
-    // lays out for the game's own view, and never outside UI mode, where the UI shows as the game would over the scene.
+    // lays out for the application's own view, and never outside UI mode, where the UI shows as the application would
+    // over the scene.
     const prefs = useEditorPrefs();
     const frame: UIFramePreset | null = picking ? framePreset(prefs.uiFrame) : null;
     const view = useUIFrameView();

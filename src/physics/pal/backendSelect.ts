@@ -2,7 +2,7 @@ import type { PhysicsBackendKind } from './types';
 
 // Which physics engines this build can run. A backend choice is a REQUEST — a project's setting, a URL
 // parameter — resolved against what this build implements (the RHI's rhi/backendSelect.ts is the model).
-// The choice is the project's, not the machine's: backends do not simulate alike, so a game plays the same
+// The choice is the project's, not the machine's: backends do not simulate alike, so an application plays the same
 // wherever it runs.
 
 /** A backend a project may ask for: those this build runs, and those planned (so a picker can show them). */

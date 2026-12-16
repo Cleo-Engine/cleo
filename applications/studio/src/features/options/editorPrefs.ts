@@ -10,7 +10,7 @@ import { useSyncExternalStore } from 'react';
 /** Where a script opens when you double-click it, press ✎ on a script slot, or create one. */
 export type ScriptOpener = 'builtin' | 'vscode';
 
-/** Which debugger drives a game playing in a window (desktop): Cleo's own, or VS Code through the debug port. */
+/** Which debugger drives an application playing in a window (desktop): Cleo's own, or VS Code through the debug port. */
 export type ScriptDebugger = 'cleo' | 'vscode';
 
 /** The VS Code debug port's default; written into the workspace's launch.json. */
@@ -72,7 +72,7 @@ export interface EditorPrefs {
   vscodeDebugPort: number;
   /**
    * Options ▸ Studio ▸ Viewport ▸ Play ▸ Release mouse: the key (a `KeyboardEvent.code`) that lets the mouse go in
-   * Play. The browser also lets it go on Esc, except in fullscreen Play, where the game holds every key.
+   * Play. The browser also lets it go on Esc, except in fullscreen Play, where the application holds every key.
    */
   releaseMouseKey: string;
   /**
@@ -81,8 +81,8 @@ export interface EditorPrefs {
    */
   animateInterface: boolean;
   /**
-   * UI mode's device frame (gameUi/uiFrame.ts): the screen a game's UI is laid out for while it is authored, by preset
-   * id, or `'viewport'` for the viewport panel itself.
+   * UI mode's device frame (gameUi/uiFrame.ts): the screen an application's UI is laid out for while it is authored, by
+   * preset id, or `'viewport'` for the viewport panel itself.
    */
   uiFrame: string;
   /** UI mode draws the frame's safe area (a phone's notch and home bar, a TV's overscan) over it. */

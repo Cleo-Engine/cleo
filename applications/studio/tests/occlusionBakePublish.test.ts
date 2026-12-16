@@ -6,8 +6,8 @@ import { bufferSource } from '../src/player/gameSource';
 import { collectGiBakeIds } from '../src/utils/references';
 
 /**
- * Baked occlusion maps in a published game: a mesh's lightmap uv set travels with its geometry (both pack layouts),
- * and a GI Volume's occlusion bake is collected and read like its probe bake.
+ * Baked occlusion maps in a published application: a mesh's lightmap uv set travels with its geometry (both pack
+ * layouts), and a GI Volume's occlusion bake is collected and read like its probe bake.
  */
 
 const quad = () => ({

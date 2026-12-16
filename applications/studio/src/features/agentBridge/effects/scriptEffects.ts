@@ -5,7 +5,7 @@ import { walkUserNodes } from '../nodeRefs'
 import { count, note, warn, type Effect } from './effects'
 import { actionNames, scriptFacts, unsentChannels } from './scriptFacts'
 
-// What writing a script does to the game, for script_write's Effects: who runs it (nodes here, other scenes,
+// What writing a script does to the application, for script_write's Effects: who runs it (nodes here, other scenes,
 // templates), the scripts built on it, what its field changes do to the nodes that already store values, the input
 // actions it reads that the project lacks, and the events it waits for that nothing sends.
 

@@ -1,4 +1,4 @@
-// How a published game's player loads the optional features it was built with: each one a chunk of its own,
+// How a published application's player loads the optional features it was built with: each one a chunk of its own,
 // reached only through these imports. Keep each one exactly `() => import(...)`: Rollup builds the feature's chunk
 // from what that import may read, and an import awaited for its default alone would let it drop the feature's
 // script names (its `export * from './api'`).

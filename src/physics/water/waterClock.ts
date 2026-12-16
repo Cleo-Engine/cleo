@@ -1,5 +1,5 @@
 // The clock the water's waves run on, shared by the physics and the renderer, so a floating body rides
-// exactly the wave that is drawn under it. While the game's physics steps, it is the time its bodies are
+// exactly the wave that is drawn under it. While the application's physics steps, it is the time its bodies are
 // DRAWN at (physics/executor: the worker draws a little behind its clock); otherwise (Studio, or no
 // physics) the renderer's own effects clock. Worker-safe: nothing to import.
 
@@ -7,7 +7,7 @@
 const FRESH_MS = 250;
 
 export const waterClock = {
-    /** The physics' drawn time at its last update (game seconds). */
+    /** The physics' drawn time at its last update (application seconds). */
     time: 0,
     /** When it was set (performance.now()). */
     updatedAt: -Infinity,

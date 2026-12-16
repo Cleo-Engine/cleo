@@ -8,15 +8,15 @@ import { splashOf, splashScreenSpec, type ProjectSettings } from '../options/pro
 import { textureSourceBlob } from '../publish/gameIcons'
 import { startupModule } from '../publish/buildMultiSceneGameData'
 
-// The game's loading screens and startup script as Studio's Play runs them (the engine's src/core/screens): the
-// game's name and version, the project's Splash and loading settings, Cleo's logo from Studio's own brand/, and
+// The application's loading screens and startup script as Studio's Play runs them (the engine's src/core/screens): the
+// application's name and version, the project's Splash and loading settings, Cleo's logo from Studio's own brand/, and
 // texture ids read from the project. Play in the viewport has no start-up phase, so it plays no intro cards and
-// shows no start-up splash; App.loadScene's screens and whatever the startup script sets are as in the game.
+// shows no start-up splash; App.loadScene's screens and whatever the startup script sets are as in the application.
 
 /** Object URLs made for the last session's images, revoked when the next one starts. */
 let imageUrls = new Map<string, string>()
 
-/** Studio's own copy of Cleo's logo and of the brand typeface, as the game's loading screens show them. */
+/** Studio's own copy of Cleo's logo and of the brand typeface, as the application's loading screens show them. */
 export function studioLogoFiles(): { logo: string; logoPixels: string; font: string } {
   const base = import.meta.env.BASE_URL
   return { logo: `${base}brand/logo.png`, logoPixels: `${base}brand/logo-pixel.png`, font: `${base}brand/outfit.ttf` }
@@ -46,9 +46,9 @@ export function installGameScreens(
 }
 
 /**
- * Run the project's startup script (Options ▸ Project ▸ Published game ▸ Splash and loading), as a game does when
- * it starts: its module and its imports registered, then evaluated. A script that throws is reported and skipped,
- * as the game skips it. Returns whether one ran.
+ * Run the project's startup script (Options ▸ Project ▸ Published application ▸ Splash and loading), as an application
+ * does when it starts: its module and its imports registered, then evaluated. A script that throws is reported and
+ * skipped, as the application skips it. Returns whether one ran.
  */
 export function runStartupScript(
   settings: ProjectSettings, scriptAssets: readonly ScriptAsset[], scriptPaths: ReadonlyMap<string, string>,

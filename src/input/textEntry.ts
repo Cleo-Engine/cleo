@@ -1,5 +1,5 @@
 /**
- * "Is the user typing?" — the one answer every keyboard consumer shares: the game's input sampler and
+ * "Is the user typing?" — the one answer every keyboard consumer shares: the application's input sampler and
  * Studio's letter shortcuts alike.
  *
  * A key aimed at a text field is the user writing, not playing and not commanding: it must reach the

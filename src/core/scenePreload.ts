@@ -16,7 +16,7 @@ export type LoadProgressListener = (fraction: number, stage: string) => void;
 
 /** A scene a host built ahead of time: parsed and uploaded, not started, not on the engine. */
 export interface PreparedScene {
-    /** The scene's id in the game's scene table. */
+    /** The scene's id in the application's scene table. */
     readonly id: string;
     readonly scene: Scene;
     /** Let it go without entering it: its meshes, bodies and baked data go, unless another scene shares them. */
@@ -68,7 +68,7 @@ class Entry implements PreloadEntry {
     };
 }
 
-/** The scenes built ahead of time. One per game session, module-level (App's). */
+/** The scenes built ahead of time. One per application session, module-level (App's). */
 export class ScenePreloads {
     private _max = 1;
     private readonly _entries = new Map<string, Entry>();

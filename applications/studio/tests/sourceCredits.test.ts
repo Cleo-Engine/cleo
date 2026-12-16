@@ -10,7 +10,7 @@ import type { ModelAsset } from '../src/utils/models'
 import type { MaterialAsset } from '../src/utils/materials'
 import type { TextureAsset } from '../src/utils/textureAssets'
 
-// The credits of a project's downloaded assets: which of them a game ships (from its built data, or before a
+// The credits of a project's downloaded assets: which of them an application ships (from its built data, or before a
 // build from the asset graph), the CREDITS.txt a publish writes, and the Publish window's license warnings.
 
 const sketchfab = (over: Partial<AssetProvenance> & { slug?: string } = {}): AssetProvenance => ({

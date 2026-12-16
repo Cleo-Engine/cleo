@@ -1,14 +1,14 @@
 // cleo-host's settings (docs/design/netsync.md §7.2, "the host contract"). Each comes from, in order: a command-line
-// flag, an environment variable (what a container platform sets), the game's own NetSync settings (`config.netsync`
-// in game.bin, set in Studio's Project › NetSync), then the default.
+// flag, an environment variable (what a container platform sets), the application's own NetSync settings
+// (`config.netsync` in game.bin, set in Studio's Project › NetSync), then the default.
 //
-//   flag                  environment                 game config     default
+//   flag                  environment                 application config     default
 //   --game <file>         NETSYNC_GAME                                 (none: a session only)
-//   --scripts <file>      NETSYNC_SCRIPTS                              game.scripts.js beside the game
+//   --scripts <file>      NETSYNC_SCRIPTS                              game.scripts.js beside the application
 //   --example <folder>                                                 (development: pack a project folder)
-//   --serve                                                            (with --example: serve it as a web game)
+//   --serve                                                            (with --example: serve it as a web application)
 //   --dev                                                              Play › Multiplayer's host: waits for
-//                                                                      Studio's game on 127.0.0.1:4490
+//                                                                      Studio's application on 127.0.0.1:4490
 //   --cache <folder>      NETSYNC_CACHE                                .cache beside the host: where --dev and
 //                                                                      --example keep their certificate
 //   --owner-pid <n>                                                    (with --dev: stop when that process is gone)
@@ -34,14 +34,14 @@
 //   --player-template <t> NETSYNC_PLAYER_TEMPLATE     playerTemplate   (none: only the level's own player characters)
 //   --spawn x,y,z         NETSYNC_SPAWN               spawn            0,1,0
 //   --trust coop|versus   NETSYNC_TRUST               trust            coop
-//   --physics <backend>   NETSYNC_PHYSICS                              the game's
+//   --physics <backend>   NETSYNC_PHYSICS                              the application's
 
 export interface SessionSpec {
     /** The session's id: join tokens name it. */
     id: string;
-    /** Scene to start it in (the game's entry scene when absent). */
+    /** Scene to start it in (the application's entry scene when absent). */
     scene?: string;
-    /** Game mode (co-op, deathmatch…): reported on /status, and handed to the game (HostApp.session). */
+    /** Game mode (co-op, deathmatch…): reported on /status, and handed to the application (HostApp.session). */
     mode?: string;
     maxPeers?: number;
 }
@@ -69,7 +69,7 @@ export interface HostSettings {
     controlSecret?: string;
     verbose: boolean;
     physics?: string;
-    /** Left undefined when neither a flag nor the environment set them: the game's config decides (see gameDefaults). */
+    /** Left undefined when neither a flag nor the environment set them: the application's config decides (see gameDefaults). */
     tickRate?: number;
     maxPeers?: number;
     playerTemplate?: string;
@@ -81,7 +81,7 @@ export interface HostSettings {
     ownerPid?: number;
 }
 
-/** What a game says about itself in `config.netsync` (Project › NetSync). */
+/** What an application says about itself in `config.netsync` (Project › NetSync). */
 export interface GameNetSyncConfig {
     tickRate?: number;
     maxPeers?: number;
@@ -149,7 +149,7 @@ export function readSettings(argv: readonly string[], env: Record<string, string
     };
 }
 
-/** The settings a game's own config fills in where neither a flag nor the environment did. */
+/** The settings an application's own config fills in where neither a flag nor the environment did. */
 export function withGameDefaults(s: HostSettings, game: GameNetSyncConfig | undefined): Required<Pick<HostSettings, 'tickRate' | 'maxPeers' | 'spawn' | 'trust'>> & { playerTemplate?: string } {
     const g = game ?? {};
     return {

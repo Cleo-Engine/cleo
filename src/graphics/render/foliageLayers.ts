@@ -7,7 +7,7 @@ import type { FoliageLayer } from '../../terrain/foliage';
 
 /**
  * Fill `out` with the layers of the visible landscapes and Instanced Models in `scene`, and return it. `authored`
- * reads each owner's own visibility flag rather than what the editor shows (a GI capture sees what the game
+ * reads each owner's own visibility flag rather than what the editor shows (a GI capture sees what the application
  * would). An Instanced Model's layer is brought up to date with its node as it is collected.
  */
 export function collectFoliageLayers(scene: Scene, out: FoliageLayer[], authored = false): FoliageLayer[] {

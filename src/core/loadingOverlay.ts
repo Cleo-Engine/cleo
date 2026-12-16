@@ -5,7 +5,7 @@
 import { openScreen } from './screens/loadingScreen';
 
 export interface LoadingOverlayOptions {
-    /** Under the heading, in place of the game's name. */
+    /** Under the heading, in place of the application's name. */
     title?: string;
 }
 
@@ -18,7 +18,7 @@ export interface LoadingOverlay {
 
 /**
  * Cleo's loading screen over `host` (the engine viewport) until `hide`, whatever a script set with LoadingScreen.
- * Kept for code written before LoadingScreen; `App.loadScene(name, { loadingScreen })` shows the game's own.
+ * Kept for code written before LoadingScreen; `App.loadScene(name, { loadingScreen })` shows the application's own.
  */
 export function showLoadingOverlay(host: HTMLElement | null | undefined, options: LoadingOverlayOptions = {}): LoadingOverlay {
     const view = openScreen('scene', { title: options.title }, host, { forceDefault: true });

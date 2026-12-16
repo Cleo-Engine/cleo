@@ -202,7 +202,7 @@ type Shape = { readonly components: number; readonly columns: number; readonly i
 const shape = (components: number, columns: number, integer: boolean): Shape => Object.freeze({ components, columns, integer });
 // SHARED shapes, one per kind. describe() runs on every uniform write — tens of thousands a frame — and
 // returning a fresh object literal each time was the largest allocation source in the whole engine:
-// about 100 MB/s of garbage in a running game, and a GC several times a second.
+// about 100 MB/s of garbage in a running application, and a GC several times a second.
 const SHAPES = {
     float: shape(1, 1, false), vec2: shape(2, 1, false), vec3: shape(3, 1, false), vec4: shape(4, 1, false),
     int: shape(1, 1, true), ivec2: shape(2, 1, true), ivec3: shape(3, 1, true), ivec4: shape(4, 1, true),

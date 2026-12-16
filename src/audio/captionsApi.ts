@@ -1,7 +1,7 @@
 /**
- * `Captions`, for scripts and a game's settings menu: whether captions show, the sound captions, their size and
- * backing — the player's choice, kept between sessions in the game's save storage (core/save/playerPrefs.ts), over the
- * project's defaults (`config.audio.captions`) — and captions of the script's own.
+ * `Captions`, for scripts and an application's settings menu: whether captions show, the sound captions, their size and
+ * backing — the player's choice, kept between sessions in the application's save storage (core/save/playerPrefs.ts),
+ * over the project's defaults (`config.audio.captions`) — and captions of the script's own.
  */
 
 import { captionStore, parseCaptionSettings, type CaptionSettings, type CaptionShowOptions, type CaptionSize, type CaptionEntry } from './captions';

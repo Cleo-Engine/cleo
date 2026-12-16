@@ -1,10 +1,10 @@
 import { Logger } from "../../logger";
 
 // Loading a 2D body saved with the built-in platformer controller, from before the platformer moved to the
-// game's scripts (player contract 34). Its tuning is mapped in CharacterBody2DNode.parse; what this adds is
+// application's scripts (player contract 34). Its tuning is mapped in CharacterBody2DNode.parse; what this adds is
 // the DRIVER it no longer carries: a body that read the player's input itself gets a "Player Controller"
-// child controlling it, reading the same actions, so an old 2D game still runs and jumps when loaded. Its
-// dash, double jump and wall jump are the game's to script now, and are dropped with a note.
+// child controlling it, reading the same actions, so an old 2D application still runs and jumps when loaded. Its
+// dash, double jump and wall jump are the application's to script now, and are dropped with a note.
 //
 // A pure JSON transform, so parseNodeJson can call it before the class parse with no import cycle.
 

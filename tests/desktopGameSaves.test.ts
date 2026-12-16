@@ -6,9 +6,9 @@ import { createRequire } from 'module';
 import { isValidSlot as engineIsValidSlot } from '../src/core/save/doc';
 
 /**
- * The save files of a published desktop game (app-kit/desktop/gameSaves.js), which the sandboxed page reaches
+ * The save files of a published desktop application (app-kit/desktop/gameSaves.js), which the sandboxed page reaches
  * only through `window.cleoSaves` (gamePreload.js). The page names slots, never paths, so the slot check IS
- * the wall between a game and the rest of the disk; and a save that half-writes over the only copy is a
+ * the wall between an application and the rest of the disk; and a save that half-writes over the only copy is a
  * player's progress gone.
  */
 

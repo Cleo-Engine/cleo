@@ -15,7 +15,7 @@
 // (docs/studio/node-inspector.md), as every inspector row's is. Setters keep their own invariants (a clamp, a
 // cone that must stay wider than another), so a row needs no code of the card's.
 //
-// Part of the full engine only (src/cleo.ts): a published game never reads a declaration, and ships none.
+// Part of the full engine only (src/cleo.ts): a published application never reads a declaration, and ships none.
 
 import { typeOfToken, type AssetFieldKind, type PropertyTokenLike, type PropertyType } from '../core/properties/types';
 import { isAssetRef, isNodePathRef } from '../core/properties/fieldRefs';

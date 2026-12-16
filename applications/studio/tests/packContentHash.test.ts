@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { contentHashOf, packGameBin } from '../src/features/publish/pack';
 import { unpackGameBin } from '../src/player/unpack';
 
-// A NetSync host and its players compare the game's fingerprint before a player may join (docs/design/
+// A NetSync host and its players compare the application's fingerprint before a player may join (docs/design/
 // netsync.md §6.1). It must tell any two builds apart — including an edit that changes bytes but not sizes, which
 // the manifest's chunk offsets alone would not show.
 const game = (pixel: number) => ({

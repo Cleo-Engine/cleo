@@ -193,7 +193,7 @@ export class MaterialBinder {
      */
     public applyCustom(material: CustomMaterial): void {
         // The render clock (FrameView.windTime): the wind's and the water ripples' (WaterVolumeNode) clock,
-        // which runs at the game's speed when the project asks effects to follow it.
+        // which runs at the application's speed when the project asks effects to follow it.
         this._shaderManager.setUniform('u_time', this._view.windTime);
         this._shaderManager.setUniform('u_viewPos', this._view.camera.position);
         if (material.renderMode === 'forward') {
@@ -301,7 +301,7 @@ export class MaterialBinder {
         const see = scene.activeCamera?.seeThrough;
         // Kept whether or not this view cuts the hole, so a mesh's per-object record does not churn with it.
         this._camHoleLayers = see?.active ? see.layers : 0;
-        // Not in Studio's own views, not in captures and thumbnails: only the game camera has a player.
+        // Not in Studio's own views, not in captures and thumbnails: only the application camera has a player.
         if (!see || !see.active || see.strength <= 0 || see.radius <= 0 || this._view.capturing || this._view.preview
             || this._host.thumbnailMode()) {
             this._camHoleStrength = 0;

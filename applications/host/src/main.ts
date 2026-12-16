@@ -1,10 +1,10 @@
-// cleo-host (docs/design/netsync.md §7): a NetSync dedicated host. Runs a game headless at a fixed tick rate and
-// accepts players over WebTransport and WebSocket. Every setting is a flag or an environment variable (the host
-// contract, settings.ts); the game's own NetSync settings fill in the rest.
+// cleo-host (docs/design/netsync.md §7): a NetSync dedicated host. Runs an application headless at a fixed tick rate
+// and accepts players over WebTransport and WebSocket. Every setting is a flag or an environment variable (the host
+// contract, settings.ts); the application's own NetSync settings fill in the rest.
 //
 //   npm start -- --game path/to/game.bin [--scripts path/to/game.scripts.js]
 //   npm start -- --example ../../examples/sandbox --serve                 (development: publish, host and serve it)
-//   npm start                                                              (no game: a session only)
+//   npm start                                                              (no application: a session only)
 //   npm start -- --dev                                                     (Studio's Play › Multiplayer host)
 
 import path from 'node:path';
@@ -24,7 +24,7 @@ const log = createLog(settings.log);
 const cacheDir = settings.cacheDir ?? path.join(here, '..', '.cache');
 
 if (process.argv.includes('--dev')) {
-    // Play › Multiplayer's host: waits for Studio's game on localhost (devHost.ts).
+    // Play › Multiplayer's host: waits for Studio's application on localhost (devHost.ts).
     const dev = await DevHost.start({
         certificate: await cachedCertificate(cacheDir), log,
         port: settings.controlPort > 0 ? settings.controlPort : 4490, udpPort: settings.udpPort, tcpPort: settings.tcpPort,

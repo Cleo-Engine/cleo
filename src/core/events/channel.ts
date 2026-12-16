@@ -1,6 +1,7 @@
 // A Channel: one event bus, publisher and subscriber in one. The Hub (hub.ts) keeps one per name: `game` for what
 // scripts send each other, `animation` for what animators fire, `engine` for the engine's own traffic, and any a
-// game names. Events of one channel never reach another's listeners (a Broker route can forward them: broker.ts).
+// application names. Events of one channel never reach another's listeners (a Broker route can forward them:
+// broker.ts).
 //
 // Three ways to send, the same listeners for all of them:
 //   emit / publish       sync: every listener runs now, inside the call.
@@ -26,8 +27,8 @@ import { ValueSubject } from './subject';
 /** How a channel behaves. */
 export interface ChannelOptions {
     /**
-     * Its deferred events wait while the game is paused, as timers do (default true). The engine's channel is not:
-     * it flushes every frame, in Studio and while paused.
+     * Its deferred events wait while the application is paused, as timers do (default true). The engine's channel is
+     * not: it flushes every frame, in Studio and while paused.
      */
     pausable?: boolean;
     /**

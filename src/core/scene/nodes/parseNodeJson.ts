@@ -79,7 +79,7 @@ const reportedMissing = new Set<string>();
 
 /**
  * A type no core case knows: an optional feature's (src/core/features/registry.ts), when that feature is
- * installed; else a plain node, which keeps its children and transform. A published game built without the
+ * installed; else a plain node, which keeps its children and transform. A published application built without the
  * feature never meets one (publish strips them); anywhere else a feature's type with no feature installed is a
  * build that forgot to install it, and says so.
  */

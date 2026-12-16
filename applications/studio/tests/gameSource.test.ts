@@ -14,7 +14,7 @@ import { CHUNK_SIZE } from '../../../src/graphics/tilemap/chunk';
 /**
  * Reading game.bin a range at a time (player/gameSource.ts, byteSpans.ts, unpack.ts readChunkSet).
  *
- * A running game no longer holds the file: it reads the header and manifest, then each scene's chunks as the
+ * A running application no longer holds the file: it reads the header and manifest, then each scene's chunks as the
  * scene loads. Two things would fail SILENTLY: a chunk the collector does not name (the inflate then throws
  * only for the scene that has it — or, worse, a field skipped renders as missing geometry), and a chunk set
  * whose arrays alias each other or a previous visit's (one instance deforming another, or a revisit seeing

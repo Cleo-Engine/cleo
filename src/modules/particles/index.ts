@@ -1,6 +1,6 @@
 // The Particles feature (catalog id `particles`): GPU particle systems and force fields: their runtime, modules,
 // packing, meshes, custom code and the renderer's particle passes. Installed by the full engine (src/modules/all.ts);
-// a published game built with it loads it as a chunk of its own (src/modules/loaders.ts).
+// a published application built with it loads it as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { ParticleSystemNode } from "../../core/scene/nodes/particleSystemNode";

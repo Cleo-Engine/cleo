@@ -7,9 +7,9 @@ import { SCREEN_DEFAULTS, type UIScreenOptions } from "./uiScreens";
 import { createComposite, disposeComposite, type UIComposite } from "./uiComposite";
 
 /**
- * What the screen keeps out of a game's way, left, top, right and bottom, in CSS pixels: a phone's notch and home bar,
- * a TV's overscan. The page hosting the game reports it (the published player reads the browser's safe-area insets;
- * Studio's UI mode, its device frame's); a screen Canvas with `respectSafeArea` lays out inside it.
+ * What the screen keeps out of an application's way, left, top, right and bottom, in CSS pixels: a phone's notch and
+ * home bar, a TV's overscan. The page hosting the application reports it (the published player reads the browser's
+ * safe-area insets; Studio's UI mode, its device frame's); a screen Canvas with `respectSafeArea` lays out inside it.
  */
 const safeArea: [number, number, number, number] = [0, 0, 0, 0];
 export function setUISafeArea(left: number, top: number, right: number, bottom: number): void {
@@ -115,10 +115,10 @@ export class UIRootNode extends UINode {
     /** A screen Canvas lays out inside the screen's safe area (a phone's notch, a TV's overscan), not under it. */
     public get respectSafeArea(): boolean { return this._respectSafeArea; }
     public set respectSafeArea(v: boolean) { const p = this._respectSafeArea; this._respectSafeArea = !!v; this._touch(); this._notifyChange('component', 'respectSafeArea', p, this._respectSafeArea); }
-    /** Opened as a screen, it pauses the game until it closes (UI.screens.push). */
+    /** Opened as a screen, it pauses the application until it closes (UI.screens.push). */
     public get pausesGame(): boolean { return this._pausesGame; }
     public set pausesGame(v: boolean) { const p = this._pausesGame; this._pausesGame = !!v; this._touch(); this._notifyChange('component', 'pausesGame', p, this._pausesGame); }
-    /** Opened as a screen, it turns the game's own input maps off (all but `UI`) until it closes. */
+    /** Opened as a screen, it turns the application's own input maps off (all but `UI`) until it closes. */
     public get blocksGameInput(): boolean { return this._blocksGameInput; }
     public set blocksGameInput(v: boolean) { const p = this._blocksGameInput; this._blocksGameInput = !!v; this._touch(); this._notifyChange('component', 'blocksGameInput', p, this._blocksGameInput); }
     /** Opened as a screen, it frees the mouse until it closes, then captures it again if it was. */
@@ -163,10 +163,10 @@ export class UIRootNode extends UINode {
     public set hideBehindCamera(v: boolean) { const p = this._hideBehindCamera; this._hideBehindCamera = v; this._touch(); this._notifyChange('component', 'hideBehindCamera', p, v); }
 
     /**
-     * World UI: drawn INTO the frame while the game runs, so what stands in front of it hides it (a nameplate behind a
-     * wall), rather than over everything. Needs a page that can draw its own elements (Chromium's HTML-in-Canvas: the
-     * desktop app turns it on); elsewhere, and with Clamp to screen, it draws over the frame as before. In Studio's
-     * editor it is drawn over the view, to select and edit.
+     * World UI: drawn INTO the frame while the application runs, so what stands in front of it hides it (a nameplate
+     * behind a wall), rather than over everything. Needs a page that can draw its own elements (Chromium's
+     * HTML-in-Canvas: the desktop app turns it on); elsewhere, and with Clamp to screen, it draws over the frame as
+     * before. In Studio's editor it is drawn over the view, to select and edit.
      */
     public get depthComposite(): boolean { return this._depthComposite; }
     public set depthComposite(v: boolean) {

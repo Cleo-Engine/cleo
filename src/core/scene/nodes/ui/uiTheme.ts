@@ -4,8 +4,8 @@ import type { UIColor } from "./uiNode";
  * The project's UI theme: named STYLES a UI element points at (`node.style = 'Primary Button'`), so a look is
  * authored once and every element using it follows, with TOKENS (named colours and sizes, `$accent`) the styles read,
  * per-STATE blocks (hover, pressed, focused, disabled), a transition between them and the sounds an element makes, and
- * the FONTS the game loads. One theme per project: Studio keeps it in the project's settings and a published game
- * carries it in its config.
+ * the FONTS the application loads. One theme per project: Studio keeps it in the project's settings and a published
+ * application carries it in its config.
  *
  * An element with a style takes each value from it unless it overrides that value itself: setting a styled property on
  * the element marks it overridden (`node.styleOverrides`), and `resetStyleOverride` hands it back to the style.
@@ -68,7 +68,7 @@ export interface UIStyle extends UIStyleValues {
     sounds?: { hover?: string; press?: string };
 }
 
-/** A font the game loads, by the family a style or an element names. */
+/** A font the application loads, by the family a style or an element names. */
 export interface UIFontFace {
     family: string;
     /** The font file: a `data:` URL (imported into the project) or a URL. */

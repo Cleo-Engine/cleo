@@ -2,7 +2,7 @@
  * Following a 2D platform path: the walk to a take-off, the jump, the drop off a ledge, the drop through
  * a one-way platform, the flight -- as a steering answer per frame. The 2D twin of navPath.followPath,
  * and the ONE place that decides how a path leg is flown: the controller calls it every frame, and the
- * 2D bake (navGraph2D.ts) flies every candidate jump and drop with it, through the same body step the game
+ * 2D bake (navGraph2D.ts) flies every candidate jump and drop with it, through the same body step the application
  * uses (physics2d/body2d.ts), so an edge the bake keeps is an edge the agent can take.
  *
  * A LEAF: gl-matrix, the 2D physics' pure step and the intent helpers. No Node, no scene.
@@ -229,7 +229,7 @@ export interface LegResult {
 }
 
 /**
- * Fly `path` from (x, y) -- standing, moving at `vx` -- with the follower and the body step the game uses,
+ * Fly `path` from (x, y) -- standing, moving at `vx` -- with the follower and the body step the application uses,
  * at `fps`, until it reaches the end, goes wrong, falls below `floorY`, or `maxSeconds` pass.
  */
 export function simulatePath2D(world: CollisionWorld2D, agent: NavAgent2D, path: NavPath, x: number, y: number,

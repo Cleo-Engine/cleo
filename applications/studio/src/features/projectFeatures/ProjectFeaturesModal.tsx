@@ -8,7 +8,7 @@ import FeaturePicker, { type FeatureChoice } from './FeaturePicker'
 import { detectProjectUsage, detectedDisabled } from './detect'
 import { useFeatureSizes } from './featureSizes'
 
-// Project ▸ Features: which of the engine's optional features this project's games ship (the engine's
+// Project ▸ Features: which of the engine's optional features this project's applications ship (the engine's
 // src/modules/catalog.ts). Studio hides what is off; publishing strips it. Changes apply on Apply.
 
 export default function ProjectFeaturesModal({ onClose }: { onClose: () => void }) {

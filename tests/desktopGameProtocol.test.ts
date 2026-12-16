@@ -5,8 +5,8 @@ import { join } from 'path';
 import { createRequire } from 'module';
 
 /**
- * The game:// scheme of a published desktop game (app-kit/desktop/gameProtocol.js), which Publish copies next to
- * the game's main.js. The player reads game.bin through it a byte range at a time
+ * The game:// scheme of a published desktop application (app-kit/desktop/gameProtocol.js), which Publish copies
+ * next to the application's main.js. The player reads game.bin through it a byte range at a time
  * (applications/studio/src/player/gameSource.ts), so it must answer Range requests the way an HTTP server does:
  * 206 with Content-Range for a range, 200 with the whole file for none (or one it cannot honour), 416 past the end.
  * A wrong answer here is not loud: the player falls back to reading the whole file, which is exactly the memory
@@ -162,7 +162,7 @@ describe('serveGame', () => {
 describe('the desktop game folder', () => {
   it('sandboxes the page with one preload (its save files), and serves game:// through gameProtocol.js', () => {
     expect(templates.GAME_MAIN_JS).toContain("require('./gameProtocol')");
-    // The only preload is the save bridge; the game data still comes over game://.
+    // The only preload is the save bridge; the application data still comes over game://.
     expect(templates.GAME_MAIN_JS).toContain("preload: path.join(__dirname, 'gamePreload.js')");
     expect(templates.GAME_MAIN_JS).toMatch(/sandbox:\s*true/);
     expect(templates.GAME_MAIN_JS).toMatch(/nodeIntegration:\s*false/);
@@ -195,10 +195,10 @@ describe('the desktop game folder', () => {
 });
 
 /**
- * Who a published desktop game is (Options ▸ Project ▸ Published game: version, app id, icon). An installer only
- * upgrades an install with the same app id, so the one a game has must reach electron-builder unchanged, and a
- * project from before it had one must keep the id its installers were always given. None of this fails loudly:
- * a wrong id installs a second copy of the game beside the first.
+ * Who a published desktop application is (Options ▸ Project ▸ Published application: version, app id, icon). An
+ * installer only upgrades an install with the same app id, so the one an application has must reach electron-builder
+ * unchanged, and a project from before it had one must keep the id its installers were always given. None of this fails
+ * loudly: a wrong id installs a second copy of the application beside the first.
  */
 describe('the desktop game identity', () => {
   it('derives the app id an older project\'s installers had from its name, as the shell always did', () => {

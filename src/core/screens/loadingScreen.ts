@@ -1,7 +1,7 @@
-// The screen a game shows while it loads: as it starts (its splash) and while `App.loadScene` switches scenes.
-// Cleo's look by default (cleoLook.ts): the logo filling with progress, CLEO ENGINE, and the game's name and version.
-// A game restyles it with `LoadingScreen.style()`, or replaces it with a screen of its own (`LoadingScreen.use()`);
-// the project's Splash and loading settings in Studio are the style it starts from.
+// The screen an application shows while it loads: as it starts (its splash) and while `App.loadScene` switches scenes.
+// Cleo's look by default (cleoLook.ts): the logo filling with progress, CLEO ENGINE, and the application's name and
+// version. An application restyles it with `LoadingScreen.style()`, or replaces it with a screen of its own
+// (`LoadingScreen.use()`); the project's Splash and loading settings in Studio are the style it starts from.
 //
 // HOST-level DOM, not scene UI: a scene switch disposes the outgoing scene halfway through, and the incoming one has
 // not parsed yet; only something outside both stays on screen across the swap. The published player adopts the
@@ -25,7 +25,7 @@ export type ImageRef = Texture | string;
 export interface LoadingScreenStyle {
     /** The heading. Default: CLEO ENGINE. '' hides it. */
     title?: string;
-    /** Under the heading. Default: the game's name and version, `Name (1.0.2)`. '' hides it. */
+    /** Under the heading. Default: the application's name and version, `Name (1.0.2)`. '' hides it. */
     subtitle?: string;
     /** CSS colours: the background, the text, and the glow's and bar's. */
     background?: string;
@@ -42,13 +42,13 @@ export interface LoadingScreenStyle {
 
 /** What a screen is shown for. */
 export interface LoadingScreenInfo {
-    /** `startup`: the game is starting (its splash). `scene`: `App.loadScene` is switching scenes. */
+    /** `startup`: the application is starting (its splash). `scene`: `App.loadScene` is switching scenes. */
     kind: 'startup' | 'scene';
     /** The load's title: `loadingScreen: { title }`, else 'Loading'. */
     title: string;
     /** The scene being loaded (a scene switch). */
     scene?: string;
-    /** The game's name and version, as published. */
+    /** The application's name and version, as published. */
     game: { name: string; version: string };
 }
 
@@ -61,8 +61,8 @@ export interface LoadingScreenView {
 }
 
 /**
- * Builds a screen of your own into `container`: an element covering the game (the page for the splash, the game's
- * view for a scene switch), already on the page and empty. Return how the engine drives it.
+ * Builds a screen of your own into `container`: an element covering the application (the page for the splash, the
+ * application's view for a scene switch), already on the page and empty. Return how the engine drives it.
  */
 export type LoadingScreenFactory = (container: HTMLElement, info: LoadingScreenInfo) => LoadingScreenView;
 
@@ -87,8 +87,8 @@ function merged(into: LoadingScreenStyle, style: LoadingScreenStyle | null | und
 
 /**
  * The loading screen, for scripts: `import { LoadingScreen } from 'cleo'`. Restyle Cleo's screen with `style()`, or
- * hand over one of your own with `use()`. Set it from the startup script (Options ▸ Project ▸ Published game) to
- * change the game's splash too; from any other script, it applies to the next `App.loadScene`.
+ * hand over one of your own with `use()`. Set it from the startup script (Options ▸ Project ▸ Published application) to
+ * change the application's splash too; from any other script, it applies to the next `App.loadScene`.
  */
 export const LoadingScreen = {
     /** Changes the look: the fields given are merged over the current ones. */
@@ -108,23 +108,23 @@ export const LoadingScreen = {
     get current(): Readonly<LoadingScreenStyle> {
         return merged(baseStyle, scriptStyle);
     },
-    /** Whether a screen of the game's own (`use`) is in place. */
+    /** Whether a screen of the application's own (`use`) is in place. */
     get custom(): boolean {
         return factory !== null;
     },
 };
 
-/** Host: the game's name and version, for the default subtitle and `LoadingScreenInfo.game`. */
+/** Host: the application's name and version, for the default subtitle and `LoadingScreenInfo.game`. */
 export function setGameIdentity(identity: { name?: string; version?: string } | null): void {
     game = { name: identity?.name ?? '', version: identity?.version ?? '' };
 }
 
-/** Host: the game's name and version as set. */
+/** Host: the application's name and version as set. */
 export function gameIdentity(): { name: string; version: string } {
     return { ...game };
 }
 
-/** Host: the style the project's settings give (Studio: Options ▸ Project ▸ Published game ▸ Splash and loading). */
+/** Host: the style the project's settings give (Studio: Options ▸ Project ▸ Published application ▸ Splash and loading). */
 export function setBaseScreenStyle(style: LoadingScreenStyle | null): void {
     baseStyle = merged({}, style);
 }
@@ -152,7 +152,7 @@ export function setImageResolver(resolver: ((id: string) => Promise<string | nul
     }
 }
 
-/** Host: forget what scripts set (style, factory, start-up cards): a new Play, or a game starting. */
+/** Host: forget what scripts set (style, factory, start-up cards): a new Play, or an application starting. */
 export function resetScreens(): void {
     LoadingScreen.reset();
     for (const hook of resetHooks) hook();
@@ -163,7 +163,7 @@ export function onResetScreens(hook: () => void): void {
     resetHooks.add(hook);
 }
 
-// What scripts set lasts as long as their modules: a new Play, or a game starting, clears both.
+// What scripts set lasts as long as their modules: a new Play, or an application starting, clears both.
 onScriptModulesReset(resetScreens);
 
 /** An image reference as a URL, or null: a texture id waits for the host's resolver. */
@@ -302,7 +302,7 @@ function driveCleoScreen(root: HTMLElement, pending: { logo?: ImageRef; backgrou
 export interface OpenScreenOptions {
     /**
      * The page's own screen to take over (the published player's #cleo-loading): kept when it already shows this
-     * look, else replaced in place. Removed when the game's own screen (`use`) is shown instead.
+     * look, else replaced in place. Removed when the application's own screen (`use`) is shown instead.
      */
     adopt?: HTMLElement | null;
     /** Cleo's screen whatever a script set (showLoadingOverlay). */
@@ -310,14 +310,14 @@ export interface OpenScreenOptions {
 }
 
 /**
- * Host: shows the loading screen for a load over `host` (the page's body for the start-up, the game's view for a
+ * Host: shows the loading screen for a load over `host` (the page's body for the start-up, the application's view for a
  * scene switch), until the view's `close()`. A no-op without a DOM or a host element.
  */
 export function openScreen(kind: LoadingScreenInfo['kind'], load: { title?: string; scene?: string }, host: HTMLElement | null | undefined, options: OpenScreenOptions = {}): LoadingScreenView {
     if (!host || typeof document === 'undefined') return NOOP_VIEW;
     const info: LoadingScreenInfo = { kind, title: load.title ?? 'Loading', scene: load.scene, game: gameIdentity() };
     const fixed = kind === 'startup';
-    // A scene's screen is placed against the game's view, which a static element would not be.
+    // A scene's screen is placed against the application's view, which a static element would not be.
     if (!fixed && getComputedStyle(host).position === 'static') host.style.position = 'relative';
     ensureScreenStyles();
 
@@ -341,7 +341,7 @@ export function openScreen(kind: LoadingScreenInfo['kind'], load: { title?: stri
     }
 
     // A load's own title (App.loadScene's `{ title }`) is the line under the heading for this screen, in place of
-    // the game's name: the stage line under the logo goes on to name each step.
+    // the application's name: the stage line under the logo goes on to name each step.
     const style = merged(baseStyle, options.forceDefault ? {} : scriptStyle);
     if (load.title) style.subtitle = load.title;
     const { look, pending } = resolveLook(style);

@@ -67,9 +67,9 @@ function localPrefabs(): Plugin {
 }
 
 /**
- * Play in window's page (play.html) opens on the splash a published game does (src/core/screens/cleoPage.ts), with
- * Studio's own copy of Cleo's logo. The game's name and version are not known until its pack is read: the player
- * (boot.tsx) then puts up the screen with them in place of this one.
+ * Play in window's page (play.html) opens on the splash a published application does (src/core/screens/cleoPage.ts),
+ * with Studio's own copy of Cleo's logo. The application's name and version are not known until its pack is read: the
+ * player (boot.tsx) then puts up the screen with them in place of this one.
  */
 function playPageSplash(): Plugin {
   let base = '/'
@@ -156,7 +156,7 @@ export default mergeConfig(engineConfig, defineConfig({
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, 'index.html'),
-        // Play in window: the game page Studio opens in a window (and a process) of its own. Built with
+        // Play in window: the application page Studio opens in a window (and a process) of its own. Built with
         // Studio, not with the published player (vite.player.config.ts), so it can never be a build
         // behind the engine Studio runs, and it loads any physics backend as Studio does.
         play: path.resolve(__dirname, 'play.html'),

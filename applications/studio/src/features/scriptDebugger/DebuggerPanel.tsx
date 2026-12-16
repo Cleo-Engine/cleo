@@ -200,7 +200,7 @@ function BreakpointRow({ b, state }: { b: ScriptBreakpoint; state?: string }) {
 }
 
 /**
- * The Debugger panel. In the browser it says how to debug there (F12 in the game window); with VS Code as
+ * The Debugger panel. In the browser it says how to debug there (F12 in the application window); with VS Code as
  * the debugger, how to attach it; otherwise it is Cleo's own debugger.
  */
 export default function DebuggerPanel() {
@@ -211,7 +211,7 @@ export default function DebuggerPanel() {
 }
 
 /**
- * Cleo's own debugger: stop, step and continue a game playing in a window; where it stopped (the call
+ * Cleo's own debugger: stop, step and continue an application playing in a window; where it stopped (the call
  * stack), what the variables hold, and every breakpoint in the project.
  */
 function CleoDebugger() {

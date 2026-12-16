@@ -3,9 +3,9 @@ import { liveGame, useLiveGame } from '../playWindow/liveGame';
 import { liveRows } from '../playWindow/liveRows';
 import { Chevron, NodeTypeGlyph, ScriptIcon, plainNodeRole } from './sceneNodeParts';
 
-// The Scene panel's Game tree: the scene tree of a game running in a window, live (playWindow/liveGame.ts). Picking a
-// node shows it in the Properties panel, where it can be changed in the running game. Nothing here changes the scene
-// being edited.
+// The Scene panel's Application tree: the scene tree of an application running in a window, live
+// (playWindow/liveGame.ts). Picking a node shows it in the Properties panel, where it can be changed in the running
+// application. Nothing here changes the scene being edited.
 
 const INDENT = 12;
 const GUTTER = 6;
@@ -16,7 +16,7 @@ export default function LiveGameTree({ filter }: { filter: string }) {
   const { tree, selectedId } = useLiveGame();
   const [opened, setOpened] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   // Takes the keyboard on a click, so Studio's node keys (Delete, Ctrl+D...), which act on the scene's selection, do
-  // not fire while the game's tree is in front.
+  // not fire while the application's tree is in front.
   const listRef = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => tree ? liveRows(tree.nodes, opened, filter) : [], [tree, opened, filter]);
   const filtering = filter.trim() !== '';

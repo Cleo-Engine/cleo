@@ -3,8 +3,8 @@ import { mat4, vec3 } from 'gl-matrix';
 import type { Scene, Animator } from 'cleo';
 import { LineBuffer } from './windFieldOverlay';
 
-// Motion-matching trails, drawn in the running game while the eye menu's Animation cards switch is on (its Runtime
-// side), for each character a motion-matching state is playing on, and only for those:
+// Motion-matching trails, drawn in the running application while the eye menu's Animation cards switch is on (its
+// Runtime side), for each character a motion-matching state is playing on, and only for those:
 //
 //  - its TRACK: where it has been over the last two seconds (grey), with a short tick across it wherever a search
 //    switched to another stretch of the captures;

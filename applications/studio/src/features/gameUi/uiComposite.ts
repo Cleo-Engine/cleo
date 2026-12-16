@@ -2,12 +2,13 @@ import type { UINode, UIRootNode } from 'cleo'
 import { elementCaptureSupported } from './uiElementCapture'
 import { GAME_UI_FONT, isUI } from './uiTypes'
 
-// World panels drawn INTO the game's frame (UIRootNode.depthComposite), so the world in front of them hides them: a
-// nameplate behind a wall. The page draws a copy of the panel's elements into a canvas of its own (HTML-in-Canvas, as
-// a movie's frames are: uiElementCapture.ts) whenever they change, and hands the picture to the engine, which shows it
-// as a depth-tested quad over exactly where the panel is. The panel's own elements stay on the page, unseen, for the
-// pointer and the focus; the copy carries their look, the focus ring included. Only while the game runs, and only
-// where the page can draw its elements: elsewhere the panel draws over the frame as it always did.
+// World panels drawn INTO the application's frame (UIRootNode.depthComposite), so the world in front of them hides
+// them: a nameplate behind a wall. The page draws a copy of the panel's elements into a canvas of its own
+// (HTML-in-Canvas, as a movie's frames are: uiElementCapture.ts) whenever they change, and hands the picture to the
+// engine, which shows it as a depth-tested quad over exactly where the panel is. The panel's own elements stay on the
+// page, unseen, for the pointer and the focus; the copy carries their look, the focus ring included. Only while the
+// application runs, and only where the page can draw its elements: elsewhere the panel draws over the frame as it
+// always did.
 
 /** A composited panel's canvas, and the copy of its elements drawn into it. */
 interface Capture {

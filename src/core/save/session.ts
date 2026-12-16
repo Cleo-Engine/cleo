@@ -1,4 +1,4 @@
-// The save SESSION: the game state that outlives a scene — `SaveGame` globals and every visited scene's
+// The save SESSION: the application state that outlives a scene — `SaveGame` globals and every visited scene's
 // memory — for one play session. A save writes it out; a load replaces it and rebuilds the scene from it.
 //
 // Hosts (Studio's play mode, the published player) build every runtime scene through
@@ -16,11 +16,11 @@ import { indexNodeJson, livePathOf } from './nodePaths';
 interface SaveSession {
     /** `SaveGame.set` values, JSON-encoded (values.ts). */
     globals: Map<string, unknown>;
-    /** Every visited scene's memory, by scene key (its id in the game's scene table). */
+    /** Every visited scene's memory, by scene key (its id in the application's scene table). */
     scenes: Map<string, SceneMemory>;
     /** Seconds of play carried in from the save this session began from. */
     playTimeBase: number;
-    /** The engine's game clock (ms) when the session began. */
+    /** The engine's application clock (ms) when the session began. */
     clockMark: number;
     /** The slot this session was loaded from, if any. */
     loadedFrom: string | null;
@@ -49,7 +49,7 @@ export function onSaveSessionReset(fn: () => void): void {
 
 /**
  * Start a new, empty session: no globals, no scene memory, play time from zero. Studio calls this when
- * Play starts and stops; a published game starts with one.
+ * Play starts and stops; a published application starts with one.
  */
 export function resetSaveSession(): void {
     session = freshSession();
@@ -57,7 +57,7 @@ export function resetSaveSession(): void {
     for (const fn of resetHooks) fn();
 }
 
-/** A new game in the same session: globals and scene memory cleared, play time from zero. */
+/** A new application in the same session: globals and scene memory cleared, play time from zero. */
 export function clearSaveSession(): void {
     session = freshSession();
 }
@@ -104,8 +104,8 @@ const builtFrom = new WeakMap<Scene, { session: SaveSession; memory: SceneMemory
 
 /**
  * Whether `scene` was built from what the session remembers of it NOW. A scene built ahead of time (App.preloadScene)
- * took its key's memory as it was then: leaving that scene since, loading a save or starting a new game makes it a
- * scene the player would not come back to, and it must be built again. True for a scene not built through the
+ * took its key's memory as it was then: leaving that scene since, loading a save or starting a new application makes it
+ * a scene the player would not come back to, and it must be built again. True for a scene not built through the
  * session.
  */
 export function sceneMemoryIsCurrent(scene: Scene): boolean {
@@ -116,7 +116,7 @@ export function sceneMemoryIsCurrent(scene: Scene): boolean {
 }
 
 /**
- * Parse `json` (a scene: `{ scene, textures }`) into `scene` the way a running game must: with the session's
+ * Parse `json` (a scene: `{ scene, textures }`) into `scene` the way a running application must: with the session's
  * memory for `sceneKey` written in before the parse and applied after it. Every host builds its runtime
  * scenes through this. Does not start the scene.
  *

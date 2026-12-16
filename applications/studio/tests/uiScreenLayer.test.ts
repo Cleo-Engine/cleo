@@ -5,8 +5,9 @@ import { uiStackIndex } from '../src/features/gameUi/uiTypes'
 import { syncUI, type UIBinding, type UIRegistry } from '../src/features/gameUi/uiSync'
 
 // A Canvas open as a screen (UI.screens) draws over every other root, the top screen highest, and one that blocks what
-// is below takes every click over it while the game runs, so the HUD and the game under a menu are not clicked. There is
-// no engine here, so each screen is closed by its root (remove) rather than as the current scene's top (pop).
+// is below takes every click over it while the application runs, so the HUD and the application under a menu are not
+// clicked. There is no engine here, so each screen is closed by its root (remove) rather than as the current scene's
+// top (pop).
 
 const scenes: Scene[] = []
 const roots: UIRootNode[] = []

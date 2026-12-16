@@ -1,6 +1,6 @@
-// The engine API every Cleo program runs on: what a published game carries, and what its scripts reach as
+// The engine API every Cleo program runs on: what a published application carries, and what its scripts reach as
 // `import { ... } from 'cleo'`. The full engine (./cleo.ts) is this plus Studio's tools -- the model
-// importers (assimp, glTF, FBX), the script compiler and the movie renderer -- which a published game never
+// importers (assimp, glTF, FBX), the script compiler and the movie renderer -- which a published application never
 // runs and so does not ship. The published player imports this module (`cleo/cleoCore`); Studio, Play in
 // window and the tests import ./cleo.ts.
 
@@ -576,16 +576,16 @@ export type { ShaderOptimizerStats, PipelineRecipe } from "./graphics/shaderOpti
 // Background shader builds as they happen, for Studio's progress popup.
 export { shaderActivity } from "./graphics/shaderActivity";
 export type { ShaderActivity, ShaderBuild } from "./graphics/shaderActivity";
-// A published game's shader library: which program needs which module, and the library the player installs.
+// A published application's shader library: which program needs which module, and the library the player installs.
 export { programModules } from "./graphics/render/programs";
 export { installShaderLibrary, shadersAreLibraryHandles } from "./graphics/shaderLibrary";
-// The optional features' registry: a published game's player installs the ones it was built with.
+// The optional features' registry: a published application's player installs the ones it was built with.
 export {
     installFeature, installFeatures, restrictFeatures, setAbsentFeatureNames, isFeatureInstalled, featureApiNames, featureFactory,
     type FeatureModule, type FeatureRegistrar,
 } from "./core/features/registry";
 export type { ShaderLibrary, ShaderLibraryEntry, ShaderModuleData } from "./graphics/shaderLibrary";
-// The optional features a project can leave out of its games (Project ▸ Features), as data.
+// The optional features a project can leave out of its applications (Project ▸ Features), as data.
 export { FEATURES, FEATURE_GROUPS, FEATURE_PRESETS, featureById, enabledFeatures, dependentsOf, featureOfNodeType, presetMatching } from "./modules/catalog";
 export { EXPERIMENTAL_NOTE, isExperimentalFeature, experimentalFeatureOfNodeType, experimentalNoteOf } from "./modules/catalog";
 export type { FeatureDef, FeatureGroup, FeaturePreset } from "./modules/catalog";
@@ -657,7 +657,8 @@ export {
 } from "./core/properties/fieldRefs";
 export type { AssetFieldRef, NodePathRef, AssetTable, AssetResolver } from "./core/properties/fieldRefs";
 export { relativeNodePath, nodeAtRelativePath, livePathOf, liveNodeAtPath } from "./core/save/nodePaths";
-// Live data's seams into the core (the feature itself is src/modules/data): the sources a game was published with, and its hub.
+// Live data's seams into the core (the feature itself is src/modules/data): the sources an application was published
+// with, and its hub.
 export { setDataSourceConfig, dataSourceConfig, onDataSourceConfig, setDataHubAccess, dataHubAccess, type DataHubAccess } from "./core/data/dataConfig";
 export {
     compilePropertyPath, isTransformPath, captureVisibility, snapshotValue, type PropertyAccessor,
@@ -716,7 +717,7 @@ export {
 } from "./core/screens/cleoLook";
 export type { ResolvedScreenLook, LookStyle } from "./core/screens/cleoLook";
 export type { GameHost, LoadProgressListener, LoadSceneOptions, PreloadSceneOptions, PreparedScene } from "./core/app";
-// Saving and loading game state: `SaveGame` for scripts; the store and runtime-scene parse for hosts.
+// Saving and loading application state: `SaveGame` for scripts; the store and runtime-scene parse for hosts.
 export * from "./core/save";
 export type { NodeSaveInfo } from "./core/scene/nodes/node";
 export type { SceneSaveState } from "./core/scene/scene";
@@ -744,7 +745,7 @@ export {
     type AudioKey, type MixOptions,
 } from "./audio/movieAudio";
 
-// What a user script's `import { ... } from 'cleo'` resolves to in a published game: this module's own
+// What a user script's `import { ... } from 'cleo'` resolves to in a published application: this module's own
 // namespace. ./cleo.ts registers the full engine over it. Must stay the LAST statement: the self-import only
 // works once every re-export above has been evaluated.
 import * as CleoCoreAPI from "./cleoCore";

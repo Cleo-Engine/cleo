@@ -6,7 +6,7 @@
 // It lives in the engine rather than in a project because it has to exist in the standalone player as
 // well as Studio. Studio registers its 'Null' fallback into `TextureManager` at boot and the
 // player does not, so a built-in registered that way would work in Studio and silently disappear
-// from every published game. This module has no such asymmetry: it is imported, so it is simply there.
+// from every published application. This module has no such asymmetry: it is imported, so it is simply there.
 //
 // Base64 rather than an image import because the engine emits no assets of its own and src/ imports no
 // images -- see the generator script for the full reasoning.

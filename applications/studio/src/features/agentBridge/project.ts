@@ -12,7 +12,7 @@ import { projectInfo } from './status'
 
 // project: the project's own settings, a section at a time, read or changed as data, each change one undo step:
 // its input actions (with a short binding grammar, inputBinds.ts), collision layers, physics, audio, the open
-// scene's render settings, UI theme and text, autoloads, 2D, splash, identity and the published game's options.
+// scene's render settings, UI theme and text, autoloads, 2D, splash, identity and the published application's options.
 // Every section is checked by the parse Studio itself loads it with, and a field it does not have is named.
 // Reading `publish` also runs the Publish window's checks; a build opens that window for the user to accept.
 
@@ -170,7 +170,7 @@ export async function project(p: any, getHost: GetHost): Promise<CommandResult> 
   const label = `Project ${p.section}`
   section.put(h, next)
   h.history.push({ label, undo: () => section.put(getHost(), before), redo: () => section.put(getHost(), next) })
-  // What the change does to the game (effects/projectEffects.ts).
+  // What the change does to the application (effects/projectEffects.ts).
   let effects = ''
   try {
     const e = h.engine

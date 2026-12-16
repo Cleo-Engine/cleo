@@ -33,11 +33,11 @@ export interface PlayLabelInput {
   phase: PlayPhase
   /** Simulate's session (the phase says "paused" for both kinds). */
   simulating?: boolean
-  /** The game playing in its own window, when there is one. */
+  /** The application playing in its own window, when there is one. */
   window?: { status: 'idle' | 'building' | 'starting' | 'running' | 'paused' | 'failed'; scene?: string | null; rebuilding?: boolean } | null
-  /** The game in its window is stopped in the script debugger. */
+  /** The application in its window is stopped in the script debugger. */
   stoppedInDebugger?: boolean
-  /** The game's time scale (1 is real time). */
+  /** The application's time scale (1 is real time). */
   timeScale?: number
 }
 
@@ -49,7 +49,7 @@ export function timeScaleText(scale: number): string {
 /** Whether the time scale is worth showing: not real time. */
 const scaled = (s: number | undefined): s is number => s !== undefined && Number.isFinite(s) && Math.abs(s - 1) > 1e-3
 
-/** Play, Simulate or Pause in the viewport, or the game in its own window; nothing when no game runs. */
+/** Play, Simulate or Pause in the viewport, or the application in its own window; nothing when no application runs. */
 export function playLabel(input: PlayLabelInput): StatusLabel | null {
   const w = input.window
   if (w && w.status !== 'idle') {

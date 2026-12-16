@@ -3,7 +3,7 @@ import { tileWaterInfo, type WaterInfo } from '../waterInfo';
 // The bytes of a Water bake (`.cwtr`): a baked water info grid and the signature of what it was baked
 // from. Stored, published and exported like a GI Volume's capture: the node names it by `bakeId`, and the
 // bytes live in the bake registry (graphics/render/gi/giBakeRegistry.ts, which holds every kind of bake by
-// id), filled from the project's storage or the game's data before any scene is parsed.
+// id), filled from the project's storage or the application's data before any scene is parsed.
 //
 // Layout, little-endian: "CWTR", u32 version, u32 nx, u32 nz, f64 originX, f64 originZ, f64 cell,
 // f64 oceanLevel (NaN = none), u32 signature bytes + UTF-8 signature, padding to 4, then info0 and info1

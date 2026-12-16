@@ -2,8 +2,8 @@ import ReactDOM from 'react-dom/client';
 import { featureFactory, type Scene } from 'cleo';
 import UILayer from '../features/gameUi/UILayer';
 
-// The game's UI layer (its UI nodes, drawn as DOM over the canvas), a part of the published player of its own
-// (vite.player.config.ts `ui-host`): React and the UI layer ship only with a game built with the UI feature.
+// The application's UI layer (its UI nodes, drawn as DOM over the canvas), a part of the published player of its own
+// (vite.player.config.ts `ui-host`): React and the UI layer ship only with an application built with the UI feature.
 // boot.tsx imports it on demand.
 
 /** Render the UI layer into a layer of its own inside `root` (#ui-root). `getScene` follows App.loadScene. */
@@ -14,7 +14,7 @@ export function mountUILayer(root: HTMLElement, getScene: () => Scene | null): v
   root.appendChild(host);
   ReactDOM.createRoot(host).render(<UILayer getScene={getScene} interactive />);
   watchSafeArea(root);
-  // A device that asks for less motion gets UI animations that land at once (a game's settings may change it).
+  // A device that asks for less motion gets UI animations that land at once (an application's settings may change it).
   const reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   if (reduce?.matches) featureFactory<(on: boolean) => void>('uiReducedMotion')?.(true);
 }

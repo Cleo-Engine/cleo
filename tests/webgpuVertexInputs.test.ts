@@ -3,7 +3,7 @@ import { programTable } from '../src/graphics/render/programs';
 import { isVertexInputType } from '../src/graphics/rhi/webgpu/webgpuShaderProgram';
 
 // The WebGPU device refuses a program whose vertex inputs it has no format for, and it builds the whole table before
-// the first frame: one such program kept every game from starting on WebGPU, while WebGL 2 (which reflects the
+// the first frame: one such program kept every application from starting on WebGPU, while WebGL 2 (which reflects the
 // inputs off the linked program) drew it fine.
 
 describe('the program table on WebGPU', () => {

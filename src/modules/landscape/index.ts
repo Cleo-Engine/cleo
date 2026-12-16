@@ -1,7 +1,7 @@
 // The Landscape feature (catalog id `landscape`): sculpted terrain with painted layers and its scattered foliage,
 // which draws through the Foliage & instancing feature's renderer (src/modules/instancing), so it depends on that.
-// Installed by the full engine (src/modules/all.ts); a published game built with it loads it as a chunk of its own
-// (src/modules/loaders.ts).
+// Installed by the full engine (src/modules/all.ts); a published application built with it loads it as a chunk of its
+// own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { LandscapeNode } from "../../core/scene/nodes/landscapeNode";

@@ -1,5 +1,5 @@
-// Every example project opens and plays: its main scene loaded the way a published game loads it, on the headless
-// engine (cleo/testing openProject), and stepped for a few seconds without a single error logged. Run by each
+// Every example project opens and plays: its main scene loaded the way a published application loads it, on the
+// headless engine (cleo/testing openProject), and stepped for a few seconds without a single error logged. Run by each
 // example's tests/boots.test.ts.
 
 import { describe, it, expect, vi } from 'vitest'

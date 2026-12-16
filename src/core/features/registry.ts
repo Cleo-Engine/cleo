@@ -1,6 +1,6 @@
 // The engine's optional features, as code: what each one plugs into the core when it is installed. A published
-// game's player loads only the features the game was built with (applications/studio/src/player/boot.tsx, through
-// src/modules/loaders.ts), each a chunk of its own; the full engine (src/cleo.ts) installs all of them
+// application's player loads only the features the application was built with (applications/studio/src/player/boot.tsx,
+// through src/modules/loaders.ts), each a chunk of its own; the full engine (src/cleo.ts) installs all of them
 // (src/modules/all.ts). The catalog of the same features, as data, is src/modules/catalog.ts.
 //
 // The core never imports a feature module as a value: it asks this registry instead -- for the parser of a node
@@ -46,7 +46,7 @@ const installed = new Map<string, Installed>();
 const order: string[] = [];
 /** The features lookups may see; null: every installed one. */
 let allowed: ReadonlySet<string> | null = null;
-/** Engine names of features a published game was built without, by name: the feature's label. */
+/** Engine names of features a published application was built without, by name: the feature's label. */
 let absentNames = new Map<string, string>();
 const listeners = new Set<() => void>();
 let version = 0;
@@ -95,7 +95,7 @@ export function installFeatures(modules: readonly FeatureModule[]): void {
 }
 
 /**
- * Let lookups see only these features (null: all installed): a published game's set, which Play in window
+ * Let lookups see only these features (null: all installed): a published application's set, which Play in window
  * reproduces in the full engine. A feature outside it behaves as if it were not installed.
  */
 export function restrictFeatures(ids: Iterable<string> | null): void {
@@ -103,7 +103,7 @@ export function restrictFeatures(ids: Iterable<string> | null): void {
     changed();
 }
 
-/** Engine names a published game was built without, each with its feature's label (config.absentApi). */
+/** Engine names a published application was built without, each with its feature's label (config.absentApi). */
 export function setAbsentFeatureNames(names: Readonly<Record<string, string>> | null): void {
     absentNames = new Map(Object.entries(names ?? {}));
     changed();
@@ -162,14 +162,14 @@ export interface UnavailableName {
     /**
      * True when an installed feature's own module exports it (a feature kept out by {@link restrictFeatures}):
      * then it is the feature's for certain, even where the full engine's barrel carries it too. False for a
-     * name a published game was only told about (config.absentApi), which never hides one the runtime has.
+     * name a published application was only told about (config.absentApi), which never hides one the runtime has.
      */
     readonly owned: boolean;
 }
 
 /**
  * Names a script must not find: those of installed features kept out by {@link restrictFeatures}, and those a
- * published game says it was built without.
+ * published application says it was built without.
  */
 export function unavailableFeatureNames(labelOf: (id: string) => string): Map<string, UnavailableName> {
     const out = new Map<string, UnavailableName>();

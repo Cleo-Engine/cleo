@@ -152,7 +152,7 @@ const ROOM_FRAME = '__editor__RoomFrame';
 /** Inside a room that sets a camera zoom: the view the Camera 2D shows there (a child of the room's outline). */
 const ROOM_ZOOM_FRAME = '__editor__RoomZoomFrame';
 const CAMERA2D_FRAME = '__editor__Camera2DFrame';
-/** A 2D game camera's frame colour, and the colour of the view a room's camera zoom shows. */
+/** A 2D camera's frame colour, and the colour of the view a room's camera zoom shows. */
 const CAMERA2D_FRAME_COLOR: [number, number, number] = [0.95, 0.85, 0.35];
 /** A 2D body's, collider's or area's box, or a light occluder's outline: drawn by their eye-menu rows, coloured by kind. */
 const BOX2D_FRAME = '__editor__Box2DFrame';
@@ -656,7 +656,7 @@ const iconChildName = (node: Node): string => ICON_CHILD[node.nodeType] ?? VIEWP
 /**
  * Whether a Collider's or 3D Trigger's wireframe draws: its eye-menu row is on, or it is the node selected in Studio
  * (or Simulate, the Editor channel). Selecting it is the request to see, and edit (CollisionGizmo), its shapes, as a
- * selected GI volume shows its probes; a running game (the Runtime channel) has no selection.
+ * selected GI volume shows its probes; a running application (the Runtime channel) has no selection.
  */
 export function collisionWireShown(rowOn: boolean, nodeId: string, selectedId: string | null, channel: DebugChannel): boolean {
   return rowOn || (channel === 'editor' && nodeId === selectedId);
@@ -805,7 +805,7 @@ function ensureRoomZoomFrame(room: Room2DNode, outline: ModelNode) {
   outline.addChild(frame);
 }
 
-// A 2D game camera's reference frame: the view it shows at zoom 1, its reference resolution in world units,
+// A 2D camera's reference frame: the view it shows at zoom 1, its reference resolution in world units,
 // on the XY plane under the camera (which sits in front of it looking down -Z, turned 180 degrees about Y,
 // so its local +Z is the world's -Z). Followed per frame, like the room's.
 function ensureCamera2DFrame(cam: Camera2DNode) {
@@ -1973,8 +1973,8 @@ export function reconcileEditorHelpers(
     /** Every selected node, `selectedId` among them: a selected directional light shows its direction arrow. */
     selectedIds?: ReadonlySet<string>;
     /**
-     * Draw each motion-matched character's trails (motionTrailsOverlay.ts): while the game runs, with the eye menu's
-     * Animation cards switch.
+     * Draw each motion-matched character's trails (motionTrailsOverlay.ts): while the application runs, with the eye
+     * menu's Animation cards switch.
      */
     motionTrails?: boolean;
   } = {},
@@ -2143,7 +2143,7 @@ export function reconcileEditorHelpers(
   if (options.motionTrails) ensureMotionTrails(scene);
   else dropMotionTrails(scene);
 
-  // 5. Trigger wireframes (green), following each Trigger's world transform. While the game runs, the live
+  // 5. Trigger wireframes (green), following each Trigger's world transform. While the application runs, the live
   // overlay draws every trigger in the physics world instead — the authored ones included.
   const physics = (scene as any).physics as LiveTriggerSource | undefined;
   const live = !!options.liveTriggers && !!physics;

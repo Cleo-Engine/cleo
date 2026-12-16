@@ -85,7 +85,7 @@ export async function assetFiles(p: any, getHost: GetHost): Promise<CommandResul
   if (action === 'move') {
     const moves: AssetMove[] = Array.isArray(p.moves) ? p.moves : []
     if (!moves.length) throw new Error('move needs `moves`: [{ from, to }]. `to` is a folder ("/Props/") or a new path.')
-    // Poly Haven and Creator: out into the game's folders, never in (utils/assetRoots.ts).
+    // Poly Haven and Creator: out into the application's folders, never in (utils/assetRoots.ts).
     const plan = planAssetMoves(env.vfs(), moves, { roots: ctx.externalRoots, isLinked: e => isCreatorLinked(e.kind, e.assetId) })
     if (plan.errors.length) throw new Error(`Nothing was moved: ${plan.errors.join('; ')}.`)
     if (!plan.pairs.length) return { text: 'Nothing to move: every asset is where it was asked to go.' }

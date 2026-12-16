@@ -1,5 +1,5 @@
 // The script debugger inside a Script tab's Monaco editor: breakpoints in the glyph margin (click to
-// toggle, right-click for the rest), the line the game is stopped on, and the values under the mouse while
+// toggle, right-click for the rest), the line the application is stopped on, and the values under the mouse while
 // it is stopped. Attached by MonacoScriptEditor for as long as the tab is open.
 
 import type * as Monaco from 'monaco-editor/esm/vs/editor/editor.api';
@@ -17,7 +17,7 @@ export interface ScriptDebuggingOptions {
   moduleId(): string | undefined;
   /** Right-click in the breakpoint margin: the tab shows its menu for that line. */
   onGutterMenu(line: number, at: { x: number; y: number }): void;
-  /** The script's text changed: the debugger re-checks what the running game is out of date with. */
+  /** The script's text changed: the debugger re-checks what the running application is out of date with. */
   onTextChanged(): void;
 }
 
@@ -178,7 +178,7 @@ let explained = false;
 
 /**
  * The first breakpoint set where Cleo's debugger cannot use it says so, once a session: in the browser
- * (the game window's F12 is the debugger there), or with VS Code chosen as the debugger.
+ * (the application window's F12 is the debugger there), or with VS Code chosen as the debugger.
  */
 function explainWhereBreakpointsWork(): void {
   if (explained) return;
@@ -191,7 +191,7 @@ function explainWhereBreakpointsWork(): void {
   }
 }
 
-// ---- Values under the mouse while the game is stopped -------------------------------------------------
+// ---- Values under the mouse while the application is stopped -------------------------------------------------
 
 const KEYWORDS = new Set([
   'abstract', 'as', 'async', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger',
@@ -204,7 +204,7 @@ const KEYWORDS = new Set([
 
 /**
  * The member chain ending at the word under the mouse: `this.target.position` when hovering `position`.
- * No calls and no indexing: hovering must never run the game's code. Null when there is nothing to show.
+ * No calls and no indexing: hovering must never run the application's code. Null when there is nothing to show.
  */
 export function hoverExpression(lineText: string, wordStart: number, wordEnd: number): string | null {
   const word = lineText.slice(wordStart, wordEnd);

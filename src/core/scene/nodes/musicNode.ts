@@ -19,7 +19,7 @@ export interface MusicNodeOptions {
     volume?: number;
     /** 0..1: which intensity-ranged stems are heard. */
     intensity?: number;
-    /** Holds while the game is paused, and goes on when it resumes. */
+    /** Holds while the application is paused, and goes on when it resumes. */
     pausesWithGame?: boolean;
     /** The event channel it fires on; absent, empty or not a channel name: `music`. */
     channel?: string;
@@ -98,8 +98,8 @@ export class MusicNode extends Node {
     public onDespawn(): void { this.stop(0.25); }
 
     /**
-     * Once a frame, from the scene's audio pass: the player's clock (scheduling and events), and the game's pause for
-     * music that holds with it.
+     * Once a frame, from the scene's audio pass: the player's clock (scheduling and events), and the application's
+     * pause for music that holds with it.
      */
     public frame(gamePaused: boolean): void {
         const player = this._player;
@@ -164,7 +164,7 @@ export class MusicNode extends Node {
     }
 
     public get isPlaying(): boolean { return !!this._player?.isPlaying; }
-    /** Held by {@link pause} (or the game's pause), to go on from the same place. */
+    /** Held by {@link pause} (or the application's pause), to go on from the same place. */
     public get isPaused(): boolean { return !!this._player?.isPaused; }
     /** The section heard now (its name), '' when silent. */
     public get section(): string { return this._player?.section ?? ''; }

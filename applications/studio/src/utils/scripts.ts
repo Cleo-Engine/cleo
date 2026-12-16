@@ -674,7 +674,7 @@ const STARTER_NOTES: Partial<Record<ScriptBaseType, string>> = {
 //
 //   this.drive().speedScale = 0.5     // half speed, whatever is driving
 //
-// A script on a Character is for reacting to what the character does, and for holding game state.`,
+// A script on a Character is for reacting to what the character does, and for holding application state.`,
   controller: `// A script on a Controller: the thing that DRIVES a Character.
 //
 // onThink runs every frame in the scene's control pass, before any node's onUpdate, and LAST within this
@@ -688,7 +688,7 @@ const STARTER_NOTES: Partial<Record<ScriptBaseType, string>> = {
 //
 //   this.drive().speedScale = 0.5     // half speed, whatever is driving
 //
-// A move of the game's own (a dash, a double jump: this.consumeJump(), this.velocity2D) goes in onMove2D,
+// A move of the application's own (a dash, a double jump: this.consumeJump(), this.velocity2D) goes in onMove2D,
 // below, which runs every physics substep so it comes out the same at any frame rate.`,
 }
 
@@ -729,7 +729,7 @@ export function defaultScriptModule(name: string, path?: string): string {
   return `import { Logger } from 'cleo'
 
 // ${name} is a script MODULE: shared code that other scripts import, never attached to a node itself.
-// It is evaluated once per game, so state kept here is shared by every script that imports it.
+// It is evaluated once per application, so state kept here is shared by every script that imports it.
 //
 // Import it from any script by its project path:
 //   import { clamp01, TAU } from '@${where}'

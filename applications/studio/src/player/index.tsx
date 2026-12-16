@@ -11,12 +11,12 @@ import { FEATURE_LOADERS } from 'cleo/modules/loaders';
 // allows it) and runs it outside Studio, silent, its scripts precompiled into game.scripts.js. The boot
 // itself is shared with Studio's Play-in-window page (see boot.tsx).
 //
-// This entry imports next to nothing, and loads the engine only once the game's shaders are installed: the
+// This entry imports next to nothing, and loads the engine only once the application's shaders are installed: the
 // player's shader imports are handles onto the library game.bin carries (src/graphics/shaderLibrary.ts),
 // and some engine modules read theirs as they load.
 
 /**
- * The physics worker: physics-worker.js, the player build's second entry, beside this file (a published game
+ * The physics worker: physics-worker.js, the player build's second entry, beside this file (a published application
  * ships both, and the chunks they share). Not written as `new Worker(new URL(...))`: Vite would take that for
  * a worker of its own to bundle. A host that refuses the module worker leaves the step on the main thread
  * (PhysicsSystem's onFailure).
@@ -35,7 +35,7 @@ function createSplatSortWorker(): Worker {
   return new Worker(url, { type: 'module', name: 'cleo-splat-sort' });
 }
 
-/** Load the optional features the game was built with, each a chunk beside this one, and install them. */
+/** Load the optional features the application was built with, each a chunk beside this one, and install them. */
 async function loadFeatures(ids: readonly string[]): Promise<void> {
   const modules = await Promise.all(ids.filter(id => FEATURE_LOADERS[id]).map(async id => {
     try { return (await FEATURE_LOADERS[id]()).default; }
@@ -61,7 +61,7 @@ async function boot(): Promise<void> {
     source,
     header,
     loadFeatures,
-    // A shipped game runs silent.
+    // A shipped application runs silent.
     logging: false,
     physicsWorkerFactory: createPhysicsWorker,
     splatSortWorkerFactory: createSplatSortWorker,

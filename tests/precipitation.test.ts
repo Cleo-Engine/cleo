@@ -43,7 +43,7 @@ describe('the precipitation system', () => {
         const v = activeModule(e, 'velocity')!.params;
         expect(v.direction).toEqual([0, -8.5, 0]);
         expect(v.speed[0]).toBeCloseTo(8.5 * 0.88);
-        // No gravity (a game's gravity is not the rain's): the air it falls through, the scene's wind field,
+        // No gravity (an application's gravity is not the rain's): the air it falls through, the scene's wind field,
         // plus its fall through still air, with a drop's tight coupling.
         expect(activeModule(e, 'gravity')).toBeUndefined();
         expect(activeModule(e, 'wind')!.params).toMatchObject({ source: 'scene', scale: 0.5, fall: [0, -8.5, 0], influence: d.coupling });

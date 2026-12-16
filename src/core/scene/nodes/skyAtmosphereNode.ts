@@ -361,7 +361,7 @@ export class SkyAtmosphereNode extends Node {
     public set moonIntensity(v: number) { this._moonIntensity = Math.max(0, v); this._needsBake = true; }
     /**
      * The moon's illuminance in lux: what the key light gives the scene once the sun has set, independent of
-     * the sun's own lux (a light has ONE intensity for the whole game). Null while a legacy scene still uses
+     * the sun's own lux (a light has ONE intensity for the whole application). Null while a legacy scene still uses
      * `moonlightIntensity`; setting it converts the node.
      */
     public get moonIlluminance(): number | null { return this._moonIlluminance; }

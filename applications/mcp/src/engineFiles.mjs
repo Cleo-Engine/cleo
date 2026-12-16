@@ -6,8 +6,8 @@
 //
 //   <root>/dist/**/*.d.ts     the engine's declarations (what `engine_api` indexes)
 //   <root>/docs/**/*.md       the docs
-//   <root>/CLAUDE.md          the guide for the agent that starts here: how to build a game through the cleo tools,
-//   <root>/AGENTS.md          and the engine API at a glance (CLAUDE.md for Claude Code, AGENTS.md for Codex)
+//   <root>/CLAUDE.md          the guide for the agent that starts here: how to build an application through the cleo
+//   tools, <root>/AGENTS.md          and the engine API at a glance (CLAUDE.md for Claude Code, AGENTS.md for Codex)
 //   <root>/.engine-stamp      Studio's stamp of those files: a Studio with the same files sends none
 //
 // Files are rewritten in place, never by swapping the folder: the hosted Claude Code runs in it (its cwd), and
@@ -26,9 +26,9 @@ const SAFE_REL = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9@_][A-Za-z0-9@_. +-]*(?:
 export const GUIDE_FILES = /** @type {const} */ (['CLAUDE.md', 'AGENTS.md']);
 
 /**
- * What the agent that starts in this folder (Studio's Agent window: Claude Code or Codex) reads first. It builds a game
- * in the project open in Studio, through the `cleo` tools: this says how to do that without researching the engine
- * files here, and ends with the engine API at a glance (`digest`, from the engine_api index).
+ * What the agent that starts in this folder (Studio's Agent window: Claude Code or Codex) reads first. It builds an
+ * application in the project open in Studio, through the `cleo` tools: this says how to do that without researching the
+ * engine files here, and ends with the engine API at a glance (`digest`, from the engine_api index).
  * @param {string} [digest]
  */
 export function workspaceGuide(digest = '') {

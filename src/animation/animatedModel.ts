@@ -90,7 +90,7 @@ export interface Skin {
     /**
      * Named attach points on bones — where a held weapon, a torch or a hat goes. Authored on the rig and
      * carried here, like {@link ikRig}, so they travel with the model into templates, bundles and the
-     * published game. Bones are named, never indexed: see `sockets.ts`.
+     * published application. Bones are named, never indexed: see `sockets.ts`.
      */
     sockets?: SkinSocket[];
     /**

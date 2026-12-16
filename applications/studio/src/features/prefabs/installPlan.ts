@@ -464,7 +464,7 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
         }))
       }
       // Art someone else made says so the way a download does (features/assetSources/credits.ts): one credit each,
-      // keyed by the prefab AND the credit, so a published game's CREDITS.txt names every author it ships.
+      // keyed by the prefab AND the credit, so a published application's CREDITS.txt names every author it ships.
       const credit = credits.get(c.key)
       if (credit && !rec.provenance) rec.provenance = {
         sourceId: pack.sourceId ?? 'prefab', sourceName: m.name, kind: 'prefab', assetId: `${m.id}/${credit.id}`, name: credit.title,

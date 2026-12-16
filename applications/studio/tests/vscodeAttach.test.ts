@@ -20,7 +20,7 @@ describe('VS Code attached to the debug port', () => {
     expect(stoppedInVsCode(S)).toBe(true);
     onVsCodeEvent({ type: 'vscode-resumed', sessionId: S });
     expect(stoppedInVsCode(S)).toBe(false);
-    // Play in window asks the game for its state again.
+    // Play in window asks the application for its state again.
     expect(resumed).toEqual([S]);
     onVsCodeEvent({ type: 'vscode-paused', sessionId: S });
     forgetVsCodeSession(S);

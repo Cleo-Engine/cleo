@@ -7,8 +7,8 @@ import { AddonSlot, AgentStatusSlot } from '../addons/AddonHost'
 import { PlayStatus, SaveStatus, SelectionStatus } from './StudioStatusItems'
 
 // Studio's bottom bar, under the dock in every mode and in Play (Editor.tsx). Left: the console's errors and warnings,
-// the game running, the selection. Right: the addons' items (the agent link), the agents, the save, the work in the
-// progress popup (its minimized cards come back from here) and the notices raised lately.
+// the application running, the selection. Right: the addons' items (the agent link), the agents, the save, the work in
+// the progress popup (its minimized cards come back from here) and the notices raised lately.
 
 export default function StudioStatusBar() {
   const { eventEmitter } = useEngineHost()

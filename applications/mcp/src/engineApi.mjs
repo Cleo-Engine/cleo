@@ -6,7 +6,7 @@
 // engine's JSDoc. They are generated from the code, so they cannot drift from it. The docs (docs/**/*.md)
 // come along, split at their headings, so one section can be read instead of a whole file.
 //
-// The example projects' scripts (examples/**/*.ts) come along too: real, working game code an agent can learn
+// The example projects' scripts (examples/**/*.ts) come along too: real, working application code an agent can learn
 // a pattern from, found by what it does and what it uses.
 //
 // The index is built once with the TypeScript compiler (a second or two) and cached on disk under the

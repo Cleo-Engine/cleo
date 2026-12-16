@@ -14,7 +14,7 @@ import { projectGameData } from '../src/features/publish/projectGameData'
 /**
  * The `.surface` asset kind in Studio: its file kind, the samples it plays, a bundle merge re-minting a colliding
  * surface and carrying every link to it (collider, water, a landscape's surfaces, a Footsteps node), the reference
- * graph, the scene's own reference list, and the game data shipping the library.
+ * graph, the scene's own reference list, and the application data shipping the library.
  */
 
 const wood = () => ({

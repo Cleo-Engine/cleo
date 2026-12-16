@@ -173,7 +173,7 @@ export class PostEffects {
      * The built-in lens-dirt overlay, decoded once on first use.
      *
      * Held HERE rather than registered in `TextureManager`, and that is what makes it work in a
-     * published game: Studio registers its 'Null' fallback into the manager at boot and the
+     * published application: Studio registers its 'Null' fallback into the manager at boot and the
      * standalone player does not, so a built-in registered the same way would work in Studio and
      * silently vanish everywhere else. Staying out of the manager also keeps it invisible to the
      * publish walk and the orphan collector, so it needs no plumbing in either.
@@ -581,7 +581,7 @@ export class PostEffects {
      *
      * Resolved lazily, per frame, INSIDE the pass — never at `applyRenderSettings` time. That is not a
      * style choice: the standalone player applies render settings before it registers any texture, so
-     * anything that resolved an id up front would come back empty in every published game. The same
+     * anything that resolved an id up front would come back empty in every published application. The same
      * reason `ColorGradingLut.volumeFor` works this way.
      *
      * Returns null while the built-in is still decoding, which {@link _lensDirtStrength} turns into an

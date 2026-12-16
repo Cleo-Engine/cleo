@@ -7,7 +7,7 @@
 // Must import nothing from the engine: node.ts depends on this, so any engine import closes a cycle.
 // (scriptUrls.ts is a leaf of its own.)
 // The engine's public API reaches scripts through registerScriptModule(), which src/cleo.ts calls.
-// Sucrase itself is installed, not imported (setScriptTranspiler): a published game runs its scripts
+// Sucrase itself is installed, not imported (setScriptTranspiler): a published application runs its scripts
 // precompiled and never strips a type, so it does not carry the compiler.
 import { scriptSourceUrl, inlineScriptUrl } from './scriptUrls';
 // Leaves both: the optional features' registry and catalog, for what 'cleo' holds (see buildCleoModule).
@@ -23,7 +23,7 @@ export type ScriptModule = Record<string, any>;
 /**
  * Strips a script's TypeScript syntax, keeping its lines and its `import`s: what turns script SOURCE into
  * something the rewriter below can work on. src/cleo.ts installs Sucrase's (sucraseTranspiler.ts); a published
- * game, whose scripts arrive compiled in game.scripts.js, has none.
+ * application, whose scripts arrive compiled in game.scripts.js, has none.
  */
 export type ScriptTranspiler = (source: string) => string;
 
@@ -55,7 +55,7 @@ export const SCRIPT_HANDLERS = [
     // A ControllerNode's per-frame decision, run in the scene's control pass. Same reason again — it is
     // the one handler that runs OUTSIDE the node loop, so an escape would take the whole frame with it.
     'onThink',
-    // A 2D body's per-substep movement hook (CharacterBody2DNode): a game's dash or wall jump. Its return
+    // A 2D body's per-substep movement hook (CharacterBody2DNode): an application's dash or wall jump. Its return
     // value matters (true owns the substep), so the class-script guard passes a plain result through.
     'onMove2D',
     // A 2D camera's follow target crossing into a room (Room2DNode), and the room hearing it.
@@ -72,8 +72,8 @@ const modules = new Map<string, ScriptModule>();
 
 /**
  * What scripts see as 'cleo': the registered barrel, plus the names of the optional features installed since
- * (src/core/features/registry.ts: a published game's player loads them after its runtime barrel registered
- * itself), minus those of features the game goes without, which throw a clear error instead of reading
+ * (src/core/features/registry.ts: a published application's player loads them after its runtime barrel registered
+ * itself), minus those of features the application goes without, which throw a clear error instead of reading
  * `undefined`. Built on first use, and again after any change to the features or to the barrel.
  */
 let cleoModule: ScriptModule | null = null;
@@ -89,7 +89,7 @@ export function scriptModulesVersion(): number {
 /** The script decorators' own module (src/decorators.ts, registered by cleoCore.ts). */
 const DECORATORS = 'cleo/decorators';
 
-/** Exports renamed when Cleo stopped naming things after games, and what each is called now (see buildCleoModule). */
+/** Exports renamed when Cleo stopped naming things after applications, and what each is called now (see buildCleoModule). */
 const RENAMED_EXPORTS: readonly (readonly [string, string])[] = [['Game', 'App'], ['PlayerSpawnNode', 'StartPointNode']];
 
 function buildCleoModule(base: ScriptModule): ScriptModule {
@@ -99,7 +99,7 @@ function buildCleoModule(base: ScriptModule): ScriptModule {
     const labelOf = (id: string) => featureById(id)?.label ?? id;
     const live = liveFeatureApis();
     for (const [name, { label, owned }] of unavailableFeatureNames(labelOf)) {
-        // A live feature's name stays, and so does one the runtime itself exports that a game was only told
+        // A live feature's name stays, and so does one the runtime itself exports that an application was only told
         // was missing. A restricted feature's own name goes even when the barrel has it: the full engine's
         // barrel (src/cleo.ts) carries every feature's names, which Play in window must still take away.
         if (live.some(api => name in api)) continue;
@@ -249,9 +249,9 @@ export function addScriptModuleSources(sources: Record<string, string> | null | 
 }
 
 /**
- * New sources for modules a running game already evaluated (a script saved during Play): they are taken, and every
- * module's evaluation is forgotten, so the next import evaluates each again — the ones that import a changed module
- * see its new exports. A module's own state (its top-level variables) starts over with it.
+ * New sources for modules a running application already evaluated (a script saved during Play): they are taken, and
+ * every module's evaluation is forgotten, so the next import evaluates each again — the ones that import a changed
+ * module see its new exports. A module's own state (its top-level variables) starts over with it.
  */
 export function reloadScriptModules(sources: Record<string, string>): void {
     for (const [id, source] of Object.entries(sources)) if (typeof source === 'string') userSources.set(id, source);
@@ -267,7 +267,7 @@ export function setScriptModuleProvider(provider: ((id: string) => ScriptModuleF
 /**
  * Forget every user module, source and cached evaluation, and what the last run's scripts left on the event
  * channels (listeners added by hand, deferred events, sticky values; the engine channel is kept). Called when play
- * starts and stops, and when a host or player starts a game.
+ * starts and stops, and when a host or player starts an application.
  */
 export function resetScriptModules(): void {
     userSources.clear();
@@ -904,7 +904,7 @@ let scriptProvider: ((nodeId: string) => ScriptFactory | undefined) | null = nul
 
 /**
  * Register the lookup a NO-EVAL build uses to find a node's precompiled script factory by node id.
- * A published game ships its scripts as functions in game.scripts.js keyed by node id, with no source
+ * A published application ships its scripts as functions in game.scripts.js keyed by node id, with no source
  * left in the scene JSON. Nodes made by `Scene.instantiate` are keyed by `__sourceId`, the id they were
  * copied from. Studio never sets this — its scenes carry source and go through `compileScript`.
  */

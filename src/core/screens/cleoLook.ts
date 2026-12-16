@@ -1,19 +1,19 @@
-// Cleo's loading screen, as strings: the look a game's start-up splash and its scene loading screens have by
+// Cleo's loading screen, as strings: the look an application's start-up splash and its scene loading screens have by
 // default. Studio's own splash (app-kit feedback/LoadingScreen.tsx and logoLoader.css), redone without React or a
-// stylesheet: the player may import neither, and Publish writes this same markup into the game's index.html, so
+// stylesheet: the player may import neither, and Publish writes this same markup into the application's index.html, so
 // the first paint (before any script runs) is already the screen the engine then drives.
 //
 // No DOM here: loadingScreen.ts renders and updates it, Studio's publish writes it as text. Keep it looking like
 // Studio's: the logo fills with progress from the left, sharp where loaded and pixelated where not, over a blurred
 // glow cut to its shape; light passes behind the glass with the pixels (the sweep's band, or the fill's edge),
 // glowing round its edges and through it, bent by the refraction filter ({@link cleoGlassDefs}); under it CLEO
-// ENGINE and the game's name and version.
+// ENGINE and the application's name and version.
 
 /** A screen's look with every choice made: what {@link cleoScreenMarkup} draws. */
 export interface ResolvedScreenLook {
     /** The heading: CLEO ENGINE by default. */
     title: string;
-    /** Under it: the game's name and version by default, `Name (1.0.2)`. */
+    /** Under it: the application's name and version by default, `Name (1.0.2)`. */
     subtitle: string;
     /** The logo that fills with progress, and its pixelated copy (Cleo's by default); null for a plain bar. */
     logo: { src: string; pixels: string } | null;
@@ -216,8 +216,8 @@ export function isImageUrl(ref: unknown): ref is string {
 }
 
 /**
- * A style made into a look: unset fields take Cleo's defaults, the subtitle the game's name and version, the logo
- * Cleo's (`cleoLogo`). An image that is not a URL yet comes back pending (and the logo as an empty slot), for the
+ * A style made into a look: unset fields take Cleo's defaults, the subtitle the application's name and version, the
+ * logo Cleo's (`cleoLogo`). An image that is not a URL yet comes back pending (and the logo as an empty slot), for the
  * caller to resolve.
  */
 export function lookFromStyle(style: LookStyle, game: { name?: string; version?: string } | null, cleoLogo: { logo: string; logoPixels: string } | null):

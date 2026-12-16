@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { featureStripRules, stripFeatureNodes, stripFeatureSettings } from '../src/features/publish/featureStrip';
 import { featureUsage, disabledFeatureUses } from '../src/features/publish/featureUsage';
 
-// What leaving features out (Project ▸ Features) does to a game's data at publish, and how the check before it
-// finds what a game uses. The catalog itself is the engine's src/modules/catalog.ts.
+// What leaving features out (Project ▸ Features) does to an application's data at publish, and how the check before it
+// finds what an application uses. The catalog itself is the engine's src/modules/catalog.ts.
 
 const node = (type: string, name: string, extra: any = {}) => ({ type, name, id: name, position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [], ...extra });
 

@@ -4,8 +4,9 @@ import { Input } from '../src/input/inputApi';
 import { CleoEngine } from '../src/core/engine';
 
 // A menu opens with Input.releaseMouse(). Its backdrop does not catch clicks, so a click on it reaches the canvas,
-// and with click-to-lock on (Play, a published game) that click used to hide the cursor again under the open
-// menu. The release now holds the cursor free until the game takes it back: capture, resume, or a map re-enabled.
+// and with click-to-lock on (Play, a published application) that click used to hide the cursor again under the open
+// menu. The release now holds the cursor free until the application takes it back: capture, resume, or a map
+// re-enabled.
 
 type Listener = (event: any) => void;
 

@@ -7,7 +7,7 @@ export const SAVE_FORMAT = 'cleo-save';
 
 /**
  * The document layout's version. Bumped when the ENGINE writes something an older engine cannot read; a
- * newer document is refused rather than half-read. A game's own data has its own version, {@link
+ * newer document is refused rather than half-read. An application's own data has its own version, {@link
  * SaveDocument.gameVersion}.
  */
 export const SAVE_FORMAT_VERSION = 1;
@@ -73,7 +73,7 @@ export interface SaveDocument {
     formatVersion: number;
     /** The engine build that wrote it, for diagnostics. */
     engine?: string;
-    /** The game's own save version (Project ▸ General ▸ Saves), which `SaveGame.onMigrate` upgrades from. */
+    /** The application's own save version (Project ▸ General ▸ Saves), which `SaveGame.onMigrate` upgrades from. */
     gameVersion: number;
     slot: string;
     /** A caption for a slot menu. */
@@ -82,7 +82,7 @@ export interface SaveDocument {
     savedAt: string;
     /** Seconds of unpaused play the session had when it was written. */
     playTime: number;
-    /** The scene it was saved in, by its id in the game's scene table and its name. */
+    /** The scene it was saved in, by its id in the application's scene table and its name. */
     scene: { id: string; name: string };
     /** `SaveGame.set` values. */
     globals: Record<string, unknown>;
@@ -112,7 +112,7 @@ const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 
 /**
  * Whether `slot` can name a save: 1..64 letters, digits, `_`, `-` and `.`, not starting with a dot and not a
- * name Windows reserves. The same rule everywhere, since a slot is a file name in a desktop game.
+ * name Windows reserves. The same rule everywhere, since a slot is a file name in a desktop application.
  */
 export function isValidSlot(slot: unknown): slot is string {
     return typeof slot === 'string'
@@ -176,13 +176,13 @@ export function validateSaveDocument(raw: unknown): SaveDocument {
     };
 }
 
-/** A game's upgrade of its own save data, from the version a document was written at. */
+/** An application's upgrade of its own save data, from the version a document was written at. */
 export type SaveMigrator = (doc: SaveDocument, fromVersion: number) => SaveDocument | void;
 
 /**
- * Bring a document written at an older game save version up to `current`: every migrator runs, in the order
+ * Bring a document written at an older application save version up to `current`: every migrator runs, in the order
  * they were registered, with the version the document was written at. A migrator may edit the document in
- * place or return a replacement. A document from a NEWER game version is read as it is.
+ * place or return a replacement. A document from a NEWER application version is read as it is.
  */
 export function migrateSaveDocument(doc: SaveDocument, current: number, migrators: readonly SaveMigrator[]): SaveDocument {
     const from = doc.gameVersion;

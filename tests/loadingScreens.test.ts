@@ -8,9 +8,10 @@ import { CLEO_BRAND_FONT_FAMILY, CLEO_LOOK_DEFAULTS, cleoFontFace, cleoScreenMar
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage, gamePageSplash, hasSplashRegions } from '../src/core/screens/cleoPage';
 import { resetScriptModules } from '../src/core/scripting/scriptRuntime';
 
-// The game's loading screens and intro cards (src/core/screens): what a style resolves to, what a script's choices
-// last for, the progress a screen is shown, the cards' timeline and the page a publish writes. The DOM half (Cleo's
-// screen in a page, the cards over it) runs in the published player; here everything that decides what it shows.
+// The application's loading screens and intro cards (src/core/screens): what a style resolves to, what a script's
+// choices last for, the progress a screen is shown, the cards' timeline and the page a publish writes. The DOM half
+// (Cleo's screen in a page, the cards over it) runs in the published player; here everything that decides what it
+// shows.
 
 afterEach(() => {
     resetScreens();

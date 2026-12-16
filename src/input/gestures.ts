@@ -45,7 +45,7 @@ export interface TrackedPointer {
 
 /**
  * Everything the recognizer remembers between frames. Carried by the caller rather than held here, so
- * two engines — or a test and a running game — cannot share a half-finished gesture.
+ * two engines — or a test and a running application — cannot share a half-finished gesture.
  */
 export interface GestureState {
     /** Seconds since recognition began. A monotonic clock, not wall time: it advances by `dt`. */

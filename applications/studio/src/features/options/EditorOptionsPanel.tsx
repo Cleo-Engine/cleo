@@ -15,7 +15,7 @@ import { OptionsDock } from '@cleo/app-kit/layout/OptionsDock'
 import KeyboardOptions from './KeyboardOptions'
 
 // Options ▸ Studio: how Studio behaves for YOU, on this machine, in every project. Nothing here
-// travels with a project or reaches a published game.
+// travels with a project or reaches a published application.
 
 /** `active`: whether the panel is on screen (its dock tab selected). Its sections are docked inside it (OptionsDock). */
 export default function EditorOptionsPanel({ active = true }: { active?: boolean } = {}) {
@@ -133,8 +133,8 @@ const DEBUG_DESKTOP_ONLY = 'Both debuggers drive an application playing in a win
   + 'In the browser, press F12 in the application window instead.'
 
 /**
- * Which debugger stops a game playing in a window: Cleo's own (the Debugger panel, breakpoints in the
- * script editor), or VS Code attached to the desktop app's debug port. One at a time — a game window has one
+ * Which debugger stops an application playing in a window: Cleo's own (the Debugger panel, breakpoints in the
+ * script editor), or VS Code attached to the desktop app's debug port. One at a time — an application window has one
  * debugger connection.
  */
 function DebuggingSection({ desktop }: { desktop: boolean }) {
@@ -211,8 +211,8 @@ const ListenIcon = () => (
 )
 
 /**
- * Play ▸ Release mouse: the key that lets the mouse go while the game has it. Picked from the list (the only way to
- * pick Esc, which cancels a Listen) or by pressing it. Esc lets the mouse go in any case outside fullscreen: the
+ * Play ▸ Release mouse: the key that lets the mouse go while the application has it. Picked from the list (the only way
+ * to pick Esc, which cancels a Listen) or by pressing it. Esc lets the mouse go in any case outside fullscreen: the
  * browser does that itself.
  */
 function ReleaseMouseKeyField() {

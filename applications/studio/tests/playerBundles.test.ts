@@ -6,7 +6,7 @@ import { FEATURE_LOADERS } from 'cleo/modules/loaders';
 import { playerFeaturesFor, playerFilesFor, isSafePlayerPath, withModulePreloads, type PlayerBuild } from '../src/features/publish/playerManifest';
 
 // The published player is one ES-module build split into chunks (vite.player.config.ts): game.js, the physics
-// worker's physics-worker.js, and chunks/. build.json says which files every game ships and which belong to
+// worker's physics-worker.js, and chunks/. build.json says which files every application ships and which belong to
 // each optional part (the Rapier and Jolt backends); build.report.json lists the modules in each chunk, for
 // these checks. public/player/ is git-ignored and written by `npm run build:player`, so a checkout that has not
 // built it skips the bundle half.
@@ -43,7 +43,8 @@ const FEATURE_ROOTS: Record<string, string[]> = {
   data: ['src/core/scene/nodes/dataBindingNode.ts', 'src/data/hub.ts', 'src/data/transports.ts', 'src/data/mqtt.ts'],
   elements: ['src/core/scene/nodes/elementModelNode.ts', 'src/elements/elementData.ts'],
   pointClouds: ['src/core/scene/nodes/pointCloudNode.ts', 'src/graphics/render/pointClouds.ts', 'src/pointClouds/streamer.ts', 'src/pointClouds/lod.ts'],
-  // The sort itself (src/splats/sort.ts) is the splat sort worker's entry, so it ships with every game: a few hundred bytes.
+  // The sort itself (src/splats/sort.ts) is the splat sort worker's entry, so it ships with every application: a few
+  // hundred bytes.
   splats: ['src/core/scene/nodes/splatNode.ts', 'src/graphics/render/splats.ts', 'src/splats/stream.ts', 'src/splats/sorter.ts'],
 };
 
@@ -98,7 +99,7 @@ describe.skipIf(!built)('the published player build', () => {
     // Of meshoptimizer, only the decoder a compressed game.bin's meshes need (player/chunkDecode.ts).
     expect(all.filter(m => m.includes('node_modules/meshoptimizer/') && !m.endsWith('meshopt_decoder.mjs'))).toEqual([]);
     // Nor the inspector's declarations of the engine's nodes (src/properties): only their registry, which the
-    // Sequencer's keyable list reads, and which a game leaves empty.
+    // Sequencer's keyable list reads, and which an application leaves empty.
     expect(all.filter(m => m.includes('src/properties/') && !m.endsWith('src/properties/declare.ts'))).toEqual([]);
     // The runtime barrel is what the player's `cleo` resolves to.
     expect(all).toContain('src/cleoCore.ts');

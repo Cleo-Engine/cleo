@@ -215,7 +215,7 @@ export interface InstantiateOptions {
 
 /** @internal What the save system (src/core/save) keeps on a scene. */
 export interface SceneSaveState {
-    /** The scene's key in the game's scene table (its id) when a save host built it; null otherwise. */
+    /** The scene's key in the application's scene table (its id) when a save host built it; null otherwise. */
     key: string | null;
     /** Every node taking part in saves (see Node.refreshSaveParticipation): what a capture visits. */
     participants: Set<Node>;
@@ -281,7 +281,7 @@ export class Scene {
     private _cameras: Set<CameraNode> = new Set();
     // The camera a host has claimed for its viewport, or null to let the scan below pick one. Order
     // in `_cameras` is breadth-first, so without a pin whichever camera happens to sit earliest in
-    // the tree wins — which is how Studio's viewport camera lost to a game camera loaded ahead of it.
+    // the tree wins — which is how Studio's viewport camera lost to an application camera loaded ahead of it.
     private _pinnedCamera: CameraNode | null = null;
     private _lights: Set<LightNode>;
     private _models: Set<ModelNode>;
@@ -377,7 +377,7 @@ export class Scene {
     private _soundsEnabled: boolean = true;
     private _physics2DEnabled: boolean = true;
     // When false, Node.spawnOnStart is ignored and every node starts spawned. Studio sets it false on
-    // editing scenes: spawnOnStart is a RUNTIME rule, honoured only in Play mode and a published game.
+    // editing scenes: spawnOnStart is a RUNTIME rule, honoured only in Play mode and a published application.
     private _spawnRulesEnabled: boolean = true;
     // Nodes present in the tree but asleep (see Node.despawn). Kept out of _nodes and every type-filtered
     // list, so they reach no consumer; held here only so the removal sweep can still free one.
@@ -394,13 +394,13 @@ export class Scene {
 
     /**
      * Whether particle systems simulate while Studio is AUTHORING this scene (play mode and a
-     * published game always simulate). The viewport's "Preview particles" toggle; on by default.
+     * published application always simulate). The viewport's "Preview particles" toggle; on by default.
      */
     public particlePreview: boolean = true;
 
     /**
      * The network this scene runs on: set by NetSync on a host or a peer (docs/design/netsync.md §6.9); null in a
-     * single-player game. What `this.net` and `@netcall` read.
+     * single-player application. What `this.net` and `@netcall` read.
      */
     public net: SceneNet | null = null;
 
@@ -439,14 +439,14 @@ export class Scene {
     /**
      * The rain and snow falling from this scene's weather volumes (WeatherNode `precipitation`): one
      * particle system per kind round the camera, outside the tree. See PrecipitationRig (feature `weather`); in a
-     * game built without weather, a stand-in where nothing falls (scenePrecipitation.ts).
+     * application built without weather, a stand-in where nothing falls (scenePrecipitation.ts).
      */
     public readonly precipitation: ScenePrecipitation =
         featureFactory<(scene: Scene) => ScenePrecipitation>('precipitation')?.(this) ?? createNullPrecipitation();
 
     /**
      * The spray this scene's flowing water throws (water/spray/waterSprayRig.ts): droplets, mist and foam off its
-     * rapids, falls and what stands in it; or, in a game built without water, a stand-in that throws none.
+     * rapids, falls and what stands in it; or, in an application built without water, a stand-in that throws none.
      */
     public readonly waterSpray: SceneWaterSpray =
         featureFactory<(scene: Scene) => SceneWaterSpray>('waterSpray')?.(this) ?? createNullWaterSpray();
@@ -467,7 +467,7 @@ export class Scene {
     private _numAreaLights = 0;
 
     // Backs this.wait/after/every. Ticked once per Scene.update and gated like node.update, so timers
-    // pause with the game; cancelled per-node on despawn.
+    // pause with the application; cancelled per-node on despawn.
     private _timers: ScheduledTimer[] = [];
     /** Nodes with `@onHold` / `@onTap` methods that are awake: polled for input every frame (see runTimedInput). */
     public readonly inputRouted: Set<Node> = new Set();
@@ -678,7 +678,7 @@ export class Scene {
 
     /**
      * When false, `Node.spawnOnStart` is ignored and every node starts spawned — set false on editing
-     * scenes. True (the default) for Play mode and published games.
+     * scenes. True (the default) for Play mode and published applications.
      */
     public get spawnRulesEnabled(): boolean { return this._spawnRulesEnabled; }
     public set spawnRulesEnabled(value: boolean) { this._spawnRulesEnabled = value; }
@@ -703,7 +703,7 @@ export class Scene {
     }
 
     /**
-     * The `remove()` sweep: detach, and — in a running game — free the GPU buffers of every model in the
+     * The `remove()` sweep: detach, and — in a running application — free the GPU buffers of every model in the
      * subtree. A removed node is gone for good there (an effect that ran out, a corpse, a projectile), and
      * every instantiate builds fresh buffers, so nothing else can be drawing them. Without this each one
      * stayed allocated for the rest of the session: every respawned enemy left its whole skinned mesh
@@ -815,7 +815,7 @@ export class Scene {
     public unregisterFading(node: Node): void { this._fadingNodes.delete(node); }
 
     /**
-     * One frame. `delta` is GAME time (the engine's time scale applied: what scripts, timers, animators and
+     * One frame. `delta` is APPLICATION time (the engine's time scale applied: what scripts, timers, animators and
      * physics see); `unscaledDelta` the frame's real delta, which camera rigs step by so their damping and
      * shake stay responsive through a hit-stop or slow motion.
      */
@@ -831,7 +831,7 @@ export class Scene {
             sceneStats.transformMs = performance.now() - transformStart;
 
             // What runs this frame (Node.processMode). With no node holding a mode of its own, that is everything
-            // while the game plays and nothing while it is paused, as it always was; otherwise each node's mode
+            // while the application plays and nothing while it is paused, as it always was; otherwise each node's mode
             // decides, read once per node per frame.
             const started = this._hasStarted;
             // The node lists brought up to date first (the loop below would anyway): they say whether any mode is set.
@@ -909,7 +909,7 @@ export class Scene {
                     try {
                         for (const sequence of sequences) {
                             // A sequence plays by its process mode as any node does: one under a pause menu set to
-                            // Always (its intro, a looping background) keeps playing while the game is paused.
+                            // Always (its intro, a looping background) keeps playing while the application is paused.
                             let running = this._hasStarted && !paused;
                             if (this._hasStarted && this._hasProcessModes) {
                                 const mode = sequence.effectiveProcessMode;
@@ -977,8 +977,8 @@ export class Scene {
 
             // THE 2D PHYSICS PASS. After every script has said what its body wants (a jump, a steer), before
             // the cameras follow: 2D colliders with mass fall, 2D character bodies move through the tilemaps
-            // and 2D colliders, and 2D triggers report who came and went. Only while the game plays.
-            // A game built without the 2D physics feature has no world to step (`physics2D` is null).
+            // and 2D colliders, and 2D triggers report who came and went. Only while the application plays.
+            // An application built without the 2D physics feature has no world to step (`physics2D` is null).
             const world2D = (this._bodies2D.size > 0 || this._areas2D.size > 0 || this._colliders2D.size > 0)
                 && this._hasStarted && !paused && !CleoEngine.authoringMode && this._physics2DEnabled ? this.physics2D : null;
             if (world2D) {
@@ -1043,7 +1043,7 @@ export class Scene {
                 sceneStats.rigMs = performance.now() - rigStart;
             }
             // The 2D cameras, beside the rigs and for the same reason: every target has moved and the
-            // transform pass above made its world position current. They move only while the game plays.
+            // transform pass above made its world position current. They move only while the application plays.
             if (cameras2D.size > 0) {
                 const playing = this._hasStarted && !paused && !CleoEngine.authoringMode;
                 authoring.derived++;
@@ -1107,7 +1107,7 @@ export class Scene {
      * what it moves: the place to read final world poses, e.g. an overlay drawn over held weapons, which
      * would trail them by a frame if it placed itself in its own onUpdate. Runs whether or not the scene is
      * playing — and while paused, which makes it the place a pause menu listens for the key that closes it.
-     * Writes made in it count as derived, never as edits. `delta` is game time (time scale applied),
+     * Writes made in it count as derived, never as edits. `delta` is application time (time scale applied),
      * `unscaledDelta` the frame's real delta. Returns the remover.
      */
     public addLateUpdate(fn: (delta: number, unscaledDelta: number) => void): () => void {
@@ -1916,7 +1916,7 @@ export class Scene {
     /**
      * Claim `node` as the camera this scene renders through, independently of tree order and of any other
      * active camera. Studio uses it for its viewport camera so that cameras authored into the scene
-     * stay inert while editing — a game camera must never capture the viewport, nor be driven by
+     * stay inert while editing — an application camera must never capture the viewport, nor be driven by
      * Studio's navigation. `null` restores the default first-active-in-breadth-first-order scan.
      * Cleared by `parse`, whose incoming tree makes any pin stale.
      */
@@ -1997,7 +1997,7 @@ export class Scene {
         return this._cameras;
     }
 
-    /** Every 2D game camera ({@link Camera2DNode}) in the scene. */
+    /** Every 2D camera ({@link Camera2DNode}) in the scene. */
     public get cameras2D(): Set<Camera2DNode> {
         if (this._dirty)
             this._breadthFirstTraversal();
@@ -2040,10 +2040,10 @@ export class Scene {
     }
 
     /**
-     * The scene's 2D physics (src/physics2d): what moves its 2D bodies every frame the game plays, and what a
+     * The scene's 2D physics (src/physics2d): what moves its 2D bodies every frame the application plays, and what a
      * script queries -- `raycast(x, y, dx, dy, maxDistance)`, `overlapsSolid(minX, minY, maxX, maxY)`. Made on
      * first use; the world it queries is the one the last step built (or a fresh one, made here, before any).
-     * Null in a game built without the 2D physics feature (src/modules/physics2d), which steps no 2D bodies.
+     * Null in an application built without the 2D physics feature (src/modules/physics2d), which steps no 2D bodies.
      */
     public get physics2D(): World2D | null {
         if (!this._physics2D) {

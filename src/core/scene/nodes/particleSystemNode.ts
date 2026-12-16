@@ -59,7 +59,7 @@ const CULLING_MODES: readonly ParticleCullingMode[] = ['auto', 'pause', 'simulat
  *
  * Like a decal's material, the definition is EMBEDDED: the node serializes its own copy, and
  * `particleSystemId` only records which library asset it mirrors so Studio can push edits into it.
- * A published game therefore needs no particle library at all.
+ * A published application therefore needs no particle library at all.
  *
  * In Studio (authoring mode) a system simulates only while `scene.particlePreview` is on — the
  * viewport's "preview particles" toggle — so an open level does not burn GPU time on effects nobody is

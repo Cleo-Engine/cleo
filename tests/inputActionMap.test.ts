@@ -9,7 +9,7 @@ import { sourceKey, sourceLabel } from '../src/input/inputSources';
 import type { Processor } from '../src/input/actionMap';
 
 // actionMap.ts is the input system's tolerant reader: an input map arrives from a project file, an
-// exported bundle or a published game's config blob, and nothing downstream validates it again. So the
+// exported bundle or a published application's config blob, and nothing downstream validates it again. So the
 // cases worth writing are the hostile ones — a device from a newer build, a NaN deadzone, a hand-edited
 // file with two bindings sharing an id — because in the app those are exactly where it comes from.
 //

@@ -17,14 +17,14 @@ import {
   vscodeDebugging, waitForVsCode,
 } from '../scriptDebugger/vscodeAttach';
 
-/** The URL of the game page for a session, on this origin (web only: the desktop shell builds its own). */
+/** The URL of the application page for a session, on this origin (web only: the desktop shell builds its own). */
 export function playPageUrl(sessionId: string, base: string): string {
   return new URL(`play.html?${SESSION_PARAM}=${encodeURIComponent(sessionId)}`, base).toString();
 }
 
 function browserEnv(): WindowPlayEnv {
   const desktop = desktopPlay();
-  // The script debugger drives the game window from the main process, so only where the shell relays it.
+  // The script debugger drives the application window from the main process, so only where the shell relays it.
   const debug = desktop && desktopDebug() ? scriptDebugger() : null;
   // A desktop shell too old to have a play window: never fall back to `window.open` there — the shell's
   // window-open handler would hand the game Studio's preload, file-system IPC and all.
@@ -97,7 +97,7 @@ function browserEnv(): WindowPlayEnv {
           case 'vscode-status': case 'vscode-ready': case 'vscode-paused': case 'vscode-resumed':
             onVsCodeEvent(event);
             break;
-          // Continue in VS Code: its window is in front, and a covered game window draws no frames.
+          // Continue in VS Code: its window is in front, and a covered application window draws no frames.
           case 'vscode-continued':
             void desktop?.focus(event.sessionId).catch(() => {});
             break;
@@ -135,7 +135,7 @@ function browserEnv(): WindowPlayEnv {
         cleo(sessionId)?.hello(sessionId);
       },
       whenRunning(send, reloads) {
-        // A game stopped in a debugger drops what the channel brings it: let it go first.
+        // An application stopped in a debugger drops what the channel brings it: let it go first.
         const c = debug && !viaVsCode.size ? debug : null;
         if (c) { c.whenRunning(send, reloads); return; }
         const stopped = [...viaVsCode].find(id => stoppedInVsCode(id));
@@ -158,11 +158,11 @@ export function windowPlay(): WindowPlayController {
   controller = new WindowPlayController(browserEnv());
   const c = controller;
   setGamePing(() => c.ping());
-  // VS Code let a stopped game go: what the game said meanwhile never arrived. And the port follows the
+  // VS Code let a stopped application go: what the application said meanwhile never arrived. And the port follows the
   // Debug-scripts-with preference from now on.
   onVsCodeResumed(() => c.ping());
   installVsCodeDebug();
-  // Studio closing or reloading takes its game window along. The owner lock does the same on its own
+  // Studio closing or reloading takes its application window along. The owner lock does the same on its own
   // when the page dies without running this (a crash), so this is the fast path, not the only one.
   window.addEventListener('pagehide', () => controller?.stopForUnload());
   // Bytes a crashed window or a killed editor left behind.
@@ -170,12 +170,12 @@ export function windowPlay(): WindowPlayController {
   return controller;
 }
 
-/** End a game running in a window, if one is: its project is closing (another opening in this Studio). */
+/** End an application running in a window, if one is: its project is closing (another opening in this Studio). */
 export function stopWindowPlay(): void {
   controller?.stopForUnload();
 }
 
-/** Whether a game is running (or being built) in a window — in-Studio Play waits for it to end. */
+/** Whether an application is running (or being built) in a window — in-Studio Play waits for it to end. */
 export function isWindowPlayActive(): boolean {
   return controller?.getSnapshot().active ?? false;
 }

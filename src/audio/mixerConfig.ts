@@ -44,7 +44,7 @@ export interface BusConfig {
     /** Inserts, in order; each with an `id` (see EFFECT_ID_PATTERN). */
     effects: SoundEffect[];
     sends: BusSend[];
-    /** Voices on this bus pause while the game is paused (a menu's music keeps going on a bus without it). */
+    /** Voices on this bus pause while the application is paused (a menu's music keeps going on a bus without it). */
     pausesWithGame: boolean;
 }
 

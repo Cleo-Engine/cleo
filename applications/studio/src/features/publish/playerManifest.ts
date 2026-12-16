@@ -1,11 +1,11 @@
-// What a published game copies from the prebuilt player (public/player/): the files build.json says every
-// game carries, and those of each optional part the game needs. vite.player.config.ts writes build.json from
-// the bundle's chunk graph; this reads it. Pure, so tests can check a selection without a built player.
+// What a published application copies from the prebuilt player (public/player/): the files build.json says every
+// application carries, and those of each optional part the application needs. vite.player.config.ts writes build.json
+// from the bundle's chunk graph; this reads it. Pure, so tests can check a selection without a built player.
 import { resolvePhysicsBackendRequest } from 'cleo';
 
 /** One optional part of the player (a physics backend), as build.json lists it. */
 export interface PlayerBuildFeature {
-  /** Every file it adds to a game, the chunks it shares with other parts included. */
+  /** Every file it adds to an application, the chunks it shares with other parts included. */
   files: string[];
   bytes: number;
   /** The other parts it loads. */
@@ -32,7 +32,7 @@ export interface PlayerBuild {
 }
 
 /**
- * The parts a game needs, from its published config: the physics backend it was made with, and the engine's
+ * The parts an application needs, from its published config: the physics backend it was made with, and the engine's
  * optional features it was built with (`config.features`) that have code of their own in this player. A feature
  * with none (screen-space reflections, WebGL 2 fallback: shaders and data only) has no part.
  */
@@ -66,14 +66,14 @@ export function playerFeatureClosure(build: PlayerBuild, features: readonly stri
   return [...out].sort();
 }
 
-/** Every player file a game with these parts ships: the core, then each part's files, without repeats. */
+/** Every player file an application with these parts ships: the core, then each part's files, without repeats. */
 export function playerFilesFor(build: PlayerBuild, features: readonly string[]): string[] {
   const files = new Set(build.core);
   for (const id of playerFeatureClosure(build, features)) for (const f of build.features[id].files) files.add(f);
   return [...files];
 }
 
-/** A shipped player path is a plain relative path inside the game's folder: the desktop shell writes it there. */
+/** A shipped player path is a plain relative path inside the application's folder: the desktop shell writes it there. */
 export function isSafePlayerPath(file: string): boolean {
   return /^(?:[\w-]+\/)*[\w-][\w.-]*\.js$/.test(file) && !file.split('/').some(part => part.startsWith('.'));
 }

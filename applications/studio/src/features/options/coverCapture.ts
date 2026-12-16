@@ -7,7 +7,7 @@ import { textureSourceBlob } from '../publish/gameIcons'
 import type { TextureAsset } from '../../utils/textureAssets'
 import { encodeRgba } from '../../utils/encodeImage'
 
-// Options ▸ Project ▸ Published game ▸ Cover: the project's picture, captured from the editing view.
+// Options ▸ Project ▸ Published application ▸ Cover: the project's picture, captured from the editing view.
 //
 // The capture is the engine's `captureStill`: the movie path, which draws into a target of its own and composites
 // nothing of Studio (grid, gizmos, collider wireframes, icons, the selection outline), at the movie's full

@@ -21,7 +21,7 @@ export type ImportedMesh = { name: string, geometry: Geometry, material: Materia
 /**
  * What reads model files (FBX, OBJ, glTF...) for {@link Model.fromPath} and {@link Model.fromFile}: the model
  * loader (loader.ts, with assimp's 5 MB of WASM and the glTF reader). Installed by the full engine (src/cleo.ts)
- * rather than imported here, so a published game, which loads its models packed and never reads a model
+ * rather than imported here, so a published application, which loads its models packed and never reads a model
  * file, does not carry the importers.
  */
 export interface ModelFileImporter {

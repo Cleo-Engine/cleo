@@ -8,9 +8,9 @@ import { useAssetLibrary } from '../AssetLibraryContext'
 import { adoptDraft, useSessionDraft } from '../recovery/useSessionDraft'
 
 // The face tab's working copy: edited here (every change an undo step), saved back into the library by Ctrl+S, Save
-// All or the close-tab prompt. While it is edited the game's face library holds the working copy, so every Face node
-// using the face (the preview's, and every placed character's in the open scenes) shows an edit at once; leaving the
-// tab unsaved puts the saved face back.
+// All or the close-tab prompt. While it is edited the application's face library holds the working copy, so every Face
+// node using the face (the preview's, and every placed character's in the open scenes) shows an edit at once; leaving
+// the tab unsaved puts the saved face back.
 
 export interface FaceSession {
   /** The face being edited (a working copy), or null when the active tab is not a face tab. */

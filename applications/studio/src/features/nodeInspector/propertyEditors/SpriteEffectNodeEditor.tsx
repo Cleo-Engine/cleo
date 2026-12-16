@@ -9,7 +9,7 @@ import { SPRITE_EFFECT_DRAG_MIME } from '../../../utils/spriteEffects'
 import { useInspectorLock } from '../inspectorLock'
 
 // The Sprite Effect node inspector: which `.spritefx` this node plays (copied onto it, like a particle system's
-// effect: a published game needs no library) and how THIS copy plays it. What the effect is (its look, its size,
+// effect: a published application needs no library) and how THIS copy plays it. What the effect is (its look, its size,
 // how it is lit) belongs to the asset, edited in its tab through the ✎.
 
 export default function SpriteEffectNodeEditor(props: { node: SpriteEffectNode }) {

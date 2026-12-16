@@ -5,8 +5,8 @@ import type { UIColor, UINode } from "./uiNode";
 /**
  * UI animations: a node's look and place eased from what they are to what a script asks, over engine time
  * (`node.animate({ opacity: 0 }, 0.25)`). The UI feature steps them every frame after the layout pass, while the
- * game runs and while it is paused (a menu fades in over a paused game), on the real clock. With the player's reduced
- * motion setting (`UI.reducedMotion`) every animation lands at once.
+ * application runs and while it is paused (a menu fades in over a paused application), on the real clock. With the
+ * player's reduced motion setting (`UI.reducedMotion`) every animation lands at once.
  */
 
 /** What an animation can move. Numbers and number tuples, eased value by value. */

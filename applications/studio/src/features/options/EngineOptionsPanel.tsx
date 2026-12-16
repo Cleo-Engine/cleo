@@ -20,7 +20,8 @@ import { editorPrefsStore, useEditorPrefs } from './editorPrefs'
  * the Performance section samples only while it is on screen too.
  */
 export default function EngineOptionsPanel({ active = true }: { active?: boolean } = {}) {
-  // The render features the project leaves out of its games (Project ▸ Features), for the Renderer section to say so.
+  // The render features the project leaves out of its applications (Project ▸ Features), for the Renderer section to
+  // say so.
   const features = useProjectFeatures()
   const off = (id: string) => (features.isOn(id) ? undefined : featureById(id)?.label)
   const leftOut = { volumetricFog: off('volumetricFog'), ssil: off('ssil'), ssr: off('ssr'), gi: off('gi'), subsurface: off('subsurface') }

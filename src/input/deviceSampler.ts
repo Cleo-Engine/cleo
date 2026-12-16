@@ -16,10 +16,10 @@
  *   * `preventDefault` IS NARROW. The old flag was session-wide over every handled event, and with a
  *     key set that now includes Tab, F5 and F12 that would swallow browser shortcuts a user expects.
  *     It applies only to codes the caller says are actually bound, and never while Ctrl or Meta is
- *     held — a modified key is a browser command, not a game one.
+ *     held — a modified key is a browser command, not an application one.
  *
- * And one rule over all of it: a key typed into a text field is not game input. It never enters the
- * down-set and is never cancelled, so a name box in the game's own UI — or, in Studio, every field
+ * And one rule over all of it: a key typed into a text field is not application input. It never enters the
+ * down-set and is never cancelled, so a name box in the application's own UI — or, in Studio, every field
  * and the code editor — keeps its letters even though the listeners sit on the window.
  */
 
@@ -54,10 +54,10 @@ const NO_CODES: ReadonlySet<string> = new Set<string>();
 const NO_EDGES: readonly InputEdge[] = [];
 
 /**
- * Whether a key event's browser default is cancelled while the game owns the keyboard (`preventDefault` on, and
+ * Whether a key event's browser default is cancelled while the application owns the keyboard (`preventDefault` on, and
  * the event is not text entry). A bound key is always cancelled. So is any Ctrl/Meta/Alt combination and any
  * function key: Ctrl+D (bookmark), Ctrl+S (save page), Ctrl+F, Ctrl+P, F1, F3... are the browser talking over a
- * game that is not listening for them. What stays reachable is what a developer or player needs: DevTools (F12,
+ * application that is not listening for them. What stays reachable is what a developer or player needs: DevTools (F12,
  * Ctrl+Shift+I/J/C), reload (F5, Ctrl+R), and the window's own shortcuts the page cannot cancel anyway.
  * (Ctrl+W, Ctrl+T, Ctrl+N and Ctrl+Tab are not cancellable by a page in a normal tab, whatever this says. In
  * fullscreen, with the pointer locked, the sampler takes the whole keyboard with the Keyboard Lock API instead: see
@@ -76,8 +76,8 @@ export function shouldCancelKeyDefault(
 }
 
 /**
- * Whether the game should hold the whole keyboard with the Keyboard Lock API (`navigator.keyboard.lock()`), so the
- * browser's own shortcuts (Ctrl+W, Ctrl+T, Ctrl+N, Esc) reach the game instead: while it owns the keyboard
+ * Whether the application should hold the whole keyboard with the Keyboard Lock API (`navigator.keyboard.lock()`), so
+ * the browser's own shortcuts (Ctrl+W, Ctrl+T, Ctrl+N, Esc) reach the application instead: while it owns the keyboard
  * (`preventDefault`), the pointer is locked to it and the page is fullscreen, the only state in which a browser
  * honours the lock. Leaving fullscreen then takes holding Esc, and the pointer is let go by the release key.
  */
@@ -89,12 +89,12 @@ type KeyboardLockApi = { lock?: (codes?: string[]) => Promise<void>; unlock?: ()
 
 /**
  * Whether this device is played by touch: a phone or a tablet, whose main pointer is a finger and which nothing
- * hovers over. What decides whether the on-screen controls can be drawn, and what a game asks before it names a
+ * hovers over. What decides whether the on-screen controls can be drawn, and what an application asks before it names a
  * button to press. False outside a browser.
  *
  * A touch screen is not enough. A laptop or desktop with one, or a desktop browser that merely reports touch points
- * (Chromium on Windows does), has a mouse and keyboard to play with, and a stick drawn over its game is noise. Where
- * the browser cannot say what its main pointer is (no `matchMedia`), a touch screen is taken at its word.
+ * (Chromium on Windows does), has a mouse and keyboard to play with, and a stick drawn over its application is noise.
+ * Where the browser cannot say what its main pointer is (no `matchMedia`), a touch screen is taken at its word.
  */
 export function hasTouchScreen(): boolean {
     if (typeof window === 'undefined') return false;
@@ -154,15 +154,15 @@ export class DeviceSampler {
     }
     /**
      * A key (`KeyboardEvent.code`) that lets the pointer go while it is locked. The browser lets it go on Esc
-     * regardless, except under the Keyboard Lock, where this is the only way out. Null: none of the game's own.
+     * regardless, except under the Keyboard Lock, where this is the only way out. Null: none of the application's own.
      */
     public releaseKey: string | null = 'Escape';
     /** Whether a click on the canvas should request pointer lock. Off by default. */
     public pointerLockOnClick = false;
     /**
-     * The game let the cursor go on purpose (a script's `Input.releaseMouse()`, usually a menu opening), so a
+     * The application let the cursor go on purpose (a script's `Input.releaseMouse()`, usually a menu opening), so a
      * click on the canvas must not take it again: a menu's backdrop does not catch clicks, and one that reached
-     * the canvas would hide the cursor under the open menu. Ended by the game capturing it, resuming or
+     * the canvas would hide the cursor under the open menu. Ended by the application capturing it, resuming or
      * re-enabling a map (InputSystem), and by a state reset.
      */
     public cursorHeld = false;
@@ -176,9 +176,9 @@ export class DeviceSampler {
     public initialize(canvas: HTMLElement): void {
         this.dispose();
         this._canvas = canvas;
-        // A finger on the game is game input. Left to the browser, a drag is a pan and two fingers a zoom, and the
-        // moment it takes one it cancels the pointer (`pointercancel`): a held on-screen stick let go a few pixels
-        // into every push, and a double tap on a button zoomed the page.
+        // A finger on the application is application input. Left to the browser, a drag is a pan and two fingers a
+        // zoom, and the moment it takes one it cancels the pointer (`pointercancel`): a held on-screen stick let go a
+        // few pixels into every push, and a double tap on a button zoomed the page.
         this._touchActionWas = canvas.style.touchAction ?? '';
         canvas.style.touchAction = 'none';
         const controller = new AbortController();
@@ -186,7 +186,7 @@ export class DeviceSampler {
         const options = { signal: controller.signal } as AddEventListenerOptions;
         const passive = { signal: controller.signal, passive: false } as AddEventListenerOptions;
 
-        // Keys on the window: a game must keep responding while focus sits on the page rather than the
+        // Keys on the window: an application must keep responding while focus sits on the page rather than the
         // canvas, which cannot take focus of its own without a tabindex.
         window.addEventListener('keydown', this._onKeyDown, options);
         window.addEventListener('keyup', this._onKeyUp, options);
@@ -474,7 +474,7 @@ export class DeviceSampler {
         if (this.preventDefault) {
             event.preventDefault();
             // Cancelling the press also cancels the focus change it would make, so a field focused before
-            // the click would keep the keyboard — and its keys are not game input. A click on the game
+            // the click would keep the keyboard — and its keys are not application input. A click on the application
             // takes the keyboard, as it would without the cancel.
             const active = typeof document !== 'undefined' ? document.activeElement : null;
             if (isTextEntryTarget(active)) (active as HTMLElement).blur();
@@ -552,8 +552,8 @@ export class DeviceSampler {
 
     /**
      * Record a touch in CANVAS pixels, the space the on-screen controls are laid out in (their overlay covers the
-     * canvas). Page coordinates matched only while the canvas sat at the page's corner, as in a published game: in
-     * Studio's viewport every touch missed its control by the width of the panels beside it.
+     * canvas). Page coordinates matched only while the canvas sat at the page's corner, as in a published application:
+     * in Studio's viewport every touch missed its control by the width of the panels beside it.
      */
     private _pushSample(event: PointerEvent, phase: PointerSample['phase']): void {
         const rect = this._canvas?.getBoundingClientRect();

@@ -6,7 +6,7 @@ import { sharedAnimationData } from '../src/features/publish/sharedAnimations'
 import { buildPoseAsset, posesForRig } from '../src/utils/poseAssets'
 import type { StoredSkin } from '../src/utils/animationAssets'
 
-// The published game retargets shared clips using `asset.sourceSkin` (player/animations.ts). Once an
+// The published application retargets shared clips using `asset.sourceSkin` (player/animations.ts). Once an
 // animation carries a `rigId` instead of its own embedded copy of that skeleton, publish MUST resolve the
 // rig back into `sourceSkin` at pack time — otherwise the player falls through to playing the clips
 // unretargeted: silently wrong animation, nothing logged, and no unit test downstream can see it.
@@ -75,7 +75,7 @@ describe('publishing an animation', () => {
 describe('the publish/player contract', () => {
   const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf-8').replace(/\r\n/g, '\n')
 
-  // The shared-clip rules live in sharedAnimations.ts (the NetSync host packs games with them too); publish
+  // The shared-clip rules live in sharedAnimations.ts (the NetSync host packs applications with them too); publish
   // must still go through them.
   it('publish still flattens the rig into sourceSkin', () => {
     const shared = read('src', 'features', 'publish', 'sharedAnimations.ts')
@@ -158,7 +158,7 @@ describe('publishing a rig-owned clip list', () => {
   })
 })
 
-// The corrections the author made in the rig editor must reach the exported game. Without them a published
+// The corrections the author made in the rig editor must reach the exported application. Without them a published
 // build retargets with the automatic match the user explicitly fixed — visibly different from Studio,
 // with nothing logged. There is no unit test downstream of this that could notice.
 describe('publishing retarget corrections', () => {
@@ -193,7 +193,7 @@ describe('publishing retarget corrections', () => {
 })
 
 // A skeleton's posture for another skeleton's clips (RigAsset.retargetPostures) is added after the retarget, in
-// Studio by animationResolve.ts and in the published game by player/animations.ts, from what publish flattens.
+// Studio by animationResolve.ts and in the published application by player/animations.ts, from what publish flattens.
 describe('publishing postures', () => {
   const target = withPosture({ ...buildRigAsset('hero', skin('Hero'), undefined, 'rig-2'), animationIds: ['walk'] }, 'rig-1', { assetId: 'pa', poseId: 'up', weight: 0.6 })
   const poseAssets = [{ ...buildPoseAsset('Postures', 'rig-2', [{ id: 'up', name: 'Upright', bones: [{ name: 'Hips', rotation: [0.1, 0, 0, 0.995] }] }]), id: 'pa' }]
@@ -218,7 +218,7 @@ describe('publishing postures', () => {
 
 // A clip's `poseOffset` edit names a shared pose by id, and `applyClipEdits` resolves it against the
 // SOURCE RIG — which publish does not ship. So the rig's poses have to be flattened onto each animation
-// exactly the way its skeleton already is. Miss it and every posed clip plays in the exported game with
+// exactly the way its skeleton already is. Miss it and every posed clip plays in the exported application with
 // its offset silently absent: the clip still plays, it is simply not the clip the artist approved.
 describe('publishing shared poses', () => {
   const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf-8').replace(/\r\n/g, '\n')

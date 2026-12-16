@@ -10,7 +10,7 @@ import { beginSaveSessionFrom, clearSaveSession, onSaveSessionReset, rememberSce
 import { cloneGlobal, decodeSaveValue } from './values';
 
 let store: SaveStore | null = null;
-/** The game's own save version (Project ▸ General ▸ Saves), written into every save. */
+/** The application's own save version (Project ▸ General ▸ Saves), written into every save. */
 let gameVersion = 0;
 const migrators: SaveMigrator[] = [];
 let loading = false;
@@ -22,7 +22,7 @@ onSaveSessionReset(() => {
 
 /** Options a host installs a store with. */
 export interface SaveStoreOptions {
-    /** The game's save version, written into each save and migrated from on load. */
+    /** The application's save version, written into each save and migrated from on load. */
     gameVersion?: number;
 }
 
@@ -68,7 +68,7 @@ export interface LoadOptions {
 
 export const SaveGame = {
     /**
-     * Whether saving works here: true while the game runs (Play, Play in window, a published build). Outside
+     * Whether saving works here: true while the application runs (Play, Play in window, a published build). Outside
      * of that every method that touches storage throws.
      */
     get available(): boolean {
@@ -114,7 +114,7 @@ export const SaveGame = {
     },
 
     /**
-     * Write the game to `slot` (default `'auto'`): the globals, the state of every Saved node and `@save`
+     * Write the application to `slot` (default `'auto'`): the globals, the state of every Saved node and `@save`
      * field in this scene, and the memory of every scene visited. Replaces what the slot held.
      *
      *   await SaveGame.save('auto', { label: 'Firelink Shrine' })
@@ -146,7 +146,7 @@ export const SaveGame = {
     },
 
     /**
-     * Load the game in `slot` (default `'auto'`): its globals and scene memory replace this session's, and
+     * Load the application in `slot` (default `'auto'`): its globals and scene memory replace this session's, and
      * the scene it was saved in is built again with everything put back. Resolves once that scene has
      * started. The scene being left is NOT recorded (it is the past being undone).
      *
@@ -202,8 +202,8 @@ export const SaveGame = {
     },
 
     /**
-     * Upgrade older saves of this game when they load: `fn(doc, fromVersion)` runs for a save written at a
-     * lower save version (Project ▸ General ▸ Saves) than the game's, and may edit `doc` or return a new one.
+     * Upgrade older saves of this application when they load: `fn(doc, fromVersion)` runs for a save written at a
+     * lower save version (Project ▸ General ▸ Saves) than the application's, and may edit `doc` or return a new one.
      * Register it before loading, from the scene that loads (a title screen's onStart). Returns the
      * unregister function.
      *
@@ -222,7 +222,7 @@ export const SaveGame = {
         return loading;
     },
 
-    /** The slot this session was loaded from, or null for a game started fresh. */
+    /** The slot this session was loaded from, or null for an application started fresh. */
     get loadedFrom(): string | null {
         return saveSession().loadedFrom;
     },
@@ -232,7 +232,7 @@ export const SaveGame = {
         return sessionPlayTime();
     },
 
-    /** The game's save version: what a save written now records (Project ▸ General ▸ Saves). */
+    /** The application's save version: what a save written now records (Project ▸ General ▸ Saves). */
     get version(): number {
         return gameVersion;
     },

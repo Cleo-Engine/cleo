@@ -34,8 +34,8 @@ export { forwardFromYaw, rightFromYaw, shortestAngle } from "../math";
 export type Vec2 = [number, number];
 
 /**
- * One-shot requests a driver can raise. Deliberately generic verbs rather than game nouns — `primary`
- * is whatever the game decides it is, and adding `reload` here would be adding a genre.
+ * One-shot requests a driver can raise. Deliberately generic verbs rather than application-specific nouns — `primary`
+ * is whatever the application decides it is, and adding `reload` here would be adding a genre.
  */
 export const INTENT_REQUESTS = ['jump', 'interact', 'primary', 'secondary'] as const;
 export type IntentRequest = typeof INTENT_REQUESTS[number];

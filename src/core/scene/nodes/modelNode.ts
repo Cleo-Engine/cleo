@@ -314,7 +314,8 @@ export class ModelNode extends Node {
         // Rebuilt when the data is replaced (an edit, a model rebuilt in place).
         if (!this._skinnedCloth || this._skinnedClothSource !== data) {
             this._skinnedCloth?.step(delta, false);
-            // The Cloth feature simulates them (src/modules/cloth); a game built without it leaves them at rest.
+            // The Cloth feature simulates them (src/modules/cloth); an application built without it leaves them at
+            // rest.
             const make = featureFactory<(model: ModelNode, data: unknown) => SkinnedCloth>('skinnedCloth');
             if (!make) return;
             this._skinnedCloth = make(this, data);

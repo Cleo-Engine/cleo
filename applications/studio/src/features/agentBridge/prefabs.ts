@@ -55,7 +55,7 @@ export interface PrefabPlaceSpec {
 /**
  * Put an installed prefab's template in the open scene as its placement says, as ONE undo step: a player through a
  * Start Point (the scene's own is pointed at it only with place "replace"), anything else a copy at `at`, an autoload
- * into the game's autoloads. Returns the answer's lines.
+ * into the application's autoloads. Returns the answer's lines.
  */
 export async function placeForAgent(getHost: GetHost, res: PrefabIngestResult, spec: PrefabPlaceSpec): Promise<string[]> {
   const h = getHost()

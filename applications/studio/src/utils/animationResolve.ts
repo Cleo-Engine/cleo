@@ -219,7 +219,7 @@ export function resolveAnimationAsset(
     if (posture) out = out.map(c => applyPoseOffset(c, targetSkin, posture.bones, { weight: posture.weight }))
   }
   // Stamp the origin: AnimatedModel.serialize drops a clip carrying one, so a resolved clip plays but is
-  // never written into a scene, a template or the published game.
+  // never written into a scene, a template or the published application.
   out = out.map(c => ({ ...c, assetId: asset.id }))
   if (key) cache.set(key, out)
   return out

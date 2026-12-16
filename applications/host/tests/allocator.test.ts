@@ -28,7 +28,7 @@ async function freePort(): Promise<number> {
     return port;
 }
 
-/** A warm session-only host (no game: fast), on free ports, as a static fleet would run it. */
+/** A warm session-only host (no application: fast), on free ports, as a static fleet would run it. */
 async function warmHost(tokenKey: string) {
     const settings = readSettings(['--wt-port', '0', '--ws-port', '0', '--control-port', '0', '--await-allocation', '--reuse', '--empty-seconds', '1'], { NETSYNC_TOKEN_KEY: tokenKey });
     const app = await HostApp.start(settings, { certificate, exit: () => {}, log: () => {} });

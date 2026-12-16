@@ -4,7 +4,7 @@ import { describePhysicsCapabilities } from '../src/physics/pal/capabilities';
 import { acquirePhysicsWorld, isPhysicsBackendLoaded } from '../src/physics/pal/createWorld';
 import { PhysicsSystem } from '../src/physics/physicsSystem';
 
-// Which physics engine a game simulates with: a request (the project's setting, `?physicsBackend=`)
+// Which physics engine an application simulates with: a request (the project's setting, `?physicsBackend=`)
 // resolved against what this build runs. Jolt when nothing (or nothing runnable) is asked; cannon, the one
 // backend that needs no loading, when the one resolved could not be loaded.
 

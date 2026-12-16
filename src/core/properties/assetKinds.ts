@@ -19,10 +19,10 @@ registerClassType(Tileset, { kind: 'asset', asset: 'tileset' });
 registerClassType(SpriteEffect, { kind: 'asset', asset: 'spriteEffect' });
 setNodeClassTest(ctor => ctor === Node || ctor.prototype instanceof Node);
 
-// Textures and sounds are already the engine's by id, in a published game too (both are packed by id).
+// Textures and sounds are already the engine's by id, in a published application too (both are packed by id).
 registerAssetResolver('texture', id => TextureManager.Instance.getTexture(id));
 registerAssetResolver('sound', id => AudioManager.Instance.getSound(id));
-// Materials and tilesets live in nodes, not in a registry: the game's asset table carries the ones fields name.
+// Materials and tilesets live in nodes, not in a registry: the application's asset table carries the ones fields name.
 registerAssetParser('material', json => Material.parse(json));
 registerAssetParser('tileset', json => Tileset.parse(json));
 // A sprite effect a field names (`hit: SpriteEffect`) is played by SpriteEffectNode.spawn, from the table too.

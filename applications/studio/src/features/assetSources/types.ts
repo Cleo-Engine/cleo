@@ -199,7 +199,7 @@ export interface SourcePrefabEntry {
   readonly key: string;
   readonly label: string;
   readonly summary?: string;
-  /** What a drop of it does: a Start Point naming it, a copy of it, or a game autoload. */
+  /** What a drop of it does: a Start Point naming it, a copy of it, or an application autoload. */
   readonly placement: 'spawn' | 'copy' | 'autoload';
   /** The one a drop of the prefab's card places. */
   readonly primary?: boolean;
@@ -217,7 +217,7 @@ export interface SourcePrefabDetails {
   readonly requires: readonly { readonly id: string; readonly name: string; readonly range: string }[];
   /** The controls its docs list: the action, its keys, what it does. */
   readonly controls: readonly { readonly action: string; readonly keys: string; readonly does: string }[];
-  /** Its scripts: code that runs in the game, listed before it is installed. */
+  /** Its scripts: code that runs in the application, listed before it is installed. */
   readonly scripts: readonly { readonly name: string; readonly path: string; readonly lines?: number }[];
   /** The art it carries that others made. */
   readonly credits: readonly { readonly title: string; readonly authors: readonly AssetAuthor[]; readonly license: AssetLicense; readonly url: string }[];

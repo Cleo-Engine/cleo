@@ -1,5 +1,6 @@
 // What the Landscape feature adds to the engine API (scripts' `import { ... } from 'cleo'`, and the full barrel
-// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published game loads the feature as a chunk.
+// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published application loads the feature as a
+// chunk.
 export { LandscapeNode } from "../../core/scene/nodes/landscapeNode";
 export { Terrain } from "../../terrain/terrain";
 // Terrain layer relief is off; Studio hides its authoring controls behind the same flag so

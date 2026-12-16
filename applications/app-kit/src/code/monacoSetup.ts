@@ -73,7 +73,7 @@ export function ensureMonaco(): typeof monaco {
     paths: { '@/*': ['project/*'] },
     forceConsistentCasingInFileNames: true,
     lib: ['es2020', 'dom'],
-    // Node scripts are casual game logic: `strict` floods the default template with implicit-any and
+    // Node scripts are casual application logic: `strict` floods the default template with implicit-any and
     // possibly-undefined noise. A class script's declared fields are still type-checked either way.
     strict: false,
     noImplicitAny: false,

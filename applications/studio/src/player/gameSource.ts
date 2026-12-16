@@ -1,11 +1,11 @@
-// Where a running game reads game.bin from, a byte range at a time. The player never needs the whole file at
+// Where a running application reads game.bin from, a byte range at a time. The player never needs the whole file at
 // once: the header and manifest at boot, each texture and sound once, a scene's chunks when it loads. Reading
 // only those keeps the file itself out of memory for the whole session.
 //
-//   range  — fetch with a Range header: a desktop game (game:// serves ranges, app-kit/desktop/gameProtocol.js)
-//            and a web build whose host honours Range (most static hosts and dev servers do).
-//   blob   — Play in window: Studio leaves the packed game in IndexedDB as a Blob, which reads lazily.
-//   buffer — a web host that ignores Range: the file is read once, whole, into one buffer (and tests).
+//   range  — fetch with a Range header: a desktop application (game:// serves ranges,
+//            app-kit/desktop/gameProtocol.js) and a web build whose host honours Range (most static hosts and dev
+//   servers do). blob   — Play in window: Studio leaves the packed application in IndexedDB as a Blob, which reads
+//   lazily. buffer — a web host that ignores Range: the file is read once, whole, into one buffer (and tests).
 //
 // No DOM beyond fetch/Blob/streams and no engine imports: index.tsx opens the source before the engine loads.
 
@@ -41,7 +41,7 @@ export interface SourceStats {
 
 /** Requests in flight at once: the per-host limit of HTTP/1.1, and plenty for a local file. */
 const PARALLEL = 4;
-/** The first request asks for this much: the header and, for most games, the whole manifest. */
+/** The first request asks for this much: the header and, for most applications, the whole manifest. */
 export const PROBE_BYTES = 1 << 20;
 
 function checkRange(size: number, o: number, l: number): void {
@@ -120,7 +120,7 @@ const encoded = (res: Response) => {
 
 /**
  * game.bin at `url` read by Range requests. Every answer must be a 206 for exactly the bytes asked of a file
- * of `size` — and carry the first answer's ETag, when it had one — or the file changed under the game.
+ * of `size` — and carry the first answer's ETag, when it had one — or the file changed under the application.
  */
 export function rangeSource(url: string, size: number, etag: string | null): GameSource {
   const stats = newStats('range', size);

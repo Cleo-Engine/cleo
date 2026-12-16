@@ -92,7 +92,7 @@ function SceneNodeRow({ node, dragHandle }: NodeRendererProps<NodeDescription>) 
   // UI elements are tinted so a HUD subtree is distinguishable from world geometry. A SELECTED row drops
   // the tint for the standard indigo fill and white text: selection must never be ambiguous.
   const isUI = isUINodeType(data.type);
-  // A node of a feature the project leaves out (Project ▸ Features) stays in the scene, but a published game
+  // A node of a feature the project leaves out (Project ▸ Features) stays in the scene, but a published application
   // drops it: the row says so.
   const offFeature = useProjectFeatures().offFeatureOfNodeType(data.type);
   const experimental = experimentalFeatureOfNodeType(data.type);
@@ -157,7 +157,7 @@ export default function SceneInspector() {
   const [ filter, setFilter ] = useState('');
   // A light's row glyph shows the light's colour (lightTints.tsx).
   const lightTints = useLightTints(editorScene, eventEmitter);
-  // Play in window: the panel can show the running game's tree instead (playWindow/liveGame.ts).
+  // Play in window: the panel can show the running application's tree instead (playWindow/liveGame.ts).
   const windowPlaying = useWindowPlay().active;
   const liveView = useLiveGame().viewing && windowPlaying;
   const filtering = filter.trim() !== '';
@@ -225,7 +225,7 @@ export default function SceneInspector() {
     // Only structural changes (add/remove/rename/visibility) alter the tree; ignore the per-setter
     // transform/material events, or a gizmo drag rebuilds the tree 60x/sec.
     //
-    // Coalesced: one rebuild per burst, not per event. A running game adds and removes nodes all the
+    // Coalesced: one rebuild per burst, not per event. A running application adds and removes nodes all the
     // time (every hit spawns several effects), and each event used to walk the whole tree and re-render
     // it synchronously. While playing the tree only needs to keep up loosely, so it waits longer.
     let pending = 0;
@@ -721,7 +721,7 @@ export default function SceneInspector() {
 
   return (
     <div className='flex flex-col text-fg bg-surface-raised w-full h-full min-h-[40px] overflow-hidden'
-         /* The Game tree is the running game's: the scene's keys, menu and drops act on the scene, so they are off. */
+         /* The Application tree is the running application's: the scene's keys, menu and drops act on the scene, so they are off. */
          data-node-shortcuts={liveView ? undefined : true}
          onDragOverCapture={liveView ? undefined : handleDragOver} onDropCapture={liveView ? undefined : handleDrop}
          onKeyDownCapture={liveView ? undefined : handleKeyDown}

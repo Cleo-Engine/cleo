@@ -157,7 +157,7 @@ export class UIProgressBarNode extends UINode {
 
     /**
      * Advance the smoothed fill. Runs from the ordinary node update, not the UI layout pass: this is
-     * simulation and must freeze while the game is paused, which the layout pass does not.
+     * simulation and must freeze while the application is paused, which the layout pass does not.
      */
     public update(delta: number, time: number): void {
         super.update(delta, time);
@@ -456,7 +456,7 @@ export class UITextInputNode extends UINode {
         sendUIEvent(this, 'Submitted', this._value);
     }
 
-    /** The field holds the keyboard: keys typed go into it, not to the game. */
+    /** The field holds the keyboard: keys typed go into it, not to the application. */
     public get editing(): boolean { return this._editing; }
 
     /**

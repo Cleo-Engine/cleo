@@ -13,7 +13,8 @@ import { getChannel, UI_CHANNEL } from '../src/core/events/hub';
 import type { BindingSource } from '../src/input/inputSources';
 import '../src/cleo';
 
-// Round 8: rich text, string tables in every language, the player's text size, and rebinding keys from a game's menu.
+// Round 8: rich text, string tables in every language, the player's text size, and rebinding keys from an application's
+// menu.
 
 const TABLES = {
     locales: ['en', 'fr', 'ar'],

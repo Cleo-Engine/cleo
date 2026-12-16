@@ -24,7 +24,7 @@ import { CapturePoseIcon, DetachIcon, EditPoseIcon, GoToSampleIcon, ShowPoseIcon
 // in an aim blend space. Every animator and blend space holding a pose follows each edit at once.
 //
 // In the Animator part the character plays on with every layer (Layered: the hold under its aim, Steady, hand
-// IK), which is what the game will show; "Pose alone" pins the pose by itself, as the Skeleton part always does.
+// IK), which is what the application will show; "Pose alone" pins the pose by itself, as the Skeleton part always does.
 // Poses synced from Cleo Creator are read-only (the next sync would undo an edit): a variant of one goes into the
 // skeleton's own pose asset.
 

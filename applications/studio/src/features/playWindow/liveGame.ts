@@ -1,30 +1,30 @@
-// Studio's Game tree: the scene tree and an inspector of a game running in a window (Play in window), live. The
-// Scene panel switches to it (sceneInspector/LiveGameTree.tsx) and the Properties panel shows the node picked in it
-// (nodeInspector/LiveNodeInspector.tsx). The game sends what it is watched for over the play channel (protocol.ts
-// `live-watch`); its side is liveTree.ts.
+// Studio's Application tree: the scene tree and an inspector of an application running in a window (Play in window),
+// live. The Scene panel switches to it (sceneInspector/LiveGameTree.tsx) and the Properties panel shows the node picked
+// in it (nodeInspector/LiveNodeInspector.tsx). The application sends what it is watched for over the play channel
+// (protocol.ts `live-watch`); its side is liveTree.ts.
 
 import { useSyncExternalStore } from 'react';
 import { windowPlay } from './windowPlay';
 import type { LiveEdit, LiveNodeDetail, LiveTree } from './protocol';
 
 export interface LiveGameState {
-  /** The Scene panel shows the running game's tree instead of the scene's. */
+  /** The Scene panel shows the running application's tree instead of the scene's. */
   viewing: boolean;
-  /** The game's tree, once it sent one. */
+  /** The application's tree, once it sent one. */
   tree: LiveTree | null;
   /** The node picked in it, which the Properties panel shows. */
   selectedId: string | null;
-  /** That node as the game last sent it; null until it has (or once it is gone). */
+  /** That node as the application last sent it; null until it has (or once it is gone). */
   detail: LiveNodeDetail | null;
-  /** The picked node is gone from the game. */
+  /** The picked node is gone from the application. */
   gone: boolean;
 }
 
 const CLOSED: LiveGameState = { viewing: false, tree: null, selectedId: null, detail: null, gone: false };
 
 /**
- * How long an edit's value stands before the game's word on the node counts again. A drag sends many edits, and a
- * detail sent before the game had them would pull the field back under the pointer.
+ * How long an edit's value stands before the application's word on the node counts again. A drag sends many edits, and
+ * a detail sent before the application had them would pull the field back under the pointer.
  */
 const EDIT_HOLD_MS = 400;
 
@@ -50,7 +50,7 @@ function wire(): void {
     if (performance.now() < holdUntil) return;
     set({ detail: event.node, gone: false });
   });
-  // The game ended: back to the scene's own tree.
+  // The application ended: back to the scene's own tree.
   let active = play.getSnapshot().active;
   play.subscribe(() => {
     const now = play.getSnapshot().active;
@@ -62,14 +62,14 @@ function wire(): void {
 export const liveGame = {
   getState: (): LiveGameState => state,
 
-  /** Show the running game's tree in the Scene panel, or the scene's again. */
+  /** Show the running application's tree in the Scene panel, or the scene's again. */
   setViewing(viewing: boolean): void {
     wire();
     set(viewing ? { viewing: true } : CLOSED);
     windowPlay().watchLive(viewing, viewing ? state.selectedId : null);
   },
 
-  /** Pick a node of the game's tree (the Properties panel shows it), or none. */
+  /** Pick a node of the application's tree (the Properties panel shows it), or none. */
   select(id: string | null): void {
     wire();
     if (id === state.selectedId) return;
@@ -77,7 +77,7 @@ export const liveGame = {
     windowPlay().watchLive(state.viewing, id);
   },
 
-  /** Change the picked node in the running game. Shown at once; the game's word follows. */
+  /** Change the picked node in the running application. Shown at once; the application's word follows. */
   edit(edit: LiveEdit): void {
     const { selectedId: id, detail } = state;
     if (!id || !detail) return;
@@ -106,7 +106,7 @@ function subscribe(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
-/** The Game tree's state, for a component. */
+/** The Application tree's state, for a component. */
 export function useLiveGame(): LiveGameState {
   wire();
   return useSyncExternalStore(subscribe, liveGame.getState, liveGame.getState);

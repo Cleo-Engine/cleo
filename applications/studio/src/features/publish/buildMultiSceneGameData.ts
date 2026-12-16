@@ -28,7 +28,7 @@ import { collectTextureIds } from '../../utils/nodeSubtree'
 import { expandStoredScene } from '../../utils/storedScenes'
 import { faceTextureIds, runtimeFaces } from '../../utils/faces'
 
-// game.json v2: a multi-scene published game. The entry (main) scene runs first; scripts call
+// game.json v2: a multi-scene published application. The entry (main) scene runs first; scripts call
 // App.loadScene(name|id) to switch at runtime. Textures are serialized ONCE at the top level (they are
 // global) and every scene's tree goes through the same buildGameData path as a single-scene publish.
 // Closed scenes are re-resolved against the current asset libraries first (resyncScene). Each scene
@@ -57,25 +57,25 @@ export interface MultiSceneSources {
   liveDimension?: '2D' | '3D'
   /**
    * Pipeline recipes Studio recorded this session (Renderer.pipelineRecipes): the player builds them
-   * while its loading screen is up, so a WebGPU game does not compile one on each first draw.
+   * while its loading screen is up, so a WebGPU application does not compile one on each first draw.
    */
   pipelines?: readonly unknown[]
   /**
-   * The game uses features the project leaves out (Project ▸ Features): Publish asks what to do. Resolves to
+   * The application uses features the project leaves out (Project ▸ Features): Publish asks what to do. Resolves to
    * the features to turn back on for this build (none: publish without them), or null to stop. Absent: the
    * build strips them without asking, as Play in window does to play what a publish would.
    */
   onDisabledFeatureUse?: (uses: FeatureUsage) => Promise<string[] | null>
   /**
-   * Who the game is (Options ▸ Project ▸ Published game): written into game.bin's manifest (pack.ts `game`) for an
-   * updater to compare with what is installed, and the name and version the loading screens show. Play in window
-   * passes it too, its app id empty.
+   * Who the application is (Options ▸ Project ▸ Published application): written into game.bin's manifest (pack.ts
+   * `game`) for an updater to compare with what is installed, and the name and version the loading screens show. Play
+   * in window passes it too, its app id empty.
    */
   game?: { name: string; version: string; appId: string }
   /**
-   * The graphics API the game runs on, resolved by the caller (Options ▸ Project ▸ Published game, its "same as
-   * Studio" read as this Studio's own): written into config.graphics. Absent (Play in window): the player is told at
-   * boot instead.
+   * The graphics API the application runs on, resolved by the caller (Options ▸ Project ▸ Published application, its
+   * "same as Studio" read as this Studio's own): written into config.graphics. Absent (Play in window): the player is
+   * told at boot instead.
    */
   graphicsBackend?: 'webgpu' | 'webgl2'
 }
@@ -87,8 +87,8 @@ export class PublishCanceledError extends Error {
 
 export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<any> {
   const scenes: Record<string, { name: string; scene: any; render?: Partial<RenderSettings> }> = {}
-  // The scenes the project leaves out of its published game (Options ▸ Project ▸ Published game). The one it starts
-  // with always ships.
+  // The scenes the project leaves out of its published application (Options ▸ Project ▸ Published application). The one
+  // it starts with always ships.
   const startId = publishedStartScene(src.scenes.map(m => m.id), src.mainSceneId)
   const excluded = new Set(src.projectSettings ? excludedScenesOf(src.projectSettings.publish) : [])
 
@@ -140,7 +140,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     libs.animControllers && libs.boneMasks && libs.poseAssets
       ? { controllers: libs.animControllers, boneMasks: libs.boneMasks, poses: libs.poseAssets, animationFields: libs.animationFields ?? [], ...(libs.motionDatabases ? { motionDatabases: libs.motionDatabases } : {}) }
       : undefined)
-  // Script modules ONCE for the whole game, like templates: a module's state lives across App.loadScene,
+  // Script modules ONCE for the whole application, like templates: a module's state lives across App.loadScene,
   // and two scenes importing the same helper must get the same instance. Every scene and template is
   // stamped with its scripts' paths in place, and the union of their import closures ships here.
   let modules: Record<string, string> | undefined
@@ -149,20 +149,21 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     attachScriptModules(all, src.scriptAssets, src.scriptPaths)
     if (all.modules) modules = all.modules
   }
-  // The startup script (Options ▸ Project ▸ Published game ▸ Splash and loading): a module the player runs as the
-  // game starts, before anything loads. It ships with its imports like any other, keyed by its own module id.
+  // The startup script (Options ▸ Project ▸ Published application ▸ Splash and loading): a module the player runs as
+  // the application starts, before anything loads. It ships with its imports like any other, keyed by its own module
+  // id.
   const splash = src.projectSettings?.splash ? splashOf(src.projectSettings) : undefined
   const startupScript = splash?.startupScript && src.scriptPaths && src.scriptAssets
     ? startupModule(splash.startupScript, src.scriptAssets, src.scriptPaths)
     : undefined
   if (startupScript) modules = { ...(modules ?? {}), ...startupScript.modules }
-  // Each script's `@save` fields, which the game's saves keep: after the paths above, so fields a script
+  // Each script's `@save` fields, which the application's saves keep: after the paths above, so fields a script
   // inherits from a base-class script count too.
   const graph = src.scriptPaths && src.scriptAssets ? buildScriptGraphCtx(src.scriptPaths, src.scriptAssets) : undefined
   for (const entry of Object.values(scenes)) injectSaveFields(entry.scene, graph)
   for (const template of templates) injectSaveFields(template.node, graph)
 
-  // The features the project leaves out (Project ▸ Features, src/modules/catalog.ts in the engine). A game
+  // The features the project leaves out (Project ▸ Features, src/modules/catalog.ts in the engine). An application
   // that still uses one is asked about first: turn it back on, or publish without it.
   let rules = featureStripRules(src.projectSettings?.features.disabled ?? [])
   const dimensionOf = (id: string) => (id === src.openSceneId ? (src.liveDimension ?? src.scenes.find(m => m.id === id)?.dimension) : src.scenes.find(m => m.id === id)?.dimension)
@@ -181,7 +182,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     const entry = scenes[meta.id]
     if (!entry) continue
     // An UNKNOWN dimension strips nothing: a scene saved before dimension became per-scene has none
-    // recorded, and guessing wrong would delete the authoring the game is built around.
+    // recorded, and guessing wrong would delete the authoring the application is built around.
     const dimension = meta.id === src.openSceneId ? (src.liveDimension ?? meta.dimension) : meta.dimension
     if (dimension) {
       stripDimensionData(entry.scene, dimension)
@@ -205,14 +206,14 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     await compressTilemapData(entry.scene)
   }
 
-  // Textures once, for the whole game, as raw compressed bytes the packer writes verbatim into game.bin.
+  // Textures once, for the whole application, as raw compressed bytes the packer writes verbatim into game.bin.
   // Must run on the main thread — the canvas fallback inside needs a DOM. Narrowed to what the SERIALIZED
   // scenes and templates reference, so it must run AFTER bakeTemplates: a template can be a texture's
   // only referrer.
   const wanted = new Set<string>()
   for (const entry of Object.values(scenes)) collectPublishedTextureIds(entry.scene, wanted)
   for (const t of templates) collectPublishedTextureIds((t as any).node, wanted)
-  // The game's one asset table: the materials and tilesets script fields name, each once, and so the
+  // The application's one asset table: the materials and tilesets script fields name, each once, and so the
   // textures they draw.
   const assets = buildFieldAssetTable([...Object.values(scenes).map(e => e.scene), ...templates.map((t: any) => t.node)],
     { materials: src.libs.materials, tilesets: (src.libs as any).tilesets, spriteEffects: (src.libs as any).spriteEffects })
@@ -221,7 +222,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   for (const f of src.libs.faces ?? []) for (const id of faceTextureIds(f)) wanted.add(id)
   // The colour-grading LUT is referenced by RenderSettings, not by any node, so the walks above
   // cannot see it. Without this the build ships a LUT id with no bytes behind it and the published
-  // game runs ungraded, with nothing to say why.
+  // application runs ungraded, with nothing to say why.
   if (src.settings?.colorGradingLut) wanted.add(src.settings.colorGradingLut)
   // Same for a lens-dirt mask the project assigned. Leaving it null means the built-in overlay, which
   // is compiled into the engine and needs nothing here — only a texture the USER picked has bytes to
@@ -233,7 +234,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
 
   let textureBytes: any[] = []
   try {
-    // Empty means the walker found nothing to keep — more likely a walker bug than a textureless game,
+    // Empty means the walker found nothing to keep — more likely a walker bug than a textureless application,
     // so fall back to shipping everything.
     textureBytes = wanted.size > 0
       ? TextureManager.Instance.serializeTextureBytes(wanted)
@@ -252,7 +253,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
 
   let soundBytes: any[] = []
   try {
-    // Unlike textures there is no ship-everything fallback: a game with no Sound nodes genuinely has no
+    // Unlike textures there is no ship-everything fallback: an application with no Sound nodes genuinely has no
     // audio to carry, and guessing would bloat every silent build with the project's whole sound library.
     soundBytes = wantedSounds.size > 0 ? AudioManager.Instance.serializeSoundBytes(wantedSounds) : []
   } catch { soundBytes = [] }
@@ -293,7 +294,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   }
   if (scans.length) out.scans = scans
   if (animations.length) { out.animations = animations; out.modelAnimations = modelAnimations }
-  // One config for the whole game. `render` is per-project here even though a scene blob carries its
+  // One config for the whole application. `render` is per-project here even though a scene blob carries its
   // own copy; `input` is project-wide by design and has no per-scene form at all.
   const config: Record<string, any> = {}
   if (src.settings) {
@@ -301,7 +302,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     config.render = { ...src.settings }
     stripFeatureSettings(config.render, rules)
   }
-  // A game without the Input feature takes no input: it ships no input map, and the player binds none.
+  // An application without the Input feature takes no input: it ships no input map, and the player binds none.
   if (src.input && !isDefaultInputMap(src.input) && rules.enabled.has('input')) config.input = src.input
   if (src.projectSettings) Object.assign(config, projectSettingsConfig(src.projectSettings))
   // The mixer and the spatial budget. Absent, the player configures the defaults: the four built-in buses at unity.
@@ -315,14 +316,14 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   // Every face, whenever there are any (they are small, and Face nodes, models and skeletons name them by id): the
   // player fills its face library from them. Each pose binding carries the bones of the pose it names, as Studio runs it.
   if (src.libs.faces?.length) config.faces = runtimeFaces(src.libs.faces, src.libs.poseAssets ?? [])
-  // The features the game was built with, for the player (and the shaders publish picks: see publishClient).
+  // The features the application was built with, for the player (and the shaders publish picks: see publishClient).
   config.features = [...rules.enabled].sort()
   // The script names of the features it goes without (each a chunk the player does not load), with the feature's
   // name: a script that imports one gets the reason rather than undefined.
   const absentApi: Record<string, string> = {}
   for (const f of FEATURES) if (!rules.enabled.has(f.id)) for (const name of featureApiNames(f.id)) absentApi[name] = f.label
   if (Object.keys(absentApi).length) config.absentApi = absentApi
-  // The shader programs the game uses: the player builds only these at boot (see collectPrograms).
+  // The shader programs the application uses: the player builds only these at boot (see collectPrograms).
   if (src.projectSettings?.publish.onlyUsedShaders !== false)
     (config.graphics ??= {}).programs = collectPrograms(out, config.render, (src.scriptAssets ?? []).map(a => a.source))
   if (src.pipelines?.length) (config.graphics ??= {}).pipelines = src.pipelines
@@ -332,7 +333,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   if (Object.keys(graphicsChoice).length) Object.assign((config.graphics ??= {}), graphicsChoice)
   if (Object.keys(config).length > 0) out.config = config
   if (src.game) out.game = { name: src.game.name, version: src.game.version, appId: src.game.appId }
-  // How the game's loading screens look and the cards it starts with, images named by texture id (game.bin's). A
+  // How the application's loading screens look and the cards it starts with, images named by texture id (game.bin's). A
   // publish also writes them into the page (publishClient), which the player prefers; this is for a pack alone.
   if (splash) {
     const spec = splashScreenSpec(splash)
@@ -343,8 +344,9 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
 }
 
 /**
- * The startup script as a module: its id (where it lives, `/Boot/Startup`) and the sources the game needs to run it,
- * its own and its imports'. Undefined when the asset is gone or the explorer has not indexed it (no path, so no id).
+ * The startup script as a module: its id (where it lives, `/Boot/Startup`) and the sources the application needs to run
+ * it, its own and its imports'. Undefined when the asset is gone or the explorer has not indexed it (no path, so no
+ * id).
  */
 /** Every scan a serialized tree's Point Cloud and Gaussian Splats nodes show, by asset id, into `out`. */
 export function collectScanIds(value: unknown, out: Map<string, 'pointCloud' | 'splats'>, depth = 0): void {

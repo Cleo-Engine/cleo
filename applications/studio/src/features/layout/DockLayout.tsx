@@ -280,8 +280,8 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'uiAdd', component: 'uiAdd', title: PANEL_TITLES['uiAdd'],
     position: { referencePanel: 'sceneAdd', direction: 'within' },
   });
-  // The project's Play saves (what a game saved while it played, to inspect, export or play from), the tab after the
-  // palettes: up beside the tree in Scene mode, where a scene is played from.
+  // The project's Play saves (what an application saved while it played, to inspect, export or play from), the tab
+  // after the palettes: up beside the tree in Scene mode, where a scene is played from.
   api.addPanel({
     id: SAVES_PANEL, component: 'saves', title: PANEL_TITLES['saves'],
     position: { referencePanel: 'sceneAdd', direction: 'within' }, inactive: true,
@@ -370,7 +370,7 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'assets', component: 'assets', title: 'Assets', renderer: 'always',
     position: { referencePanel: 'logger', direction: 'within' },
   });
-  // The script debugger: where a game playing in a window is stopped, its stack and variables.
+  // The script debugger: where an application playing in a window is stopped, its stack and variables.
   const debuggerPanel = api.addPanel({
     id: 'debugger', component: 'debugger', title: PANEL_TITLES['debugger'],
     position: { referencePanel: 'logger', direction: 'within' },
@@ -469,7 +469,7 @@ function syncAgentPanel(api: DockviewApi, wanted: boolean | null) {
 
 /**
  * The Agent window at the width it was left at. For Play, whose tree closes the panels around it: dockview shares the
- * width they leave out among what stays, which would give the window half the screen beside the game.
+ * width they leave out among what stays, which would give the window half the screen beside the application.
  */
 function sizeAgentPanel(api: DockviewApi) {
   const group = api.getPanel(AGENT_PANEL)?.group;
@@ -689,8 +689,8 @@ export function hiddenPanelIds(
   // Play strips the chrome AND every mode-specific panel. Simulate does not: nobody is controlled, so
   // Studio stays the user's — the tree and Inspector show the running simulation, and the Engine options
   // panel (Performance, Renderer) can be docked beside it.
-  // The one exception: the Performance page's lock keeps the Engine options panel up beside the game.
-  // So does the Mixer's: it stays where it was docked (its bottom strip left to it), meters live over the game.
+  // The one exception: the Performance page's lock keeps the Engine options panel up beside the application.
+  // So does the Mixer's: it stays where it was docked (its bottom strip left to it), meters live over the application.
   if (playing && !simulating) {
     const hidden = [...CHROME_PANELS, ...OPTIONS_PANELS];
     return hidden.filter(id => !(pinPerformance && id === 'optionsEngine') && !(pinMixer && id === 'mixer'));
@@ -806,7 +806,7 @@ export function hiddenPanelIds(
   // Saves goes where the Add palettes go (SAVES_PANEL). Decided before Simulate hides the palettes below: Simulate
   // keeps Saves, and the scene it plays is one that can be played from a save.
   if (ADD_PANELS.every(id => hidden.has(id))) hide(SAVES_PANEL);
-  // The Debugger is for scripts: it is up while a game plays in a window (where a breakpoint stops it) or a
+  // The Debugger is for scripts: it is up while an application plays in a window (where a breakpoint stops it) or a
   // script is open in a tab, and out of the way otherwise. See `syncDebugger`.
   if (!showDebugger) hide('debugger');
   // The Add palettes build into the AUTHORED scene, which is not the one on screen while Simulating.
@@ -1149,7 +1149,7 @@ export default function DockLayout() {
     return () => { eventEmitter.off('FOCUS_BOTTOM_TAB', onFocus); eventEmitter.off('FOCUS_DOCK_PANEL', onFocusPanel); };
   }, [api, eventEmitter]);
 
-  // The game stopped (a breakpoint, an exception, Pause): bring up the Debugger tab with its stack and
+  // The application stopped (a breakpoint, an exception, Pause): bring up the Debugger tab with its stack and
   // variables. Not for a step — whatever tab the user moved to while stepping stays.
   useEffect(() => {
     if (!api) return;

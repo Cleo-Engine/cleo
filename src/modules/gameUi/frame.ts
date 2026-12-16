@@ -13,7 +13,7 @@ import type { UIRootNode } from "../../core/scene/nodes/ui/uiRoot";
 const readUIAction: UIActionReader = action => InputSystem.instance.states.get(action);
 
 export function stepGameUI(scene: Scene, unscaledDelta: number): void {
-    // UI animations on the real clock: a menu still eases in over a paused game.
+    // UI animations on the real clock: a menu still eases in over a paused application.
     stepUIAnimations(scene, unscaledDelta);
     stepScreens(scene, unscaledDelta, readUIAction);
     // A List's selection follows the focus among its entries.

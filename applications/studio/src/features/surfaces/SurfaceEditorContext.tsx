@@ -8,7 +8,7 @@ import type { SurfaceAsset } from '../../utils/surfaces'
 import { adoptDraft, useSessionDraft } from '../recovery/useSessionDraft'
 
 // The surface tab's working copy: edited here (every change an undo step), saved back into the library by Ctrl+S.
-// The game's surface library follows the SAVED library; an audition plays the working copy directly.
+// The application's surface library follows the SAVED library; an audition plays the working copy directly.
 
 /** A footstep at standstill against one at full pace, as a Footsteps node is set up by default. */
 export const AUDITION_QUIET = 0.35

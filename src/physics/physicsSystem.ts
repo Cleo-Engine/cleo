@@ -508,7 +508,7 @@ export class PhysicsSystem {
   }
 
   /**
-   * `deltaTime` is game time: the frame's delta with the engine's time scale applied. `timeScale` is that
+   * `deltaTime` is application time: the frame's delta with the engine's time scale applied. `timeScale` is that
    * scale (1 unless slow motion or a hit-stop runs), which the worker predicts its next step's reach by.
    */
   public update(deltaTime: number, timeScale: number = 1): void {
@@ -544,7 +544,7 @@ export class PhysicsSystem {
       if (inline || stepDt > 0) {
         this._reactionsAfterStep(stepDt, result.contacts);
         this._updateRagdolls(stepDt);
-        // update() runs only while unpaused, so the grace window cannot expire behind a paused game.
+        // update() runs only while unpaused, so the grace window cannot expire behind a paused application.
         this._time += stepDt;
         this._stampGroundContacts(result.contacts);
         this._holdSuspendedGround();
@@ -1727,7 +1727,7 @@ export class PhysicsSystem {
   /**
    * The most powered ragdolls (reacting bodies, physics/reactive/) simulating at once. A hit that would only make a
    * character flinch or stumble when this many are already reacting (or when it is farther than
-   * {@link flinchDistance} from what the game is looking at) makes no ragdoll: the hit still counts (its `Hit`
+   * {@link flinchDistance} from what the application is looking at) makes no ragdoll: the hit still counts (its `Hit`
    * event, the script reading it), the body only does not move. A fall always gets one: it takes the place of the
    * least important flinch (the farthest). A body lying still is frozen and does not count. A project setting
    * (Options ▸ Engine ▸ Physics).
@@ -1737,7 +1737,7 @@ export class PhysicsSystem {
   public flinchDistance: number = 40;
 
   /** Powered ragdolls simulating now (not frozen). */
-  /** Seconds this system has simulated (stepped, unpaused): a clock that runs with the game. */
+  /** Seconds this system has simulated (stepped, unpaused): a clock that runs with the application. */
   public get simulatedTime(): number { return this._time; }
 
   public get poweredRagdollCount(): number {
@@ -1746,7 +1746,7 @@ export class PhysicsSystem {
     return n;
   }
 
-  /** Where the game is looked at from: the simulation origins, else the active camera; empty: nowhere in particular. */
+  /** Where the application is looked at from: the simulation origins, else the active camera; empty: nowhere in particular. */
   private _origins(): readonly ArrayLike<number>[] {
     if (this.simulationOrigins) return this.simulationOrigins();
     const cam = this._scene?.activeCamera;

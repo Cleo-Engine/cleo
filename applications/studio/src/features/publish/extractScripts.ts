@@ -1,5 +1,5 @@
-// Publish-time transform: pull node scripts out of the game data and emit them as real functions in a
-// separate game.scripts.js, so the published game parses them as normal JS instead of eval-ing strings.
+// Publish-time transform: pull node scripts out of the application data and emit them as real functions in a
+// separate game.scripts.js, so the published application parses them as normal JS instead of eval-ing strings.
 // The factory body comes from the engine's buildFactoryBody — the same function Studio's eval path
 // uses — which also rewrites the script's `import` statements into `__cleoImport(...)` calls.
 // Obfuscation lives in ./obfuscate because that runs in the project worker, which cannot import `cleo`.
@@ -9,7 +9,7 @@ import { buildFactoryBody } from 'cleo';
 export type ScriptMap = Record<string, string>;
 
 // Walk the scene tree (root included) collecting `{ nodeId: script }` and stripping `script` from the
-// nodes, so the packed game data contains no script strings. Script MODULES (`data.modules`, shared code
+// nodes, so the packed application data contains no script strings. Script MODULES (`data.modules`, shared code
 // scripts import) are taken out the same way, along with each node's `scriptPath`: the factories below
 // are compiled with their imports already resolved, so the shipped data needs neither.
 export function extractScripts(data: any): { data: any; scripts: ScriptMap; paths: ScriptMap; modules: ScriptMap } {

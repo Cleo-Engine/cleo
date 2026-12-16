@@ -195,7 +195,7 @@ function MaterialPanel() {
 function PropertiesPanel(_: IDockviewPanelProps) {
   const { editorMode, editingTemplate, editingTerrainMaterialNode } = useCleoEngine();
   const { node, readOnly, simulating } = useSelectedNode();
-  // A node picked in the Scene panel's Game tree (Play in window): that node, in the running game.
+  // A node picked in the Scene panel's Application tree (Play in window): that node, in the running application.
   const live = useLiveGame();
   const windowPlaying = useWindowPlay().active;
 
@@ -277,7 +277,7 @@ function LoggerPanel(_: IDockviewPanelProps) {
   );
 }
 
-// The script debugger (scriptDebugger/): a game playing in a window, stopped at a breakpoint.
+// The script debugger (scriptDebugger/): an application playing in a window, stopped at a breakpoint.
 function DebuggerDockPanel(_: IDockviewPanelProps) {
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
@@ -295,7 +295,7 @@ function MixerDockPanel(_: IDockviewPanelProps) {
   );
 }
 
-// The project's Play saves (features/saves/): what SaveGame wrote while the game played here.
+// The project's Play saves (features/saves/): what SaveGame wrote while the application played here.
 function SavesDockPanel(_: IDockviewPanelProps) {
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">

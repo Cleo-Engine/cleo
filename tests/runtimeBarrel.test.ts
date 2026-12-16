@@ -25,7 +25,7 @@ const DEEP_FEATURE_MODULES: Record<string, string[]> = {
     ai: ['ai/yuka.ts', 'ai/navBake.ts', 'ai/interop.ts', 'ai/navGraph2D.ts'],
 };
 
-// A published game runs on src/cleoCore.ts, the engine without Studio's tools: the model importers
+// A published application runs on src/cleoCore.ts, the engine without Studio's tools: the model importers
 // (assimp's WASM alone is 5 MB), the script compiler and the movie renderer. src/cleo.ts is the runtime plus
 // those tools, and installs the importer and the compiler into the runtime rather than having it import them.
 // The player build enforces the same boundary on its real module graph (applications/studio/
@@ -85,7 +85,7 @@ const rel = (f: string) => path.relative(SRC, f).split(path.sep).join('/');
 /**
  * The modules an optional feature brings (src/modules/<id>): its own folder and what its index and api import
  * directly, less the core modules a feature registers through or hooks into (the sequencer's globals reach the
- * engine and the game).
+ * engine and the application).
  */
 function featureRoots(id: string): string[] {
     const dir = path.join(SRC, 'modules', id);
@@ -150,7 +150,7 @@ describe('the runtime barrel (cleoCore)', () => {
     });
 
     it('exports the runtime, and the full engine adds only the tools', () => {
-        // LoadingScreen and Splash too: a published game's scripts restyle its screens and play its cards.
+        // LoadingScreen and Splash too: a published application's scripts restyle its screens and play its cards.
         for (const name of ['CleoEngine', 'Scene', 'Node', 'Renderer', 'PhysicsSystem', 'Vec', 'LoadingScreen', 'Splash', 'openScreen'])
             expect((Core as any)[name], name).toBeDefined();
         for (const name of ['Loader', 'GLTFLoader', 'parseAssimpFiles', 'readFbxTextures', 'renderMovie', 'beginMovieEngine']) {

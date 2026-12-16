@@ -2,7 +2,7 @@
 // it: the templates scripts can instantiate, the script modules, and each scene built as a Scene ready to start.
 //
 // Shared by the browser player (boot.tsx, which adds textures, sounds, the renderer and the page around it) and
-// the NetSync dedicated host (applications/host), which runs the same game headless. One implementation, so the
+// the NetSync dedicated host (applications/host), which runs the same application headless. One implementation, so the
 // host simulates exactly the scene the players see.
 
 import { Scene, Logger, GiBakeRegistry, registerTemplates, addScriptModuleSources, parseRuntimeScene, parseRuntimeSceneSliced, registerAssetTable, SharedGeometry, parseGeometry, nextFrame, setPayloadResolver } from 'cleo';
@@ -12,7 +12,7 @@ import { inflateSceneGeometry, inflateTerrainData, inflateTilemapData, readChunk
 import { attachSharedAnimations, attachSharedAnimationSteps, attachTemplateAnimations } from './animations';
 import { decodeChunk } from './chunkDecode';
 
-/** Where a game's bytes are, and which geometry chunks have already been handed to the engine (see readChunkSet). */
+/** Where an application's bytes are, and which geometry chunks have already been handed to the engine (see readChunkSet). */
 export interface GameContentSource {
   source: GameSource;
   header: GameHeader;
@@ -22,7 +22,7 @@ export interface GameContentSource {
 
 /**
  * Templates once, globally: the registry backs scene.instantiate and must survive a App.loadScene switch.
- * Geometry is inflated eagerly — a script may instantiate one at any moment — and the game's shared clips are
+ * Geometry is inflated eagerly — a script may instantiate one at any moment — and the application's shared clips are
  * baked into each subtree BEFORE it is registered: the registry entry is the master `Scene.instantiate`
  * deep-copies, and nothing revisits it after a spawn. Also registers the script module sources a pack that kept
  * its scripts (Play in window) carries.
@@ -53,8 +53,8 @@ export async function installGameContent(at: GameContentSource): Promise<Set<str
 }
 
 /**
- * Let the game's Point Clouds and Gaussian Splats read their scans out of game.bin while the scene runs: each node
- * asks for its asset by id, and every part it asks for after is one range read of the session's source (never
+ * Let the application's Point Clouds and Gaussian Splats read their scans out of game.bin while the scene runs: each
+ * node asks for its asset by id, and every part it asks for after is one range read of the session's source (never
  * read before the scene, unlike its other chunks: a cloud reads only the octree nodes its view needs).
  */
 export function installScanSources(at: GameContentSource, data: PackManifest): void {
@@ -82,7 +82,7 @@ export type SceneBuildStage = (fraction: number, name: string) => Promise<void>;
  * Build scene `id` as a Scene, parsed but not started: its JSON copied fresh (the manifest's stays refs only),
  * its geometry, terrain and tilemap chunks read and inflated, its GI captures registered, parsed through the save
  * session (a scene the player comes back to has its Saved nodes put back), and the shared clips retargeted onto
- * its characters. Returns null when the game has no such scene, or when `signal` aborted before it was parsed.
+ * its characters. Returns null when the application has no such scene, or when `signal` aborted before it was parsed.
  *
  * Its static models take their geometry by key (SharedGeometry): one another live scene has (the one being played,
  * one built ahead of time) is neither read nor decoded again, and the models drawing it share one mesh.

@@ -5,7 +5,7 @@ import { hashAsset } from '../src/utils/assetHash'
 import { parseMorphTargets } from 'cleo/animation/morphTargets'
 
 // A model's morphs and a clip's named curves ride in the binary payloads (the export bundle, the project folder,
-// the published game's payload chunk), not as JSON, and come back readable.
+// the published application's payload chunk), not as JSON, and come back readable.
 
 function memory() {
   const stored: Uint8Array[] = []

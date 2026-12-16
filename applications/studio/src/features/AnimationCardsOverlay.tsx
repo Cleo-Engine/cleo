@@ -12,8 +12,8 @@ import {
   type AnimationCard, type CardAnchor, type PlacedCard,
 } from './animationCards'
 
-// The eye menu's Animation cards: while the game runs (Play or Simulate) and the row's Runtime switch is on, a small
-// card over each model that plays an animation, the nearest few on screen, following it. What a card says is
+// The eye menu's Animation cards: while the application runs (Play or Simulate) and the row's Runtime switch is on, a
+// small card over each model that plays an animation, the nearest few on screen, following it. What a card says is
 // animationCards.ts's. A DOM layer over the view; it takes no clicks.
 
 /** How often the cards' text is redrawn: sampling and placing run every frame, the text need not. */

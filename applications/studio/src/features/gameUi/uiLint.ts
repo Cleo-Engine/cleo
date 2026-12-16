@@ -26,7 +26,7 @@ function blend(over: UIColor, under: UIColor): UIColor {
 
 /**
  * The colour behind an element: its ancestors' fills laid over each other, the nearest on top, down to the first that
- * is opaque. Null when none is: the game's own picture is behind it, and no colour can be told.
+ * is opaque. Null when none is: the application's own picture is behind it, and no colour can be told.
  */
 export function backdropOf(node: UINode): UIColor | null {
   const fills: UIColor[] = []

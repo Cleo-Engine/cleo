@@ -2,7 +2,7 @@ import type { Node } from "../scene/nodes/node";
 import type { vec2, vec3, vec4 } from "gl-matrix";
 import { propertyToken, type PropertyToken } from "../properties/types";
 
-// The native attribute types: a script field's TYPE decides its editor, and what it holds while the game runs
+// The native attribute types: a script field's TYPE decides its editor, and what it holds while the application runs
 // (docs/scripting/attribute-types.md). Each name below is both a type, for a script's field, and a runtime
 // token of the same name, for an engine node's property declarations (src/core/properties/declare.ts):
 //

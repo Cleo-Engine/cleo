@@ -6,9 +6,9 @@ import type { UINode } from 'cleo'
 import { buttonOverlay } from '../src/features/gameUi/uiTypes'
 import { FOCUS_RING, syncUI, type UIBinding, type UIRegistry } from '../src/features/gameUi/uiSync'
 
-// While the game runs, the element holding the focus gets a ring, the page's own focus follows it (once per change,
-// never every frame), and each widget says what it is to assistive tech. In Studio's editor none of that is written
-// over the selection outline.
+// While the application runs, the element holding the focus gets a ring, the page's own focus follows it (once per
+// change, never every frame), and each widget says what it is to assistive tech. In Studio's editor none of that is
+// written over the selection outline.
 
 const scenes: Scene[] = []
 afterEach(() => { for (const s of scenes.splice(0)) s.dispose() })

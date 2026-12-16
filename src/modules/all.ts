@@ -1,6 +1,6 @@
 // Every optional feature, installed: what the full engine (src/cleo.ts) runs on -- Studio, Play in window, the
-// Creator and the tests. A published game's player never imports this (vite.player.config.ts fails its build if
-// it does): it loads only the features the game was built with, through ./loaders.ts.
+// Creator and the tests. A published application's player never imports this (vite.player.config.ts fails its build if
+// it does): it loads only the features the application was built with, through ./loaders.ts.
 import { installFeatures } from "../core/features/registry";
 import sequencer from "./sequencer/index";
 import ai from "./ai/index";

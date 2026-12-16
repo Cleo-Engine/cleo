@@ -1,13 +1,13 @@
 import { InputSystem, hasTouchScreen, layoutVirtualControls } from 'cleo';
 import type { VirtualControl } from 'cleo';
 
-// The published player's on-screen stick and buttons, as plain DOM (no React: a game without UI ships none).
+// The published player's on-screen stick and buttons, as plain DOM (no React: an application without UI ships none).
 // Studio's preview of the same controls is features/gameUi/VirtualControlsLayer.tsx; both lay the controls out
 // with `layoutVirtualControls`, as the engine's hit test does.
 //
 // It DRAWS ONLY. Touches are read by the engine's own pointer listeners on the canvas, which is why every element
-// here takes no pointer events. Drawn only on a phone or tablet, and there only once the game reads an action one of
-// the controls drives (InputSystem.virtualControlsInUse): a tour that plays itself shows no stick.
+// here takes no pointer events. Drawn only on a phone or tablet, and there only once the application reads an action
+// one of the controls drives (InputSystem.virtualControlsInUse): a tour that plays itself shows no stick.
 
 interface ControlView {
   readonly id: string;
@@ -20,11 +20,12 @@ interface ControlView {
 const IDLE = 'rgba(255,255,255,0.12)';
 const PRESSED = 'rgba(255,255,255,0.28)';
 
-/** Draw `controls` over `root` (#ui-root) on a phone or tablet, while the game uses them; returns what removes them. */
+/** Draw `controls` over `root` (#ui-root) on a phone or tablet, while the application uses them; returns what removes them. */
 export function mountVirtualControls(root: HTMLElement, controls: readonly VirtualControl[]): () => void {
   if (controls.length === 0 || !hasTouchScreen()) return () => {};
   const host = document.createElement('div');
-  // Hidden, not removed, until the game reads them: the box is still measured, so they are laid out the moment it does.
+  // Hidden, not removed, until the application reads them: the box is still measured, so they are laid out the moment
+  // it does.
   Object.assign(host.style, {
     position: 'absolute', inset: '0', pointerEvents: 'none', userSelect: 'none', visibility: 'hidden',
   });

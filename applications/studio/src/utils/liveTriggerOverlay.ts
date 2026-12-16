@@ -2,9 +2,9 @@ import { Node, ModelNode, Vec, eulerFromQuatDeg, markEditorOnly } from 'cleo';
 import type { Scene, ColliderPart } from 'cleo';
 import type { ShapeDescription } from '../features/EngineContext';
 
-// The trigger volumes physics is actually testing, drawn live while the game plays (Play and Simulate,
+// The trigger volumes physics is actually testing, drawn live while the application plays (Play and Simulate,
 // eye menu ▸ Triggers). The Trigger-node wireframes (editorHelpers section 5) only know the triggers an
-// author placed in Studio; a combat game makes most of its triggers at runtime — a weapon's hitbox
+// author placed in Studio; a combat application makes most of its triggers at runtime — a weapon's hitbox
 // that exists between two animation events, a hurtbox on every spawned enemy, a zone a script attaches —
 // and switches them on and off many times a second. So this reads the physics system instead:
 //

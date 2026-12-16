@@ -5,8 +5,8 @@ import {
   MOTION_TRAILS, MAX_TRAIL_CHARACTERS, dropMotionTrails, ensureMotionTrails, motionMatchedModels,
 } from '../src/utils/motionTrailsOverlay'
 
-// Motion-matching trails: drawn while the game runs for each character a motion-matching state plays on, and for no
-// other. These pin who gets lines and what the wanted and animation layers hold, without a GPU: the wire builder is
+// Motion-matching trails: drawn while the application runs for each character a motion-matching state plays on, and for
+// no other. These pin who gets lines and what the wanted and animation layers hold, without a GPU: the wire builder is
 // stubbed and records its uploads.
 
 /** The little of a scene the overlay reads: its nodes, and adding, finding and removing its root. */

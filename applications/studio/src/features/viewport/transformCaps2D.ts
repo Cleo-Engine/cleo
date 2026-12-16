@@ -2,9 +2,9 @@ import type { GizmoMode } from '@cleo/app-kit/gizmo/types'
 
 // What the 2D view's gizmo may do to a node. The 2D world's rectangles (a tilemap's cells, a room, a 2D camera's view,
 // a 2D body's box, a 2D trigger's box) are world-aligned and sized by their own fields, whatever the node's rotation
-// and scale: turning or scaling one would change nothing the game uses, or worse, only how it looks. So the gizmo
-// offers Move alone for them, and says why on the greyed-out modes. A Collider 2D or a Light Occluder 2D shaped as a
-// circle, capsule or polygon is the exception: its outline turns and scales with the node, so it does all three.
+// and scale: turning or scaling one would change nothing the application uses, or worse, only how it looks. So the
+// gizmo offers Move alone for them, and says why on the greyed-out modes. A Collider 2D or a Light Occluder 2D shaped
+// as a circle, capsule or polygon is the exception: its outline turns and scales with the node, so it does all three.
 
 export type BlockedModes = Partial<Record<GizmoMode, string>>
 

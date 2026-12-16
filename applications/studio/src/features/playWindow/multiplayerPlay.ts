@@ -1,13 +1,13 @@
-// Play › Multiplayer (docs/design/netsync.md §8): the game played online on this machine — a local NetSync host
-// (`npm run host -- --dev`, applications/host/src/devHost.ts) and a game window per player, each joined to it as
-// a published game's page would be. Each player can be forced onto the WebSocket fallback and given a worse
+// Play › Multiplayer (docs/design/netsync.md §8): the application played online on this machine — a local NetSync host
+// (`npm run host -- --dev`, applications/host/src/devHost.ts) and an application window per player, each joined to it
+// as a published application's page would be. Each player can be forced onto the WebSocket fallback and given a worse
 // network (lag, jitter, loss), so the fallback and bad connections get played as much as the good path.
 //
 // On Start the windows open at once, inside the click (a web popup needs its user activation), joined to the dev
-// host's address — known before any game is, as the dev host keeps fixed ports and one certificate. Then the game
-// is built and packed as Play in window packs it, handed to the dev host and to every window's session store,
-// and the windows are told it is ready. Each reports its link and prediction to Studio every second; the dev
-// host its own status. Stop closes the windows and the host's game.
+// host's address — known before any application is, as the dev host keeps fixed ports and one certificate. Then the
+// application is built and packed as Play in window packs it, handed to the dev host and to every window's session
+// store, and the windows are told it is ready. Each reports its link and prediction to Studio every second; the dev
+// host its own status. Stop closes the windows and the host's application.
 //
 // A browser lets one click open ONE pop-up (window.open uses the click's activation up), unless the site has been
 // allowed pop-ups: the other players' windows are then blocked, and nothing says so (noopener: window.open
@@ -38,7 +38,7 @@ export interface MultiplayerPlayer {
   loss: number;
 }
 
-/** What a game window says of its link and its prediction (the play page's `netsync` event). */
+/** What an application window says of its link and its prediction (the play page's `netsync` event). */
 export interface PeerReport {
   peerId: number;
   link: string;
@@ -94,7 +94,7 @@ function readPrefs(): { devHost: string; players: MultiplayerPlayer[] } {
   return { devHost: DEFAULT_DEV_HOST, players: defaultPlayers() };
 }
 
-/** The game page's address for a player (web): the play page, its session, and the join parameters. */
+/** The application page's address for a player (web): the play page, its session, and the join parameters. */
 export function multiplayerPageUrl(sessionId: string, base: string, join: PlayWindowJoin): string {
   const q = new URLSearchParams({ [SESSION_PARAM]: sessionId });
   for (const [k, v] of Object.entries(join)) if (v !== undefined && v !== '' && v !== 0) q.set(k, String(v));
@@ -160,7 +160,7 @@ export class MultiplayerPlay {
   private readonly _helloTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** The running session's window size and title, for a window opened again. */
   private _size: { width: number; height: number; title: string } | null = null;
-  /** The packed game, once built: a window opened again gets its own copy. */
+  /** The packed application, once built: a window opened again gets its own copy. */
   private _bytes: Blob | null = null;
   /** The desktop shell starting the dev host: one ask at a time. */
   private _hostStart: Promise<boolean> | null = null;
@@ -235,7 +235,7 @@ export class MultiplayerPlay {
   }
 
   /**
-   * Start: open a window per player NOW (synchronously, inside the click), then build, pack and hand the game to
+   * Start: open a window per player NOW (synchronously, inside the click), then build, pack and hand the application to
    * the dev host and the windows. `build` is EngineContext.buildWindowPlayData.
    */
   public start(build: () => Promise<any>, size: { width: number; height: number; title: string }): void {
@@ -395,7 +395,7 @@ export class MultiplayerPlay {
     this._set({ windows: this._snap.windows.map((w) => (w.sessionId === sessionId ? { ...w, ...patch } : w)) });
   }
 
-  /** The game page closes itself once nobody holds its owner lock: held for as long as the session runs. */
+  /** The application page closes itself once nobody holds its owner lock: held for as long as the session runs. */
   private _holdOwnerLock(sessionId: string): void {
     const locks: LockManager | undefined = typeof navigator !== 'undefined' ? navigator.locks : undefined;
     if (!locks) return;

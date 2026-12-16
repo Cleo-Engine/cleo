@@ -1,6 +1,6 @@
 // What the AI navigation feature adds to the engine API (scripts' `import { ... } from 'cleo'`, and the full barrel
-// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published game loads the feature as a chunk.
-// Navigation. Yuka supplies the funnel and the region merge; everything that touches the engine is
+// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published application loads the feature as a
+// chunk. Navigation. Yuka supplies the funnel and the region merge; everything that touches the engine is
 // ours, and no Yuka TYPE is re-exported here on purpose -- `cleoTypes.ts` feeds dist's declarations to
 // Monaco alongside a hand-listed set of `?raw` dependency types, and a dependency it has not been told
 // about degrades to `any` silently, because skipLibCheck swallows it.

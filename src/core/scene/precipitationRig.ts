@@ -141,7 +141,7 @@ export class PrecipitationRig {
             return;
         }
         if (!this._haze) {
-            // The haze is a fog volume: a game built without volumetric fog rains without it.
+            // The haze is a fog volume: an application built without volumetric fog rains without it.
             const make = featureFactory<(name: string, options: VolumetricFogOptions, id: string) => VolumetricFogNode>('fogVolume');
             if (!make) return;
             const h = make('Rain Haze', {

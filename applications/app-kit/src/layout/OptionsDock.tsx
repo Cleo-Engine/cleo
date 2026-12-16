@@ -13,10 +13,10 @@ import {
 
 export { OPTIONS_DOCK_VERSION, optionsDockKey, sectionDiff, sectionPanelId, sectionValueOf };
 
-// An Options panel's sections (General, Published game, NetSync, …) as a dock of their own inside the panel: tabs the
-// user can stack, split side by side or one above the other, or float, but only within this panel. Its arrangement
-// is kept per panel on this machine. The dock and the panel's page store (ui/OptionsShell.tsx) follow each other:
-// bringing a section up sets the panel's page, and setOptionsPage from outside (the command palette, Play's
+// An Options panel's sections (General, Published application, NetSync, …) as a dock of their own inside the panel:
+// tabs the user can stack, split side by side or one above the other, or float, but only within this panel. Its
+// arrangement is kept per panel on this machine. The dock and the panel's page store (ui/OptionsShell.tsx) follow each
+// other: bringing a section up sets the panel's page, and setOptionsPage from outside (the command palette, Play's
 // Performance pin) brings that section up.
 //
 // dockview refuses a drag from one dock into another (a drag names the dock it came from), and DockShell refuses any

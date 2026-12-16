@@ -1753,7 +1753,7 @@ export class Terrain {
 
     /**
      * The height grid a serialized landscape carries, `R`² floats, or null when it carries none (a flat one).
-     * `heightsU16` is the pre-decoded typed array the published-game loader supplies (inflated out of game.bin);
+     * `heightsU16` is the pre-decoded typed array the published-application loader supplies (inflated out of game.bin);
      * `heights` the base64 form Studio saves.
      */
     private static _decodeHeights(json: any, R: number): Float32Array | null {
@@ -1793,7 +1793,7 @@ export class Terrain {
         if (json.foliageColliders)
             terrain.foliageColliders = { ...DEFAULT_FOLIAGE_COLLIDERS, ...json.foliageColliders };
         if (json.layerStack) {
-            // `masksData` is the pre-decoded form the published-game loader supplies.
+            // `masksData` is the pre-decoded form the published-application loader supplies.
             const masks: Uint8Array | null = json.layerStack.masksData
                 ? new Uint8Array(json.layerStack.masksData.buffer ?? json.layerStack.masksData) : null;
             terrain._stack.load(json.layerStack, masks);

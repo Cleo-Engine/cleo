@@ -1,10 +1,10 @@
-// The whole engine: the runtime (./cleoCore.ts, what a published game ships) and Studio's tools beside
+// The whole engine: the runtime (./cleoCore.ts, what a published application ships) and Studio's tools beside
 // it -- the model importers, the script compiler and the movie renderer. Studio, Play in window and the
 // tests import this; the published player imports cleo/cleoCore and leaves these out (vite.player.config.ts
 // fails its build if anything there reaches this file).
 export * from "./cleoCore";
 // The optional features' names (src/modules/<id>/api.ts): the runtime barrel leaves them out, since a published
-// game loads each feature as a chunk of its own; the full engine has them all, and installs them all below.
+// application loads each feature as a chunk of its own; the full engine has them all, and installs them all below.
 export * from "./modules/sequencer/api";
 export * from "./modules/ai/api";
 export * from "./modules/gameUi/api";
@@ -34,7 +34,7 @@ export type { RenderSettings } from "./cleoCore";
 // The engine nodes' declared inspector properties (src/properties): Studio generates their rows from them.
 export * from "./properties";
 
-// A published game's page with its splash written in (Studio's Publish; the player's build fills the defaults).
+// A published application's page with its splash written in (Studio's Publish; the player's build fills the defaults).
 export { fillGamePage, gamePageSplash, hasSplashRegions, CLEO_LOGO_FILES, CLEO_BRAND_FONT } from "./core/screens/cleoPage";
 export type { GamePageInfo, GamePageCard } from "./core/screens/cleoPage";
 export { Loader, uniqueTextureId } from "./graphics/loader";
@@ -60,7 +60,8 @@ export { readMtl } from "./graphics/utils/mtlReader";
 export type { MtlLibrary, MtlMaterial } from "./graphics/utils/mtlReader";
 export { materialFromDescriptor } from "./graphics/utils/materialFromDescriptor";
 export { coverageMapsOf, masksOpacity, masksCutout, COVERAGE_BITS } from "./graphics/materialCoverage";
-// Which shader programs a game draws with, read off its scenes at publish (features/publish/collectProgramUsage.ts).
+// Which shader programs an application draws with, read off its scenes at publish
+// (features/publish/collectProgramUsage.ts).
 export { createProgramUsage, usageFromSceneJson, usageFromRenderSettings, usageFromScriptSources, castsShadows, programsFor, PROGRAM_CLASS } from "./graphics/programUsage";
 export type { ProgramUsage } from "./graphics/programUsage";
 export { effectsNamedIn, effectsShippedIn, SWITCHABLE_EFFECTS } from "./graphics/render/switchableEffects";

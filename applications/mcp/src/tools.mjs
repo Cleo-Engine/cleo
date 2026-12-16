@@ -118,7 +118,7 @@ const views = z.union([
     z.array(z.strictObject({ yaw: z.number(), pitch: z.number().optional() })).min(1).max(4),
 ]);
 
-/** Which camera a screenshot looks through: Studio's, or the one the game starts with (what the player will see). */
+/** Which camera a screenshot looks through: Studio's, or the one the application starts with (what the player will see). */
 const camera = z.enum(['editor', 'game']).optional();
 /** The panes of a split viewport: the editing one, all of them as one image, or each as its own image. */
 const pane = z.enum(['editing', 'all', 'each']).optional();
@@ -138,7 +138,7 @@ const shotFields = {
 const capture = z.union([z.boolean(), z.strictObject({ ...shotFields, compare: z.boolean().optional() })]).optional()
     .describe('Screenshot after: true, or {focus:"$alias"}, views:"quad", camera:"game" (player\'s view), compare:true (before|after).');
 
-/** A running game's screenshot (play_control): `window` takes a game playing in its own window. */
+/** A running application's screenshot (play_control): `window` takes an application playing in its own window. */
 const playCapture = z.union([z.boolean(), z.strictObject({ ...shotFields, window: z.boolean().optional() })]).optional()
     .describe('Screenshot at the end: true, or {focus}, camera:"game", window:true (a game in its own window).');
 
@@ -205,7 +205,7 @@ export function registerTools(server, bridge, opts = {}) {
     }
 }
 
-/** Extra time a call needs when it also captures (frames settle) or stops the game afterwards. */
+/** Extra time a call needs when it also captures (frames settle) or stops the application afterwards. */
 const extraMs = (/** @type {any} */ a) => (a?.capture ? (a.capture?.views ? 20_000 : 10_000) : 0) + (a?.stopAfter ? 20_000 : 0);
 
 /** How long a play run lasts: runSeconds, or until the last input has been let go. */

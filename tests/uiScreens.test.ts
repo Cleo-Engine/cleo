@@ -19,8 +19,8 @@ import { Events } from '../src/core/events';
 import { resetScriptModules } from '../src/core/scripting/scriptRuntime';
 import type { ActionState } from '../src/input/actionMap';
 
-// The screen stack: a menu pushed over the game (and over other menus) takes the focus, the game's input, the cursor
-// and its clicks for as long as it is open, and gives each back when it closes, whichever closes last.
+// The screen stack: a menu pushed over the application (and over other menus) takes the focus, the application's input,
+// the cursor and its clicks for as long as it is open, and gives each back when it closes, whichever closes last.
 
 const scenes: Scene[] = [];
 let engine: { scene: Scene | null; isPaused: boolean };

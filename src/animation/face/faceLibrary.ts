@@ -1,6 +1,6 @@
 /**
- * The faces a game has (faceDef.ts), by id: what Face nodes resolve their face through. Studio keeps it in step
- * with the project's face assets, so an edit shows at once; a published game fills it from its config. The
+ * The faces an application has (faceDef.ts), by id: what Face nodes resolve their face through. Studio keeps it in step
+ * with the project's face assets, so an edit shows at once; a published application fills it from its config. The
  * built-in Standard face (faceAuto.ts) is always there: it is made, per character, from the morph names the
  * character has, as is any face that extends it.
  */
@@ -76,5 +76,5 @@ export class FaceLibrary {
     }
 }
 
-/** The game's faces. */
+/** The application's faces. */
 export const faceLibrary = new FaceLibrary();

@@ -94,7 +94,7 @@ describe('a world panel drawn into the frame', () => {
   })
 
   it('never files its picture among the textures of the project', () => {
-    // A running game makes one per world panel; the asset library mirrors the TextureManager's textures.
+    // A running application makes one per world panel; the asset library mirrors the TextureManager's textures.
     expect(isUserTexture('__uiComposite:3f2a:7')).toBe(false)
     expect(isUserTexture('Crate.png')).toBe(true)
   })

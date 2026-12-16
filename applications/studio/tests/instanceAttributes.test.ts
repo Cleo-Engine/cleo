@@ -68,7 +68,7 @@ for (const onChild of [false, true]) {
         expect(scriptedIn(other).amount).toBe(1)
         expect(scriptedIn(other).kind).toBe('gem')
 
-        // Play: each instance carries its own value into the game.
+        // Play: each instance carries its own value into the application.
         const json = await buildGameData({ scene, scripts, scriptAssets: [pickup as any] })
         const amounts: number[] = []
         const visit = (n: any) => { if (n.scriptVars?.amount !== undefined) amounts.push(n.scriptVars.amount); (n.children ?? []).forEach(visit) }

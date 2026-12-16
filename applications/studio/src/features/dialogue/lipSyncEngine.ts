@@ -2,7 +2,7 @@
 // PocketSphinx's speech recognition and English models), run in a worker of its own so a bake never blocks Studio.
 // Loaded the first time a line is baked, never before: its speech models are about 40 MB. Its files are served by
 // Studio itself (they are assets beside this module), never fetched from the network, so a bake works offline.
-// Only Studio bakes: a game ships the baked shapes, not this.
+// Only Studio bakes: an application ships the baked shapes, not this.
 
 import { WorkerPool, float32ToInt16 } from 'lip-sync-engine'
 import wasmPath from 'lip-sync-engine/dist/wasm/lip-sync-engine.wasm?url'

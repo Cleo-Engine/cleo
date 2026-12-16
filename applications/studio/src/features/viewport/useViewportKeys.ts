@@ -31,7 +31,7 @@ import { matchesKey } from '../keymap/studioKeymap'
 // | Arrows / Shift    | In the 2D view: nudge the selection one art pixel / one cell (a held key is one undo step) |
 //
 // In UI mode (`ui`) the arrows nudge the selected UI elements one reference pixel (Shift: ten), and H / Alt+H hide and
-// show them in the editor only, keeping the visibility the game shows.
+// show them in the editor only, keeping the visibility the application shows.
 //
 // In a model tab (`parts`) the keys act on the selected PARTS of the model (models/useModelParts): Delete takes them out
 // of it, Esc deselects them, H / Alt+H / Shift+H hide, show and isolate them, and Ctrl+A selects every part.
@@ -43,7 +43,7 @@ import { matchesKey } from '../keymap/studioKeymap'
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
-/** The camera the view is edited through (a split viewport's focused pane's): a Studio camera, never the game's. */
+/** The camera the view is edited through (a split viewport's focused pane's): a Studio camera, never the application's. */
 function editingCamera(instance: CleoEngine | null): CameraNode | null {
   const camera = instance?.scene?.activeCamera
   return camera instanceof CameraNode && camera.isEditorOwned ? camera : null

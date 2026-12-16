@@ -7,7 +7,7 @@ import type { ScriptBaseType } from '../src/utils/scripts';
 // A script's base class is resolved BY CLASS NAME, through the `import { X } from 'cleo'` line the
 // generated source carries. So Studio's table and the engine's barrel have to agree exactly, and
 // nothing checks that at compile time — a typo produces a script that fails to compile at ATTACH time,
-// in the running game, with a message about an undefined identifier.
+// in the running application, with a message about an undefined identifier.
 //
 // The starters themselves go through Sucrase and the import rewriter before they ever run, so "does the
 // thing we generate actually compile" is worth asserting once rather than discovering per new base type.

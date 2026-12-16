@@ -14,9 +14,9 @@ interface Fake {
   log: string[];
   logs: { kind: string; entry: any }[];
   notices: string[];
-  /** Deliver a message from the game. */
+  /** Deliver a message from the application. */
   deliver(message: any): void;
-  /** Fire the lock watch: the page holding the game lock is gone. */
+  /** Fire the lock watch: the page holding the application lock is gone. */
   releaseGameLock(): void;
   windowEvent(event: 'closed' | 'crashed', detail?: string): void;
   advance(ms: number): void;
@@ -92,7 +92,7 @@ describe('Play in window: the Studio side', () => {
     let buildCalls = 0;
     let finish!: (data: any) => void;
     c.start(() => { buildCalls++; f.log.push('build'); return new Promise(r => { finish = r; }); }, size);
-    // Synchronously: the owner lock first (so the game page queues behind it), then the window.
+    // Synchronously: the owner lock first (so the application page queues behind it), then the window.
     expect(f.log.slice(0, 3)).toEqual(['channel', 'owner lock', 'open aaaabbbbccccdddd']);
     expect(c.getSnapshot()).toMatchObject({ status: 'building', active: true, sessionId: 'aaaabbbbccccdddd' });
     expect(buildCalls).toBe(1);
@@ -219,7 +219,7 @@ describe('Play in window: the Studio side', () => {
     f.sent.length = 0;
     c.restart(build);
     expect(c.getSnapshot().rebuilding).toBe(true);
-    // The old game is not told anything until the new one is stored.
+    // The old application is not told anything until the new one is stored.
     expect(types(f)).toEqual([]);
     await flush(); await flush();
     expect(builds).toBe(2);

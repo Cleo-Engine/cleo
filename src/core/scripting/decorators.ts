@@ -235,7 +235,7 @@ export function node(path: string, type?: NodeClass): FieldDecorator<Node | null
  * Calls the method when the input action is pressed, or at the change `when` names.
  *
  * The method gets the action's `ActionState`. As with an `onAction` handler, nothing is delivered while the
- * game is paused, and a script may keep its own `onAction` as well.
+ * application is paused, and a script may keep its own `onAction` as well.
  *
  * - `@onAction('Jump') jump(state: ActionState) { … }` — pressed
  * - `@onAction('Jump', 'released') land() { … }` — released
@@ -318,7 +318,7 @@ function listenerFields(options: EventListenerOptions | undefined): { once: bool
  * - `@onEvent(['lights:Flash', 'fx:Flash']) flash(info) { … }` — either one
  *
  * @param name The event's name, as `GameEvents.emit` or `Events.emit` sends it; `'channel:Name'` for a channel
- * other than the game's, `'channel:*'` for all of a channel's events, or a list of names.
+ * other than the application's, `'channel:*'` for all of a channel's events, or a list of names.
  * @param options `channel`, `once`, `priority`, and `where` (fields the first argument must have).
  */
 export function onEvent(name: string | readonly string[], options?: EventListenerOptions): MethodDecorator<any[]> {
@@ -343,7 +343,7 @@ export function onEvent(name: string | readonly string[], options?: EventListene
  * - `@eventListener('Damaged', { capture: true }) shield(hit) { … }` — before the node that was hit hears it
  * - `@eventListener('animation:*') marker(info) { … }` — every animation event of this character
  *
- * @param name The event's name; `'channel:Name'` for a channel other than the game's, `'channel:*'` for all of a
+ * @param name The event's name; `'channel:Name'` for a channel other than the application's, `'channel:*'` for all of a
  * channel's events, or a list of names.
  * @param options `channel`, `capture`, `once`, `priority`, and `where` (fields the first argument must have).
  */
@@ -359,7 +359,7 @@ export function eventListener(name: string | readonly string[], options?: Target
 
 /** What `@eventDispatch` takes in its long form. */
 export interface EventDispatchOptions {
-    /** The event's name; `'channel:Name'` for a channel other than the game's. */
+    /** The event's name; `'channel:Name'` for a channel other than the application's. */
     name: string;
     /** The channel, when the name does not say one. */
     channel?: string;
@@ -375,8 +375,8 @@ export interface EventDispatchOptions {
     /** On to the channel's own listeners (`@onEvent`) at the end (default true). */
     broadcast?: boolean;
     /**
-     * This machine only (`'local'`, the default), or in a NetSync game also `'host'`, `'peers'` or `'all'`, where
-     * it is dispatched at each machine's copy of this node. Offline it is simply delivered here.
+     * This machine only (`'local'`, the default), or in a NetSync application also `'host'`, `'peers'` or `'all'`,
+     * where it is dispatched at each machine's copy of this node. Offline it is simply delivered here.
      */
     to?: EventDestination;
 }
@@ -442,7 +442,7 @@ export interface ObservableDecorator {
      *
      * - `@observable('HealthChanged') hp = 100`
      *
-     * @param event The event's name; `'channel:Name'` for a channel other than the game's.
+     * @param event The event's name; `'channel:Name'` for a channel other than the application's.
      */
     (event?: string): FieldDecorator;
 }
@@ -623,11 +623,11 @@ export const animParam: AnimParamDecorator = function animParam(name?: unknown, 
 } as AnimParamDecorator;
 
 /**
- * Calls the method every `seconds` of unpaused game time, from the node's spawn until it despawns.
+ * Calls the method every `seconds` of unpaused application time, from the node's spawn until it despawns.
  *
  * - `@every(0.5) think() { … }` — twice a second
  *
- * @param seconds The period, in seconds of game time; above 0.
+ * @param seconds The period, in seconds of application time; above 0.
  */
 export function every(seconds: number): MethodDecorator {
   if (!(typeof seconds === 'number' && seconds > 0)) throw new TypeError('@every needs a period in seconds, above 0');
@@ -671,7 +671,7 @@ export function onExit(filter: string = ''): MethodDecorator<[other: Node]> {
  * Calls the method once per press, at the moment the action has been held for `seconds`.
  *
  * It fires again only after a release and a new press, and a press that becomes a hold gets no `@onTap`.
- * Nothing is delivered while the game is paused.
+ * Nothing is delivered while the application is paused.
  *
  * - `@onHold('Roll', 0.5) sprint(state: ActionState) { … }`
  *
@@ -688,7 +688,7 @@ export function onHold(action: ActionName, seconds: number = 0.5): MethodDecorat
 /**
  * Calls the method when the action is released after a press no longer than `maxSeconds`: a tap.
  *
- * A longer press is a hold (see `@onHold`) and gets no tap. Nothing is delivered while the game is paused.
+ * A longer press is a hold (see `@onHold`) and gets no tap. Nothing is delivered while the application is paused.
  *
  * - `@onTap('Roll') roll(state: ActionState) { … }`
  *
@@ -703,7 +703,7 @@ export function onTap(action: ActionName, maxSeconds: number = 0.25): MethodDeco
 }
 
 /**
- * How an `@attribute` field shows in the inspector. Every option is editor-only: the game never reads them.
+ * How an `@attribute` field shows in the inspector. Every option is editor-only: the application never reads them.
  * What the field IS -- a colour, a material, a node -- is its type, not an option (`tint: Color`, `skin:
  * Material`): docs/scripting/attribute-types.md.
  */
@@ -811,7 +811,7 @@ export interface SyncedDecorator {
 }
 
 /**
- * Keeps every peer's copy of the field as the host has it, in a NetSync game (docs/design/netsync.md §6.3).
+ * Keeps every peer's copy of the field as the host has it, in a NetSync application (docs/design/netsync.md §6.3).
  *
  * Set the field on the host; the peers get the new value reliably and in order, and a peer that joins later gets
  * it too. Numbers, booleans, strings, arrays, plain objects and node references. Offline it is an ordinary field.
@@ -837,14 +837,14 @@ export const synced: SyncedDecorator = function synced(options?: unknown, contex
 export interface NetCallDecoratorOptions {
     /** Where it runs: `'host'` (a peer asks), `'all'` (the host tells everyone) or `'owner'` (the host tells the node's player). */
     to: NetCallTarget;
-    /** Default true. False sends it on the fast lane, where it may be lost: for effects, not for game state. */
+    /** Default true. False sends it on the fast lane, where it may be lost: for effects, not for application state. */
     reliable?: boolean;
     /** A `to: 'host'` call a peer may make on a node it does not own (a door anyone can open). Default false. */
     anyone?: boolean;
 }
 
 /**
- * Runs the method on another machine of a NetSync game (docs/design/netsync.md §6.9).
+ * Runs the method on another machine of a NetSync application (docs/design/netsync.md §6.9).
  *
  * The arguments travel with it: numbers, strings, booleans, arrays, plain objects and node references.
  *

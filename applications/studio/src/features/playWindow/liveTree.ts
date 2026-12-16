@@ -1,5 +1,5 @@
-// The running game's tree, game side: what a game in a window (player/session.tsx) tells Studio's Game tree about its
-// scene, and how it takes a change made there: a remote scene tree and inspector, over the play channel
+// The running application's tree, game side: what a game in a window (player/session.tsx) tells Studio's Application
+// tree about its scene, and how it takes a change made there: a remote scene tree and inspector, over the play channel
 // (protocol.ts `live-watch` / `live-edit`). Studio's side is liveGame.ts.
 
 import { Node, PROCESS_MODES, scriptInfoOf, type Scene } from 'cleo';
@@ -42,7 +42,7 @@ export function liveValue(value: unknown): LiveValue {
   return { kind: 'other', text: String(encodeLogValue(value)) };
 }
 
-/** What the Game tree's inspector shows of `node`. */
+/** What the Application tree's inspector shows of `node`. */
 export function describeNode(node: Node): LiveNodeDetail {
   const script = scriptInfoOf(node);
   const fields = script?.fields.map(name => ({ name, value: liveValue((node as any)[name]) })) ?? [];
@@ -66,8 +66,8 @@ const isVec3 = (value: unknown): value is number[] =>
   Array.isArray(value) && value.length === 3 && value.every(v => typeof v === 'number' && Number.isFinite(v));
 
 /**
- * Apply a change from the Game tree's inspector to `node`. A script field takes only a value of the kind it holds
- * (a vector is written into the one it has, which the script may be holding on to). False when nothing changed.
+ * Apply a change from the Application tree's inspector to `node`. A script field takes only a value of the kind it
+ * holds (a vector is written into the one it has, which the script may be holding on to). False when nothing changed.
  */
 export function applyLiveEdit(node: Node, edit: LiveEdit): boolean {
   switch (edit.key) {

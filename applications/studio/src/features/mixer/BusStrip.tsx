@@ -10,7 +10,7 @@ import type { LiveBus } from './useMixer'
 
 // One channel strip of the Mixer: the bus's name and colour, its inserts, its sends, where it outputs, mute and solo,
 // how far it is ducked now, and its fader beside its meter. Its menu (right-click, or the dots) renames, recolours,
-// adds a send, marks it to pause with the game, or deletes it.
+// adds a send, marks it to pause with the application, or deletes it.
 
 /** Strip colours a bus may take (stored as `#rrggbb`). */
 export const BUS_COLORS = ['#7c6cff', '#4fa3e0', '#4fc3a1', '#9ccc65', '#ffd27a', '#ff9f68', '#ef6f8a', '#c98bdb']

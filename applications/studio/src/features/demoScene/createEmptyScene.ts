@@ -13,11 +13,11 @@ export function makeEditorCamera(): CameraNode {
 
 /**
  * Ensure the scene has Studio's own navigation camera, adding it whenever it is missing — even when
- * the scene already has active game cameras — and PIN it as `scene.activeCamera`.
+ * the scene already has active application cameras — and PIN it as `scene.activeCamera`.
  *
  * The pin is what keeps authored cameras independent of the viewport. Without it the winner was whichever
- * active camera came first in breadth-first order, so a game camera parsed from a saved scene (parsing
- * runs before this) outranked the Studio camera appended after it: the viewport rendered through the game
+ * active camera came first in breadth-first order, so an application camera parsed from a saved scene (parsing
+ * runs before this) outranked the Studio camera appended after it: the viewport rendered through the application
  * camera and the free-fly handler drove it, dragging it around every time the view moved.
  */
 export function ensureEditorCamera(scene: Scene): void {
@@ -42,8 +42,8 @@ export function editorViewCamera(scene: Scene): CameraNode | undefined {
 }
 
 /**
- * A blank 2D scene: Studio's camera and the game's Camera 2D, active and sized by the project's `pixelsPerUnit`, and
- * no sun (the flat 2D frame draws sprites and tiles as authored). Drawn as 2D from the first frame.
+ * A blank 2D scene: Studio's camera and the application's Camera 2D, active and sized by the project's `pixelsPerUnit`,
+ * and no sun (the flat 2D frame draws sprites and tiles as authored). Drawn as 2D from the first frame.
  */
 export function createEmpty2DScene(scene: Scene, pixelsPerUnit: number): void {
   ensureEditorCamera(scene);

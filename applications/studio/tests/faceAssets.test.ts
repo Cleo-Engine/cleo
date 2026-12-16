@@ -18,7 +18,7 @@ import type { PoseAsset } from '../src/utils/poseAssets'
 
 // Faces in Studio: shared face assets that models and skeletons link, an import that reuses a face fitting a new
 // head (or makes one) and turns its morph curves into control curves, the Face node a placement gets, the edits the
-// Face tab makes, and what a published game runs.
+// Face tab makes, and what a published application runs.
 
 beforeAll(() => {
   const gl = new Proxy({}, { get: () => () => undefined })

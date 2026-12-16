@@ -232,7 +232,7 @@ export interface AnimationState {
     fieldId?: string;
     /**
      * Resolved copy of the field, embedded by Studio on Apply. This is what plays, and being embedded
-     * is what carries it through saves, templates, bundles and the published game.
+     * is what carries it through saves, templates, bundles and the published application.
      */
     field?: AnimationField;
     /** Names of the machine parameters feeding the field's axes. */
@@ -266,7 +266,7 @@ export interface AnimationState {
     startTime?: number;
     /**
      * Stop motion: show this state's clip (or every clip of its blend space) as `fps` held poses a second of
-     * game time, whatever its playback speed. Unset or 0 plays smooth. Only the SAMPLING steps: the clip's
+     * application time, whatever its playback speed. Unset or 0 plays smooth. Only the SAMPLING steps: the clip's
      * clock, its events, exit time, root-motion travel, cross-fades, blend weights, layers and foot IK all
      * stay continuous, so the character still travels smoothly while its pose holds.
      */
@@ -1364,7 +1364,7 @@ const PING_PONG_FLIPS_PER_SEC = 6;
 const FRAME_EPSILON = 1e-6;
 
 /**
- * A stop-motion frame clock (game seconds into its held frame) with the frames it has reached taken off,
+ * A stop-motion frame clock (application seconds into its held frame) with the frames it has reached taken off,
  * or -1 when it has reached none. A hitch longer than a frame drops the whole frames it spans: the pose
  * jumps to the present once, rather than bursting through every frame it missed.
  */
@@ -1477,11 +1477,11 @@ export class Animator {
 
     // ---- Stop motion (AnimationState.fps) ----
     // A stepped state samples its clips at a HELD time, snapshotted from the continuous clock on each tick
-    // of a frame clock that runs on game time. Everything that reads the clock itself (events, exit time,
+    // of a frame clock that runs on application time. Everything that reads the clock itself (events, exit time,
     // root travel, sync phase) keeps the continuous value; only the pose sampling reads the held one.
     /** The current state's frame rate; 0 = smooth (sample the live clock). */
     private _fps: number = 0;
-    /** Game seconds since the last held frame. Not reset on a state change: the character keeps one beat. */
+    /** Application seconds since the last held frame. Not reset on a state change: the character keeps one beat. */
     private _frameClock: number = 0;
     /** Clip time / field phase of the frame on screen (meaningful while `_fps > 0`). */
     private _heldTime: number = 0;
@@ -3989,7 +3989,7 @@ export class Animator {
     // Delegated to `clipEdit.ts` so the runtime and Studio's in-place BAKE share one definition. They
     // have to: the bake strips exactly the motion this term describes, and a disagreement would leave
     // residual travel that Studio cannot show — it drives the animator directly, so a baked clip would
-    // look correct there and drift only in the published game.
+    // look correct there and drift only in the published application.
     private _rootParentRotation(rootNodeIndex: number): quat {
         if (!this._skin) return quat.create();
         return rootParentRotation(this._skin, rootNodeIndex, this._topology());
@@ -4318,7 +4318,7 @@ export class Animator {
     }
 
     /**
-     * Run the stop-motion frame clock by `deltaTime` game seconds and, on the beat, take the frame now on the
+     * Run the stop-motion frame clock by `deltaTime` application seconds and, on the beat, take the frame now on the
      * continuous clock as the held one. `force` takes it whatever the clock says (a clip that just finished
      * ends on its last key). Smooth (`_fps` 0): nothing to hold.
      */
@@ -6704,7 +6704,7 @@ export class Animator {
             for (const ev of machineEvents) {
                 if (ev.clipName !== clip || ev.time <= from || ev.time > to) continue;
                 // Events belong on the clip now; Studio moves a machine's markers there when it opens the
-                // animator. Until that machine is saved (or in a game published before) both copies exist:
+                // animator. Until that machine is saved (or in an application published before) both copies exist:
                 // the clip's wins, so the event fires once.
                 if (clipEvents.some(c => c.name === ev.eventName && Math.abs(c.time - ev.time) < 1e-4)) continue;
                 emit(ev.eventName);

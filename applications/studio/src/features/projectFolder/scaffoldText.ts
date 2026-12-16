@@ -70,7 +70,7 @@ export const TSCONFIG = `${GENERATED_HEADER} Edit freely: once this header line 
     "forceConsistentCasingInFileNames": true,
     // Scripts import each other by project path: '@/Shared/Math' is Assets/Shared/Math.ts (Shared/Math in
     // Studio's Assets panel). Relative './Util' imports work too. Deliberately no baseUrl: it would let
-    // a bare 'Shared/Math' type-check here, which the game itself would not accept.
+    // a bare 'Shared/Math' type-check here, which the application itself would not accept.
     "paths": { "@/*": ["./Assets/*"] }
   },
   // The ambient declarations are named explicitly: a "**/*" glob does not match a dot-directory.
@@ -105,7 +105,7 @@ export const VSCODE_SETTINGS = `{
 `
 
 /**
- * VS Code's JavaScript debugger on the desktop app's debug port, which offers the game windows only
+ * VS Code's JavaScript debugger on the desktop app's debug port, which offers the application windows only
  * (app-kit/desktop/debugPort.js). A script runs as cleo-script:///<its path>.ts with its own line numbers,
  * and this folder holds it at Assets/<its path>.ts, so a URL-to-folder mapping binds breakpoints with no
  * source map. The running code has its types stripped, so content validation must be off.

@@ -21,7 +21,7 @@ export function subtreeHasUI(node: Node): boolean {
  * `renderedSerial`. `serialOf` gives a scene's serial without the caller holding the scene.
  *
  * - Only structure, visibility and name changes count; everything else is written by the per-frame sync.
- * - A change from a scene other than the rendered one counts: the game may have switched scenes.
+ * - A change from a scene other than the rendered one counts: the application may have switched scenes.
  * - A change with no scene is a subtree still being built, outside any scene: it does not.
  * - Visibility and names count for UI nodes only. A hidden character's UI descendants report their own change.
  * - Structure counts when the subtree it moved, added, removed, spawned or despawned holds UI.

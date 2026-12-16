@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { shouldCancelKeyDefault } from '../src/input/deviceSampler';
 
-// While a game owns the keyboard, the browser's shortcuts must not fire over it (Ctrl+D bookmarks the page,
+// While an application owns the keyboard, the browser's shortcuts must not fire over it (Ctrl+D bookmarks the page,
 // Ctrl+S saves it), but DevTools and reload stay reachable.
 
 const key = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) =>

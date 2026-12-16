@@ -28,12 +28,12 @@ setEventTransportResolver((target) => {
   return send ? (channel, name, args, to, at, down) => send.call(net, channel, name, args, to, at as never, down) : null;
 });
 
-/** App.random's stream (see App.seedRandom). Seeded from the clock until a game seeds it. */
+/** App.random's stream (see App.seedRandom). Seeded from the clock until an application seeds it. */
 let randomStream: () => number = seededRandom((Date.now() ^ 0x5bd1e995) >>> 0);
 
 export interface GameHost {
   /**
-   * Switch the running game to another scene, by its name or id. Resolves once the new scene has
+   * Switch the running application to another scene, by its name or id. Resolves once the new scene has
    * STARTED; reports its stages through `onProgress` along the way. With `prepared` (a scene this host built
    * ahead of time with {@link prepareScene}), enter that instead of building it.
    */
@@ -57,7 +57,7 @@ let host: GameHost | null = null;
 /** The scenes built ahead of time (App.preloadScene). */
 const preloads = new ScenePreloads();
 
-/** Install (or clear, with null) the active game host. Called by Studio play loop / the player. */
+/** Install (or clear, with null) the active application host. Called by Studio play loop / the player. */
 export function setGameHost(h: GameHost | null): void {
   // A scene built ahead of time belongs to the host that built it.
   if (h !== host) preloads.release();
@@ -90,9 +90,9 @@ export function setMovieRender(info: MovieRenderInfo | null): void {
 
 export interface LoadSceneOptions {
   /**
-   * Cover the switch with the game's loading screen, lifted once the new scene runs smoothly: Cleo's (the logo
-   * filling with progress) unless the game restyled it or brought its own (`LoadingScreen`). `true`, or
-   * `{ title }` to show under the heading in place of the game's name.
+   * Cover the switch with the application's loading screen, lifted once the new scene runs smoothly: Cleo's (the logo
+   * filling with progress) unless the application restyled it or brought its own (`LoadingScreen`). `true`, or
+   * `{ title }` to show under the heading in place of the application's name.
    *
    * A scene {@link App.preloadScene} has ready is entered at once, with no screen whatever this says. One still being
    * preloaded shows the screen until it is ready, unless this is `false`.
@@ -190,9 +190,9 @@ function preloadTarget(h: GameHost, nameOrId: string): string | null {
 
 export const App = {
   /**
-   * A random number in [0, 1) from the game's own seeded stream. Gameplay rolls (loot, spread, AI choices) belong
-   * on the host in a NetSync game (docs/design/netsync.md §6.9): roll there with this, and send peers the result.
-   * Seed it with {@link seedRandom} to replay a run.
+   * A random number in [0, 1) from the application's own seeded stream. Gameplay rolls (loot, spread, AI choices)
+   * belong on the host in a NetSync application (docs/design/netsync.md §6.9): roll there with this, and send peers the
+   * result. Seed it with {@link seedRandom} to replay a run.
    */
   random(): number {
     return randomStream();
@@ -271,13 +271,13 @@ export const App = {
   get sceneName(): string {
     return host ? host.currentSceneName() : '';
   },
-  /** Every scene name the running game can load. */
+  /** Every scene name the running application can load. */
   sceneNames(): string[] {
     return host ? host.sceneNames() : [];
   },
 
   /**
-   * The movie Studio is rendering, or null in a normal game. Set before the scene starts, so a game
+   * The movie Studio is rendering, or null in a normal application. Set before the scene starts, so an application
    * that starts its cinematics from its own UI — a title menu's "Play intro" — can see in `onStart` which
    * sequence is being filmed and play it at once: nobody is there to press the button. Otherwise the
    * renderer plays the sequence itself.
@@ -289,9 +289,9 @@ export const App = {
   },
 
   /**
-   * The game's autoload made from template `name` (its name or its id): one of the templates the project makes once,
-   * when the game starts, and carries into every scene after (Options ▸ Project ▸ Published game ▸ Autoloads). Undefined
-   * before the game has started, or for a template that is not one.
+   * The application's autoload made from template `name` (its name or its id): one of the templates the project makes
+   * once, when the application starts, and carries into every scene after (Options ▸ Project ▸ Published application ▸
+   * Autoloads). Undefined before the application has started, or for a template that is not one.
    *
    *   const music = App.autoload<MusicDirectorNode>('Music Director')
    *   music?.play('Combat')
@@ -300,21 +300,21 @@ export const App = {
     return autoloadNode(name) as T | undefined;
   },
 
-  /** Every autoload of the game, in the order the project lists them. */
+  /** Every autoload of the application, in the order the project lists them. */
   get autoloads(): Node[] {
     return autoloadNodes();
   },
 
-  /** Whether the game loop is paused (onUpdate stops running, physics stops stepping). */
+  /** Whether the application loop is paused (onUpdate stops running, physics stops stepping). */
   get isPaused(): boolean {
     return CleoEngine.instance?.isPaused ?? false;
   },
-  /** Pauses the game loop: onUpdate stops firing, physics stops stepping, this.wait/after/every pause. */
+  /** Pauses the application loop: onUpdate stops firing, physics stops stepping, this.wait/after/every pause. */
   pause(): void {
     const engine = CleoEngine.instance;
     if (engine) engine.isPaused = true;
   },
-  /** Resumes a paused game loop. */
+  /** Resumes a paused application loop. */
   resume(): void {
     const engine = CleoEngine.instance;
     if (engine) engine.isPaused = false;
@@ -325,13 +325,13 @@ export const App = {
     if (engine) engine.isPaused = !engine.isPaused;
   },
 
-  /** Milliseconds of unpaused game time since start — the same clock onUpdate's `time` argument uses. */
+  /** Milliseconds of unpaused application time since start — the same clock onUpdate's `time` argument uses. */
   get time(): number {
     return CleoEngine.instance?.timeSinceStart ?? 0;
   },
 
   /**
-   * How fast game time runs: 1 real time, 0.5 half speed, 0 stops the simulation (scripts still get
+   * How fast application time runs: 1 real time, 0.5 half speed, 0 stops the simulation (scripts still get
    * onUpdate, with a delta of 0; unlike {@link pause}). Scales physics, timers, onUpdate's delta, animators,
    * particles and AI; input, camera rigs and UI keep real time. Resets to 1 when a scene loads.
    */
@@ -351,7 +351,7 @@ export const App = {
     return CleoEngine.instance?.unscaledDelta ?? 0;
   },
   /**
-   * Run game time at `scale` for `seconds` of REAL time, then back to {@link timeScale}, easing back over
+   * Run application time at `scale` for `seconds` of REAL time, then back to {@link timeScale}, easing back over
    * the last `easeOut` share (default 0.3; 0 snaps). Overlapping calls keep the slower scale and the later end.
    *
    *   App.slowMotion(0.3, 1.5);   // a dramatic finisher
@@ -360,7 +360,7 @@ export const App = {
     CleoEngine.instance?.dilate(scale, seconds, options);
   },
   /**
-   * A hit-stop: game time drops to `scale` (default 0.2, 80% slower) for `seconds` of real time (default
+   * A hit-stop: application time drops to `scale` (default 0.2, 80% slower) for `seconds` of real time (default
    * 0.08), so a landed blow reads as heavy. The simulation never stops completely, so motion stays fluid.
    *
    *   App.hitStop();              // a light hit
@@ -460,7 +460,7 @@ export const App = {
 };
 
 /**
- * The network, for code that is not a node's script (a node's script has `this.net`). In a single-player game
+ * The network, for code that is not a node's script (a node's script has `this.net`). In a single-player application
  * there is none: `Net.online` is false and `Net.isHost` true.
  */
 export const Net = {
@@ -468,7 +468,7 @@ export const Net = {
   get online(): boolean {
     return !!CleoEngine.instance?.scene?.net;
   },
-  /** This machine decides the game: the NetSync host, or any offline game. */
+  /** This machine decides the application: the NetSync host, or any offline application. */
   get isHost(): boolean {
     const net = CleoEngine.instance?.scene?.net;
     return net ? net.role === 'host' : true;
@@ -482,7 +482,7 @@ export const Net = {
     return CleoEngine.instance?.scene?.net?.mode ?? '';
   },
   /**
-   * Raise game event `name` with `payload` on other machines, where `@onEvent(name)` methods and GameEvents
+   * Raise application event `name` with `payload` on other machines, where `@onEvent(name)` methods and GameEvents
    * listeners receive it. `to`: `'all'` (default: the host and every peer), `'peers'`, or `'host'`.
    * Offline it does nothing (there is no one else) — raise it locally with GameEvents.emit as usual.
    */

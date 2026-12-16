@@ -6,7 +6,7 @@ import { hintClass, labelClass } from '@cleo/app-kit/ui'
 /**
  * A live readout of what the input system is actually producing, for the selected map.
  *
- * Without this, tuning a deadzone is guesswork: the only feedback is the game's behaviour, and "the
+ * Without this, tuning a deadzone is guesswork: the only feedback is the application's behaviour, and "the
  * character still drifts" does not say whether the stick is at 0.02 or at 0.2. Here the number is on
  * screen while the stick is in your hand.
  *
@@ -22,8 +22,8 @@ export default function InputMonitor({ mapName }: { mapName: string }) {
     const tick = () => {
       const system = InputSystem.instance
       const map = [...system.map.maps].find(m => m.name === mapName)
-      // `states`, not `state(...)`: watching an action is not the game reading it, which is what puts the on-screen
-      // controls up.
+      // `states`, not `state(...)`: watching an action is not the application reading it, which is what puts the
+      // on-screen controls up.
       setRows((map?.actions ?? []).map(a => ({ name: a.name, state: system.states.get(`${mapName}/${a.name}`) ?? IDLE_STATE })))
       frame.current = requestAnimationFrame(tick)
     }

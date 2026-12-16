@@ -11,7 +11,7 @@ import { DeleteIcon, ExportIcon, ImportIcon, PlayEditorIcon, PlayWindowIcon } fr
 import { PLAY_SAVES_DB, playSaveStore } from './playSaves'
 import { exportFileName, formatPlayTime, formatSavedAt, formatSize, importSlot, parseImportedSave, previewJson } from './savesModel'
 
-// The Saves panel: this project's Play saves (what SaveGame wrote while the game played here, in Studio
+// The Saves panel: this project's Play saves (what SaveGame wrote while the application played here, in Studio
 // or in a window), newest first, with the selected one's document beside them (under them, in a narrow panel: the
 // tab after the Add palettes on the left rail). From here a save can be played from, exported as a .cleosave file,
 // imported, or deleted. Documented in docs/studio/saves.md.
@@ -56,7 +56,8 @@ export default function SavesPanel() {
 
   useEffect(() => { void refresh() }, [refresh])
 
-  // Every write and delete is announced (the game's store, in this page or a game window's): the list keeps up.
+  // Every write and delete is announced (the application's store, in this page or an application window's): the list
+  // keeps up.
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(SAVES_CHANNEL)

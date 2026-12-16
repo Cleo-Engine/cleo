@@ -4,9 +4,9 @@
 import { useSyncExternalStore } from 'react';
 
 export interface DebugPrefs {
-  /** The game stops where a script throws (Debugger panel toggle). On by default. */
+  /** The application stops where a script throws (Debugger panel toggle). On by default. */
   pauseOnExceptions: boolean;
-  /** Breakpoints stop the game; off lets it run past every one without removing them. */
+  /** Breakpoints stop the application; off lets it run past every one without removing them. */
   breakpointsActive: boolean;
 }
 

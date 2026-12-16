@@ -4,7 +4,7 @@ import type { InputMap } from 'cleo';
 import { buildGameData } from '../src/features/publish/buildGameData';
 
 // Bindings have to survive the whole round trip — editor → IndexedDB → published bin → player — and the
-// way that fails is silent: a game that boots and simply does not respond to anything, with nothing on
+// way that fails is silent: an application that boots and simply does not respond to anything, with nothing on
 // screen to say the map never arrived.
 //
 // The other half is the reverse. An input block must NOT appear in a build that never touched its
@@ -51,7 +51,7 @@ describe('buildGameData writes config.input', () => {
 
     it('reads a missing block as the shipped defaults, not as "no bindings"', async () => {
         // How an older build's bin degrades: the player calls setMap(data?.config?.input) either way, and
-        // a game with no bindings at all would look broken rather than merely un-customized.
+        // an application with no bindings at all would look broken rather than merely un-customized.
         const absent = await buildGameData(emptySources());
         expect(parseInputMap(absent.config?.input)).toEqual(DEFAULT_INPUT_MAP);
     });

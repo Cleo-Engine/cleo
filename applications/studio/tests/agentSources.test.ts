@@ -7,8 +7,8 @@ import { AGENT_DOWNLOAD_CAP, assetSearch, importFromSource, resolveSource } from
 import type { BridgeHost } from '../src/features/agentBridge/bridgeHost'
 
 // The asset-source addons, for the agent (agentBridge/sources.ts): asset_search lists and searches the sources the
-// project has on, several at once, keeping to licences a game may be sold with; asset_import's `source` downloads one
-// through the browser's own ingest without a window, never asking the user to sign in.
+// project has on, several at once, keeping to licences an application may be sold with; asset_import's `source`
+// downloads one through the browser's own ingest without a window, never asking the user to sign in.
 
 class MemoryStorage {
   data = new Map<string, string>()

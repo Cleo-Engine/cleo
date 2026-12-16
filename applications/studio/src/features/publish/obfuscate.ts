@@ -5,9 +5,9 @@
 // (player/index.tsx). No debugProtection/selfDefending — they reintroduce the Function constructor.
 //
 // Only the transforms that cost nothing per frame: renamed identifiers and strings moved into a shuffled
-// array. Game scripts run every frame, and the heavy set (control-flow flattening, dead-code injection,
+// array. Application scripts run every frame, and the heavy set (control-flow flattening, dead-code injection,
 // split strings, numbers as expressions, base64 string array) made Hollow Keep's script update ~20%
-// slower — its string decoder was the single hottest JS function in the published game, ~1.4 ms a frame.
+// slower — its string decoder was the single hottest JS function in the published application, ~1.4 ms a frame.
 // Measured against the same scripts unobfuscated, this set is indistinguishable.
 const OBFUSCATOR_OPTIONS = {
   compact: true,

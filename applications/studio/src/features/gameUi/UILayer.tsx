@@ -35,8 +35,8 @@ export interface UILayerProps {
     /** Editor hook: the currently selected node, outlined. */
     selectedId?: string | null;
     /**
-     * Editor hook: preview the pointer while authoring. Interactive elements light up and press as in the game, and a
-     * click neither selects nor presses: no handler runs.
+     * Editor hook: preview the pointer while authoring. Interactive elements light up and press as in the application,
+     * and a click neither selects nor presses: no handler runs.
      */
     preview?: boolean;
     /** Editor hook: what Studio hides, locks or forces while authoring (uiSync.ts). */
@@ -110,10 +110,10 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
     }, [node, onSelect, interactive, preview]);
 
     // Where the pointer is, for a button's hover and pressed colours: reported to the node, which owns the state.
-    // While the game runs, and in Studio's preview of the pointer; otherwise a click selects. Enter and leave do not
-    // bubble, so each element hears its own.
+    // While the application runs, and in Studio's preview of the pointer; otherwise a click selects. Enter and leave do
+    // not bubble, so each element hears its own.
     const pointing = interactive || (!!preview && node.interactive);
-    /** Its style's sound for a moment (the pointer reaching it, a press), in the game only. */
+    /** Its style's sound for a moment (the pointer reaching it, a press), in the application only. */
     const sound = useCallback((moment: 'hover' | 'press') => {
         if (!interactive || !node.interactive || (node as { disabled?: boolean }).disabled) return;
         const id = node.styleBehaviour.sounds[moment];
@@ -129,8 +129,8 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
         if (pointing) node.setPointerState(node.hovered, false);
     }, [node, pointing]);
 
-    // A Scroll scrolls under the wheel while the game runs: the page's pixels into the Canvas's reference units. An
-    // inner Scroll at its end lets the wheel on to the one round it.
+    // A Scroll scrolls under the wheel while the application runs: the page's pixels into the Canvas's reference units.
+    // An inner Scroll at its end lets the wheel on to the one round it.
     const handleWheel = useCallback((e: React.WheelEvent) => {
         if (!interactive || !(isUI(node, 'uiScroll') || isUI(node, 'uiList'))) return;
         let k = 1;
@@ -282,7 +282,7 @@ function useSyncLoop(registry: UIRegistry, interactive: boolean, editorPick: boo
         raf = requestAnimationFrame(tick);
         return () => {
             cancelAnimationFrame(raf);
-            // The game's layer going (Play stopping): the world panels it drew into the frame go with it.
+            // The application's layer going (Play stopping): the world panels it drew into the frame go with it.
             if (interactive) clearCompositeCaptures();
         };
     }, [registry, interactive, editorPick, view]);
@@ -291,7 +291,7 @@ function useSyncLoop(registry: UIRegistry, interactive: boolean, editorPick: boo
 export default function UILayer({ getScene, interactive, onSelect, forceVisibleIds, selectedId, preview, editorView = null }: UILayerProps) {
     const registry = useMemo<UIRegistry>(() => new Map(), []);
     // Editor picking: clicks select instead of activating, and every element becomes hit-testable. Not while the pointer
-    // is previewed: then only what the game would hear is hit.
+    // is previewed: then only what the application would hear is hit.
     const editorPick = !!onSelect && !interactive && !preview;
     const viewRef = useRef<UIEditorView | null>(editorView);
     viewRef.current = editorView;
@@ -330,7 +330,7 @@ export default function UILayer({ getScene, interactive, onSelect, forceVisibleI
         [structureTick, registry, interactive, editorPick, serial, rootsKey, editorView?.version, preview]);
 
     // Tab and Shift+Tab inside a navigated menu move its focus, and stay in it: the page's own Tab order would leave
-    // the game for whatever else the page holds.
+    // the application for whatever else the page holds.
     const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
         if (!interactive || e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
         const id = (e.target as Element).closest?.('[data-ui-id]')?.getAttribute('data-ui-id');

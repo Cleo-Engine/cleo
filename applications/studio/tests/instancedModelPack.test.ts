@@ -7,7 +7,7 @@ import { bufferSource } from '../src/player/gameSource';
 
 /**
  * An Instanced Model embeds the model it draws, flattened into the shape of a mesh foliage rule (core
- * InstancedModelNode `prototype`), and a published game carries it like a landscape's plants: its geometry
+ * InstancedModelNode `prototype`), and a published application carries it like a landscape's plants: its geometry
  * interned into game.bin's one geometry table (pack.ts) and put back by the player (unpack.ts), which must walk
  * the same fields. Missed on either side, the props ship as vertex arrays in the manifest, or load with no mesh.
  *

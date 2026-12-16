@@ -27,7 +27,7 @@ const UI_NODE_TYPES: ReadonlySet<string> = new Set<NodeType>([
 export function isUINodeType(type: string): boolean { return UI_NODE_TYPES.has(type); }
 
 // Guards for node classes that live in optional features (src/modules/<id>): the core asks by type rather than with
-// `instanceof`, which would import the class and so the feature into every game.
+// `instanceof`, which would import the class and so the feature into every application.
 import type { CharacterBody2DNode } from './characterBody2DNode';
 import type { Camera2DNode } from './camera2DNode';
 import type { VehicleNode } from './vehicleNode';

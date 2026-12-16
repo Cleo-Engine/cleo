@@ -1,6 +1,6 @@
 // The 2D physics feature (catalog id `physics2d`): 2D character and rigid bodies, and the world that steps them
-// (scene.physics2D). Installed by the full engine (src/modules/all.ts); a published game built with it loads it as a
-// chunk of its own (src/modules/loaders.ts).
+// (scene.physics2D). Installed by the full engine (src/modules/all.ts); a published application built with it loads it
+// as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { CharacterBody2DNode } from "../../core/scene/nodes/characterBody2DNode";
 import { Body2DNode } from "../../core/scene/nodes/body2DNode";

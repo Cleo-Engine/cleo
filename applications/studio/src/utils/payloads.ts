@@ -382,8 +382,8 @@ export async function packPayloads<R>(roots: unknown[], sink: PayloadSink<R>): P
 
 /**
  * A typed array's numbers as a plain array: what a payload that was a plain array comes back as. A loop, not
- * Array.from, which walks the iterator protocol and takes about ten times as long (a game's clips are millions of
- * numbers, restored as its manifest is read).
+ * Array.from, which walks the iterator protocol and takes about ten times as long (an application's clips are millions
+ * of numbers, restored as its manifest is read).
  */
 function plainArray(values: ArrayLike<number>): number[] {
   const out: number[] = []

@@ -1,7 +1,7 @@
-// What the publish window (PublishSettingsModal) says about the project's published-game settings before a publish:
-// an error stops it, a warning or a note is for the developer to read. Pure, so the tests read the same rules the
-// window shows. Each line says what the game will do, the way the build decides it (publishChoices.ts, MenuBar's
-// runPublish, the desktop shell's fallbacks), not only what is wrong.
+// What the publish window (PublishSettingsModal) says about the project's published-application settings before a
+// publish: an error stops it, a warning or a note is for the developer to read. Pure, so the tests read the same rules
+// the window shows. Each line says what the application will do, the way the build decides it (publishChoices.ts,
+// MenuBar's runPublish, the desktop shell's fallbacks), not only what is wrong.
 
 import { licenseChecks, type SourceCredit } from '../assetSources/credits'
 import { iconWarnings } from './gameIcons'
@@ -42,8 +42,8 @@ export interface PublishCheckInput {
   editorBackend: 'webgpu' | 'webgl2'
   icon: PublishIconState
   /**
-   * The downloaded assets of the project (features/assetSources/credits.ts), marked by whether the game ships them:
-   * their licenses' limits, and the CREDITS.txt the publish writes.
+   * The downloaded assets of the project (features/assetSources/credits.ts), marked by whether the application ships
+   * them: their licenses' limits, and the CREDITS.txt the publish writes.
    */
   sourceCredits?: readonly SourceCredit[]
 }
@@ -72,7 +72,7 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
   const warning = (message: string) => out.push({ severity: 'warning', message })
   const info = (message: string) => out.push({ severity: 'info', message })
 
-  // Start: the game needs a scene, and starts in the main one or else the first.
+  // Start: the application needs a scene, and starts in the main one or else the first.
   if (scenes.length === 0 || !input.hasOpenScene) error('The project has no scene open to publish.')
   const startId = publishedStartScene(scenes.map(s => s.id), input.mainSceneId)
   if (scenes.length > 0 && !scenes.some(s => s.id === input.mainSceneId)) {
@@ -92,7 +92,7 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
     }
   }
 
-  // Autoloads whose template is gone: the game skips them.
+  // Autoloads whose template is gone: the application skips them.
   const missingAutoloads = (settings.autoloads ?? []).filter(id => !input.templates.some(t => t.id === id)).length
   if (missingAutoloads > 0)
     warning(missingAutoloads === 1 ? 'An autoload\'s template is gone: the application skips it.' : `${missingAutoloads} autoloads' templates are gone: the application skips them.`)
@@ -118,7 +118,7 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
   if (net.enabled && !net.allocator.trim())
     info('Online play has no allocator: the published page joins only a host named in its address (?join=…).')
 
-  // Downloaded assets: licenses that limit what the game may be, and the credits it carries.
+  // Downloaded assets: licenses that limit what the application may be, and the credits it carries.
   if (input.sourceCredits) out.push(...licenseChecks(input.sourceCredits))
 
   // Notes on what a publish fills in.

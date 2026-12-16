@@ -4,8 +4,8 @@
 // uploaded again, and the two scenes hold one copy between them.
 //
 // The key says the geometry is the same, so only hosts that know that write one (`model.geometryKey`): the player
-// uses the game file's geometry ids, which the packer dedupes by content; Studio's Play a hash of the content. A model
-// without a key owns its geometry and its mesh, as before.
+// uses the application file's geometry ids, which the packer dedupes by content; Studio's Play a hash of the content. A
+// model without a key owns its geometry and its mesh, as before.
 //
 // Counted, not collected: a GPU buffer is a driver object the GC cannot reach, so each entry lives exactly as long
 // as a model draws it (`users`) or a build in flight counts on it (`holds`, see hold()). Static models only: a mesh
@@ -173,7 +173,8 @@ export const SharedGeometry = {
 /**
  * A key for geometry arrays from their CONTENT, for a host whose scene JSON carries the arrays themselves (Studio's
  * Play): two FNV-1a hashes with different seeds over every attribute's bytes, and the lengths. Equal content gives
- * the equal key wherever it comes from; at 64 bits a collision between a game's few thousand meshes is out of reach.
+ * the equal key wherever it comes from; at 64 bits a collision between an application's few thousand meshes is out of
+ * reach.
  */
 export function geometryContentKey(g: {
     positions?: ArrayLike<number>; normals?: ArrayLike<number>; texCoords?: ArrayLike<number>;

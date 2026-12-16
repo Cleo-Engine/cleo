@@ -212,7 +212,7 @@ export class LightingPasses {
     public horizonOcclusionEnabled: boolean = true;
 
     /**
-     * The forward programs that exist: a published game builds only the ones it uses, and the per-frame
+     * The forward programs that exist: a published application builds only the ones it uses, and the per-frame
      * uploads must not build the rest by binding them. One built later is caught up by the next frame's
      * uploads, which run before any draw.
      */
@@ -234,7 +234,7 @@ export class LightingPasses {
             } else if (this._sys.programs.buildsAll) {
                 // A renderer that builds everything at boot: a name not registered yet is one the bind below
                 // should build (or report), as it always did. A lazy one (Studio) leaves it to the draw that
-                // first wants it, like a published game.
+                // first wants it, like a published application.
                 out.push(name);
             }
         }

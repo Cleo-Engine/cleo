@@ -6,7 +6,7 @@ import { compositeCaptureCount, compositeRootOf, stepComposites } from './uiComp
 import { clamp } from '@cleo/app-kit/utils/math';
 
 /**
- * The imperative half of the game-UI renderer.
+ * The imperative half of the application-UI renderer.
  *
  * React owns structure and re-renders only when the scene tree changes. Everything that moves — rects,
  * opacity, text, fill fractions — is written straight to the DOM from here, once per frame, skipping any
@@ -110,7 +110,7 @@ export type UIRegistry = Map<string, UIBinding>;
 export type UIForcedState = 'normal' | 'hover' | 'pressed' | 'focused' | 'disabled';
 
 /**
- * Studio's authoring view of the UI, never the game's: elements hidden in the editor only (not their saved
+ * Studio's authoring view of the UI, never the application's: elements hidden in the editor only (not their saved
  * visibility), elements locked against picking (clicks go through them), and looks forced for a preview. Absent in
  * Play and in the published player. `version` moves on every change, so the layer re-writes what it shows.
  */
@@ -118,7 +118,7 @@ export interface UIEditorView {
     hidden: ReadonlySet<string>;
     locked: ReadonlySet<string>;
     forced: ReadonlyMap<string, UIForcedState>;
-    /** The pointer is previewed: interactive elements hear it as in the game (UILayer's `preview`). */
+    /** The pointer is previewed: interactive elements hear it as in the application (UILayer's `preview`). */
     preview?: boolean;
     version: number;
 }
@@ -137,7 +137,7 @@ export function cssColor(c: UIColor | undefined): string {
 export function textureSrc(id: string | null): string {
     if (!id) return '';
     const texture = TextureManager.Instance.getTexture(id);
-    // A published game lets go of images nothing showed (TextureManager.setRetention): decode it again. The
+    // A published application lets go of images nothing showed (TextureManager.setRetention): decode it again. The
     // binding re-syncs when it arrives (syncUI, imageRevision).
     if (texture?.released) { void TextureManager.Instance.ensureImage(id); return ''; }
     const data = texture?.data as HTMLImageElement | undefined;
@@ -145,8 +145,8 @@ export function textureSrc(id: string | null): string {
 }
 
 /**
- * How the page scales an image: crisp, pixel for pixel, when its texture is sampled `nearest` (pixel art, as the game's
- * own sprites show it); smoothed otherwise.
+ * How the page scales an image: crisp, pixel for pixel, when its texture is sampled `nearest` (pixel art, as the
+ * application's own sprites show it); smoothed otherwise.
  */
 export function imageRendering(id: string | null): string {
     const texture = id ? TextureManager.Instance.getTexture(id) : null;
@@ -666,7 +666,7 @@ function applyLabelLook(style: CSSStyleDeclaration, look: Look, size?: number): 
     style.letterSpacing = typeof look.letterSpacing === 'number' && look.letterSpacing ? `${look.letterSpacing}em` : '';
 }
 
-/** The ring round the element holding the focus, drawn while the game runs: light, with a dark edge for any background. */
+/** The ring round the element holding the focus, drawn while the application runs: light, with a dark edge for any background. */
 export const FOCUS_RING = { outline: '2px solid rgba(255, 255, 255, 0.95)', offset: '2px', halo: '0 0 0 4px rgba(0, 0, 0, 0.35)' };
 
 function setAttr(el: HTMLElement, name: string, value: string | null): void {
@@ -704,10 +704,10 @@ function syncRole(binding: UIBinding): void {
 }
 
 /**
- * The focus, while the game runs: the ring on the focused element, and the page's own focus following it (so assistive
- * tech reads what the pad or keys landed on). An element that can take the focus gets `tabindex=-1`: focusable by the
- * page, out of its Tab order, which the focus model keeps instead. The page's focus moves only when the node's does,
- * never every frame, so a click in another panel keeps what it took.
+ * The focus, while the application runs: the ring on the focused element, and the page's own focus following it (so
+ * assistive tech reads what the pad or keys landed on). An element that can take the focus gets `tabindex=-1`:
+ * focusable by the page, out of its Tab order, which the focus model keeps instead. The page's focus moves only when
+ * the node's does, never every frame, so a click in another panel keeps what it took.
  */
 function syncFocus(binding: UIBinding, interactive: boolean, view: UIEditorView | null = null): void {
     const { node, box } = binding;

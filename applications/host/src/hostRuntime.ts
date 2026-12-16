@@ -1,5 +1,5 @@
-// The game a dedicated host runs (docs/design/netsync.md §7): a published game (game.bin), loaded the way the
-// browser player loads it (applications/studio/src/player/gameContent.ts) onto a headless engine — no renderer,
+// The application a dedicated host runs (docs/design/netsync.md §7): a published application (game.bin), loaded the way
+// the browser player loads it (applications/studio/src/player/gameContent.ts) onto a headless engine — no renderer,
 // no audio, no DOM — and stepped at a fixed tick rate.
 //
 // What the player does and the host leaves out: textures, sounds, the renderer and its settings, the UI layer,
@@ -14,7 +14,7 @@ import { readGameHeader } from '../../studio/src/player/unpack';
 import { buildGameScene, installGameContent, type GameContentSource } from '../../studio/src/player/gameContent';
 import { PLAYER_CONTRACT } from '../../studio/src/features/publish/pack';
 
-/** A published game, as files: game.bin and, when its scripts were extracted at publish, game.scripts.js. */
+/** A published application, as files: game.bin and, when its scripts were extracted at publish, game.scripts.js. */
 export interface HostGameFiles {
     bin: ArrayBuffer | Uint8Array;
     /** The text of game.scripts.js. Absent for a pack that kept its scripts in the scenes (Play in window). */
@@ -24,9 +24,9 @@ export interface HostGameFiles {
 export interface HostRuntimeOptions {
     /** Simulation rate, Hz. Default 30. */
     tickRate?: number;
-    /** Overrides the game's physics backend ('jolt', 'rapier', 'cannon'). */
+    /** Overrides the application's physics backend ('jolt', 'rapier', 'cannon'). */
     physicsBackend?: string;
-    /** Keep the engine's Logger on. Default off, as a shipped game runs. */
+    /** Keep the engine's Logger on. Default off, as a shipped application runs. */
     logging?: boolean;
     /**
      * How often AI agents perceive and probe for obstacles, in ticks, and how many path searches a tick may run
@@ -83,7 +83,7 @@ export class HostRuntime {
         this._ticker = new FixedTicker(tickRate, (tick) => this._tick(tick), scheduler);
     }
 
-    /** Load a published game onto a headless engine and start its entry scene (not ticking yet: see {@link start}). */
+    /** Load a published application onto a headless engine and start its entry scene (not ticking yet: see {@link start}). */
     public static async open(files: HostGameFiles, options: HostRuntimeOptions = {}): Promise<HostRuntime> {
         Logger.setEnabled(!!options.logging);
         const bytes = files.bin instanceof Uint8Array ? files.bin : new Uint8Array(files.bin);
@@ -95,7 +95,7 @@ export class HostRuntime {
             throw new Error(`This game was published for game format v${data.contract}; this host understands v${PLAYER_CONTRACT}.`);
         }
 
-        // The engine's optional features the game was built with, and the names of the ones it went without.
+        // The engine's optional features the application was built with, and the names of the ones it went without.
         if (Array.isArray(data.config?.features)) restrictFeatures(data.config.features);
         setAbsentFeatureNames(data.config?.absentApi ?? null);
 
@@ -105,17 +105,17 @@ export class HostRuntime {
         // Main thread: the host has no other work for that thread, and a worker would add a tick of latency.
         delete physics.worker;
         const engine = new CleoEngine({ headless: true, physics, runtime: data.config?.runtime ?? {} });
-        // Saves made on the host stay in memory (a host's game state is the session, not a save slot).
+        // Saves made on the host stay in memory (a host's application state is the session, not a save slot).
         setSaveStore(createMemorySaveStore(), { gameVersion: typeof data.config?.saves?.version === 'number' ? data.config.saves.version : 0 });
         await engine.initialize();
         // Scripts may read actions; on the host nothing is ever pressed (remote players' input arrives in phase 4).
         InputSystem.instance.setMap(data.config?.input);
 
-        // A new game: no script module evaluated for a game this process ran before may carry over.
+        // A new application: no script module evaluated for an application this process ran before may carry over.
         resetScriptModules();
         const content: GameContentSource = { source, header, claimed: new Set() };
         const runtime = new HostRuntime(engine, content, tickRate, options.scheduler ?? realScheduler);
-        // A host has no camera: the game's simulation range is measured from the players' characters instead,
+        // A host has no camera: the application's simulation range is measured from the players' characters instead,
         // so a crate far from every player rests frozen (none connected: nothing freezes).
         engine.physics.simulationOrigins = () => runtime.focusPoints?.() ?? [];
         if (options.aiDetail) runtime._aiDetail = { ...options.aiDetail };
@@ -139,13 +139,13 @@ export class HostRuntime {
     }
 
     public get scene(): Scene { return this.engine.scene; }
-    /** The game's fingerprint from its manifest (players compare it to join), or null for a pack too old to carry one. */
+    /** The application's fingerprint from its manifest (players compare it to join), or null for a pack too old to carry one. */
     public get contentHash(): string | null { return (this._content.header.manifest as any).contentHash ?? null; }
     public get sceneName(): string { return (this._content.header.manifest as any).scenes?.[this._currentId]?.name ?? ''; }
     public get running(): boolean { return this._ticker.running; }
-    /** The game's config block from its manifest (`config.netsync` holds its NetSync settings). */
+    /** The application's config block from its manifest (`config.netsync` holds its NetSync settings). */
     public get config(): Record<string, any> { return (this._content.header.manifest as any).config ?? {}; }
-    /** The game's first scene's name. */
+    /** The application's first scene's name. */
     public get entrySceneName(): string {
         const data = this._content.header.manifest as any;
         const table = data.scenes ?? {};
@@ -241,7 +241,8 @@ export class HostRuntime {
         if (!built) throw new Error(`The game has no scene "${id}".`);
         this._currentId = id;
         const outgoing = this.engine.scene;
-        // The game's autoloads: made in its first scene, carried alive into every one after (before the one left goes).
+        // The application's autoloads: made in its first scene, carried alive into every one after (before the one left
+        // goes).
         const autoloads = (this._content.header.manifest as any).config?.autoloads;
         bringAutoloads(built.scene, outgoing ?? null, Array.isArray(autoloads) ? autoloads : []);
         this.engine.setScene(built.scene);

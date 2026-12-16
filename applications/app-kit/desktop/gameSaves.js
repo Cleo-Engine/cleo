@@ -1,6 +1,6 @@
-// The save files of a published desktop game: the main-process half of `window.cleoSaves`, the bridge the
-// game's sandboxed page saves through (gamePreload.js). Publish copies this file beside the game's main.js,
-// which registers it on the folder `<userData>/saves`.
+// The save files of a published desktop application: the main-process half of `window.cleoSaves`, the bridge the
+// application's sandboxed page saves through (gamePreload.js). Publish copies this file beside the application's
+// main.js, which registers it on the folder `<userData>/saves`.
 //
 // The page never names a path: only a slot, checked here the way the engine checks it (src/core/save/doc.ts
 // isValidSlot), so nothing it sends can reach outside the folder. Each slot is `<slot>.cleosave`, written
@@ -11,7 +11,7 @@ const fsp = require('fs').promises;
 const path = require('path');
 
 const SAVE_EXTENSION = '.cleosave';
-/** A save is JSON text; one past this is a bug in the game, not a save. */
+/** A save is JSON text; one past this is a bug in the application, not a save. */
 const MAX_SAVE_BYTES = 64 * 1024 * 1024;
 // Windows refuses these as file names, with any extension.
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
@@ -96,7 +96,7 @@ function createSaveFiles(dir) {
   };
 }
 
-/** Whether an IPC call comes from the game's own page (game://app), not anything else the window loaded. */
+/** Whether an IPC call comes from the application's own page (game://app), not anything else the window loaded. */
 function fromGamePage(event) {
   const url = (event && event.senderFrame && event.senderFrame.url) || '';
   return url.startsWith('game://app/');

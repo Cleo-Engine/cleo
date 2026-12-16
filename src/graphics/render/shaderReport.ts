@@ -21,7 +21,7 @@ export interface ShaderReport {
     /** Still building when it stopped early. */
     readonly remaining: number;
     readonly timedOut: boolean;
-    /** Pipelines made while it waited: at once, off the main thread, and from recorded recipes (a published game's). */
+    /** Pipelines made while it waited: at once, off the main thread, and from recorded recipes (a published application's). */
     readonly pipelines: { readonly sync: number; readonly async: number; readonly warm: number };
     /** Frames held up past 100 ms while it waited: their sum and the longest, in ms. */
     readonly stalledMs: number;
@@ -35,7 +35,7 @@ export interface ShaderReport {
     readonly slowest: readonly ShaderReportBuild[];
     /** Programs the engine built at boot, reported with the first scene only. */
     readonly boot?: { readonly programs: number; readonly ms: number } | null;
-    /** A warm-up of recorded recipes that ran with it (a published game's `config.graphics.pipelines`). */
+    /** A warm-up of recorded recipes that ran with it (a published application's `config.graphics.pipelines`). */
     readonly warm?: { readonly recipes: number; readonly warmed: number; readonly ms: number } | null;
 }
 

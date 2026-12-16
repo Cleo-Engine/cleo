@@ -14,7 +14,7 @@ import { runMovieJob, type MovieJobProgress, type MovieJobResult, type MovieTarg
 
 // Render Movie: the settings for rendering the open sequence to a movie, then the render's progress.
 //
-// The render is offline (runMovie.ts): every frame is exactly 1/fps of the game, drawn as long as it takes,
+// The render is offline (runMovie.ts): every frame is exactly 1/fps of the application, drawn as long as it takes,
 // so the movie has no frame-time lag whatever the machine. What costs time is samples x frames.
 
 const SETTINGS_KEY = 'cleo_movie_settings'

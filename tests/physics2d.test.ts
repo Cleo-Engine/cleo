@@ -29,7 +29,7 @@ function area2D(name: string, size: [number, number]): TriggerNode {
 
 // The 2D physics: move-and-slide through tiles (solid, one-way, slopes) and boxes, and the scene's 2D pass
 // that moves bodies by their generic locomotion (and their scripts' onMove2D) and reports area overlaps.
-// The locomotion's own rules are tests/locomotion2d.test.ts; a game's moves (Duskwell's dash, double and
+// The locomotion's own rules are tests/locomotion2d.test.ts; an application's moves (Duskwell's dash, double and
 // wall jump) are tests/duskPlayerAbilities.test.ts.
 
 /** A grid from ASCII rows, top row first at row 0: # solid, = one-way, / rising 45, \ falling 45, < > a 26.5 slope's halves. */
@@ -273,7 +273,7 @@ describe('the 2D physics pass', () => {
         const { scene, player } = level();
         run(scene, 0.4);
         const calls: number[] = [];
-        // A dash, as a game writes one: the hook owns the substep, so the engine's steering (toward the stick,
+        // A dash, as an application writes one: the hook owns the substep, so the engine's steering (toward the stick,
         // left) is skipped, and gravity off keeps the height.
         player.onMove2D = (_dt: number, substep: number) => {
             calls.push(substep);

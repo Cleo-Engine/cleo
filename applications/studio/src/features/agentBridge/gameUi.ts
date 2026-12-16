@@ -8,10 +8,10 @@ import { planInput, planEnd, type AgentInput } from './playInput'
 import { UIPointerRouter, UI_ELEMENT, domHitAt, domPointerEmit, type PointerEl } from './uiPointer'
 import { isUINode, uiLine, uiOutline, uiRef, uiStateLines, uiValueText } from './uiOutline'
 
-// ui (MCP tool): the game's menus and HUD as an agent meets them. tree reads them (what each element shows, where it is,
-// what can be clicked or focused, which screens are open); press clicks one through the page, as a player's mouse
-// would, so a screen covering it takes the click instead; navigate plays the UI map's keys (Navigate, Submit,
-// Cancel) and says where the focus went. A test of a menu is a few calls, with no pixel guessing.
+// ui (MCP tool): the application's menus and HUD as an agent meets them. tree reads them (what each element shows,
+// where it is, what can be clicked or focused, which screens are open); press clicks one through the page, as a
+// player's mouse would, so a screen covering it takes the click instead; navigate plays the UI map's keys (Navigate,
+// Submit, Cancel) and says where the focus went. A test of a menu is a few calls, with no pixel guessing.
 
 /** A navigate step: a Navigate direction, or Submit or Cancel. */
 const STEP_ACTIONS: Record<string, string> = {
@@ -117,7 +117,7 @@ async function press(p: any, getHost: GetHost, signal?: AbortSignal): Promise<Co
     if (p.submit) input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }))
   }
   router.reset()
-  // A few frames for the game to answer: a handler, a screen that opens, a focus that moves.
+  // A few frames for the application to answer: a handler, a screen that opens, a focus that moves.
   await sleep(120)
   throwIfAborted(signal)
 
@@ -139,7 +139,7 @@ async function navigate(p: any, getHost: GetHost, signal?: AbortSignal): Promise
   const h = getHost()
   const steps: string[] = Array.isArray(p.steps) ? p.steps : []
   if (!steps.length) throw new Error('Give steps, e.g. ["down", "down", "submit"].')
-  // The UI map's own bindings: a game map may have a Cancel or a Navigate of its own.
+  // The UI map's own bindings: an application map may have a Cancel or a Navigate of its own.
   const uiMap = { maps: h.engine.inputMap.maps.filter((m: { name: string }) => m.name === 'UI') } as typeof h.engine.inputMap
   if (!uiMap.maps.length) throw new Error('The project has no UI input map, so nothing navigates menus.')
   const inputs: AgentInput[] = steps.map((s, i) => {

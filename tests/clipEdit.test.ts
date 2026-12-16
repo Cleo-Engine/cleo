@@ -7,7 +7,7 @@ import {
 } from '../src/animation/clipEdit';
 import type { Animation, Skin } from '../src/animation/animatedModel';
 
-// The clip edit stack is applied on EVERY resolve, in Studio and in the published game, and its
+// The clip edit stack is applied on EVERY resolve, in Studio and in the published application, and its
 // output is what the artist sees rather than anything they typed. So the properties worth pinning are the
 // ones that fail silently: a mirror that is subtly wrong looks like a bad source clip, and an in-place
 // bake that leaves residual travel only shows up as drift after a hundred loops.

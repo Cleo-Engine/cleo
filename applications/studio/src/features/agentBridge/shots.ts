@@ -26,8 +26,8 @@ async function withGameUI(frame: HTMLCanvasElement): Promise<string> {
 
 // The agent's screenshots: one view, or up to four angles around a node composited into one image (about
 // the cost of a single large shot), of the viewport's EDITING pane when it is split. Also: through the camera the
-// game starts with (`camera: "game"`), before and after a change side by side (`compare`), every pane of a split
-// viewport as its own image (`pane: "each"`), and a game playing in its own window (`window`).
+// application starts with (`camera: "game"`), before and after a change side by side (`compare`), every pane of a split
+// viewport as its own image (`pane: "each"`), and an application playing in its own window (`window`).
 
 /** What the `capture` option of a tool and view_capture take. */
 export interface CaptureSpec {
@@ -108,7 +108,7 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
     return { text: `Capture of ${what(getHost)}, ${shot.width}x${shot.height}${ui}${panes.split ? ` (${panes.text}${crop ? '' : ', every pane'})` : ''}.${playNote}${windowNote}`, images: [shot] }
   }
 
-  // The Studio camera is in use while editing and in Simulate; Play looks through the game's camera.
+  // The Studio camera is in use while editing and in Simulate; Play looks through the application's camera.
   if (h.engine.isPlayMode && !h.engine.isSimulating)
     throw new Error('focus moves the Studio camera, which Play does not look through. Capture without focus, or use simulate.')
   const scene = h.engine.isPlayMode ? engine.scene : h.engine.editorScene
@@ -146,7 +146,7 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
   return { text: `Capture of ${what(getHost)}, ${shot.width}x${shot.height}${panes.split ? ` (${panes.text})` : ''}.${note}`, images: [shot] }
 }
 
-/** A game playing in its own window, as its page draws it (playWindow/protocol.ts `capture`). */
+/** An application playing in its own window, as its page draws it (playWindow/protocol.ts `capture`). */
 async function windowShot(spec: CaptureSpec, defaultMax: number): Promise<Shot> {
   if (!isWindowPlayActive()) throw new Error('No application is running in its own window (Play in window): capture without window.')
   const shot = await windowPlay().capture(spec.maxSize ?? defaultMax, spec.format ?? 'jpeg')
@@ -188,9 +188,9 @@ function cutOut(src: HTMLCanvasElement, rect: CropRect, maxSize: number): HTMLCa
 }
 
 /**
- * The Studio camera looking through the camera the game starts with, for one shot: its pose and field of view, with
- * Studio's icons, gizmos and grid hidden, as the Sequencer's Pilot does (sequencer/useSequencePreview.ts). `restore`
- * puts it all back.
+ * The Studio camera looking through the camera the application starts with, for one shot: its pose and field of view,
+ * with Studio's icons, gizmos and grid hidden, as the Sequencer's Pilot does (sequencer/useSequencePreview.ts).
+ * `restore` puts it all back.
  */
 function lookThroughGameCamera(getHost: GetHost): { path: string; restore(): void } {
   const h = getHost()
@@ -255,7 +255,8 @@ export type BeforeShot = { frame: HTMLCanvasElement; spec: CaptureSpec; note: st
 
 /**
  * The "before" half of a compare: the view fixed first (a `focus` that exists already is framed now, and both halves
- * keep that view; the game camera's view when `camera: "game"`), then grabbed. Null when the call asked for no compare.
+ * keep that view; the application camera's view when `camera: "game"`), then grabbed. Null when the call asked for no
+ * compare.
  */
 export async function captureBefore(getHost: GetHost, capture: unknown, aliases?: ReadonlyMap<string, Node>): Promise<BeforeShot | null> {
   if (!capture || capture === true || !(capture as CaptureSpec).compare) return null

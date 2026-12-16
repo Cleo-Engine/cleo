@@ -1,7 +1,8 @@
 import { count, note, type Effect } from './effects'
 
-// What changing a data asset or a material does to the game, for asset_write's and material_write's Effects: which
-// scenes use it (their saved references), so the agent knows how far the change reaches before it plays any of them.
+// What changing a data asset or a material does to the application, for asset_write's and material_write's Effects:
+// which scenes use it (their saved references), so the agent knows how far the change reaches before it plays any of
+// them.
 
 /** The scene reference list each asset kind is recorded in (utils/sceneStorage.ts SceneRefs). */
 const REFS_KEY: Readonly<Record<string, string>> = {

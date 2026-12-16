@@ -70,7 +70,7 @@ export function promoteRoots(api: IApi, roots: readonly string[]): boolean {
     tree.move(id, 'child', 0)
     changed = true
   }
-  // In the order asked for, after the game's own root.
+  // In the order asked for, after the application's own root.
   const order = ['/', ...roots]
   const nodes = tree.byId(0)?.data ?? []
   const sorted = [...nodes].sort((a, b) => order.indexOf(String(a.id)) - order.indexOf(String(b.id)))

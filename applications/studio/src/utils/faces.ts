@@ -7,7 +7,7 @@ import { lookupPose, resolvePoseBones, type PoseAsset } from './poseAssets'
  * A face as Studio keeps it: one `.face` asset each (engine: src/animation/face/faceDef.ts) — how one kind of head
  * makes the face controls: morphs by name, bone poses, other controls. Nothing embeds a copy: a Face node names one
  * by id (`face.asset`), a placed model links the one its morphs follow (`faceAsset` on its root), a skeleton names
- * its default (`RigAsset.face`), and the game resolves them through the library a published game ships as
+ * its default (`RigAsset.face`), and the application resolves them through the library a published application ships as
  * `config.faces`. Engine-light, so it is unit-testable.
  */
 export type FaceAsset = FaceDef
@@ -40,8 +40,8 @@ export function readFaceAsset(raw: unknown): FaceAsset | null {
 }
 
 /**
- * The faces as the game runs them: each pose binding's bones taken from the pose it names (a variant composed onto
- * its base), so an edit to the pose reaches the face; a binding whose pose is gone keeps the bones it had.
+ * The faces as the application runs them: each pose binding's bones taken from the pose it names (a variant composed
+ * onto its base), so an edit to the pose reaches the face; a binding whose pose is gone keeps the bones it had.
  */
 export function runtimeFaces(faces: readonly FaceAsset[], poseAssets: readonly PoseAsset[]): FaceDef[] {
   return faces.map(face => {

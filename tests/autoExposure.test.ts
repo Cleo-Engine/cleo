@@ -286,8 +286,8 @@ describe('metering is suppressed outside the scene tab', () => {
     });
 
     it('drives it from all three places the renderer is configured per context', () => {
-        // Tab switch, play start (the running game is the scene whichever tab Play came from), and play
-        // stop (hand it back to whatever tab is underneath). Missing the play pair leaves a game
+        // Tab switch, play start (the running application is the scene whichever tab Play came from), and play
+        // stop (hand it back to whatever tab is underneath). Missing the play pair leaves an application
         // metering-suppressed because Play happened to be pressed from a material tab.
         expect(CONTEXT).toContain('setExposureMeteringAllowed(tabMetersExposure(tab.kind, runtime?.ownLighting))');
         expect(CONTEXT).toContain('setExposureMeteringAllowed(true)');

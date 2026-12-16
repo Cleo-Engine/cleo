@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-// Bridge exposed to the Studio renderer. The renderer assembles the game files (index.html + the player's
+// Bridge exposed to the Studio renderer. The renderer assembles the application files (index.html + the player's
 // modules + game.scripts.js + game.bin) and hands the bytes to the main process, which writes them to a
 // user-chosen folder.
 contextBridge.exposeInMainWorld('cleoDesktop', {
@@ -85,7 +85,7 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
     },
   },
 
-  // Play in window: the game in a window -- and a renderer process -- of its own, which the main process
+  // Play in window: the application in a window -- and a renderer process -- of its own, which the main process
   // creates (playWindow.js) from a session id; the URL is built there. `onEvent` reports the window's
   // process, its closing and a crash, and the script debugger's protocol events. Returns an unsubscribe --
   // the raw listener never escapes here.
@@ -93,14 +93,14 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
     open: (options) => ipcRenderer.invoke('play:open', options),
     close: (sessionId) => ipcRenderer.invoke('play:close', sessionId),
     focus: (sessionId) => ipcRenderer.invoke('play:focus', sessionId),
-    // The script debugger (playDebugger.js): one allowlisted DevTools-protocol command to the game window,
-    // attaching again after the session was lost, and bringing this Studio window forward when the game
+    // The script debugger (playDebugger.js): one allowlisted DevTools-protocol command to the application window,
+    // attaching again after the session was lost, and bringing this Studio window forward when the application
     // stops at a breakpoint.
     debug: (sessionId, method, params) => ipcRenderer.invoke('play:debug', sessionId, method, params),
     debugAttach: (sessionId, options) => ipcRenderer.invoke('play:debug-attach', sessionId, options),
     raiseEditor: () => ipcRenderer.invoke('play:raise-editor'),
-    // The VS Code debug port (debugPort.js): on, off or onto another port; its status and the game's stops in
-    // VS Code arrive through onEvent. `vscodeRelease` lets a game stopped in VS Code go.
+    // The VS Code debug port (debugPort.js): on, off or onto another port; its status and the application's stops in
+    // VS Code arrive through onEvent. `vscodeRelease` lets an application stopped in VS Code go.
     debugPort: (options) => ipcRenderer.invoke('debugport:set', options),
     vscodeRelease: (sessionId) => ipcRenderer.invoke('play:vscode-release', sessionId),
     onEvent: (cb) => {

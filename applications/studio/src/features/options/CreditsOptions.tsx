@@ -10,8 +10,9 @@ import { licenseRestricts } from '../assetSources/licenseText'
 import { useSourceCredits } from '../assetSources/useSourceCredits'
 
 // Options ▸ Project ▸ Credits: every asset this project downloaded from an asset source (Poly Haven, Sketchfab),
-// who made it and under which license, and whether the published game ships it. A publish writes the ones it ships
-// into CREDITS.txt beside the game (features/assetSources/credits.ts); the copy button gives that same text.
+// who made it and under which license, and whether the published application ships it. A publish writes the ones it
+// ships into CREDITS.txt beside the application (features/assetSources/credits.ts); the copy button gives that same
+// text.
 
 export default function CreditsOptions() {
   const credits = useSourceCredits()

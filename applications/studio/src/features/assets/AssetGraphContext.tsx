@@ -166,7 +166,7 @@ export function AssetGraphProvider({ children }: { children: React.ReactNode }) 
     // kind of work on the same event.
     let timer = 0
     const onChange = () => {
-      // A running game's scene churn is not an asset reference change: what references what is read
+      // A running application's scene churn is not an asset reference change: what references what is read
       // from the AUTHORING scene, which play does not touch (it runs a copy).
       if (!CleoEngine.authoringMode) return
       window.clearTimeout(timer)

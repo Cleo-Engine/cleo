@@ -1,6 +1,6 @@
 // The 2D world feature (catalog id `world2d`): tilemaps (their meshes, cells and collision), 2D cameras, rooms,
-// parallax layers and light occluders. Installed by the full engine (src/modules/all.ts); a published game built with it loads it as a
-// chunk of its own (src/modules/loaders.ts).
+// parallax layers and light occluders. Installed by the full engine (src/modules/all.ts); a published application built
+// with it loads it as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { TilemapNode } from "../../core/scene/nodes/tilemapNode";
 import { Camera2DNode } from "../../core/scene/nodes/camera2DNode";

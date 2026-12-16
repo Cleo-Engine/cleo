@@ -19,7 +19,7 @@ import { mirrorQuat, quatAngle, reflectVec3 } from '../core/math';
 // has to be redone from a backup the moment the artist wants the arm two degrees higher.
 //
 // So this module is PURE: clip in, clip out, no GL, no Scene, no editor imports. It runs in three places
-// that must agree exactly — Studio's resolve (`animationResolve.ts`), the published game's resolve
+// that must agree exactly — Studio's resolve (`animationResolve.ts`), the published application's resolve
 // (`player/animations.ts`), and the Bake command that collapses a stack into keyframes.
 //
 // It runs BEFORE `buildBoneMapping`/`retargetAnimation`, in source-rig space. That ordering is load-bearing
@@ -452,7 +452,7 @@ function mirrorFootLocks(windows: NonNullable<Animation['footLocks']>): NonNulla
  * This is the same rule `Animator._findRootMotionBone` applies at runtime, and it lives here so there is
  * exactly ONE of it. If Studio's bake and the runtime's strip ever disagreed about which bone carries
  * the motion, the bake would leave residual travel that Studio cannot show — the preview drives the
- * animator directly, so it would look right there and only be wrong in the published game.
+ * animator directly, so it would look right there and only be wrong in the published application.
  */
 export function rootMotionNodeOf(clip: Animation, skin: Skin, topo?: SkeletonTopology): number | null {
     const t = topoOf(skin, topo);

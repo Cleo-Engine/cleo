@@ -4,8 +4,8 @@ import { SnapshotMixer, blendValue } from '../src/audio/snapshots';
 import { FakeAudioContext, fake } from './helpers/fakeAudioContext';
 import type { DuckRule, SnapshotConfig } from '../src/audio/mixerConfig';
 
-// What moves the mix while a game plays: ducking (a trigger bus's voices turning a target down, attack, hold and
-// release) and snapshots (a base crossfaded, overlays stacked). Both pure, then through the live mixer.
+// What moves the mix while an application plays: ducking (a trigger bus's voices turning a target down, attack, hold
+// and release) and snapshots (a base crossfaded, overlays stacked). Both pure, then through the live mixer.
 
 const fakeHowler = vi.hoisted(() => ({
     ctx: null as unknown, masterGain: null as unknown, _volume: 1,

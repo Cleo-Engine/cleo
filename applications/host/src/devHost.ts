@@ -1,7 +1,7 @@
 // The development host behind Studio's Play › Multiplayer (docs/design/netsync.md §8): `cleo-host --dev`.
-// It waits on localhost for Studio to send it the game it just packed, then runs a host for it — the same
+// It waits on localhost for Studio to send it the application it just packed, then runs a host for it — the same
 // HostApp a deployed host is — on fixed ports with a certificate kept across restarts, so the address players join
-// is known before the game is: Studio opens its player windows at once, inside the click.
+// is known before the application is: Studio opens its player windows at once, inside the click.
 //
 //   GET  /dev/endpoint   the HostEndpoint players join (fixed ports, the cached certificate's hash)
 //   POST /dev/play       body: game.bin (Play in window's pack). (Re)starts the host on it; answers its status.
@@ -9,7 +9,7 @@
 //   POST /dev/stop       stops it
 //
 // Only pages on this machine may call it (an Origin on localhost / 127.0.0.1, or the desktop shell's app://):
-// a web page elsewhere must not be able to hand this machine a game to run.
+// a web page elsewhere must not be able to hand this machine an application to run.
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -63,7 +63,7 @@ export class DevHost {
         const log = this._o.log ?? (() => {});
         const starting = HostApp.start(settings, {
             certificate: this._o.certificate, game: { bin }, log,
-            // A dev host's game ends when Studio says so, never on its own.
+            // A dev host's application ends when Studio says so, never on its own.
             exit: () => log('info', 'the game\'s session ended'),
         });
         this._starting = starting;

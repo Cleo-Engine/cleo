@@ -35,11 +35,12 @@ export const PREFAB_CATEGORIES: readonly { id: PrefabCategory; label: string }[]
 ]
 
 /**
- * How a dropped entry enters the game:
+ * How a dropped entry enters the application:
  * - `spawn`: a player. A Start Point naming the template is placed where it is dropped (or the scene's Player
  *   Spawn is re-pointed at it), so the player is made there when the scene starts.
  * - `copy`: a copy of the template, placed where it is dropped, as a template dragged from the Assets explorer.
- * - `autoload`: the template joins the game's autoloads (made once when the game starts, kept across scenes).
+ * - `autoload`: the template joins the application's autoloads (made once when the application starts, kept across
+ *   scenes).
  */
 export type PrefabPlacement = 'spawn' | 'copy' | 'autoload'
 export const PREFAB_PLACEMENTS: readonly PrefabPlacement[] = ['spawn', 'copy', 'autoload']
@@ -87,7 +88,7 @@ export interface PrefabInputMap {
   readonly actions: readonly InputAction[]
 }
 
-/** The art a prefab carries that was made by someone else: shown with the prefab, written into a game's credits. */
+/** The art a prefab carries that was made by someone else: shown with the prefab, written into an application's credits. */
 export interface PrefabCredit {
   readonly id: string
   /** What it is ('Universal Animation Library'). */

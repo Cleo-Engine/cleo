@@ -1,10 +1,11 @@
 /**
  * Captions: what is said and what is heard, written on the screen. Dialogue lines (a Dialogue node's, or a script's
  * `Captions.show`) and sound captions (a sample's `caption`, posted when one of its voices starts near the listener,
- * with the side it came from). One store per game: the overlay (core/screens/captionsOverlay.ts) draws what it holds.
+ * with the side it came from). One store per application: the overlay (core/screens/captionsOverlay.ts) draws what it
+ * holds.
  *
  * The project sets the defaults (`config.audio.captions`); the player's own choice (on or off, the sound captions, the
- * size and the backing) is kept between sessions in the game's save storage (core/save/playerPrefs.ts).
+ * size and the backing) is kept between sessions in the application's save storage (core/save/playerPrefs.ts).
  */
 
 import { clamp01, finiteOr } from '../core/math';
@@ -182,7 +183,7 @@ export class CaptionStore {
     private _changed(): void { for (const fn of [...this._listeners]) fn(); }
 }
 
-/** The one store a game shows its captions from. */
+/** The one store an application shows its captions from. */
 export const captionStore = new CaptionStore();
 
 /** How a caption line reads: "Mara: Over here!", "[door creaks] x2", "← [footsteps]". */

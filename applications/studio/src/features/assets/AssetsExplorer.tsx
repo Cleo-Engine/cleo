@@ -446,8 +446,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     menuMaterialRef.current = material ? { id: material.id, parentId: isMaterialInstance(material) ? material.instance.parentMaterialId : null } : null
     // Something downloaded whose images are gone offers to download them again.
     menuRepairRef.current = item && mode !== 'multiselect' ? missingUnder(item.id, mode === 'folder') : []
-    // Duplicate copies what was right-clicked, or the selection; never a root (Poly Haven, Creator, the game's), nor a
-    // scan, whose copy would be hundreds of megabytes of the same points (two nodes can show one).
+    // Duplicate copies what was right-clicked, or the selection; never a root (Poly Haven, Creator, the application's),
+    // nor a scan, whose copy would be hundreds of megabytes of the same points (two nodes can show one).
     const state = apiRef.current?.getState()
     menuDuplicateRef.current = mode === 'multiselect'
       ? [...(state?.panels?.[state.activePanel ?? 0]?.selected ?? [])]

@@ -116,7 +116,7 @@ function AreaWeight({ node }: { node: SoundNode }) {
 /**
  * The attenuation curve from the emitter out past its maximum distance, drawn from `attenuationAt` — the formulae the
  * Web Audio panner implements — so what is plotted is what will be heard. Drag the two handles to move the reference
- * and maximum distances; while the game plays, a line marks where the listener is.
+ * and maximum distances; while the application plays, a line marks where the listener is.
  */
 function FalloffPlot({ node, live, onChange }: { node: SoundNode; live: boolean; onChange: () => void }) {
   const { distanceModel, refDistance, maxDistance, rolloffFactor } = node

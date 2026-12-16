@@ -1,7 +1,7 @@
-// The screen stack (`UI.screens`): menus opened over the game and over each other, each with what it does to the game
-// while it is open (pause, input maps, the cursor, clicks below it), put back as it closes. The stack itself and the
-// focus inside it are core (src/core/scene/nodes/ui/uiScreens.ts, uiFocus.ts); what a push does to the game is here,
-// beside the engine and input system it changes.
+// The screen stack (`UI.screens`): menus opened over the application and over each other, each with what it does to the
+// application while it is open (pause, input maps, the cursor, clicks below it), put back as it closes. The stack
+// itself and the focus inside it are core (src/core/scene/nodes/ui/uiScreens.ts, uiFocus.ts); what a push does to the
+// application is here, beside the engine and input system it changes.
 import { CleoEngine } from "../../core/engine";
 import { Logger } from "../../core/logger";
 import type { Scene } from "../../core/scene/scene";
@@ -21,9 +21,9 @@ import { InputSystem } from "../../input/inputSystem";
 import type { CleoEvent } from "../../core/events/event";
 
 /**
- * What the open screens have done to the game, as a whole: each is undone when no open screen asks for it any more,
- * whichever screen closes last. One set for the engine, since there is one game: `scene` is the scene it was done for,
- * so a scene loaded from inside a menu gets its game back.
+ * What the open screens have done to the application, as a whole: each is undone when no open screen asks for it any
+ * more, whichever screen closes last. One set for the engine, since there is one application: `scene` is the scene it
+ * was done for, so a scene loaded from inside a menu gets its application back.
  */
 const applied = {
     scene: null as Scene | null,
@@ -33,7 +33,7 @@ const applied = {
     wasLocked: false,
 };
 
-/** Play starting or stopping in Studio, or a published game booting: nothing is open, nothing is owed. */
+/** Play starting or stopping in Studio, or a published application booting: nothing is open, nothing is owed. */
 onScriptModulesReset(() => {
     applied.scene = null;
     applied.paused = false;
@@ -41,7 +41,7 @@ onScriptModulesReset(() => {
     applied.cursorFreed = false;
     applied.wasLocked = false;
     InputSystem.instance.setVirtualControlsHidden(false);
-    // The UI scale is the running game's setting: a new play session starts at 1, with no animations left over,
+    // The UI scale is the running application's setting: a new play session starts at 1, with no animations left over,
     // the text at its size, in the host's language, and the bindings as authored.
     setUIScale(1);
     clearUIAnimations();
@@ -65,7 +65,7 @@ function optionsFor(root: UIRootNode, overrides: UIScreenOptions): Required<UISc
     return out;
 }
 
-/** Bring the game in line with what the open screens ask for, as a whole. */
+/** Bring the application in line with what the open screens ask for, as a whole. */
 function applyEffects(scene: Scene): void {
     const stack = screenStackIfAny(scene) ?? [];
     const want = (key: 'pausesGame' | 'blocksGameInput' | 'freesCursor' | 'blocksBelow') => stack.some(e => e.options[key]);
@@ -96,7 +96,7 @@ function applyEffects(scene: Scene): void {
     } else if (applied.cursorFreed) {
         applied.cursorFreed = false;
         input.endCursorHold();
-        // Captured again only if it was: a game that never captures the mouse keeps it free.
+        // Captured again only if it was: an application that never captures the mouse keeps it free.
         if (applied.wasLocked) input.requestPointerLock();
     }
 
@@ -225,7 +225,7 @@ export function listScreens(scene: Scene | null = currentScene()): UIRootNode[] 
     return (scene ? screenStackIfAny(scene) ?? [] : []).map(e => e.root);
 }
 
-/** The game back as it was, for a scene that left with screens open (a menu that loaded another scene). */
+/** The application back as it was, for a scene that left with screens open (a menu that loaded another scene). */
 function releaseLeftScene(scene: Scene): void {
     if (!applied.scene || applied.scene === scene) return;
     const left = applied.scene;

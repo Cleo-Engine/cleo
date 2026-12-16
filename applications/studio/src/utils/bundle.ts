@@ -124,7 +124,7 @@ export interface BundleLibraries {
    * The project's input bindings, or null/absent for the engine default map.
    *
    * Written only when the bindings differ from `DEFAULT_INPUT_MAP`, so a project that never opened the
-   * Input panel exports exactly what it did before this existed. Without it a game whose scripts read
+   * Input panel exports exactly what it did before this existed. Without it an application whose scripts read
    * custom actions (an attack, a lock-on) imported with none of them bound — the actions read idle
    * and nothing said why.
    */

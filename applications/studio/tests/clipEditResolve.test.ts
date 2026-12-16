@@ -151,7 +151,7 @@ describe('the edit stack in resolveAnimationAsset', () => {
 })
 
 // Two implementations of one pipeline. A difference between them is invisible until someone exports the
-// game and watches a character animate differently than it did in Studio.
+// application and watches a character animate differently than it did in Studio.
 describe('Studio and the player apply the stack identically', () => {
   const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf-8').replace(/\r\n/g, '\n')
   const resolveSrc = () => read('src', 'utils', 'animationResolve.ts')

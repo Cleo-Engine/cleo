@@ -536,7 +536,7 @@ type ReconcileOpts = {
    * The folder an asset is KEPT in, when something owns its place (the Creator sync's /Creator folders).
    * Unlike the landing folder this is an invariant within the pin's top-level folder: a pinned asset that sits
    * anywhere else in it is moved back. One the user moved out of that folder (Creator assets can be moved into the
-   * game's folders, utils/assetRoots.ts) stays where they put it.
+   * application's folders, utils/assetRoots.ts) stays where they put it.
    * Raw-byte kinds go into its `Source` subfolder, as they do under the landing folder.
    */
   pinnedFolder?: (kind: AssetKind, assetId: string) => string | undefined

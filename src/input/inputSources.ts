@@ -100,7 +100,7 @@ export type TouchGesture = typeof TOUCH_GESTURES[number];
  * a project authored against a newer build.
  *
  * `player` omitted means "any pad": the contribution is whichever connected pad is pushing hardest. That
- * is the right default for a single-player game, where asking the author to think about slots is noise.
+ * is the right default for a single-player application, where asking the author to think about slots is noise.
  * Set it to 0..3 for local co-op.
  */
 export type BindingSource =

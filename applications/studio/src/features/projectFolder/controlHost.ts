@@ -4,7 +4,7 @@
 //   ping            which project folder is open
 //   open { root }   open that project (asking about unsaved work, as any switch does)
 //   play { root }   open it if it is not the open one, then Play in window — with VS Code debugging on for the
-//                   session when `debug`. Answered once the game window is starting (`port`: the debug port).
+//                   session when `debug`. Answered once the application window is starting (`port`: the debug port).
 //
 // A play for a project that is still opening waits for it: the open project's link (ProjectFolderProvider)
 // registers the starter once the project has loaded, and takes the plays waiting for its folder.
@@ -71,7 +71,7 @@ async function handle(command: ControlCommand): Promise<Record<string, unknown>>
         return { ok: false, error: 'the project was not opened (unsaved work was kept)' }
       }
     }
-    // Answered when the game starts, or after two minutes of a project that never finished opening.
+    // Answered when the application starts, or after two minutes of a project that never finished opening.
     return await Promise.race([result, new Promise<PlayResult>(r => setTimeout(() => r({ ok: false, error: 'the project did not finish opening' }), 120_000))])
   } catch (e) {
     Logger.error(`A command from the project's cleo tool failed: ${(e as Error)?.message ?? e}`, 'Studio')

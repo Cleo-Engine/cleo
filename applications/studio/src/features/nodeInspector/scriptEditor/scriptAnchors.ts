@@ -129,7 +129,7 @@ export function stringChoices(arg: StringArgument, anchor: Node | null, ctx: Pic
     const seen = new Set<string>()
     const out: StringChoice[] = []
     for (const n of nodesOf(root)) {
-      // A scene's root is no node of the game's own; a template's root is.
+      // A scene's root is no node of the application's own; a template's root is.
       if (!n.parent || seen.has(n.name)) continue
       seen.add(n.name)
       out.push({ value: n.name, detail: nodeClassName(n) })

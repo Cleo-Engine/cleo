@@ -280,7 +280,7 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
       }
 
       // rAF fires once per display frame, so this interval is the real frame rate. The percentile
-      // history must be filled by the engine's game loop, not here: this component unmounts outside
+      // history must be filled by the engine's application loop, not here: this component unmounts outside
       // the Performance page, and a history with holes makes the percentiles lie.
       if (acc.current >= REFRESH_MS) {
         const stats: any = renderer?.stats ?? null;

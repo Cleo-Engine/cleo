@@ -1,4 +1,4 @@
-// What a game uses of the engine's optional features (src/modules/catalog.ts), read from its serialized scenes,
+// What an application uses of the engine's optional features (src/modules/catalog.ts), read from its serialized scenes,
 // templates and scripts: the Features panel's "Detect from project" and the check Publish runs when a project
 // has features turned off. Static: a node a script builds from a string, or a feature
 // reached through another, is not seen. Pure, over serialized JSON.
@@ -15,7 +15,7 @@ export interface FeatureUse {
 /** Uses by feature id; a feature nothing uses is absent. */
 export type FeatureUsage = Map<string, FeatureUse[]>;
 
-/** The parts of a game the scan reads: what buildMultiSceneGameData produces, scripts still on their nodes. */
+/** The parts of an application the scan reads: what buildMultiSceneGameData produces, scripts still on their nodes. */
 export interface UsageSource {
   /** `dimension`: a 2D scene draws through the flat 2D frame, which runs none of the 3D render settings. */
   scenes: Record<string, { name: string; scene: any; render?: any; dimension?: '2D' | '3D' }>;

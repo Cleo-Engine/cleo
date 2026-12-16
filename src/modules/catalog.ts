@@ -1,4 +1,4 @@
-// The engine's optional features: what a project can leave out of the games it publishes (Project ▸ Features
+// The engine's optional features: what a project can leave out of the applications it publishes (Project ▸ Features
 // in Studio). Pure data, so Studio's panels and the publish pipeline read it without loading any of
 // the engine it describes.
 //
@@ -6,7 +6,7 @@
 //   - its node types are stripped from every scene and template (`strip`), before textures and sounds are
 //     collected, so their data does not ship either;
 //   - the render settings that would run it are turned off (`renderSettingsOff`);
-//   - its shader modules are left out of the game's shader library (`shaderModules`, see
+//   - its shader modules are left out of the application's shader library (`shaderModules`, see
 //     src/graphics/shaderLibrary.ts) -- for most features the bulk of what it weighs;
 //   - a feature with code of its own in the player (the physics backends, today) leaves that out too.
 // What uses a feature (Detect from Project, the pre-publish check): its node types, the material shading
@@ -42,7 +42,7 @@ export interface FeatureDef {
     /** Node types only this feature has. */
     readonly nodeTypes?: readonly string[];
     /**
-     * How a game without the feature loses one of its nodes: the whole subtree (a landscape and its
+     * How an application without the feature loses one of its nodes: the whole subtree (a landscape and its
      * chunks), or the node alone, its children kept under a plain node in its place (a 2D body carries the
      * sprite it moves). Default: 'subtree'.
      */
@@ -51,7 +51,7 @@ export interface FeatureDef {
     readonly shaderModules?: readonly string[];
     /** Material shading models that draw through it ('cel'): a model with one uses it. */
     readonly materialTypes?: readonly string[];
-    /** Render settings that run it, turned off in a game without it. */
+    /** Render settings that run it, turned off in an application without it. */
     readonly renderSettingsOff?: readonly string[];
     /**
      * Engine names (scripts' `import { X } from 'cleo'`) that belong to it, for a feature without code of its own

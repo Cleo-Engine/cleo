@@ -2,7 +2,7 @@ import { isEditorOnlyNode, type Node, type Scene } from 'cleo'
 
 // Isolate (Shift+H): only the selection is drawn, with the scene's lights and environment, until isolation ends (Shift+H
 // again, the viewport's isolate chip, another scene, Play). Everything else that draws is hidden in Studio, as H hides
-// it: node visibility is Studio's view and never saved, so nothing of it reaches the scene file or a game.
+// it: node visibility is Studio's view and never saved, so nothing of it reaches the scene file or an application.
 
 const DRAWN_TYPES = new Set(['model', 'cloth', 'sprite', 'animatedSprite', 'particleSystem', 'spriteEffect', 'decal', 'landscape',
   'tilemap', 'waterVolume', 'fluidVolume', 'pointCloud', 'splats'])

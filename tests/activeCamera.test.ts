@@ -6,8 +6,8 @@ import { CameraNode } from '../src/core/scene/nodes/cameraNode';
 
 // A host (Studio) renders its viewport through a camera of its own, sitting in the same scene as the
 // cameras the user authors. Without a pin the winner is whichever active camera comes first in
-// breadth-first order — so a game camera loaded from a saved scene outranked the Studio camera appended
-// after it, and the viewport both rendered through the game camera and dragged it around. These pin the
+// breadth-first order — so an application camera loaded from a saved scene outranked the Studio camera appended
+// after it, and the viewport both rendered through the application camera and dragged it around. These pin the
 // contract that made authored cameras independent of the viewport again.
 
 const makeCamera = (name: string) => new CameraNode(name, new Camera({}));
@@ -40,7 +40,7 @@ describe('Scene.activeCamera', () => {
         scene.setActiveCamera(viewport);
         expect(scene.activeCamera).toBe(viewport);
 
-        // ...and the game camera stays a normal, untouched scene node: still active, still there.
+        // ...and the application camera stays a normal, untouched scene node: still active, still there.
         expect(game.active).toBe(true);
     });
 

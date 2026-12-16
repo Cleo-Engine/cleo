@@ -1,5 +1,5 @@
 // Drop the authoring a scene's dimension makes dead weight before a build ships: a scene keeps both a
-// landscape and a tilemap while it is authored, but a published game needs only the one it uses.
+// landscape and a tilemap while it is authored, but a published application needs only the one it uses.
 // Runs BEFORE the terrain compression and the referenced-only texture filter, so a discarded landscape's
 // layer textures are never deflated and never shipped. See buildMultiSceneGameData for that ordering.
 

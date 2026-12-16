@@ -1,6 +1,6 @@
-// Project options that are not assets: how the engine runs this game, and how a published build presents
+// Project options that are not assets: how the engine runs this application, and how a published build presents
 // itself. Project-wide (every scene shares them), stored under their own key like the input map, carried
-// in bundles, and written into the published game's `config`.
+// in bundles, and written into the published application's `config`.
 //
 // Pure data + tolerant parsing, so the player, the publish builders and the tests can share it.
 
@@ -26,12 +26,12 @@ export interface EngineRuntimeSettings {
   /**
    * Where the physics step runs (PhysicsSystem.setWorkerMode): 'on' in a Web Worker (the default; a device
    * that cannot run one steps on the main thread instead), 'off' on the main thread, 'auto' moves it to the
-   * worker once the game's physics is heavy enough to gain from it.
+   * worker once the application's physics is heavy enough to gain from it.
    */
   physicsWorker: PhysicsWorkerSetting;
   /**
-   * The physics engine the game simulates with (the engine's `physics.backend` config). Project-wide, not
-   * per machine: backends do not simulate alike, so the game must play the same everywhere. Jolt by default.
+   * The physics engine the application simulates with (the engine's `physics.backend` config). Project-wide, not
+   * per machine: backends do not simulate alike, so the application must play the same everywhere. Jolt by default.
    * Read when the project opens; one this build cannot run falls back to cannon, with the reason logged.
    */
   physicsBackend: PhysicsBackendSetting;
@@ -49,14 +49,14 @@ export type PhysicsBackendSetting = 'cannon' | 'rapier' | 'jolt';
 const PHYSICS_BACKEND_SETTINGS: PhysicsBackendSetting[] = ['cannon', 'rapier', 'jolt'];
 
 /**
- * The graphics API a published game runs on. `editor`: the one this Studio runs on (Options > Engine > Renderer, a
- * choice of this machine's), read when the game is published.
+ * The graphics API a published application runs on. `editor`: the one this Studio runs on (Options > Engine > Renderer,
+ * a choice of this machine's), read when the application is published.
  */
 export type PublishGraphicsSetting = 'editor' | 'webgpu' | 'webgl2';
 const PUBLISH_GRAPHICS_SETTINGS: PublishGraphicsSetting[] = ['editor', 'webgpu', 'webgl2'];
 
 export interface PublishWindowSettings {
-  /** The game's name: window / tab title, installer product name and published folder name. Empty = the project name. */
+  /** The application's name: window / tab title, installer product name and published folder name. Empty = the project name. */
   title: string;
   /** Desktop window size at launch, in logical pixels. */
   width: number;
@@ -66,25 +66,25 @@ export interface PublishWindowSettings {
   /** The player may resize the desktop window. */
   resizable: boolean;
   /**
-   * Build only the shader programs the game uses (programUsage.ts in the engine) instead of all of
-   * them, which is most of a first launch's wait. Off is the escape hatch if a game ever hits one the
+   * Build only the shader programs the application uses (programUsage.ts in the engine) instead of all of
+   * them, which is most of a first launch's wait. Off is the escape hatch if an application ever hits one the
    * list missed often enough to matter; it still runs either way.
    */
   onlyUsedShaders: boolean;
   /**
-   * Ship the WebGL 2 versions of the game's shaders, so it also runs where WebGPU does not. Off: a WebGPU-only
-   * game, a fifth or so of its shader text lighter, which tells a player without WebGPU so.
+   * Ship the WebGL 2 versions of the application's shaders, so it also runs where WebGPU does not. Off: a WebGPU-only
+   * application, a fifth or so of its shader text lighter, which tells a player without WebGPU so.
    */
   webgl2Fallback: boolean;
   /**
-   * The graphics API the game runs on (see PublishGraphicsSetting). Absent: 'editor'. Optional, and kept absent by
-   * the parse when the file does not say it, as `excludedScenes` is: a project saved before these existed opens with
+   * The graphics API the application runs on (see PublishGraphicsSetting). Absent: 'editor'. Optional, and kept absent
+   * by the parse when the file does not say it, as `excludedScenes` is: a project saved before these existed opens with
    * nothing to write back (tools/exampleKit/editorNormalize.mjs), its file unchanged until one is set.
    */
   graphicsBackend?: PublishGraphicsSetting;
   /**
-   * Scenes left out of the published game, by id: a new scene ships unless taken out here. The start scene always
-   * ships, whatever this says. Absent: none.
+   * Scenes left out of the published application, by id: a new scene ships unless taken out here. The start scene
+   * always ships, whatever this says. Absent: none.
    */
   excludedScenes?: string[];
 }
@@ -95,32 +95,32 @@ export const publishGraphicsOf = (p: PublishWindowSettings): PublishGraphicsSett
 export const excludedScenesOf = (p: PublishWindowSettings): string[] => p.excludedScenes ?? [];
 
 /**
- * Who the published game is, as against how its window looks (`publish`): what an installer, an update and a
+ * Who the published application is, as against how its window looks (`publish`): what an installer, an update and a
  * player's machine know it by. Kept out of `publish` on purpose: that block is the published window's options,
- * sent to the game whole, and "Reset publish options" sets it back to the defaults, which must never mint the
- * game a new identity.
+ * sent to the application whole, and "Reset publish options" sets it back to the defaults, which must never mint the
+ * application a new identity.
  */
 export interface ProjectIdentitySettings {
   /**
-   * The game's own version, semver (`1.0.0`, `1.2.0-beta.1`): its installer's and its package's, and written into
-   * game.bin. Raise it for every release; an update is a higher version. Not the save version (`saves.version`).
+   * The application's own version, semver (`1.0.0`, `1.2.0-beta.1`): its installer's and its package's, and written
+   * into game.bin. Raise it for every release; an update is a higher version. Not the save version (`saves.version`).
    */
   version: string;
   /**
-   * The game's application id, reverse-DNS (`com.studio.game`): what Windows installs it under (its uninstaller
+   * The application's app id, reverse-DNS (`com.studio.game`): what Windows installs it under (its uninstaller
    * entry and taskbar grouping), macOS's bundle id, and what an update must match to install over it. Empty until
    * frozen: a new project gets one, an older one keeps what its installers were built with (`legacyAppId`) from
    * its next publish. Changing it later makes the next installer a different app.
    */
   appId: string;
-  /** The image asset (texture id) the game's icon is made from: window, executable, installer, favicon. Empty: Cleo's. */
+  /** The image asset (texture id) the application's icon is made from: window, executable, installer, favicon. Empty: Cleo's. */
   icon: string;
   /** The project's cover image (texture id): its card in the project browser. Empty: the main scene's thumbnail. */
   cover: string;
 }
 
 /**
- * The engine features this project's games leave out (Project ▸ Features; the catalog is the engine's
+ * The engine features this project's applications leave out (Project ▸ Features; the catalog is the engine's
  * src/modules/catalog.ts). A DISABLED list, so a feature the engine gains later is on in every project until
  * someone turns it off.
  */
@@ -139,29 +139,29 @@ export interface ProjectAddonSettings {
 }
 
 /**
- * How the game's saves are kept (`SaveGame`, src/core/save). Per project: every build of the game must agree,
- * or a player's saves would vanish on an update.
+ * How the application's saves are kept (`SaveGame`, src/core/save). Per project: every build of the application must
+ * agree, or a player's saves would vanish on an update.
  */
 export interface ProjectSaveSettings {
   /**
-   * The game's own save version, written into every save. Raise it when the game's saved data changes shape;
-   * `SaveGame.onMigrate` then upgrades older saves as they load.
+   * The application's own save version, written into every save. Raise it when the application's saved data changes
+   * shape; `SaveGame.onMigrate` then upgrades older saves as they load.
    */
   version: number;
   /**
-   * Where a published game keeps its saves: the folder under the player's app data on the desktop
-   * (`<app data>/<folder>/saves`), the storage namespace on the web. Empty: the game's title, or the
+   * Where a published application keeps its saves: the folder under the player's app data on the desktop
+   * (`<app data>/<folder>/saves`), the storage namespace on the web. Empty: the application's title, or the
    * project's name. Set it before the first release and keep it: changing it loses players' saves.
    */
   folder: string;
 }
 
 /**
- * Online play (NetSync, docs/design/netsync.md): what the game's dedicated host reads from it (`config.netsync`;
+ * Online play (NetSync, docs/design/netsync.md): what the application's dedicated host reads from it (`config.netsync`;
  * the host's own flags and environment win) and where its published web page asks for a host to join.
  */
 export interface ProjectNetSyncSettings {
-  /** The game is played online: published with its NetSync settings, and its page joins through the allocator. */
+  /** The application is played online: published with its NetSync settings, and its page joins through the allocator. */
   enabled: boolean;
   /** Host ticks per second. */
   tickRate: number;
@@ -186,8 +186,8 @@ export interface ProjectSettings {
    * reads as every feature on and the Claude Code addon on, which is what it had. 4: the MCP server is an addon of
    * its own, which Claude Code needs; a version-3 project with Claude Code on gets it, as the link was part of it.
    * 5: Jolt became the default physics backend; a stored 'cannon' from before reads as 'jolt'. 6: collision layer
-   * names, absent before and read as the engine's defaults. 7: the game's identity (version, app id, icon, cover);
-   * a project from before reads as version 1.0.0 with no app id (frozen at its next publish from the title its
+   * names, absent before and read as the engine's defaults. 7: the application's identity (version, app id, icon,
+   * cover); a project from before reads as version 1.0.0 with no app id (frozen at its next publish from the title its
    * installers were built with), no icon and no cover.
    */
   version: number;
@@ -203,32 +203,33 @@ export interface ProjectSettings {
    * The names of the project's 16 collision layers (the engine's collisionLayers.ts), index 0 being layer 1: one
    * table for its 3D and its 2D physics alike (Options ▸ Project ▸ Layers). The first four are the
    * engine's and fixed: Default, Ragdoll, See Through, No Camera. An empty name shows as "Layer N". Every layer
-   * picker shows them; a game's scripts find layers by them (`physics.layer('Enemies')`).
+   * picker shows them; an application's scripts find layers by them (`physics.layer('Enemies')`).
    */
   collisionLayers: string[];
   /** Read tolerantly: a project from before NetSync reads as offline with the defaults. */
   netsync: ProjectNetSyncSettings;
   /**
-   * The game's splash and loading screens and its intro cards (Options ▸ Project ▸ Published game ▸ Splash and
-   * loading). Absent until one is set, and kept absent by the parse when the file does not say it, so a project
-   * saved before it existed opens with nothing to write back: read it through {@link splashOf}.
+   * The application's splash and loading screens and its intro cards (Options ▸ Project ▸ Published application ▸
+   * Splash and loading). Absent until one is set, and kept absent by the parse when the file does not say it, so a
+   * project saved before it existed opens with nothing to write back: read it through {@link splashOf}.
    */
   splash?: ProjectSplashSettings;
   /**
-   * The game's autoloads: templates (by id, in order) it makes once when it starts and carries into every scene after,
-   * alive (the engine's autoloads.ts; Options ▸ Project ▸ Published game ▸ Autoloads). Absent until one is set, and
-   * kept absent by the parse when the file does not say it.
+   * The application's autoloads: templates (by id, in order) it makes once when it starts and carries into every scene
+   * after, alive (the engine's autoloads.ts; Options ▸ Project ▸ Published application ▸ Autoloads). Absent until one
+   * is set, and kept absent by the parse when the file does not say it.
    */
   autoloads?: string[];
   /**
-   * The game's UI theme (the engine's uiTheme.ts; Options ▸ Project ▸ UI theme): named styles every UI element can point
-   * at, the tokens they read, the fonts the game loads. Absent until one is set, and kept absent by the parse when the
-   * file does not say it.
+   * The application's UI theme (the engine's uiTheme.ts; Options ▸ Project ▸ UI theme): named styles every UI element
+   * can point at, the tokens they read, the fonts the application loads. Absent until one is set, and kept absent by
+   * the parse when the file does not say it.
    */
   uiTheme?: UITheme;
   /**
-   * The game's string tables (the engine's uiStrings.ts; Options ▸ Project ▸ Text): its languages, which run right to
-   * left, and each key's text in each. Absent until one is set, and kept absent by the parse when the file does not say it.
+   * The application's string tables (the engine's uiStrings.ts; Options ▸ Project ▸ Text): its languages, which run
+   * right to left, and each key's text in each. Absent until one is set, and kept absent by the parse when the file
+   * does not say it.
    */
   strings?: UIStringTables;
   /**
@@ -238,7 +239,7 @@ export interface ProjectSettings {
    */
   twoD?: ProjectTwoDSettings;
   /**
-   * Whether a web page may embed the published game and drive it, which pages, and what they may do (Options ▸
+   * Whether a web page may embed the published application and drive it, which pages, and what they may do (Options ▸
    * Project ▸ Embedding; the player's embed/ folder). Absent until it is turned on once, and kept absent by the parse
    * when the file does not say it: read it through {@link embedOf}.
    */
@@ -318,14 +319,15 @@ export interface SplashCardSetting {
 }
 
 /**
- * How a game's loading screens look (its start-up splash and its scene switches), the intro cards it plays as it
- * starts, and its startup script. Empty strings are Cleo's defaults: Studio's own splash, with the game's name and
- * version. The engine's LoadingScreen and Splash APIs start from these, and the startup script can change them.
+ * How an application's loading screens look (its start-up splash and its scene switches), the intro cards it plays as
+ * it starts, and its startup script. Empty strings are Cleo's defaults: Studio's own splash, with the application's
+ * name and version. The engine's LoadingScreen and Splash APIs start from these, and the startup script can change
+ * them.
  */
 export interface ProjectSplashSettings {
   /** The heading. Empty: CLEO ENGINE. */
   title: string;
-  /** Under it. Empty: the game's name and version, `Name (1.0.2)`. */
+  /** Under it. Empty: the application's name and version, `Name (1.0.2)`. */
   subtitle: string;
   /** CSS colours (#rrggbb). Empty: Cleo's. */
   background: string;
@@ -336,11 +338,11 @@ export interface ProjectSplashSettings {
   /** The logo that fills with progress: Cleo's, an image of the project's (`logoImage`), or none (a plain bar). */
   logo: 'cleo' | 'image' | 'none';
   logoImage: string;
-  /** Played as the game starts, one after another, before its first scene. */
+  /** Played as the application starts, one after another, before its first scene. */
   cards: SplashCardSetting[];
   /** A "Made with Cleo Engine" card first. */
   madeWithCleo: boolean;
-  /** A script asset's id: the module run as the game starts, before anything loads. Empty: none. */
+  /** A script asset's id: the module run as the application starts, before anything loads. Empty: none. */
   startupScript: string;
 }
 
@@ -452,22 +454,22 @@ export function cleanSaveFolder(raw: string): string {
   return raw.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 64);
 }
 
-/** The folder a published game's saves go in (see ProjectSaveSettings.folder), never empty. */
+/** The folder a published application's saves go in (see ProjectSaveSettings.folder), never empty. */
 export function resolveSaveFolder(s: ProjectSettings, projectName: string): string {
   return cleanSaveFolder(s.saves.folder) || cleanSaveFolder(s.publish.title) || cleanSaveFolder(projectName) || 'Cleo Game';
 }
 
 const ID = /^[\w.-]{1,64}$/;
 
-/** A game version: semver, with an optional pre-release (`1.0.0`, `2.1.3-beta.2`). Build metadata is not allowed. */
+/** An application version: semver, with an optional pre-release (`1.0.0`, `2.1.3-beta.2`). Build metadata is not allowed. */
 const GAME_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
 /** A reverse-DNS application id: two segments or more, the first starting with a letter (`com.studio.game`). */
 const APP_ID = /^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$/;
 const APP_ID_MAX = 128;
-/** The app id prefix Cleo has always given games (app-kit/desktop/gameTemplates.js `gameAppId`). */
+/** The app id prefix Cleo has always given applications (app-kit/desktop/gameTemplates.js `gameAppId`). */
 export const GAME_APP_ID_PREFIX = 'com.cleo.game.';
 
-/** A game version as typed, or '' when it is not one. */
+/** An application version as typed, or '' when it is not one. */
 export function cleanGameVersion(raw: unknown): string {
   const v = typeof raw === 'string' ? raw.trim().replace(/^v/i, '') : '';
   return v.length <= 64 && GAME_VERSION.test(v) ? v : '';
@@ -479,15 +481,15 @@ export function cleanAppId(raw: unknown): string {
   return v.length <= APP_ID_MAX && APP_ID.test(v) ? v : '';
 }
 
-/** The published game's name: the title, else the project's name (what MenuBar publishes under). */
+/** The published application's name: the title, else the project's name (what MenuBar publishes under). */
 export function resolveGameName(s: ProjectSettings, projectName: string): string {
   return s.publish.title.trim() || projectName.trim();
 }
 
 /**
- * The app id a game's installers were built with before it had one of its own: the shell made it from the game's
- * name (`com.cleo.game.` + its letters and digits). Kept for a project that predates identity, so its next
- * installer still installs over the last one. Mirrors gameTemplates.js `gameAppId` (tests/desktopGameProtocol).
+ * The app id an application's installers were built with before it had one of its own: the shell made it from the
+ * application's name (`com.cleo.game.` + its letters and digits). Kept for a project that predates identity, so its
+ * next installer still installs over the last one. Mirrors gameTemplates.js `gameAppId` (tests/desktopGameProtocol).
  */
 export function legacyAppId(gameName: string): string {
   const slug = String(gameName || '').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'cleogame';
@@ -616,13 +618,13 @@ export function isDefaultProjectSettings(s: ProjectSettings): boolean {
 }
 
 /**
- * The parts of a published game's `config` these settings own. Merged into the config the publish
+ * The parts of a published application's `config` these settings own. Merged into the config the publish
  * builders write; the player reads `physics` and `runtime` into the engine constructor and applies
  * `audio` and `window` at boot.
  */
 export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
   return {
-    // The backend always: a game keeps the one it was made with even if the engine's default changes.
+    // The backend always: an application keeps the one it was made with even if the engine's default changes.
     physics: {
       gravity: [...s.engine.gravity], maxSubsteps: s.engine.maxSubsteps, simulationRange: s.engine.simulationRange,
       maxPoweredRagdolls: s.engine.maxPoweredRagdolls ?? DEFAULT_REACTING_BODIES,
@@ -634,11 +636,11 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
     // SaveGame: the version every save records, and (web) the namespace saves are kept under. An empty one
     // falls back to the window title in the player.
     saves: { version: s.saves.version, namespace: cleanSaveFolder(s.saves.folder) },
-    // Publish-time switches, not something the running game reads (the graphics API and the WebGL 2 fallback reach
-    // it through config.graphics, see buildMultiSceneGameData; the scenes left out are simply not in it).
+    // Publish-time switches, not something the running application reads (the graphics API and the WebGL 2 fallback
+    // reach it through config.graphics, see buildMultiSceneGameData; the scenes left out are simply not in it).
     window: (({ onlyUsedShaders: _shaders, webgl2Fallback: _webgl2, graphicsBackend: _graphics, excludedScenes: _scenes, ...w }) => w)(s.publish),
     // Online play: the host reads these (its flags and environment win), the page reads allocator and mode.
-    // The templates the game makes once and carries into every scene (the engine's autoloads.ts).
+    // The templates the application makes once and carries into every scene (the engine's autoloads.ts).
     ...(s.autoloads?.length ? { autoloads: [...s.autoloads] } : {}),
     // The UI theme: the player hands it to the engine before the first scene draws its UI.
     ...(s.uiTheme ? { uiTheme: s.uiTheme } : {}),
@@ -646,7 +648,8 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
     ...(s.strings?.locales?.length ? { strings: s.strings } : {}),
     // The live data sources (the Live data feature): the player hands them to the engine before the first scene.
     ...(s.data?.sources?.length ? { data: { sources: s.data.sources.map(source => ({ ...source })) } } : {}),
-    // Embedding (the player's embed/bridge.ts): only in a game that allows it, so others ship none of the bridge.
+    // Embedding (the player's embed/bridge.ts): only in an application that allows it, so others ship none of the
+    // bridge.
     ...(s.embed?.enabled ? { embed: {
       enabled: true, allowedOrigins: [...s.embed.allowedOrigins], permissions: { ...s.embed.permissions },
     } } : {}),

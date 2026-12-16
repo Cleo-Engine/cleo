@@ -9,7 +9,7 @@ import { RigidBody } from '../src/physics/body';
 
 // Simulation range: dynamic bodies far from the camera are frozen in place (still solid, not simulated) and
 // woken when the camera comes back. The rules are pure (simulationRange.ts); the behaviour that matters to
-// a game — nothing moves while frozen, it resumes where it left off, a frozen character never reads as
+// an application — nothing moves while frozen, it resumes where it left off, a frozen character never reads as
 // falling — lives in PhysicsSystem and is exercised through update().
 
 describe('simulation range rules', () => {

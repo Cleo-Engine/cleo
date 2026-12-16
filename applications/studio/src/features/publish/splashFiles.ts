@@ -3,11 +3,11 @@ import type { TextureAsset } from '../../utils/textureAssets'
 import { splashOf, splashScreenSpec, splashTextureIds, type ProjectSettings } from '../options/projectSettings'
 import { textureSourceBlob } from './gameIcons'
 
-// What a published game's page shows before anything has loaded: Cleo's splash with the game's name and version, or
-// the look the project gives it (Options ▸ Project ▸ Published game ▸ Splash and loading). The page carries it as
-// markup and `window.CLEO_GAME_INFO` (the engine's cleoPage.ts writes both), and what it shows as files beside
-// index.html, which a publish writes: Cleo's logo as cleo/logo.png and cleo/logo-pixel.png, the wordmarks' typeface
-// as cleo/outfit.ttf (with its licence), and each picture the settings name as splash/<texture id>.<ext>.
+// What a published application's page shows before anything has loaded: Cleo's splash with the application's name and
+// version, or the look the project gives it (Options ▸ Project ▸ Published application ▸ Splash and loading). The page
+// carries it as markup and `window.CLEO_GAME_INFO` (the engine's cleoPage.ts writes both), and what it shows as files
+// beside index.html, which a publish writes: Cleo's logo as cleo/logo.png and cleo/logo-pixel.png, the wordmarks'
+// typeface as cleo/outfit.ttf (with its licence), and each picture the settings name as splash/<texture id>.<ext>.
 
 /** The page's splash and the files it needs (its images and Cleo's typeface), by their path beside index.html. */
 export interface SplashFiles {
@@ -36,8 +36,8 @@ export async function cleoLogoFiles(base: string = import.meta.env.BASE_URL): Pr
 }
 
 /**
- * The splash a publish writes into the game's page: its name and version, the project's style and intro cards with
- * each picture named by its file, Cleo's logo files and the pictures'. A picture whose bytes are gone, or that is
+ * The splash a publish writes into the application's page: its name and version, the project's style and intro cards
+ * with each picture named by its file, Cleo's logo files and the pictures'. A picture whose bytes are gone, or that is
  * not an image a browser shows, is left out and said in `warnings`.
  */
 export async function splashFiles(

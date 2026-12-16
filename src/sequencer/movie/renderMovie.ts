@@ -26,7 +26,7 @@ import {
 
 /** What the driver needs of an engine. */
 export interface MovieEngine {
-    /** Advance the game by `seconds` of real time — physics, scripts, the sequence — without rendering. */
+    /** Advance the application by `seconds` of real time — physics, scripts, the sequence — without rendering. */
     advance(seconds: number): void;
     /** Render the current state (into the movie's target, through its sample mean). */
     render(): void;
@@ -198,7 +198,7 @@ export async function renderMovie(engine: MovieEngine, options: MovieRenderOptio
     for (let index = 0; ; index++) {
         if (signal?.aborted) { reason = 'cancelled'; break; }
         if (engine.sequenceEnded()) { reason = 'sequence-ended'; break; }
-        // A hold section needs nothing special: the game runs on, frames and all, until a script lets the
+        // A hold section needs nothing special: the application runs on, frames and all, until a script lets the
         // sequence go (the progress says 'held', and a hold nobody releases is the user's to cancel).
         await engine.whenAssetsReady();
         const sequenceTime = sequenceTimeOf(engine, from);

@@ -4,7 +4,7 @@
 // `skin: Material`, `door: LightNode`) and Studio's reflection reads it from the source with
 // {@link typeFromAnnotation}. An engine node declares its properties with runtime TOKENS of the same names
 // (`{ key: 'albedo', type: Color }`, see declare.ts) and {@link typeOfToken} reads those. Both arrive at one
-// {@link PropertyType}, which decides how the value is stored, what it holds while the game runs, and the
+// {@link PropertyType}, which decides how the value is stored, what it holds while the application runs, and the
 // widget the inspector shows for it (docs/scripting/attribute-types.md).
 //
 // A leaf: no engine imports. The classes that are types of their own (Material, Texture, Sound, Tileset, every

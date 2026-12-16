@@ -1,7 +1,7 @@
 // npm run publish-host -- (--game <web build folder> | --example <project folder>) --out <folder> [--name <name>]
 //
-// Writes a game's dedicated-host folder (publishHost.ts): from a web build (Publish ▸ Web's folder: game.bin and
-// game.scripts.js) or, for development, an example project published on the fly. Needs `npm run build:host` first.
+// Writes an application's dedicated-host folder (publishHost.ts): from a web build (Publish ▸ Web's folder: game.bin
+// and game.scripts.js) or, for development, an example project published on the fly. Needs `npm run build:host` first.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

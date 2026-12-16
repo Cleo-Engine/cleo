@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------------------------------
 // TGA, decoded in JavaScript: no browser decodes it, and character packs often ship their textures in it. The
 // texture manager turns one into a PNG before decoding it, so the texture keeps PNG bytes from then on and a saved
-// project or a published game never meets a TGA again.
+// project or a published application never meets a TGA again.
 //
 // Image types 1/2/3 (colour-mapped, true-colour, greyscale) and their run-length versions 9/10/11, at 8, 15, 16,
 // 24 and 32 bits a pixel, either origin. GPU-free (tests/tga.test.ts).

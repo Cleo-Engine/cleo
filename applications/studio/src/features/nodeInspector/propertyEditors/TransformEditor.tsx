@@ -11,7 +11,7 @@ import { DeclaredSection } from '../../properties/DeclaredSections';
 
 export default function TransformEditor(props: { node: Node }) {
   const eventEmitter = useEventBus();
-  // Ticks only while Simulating: the running game moves the node every frame without emitting anything.
+  // Ticks only while Simulating: the running application moves the node every frame without emitting anything.
   useLiveTick();
 
   const reset = () => {

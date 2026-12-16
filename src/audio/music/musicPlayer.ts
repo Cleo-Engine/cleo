@@ -409,8 +409,8 @@ export class MusicPlayer {
     }
 
     /**
-     * Hold where it is (a game paused): resumes from the same place, as the same segment and pass, so whatever keys
-     * moments of the music by them finds them again.
+     * Hold where it is (an application paused): resumes from the same place, as the same segment and pass, so whatever
+     * keys moments of the music by them finds them again.
      */
     public pause(): void {
         const now = this._now();

@@ -83,7 +83,7 @@ export function settleRelocations(entries: readonly { kind: AssetKind; assetId: 
 interface VfsView {
   /** Every folder the explorer holds. */
   folders(): readonly string[]
-  /** Where something new lands: the folder being browsed when it is the game's own, else the game's root. */
+  /** Where something new lands: the folder being browsed when it is the application's own, else the application's root. */
   landing(): string
   /** The folder an indexed asset is filed in, if it is indexed. */
   folderOf?(kind: AssetKind, id: string): string | undefined

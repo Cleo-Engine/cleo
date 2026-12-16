@@ -47,8 +47,8 @@ describe('debug overlay rows by dimension', () => {
         // When nothing that does not apply is on, the stored object itself.
         const defaults = defaultDebugVisibility();
         expect(defaults.tileCollision).toEqual({ editor: false, runtime: false });
-        // The occluders draw nothing in the game: their outlines are on while authoring (off in 3D, where they mean
-        // nothing, as the foliage colliders are in 2D).
+        // The occluders draw nothing in the application: their outlines are on while authoring (off in 3D, where they
+        // mean nothing, as the foliage colliders are in 2D).
         expect(defaults.lightOccluders).toEqual({ editor: true, runtime: false });
         expect(effectiveDebugVisibility(defaults, '3D').lightOccluders).toEqual({ editor: false, runtime: false });
         defaults.lightOccluders = { editor: false, runtime: false };
@@ -80,8 +80,8 @@ describe('2D physics boxes in the eye menu', () => {
     });
 });
 
-// Animations play only while the game runs: the Animation cards row has no Studio switch, and its Runtime one can be
-// set at any time. Every other row is as it was.
+// Animations play only while the application runs: the Animation cards row has no Studio switch, and its Runtime one
+// can be set at any time. Every other row is as it was.
 describe('rows of a running game alone', () => {
     const meta = (key: DebugCategory) => DEBUG_CATEGORIES.find(c => c.key === key)!;
     it('offers Animation cards no Studio switch, and its Runtime switch always', () => {

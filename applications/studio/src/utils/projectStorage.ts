@@ -18,7 +18,7 @@ export interface ProjectPrefs {
   selectedNode?: string | null;
 }
 
-// The stored blob = the runtime game data ({ scene, textures?, config? }) plus editor prefs.
+// The stored blob = the runtime application data ({ scene, textures?, config? }) plus editor prefs.
 export interface SavedProject {
   scene: any;
   textures?: any;
@@ -106,7 +106,7 @@ export function extractNodeState(root: any, maps: Pick<EngineMaps, 'scripts'>): 
 }
 
 /**
- * Apply a saved or imported game-data JSON into an existing scene: migrate legacy UI and legacy physics,
+ * Apply a saved or imported application-data JSON into an existing scene: migrate legacy UI and legacy physics,
  * move each node's script into Studio map, then parse the tree into the scene.
  * `templates` (the library) places a converted template instance's overrides (physicsMigration.ts).
  */

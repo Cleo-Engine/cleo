@@ -1,6 +1,6 @@
 // The UI feature (catalog id `gameUi`): UI nodes (menus, HUDs and their widgets) and their layout; the player's
 // UI layer that draws them is a part of its own (applications/studio/src/player/uiHost.tsx). Installed by the full engine
-// (src/modules/all.ts); a published game built with it loads it as a chunk of its own (src/modules/loaders.ts).
+// (src/modules/all.ts); a published application built with it loads it as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { UIRootNode } from "../../core/scene/nodes/ui/uiRoot";
@@ -58,7 +58,8 @@ const feature: FeatureModule = {
         reg.factory('uiHitTest', hitTestUI);
         // The page's safe area (a notch, a home bar): the published player reports it, a Canvas may lay out inside it.
         reg.factory('uiSafeArea', setUISafeArea);
-        // The project's UI theme (its styles, tokens and fonts): the published player hands it over from the game's config.
+        // The project's UI theme (its styles, tokens and fonts): the published player hands it over from the
+        // application's config.
         reg.factory('uiTheme', setUITheme);
         // The device's reduced motion preference, which the published player reads.
         reg.factory('uiReducedMotion', setUIReducedMotion);
@@ -66,7 +67,8 @@ const feature: FeatureModule = {
         reg.factory('uiRuntime', () => runtime);
         // How a key reads in the player's language, for Input.bindingLabel (src/input, which does not import this).
         reg.factory('inputLabel', inputLabel);
-        // The game's string tables, and the player's languages to pick the locale from: the published player's config.
+        // The application's string tables, and the player's languages to pick the locale from: the published player's
+        // config.
         reg.factory('uiStrings', (tables: UIStringTables | null, languages: readonly string[]) => {
             setUIStrings(tables);
             setUIHostLocale(matchUILocale(languages));

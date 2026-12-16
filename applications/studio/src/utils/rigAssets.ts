@@ -105,7 +105,7 @@ export type RigAsset = {
    * like `retargets`, so a name backfill or a re-export cannot repoint one.
    *
    * Authored here and EMBEDDED into the skin of every model on the rig (`syncRigSockets`), because that
-   * skin is what travels into templates, bundles and the published game; the runtime never sees a rig.
+   * skin is what travels into templates, bundles and the published application; the runtime never sees a rig.
    */
   sockets?: RigSocket[]
   /** How the skeleton reacts (see {@link RigReactions}): edited in the rig's Reactions tab. */

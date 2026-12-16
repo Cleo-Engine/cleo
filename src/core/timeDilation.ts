@@ -1,4 +1,4 @@
-// The game clock's speed: a base time scale the game sets (slow motion for a whole sequence, 0.5 for a
+// The application clock's speed: a base time scale the application sets (slow motion for a whole sequence, 0.5 for a
 // "bullet time" power-up) times any brief dilation running on top of it (a hit-stop). The engine loop
 // multiplies each frame's delta by it before physics, scripts, timers, animators and particles see it,
 // so everything that simulates slows together. Input, camera rigs and UI keep real time.
@@ -30,7 +30,7 @@ export class TimeDilation {
     /** Frames still to run at the full slow scale (see DilateOptions.minFrames). */
     private _holdFrames = 0;
 
-    /** The game's own time scale, ≥ 0: 1 is real time, 0 freezes the simulation (unlike pause, scripts still get onUpdate). */
+    /** The application's own time scale, ≥ 0: 1 is real time, 0 freezes the simulation (unlike pause, scripts still get onUpdate). */
     public get base(): number { return this._base; }
     public set base(scale: number) {
         if (Number.isFinite(scale)) this._base = Math.max(0, scale);
@@ -56,7 +56,7 @@ export class TimeDilation {
     public get scale(): number { return this._base * this.dilation; }
 
     /**
-     * Run game time at `scale` (0..1) for `seconds` of real time. Overlapping dilations merge: the slower
+     * Run application time at `scale` (0..1) for `seconds` of real time. Overlapping dilations merge: the slower
      * scale and the later end win, so a heavy hit landing during a light one's hit-stop deepens it.
      */
     public dilate(scale: number, seconds: number, options: DilateOptions = {}): void {

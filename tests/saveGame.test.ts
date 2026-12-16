@@ -31,7 +31,7 @@ const LEVER = `
     }
 `;
 
-/** A game of `scenes` (id -> root JSON), with a fake engine and host. */
+/** An application of `scenes` (id -> root JSON), with a fake engine and host. */
 function makeGame(scenes: Record<string, any>) {
     const engine: any = { scene: null, timeSinceStart: 0 };
     (CleoEngine as any)._instance = engine;

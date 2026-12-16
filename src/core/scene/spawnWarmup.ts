@@ -45,7 +45,7 @@ const INERT_STRIPPED = ['script', 'scriptPath', 'scriptVars', 'saved', 'saveFiel
 
 /**
  * An inert copy of a serialized subtree, for drawing only: fresh ids, no scripts (nothing for the parse to attach,
- * from source or from a published game's provider), no physics, UI dropped, every type that does more than draw
+ * from source or from a published application's provider), no physics, UI dropped, every type that does more than draw
  * turned into a plain node. The root sits at the origin of whatever it is put under.
  */
 export function warmCopyJson(json: any): any | null {
@@ -165,7 +165,7 @@ export async function particleCopiesOf(scene: Scene, idleOnly: boolean): Promise
 
 /**
  * Compile the scripts a set of template subtrees carries as source (Studio's Play, Play in window), so the first
- * spawn finds them compiled. Only compiles: no script runs. A published game carries no sources, so this does
+ * spawn finds them compiled. Only compiles: no script runs. A published application carries no sources, so this does
  * nothing there. Returns how many compiled.
  */
 export function precompileTemplateScripts(subtrees: readonly unknown[]): number {

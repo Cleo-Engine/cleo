@@ -21,9 +21,9 @@ import EmbedOptions from './EmbedOptions'
 import DataSourcesOptions from './DataSourcesOptions'
 import { useCreatorProjectLink } from '../creator/useCreatorLink'
 
-// Options ▸ Project: what belongs to THIS game and travels with it — its name, its saves, its published game (the
-// scene it starts in and the scenes it carries, what it runs on, how it presents itself), online play, the input map
-// and the collision layers' names. Carried in project bundles.
+// Options ▸ Project: what belongs to THIS application and travels with it — its name, its saves, its published
+// application (the scene it starts in and the scenes it carries, what it runs on, how it presents itself), online play,
+// the input map and the collision layers' names. Carried in project bundles.
 
 /** The id the viewport watches to preview on-screen touch controls while the input map is on screen. */
 export const INPUT_PAGE_ID = 'project.input'
@@ -169,7 +169,7 @@ function TwoDOptions() {
   )
 }
 
-/** Options ▸ Project ▸ NetSync: online play (docs/design/netsync.md). The host reads these from the published game. */
+/** Options ▸ Project ▸ NetSync: online play (docs/design/netsync.md). The host reads these from the published application. */
 function NetSyncOptions() {
   const { projectSettings, setProjectSettings } = useCleoEngine()
   const { templates } = useAssetLibrary()

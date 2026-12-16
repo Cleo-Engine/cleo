@@ -1,7 +1,7 @@
 // Makes what tools/scanSmoke.mjs shows: a synthetic site survey (a .las of `points` million points: rolling ground,
 // buildings, trees, at survey coordinates half a million metres from zero) and a synthetic capture (a splat .ply of
 // `splats` thousand splats with third degree harmonics), taken through the import's own steps (probe, octree, splat
-// parts) and published into a small web game beside a mesh and a pane of glass.
+// parts) and published into a small web application beside a mesh and a pane of glass.
 //
 // Every file is made here: nothing is downloaded and nothing is kept in the repository.
 //

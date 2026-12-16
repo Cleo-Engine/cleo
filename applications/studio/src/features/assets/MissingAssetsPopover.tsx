@@ -28,7 +28,7 @@ export default function MissingAssetsPopover(
   const restoreAll = () => {
     if (busy || missing.length === 0) return
     setBusy(true)
-    // Never into Poly Haven or Creator: what is restored belongs to the game.
+    // Never into Poly Haven or Creator: what is restored belongs to the application.
     const folder = landingFolderFor(landingFolderRef.current || '/', externalRootsRef.current)
 
     setVfs(prev => {

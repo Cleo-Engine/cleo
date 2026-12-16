@@ -9,7 +9,7 @@ import { clipPlayhead } from './clipPlayhead'
 import type { LoopFit } from 'cleo'
 
 // The Clip Player's one authoring tool: cut a range of the clip on screen into a clip of its own, beside it on the
-// same skeleton. Made for long captures, where one take holds dozens of strides and a game wants one: pick the
+// same skeleton. Made for long captures, where one take holds dozens of strides and an application wants one: pick the
 // range, snap its end to where the stride closes, take the travel away, stand it on the spot facing forward (a take
 // starts wherever the performer was), and keep 30 keys a second.
 

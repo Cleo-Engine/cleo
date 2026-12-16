@@ -301,7 +301,7 @@ export const ADD_ITEMS: AddItem[] = [
 
   // The control pair. Added SEPARATELY on purpose: a Character is what a controller drives, and often already exists
   // (it is usually the actor you just built), while a Controller is the thing you add to drive it —
-  // and one controller may be re-pointed at different characters over a game.
+  // and one controller may be re-pointed at different characters over an application.
   {
     // A Character authors no shape: it stands in a Collider holding its capsule, which is what physics
     // moves. Both come together, set up the way a walking character wants (mass 1, no friction, no
@@ -735,7 +735,7 @@ export const ADD_ITEMS: AddItem[] = [
       return new TilemapNode('tilemap', tilemap);
     },
   },
-  // The 2D game camera: orthographic, sized in the project's art pixels, following a node through rooms.
+  // The 2D camera: orthographic, sized in the project's art pixels, following a node through rooms.
   {
     id: 'camera2D', label: 'Camera 2D', icon: Camera2DIcon, category: 'sprites', dimension: '2D',
     create: async (ctx) => {
@@ -984,7 +984,7 @@ const buttonOf = (name: string, label: string): UIButtonNode => {
 }
 
 /**
- * A menu to open with `UI.screens.push`: a Canvas set up as a screen that pauses the game and closes on Cancel,
+ * A menu to open with `UI.screens.push`: a Canvas set up as a screen that pauses the application and closes on Cancel,
  * hidden until pushed, holding a dimmed backdrop and a centred panel with a title and three buttons in a Column.
  */
 export function menuScreenPreset(): UIRootNode {

@@ -4,8 +4,9 @@ import { applyScriptChanges, patchSceneScripts, reloadPlan, type ChangedScript }
 import { WindowPlayController } from '../src/features/playWindow/playWindowController';
 import { SCRIPT_ID_VAR } from '../src/utils/scripts';
 
-// Hot reload from Studio: a saved script reaches the nodes linked to its asset, the templates a game spawns from, and
-// the scenes a game in a window loads later. The engine half (fields kept, no second start) is tests/hotReload.test.ts.
+// Hot reload from Studio: a saved script reaches the nodes linked to its asset, the templates an application spawns
+// from, and the scenes an application in a window loads later. The engine half (fields kept, no second start) is
+// tests/hotReload.test.ts.
 
 const V1 = `import { Node } from 'cleo'
 export default class Lamp extends Node {

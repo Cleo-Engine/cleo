@@ -20,7 +20,7 @@ export const ChevronDownIcon = () => (<S width='12' height='12'><path d='M6 9l6 
 export const SpinnerIcon = () => (<S className='animate-spin'><path d='M21 12a9 9 0 1 1-6.22-8.56' /></S>);
 export const CheckIcon = () => (<S><path d='M5 13l4 4L19 7' /></S>);
 export const AlertIcon = () => (<S><path d='M12 3l9 16H3Z' /><path d='M12 10v4' /><path d='M12 17h.01' /></S>);
-// Three switches — Project ▸ Features, which engine features the games ship.
+// Three switches — Project ▸ Features, which engine features the applications ship.
 export const FeaturesIcon = () => (<S><rect x='3' y='4' width='18' height='4' rx='2' /><circle cx='17' cy='6' r='1' /><rect x='3' y='10' width='18' height='4' rx='2' /><circle cx='7' cy='12' r='1' /><rect x='3' y='16' width='18' height='4' rx='2' /><circle cx='17' cy='18' r='1' /></S>);
 // A puzzle piece — Project ▸ Addons, Studio extensions a project turns on.
 export const AddonsIcon = () => (<S><path d='M9 4h3.5a1.5 1.5 0 0 1 3 0H19v4.5a1.5 1.5 0 0 1 0 3V16h-3.5a1.5 1.5 0 0 0-3 0H9v-3.5a1.5 1.5 0 0 0 0-3Z' /><path d='M5 8v12h12' /></S>);
@@ -59,7 +59,7 @@ export const SimulateGlyph = () => (
 );
 export const PauseGlyph =() => (<P><rect x='6' y='4.5' width='4.5' height='15' rx='1' /><rect x='13.5' y='4.5' width='4.5' height='15' rx='1' /></P>);
 export const StopGlyph = () => (<P><rect x='5.5' y='5.5' width='13' height='13' rx='1.5' /></P>);
-// Restart (Play in window): rebuild and reload the game window. An arrow coming round on itself.
+// Restart (Play in window): rebuild and reload the application window. An arrow coming round on itself.
 export const RestartGlyph = () => (
   <S width='13' height='13' strokeWidth='2.2'><path d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3' /><path d='M19.5 4v4h-4' /></S>
 );

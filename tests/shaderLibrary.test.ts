@@ -3,7 +3,7 @@ import { installShaderLibrary, shaderModuleHandle, shadersAreLibraryHandles, sha
 import { programModules, programTable } from '../src/graphics/render/programs';
 import PbrProgram from '../src/graphics/shaders/wgsl/pbr.wgsl';
 
-// The published player imports its shaders as handles onto the library its game carries
+// The published player imports its shaders as handles onto the library its application carries
 // (src/graphics/shaderLibrary.ts, tools/viteGlsl.mjs library mode). Everywhere else a shader import is the
 // program itself; these check that the two read alike, and what a handle does with a program left out.
 

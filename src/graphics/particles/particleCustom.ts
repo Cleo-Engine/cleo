@@ -1,6 +1,6 @@
 // Compiling a particle custom-code module (see src/particles/particleCustomCode.ts for the contract).
 //
-// Studio installs naga's WGSL -> GLSL translator here once it has loaded the wasm; a published game
+// Studio installs naga's WGSL -> GLSL translator here once it has loaded the wasm; a published application
 // never does, and does not need to — it only ever reads the GLSL Studio stored.
 
 import { translateWgslWith } from '../../../tools/wgslGlsl.mjs';

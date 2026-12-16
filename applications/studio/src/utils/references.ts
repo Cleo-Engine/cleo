@@ -146,7 +146,7 @@ export function collectSceneTextureIds(
  * Every texture id a SERIALIZED scene tree references — what a published build actually needs. Driven off
  * the scenes, not the asset libraries, so a publish ships what is used rather than everything imported.
  *
- * Deliberately BROAD: an extra texture wastes a few KB, a missing one ships a broken game. Two passes:
+ * Deliberately BROAD: an extra texture wastes a few KB, a missing one ships a broken application. Two passes:
  *  1. a generic deep walk over every `textures` slot→id map, catching the indirect cases (a camera's
  *     inline `screenMaterials`, a CustomMaterial's sampler2D uniforms, terrain layer base surfaces);
  *  2. the terrain fields that are NOT inside a `textures` map: `displacementMap` and each foliage rule's
@@ -176,10 +176,10 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
     for (const key of lightingKeys)
       if (typeof spriteTileset?.[key] === 'string' && spriteTileset[key]) set.add(spriteTileset[key])
     // A uiImage's texture id sits on its `ui` payload, not in a `textures` map. Missing it packs no
-    // texture and the published game's UI images come back blank with nothing logged.
+    // texture and the published application's UI images come back blank with nothing logged.
     if (typeof n?.ui?.textureId === 'string' && n.ui.textureId) set.add(n.ui.textureId)
     // A particle node's sprite textures sit on each embedded emitter's renderer, not in a `textures` map.
-    // Missing them ships an effect whose billboards sample nothing — silently, in the published game only.
+    // Missing them ships an effect whose billboards sample nothing — silently, in the published application only.
     for (const e of n?.particleSystem?.system?.emitters ?? []) {
       for (const id of [e?.render?.textureId, e?.render?.normalTextureId, e?.render?.ormTextureId,
                         e?.render?.sixWayPositiveTextureId, e?.render?.sixWayNegativeTextureId])
@@ -424,7 +424,7 @@ export function collectReferencedMusicIds(scene: Scene | null | undefined): Set<
 
 /**
  * SOUND SURFACE asset ids a scene names: what its colliders, water and Footsteps nodes are made of, and its
- * landscapes' surfaces. Named by id, never copied: the game resolves them through the surface library.
+ * landscapes' surfaces. Named by id, never copied: the application resolves them through the surface library.
  */
 export function collectReferencedSurfaceIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -442,7 +442,7 @@ export function collectReferencedSurfaceIds(scene: Scene | null | undefined): Se
 
 /**
  * FACE asset ids a scene names: the face each placed model's morphs follow (`faceAsset` on its root) and the one each
- * Face node uses. Named by id, never copied: the game resolves them through the face library.
+ * Face node uses. Named by id, never copied: the application resolves them through the face library.
  */
 export function collectReferencedFaceIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -624,7 +624,7 @@ export function collectPublishedSoundIds(node: any, set: Set<string>): void {
 
 /**
  * GI Volume bake ids named by a SERIALIZED node tree (`giVolume.bakeId`), walked recursively into `set`:
- * the bakes a published game carries.
+ * the bakes a published application carries.
  */
 export function collectGiBakeIds(node: any, set: Set<string>): void {
   if (!node || typeof node !== 'object') return

@@ -2,14 +2,14 @@
  * The input system's front door: owns the action map, the two samplers and the per-frame resolve, and
  * answers everything a script, Studio or the engine loop asks about input.
  *
- * A singleton like `InputManager` was, and for the same reason — a game has one keyboard — but with the
+ * A singleton like `InputManager` was, and for the same reason — an application has one keyboard — but with the
  * five jobs that used to be fused inside it now delegated: DOM binding to `DeviceSampler`, pad polling
  * to `GamepadSampler`, and all the actual semantics to the pure `resolveFrame`. What is left here is
  * only wiring and the two things that genuinely need to be process-wide: which maps are live, and who
  * is listening.
  *
  * Maps come from two places and the split matters:
- *   * `setMap` installs the PROJECT's map. It is serialized and shipped with the game.
+ *   * `setMap` installs the PROJECT's map. It is serialized and shipped with the application.
  *   * `setOverlayMaps` installs HOST maps — Studio's viewport camera controls. They are never
  *     serialized, which is structural rather than a convention: they live in a different field, so
  *     there is no path by which a Studio binding could end up in a published build.
@@ -73,8 +73,8 @@ export class InputSystem {
     private _overlays: InputActionMap[] = [];
     private _enabled = new Set<string>();
     /**
-     * While true nothing reaches the game: no action fires and no key reads as down, though the devices are
-     * still drained every frame. A movie render sets it: its game is filmed, not played, and a key pressed
+     * While true nothing reaches the application: no action fires and no key reads as down, though the devices are
+     * still drained every frame. A movie render sets it: its application is filmed, not played, and a key pressed
      * meanwhile (an Escape that would stop the cinematic) must not land in the film.
      */
     public muted = false;
@@ -92,8 +92,8 @@ export class InputSystem {
     private _boundCodes = new Set<string>();
 
     /**
-     * Every action name the game has asked about since its scene began: read (`state` and everything built on it),
-     * subscribed to (`onAction`) or named by a script's input decorator (`noteAsked`). Bare, `Map/Action` or `*`.
+     * Every action name the application has asked about since its scene began: read (`state` and everything built on
+     * it), subscribed to (`onAction`) or named by a script's input decorator (`noteAsked`). Bare, `Map/Action` or `*`.
      */
     private readonly _asked = new Set<string>();
     /**
@@ -101,7 +101,7 @@ export class InputSystem {
      * Rebuilt whenever the maps change.
      */
     private readonly _virtualDriven = new Set<string>();
-    /** Whether the game reads an action an on-screen control drives: see {@link virtualControlsInUse}. */
+    /** Whether the application reads an action an on-screen control drives: see {@link virtualControlsInUse}. */
     private _virtualInUse = false;
     /** An open screen hides the on-screen controls (UI.screens, `blocksBelow`). */
     private _virtualHidden = false;
@@ -193,10 +193,10 @@ export class InputSystem {
 
     /**
      * Bind `source` to action `name` in place of the binding `which` picks (one of the same device family as
-     * `source` unless `which.device` says), or as a new binding when there is none: the game's "press a key" row.
-     * Every map keeps its enabled state and every held input is kept, unlike {@link setMap}. Returns false when no
-     * action has that name. A rebind lasts until the map is installed again or {@link resetBindings}; a game that keeps
-     * its player's bindings saves `Input.map` and gives it back.
+     * `source` unless `which.device` says), or as a new binding when there is none: the application's "press a key"
+     * row. Every map keeps its enabled state and every held input is kept, unlike {@link setMap}. Returns false when no
+     * action has that name. A rebind lasts until the map is installed again or {@link resetBindings}; an application
+     * that keeps its player's bindings saves `Input.map` and gives it back.
      */
     public rebind(name: string, source: BindingSource, which: BindingSlot = {}): boolean {
         const next = cloneInputMap(this._map);
@@ -268,7 +268,7 @@ export class InputSystem {
 
     public enableMap(name: string): void {
         this._enabled.add(name);
-        // A map coming back on is a menu closing: clicking the game may take the cursor again.
+        // A map coming back on is a menu closing: clicking the application may take the cursor again.
         this._device.cursorHeld = false;
         this._mapsChanged();
     }
@@ -326,7 +326,7 @@ export class InputSystem {
      * Poll the devices and resolve every action. Runs FIRST in the frame — nothing downstream may read
      * a half-built action table, and physics is downstream.
      *
-     * Runs even while the engine is paused: a paused game still has to see the action that unpauses it,
+     * Runs even while the engine is paused: a paused application still has to see the action that unpauses it,
      * and Studio's camera map is live in edit mode. What pausing gates is DELIVERY to scripts,
      * which `Scene.update` already handles.
      */
@@ -364,7 +364,7 @@ export class InputSystem {
         this._presses = result.presses;
 
         for (const change of this._changed) this._dispatch(change);
-        // Gated exactly as the property-level SCENE_CHANGED kinds are: a published game must not pay an
+        // Gated exactly as the property-level SCENE_CHANGED kinds are: a published application must not pay an
         // emit per action per frame for a monitor only Studio ever opens.
         if (authoring.enabled)
             for (const change of this._changed)
@@ -388,7 +388,7 @@ export class InputSystem {
     /**
      * Every button-like device edge this frame (keys, mouse buttons, pad buttons, on-screen buttons), timestamped
      * and in time order, whatever the action maps say: what a "press anything" prompt or a calibration listens to.
-     * Read even while a map is disabled or a screen blocks game input.
+     * Read even while a map is disabled or a screen blocks application input.
      */
     public get edgesThisFrame(): readonly InputEdge[] { return this._edges; }
 
@@ -420,7 +420,7 @@ export class InputSystem {
 
     /**
      * The full state of an action, by bare name (first enabled map wins) or `Map/Action`. An unknown
-     * name reads as a shared frozen idle state rather than throwing — a typo must not crash a game.
+     * name reads as a shared frozen idle state rather than throwing — a typo must not crash an application.
      */
     public state(action: string): Readonly<ActionState> {
         if (!this._asked.has(action)) this.noteAsked(action);
@@ -446,7 +446,7 @@ export class InputSystem {
      * Whether a physical key is down RIGHT NOW, bypassing the action map entirely.
      *
      * The low-level escape hatch, and deliberately not what a script should reach for — a key code in
-     * game logic is exactly what actions exist to replace, and it cannot be rebound, cannot come from a
+     * application logic is exactly what actions exist to replace, and it cannot be rebound, cannot come from a
      * pad and cannot come from a touch screen. It is here for authoring surfaces that store a raw code
      * of their own (the Animator's legacy key triggers) and for Studio's rebind UI.
      *
@@ -459,7 +459,7 @@ export class InputSystem {
 
     /**
      * Every action state this frame, keyed by both bare and qualified name. For Studio's monitor, which reads here
-     * rather than through `state` because looking at an action is not the game reading it.
+     * rather than through `state` because looking at an action is not the application reading it.
      */
     public get states(): ReadonlyMap<string, ActionState> { return this._states; }
 
@@ -479,8 +479,8 @@ export class InputSystem {
     }
 
     /**
-     * Note that the game reads `action` (bare, `Map/Action`, or `*` for any). `state` and `onAction` note what they
-     * are asked on their own; the scene notes a script's `@onAction`, `@onHold` and `@onTap`, and `*` for a script
+     * Note that the application reads `action` (bare, `Map/Action`, or `*` for any). `state` and `onAction` note what
+     * they are asked on their own; the scene notes a script's `@onAction`, `@onHold` and `@onTap`, and `*` for a script
      * with an `onAction` of its own, since those read the frame's changes rather than asking.
      */
     public noteAsked(action: string): void {
@@ -490,16 +490,16 @@ export class InputSystem {
     }
 
     /**
-     * Whether the on-screen controls are live: the game has asked about an action one of them drives, in a map
-     * that is on, since its scene began. Until it has, they are neither drawn nor hit. A game that reads no such
-     * action (a tour that plays itself, a cinematic) would show a stick that moves nothing, and an invisible one
+     * Whether the on-screen controls are live: the application has asked about an action one of them drives, in a map
+     * that is on, since its scene began. Until it has, they are neither drawn nor hit. An application that reads no
+     * such action (a tour that plays itself, a cinematic) would show a stick that moves nothing, and an invisible one
      * would swallow the taps that land on it.
      */
     public get virtualControlsInUse(): boolean { return this._virtualInUse; }
 
     /**
-     * Hide the on-screen controls whatever the game reads, or let them show again: an open menu screen that takes
-     * every touch hides them, so a stick drawn under it moves nothing and swallows no tap.
+     * Hide the on-screen controls whatever the application reads, or let them show again: an open menu screen that
+     * takes every touch hides them, so a stick drawn under it moves nothing and swallows no tap.
      */
     public setVirtualControlsHidden(hidden: boolean): void {
         if (hidden === this._virtualHidden) return;
@@ -539,7 +539,7 @@ export class InputSystem {
         this._pushVirtualLayouts();
     }
 
-    /** The sampler hit-tests only live controls, so a touch on one not drawn goes to the game's gestures. */
+    /** The sampler hit-tests only live controls, so a touch on one not drawn goes to the application's gestures. */
     private _pushVirtualLayouts(): void {
         if (!this._virtualBox) return;
         const { width, height } = this._virtualBox;
@@ -620,7 +620,7 @@ export class InputSystem {
     public set pointerLockOnClick(value: boolean) { this._device.pointerLockOnClick = value; }
 
     /**
-     * Whether to swallow the browser's default action for input the game actually binds. Narrower than
+     * Whether to swallow the browser's default action for input the application actually binds. Narrower than
      * the flag it replaces: only bound key codes, and never while Ctrl or Meta is held.
      */
     public get preventDefault(): boolean { return this._device.preventDefault; }
@@ -632,27 +632,27 @@ export class InputSystem {
      */
     public get releaseKey(): string | null { return this._device.releaseKey; }
     public set releaseKey(code: string | null) { this._device.releaseKey = code || null; }
-    /** Whether the game holds the whole keyboard from the browser right now (fullscreen, pointer locked). */
+    /** Whether the application holds the whole keyboard from the browser right now (fullscreen, pointer locked). */
     public get isKeyboardLocked(): boolean { return this._device.isKeyboardLocked; }
 
     public requestPointerLock(): void { this._device.cursorHeld = false; this._device.requestPointerLock(); }
     public releasePointerLock(): void { this._device.releasePointerLock(); }
 
     /**
-     * Let the cursor go and keep it free: a click on the canvas does not take it back while the game holds it,
+     * Let the cursor go and keep it free: a click on the canvas does not take it back while the application holds it,
      * until {@link requestPointerLock}, {@link enableMap}, {@link endCursorHold} or a state reset. What a
      * script's `Input.releaseMouse()` does, so a menu's backdrop click cannot hide the cursor under the menu.
      */
     public holdCursorFree(): void { this._device.cursorHeld = true; this._device.releasePointerLock(); }
-    /** End {@link holdCursorFree}: the engine calls it when a paused game resumes. */
+    /** End {@link holdCursorFree}: the engine calls it when a paused application resumes. */
     public endCursorHold(): void { this._device.cursorHeld = false; }
-    /** Whether the game is holding the cursor free (see {@link holdCursorFree}). */
+    /** Whether the application is holding the cursor free (see {@link holdCursorFree}). */
     public get isCursorHeld(): boolean { return this._device.cursorHeld; }
     public get isPointerLocked(): boolean { return this._device.isPointerLocked; }
 
     /** The device snapshot of this frame — what `Input.mouse` reads. */
     public get deviceSnapshot(): DeviceSnapshot { return this._device.snapshot; }
-    /** The element the mouse is bound to (the game canvas), or null before `initialize`. */
+    /** The element the mouse is bound to (the application canvas), or null before `initialize`. */
     public get canvas(): HTMLElement | null { return this._device.canvas; }
     public mouseHeldSeconds(button: MouseButton): number { return this._device.heldSeconds(button); }
     public setCursor(css: string): void { this._device.setCursor(css); }
@@ -691,11 +691,11 @@ export class InputSystem {
      * Drop every held key, in-flight gesture and action state, keeping the map and the listeners.
      *
      * The distinction from the old `clear()` matters: that also wiped the callbacks and the capture
-     * policy. A `App.loadScene` calls this between scenes, and un-binding the game there would leave
+     * policy. A `App.loadScene` calls this between scenes, and un-binding the application there would leave
      * the next scene dead.
      *
-     * What the game asks about starts over too: the next scene asks for itself, so a title screen after the game
-     * puts its controls away. A subscription outlives the switch, so what is still subscribed stays asked.
+     * What the application asks about starts over too: the next scene asks for itself, so a title screen after the
+     * application puts its controls away. A subscription outlives the switch, so what is still subscribed stays asked.
      */
     public resetState(): void {
         this._device.resetState();

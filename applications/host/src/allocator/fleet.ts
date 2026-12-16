@@ -137,7 +137,7 @@ export class StaticFleet implements FleetAdapter {
 export interface DockerFleetConfig {
     /** The Docker Engine API: unix:///var/run/docker.sock (default) or http://host:2375 */
     docker?: string;
-    /** The host image (your published cleo-host image with the game in it). */
+    /** The host image (your published cleo-host image with the application in it). */
     image: string;
     /** The Docker host's address, as players reach it (published ports are on it). */
     publicAddress: string;

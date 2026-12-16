@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// A published game has no GLSL -> WGSL translator, so on WebGPU a custom material can only render from
+// A published application has no GLSL -> WGSL translator, so on WebGPU a custom material can only render from
 // the WGSL it was saved with. These pin the rule `webgpuHalf` applies: the stored WGSL is used exactly
 // when its hash matches the Vulkan source the material assembles to NOW — not when only the material's
 // own `type` matches, because an engine prelude change moves bindings under an unchanged material.

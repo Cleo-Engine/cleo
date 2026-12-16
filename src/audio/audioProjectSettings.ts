@@ -1,6 +1,6 @@
 /**
  * A project's audio settings: everything about its sound that is not a sample, a node or an asset of its own. Studio
- * keeps it in `ProjectSettings/audio.json`; a published game gets it as `config.audio` (minus what only Studio
+ * keeps it in `ProjectSettings/audio.json`; a published application gets it as `config.audio` (minus what only Studio
  * reads) and applies it before its first scene parses (`AudioManager.configure`).
  *
  * Pure and tolerant like soundSettings.ts: `parseAudioProjectSettings` reads a missing, partial or stale file as the
@@ -62,7 +62,7 @@ export function parseAudioProjectSettings(raw: unknown): AudioProjectSettings {
     };
 }
 
-/** Whether `settings` are the defaults: a project on them writes no file, and a published game ships none. */
+/** Whether `settings` are the defaults: a project on them writes no file, and a published application ships none. */
 export function isDefaultAudioProjectSettings(settings: AudioProjectSettings): boolean {
     return JSON.stringify(parseAudioProjectSettings(settings)) === JSON.stringify(parseAudioProjectSettings(defaultAudioProjectSettings()));
 }

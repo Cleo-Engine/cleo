@@ -525,7 +525,7 @@ export class Texture {
     /**
      * Let go of the decoded image (and the blob: URL it was decoded from) once it is on the GPU. Nothing
      * uploads from it again — mipmaps are rebuilt on the device — so only a reader of {@link data} misses it:
-     * a published game releases the images nothing reads (TextureManager.setRetention) and asks for one back
+     * a published application releases the images nothing reads (TextureManager.setRetention) and asks for one back
      * with TextureManager.ensureImage. The size stays.
      */
     public releaseImage(): void {

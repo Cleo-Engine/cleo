@@ -12,9 +12,9 @@ import {
 } from './publishChecks'
 
 // Every publish (Project ▸ Publish ▸ Web, Desktop or Desktop installer) opens on this window first: the project's
-// Published game options, the same page as Options ▸ Project ▸ Published game, with what the game will be made of
-// checked above them. Publish goes ahead with the settings as they stand when it is pressed; an error keeps it off.
-// MenuBar awaits the answer (confirmPublishSettings).
+// Published application options, the same page as Options ▸ Project ▸ Published application, with what the application
+// will be made of checked above them. Publish goes ahead with the settings as they stand when it is pressed; an error
+// keeps it off. MenuBar awaits the answer (confirmPublishSettings).
 
 const TITLES: Record<PublishTarget, string> = {
   web: 'Publish for the web',

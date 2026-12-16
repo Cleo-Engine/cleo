@@ -1,13 +1,13 @@
-// A published game's PNG textures re-encoded as LOSSLESS WebP when that is smaller and decodes to exactly the same
-// pixels: about a quarter off the PNGs, the largest share of most games. What WebP cannot carry stays PNG:
+// A published application's PNG textures re-encoded as LOSSLESS WebP when that is smaller and decodes to exactly the
+// same pixels: about a quarter off the PNGs, the largest share of most applications. What WebP cannot carry stays PNG:
 //
 //   - an image with any transparency: a canvas premultiplies alpha, so its colours under partial alpha would not
 //     survive the round trip (a libwebp encoder with `exact` could; the browser's canvas cannot). A PNG saved with
 //     an alpha channel that is opaque everywhere -- what every canvas writes -- converts: that is told by its
 //     pixels, not its header;
 //   - more than 8 bits per channel (a 16-bit height map): WebP is 8-bit;
-//   - a PNG with a gamma or colour profile (gAMA, iCCP, cHRM): the browser corrects for those when a game decodes
-//     the PNG, and the WebP would lose them -- the same bytes, different pixels on screen;
+//   - a PNG with a gamma or colour profile (gAMA, iCCP, cHRM): the browser corrects for those when an application
+//     decodes the PNG, and the WebP would lose them -- the same bytes, different pixels on screen;
 //   - a browser whose canvas cannot encode WebP (it answers PNG), or one that encoded lossily.
 //
 // Every candidate is decoded back and compared pixel for pixel before it is used. Encoding at the canvas's top
@@ -15,7 +15,7 @@
 //
 // Runs in projectWorker.ts (OffscreenCanvas and createImageBitmap are worker globals); without them, nothing changes.
 
-/** One texture of a game's data, as buildMultiSceneGameData hands it to the packer. */
+/** One texture of an application's data, as buildMultiSceneGameData hands it to the packer. */
 export interface TextureBytes { id: string; bytes: Uint8Array; mime: string; config?: unknown }
 
 /** Where converted textures are remembered between publishes, by the PNG's content key. `null`: not convertible. */

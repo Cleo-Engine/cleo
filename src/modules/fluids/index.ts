@@ -1,6 +1,6 @@
 // The Fire & smoke volumes feature (catalog id `fluids`): simulated smoke-and-fire volumes (FluidVolumeNode) and
-// their raymarch. Installed by the full engine (src/modules/all.ts); a published game built with it loads it as a
-// chunk of its own (src/modules/loaders.ts).
+// their raymarch. Installed by the full engine (src/modules/all.ts); a published application built with it loads it as
+// a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { FluidVolumeNode } from "../../core/scene/nodes/fluidVolumeNode";

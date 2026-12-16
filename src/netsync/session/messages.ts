@@ -30,7 +30,7 @@ export type RefuseCode = 'protocol' | 'content' | 'full' | 'unauthorized' | 'unk
 /** Peer → host, the first message on a new link. */
 export interface Hello {
     protocol: number;
-    /** Hash of the game content the peer runs; must equal the host's. */
+    /** Hash of the application content the peer runs; must equal the host's. */
     contentHash: string;
     /** From an earlier Welcome, to take the same seat back after a dropped link. Empty on a first join. */
     resumeToken: string;

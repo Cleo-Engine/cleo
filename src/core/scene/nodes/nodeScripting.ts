@@ -278,7 +278,7 @@ export function attachScriptFactory(node: Node, factory: ScriptFactory): void {
 }
 
 /**
- * Put a new version of a node's class script on the node while the game runs (a script saved during Play): the
+ * Put a new version of a node's class script on the node while the application runs (a script saved during Play): the
  * methods and accessors the old version copied on are taken off, the new class's are copied on, fields it adds get
  * their defaults (every field the node already has keeps its value), and what its decorators run (`@onEvent`,
  * `@every`, `@onHold`...) is bound again. The node does not start or spawn again; an `onReload()` method, if the new
@@ -307,7 +307,7 @@ export function reloadScriptFactory(node: Node, factory: ScriptFactory): boolean
 /** What a class script copied onto each node (methods and accessors): what a hot reload takes off again. */
 const copiedMembers = new WeakMap<Node, string[]>();
 
-/** The class script a node runs, as a tool shows it (Studio's tree of a game running in a window). */
+/** The class script a node runs, as a tool shows it (Studio's tree of an application running in a window). */
 export interface ScriptInfo {
     /** Its class's name. */
     className: string;
@@ -583,7 +583,7 @@ function noteInputReads(node: Node, members: readonly ScriptMember[]): void {
         if (m.kind === 'action' || m.kind === 'hold' || m.kind === 'tap') input.noteAsked(m.action);
 }
 
-/** `'game:Died'` shown as `'Died'`: the channel is named only when it is not the game's. */
+/** `'game:Died'` shown as `'Died'`: the channel is named only when it is not the application's. */
 function eventLabel(channel: string, name: string): string {
     return channel === 'game' ? name : `${channel}:${name}`;
 }

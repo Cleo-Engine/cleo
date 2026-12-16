@@ -7,8 +7,8 @@ import { finiteOr } from "../../math";
  * One wheel of a {@link VehicleNode}: where it sits, how it springs, grips, steers and brakes. Virtual by default,
  * not a body: each physics step the vehicle finds the ground under it and pushes the chassis there (as every engine
  * with vehicles does it). With its Vehicle's Wheels physical, a body of its own ({@link mass}) on a joint to the
- * chassis. Put the wheel's mesh under it; while the game runs the node turns with the wheel's spin and steering and
- * rides up and down its suspension, carrying the mesh.
+ * chassis. Put the wheel's mesh under it; while the application runs the node turns with the wheel's spin and steering
+ * and rides up and down its suspension, carrying the mesh.
  *
  * Place it at the wheel's centre with the suspension fully EXTENDED (the wheel hanging free): it is
  * pushed up from there as the vehicle settles on its springs.

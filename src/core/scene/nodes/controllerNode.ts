@@ -179,7 +179,7 @@ export class ControllerNode extends Node {
     /**
      * Where movement's "forward" comes from. `controlled` finds the camera rig under the character — the usual
      * third-person setup — `node` names one explicitly, and `world` makes movement world-relative, which
-     * is what a top-down game and every steering primitive want.
+     * is what a top-down application and every steering primitive want.
      */
     public aimSource: AimSource = 'controlled';
     private _aimSourceId: string | null = null;
@@ -296,7 +296,7 @@ export class ControllerNode extends Node {
      * when they were authored inline on this node.
      *
      * A LINK, not a lookup. The three fields above stay the runtime source of truth and are what the
-     * control pass reads, so nothing here needs a registry and a published game ships no brain
+     * control pass reads, so nothing here needs a registry and a published application ships no brain
      * library — the copy travels inside the serialized scene. This id exists so Studio can carry
      * an edited asset back out to every controller holding a stale copy, and so a duplicated agent
      * still says where its brain came from.
@@ -342,7 +342,7 @@ export class ControllerNode extends Node {
     private _routeIndex: number = 0;
     private readonly _pathScratch: vec3[] = [];
     /**
-     * The eyes and memory (ai/perception.ts, on yuka: the AI feature's), made when first looked through. A game
+     * The eyes and memory (ai/perception.ts, on yuka: the AI feature's), made when first looked through. An application
      * built without AI has none: nothing is seen and nothing remembered, so AI-driven controllers stand idle.
      */
     private _perceptionRuntime: Perception | null | undefined = undefined;
@@ -1515,7 +1515,7 @@ export class ControllerNode extends Node {
     } | null {
         if (this.goals !== this._goalSource) {
             this._goalSource = this.goals;
-            // Built by the AI feature (ai/goals.ts, on yuka); none in a game built without it.
+            // Built by the AI feature (ai/goals.ts, on yuka); none in an application built without it.
             this._goalBrain = isDefaultGoalGraph(this.goals) ? null
                 : featureFactory<(graph: GoalGraph) => GoalBrain>('ai.goalBrain')?.(this.goals) ?? null;
         }
@@ -1631,7 +1631,7 @@ export class ControllerNode extends Node {
     private _refreshFuzzy(controlled: AnyCharacter): void {
         if (this.fuzzy !== this._fuzzySource) {
             this._fuzzySource = this.fuzzy;
-            // Built by the AI feature (ai/fuzzy.ts, on yuka); none in a game built without it.
+            // Built by the AI feature (ai/fuzzy.ts, on yuka); none in an application built without it.
             this._fuzzyBrain = isDefaultFuzzyModel(this.fuzzy) ? null
                 : featureFactory<(model: FuzzyModel) => FuzzyBrain>('ai.fuzzyBrain')?.(this.fuzzy) ?? null;
             this._fuzzyOutputs = {};

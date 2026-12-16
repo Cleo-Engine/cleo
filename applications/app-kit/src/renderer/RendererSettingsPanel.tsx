@@ -130,8 +130,8 @@ const FXAA_QUALITY = [
 ];
 
 /**
- * The render features a project leaves out of its games (Studio's Project ▸ Features), by the setting that
- * runs each: the panel says a published game will not have them. Each value is the feature's name.
+ * The render features a project leaves out of its applications (Studio's Project ▸ Features), by the setting that
+ * runs each: the panel says a published application will not have them. Each value is the feature's name.
  */
 export interface LeftOutRenderFeatures {
   volumetricFog?: string;
@@ -141,7 +141,7 @@ export interface LeftOutRenderFeatures {
   subsurface?: string;
 }
 
-/** A setting Studio still previews but a published game will not run. */
+/** A setting Studio still previews but a published application will not run. */
 function LeftOut({ feature }: { feature?: string }) {
   return feature ? <Hint>Not shipped: this project leaves {feature} out of its applications (Project ▸ Features).</Hint> : null;
 }

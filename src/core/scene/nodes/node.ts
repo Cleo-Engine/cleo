@@ -106,13 +106,13 @@ function postNodeDirty(node: Node, aspect: DirtyAspect): void {
 export type MotionBlurMode = 'full' | 'objectOnly' | 'none';
 
 /**
- * Whether a node runs (its `onUpdate`, its actions, its timers, a controller's brain) while the game plays and while it
- * is paused. `'inherit'` (the default) takes the parent's mode; a scene's root runs as `'pausable'`.
- * - `'pausable'`: while the game plays; it stops while paused (the default for everything).
- * - `'whenPaused'`: only while the game is paused (a pause menu).
+ * Whether a node runs (its `onUpdate`, its actions, its timers, a controller's brain) while the application plays and
+ * while it is paused. `'inherit'` (the default) takes the parent's mode; a scene's root runs as `'pausable'`.
+ * - `'pausable'`: while the application plays; it stops while paused (the default for everything).
+ * - `'whenPaused'`: only while the application is paused (a pause menu).
  * - `'always'`: whether paused or not (a pause menu that also opens it, a clock, a music director).
  * - `'disabled'`: never.
- * Physics, despawn fades and the deferred events stay with the game: they stop while it is paused.
+ * Physics, despawn fades and the deferred events stay with the application: they stop while it is paused.
  */
 export type ProcessMode = 'inherit' | 'pausable' | 'whenPaused' | 'always' | 'disabled';
 
@@ -308,7 +308,7 @@ export class Node {
    * Runs after {@link onSpawn} and after node variables and script fields are restored, so it is the
    * first place both are safe to read.
    *
-   * May be `async` — use {@link wait} to sequence over game time. Throwing is contained: the error is
+   * May be `async` — use {@link wait} to sequence over application time. Throwing is contained: the error is
    * logged and the rest of the scene still starts.
    */
   public onStart(): void {}
@@ -325,7 +325,7 @@ export class Node {
    *
    * @param delta Seconds since the previous frame. Multiply per-second rates by this — never assume a
    *              fixed frame time.
-   * @param time  Seconds of unpaused game time since the scene started.
+   * @param time  Seconds of unpaused application time since the scene started.
    */
   public onUpdate(delta: number, time: number): void {}
 
@@ -422,7 +422,7 @@ export class Node {
   public onDespawn(): void {}
 
   /**
-   * Called when the game is saved (`SaveGame.save`) and when the player leaves this node's scene: return
+   * Called when the application is saved (`SaveGame.save`) and when the player leaves this node's scene: return
    * whatever this node needs back later, as plain data (numbers, strings, booleans, arrays, plain objects,
    * other nodes). It comes back to {@link onRestore}. Implementing it makes the node take part in saves.
    *
@@ -441,7 +441,7 @@ export class Node {
   public onRestore(data: unknown): void {}
 
   /**
-   * Called on a running node whose script was saved in Studio while the game runs (hot reload), once the new
+   * Called on a running node whose script was saved in Studio while the application runs (hot reload), once the new
    * version is on it: its fields kept their values, new ones have their defaults, and it neither spawned nor
    * started again. The place to redo what `onStart` set up from fields the new version reads differently.
    */
@@ -479,7 +479,7 @@ export class Node {
    * this way fires {@link onSpawn} but not {@link onDespawn}.
    *
    * Fires the child's {@link onStart} immediately if this node has already started, so a node spawned
-   * mid-game is initialized on attach rather than waiting for the next scene start.
+   * mid-application is initialized on attach rather than waiting for the next scene start.
    *
    * The child keeps its *local* transform, so its world position moves with the new parent.
    *
@@ -1014,17 +1014,17 @@ export class Node {
       child._forEachInSubtree(fn);
   }
 
-  /** Resolves after `seconds` of unpaused game time. For `async onStart/onUpdate/...` handlers. */
+  /** Resolves after `seconds` of unpaused application time. For `async onStart/onUpdate/...` handlers. */
   public wait(seconds: number): Promise<void> {
     return new Promise((resolve) => this.after(seconds, resolve));
   }
 
-  /** Calls `cb` once after `seconds` of unpaused game time. Returns a function that cancels it early. */
+  /** Calls `cb` once after `seconds` of unpaused application time. Returns a function that cancels it early. */
   public after(seconds: number, cb: () => void): () => void {
     return this.scene ? this.scene.scheduleAfter(this, seconds, cb) : () => {};
   }
 
-  /** Calls `cb` every `seconds` of unpaused game time until cancelled (or this node despawns). Returns
+  /** Calls `cb` every `seconds` of unpaused application time until cancelled (or this node despawns). Returns
    *  the cancel function. */
   public every(seconds: number, cb: () => void): () => void {
     return this.scene ? this.scene.scheduleEvery(this, seconds, cb) : () => {};
@@ -1062,7 +1062,7 @@ export class Node {
 
   /**
    * Dispatch `name` at this node with every option: `mode` (`'sync'`, `'async'`, `'deferred'`), `bubbles`,
-   * `broadcast`, and `to` (`'local'`, or in a NetSync game `'host'`, `'peers'`, `'all'`). Returns the event
+   * `broadcast`, and `to` (`'local'`, or in a NetSync application `'host'`, `'peers'`, `'all'`). Returns the event
    * (sync), a promise of it (async), or null (deferred, or not delivered on this machine).
    */
   public sendEvent(name: string, args: unknown[] = [], options: SendOptions = {}): CleoEvent | Promise<CleoEvent> | null {
@@ -1188,7 +1188,7 @@ export class Node {
     };
   }
 
-  // Editor-play path: the script is a source string in the scene JSON, compiled here. Published games ship
+  // Editor-play path: the script is a source string in the scene JSON, compiled here. Published applications ship
   // pre-compiled factories instead. A script that fails to compile is reported and skipped.
   //
   // `path` is the script asset's project path ('/Enemies/Hollow'), stamped by Studio's play build as
@@ -1769,8 +1769,8 @@ export class Node {
    * running; see {@link drawCulled}.
    */
   /**
-   * Whether this node runs while the game plays and while it is paused: see {@link ProcessMode}. Its children inherit
-   * it unless they have their own.
+   * Whether this node runs while the application plays and while it is paused: see {@link ProcessMode}. Its children
+   * inherit it unless they have their own.
    *
    *   onStart() { this.processMode = 'always' }   // a pause menu: hears the key that closes it while paused
    */
@@ -2239,7 +2239,7 @@ export class Node {
    * Scene re-filters only on structural kinds, so this is the one place the whole flood can be stopped.
    *
    * The structural emits elsewhere in this class stamp `editorOwned` as a GETTER, evaluated only when a
-   * listener reads it. They are not gated on authoring, nothing in a published game reads the stamp, and a
+   * listener reads it. They are not gated on authoring, nothing in a published application reads the stamp, and a
    * recursive `visible` write emits once per descendant, so an eager ancestor walk per event made toggling
    * a big subtree several times slower for a value nobody looks at. A getter is safe because every listener
    * runs inside the synchronous dispatch, before the tree can change. A removal is the exception and stamps
@@ -2380,7 +2380,7 @@ export class Node {
 
   /**
    * What this node's script knows about the network (docs/design/netsync.md §6.9): `this.net.isHost`,
-   * `isOwner`, `caller`, `emit(...)`. Offline (a single-player game) it says host.
+   * `isOwner`, `caller`, `emit(...)`. Offline (a single-player application) it says host.
    */
   public get net(): NodeNet { return this._net ??= new NodeNet(this); }
   private _net?: NodeNet;

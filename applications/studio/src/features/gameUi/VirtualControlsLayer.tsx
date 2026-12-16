@@ -14,9 +14,9 @@ import type { VirtualControl, VirtualLayout } from 'cleo'
  * swallowed the touch would take it away from the very system it is a picture of. The two agree about
  * where a control is because they call the same `layoutVirtualControls`.
  *
- * Drawn only on a phone or tablet (`hasTouchScreen`), and there only once the game reads an action one of them
- * drives (`InputSystem.virtualControlsInUse`). A thumbstick over a desktop game would be noise, and so would one
- * over a game that reads no such action, such as a tour that plays itself.
+ * Drawn only on a phone or tablet (`hasTouchScreen`), and there only once the application reads an action one of them
+ * drives (`InputSystem.virtualControlsInUse`). A thumbstick over a desktop application would be noise, and so would one
+ * over an application that reads no such action, such as a tour that plays itself.
  */
 
 export interface VirtualControlsLayerProps {
@@ -74,7 +74,7 @@ export default function VirtualControlsLayer({ controls, alwaysShow }: VirtualCo
     <div
       ref={host}
       className='absolute inset-0 pointer-events-none select-none'
-      // Hidden, not removed, until the game reads them: the box is still measured, so they are laid out the
+      // Hidden, not removed, until the application reads them: the box is still measured, so they are laid out the
       // moment it does.
       style={{ display: visible ? undefined : 'none', visibility: alwaysShow || inUse ? undefined : 'hidden' }}
       aria-hidden

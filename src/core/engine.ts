@@ -28,7 +28,7 @@ interface CleoConfig {
      */
     backend?: 'webgl2' | 'webgpu';
     /**
-     * The shader programs to build at boot, written by publish from what the game uses (see
+     * The shader programs to build at boot, written by publish from what the application uses (see
      * `programUsage.ts`). Absent builds every program (unless `lazyPrograms`). Anything missing from the
      * list is still built on first use, with a warning.
      */
@@ -83,10 +83,10 @@ interface CleoConfig {
 }
 
 /**
- * Longest frame delta, in seconds, the loop will report. Below 10 fps the whole game slows down rather
+ * Longest frame delta, in seconds, the loop will report. Below 10 fps the whole application slows down rather
  * than taking bigger steps.
  *
- * Game time and wall-clock time diverge across a tab-out, GC pause or breakpoint — a `this.after(5, ...)`
+ * Application time and wall-clock time diverge across a tab-out, GC pause or breakpoint — a `this.after(5, ...)`
  * spanning a 30s tab-out fires ~5s AFTER the tab returns. Physics advances by exactly this delta as well
  * (PhysicsSystem.update, in substeps of at most 1/60 s), so the simulation and the scripts never
  * disagree about how much time passed; that is why the cap is 0.1 s and not a third of a second — that
@@ -109,7 +109,7 @@ export class CleoEngine {
   private _maxFrameDelta: number = MAX_DELTA;
   private _timeSinceStart: number = 0;
   private _ready: boolean = false;
-  /** The game clock's speed: the time scale times any hit-stop running. See timeDilation.ts. */
+  /** The application clock's speed: the time scale times any hit-stop running. See timeDilation.ts. */
   private _dilation = new TimeDilation();
   /** The last frame's delta before the time scale, and the scale it ran at. */
   private _unscaledDelta = 0;
@@ -141,7 +141,7 @@ export class CleoEngine {
   public static eventEmitter = engineEventBus;
 
   // Authoring gate for property-level SCENE_CHANGED events (the kinds fired from every setter). Default
-  // false, so Play mode and a published game pay nothing. STRUCTURAL changes (add/remove/visible) ignore
+  // false, so Play mode and a published application pay nothing. STRUCTURAL changes (add/remove/visible) ignore
   // it — the Scene relies on those for correctness. Delegates to `authoring.enabled` in eventBus.ts.
   public static get authoringMode(): boolean { return authoring.enabled; }
   public static set authoringMode(value: boolean) { authoring.enabled = value; }
@@ -152,7 +152,7 @@ export class CleoEngine {
 
   /**
    * The longest frame delta, in seconds, the loop reports (default 0.1 — see MAX_DELTA). A project option:
-   * lower keeps the simulation finer on slow machines at the cost of the game running slower than real
+   * lower keeps the simulation finer on slow machines at the cost of the application running slower than real
    * time there; higher keeps real time at the cost of larger steps. Clamped to [1/240, 0.5].
    */
   public get maxFrameDelta(): number { return this._maxFrameDelta; }
@@ -282,7 +282,7 @@ export class CleoEngine {
 
   /**
    * Stop scheduling frames: from here the host advances the engine itself with {@link stepFrame}. A movie
-   * render does this so every frame is exactly 1/fps of game time, however long it took to draw.
+   * render does this so every frame is exactly 1/fps of application time, however long it took to draw.
    */
   public detachLoop(): void {
     this._loopDetached = true;
@@ -357,7 +357,7 @@ export class CleoEngine {
 
     // FIRST in the frame: poll the pads, step the gestures, resolve every action. Nothing downstream
     // may read a half-built action table, and physics is downstream. Runs even while paused — a
-    // paused game still has to see the action that unpauses it, and Studio's camera map is live
+    // paused application still has to see the action that unpauses it, and Studio's camera map is live
     // in edit mode. What pausing gates is DELIVERY to scripts, which Scene.update already handles.
     // Each phase timed here, by the loop that runs it — see core/engineStats.ts for what that fixed.
     let mark = performance.now();
@@ -390,7 +390,7 @@ export class CleoEngine {
         physicsMs += now - mark;
       }
       mark = now;
-      // The render clock's rate, should the project ask effects to follow the game's speed
+      // The render clock's rate, should the project ask effects to follow the application's speed
       // (RenderSettings.effectsFollowTimeScale): this frame's scale, real time while paused.
       this._renderer?.setEffectsTimeScale(this._paused ? 1 : scale);
       if (render) this._renderer?.render(this._scene);
@@ -523,18 +523,18 @@ export class CleoEngine {
   public get input(): InputSystem { return InputSystem.instance; }
   public get isPaused(): boolean { return this._paused; }
   public set isPaused(paused: boolean) {
-    // Resuming is a menu closing: a click on the game may take the cursor again (Input.releaseMouse held it).
+    // Resuming is a menu closing: a click on the application may take the cursor again (Input.releaseMouse held it).
     if (this._paused && !paused) InputSystem.instance.endCursorHold();
     this._paused = paused;
   }
   public get physics(): PhysicsSystem { return this._physicsSystem; }
   /** Navigation: which navmesh answers a path query, and what those queries cost. */
   public get ai(): AISystem { return this._aiSystem; }
-  /** Milliseconds of unpaused game time since the engine started — the same clock onUpdate's `time` gets. */
+  /** Milliseconds of unpaused application time since the engine started — the same clock onUpdate's `time` gets. */
   public get timeSinceStart(): number { return this._timeSinceStart; }
 
   /**
-   * How fast game time runs: 1 is real time, 0.5 half speed, 0 stops the simulation while scripts still
+   * How fast application time runs: 1 is real time, 0.5 half speed, 0 stops the simulation while scripts still
    * get onUpdate (with a delta of 0). Multiplies with any running {@link dilate}.
    */
   public get timeScale(): number { return this._dilation.base; }
@@ -544,7 +544,7 @@ export class CleoEngine {
   /** The last frame's delta in seconds before the time scale: what input, camera rigs and UI step by. */
   public get unscaledDelta(): number { return this._unscaledDelta; }
   /**
-   * Slow game time to `scale` for `seconds` of REAL time, then return to the time scale (easing back over
+   * Slow application time to `scale` for `seconds` of REAL time, then return to the time scale (easing back over
    * the last `easeOut` share of it). Overlapping calls keep the slower scale and the later end.
    */
   public dilate(scale: number, seconds: number, options?: DilateOptions): void { this._dilation.dilate(scale, seconds, options); }

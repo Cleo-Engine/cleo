@@ -54,8 +54,9 @@ export class UITextNode extends UINode {
     }
 
     /**
-     * A key of the game's string table: the Text shows that key's text in the player's language (Options, Project,
-     * Text), and changes with it; `text` is what shows when the table has no such key. Empty: `text` as written.
+     * A key of the application's string table: the Text shows that key's text in the player's language (Options,
+     * Project, Text), and changes with it; `text` is what shows when the table has no such key. Empty: `text` as
+     * written.
      */
     public get textKey(): string { return this._textKey; }
     public set textKey(v: string) { const p = this._textKey; this._textKey = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'textKey', p, this._textKey); }

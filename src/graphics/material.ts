@@ -2060,7 +2060,7 @@ export class CustomMaterial extends Material {
     public compiledWgslType: string | null = null;
 
     /**
-     * `customWgslHash` of the Vulkan GLSL `compiledWgsl` was translated from. What a published game —
+     * `customWgslHash` of the Vulkan GLSL `compiledWgsl` was translated from. What a published application —
      * which has no translator — checks before using the stored WGSL, because it also catches an engine
      * prelude that changed under an unchanged material.
      */

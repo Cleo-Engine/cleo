@@ -1,6 +1,6 @@
 // Asset metadata: the `.meta` sidecar beside every asset file of a folder project.
 //
-// A meta is what lets git move, rename and merge game data without breaking it. References between assets
+// A meta is what lets git move, rename and merge application data without breaking it. References between assets
 // are by id, and the id lives here — not in the file name — so `git mv Rock.mat Stone.mat` (with its meta)
 // keeps every material slot, foliage rule and scene that points at the rock.
 //

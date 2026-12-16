@@ -1,17 +1,17 @@
 import { useSyncExternalStore } from 'react'
 import type { UIForcedState } from './uiSync'
 
-// UI mode's authoring state, Studio's own and never the game's: elements hidden in the editor (H in UI mode), looks
-// forced for a preview (the inspector's Preview state), and the pointer preview (the toolbar's switch). None of it is
-// saved or undone: an element hidden here keeps its saved visibility, which is what the game shows. Cleared when the
-// document being edited changes.
+// UI mode's authoring state, Studio's own and never the application's: elements hidden in the editor (H in UI mode),
+// looks forced for a preview (the inspector's Preview state), and the pointer preview (the toolbar's switch). None of
+// it is saved or undone: an element hidden here keeps its saved visibility, which is what the application shows.
+// Cleared when the document being edited changes.
 
 export interface UIAuthoringState {
   /** Elements hidden in the editor only. */
   hidden: ReadonlySet<string>
   /** Looks forced on buttons and focusable elements. */
   forced: ReadonlyMap<string, UIForcedState>
-  /** The pointer is previewed: interactive elements light up and press as in the game, and clicks do not select. */
+  /** The pointer is previewed: interactive elements light up and press as in the application, and clicks do not select. */
   preview: boolean
   /** Moves on every change. */
   version: number

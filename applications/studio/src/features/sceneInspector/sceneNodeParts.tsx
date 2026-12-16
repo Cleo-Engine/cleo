@@ -70,7 +70,7 @@ export function NodeTypeGlyph({ type, templateId, nodeId, tint: tintProp, classN
   role?: PlainNodeRole
 }) {
   const { templates } = useCleoEngine()
-  // A light's own colour, from the LightTintsProvider over the tree (none over the live game tree).
+  // A light's own colour, from the LightTintsProvider over the tree (none over the live application tree).
   const lightTint = useLightTint(nodeId)
   const tint = tintProp ?? (templateId ? undefined : lightTint)
   const category = templateId ? 'template' : nodeCategoryOf(type)
@@ -114,7 +114,7 @@ export const GraphViewIcon = () => (
   </Glyph>
 );
 
-/** The Game tree toggle: a window with a hierarchy in it, i.e. the tree of the game running in a window. */
+/** The Application tree toggle: a window with a hierarchy in it, i.e. the tree of the application running in a window. */
 export const GameTreeIcon = () => (
   <Glyph>
     <rect x="2.5" y="3.5" width="19" height="17" rx="2" />

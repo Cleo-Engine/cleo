@@ -1,7 +1,7 @@
-// The game:// scheme of a published desktop game. Publish copies this file next to the game's main.js
-// (GAME_MAIN_JS in gameTemplates.js requires it), so it may only require Node and what main.js hands it.
+// The game:// scheme of a published desktop application. Publish copies this file next to the application's
+// main.js (GAME_MAIN_JS in gameTemplates.js requires it), so it may only require Node and what main.js hands it.
 //
-// The game is served from its own folder over game://app rather than opened from file://. A page with an
+// The application is served from its own folder over game://app rather than opened from file://. A page with an
 // origin of its own can be cross-origin isolated (the two headers below), which gives it SharedArrayBuffer:
 // the physics worker then hands each step back through shared memory, not a message the busy main thread
 // only reads between frames. Browser storage (localStorage, IndexedDB) belongs to that origin.
@@ -49,7 +49,7 @@ function parseRange(header, size) {
   return { start, end: last === '' ? size - 1 : Math.min(Number(last), size - 1) };
 }
 
-/** The file a game:// path names inside `root`, or null for one outside it (or a path that cannot be decoded). */
+/** The file an game:// path names inside `root`, or null for one outside it (or a path that cannot be decoded). */
 function resolveGamePath(root, pathname) {
   let p;
   try { p = decodeURIComponent(pathname || ''); }
@@ -60,7 +60,7 @@ function resolveGamePath(root, pathname) {
 }
 
 /**
- * Where game.bin is on disk. An installed game's folder is an app.asar archive: its installer unpacks
+ * Where game.bin is on disk. An installed application's folder is an app.asar archive: its installer unpacks
  * game.bin beside it (electron-builder `asarUnpack`), which is a plain file ranges can be read from. Null
  * when it is still inside the archive (a build without the unpack): it is then served whole, like any file.
  */
@@ -120,7 +120,7 @@ async function serveGameBin(file, rangeHeader) {
   return new Response(fileStream(file, start, length), { status: range ? 206 : 200, headers });
 }
 
-/** Serve the game folder `root` over game://app. Call once app is ready. */
+/** Serve the application folder `root` over game://app. Call once app is ready. */
 function serveGame({ protocol, net }, root) {
   const bin = path.join(root, 'game.bin');
   protocol.handle(SCHEME, async (request) => {

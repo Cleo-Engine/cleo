@@ -24,7 +24,7 @@ export const FitIcon = (p: IconProps) => (
   <Glyph {...p}><path d='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' /><rect x='8' y='8' width='8' height='8' rx='1' /></Glyph>
 )
 
-/** A pointer on a button: the UI answers the pointer as in the game. */
+/** A pointer on a button: the UI answers the pointer as in the application. */
 export const PreviewInteractIcon = (p: IconProps) => (
   <Glyph {...p}><rect x='3' y='5' width='14' height='8' rx='2' /><path d='M12 11l7.5 3-3 1.2-1.2 3z' fill='currentColor' /></Glyph>
 )

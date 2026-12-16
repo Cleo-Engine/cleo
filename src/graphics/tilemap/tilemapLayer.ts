@@ -78,7 +78,8 @@ export class TilemapLayer {
     public readonly chunks: Map<number, TileChunk> = new Map();
     /**
      * Hidden in Studio's view only (a layer hidden or another soloed in Tilemap mode). Never serialized and never set
-     * outside Studio, so the game draws the layer whatever this says there: `cfg.visible` is the game's switch.
+     * outside Studio, so the application draws the layer whatever this says there: `cfg.visible` is the application's
+     * switch.
      */
     public editorHidden = false;
     /**

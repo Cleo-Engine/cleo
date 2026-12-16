@@ -3,7 +3,7 @@
 // takes the scene's light (unlit, flat, six-way lightmaps or surface maps), whether it casts a shadow, and, for a
 // liquid, the stain it leaves where it lands (a decal flipbook). Plain JSON on purpose: stored in the project, embedded
 // in the nodes that play it (SpriteEffectNode), named by script fields (`@attribute hit: SpriteEffect`) and shipped in
-// the game's asset table. Every reader goes through `parseSpriteEffect`, which is tolerant.
+// the application's asset table. Every reader goes through `parseSpriteEffect`, which is tolerant.
 //
 // No particle code here: the Particles feature draws an effect (spriteEffectSystem.ts) and this module stays small,
 // for the core's asset kinds (core/properties/assetKinds.ts) to know the class without loading that feature.
@@ -228,7 +228,7 @@ export function spriteEffectDuration(def: Pick<SpriteEffectDef, 'frames' | 'fps'
 
 /**
  * A sprite effect as a script field holds it (`@attribute hit: SpriteEffect`): the definition, read once from the
- * game's asset table. `SpriteEffectNode.spawn(this.hit, …)` plays it.
+ * application's asset table. `SpriteEffectNode.spawn(this.hit, …)` plays it.
  */
 export class SpriteEffect {
     public readonly def: SpriteEffectDef;

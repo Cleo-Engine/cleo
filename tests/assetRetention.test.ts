@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 
 /**
- * What a published game keeps of a texture or a sound once the engine has it (TextureManager.setRetention,
- * addTextureFromBlob, ensureImage; Sound's `retainSource`). A published game reads each from game.bin and
+ * What a published application keeps of a texture or a sound once the engine has it (TextureManager.setRetention,
+ * addTextureFromBlob, ensureImage; Sound's `retainSource`). A published application reads each from game.bin and
  * should keep neither its encoded bytes nor, for a texture nothing reads afterwards, its decoded image —
  * while Studio, which sets no retention, keeps everything it always kept (it saves, publishes and
  * previews from it). Both directions fail quietly: a leak is just memory, and an image released that a

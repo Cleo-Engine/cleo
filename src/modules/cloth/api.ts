@@ -1,5 +1,6 @@
 // What the Cloth feature adds to the engine API (scripts' `import { ... } from 'cleo'`, and the full barrel
-// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published game loads the feature as a chunk.
+// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published application loads the feature as a
+// chunk.
 export { ClothNode, CLOTH_DEFAULTS, jointOf as clothJointOf } from "../../core/scene/nodes/clothNode";
 export type { ClothOptions, ClothPinEdge } from "../../core/scene/nodes/clothNode";
 export { XpbdCloth, CLOTH_SOLVER_DEFAULTS, gridIndices, windGust } from "../../physics/cloth/xpbdCloth";

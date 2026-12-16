@@ -3,8 +3,9 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import { publishedGraphics, publishedStartScene, shipsScene } from '../src/features/publish/publishChoices'
 
-// Options ▸ Project ▸ Published game: the scenes a published game carries and the graphics API it runs on. The
-// decisions are pure (publishChoices.ts); the second half pins that the build and the publish actually make them.
+// Options ▸ Project ▸ Published application: the scenes a published application carries and the graphics API it runs
+// on. The decisions are pure (publishChoices.ts); the second half pins that the build and the publish actually make
+// them.
 
 const read = (...parts: string[]) => readFileSync(join(__dirname, '..', ...parts), 'utf8')
 
@@ -19,7 +20,7 @@ describe('the scenes a published game carries', () => {
     const excluded = new Set(['menu', 'start'])
     expect(shipsScene('level', 'start', excluded)).toBe(true)
     expect(shipsScene('menu', 'start', excluded)).toBe(false)
-    // Left out, but it is where the game starts: it ships.
+    // Left out, but it is where the application starts: it ships.
     expect(shipsScene('start', 'start', excluded)).toBe(true)
   })
 })
@@ -33,7 +34,7 @@ describe('the graphics API a published game runs on', () => {
 
   it('drops the WebGL 2 shaders only for a game that does not run on WebGL 2', () => {
     expect(publishedGraphics('webgpu', false)).toEqual({ backend: 'webgpu', webgl2: false })
-    // A WebGL 2 game always carries its shaders, whatever the fallback switch says.
+    // A WebGL 2 application always carries its shaders, whatever the fallback switch says.
     expect(publishedGraphics('webgl2', false)).toEqual({ backend: 'webgl2' })
   })
 })

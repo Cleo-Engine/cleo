@@ -18,8 +18,8 @@ import {
   COVER_HEIGHT, COVER_WIDTH, captureCover, coverCaptureBlocked, removeCapturedCover,
 } from './coverCapture'
 
-// Options ▸ Project ▸ Published game: who the game is. Its version, its app id, its icon and the project's
-// cover (projectSettings.ts `ProjectIdentitySettings`). The explanations are docs/studio/options.md's rows.
+// Options ▸ Project ▸ Published application: who the application is. Its version, its app id, its icon and the
+// project's cover (projectSettings.ts `ProjectIdentitySettings`). The explanations are docs/studio/options.md's rows.
 
 export default function GameIdentityRows({ projectName }: { projectName: string }) {
   const {

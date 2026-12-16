@@ -4,7 +4,7 @@ import path from 'node:path';
 import { FEATURES, FEATURE_PRESETS, FEATURE_GROUPS, enabledFeatures, dependentsOf, featureOfNodeType, presetMatching } from '../src/modules/catalog';
 import { programModules } from '../src/graphics/render/programs';
 
-// The catalog of what a project can leave out of its games (src/modules/catalog.ts): every claim it makes
+// The catalog of what a project can leave out of its applications (src/modules/catalog.ts): every claim it makes
 // about the engine -- node types, shader modules, render settings -- has to name something that exists, and
 // nothing may belong to two features.
 
@@ -41,7 +41,7 @@ describe('the feature catalog', () => {
             expect(owners.get(m), `${m} is in ${owners.get(m)} and ${f.id}`).toBeUndefined();
             owners.set(m, f.id);
         }
-        // The programs every game builds at boot must keep their module.
+        // The programs every application builds at boot must keep their module.
         const modules = programModules();
         for (const core of ['screen', 'present', 'composer', 'brdf', 'irradiance', 'prefilter', 'skybox', 'deferredLighting', 'shadowMap', 'basic', 'basicGeometry', 'blinn_phongGeometry', 'occlusionBox'])
             expect(owners.get(modules[core]), `${core} (${modules[core]})`).toBeUndefined();
@@ -70,7 +70,7 @@ describe('the feature catalog', () => {
         const twoD = FEATURE_PRESETS.find(p => p.id === '2d')!;
         expect(presetMatching([...twoD.disabled].reverse())?.id).toBe('2d');
         expect(presetMatching(['gi'])).toBeUndefined();
-        // The 2D preset keeps what a 2D game is made of.
+        // The 2D preset keeps what a 2D application is made of.
         for (const kept of ['world2d', 'physics2d', 'input', 'gameUi', 'webgl2']) expect(twoD.disabled).not.toContain(kept);
     });
 });

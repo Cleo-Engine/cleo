@@ -1,9 +1,9 @@
-// The shader library of a published game: the text and reflection of each shader program the game ships, by
-// module id ('wgsl/pbr.wgsl'), carried in its game.bin. In every other build a `.wgsl` import IS its program,
+// The shader library of a published application: the text and reflection of each shader program the application ships,
+// by module id ('wgsl/pbr.wgsl'), carried in its game.bin. In every other build a `.wgsl` import IS its program,
 // WGSL, generated GLSL and reflection inline (tools/viteGlsl.mjs). The published player is built in library
-// mode instead: each import is a handle made here, and its fields read the library the game installs before
-// the engine starts. That is what lets a publish leave out the shader text a game cannot use -- the variants
-// its program list does not name, the GLSL of a WebGPU-only game -- where the player would otherwise carry
+// mode instead: each import is a handle made here, and its fields read the library the application installs before
+// the engine starts. That is what lets a publish leave out the shader text an application cannot use -- the variants
+// its program list does not name, the GLSL of a WebGPU-only application -- where the player would otherwise carry
 // every program's every variant for both graphics APIs (17 MB of a 25 MB bundle).
 //
 // Must import nothing: every shader module imports this one.
@@ -20,7 +20,7 @@ export interface ShaderModuleData {
     readonly glslChunk?: string;
 }
 
-/** A module in the library: the program composed without defines, and the variants the game ships. */
+/** A module in the library: the program composed without defines, and the variants the application ships. */
 export interface ShaderLibraryEntry {
     readonly base: ShaderModuleData;
     readonly variants?: Readonly<Record<string, ShaderModuleData>>;
@@ -36,7 +36,7 @@ let installed: ShaderLibrary | null = null;
 let generation = 0;
 let handles = 0;
 
-/** Install the library the shader handles read. A published game's boot does, before the engine starts. */
+/** Install the library the shader handles read. A published application's boot does, before the engine starts. */
 export function installShaderLibrary(library: ShaderLibrary | null): void {
     installed = library;
     generation++;
@@ -48,7 +48,7 @@ export function shadersAreLibraryHandles(): boolean {
 }
 
 /**
- * Whether a program's module came with the game: false for a handle onto a module a publish left out (a
+ * Whether a program's module came with the application: false for a handle onto a module a publish left out (a
  * feature the project turns off), true for everything else, inline programs included.
  */
 export function shaderIsShipped(program: unknown): boolean {
@@ -76,7 +76,7 @@ function handleOnto(id: string, read: () => ShaderModuleData): Record<string, un
 
 /**
  * The value a `.wgsl` import has in the published player: an object whose fields read module `id` from the
- * installed library. `variants` holds a handle for each of `tags` the game shipped, so a variant left out
+ * installed library. `variants` holds a handle for each of `tags` the application shipped, so a variant left out
  * reads as absent and its program falls back to the family's base (see ProgramRegistry.buildOnDemand).
  */
 export function shaderModuleHandle(id: string, tags: readonly string[]): Record<string, unknown> {
@@ -91,7 +91,7 @@ export function shaderModuleHandle(id: string, tags: readonly string[]): Record<
         enumerable: true,
         get: () => {
             if (cached && cachedFor === generation) return cached;
-            // A module the game did not ship has no variants either: the registry looks at every program's,
+            // A module the application did not ship has no variants either: the registry looks at every program's,
             // shipped or not, and builds none of an unshipped one.
             if (installed && !installed[id]) return undefined;
             const shipped = entryOf(id).variants ?? {};

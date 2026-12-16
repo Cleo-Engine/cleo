@@ -28,7 +28,7 @@ export const isModelRootJson = (json: any): boolean => !!linkOf(json, MODEL_ID_V
 
 /**
  * Renumber one node, remembering its old id in `map` (old -> new) and, as the engine's renumbering does, the id it
- * was copied from in `__sourceId` (a published game finds precompiled scripts by it).
+ * was copied from in `__sourceId` (a published application finds precompiled scripts by it).
  */
 function renumber(json: any, id: string, map: Map<string, string>): void {
   if (json.id) {

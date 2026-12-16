@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { isTextEntryEvent, isTextEntryTarget } from '../src/input/textEntry';
 import { DeviceSampler } from '../src/input/deviceSampler';
 
-// A key typed into a text field is the user writing: it must reach the field, the game must not see it,
+// A key typed into a text field is the user writing: it must reach the field, the application must not see it,
 // and no window listener may cancel it. Duck-typed elements, since this suite runs without a DOM.
 
 const el = (tagName: string, extra: Record<string, unknown> = {}) => ({ tagName, closest: () => null, ...extra });

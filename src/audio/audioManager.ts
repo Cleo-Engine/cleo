@@ -45,7 +45,7 @@ export class AudioManager {
     private _listenerSet = false;
     /** The audio clock at the last {@link frame}, so several scenes driving it in one frame advance it once. */
     private _lastFrame = -1;
-    /** Whether the game was paused at the last frame, and the voices that pause paused (sample id -> voice ids). */
+    /** Whether the application was paused at the last frame, and the voices that pause paused (sample id -> voice ids). */
     private _gamePaused = false;
     private readonly _pausedByGame = new Map<string, number[]>();
     /** The place's reverb on the live context (environment.ts), made when first needed. */
@@ -64,8 +64,8 @@ export class AudioManager {
         // its bus exists, and one on a deleted bus moves to SFX.
         this._mixer.onRoutesChanged(() => { for (const sound of this._sounds.values()) sound.rewire(); });
         // Howler suspends the context 30 s after its last voice stops, counting only its own voices: music stems and
-        // stingers are buffer sources of their own, so a game whose only sound is music went silent half a minute in,
-        // its clock (and every beat and event on it) stopped with it.
+        // stingers are buffer sources of their own, so an application whose only sound is music went silent half a
+        // minute in, its clock (and every beat and event on it) stopped with it.
         Howler.autoSuspend = false;
         // Howler's first Howl "unlocks" audio, and for old Mobile Safari it then throws its context away and makes a new
         // one whenever the rate is not 44.1 kHz (howler.js `_unlockAudio`), which is every 48 kHz device (most PCs).
@@ -97,13 +97,13 @@ export class AudioManager {
     public get settings(): AudioProjectSettings { return this._settings; }
     /**
      * Take the project's audio settings: its mixer and spatial budget. Studio calls it whenever they change; a published
-     * game once, before its first scene. Anything left out reads as the default.
+     * application once, before its first scene. Anything left out reads as the default.
      */
     public configure(raw: AudioProjectSettings | unknown): void {
         this._settings = parseAudioProjectSettings(raw);
         this._mixer.configure(this._settings.mixer);
-        // A published game's surfaces come with its audio settings (`config.audio.surfaces`); Studio keeps its own
-        // library and configures surfaceLibrary from it, so without a list only the default changes.
+        // A published application's surfaces come with its audio settings (`config.audio.surfaces`); Studio keeps its
+        // own library and configures surfaceLibrary from it, so without a list only the default changes.
         const surfaces = raw && typeof raw === 'object' ? (raw as { surfaces?: unknown }).surfaces : undefined;
         if (Array.isArray(surfaces)) surfaceLibrary.configure(surfaces, this._settings.defaultSurface);
         else surfaceLibrary.setDefault(this._settings.defaultSurface);
@@ -130,8 +130,8 @@ export class AudioManager {
 
     /**
      * A sample's decoded audio, for what plays it on its own sources (music): null until it has decoded, the decode
-     * started by the first ask. From the sample's kept bytes (Studio), else from howler's own decode (a published game
-     * keeps no bytes): a voice started and stopped in the same task, so nothing is heard.
+     * started by the first ask. From the sample's kept bytes (Studio), else from howler's own decode (a published
+     * application keeps no bytes): a voice started and stopped in the same task, so nothing is heard.
      */
     public decodedBuffer(sampleId: string): AudioBuffer | null {
         const got = this._decoded.get(sampleId);
@@ -215,7 +215,7 @@ export class AudioManager {
 
     /**
      * Register a sample from a Blob of its compressed bytes, keeping no copy of them: howler decodes it and
-     * the blob: URL is let go. What a published game does with the sounds it reads from game.bin; such a
+     * the blob: URL is let go. What a published application does with the sounds it reads from game.bin; such a
      * sample has no {@link Sound.source}, so it cannot be saved or published again.
      */
     public addSoundFromBlob(blob: Blob, mime: string, settings?: SoundSettings, id?: string): string | undefined {
@@ -319,7 +319,7 @@ export class AudioManager {
      * Place the listener. Driven once per frame by the scene's late audio pass, from the active camera.
      *
      * Skips the write when nothing moved: `Howler.pos`/`orientation` walk every live voice's panner, and
-     * a stationary camera would otherwise pay for that on every frame of the game.
+     * a stationary camera would otherwise pay for that on every frame of the application.
      */
     /** Where the listener was last placed (the origin before the first frame). A Sound node steals its farthest voice by it. */
     public get listenerPosition(): Readonly<vec3> { return this._listenerPosition; }
@@ -345,8 +345,8 @@ export class AudioManager {
 
     /**
      * The audio pass's once-a-frame work, whether or not the scene has sound nodes (music, dialogue and the mixer's
-     * own motion run without any): voices on buses that pause with the game pause and resume with it. Called by every
-     * scene's audio pass; a second call in the same frame does nothing.
+     * own motion run without any): voices on buses that pause with the application pause and resume with it. Called by
+     * every scene's audio pass; a second call in the same frame does nothing.
      */
     public frame(gamePaused: boolean, scene?: Scene | null): void {
         const now = audioNow();
@@ -366,8 +366,8 @@ export class AudioManager {
 
     /**
      * Blend the reverb zones at the listener over the project's environment, play it on the environment aux (taking the
-     * stage out of the graph once it has been silent a second, so a game with no reverb runs no convolver), lay the
-     * zones' snapshots over the mix at their weights, and log what changed into a recording movie.
+     * stage out of the graph once it has been silent a second, so an application with no reverb runs no convolver), lay
+     * the zones' snapshots over the mix at their weights, and log what changed into a recording movie.
      */
     private _updatePlace(scene: Scene | null, now: number): void {
         const zones = scene ? scene.reverbZonesAt(this._listenerPosition) : [];

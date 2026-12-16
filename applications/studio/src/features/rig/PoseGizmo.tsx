@@ -48,7 +48,7 @@ export default function PoseGizmo({ viewportRef }: { viewportRef: React.RefObjec
     return () => { eventEmitter.off('SELECT_JOINT', onJoint) }
   }, [eventEmitter])
 
-  // One proxy per preview scene, under withoutDirty (see the socket gizmo); never in the game scene.
+  // One proxy per preview scene, under withoutDirty (see the socket gizmo); never in the application scene.
   useEffect(() => {
     if (!editorScene || editorScene === mainScene) return
     const proxy = markEditorOwned(new Node(POSE_GIZMO_PROXY_NAME))

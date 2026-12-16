@@ -1,10 +1,10 @@
 // @ts-check
 // The server instructions every client loads up front. Claude Code truncates them at 4,096 characters, so
 // this stays under that (a test asserts it): how to get a request done in few calls (the project brief, the Effects
-// every change answers with, batched lookups), how to build a game the way Cleo is meant to be used (specialised
-// scripts, base classes, templates and variants, feature folders), the node-ref grammar (stated once here instead
-// of in every schema) and the conventions an agent otherwise gets wrong. Worked examples live in the tool descriptions they belong to; the long-form knowledge is in the
-// docs (the cookbook first), reached through engine_api.
+// every change answers with, batched lookups), how to build an application the way Cleo is meant to be used
+// (specialised scripts, base classes, templates and variants, feature folders), the node-ref grammar (stated once here
+// instead of in every schema) and the conventions an agent otherwise gets wrong. Worked examples live in the tool
+// descriptions they belong to; the long-form knowledge is in the docs (the cookbook first), reached through engine_api.
 
 export const INSTRUCTIONS = `Cleo MCP drives a RUNNING Cleo Studio (a TypeScript game engine). Every tool acts live on the project open in that editor, and the user watches the viewport.
 

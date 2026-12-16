@@ -32,7 +32,7 @@ beforeAll(async () => {
   await mkdir(path.join(project, 'tests'), { recursive: true });
   await writeFile(path.join(project, 'project.cleo'), '{"cleo":1,"format":1,"uid":"u","name":"Game"}\n');
   await writeFile(path.join(project, 'Assets', 'Shared', 'Speed.ts'), `export const double = (v: number) => v * 2\n`);
-  // A class script importing another script and a decorator, reading input: what a game's scripts do.
+  // A class script importing another script and a decorator, reading input: what an application's scripts do.
   await writeFile(path.join(project, 'Assets', 'Characters', 'Mover.ts'), `import { Node, Input } from 'cleo'
 import { attribute } from 'cleo/decorators'
 import { double } from '@/Shared/Speed'

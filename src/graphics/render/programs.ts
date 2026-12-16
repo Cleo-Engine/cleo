@@ -442,7 +442,7 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
 
 /**
  * The shader module each program-table entry is built from, by the entry's name: 'pbr' -> 'wgsl/pbr.wgsl'.
- * A publish reads it to ship the variants a game's program list names (`pbr~pcf` is module wgsl/pbr.wgsl,
+ * A publish reads it to ship the variants an application's program list names (`pbr~pcf` is module wgsl/pbr.wgsl,
  * variant `pcf`) from the player's shader library (src/graphics/shaderLibrary.ts).
  */
 export function programModules(): Record<string, string> {

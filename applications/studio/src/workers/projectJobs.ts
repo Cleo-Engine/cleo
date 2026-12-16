@@ -16,12 +16,12 @@ import { BundleSource, bundleEntries, readBundle } from '../utils/bundleRead';
 import { simplify, type SimplifyBuffers } from '../utils/simplify';
 import { encodeAsset, sha256Hex, type AssetInput } from '../utils/folder/codec';
 
-// The files that make up a published game: index.html + the player's modules (game.js, physics-worker.js and
-// the chunks/ the game needs) + game.scripts.js + game.bin. All game DATA lives in the single binary; scripts
-// stay a separate real <script> file so they load as native functions with no eval.
+// The files that make up a published application: index.html + the player's modules (game.js, physics-worker.js and
+// the chunks/ the application needs) + game.scripts.js + game.bin. All application DATA lives in the single binary;
+// scripts stay a separate real <script> file so they load as native functions with no eval.
 export interface PublishFiles {
   indexHtml: string;
-  /** The player+engine modules (static), by their path in the game's folder: game.js, chunks/x-1a2b.js... */
+  /** The player+engine modules (static), by their path in the application's folder: game.js, chunks/x-1a2b.js... */
   playerFiles: Record<string, string>;
   gameBin: ArrayBuffer; // all application data, binary-packed
   scriptsJs: string;   // per-application scripts as real functions (game.scripts.js)
@@ -34,7 +34,7 @@ export interface PublishFiles {
    */
   images?: Record<string, ArrayBuffer>;
   /**
-   * CREDITS.txt: who made the downloaded assets the game ships, under which license (features/assetSources/
+   * CREDITS.txt: who made the downloaded assets the application ships, under which license (features/assetSources/
    * credits.ts). Absent when it ships none that came from an asset source.
    */
   credits?: string;
@@ -43,7 +43,7 @@ export interface PublishFiles {
 /** Player templates are fetched same-origin on the main thread and handed to the job. */
 export interface PlayerTemplates {
   indexHtml: string;
-  /** The player modules this game ships, by path (see publishClient.loadPlayerTemplates). */
+  /** The player modules this application ships, by path (see publishClient.loadPlayerTemplates). */
   files: Record<string, string>;
 }
 
@@ -58,7 +58,7 @@ export type ProjectJob =
       templates: PlayerTemplates;
       /** When true the job also zips the result and returns only the archive bytes. */
       zip: boolean;
-      /** The game's icon files, shipped beside index.html. */
+      /** The application's icon files, shipped beside index.html. */
       icons?: { png: ArrayBuffer; ico: ArrayBuffer };
       /** The splash's image files (PublishFiles.images). */
       images?: Record<string, ArrayBuffer>;
@@ -68,8 +68,8 @@ export type ProjectJob =
   | { kind: 'exportBundle'; bundle: BundleData }
   | { kind: 'importBundle'; buffer: ArrayBuffer }
   /**
-   * Play in window: pack the built game and leave it in the play-session store for the game window
-   * (features/playWindow/sessionStore.ts). The bytes are written HERE, not handed back: a packed game can
+   * Play in window: pack the built application and leave it in the play-session store for the application window
+   * (features/playWindow/sessionStore.ts). The bytes are written HERE, not handed back: a packed application can
    * be hundreds of megabytes, and the main thread has no use for them.
    */
   | { kind: 'playPack'; data: any; sessionId: string }
@@ -320,7 +320,7 @@ export async function runJob(job: ProjectJob, progress?: JobProgress): Promise<J
       return runImportBundle(job);
 
     case 'playPack': {
-      // Scripts stay in the data as source (no extractScripts): the game window compiles them, as editor
+      // Scripts stay in the data as source (no extractScripts): the application window compiles them, as editor
       // Play does. Packing mutates `data`, which is safe on the worker's own structured-clone copy; on
       // the inline fallback it is the caller's throwaway build.
       const { buffer } = await packGameBinForPlay(job.data);

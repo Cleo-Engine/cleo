@@ -1,12 +1,12 @@
 // The Effects block a change tool's answer ends with (scene_edit, script_write, project, asset_write, material_write):
-// what the change does to the game, in a few lines, the most important first, each a fact and what to do about it. The
-// agent reads them in the same answer, so it does not need a test run (or a guess) to learn that a box will fall
-// through the world or that a script reads an action the project lacks.
+// what the change does to the application, in a few lines, the most important first, each a fact and what to do about
+// it. The agent reads them in the same answer, so it does not need a test run (or a guess) to learn that a box will
+// fall through the world or that a script reads an action the project lacks.
 
 /** Most lines a block holds: past that, the count of the rest. */
 export const EFFECTS_MAX = 8
 
-/** One effect, and how much it matters: a `warn` is something the game will get wrong, a `note` what it will do. */
+/** One effect, and how much it matters: a `warn` is something the application will get wrong, a `note` what it will do. */
 export interface Effect {
   level: 'warn' | 'note'
   text: string

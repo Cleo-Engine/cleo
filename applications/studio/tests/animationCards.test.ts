@@ -4,8 +4,8 @@ import {
   type CardAnchor, type CardAnimator,
 } from '../src/features/animationCards'
 
-// The eye menu's Animation cards: a card over each model playing an animation, while the game runs. These pin what
-// a card says (only what applies to the model now) and where the cards go; the overlay that draws them needs a
+// The eye menu's Animation cards: a card over each model playing an animation, while the application runs. These pin
+// what a card says (only what applies to the model now) and where the cards go; the overlay that draws them needs a
 // renderer.
 
 type Debug = CardAnimator['fieldDebug']

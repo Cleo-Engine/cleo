@@ -15,8 +15,8 @@ type TabRuntime = { scene: Scene; rootId: string; previewModelId?: string }
 
 /**
  * The face-tab slice, in the shape of `useSurfaceEditor` for the asset half and `useParticleSystemEditor` for the
- * preview. The face is edited as a working copy (FaceEditorContext), which the game's face library follows while it
- * is edited, so every placed character using the face shows an edit at once; a save writes it into the library.
+ * preview. The face is edited as a working copy (FaceEditorContext), which the application's face library follows while
+ * it is edited, so every placed character using the face shows an edit at once; a save writes it into the library.
  *
  * The tab tries the face on a character: a model that follows the face (else one whose skeleton's default it is,
  * else any with face-like morphs) placed under an editor-owned holder with an editor-owned Face node set to the

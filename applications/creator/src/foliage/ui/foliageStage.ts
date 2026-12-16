@@ -10,13 +10,13 @@ import type { FoliageBuild } from '../foliageClient';
 // The Foliage Creator's preview stage: a ground, the sun, an optional physical sky, a wind, the weather,
 // and the generated asset -- shown one of two ways:
 //
-//   foliage  (the default) as instances of a terrain foliage layer, the path a game draws a foliage rule
+//   foliage  (the default) as instances of a terrain foliage layer, the path an application draws a foliage rule
 //            with, so the asset's foliage materials sway with the stage's WindNode, part for the walker,
 //            vary plant by plant and answer the WeatherNode exactly as they will in a level. The layer
 //            lives on a tiny hidden host terrain: its ground never draws and casts nothing, but the
 //            landscape node itself stays visible, which is what admits its foliage.
 //   nodes    (wireframe, which the instanced path does not draw) as a real LodGroupNode per copy -- one
-//            child per level, switched by the renderer exactly as in a game, but still and plain.
+//            child per level, switched by the renderer exactly as in an application, but still and plain.
 //
 // The asset arrives as the very .glb files the export writes and is loaded through the engine's own glTF
 // importer, so the preview is the import: cutout, double-siding, translucency and wind settings included.

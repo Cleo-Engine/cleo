@@ -1,8 +1,8 @@
-// Play in window: the game page (play.html). Studio opens it in a window of its own — a BrowserWindow
-// the desktop shell creates, or a popup on the web — so the game runs in ANOTHER renderer process than
+// Play in window: the application page (play.html). Studio opens it in a window of its own — a BrowserWindow
+// the desktop shell creates, or a popup on the web — so the application runs in ANOTHER renderer process than
 // Studio. That is the point: a script that stops at a breakpoint, a hang, a crash, all stay in here.
 //
-// The page boots the same runtime as a published game (boot.tsx) from a packed game.bin Studio leaves
+// The page boots the same runtime as a published application (boot.tsx) from a packed game.bin Studio leaves
 // in the play-session store, but with the Logger on, its rows forwarded to Studio's Console, and the
 // scripts compiled from source. Studio drives it over the play channel (features/playWindow/protocol.ts).
 
@@ -32,10 +32,10 @@ let booting = false;
 let reloading = false;
 /**
  * Scripts saved in Studio since this page started, by asset id. The running scene takes them at once; a scene loaded
- * after comes from the pack, which has the versions the game started with, so it is given them as it is built.
+ * after comes from the pack, which has the versions the application started with, so it is given them as it is built.
  */
 const savedScripts = new Map<string, ChangedScript>();
-/** Scripts arrived before the game was up: its templates and modules take them once it is. */
+/** Scripts arrived before the application was up: its templates and modules take them once it is. */
 let scriptsBeforeBoot = false;
 
 function send(event: GameEvent): void {
@@ -78,11 +78,11 @@ window.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
   queue({ op: 'add', entry: encodeLogEntry({ id: `uncaught-${uncaught++}`, method: 'error', data: ['Unhandled promise rejection:', e.reason], scope: 'Uncaught', timestamp: Date.now(), source: scriptLocationOf(e.reason) ?? undefined }) });
 });
 
-// ---- Studio's Game tree ------------------------------------------------------------------------------
+// ---- Studio's Application tree ------------------------------------------------------------------------------
 //
-// While Studio's Scene panel shows this game's tree (protocol.ts `live-watch`), the tree goes out when it changes,
-// and so does the node its inspector has open. On a timer, not a frame callback, like the logs: a hidden window
-// stops drawing frames, and a game stopped at a breakpoint sends nothing anyway.
+// While Studio's Scene panel shows this application's tree (protocol.ts `live-watch`), the tree goes out when it
+// changes, and so does the node its inspector has open. On a timer, not a frame callback, like the logs: a hidden
+// window stops drawing frames, and an application stopped at a breakpoint sends nothing anyway.
 
 let liveWatch = false;
 let liveInspect: string | null = null;
@@ -157,7 +157,7 @@ function editorReleaseKey(): string {
   return 'Escape';
 }
 
-/** The stored game: a Blob, read a range at a time from IndexedDB's copy (an ArrayBuffer from an older editor). */
+/** The stored application: a Blob, read a range at a time from IndexedDB's copy (an ArrayBuffer from an older editor). */
 async function boot(stored: Blob | ArrayBuffer): Promise<void> {
   booting = true;
   setState({ phase: 'booting' });
@@ -178,9 +178,10 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
       logging: true,
       saveStore,
       startFromSave: saveStore && fromSlot ? () => saveStore.read(fromSlot) : undefined,
-      // Studio's own graphics API, so the game draws as it does in Studio's viewport.
+      // Studio's own graphics API, so the application draws as it does in Studio's viewport.
       graphicsBackend: readBackendPreference(),
-      // Cleo's logo for the game's loading screens: Studio's own brand files (a published game ships copies).
+      // Cleo's logo for the application's loading screens: Studio's own brand files (a published application ships
+      // copies).
       screenAssets: {
         logo: `${import.meta.env.BASE_URL}brand/logo.png`, logoPixels: `${import.meta.env.BASE_URL}brand/logo-pixel.png`,
         font: `${import.meta.env.BASE_URL}brand/outfit.ttf`,
@@ -224,7 +225,7 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
 }
 
 // The bytes may already be there (a reload, a restart) or still on their way (a fresh Play: the window
-// opens before Studio has built the game). Both the first check and every `data-ready` come through
+// opens before Studio has built the application). Both the first check and every `data-ready` come through
 // here; one look at a time, and a `data-ready` that lands during a look gets a second one.
 let checking = false;
 let checkAgain = false;
@@ -285,7 +286,7 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
       break;
     case 'restart':
       // A fresh page is the only complete reset: every engine singleton, GPU resource, worker and script
-      // module goes with it. Studio has already written the rebuilt game under this session.
+      // module goes with it. Studio has already written the rebuilt application under this session.
       reloading = true;
       flush();
       location.reload();
@@ -319,8 +320,8 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
 };
 
 /**
- * The agent's screenshot of this game (Studio's view_capture or play_control capture with `window`): the canvas right
- * after a frame is presented, with the UI drawn over it, as Studio's own captures are taken.
+ * The agent's screenshot of this application (Studio's view_capture or play_control capture with `window`): the canvas
+ * right after a frame is presented, with the UI drawn over it, as Studio's own captures are taken.
  */
 async function answerCapture(reqId: number, maxSize: number, format: 'jpeg' | 'png'): Promise<void> {
   try {

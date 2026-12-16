@@ -1,6 +1,6 @@
 import type { PlayerNetSync } from './boot';
 
-// Where a published game finds its NetSync host, from the page's address:
+// Where a published application finds its NetSync host, from the page's address:
 //
 //   ?join=<JSON>        a join ticket, URL-encoded: { endpoint, token?, name? } — what the allocator hands out
 //                       (docs/design/netsync.md §7.2), and what Play › Multiplayer opens peers with
@@ -9,8 +9,8 @@ import type { PlayerNetSync } from './boot';
 //   &transport=websocket | webtransport      force one link (the fallback, played on purpose)
 //   &lag=<ms>&jitter=<ms>&loss=<percent>     a worse network, simulated on this side (Play › Multiplayer)
 //
-// No parameters: a game published for online play (Project ▸ NetSync, `config.netsync.allocator`) asks its
-// allocator for a host (POST /join, the mode from `?mode=` or the project's); any other game is played alone.
+// No parameters: an application published for online play (Project ▸ NetSync, `config.netsync.allocator`) asks its
+// allocator for a host (POST /join, the mode from `?mode=` or the project's); any other application is played alone.
 
 export function netsyncFromUrl(search: string = location.search): PlayerNetSync | null {
   const q = new URLSearchParams(search);
@@ -49,7 +49,7 @@ export function conditionsFrom(q: URLSearchParams): PlayerNetSync['conditions'] 
   return latencyMs || jitterMs || loss ? { latencyMs, jitterMs, loss } : null;
 }
 
-/** A join ticket from the game's allocator, for a game published for online play; null for any other game. */
+/** A join ticket from the application's allocator, for an application published for online play; null for any other application. */
 export async function netsyncFromAllocator(config: any, search: string = location.search,
                                            fetchImpl: typeof fetch = fetch): Promise<PlayerNetSync | null> {
   const allocator: unknown = config?.netsync?.allocator;

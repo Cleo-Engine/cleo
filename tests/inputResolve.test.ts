@@ -256,7 +256,7 @@ describe('modifier suppression', () => {
     });
 
     it('does not suppress across maps', () => {
-        // Two maps are two contexts. A modifier claimed in Studio map must not silence a game one.
+        // Two maps are two contexts. A modifier claimed in Studio map must not silence an application one.
         const other: InputActionMap = {
             name: 'Game', enabled: true,
             actions: [{ name: 'Crouch', kind: 'button', bindings: [{ id: 'c', source: { device: 'key', code: 'KeyS' } }] }],
@@ -359,7 +359,7 @@ describe('device attribution', () => {
 describe('change reporting', () => {
     it('reports an action only on the frames its phase moves', () => {
         // onAction and Studio monitor are driven by this; reporting every frame would make a
-        // published game pay an emit per action per frame forever.
+        // published application pay an emit per action per frame forever.
         let state = createResolveState();
         const counts: number[] = [];
         for (let i = 0; i < 5; i++) {

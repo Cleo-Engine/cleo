@@ -8,7 +8,7 @@
 //   const info = await Events.next('BossDefeated')
 //
 // Built-in channels:
-//   game       what scripts send each other (GameEvents, @onEvent, @eventDispatch). The default.
+//   application       what scripts send each other (GameEvents, @onEvent, @eventDispatch). The default.
 //   animation  what animators fire: clip markers, state enter/exit, finished actions (at the animator's node).
 //   engine     the engine's own traffic: SCENE_CHANGED, LOG, NODE_DIRTY, … (engineEventBus is a view of it).
 //   ui         what UI widgets send: Pressed, ValueChanged, Submitted, … (at the widget, bubbling up).
@@ -47,7 +47,8 @@ const BUILT_IN: Record<string, ChannelOptions> = {
     [ANIMATION_CHANNEL]: { pausable: true, isolateErrors: true },
     // The engine's and editor's own listeners: never held by a pause, and a throw propagates as it always has.
     [ENGINE_CHANNEL]: { pausable: false, isolateErrors: false },
-    // A menu works while the game is paused, so what it posts is delivered then too; a listener's throw is reported.
+    // A menu works while the application is paused, so what it posts is delivered then too; a listener's throw is
+    // reported.
     [UI_CHANNEL]: { pausable: false, isolateErrors: true },
 };
 
@@ -109,7 +110,7 @@ export function splitEventName(qualified: string, fallback: string = DEFAULT_CHA
 
 /**
  * Names already resolved, per fallback channel: an emit by name is a map lookup, not a string split. Bounded, so a
- * game that makes event names on the fly (`'Hit' + id`) cannot grow it without end; past the bound names are
+ * application that makes event names on the fly (`'Hit' + id`) cannot grow it without end; past the bound names are
  * simply split each time.
  */
 const resolved = new Map<string, Map<string, readonly [EventChannel, string]>>();
@@ -174,7 +175,7 @@ export function discardQueuedFor(nodes: ReadonlySet<object>): number {
 
 /**
  * Forget what scripts left on the channels: listeners, deferred events and sticky values on every channel but the
- * engine's. Run when a game (re)starts — Play, Stop, a new player boot — so a listener a script added by hand
+ * engine's. Run when an application (re)starts — Play, Stop, a new player boot — so a listener a script added by hand
  * in one run is not called in the next.
  */
 export function resetScriptChannels(): void {

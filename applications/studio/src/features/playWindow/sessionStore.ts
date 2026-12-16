@@ -1,14 +1,14 @@
-// Play in window: where Studio leaves the game's bytes for the game window to pick up.
+// Play in window: where Studio leaves the application's bytes for the application window to pick up.
 //
 // IndexedDB, because both windows share the origin and the browser session on the desktop and on the web,
-// and because a packed game can be hundreds of megabytes: a structured-clone put of one ArrayBuffer never
+// and because a packed application can be hundreds of megabytes: a structured-clone put of one ArrayBuffer never
 // builds a string. A database of its OWN ('cleo-play'), never Studio's 'cleo': a page that opens a
-// database at an older version than another page's blocks that page's upgrade, and the game window has no
+// database at an older version than another page's blocks that page's upgrade, and the application window has no
 // business holding the project's database open at all.
 //
-// Two stores, so housekeeping never reads a game: 'bytes' (id -> Blob) and 'meta' (id -> written-at). A Blob,
-// not an ArrayBuffer: IndexedDB keeps it as a file of its own, and the game window reads it a range at a time
-// (player/gameSource.ts blobSource), so the packed game is never all in the window's memory.
+// Two stores, so housekeeping never reads an application: 'bytes' (id -> Blob) and 'meta' (id -> written-at). A Blob,
+// not an ArrayBuffer: IndexedDB keeps it as a file of its own, and the application window reads it a range at a time
+// (player/gameSource.ts blobSource), so the packed application is never all in the window's memory.
 // IndexedDB has no projection, and walking records that hold the buffers would deserialize every one.
 //
 // No DOM, no engine, no React: the project worker writes here (workers/projectJobs.ts 'playPack').
@@ -55,7 +55,7 @@ async function run<T>(stores: string[], mode: IDBTransactionMode, body: (tx: IDB
   }
 }
 
-/** Store a session's packed game (replacing what was there: Restart reuses the id). */
+/** Store a session's packed application (replacing what was there: Restart reuses the id). */
 export async function putPlaySession(id: string, game: Blob, now: number = Date.now()): Promise<void> {
   await run([BYTES, META], 'readwrite', tx => {
     tx.objectStore(BYTES).put(game, id);
@@ -64,7 +64,7 @@ export async function putPlaySession(id: string, game: Blob, now: number = Date.
 }
 
 /**
- * A session's packed game, or null when there is none (not built yet, or already dropped). An ArrayBuffer
+ * A session's packed application, or null when there is none (not built yet, or already dropped). An ArrayBuffer
  * only from a record an older editor wrote.
  */
 export async function getPlaySession(id: string): Promise<Blob | ArrayBuffer | null> {
@@ -86,7 +86,7 @@ export function staleSessionIds(entries: ReadonlyArray<{ id: string; createdAt: 
 
 /**
  * Drop sessions nobody can still want. Age-based rather than "everything": a second editor tab on the same
- * origin may be running a game right now, and its window reads its bytes again on every restart. Bytes with
+ * origin may be running an application right now, and its window reads its bytes again on every restart. Bytes with
  * no date (a write that died between the two stores) go too.
  */
 export async function purgeStalePlaySessions(now: number = Date.now()): Promise<number> {

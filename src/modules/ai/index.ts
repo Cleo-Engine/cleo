@@ -1,6 +1,6 @@
 // The AI navigation feature (catalog id `ai`): navmeshes (baking, querying, 2D nav graphs, nav sources) and the AI
 // controllers' yuka-backed perception, fuzzy and goal brains. Installed by the full engine (src/modules/all.ts); a
-// published game built with it loads it as a chunk of its own (src/modules/loaders.ts).
+// published application built with it loads it as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { NavMeshNode } from "../../core/scene/nodes/navMeshNode";

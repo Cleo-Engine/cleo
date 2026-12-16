@@ -454,7 +454,7 @@ export class ParticleSystemRuntime {
 
     private static _stableStep(defs: readonly EmitterDef[]): number {
         // Past 1/30 s a step tunnels through what depth or plane collision is meant to stop. Everything
-        // else (drag, noise, forces) stays well-behaved to 1/20 s, which keeps a game running just under
+        // else (drag, noise, forces) stays well-behaved to 1/20 s, which keeps an application running just under
         // 30 fps at one step a frame instead of two.
         return defs.some(d => activeModule(d, 'collision')) ? 1 / 30 : 1 / 20;
     }

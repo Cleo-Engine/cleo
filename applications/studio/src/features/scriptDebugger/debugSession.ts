@@ -1,4 +1,4 @@
-// The script debugger wired to the real platform: the desktop shell's relay to the game window
+// The script debugger wired to the real platform: the desktop shell's relay to the application window
 // (desktopPlay.ts desktopDebug), the breakpoint store, the debugger's switches, and Studio's scripts.
 // Play in window (windowPlay.ts) hands its session hooks to `scriptDebugger()` and routes the shell's
 // debugger events here.
@@ -31,7 +31,7 @@ export function setScriptSourceProvider(provider: ScriptSourceProvider | null): 
 export function scriptSourceAssetId(moduleId: string): string | undefined { return sources?.assetIdOf(moduleId); }
 
 let pingGame: () => void = () => {};
-/** Play in window's "ask the game for its state", set by windowPlay.ts (which imports this module). */
+/** Play in window's "ask the application for its state", set by windowPlay.ts (which imports this module). */
 export function setGamePing(fn: () => void): void { pingGame = fn; }
 
 function browserEnv(): DebugEnv {
@@ -66,7 +66,7 @@ function browserEnv(): DebugEnv {
 
 let controller: DebugController | null = null;
 
-/** Whether this Studio can debug a game at all: the desktop app, with a shell that relays the debugger. */
+/** Whether this Studio can debug an application at all: the desktop app, with a shell that relays the debugger. */
 export function canDebugScripts(): boolean {
   return !!desktopDebug();
 }
@@ -75,7 +75,7 @@ export function canDebugScripts(): boolean {
 export function scriptDebugger(): DebugController {
   if (controller) return controller;
   const c = controller = new DebugController(browserEnv());
-  // Breakpoints and switches changed anywhere (the gutter, the panel) reach the running game.
+  // Breakpoints and switches changed anywhere (the gutter, the panel) reach the running application.
   subscribeBreakpoints(() => { void c.requestSync(); });
   let prefs = getDebugPrefs();
   subscribeDebugPrefs(() => {
@@ -90,7 +90,7 @@ export function scriptDebugger(): DebugController {
 
 /**
  * The debugger's keys, the browser devtools' own: F8 continue / pause, F10 step over, F11 step into,
- * Shift+F11 step out. Only while a game is being debugged — otherwise F8 is the script editor's "next
+ * Shift+F11 step out. Only while an application is being debugged — otherwise F8 is the script editor's "next
  * problem". Capture phase, so the script editor never sees them then.
  */
 function installDebugKeys(c: DebugController): void {

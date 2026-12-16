@@ -1,7 +1,7 @@
-// A logpoint is a breakpoint whose condition logs and answers false, so the game never stops on it. The
+// A logpoint is a breakpoint whose condition logs and answers false, so the application never stops on it. The
 // message is the author's text with `{expression}` parts, evaluated where the line runs:
 //   "hit {other.name} for {damage}"  →  Logger row: hit  Goblin  for  12   (each value as itself)
-// The game page defines `globalThis.__cleoLogpoint(url, line, ...parts)` (player/session.tsx), which logs
+// The application page defines `globalThis.__cleoLogpoint(url, line, ...parts)` (player/session.tsx), which logs
 // under the 'Logpoint' scope with the line as the row's source, so the Console links back to it.
 
 export interface MessagePart { text?: string; expr?: string }

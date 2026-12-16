@@ -19,9 +19,9 @@ import { readPrefabPack, type PrefabPack } from './packFile'
 // Getting a prefab into the project, for a drop of its card (or its Add button): the prefab and every kit it builds on
 // that the project lacks, downloaded from the same source, read, planned (installPlan.ts) and applied live
 // (applyInstall.ts). A prefab the project already has at that version is placed again without a download. A prefab
-// Cleo did not make lists its scripts and asks first: scripts are code, and they run when the game does.
+// Cleo did not make lists its scripts and asks first: scripts are code, and they run when the application does.
 
-/** What a prefab drop placed, or would place: the template, and how it enters the game. */
+/** What a prefab drop placed, or would place: the template, and how it enters the application. */
 export interface PrefabIngestResult {
   readonly kind: 'prefab'
   readonly prefabId: string

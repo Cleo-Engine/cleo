@@ -128,7 +128,7 @@ export class PipelineMemo {
 /**
  * Render pipelines and shader modules, built once per program + state and cached: two draws that want the
  * same program and state get the same pipeline object. Records every pipeline it builds as a recipe a
- * publish can ship, and warms a published game's recipes ahead of use. Split out of Renderer.
+ * publish can ship, and warms a published application's recipes ahead of use. Split out of Renderer.
  */
 export class PipelineCache {
     private readonly _shaderManager = ShaderManager.Instance;
@@ -342,7 +342,7 @@ export class PipelineCache {
 
     /**
      * Who warms a particle recipe ({@link warm}): the particle renderer, which builds its own pipelines. Null
-     * where the game has no particles; such recipes are then skipped.
+     * where the application has no particles; such recipes are then skipped.
      */
     public particleWarmer: ((recipe: ParticleRecipe) => Promise<boolean> | null) | null = null;
 
@@ -624,10 +624,11 @@ export class PipelineCache {
     }
 
     /**
-     * Build the config's recorded pipelines ahead of use (a published game's, or `recipes`), off the main thread (WebGPU's `createRenderPipelineAsync`), so the first frame that draws
-     * each one finds it ready instead of stalling to compile it. Resolves when all are done; a recipe whose
-     * program this build does not have is skipped. A draw that wants one still building waits for it
-     * ({@link getOrDefer}). A no-op on WebGL2, where a pipeline is a state bundle over an already-linked program.
+     * Build the config's recorded pipelines ahead of use (a published application's, or `recipes`), off the main thread
+     * (WebGPU's `createRenderPipelineAsync`), so the first frame that draws each one finds it ready instead of stalling
+     * to compile it. Resolves when all are done; a recipe whose program this build does not have is skipped. A draw
+     * that wants one still building waits for it ({@link getOrDefer}). A no-op on WebGL2, where a pipeline is a state
+     * bundle over an already-linked program.
      */
     public async warm(onProgress?: (done: number, total: number) => void, recipes: PipelineRecipe[] = this._warmRecipes): Promise<number> {
         if (!recipes.length || !device?.capabilities.conventions.pipelineCreationCompiles) return 0;
@@ -716,7 +717,7 @@ export class PipelineCache {
 
     /**
      * The cache key for a pipeline state: the ONE spelling `get` and the recipe warm-up both use, so a
-     * warmed pipeline is found by the draw that wants it. Published games ship recipes and are looked up
+     * warmed pipeline is found by the draw that wants it. Published applications ship recipes and are looked up
      * by this string, so its format is a contract: every field must appear, and none may be reworded.
      * Positional rather than an options object because `get` builds it on every draw.
      */

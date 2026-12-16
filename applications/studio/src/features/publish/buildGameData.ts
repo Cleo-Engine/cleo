@@ -15,7 +15,7 @@ import { buildFieldAssetTable } from '../../utils/fieldAssets';
 import type { TilesetAsset } from '../../utils/tilesets';
 import type { SpriteEffectAsset } from '../../utils/spriteEffects';
 
-// Sources needed to assemble a complete, self-contained game JSON.
+// Sources needed to assemble a complete, self-contained application JSON.
 export interface GameDataSources {
   scene: Scene;
   scripts: Map<string, string>;
@@ -32,7 +32,7 @@ export interface GameDataSources {
   // RUNTIME builders (play + publish); saving a scene leaves it out.
   templates?: Template[];
   // Re-resolves each template's __materialId links so an instance created at runtime gets the CURRENT
-  // material, not the copy frozen in when the template was saved. With `tilesets`, also what the game's
+  // material, not the copy frozen in when the template was saved. With `tilesets`, also what the application's
   // asset table is built from: the materials and tilesets script fields name (`skin: Material`), each once.
   // Passed by the RUNTIME builders only, so a saved scene never carries a table.
   materials?: MaterialAsset[];
@@ -48,7 +48,7 @@ export interface GameDataSources {
   // Play mode passes `true` (textures already live in TextureManager, skip re-serializing them).
   // Publishing passes `false` so every texture is embedded as base64 in the output.
   useCache?: boolean;
-  // Snapshot of Renderer.getRenderSettings, serialized into `config` so a published game reproduces
+  // Snapshot of Renderer.getRenderSettings, serialized into `config` so a published application reproduces
   // Studio's look instead of falling back to renderer defaults.
   settings?: RenderSettings;
   // The project's input action map. PROJECT-wide, unlike `render` above, which each scene carries its
@@ -60,7 +60,7 @@ export interface GameDataSources {
   projectSettings?: ProjectSettings;
 }
 
-// Remove editor-only and debug helper nodes so they never ship in a play scene or published game.
+// Remove editor-only and debug helper nodes so they never ship in a play scene or published application.
 // Serialized JSON, so the test is the NAME contract (`isEditorOwnedName`); the `editorOwned` flag is
 // never serialized, and `Node.serialize` has already dropped self-owned children by flag.
 export function clearDebuggingNodes(scene: any): void {
@@ -241,7 +241,7 @@ function stampScriptPaths(tree: any, pathOf: (assetId: string) => string | undef
 }
 
 /**
- * Ship the script modules a game needs: the transitive import closure of every script in the scene and
+ * Ship the script modules an application needs: the transitive import closure of every script in the scene and
  * in the baked templates, keyed by module id. A module nothing imports is not shipped. An import that
  * resolves to no script is reported here, before Play, as well as at runtime with the exact message.
  */
@@ -258,7 +258,7 @@ export function attachScriptModules(json: any, scriptAssets: ScriptAsset[], scri
 
 /**
  * List each scripted node's `@save` fields on it as `saveFields`, which the engine's save system reads (a
- * published game ships no script schema). From the script's SOURCE, the one the node will run, so a script
+ * published application ships no script schema). From the script's SOURCE, the one the node will run, so a script
  * saved before `@save` existed, or one inheriting tagged fields from a base-class script, still counts. Once
  * per distinct script. Must run after the scripts are inlined (`json.script`) and, for inherited fields,
  * after their paths are stamped.
@@ -314,7 +314,7 @@ export async function buildGameData(sources: GameDataSources): Promise<any> {
   }
   if (sources.scriptPaths && sources.scriptAssets)
     attachScriptModules(json, sources.scriptAssets, sources.scriptPaths);
-  // The game's one asset table: each material or tileset a script field names, stored once for every
+  // The application's one asset table: each material or tileset a script field names, stored once for every
   // field and node naming it (src/core/properties/fieldRefs.ts), not inside each node's data.
   if (sources.materials || sources.tilesets || sources.spriteEffects) {
     const assets = buildFieldAssetTable([json.scene, ...(json.templates ?? []).map((t: any) => t.node)],

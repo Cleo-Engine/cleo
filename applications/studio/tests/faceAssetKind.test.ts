@@ -15,8 +15,8 @@ import type { PoseAsset } from '../src/utils/poseAssets'
 /**
  * The `.face` asset kind in Studio: its file kind in the explorer, everything that names a face by id (a placed
  * model's `faceAsset`, a Face node's `face.asset`, a skeleton's `face`, a face's `extends`) and the pose assets a face's
- * bone poses come from, a bundle merge re-minting a colliding face across all of them, and the game data shipping the
- * faces with their pose bindings resolved.
+ * bone poses come from, a bundle merge re-minting a colliding face across all of them, and the application data
+ * shipping the faces with their pose bindings resolved.
  */
 
 const pose = (): PoseAsset => ({

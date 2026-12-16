@@ -3,9 +3,9 @@ import { EYE_TRIGGER_CLASS } from '@cleo/app-kit/ui'
 import { getShellBridge } from '@cleo/app-kit/platform/desktopShell'
 import { playFullscreenTarget } from './playFullscreenTarget'
 
-// Play's fullscreen button, in the viewport's top-right chrome. Fullscreen is what lets the game take EVERY key:
-// in a normal tab Chrome keeps Ctrl+W, Ctrl+T and Ctrl+N from the page, so a game that walks on Ctrl and W closes
-// the tab. In fullscreen, with the mouse captured, the input system holds the whole keyboard (the Keyboard Lock
+// Play's fullscreen button, in the viewport's top-right chrome. Fullscreen is what lets the application take EVERY key:
+// in a normal tab Chrome keeps Ctrl+W, Ctrl+T and Ctrl+N from the page, so an application that walks on Ctrl and W
+// closes the tab. In fullscreen, with the mouse captured, the input system holds the whole keyboard (the Keyboard Lock
 // API, src/input/deviceSampler.ts); the release key (Options ▸ Studio ▸ Viewport ▸ Play) then lets the mouse go,
 // and holding Esc leaves fullscreen. Web only: the desktop shell binds none of those keys, and its window has its
 // own fullscreen.

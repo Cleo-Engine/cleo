@@ -50,7 +50,7 @@ function useSaveShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 's' || !(e.ctrlKey || e.metaKey)) return;
-      // A game playing owns the keyboard (its input system cancels the browser's Ctrl+S too): not a save.
+      // An application playing owns the keyboard (its input system cancels the browser's Ctrl+S too): not a save.
       if (InputSystem.instance.preventDefault) return;
       e.preventDefault();
       e.stopPropagation();

@@ -138,7 +138,7 @@ export async function applyPrefabInstall(plan: PrefabInstallPlan, host: InstallH
   if (plan.features.length) host.enableFeatures(plan.features)
   if (plan.textures.length || textures.length) host.emit('TEXTURES_CHANGED')
   if (samples.length) host.emit('SOUNDS_CHANGED')
-  // The updated scripts once the library holds their new sources: dependents re-derive, a running game reloads.
+  // The updated scripts once the library holds their new sources: dependents re-derive, a running application reloads.
   if (updatedScripts.length && host.saveScriptSource) {
     await Promise.resolve()
     for (const s of updatedScripts) host.saveScriptSource(s.id, s.source, s.prefab)

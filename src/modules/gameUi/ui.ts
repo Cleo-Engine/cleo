@@ -14,10 +14,10 @@ import {
 } from "../../core/scene/nodes/ui/uiStrings";
 
 /**
- * Menus as a stack of screens, each a UI root (a Canvas): open one over the game with `push`, close it with `pop`.
- * While a screen is open the focus moves inside the top one, by the UI map's Navigate, Submit and Cancel; it takes
- * the game's input, frees the cursor and takes the clicks over it, as its options say, and gives each back when it
- * closes (whichever closes last).
+ * Menus as a stack of screens, each a UI root (a Canvas): open one over the application with `push`, close it with
+ * `pop`. While a screen is open the focus moves inside the top one, by the UI map's Navigate, Submit and Cancel; it
+ * takes the application's input, frees the cursor and takes the clicks over it, as its options say, and gives each back
+ * when it closes (whichever closes last).
  *
  *   UI.screens.push(this.getNode('Pause Menu'))          // a root in the scene, shown while open
  *   UI.screens.push('Settings')                         // a template, made for the push and removed when it closes
@@ -73,18 +73,18 @@ export const UI = {
     get scale(): number { return uiScaleSetting(); },
     set scale(value: number) { setUIScale(value); },
     /**
-     * The player's reduced motion setting: every UI animation (`node.animate`) lands at once. A published game starts
-     * with the device's own preference; a settings menu may change it.
+     * The player's reduced motion setting: every UI animation (`node.animate`) lands at once. A published application
+     * starts with the device's own preference; a settings menu may change it.
      */
     get reducedMotion(): boolean { return uiReducedMotion(); },
     set reducedMotion(on: boolean) { setUIReducedMotion(on); },
     /**
      * The language text is shown in: one of `UI.locales` (Options, Project, Text), or `pseudo` to test a layout. Every
-     * Text with a key changes with it. A published game starts in the one that best fits the player's languages.
+     * Text with a key changes with it. A published application starts in the one that best fits the player's languages.
      */
     get locale(): string { return uiLocale(); },
     set locale(value: string) { setUILocale(value); },
-    /** The locales the game has text in, the default first. */
+    /** The locales the application has text in, the default first. */
     get locales(): string[] { return uiStrings().locales.slice(); },
     /** Whether the current locale is written right to left (its Texts are laid out that way). */
     get rtl(): boolean { return isRTL(); },

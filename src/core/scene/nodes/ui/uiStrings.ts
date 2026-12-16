@@ -1,8 +1,8 @@
 /**
- * The game's text in every language it speaks: a STRING TABLE of keys, each with its text per locale, the locale the
- * player chose, and the helpers that write numbers, dates and plurals the locale's way (the browser's `Intl`). A Text
- * with a `textKey` shows its key's text in the current locale and changes with it. Studio keeps the table in the
- * project's settings (Options ▸ Project ▸ Text); a published game carries it in its config.
+ * The application's text in every language it speaks: a STRING TABLE of keys, each with its text per locale, the locale
+ * the player chose, and the helpers that write numbers, dates and plurals the locale's way (the browser's `Intl`). A
+ * Text with a `textKey` shows its key's text in the current locale and changes with it. Studio keeps the table in the
+ * project's settings (Options ▸ Project ▸ Text); a published application carries it in its config.
  *
  * The `pseudo` locale is for testing a layout, never shipped: every string with its letters accented and padded about a
  * third longer, so text that would be cut off in a longer language shows it now. A locale listed as right-to-left lays
@@ -12,7 +12,7 @@
 import { sourceLabel, type BindingSource } from "../../../../input/inputSources";
 
 export interface UIStringTables {
-    /** The locales the game has text in (`en`, `fr`, `ar`...). The first is the default. */
+    /** The locales the application has text in (`en`, `fr`, `ar`...). The first is the default. */
     locales?: string[];
     /** The locales written right to left. */
     rtl?: string[];
@@ -26,7 +26,7 @@ let tables: Required<UIStringTables> = { locales: [], rtl: [], entries: {} };
 let locale = '';
 let version = 1;
 
-/** Use `raw` as the game's string tables (null: none). Text with a key redraws. */
+/** Use `raw` as the application's string tables (null: none). Text with a key redraws. */
 export function setUIStrings(raw: UIStringTables | null | undefined): void {
     const o = raw && typeof raw === 'object' ? raw : {};
     const locales = Array.isArray(o.locales) ? o.locales.filter((l): l is string => typeof l === 'string' && !!l.trim()) : [];
@@ -64,8 +64,8 @@ export function setUILocale(next: string): void {
 let hostLocale = '';
 
 /**
- * The locale a play session starts in, as the host chooses it: Studio's preview locale, or a published game's match
- * for the player's languages ({@link matchUILocale}). Shown at once; {@link resetUILocale} comes back to it.
+ * The locale a play session starts in, as the host chooses it: Studio's preview locale, or a published application's
+ * match for the player's languages ({@link matchUILocale}). Shown at once; {@link resetUILocale} comes back to it.
  */
 export function setUIHostLocale(next: string): void {
     hostLocale = String(next ?? '').trim();
@@ -160,8 +160,8 @@ export function inputLabelKey(source: BindingSource): string {
 
 /**
  * How a key, a button or a stick reads to the player, in their language: the strings' text for its
- * {@link inputLabelKey} when the game has one (`input.key.ShiftLeft`: "Mayús izq."), else its own name ("Left Shift").
- * What key caps and Key Captures show.
+ * {@link inputLabelKey} when the application has one (`input.key.ShiftLeft`: "Mayús izq."), else its own name ("Left
+ * Shift"). What key caps and Key Captures show.
  */
 export function inputLabel(source: BindingSource): string {
     const own = sourceLabel(source);

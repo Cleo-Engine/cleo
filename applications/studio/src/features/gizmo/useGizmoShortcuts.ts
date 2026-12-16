@@ -13,7 +13,7 @@ import { matchesKey } from '../keymap/studioKeymap';
  * the gizmo into Move, flying up into Rotate. LandscapeBrush gates its Q / W / E the same way.
  *
  * The caller is responsible for mounting this only where the gizmo itself is mounted — during play the
- * running game binds these same letters through `InputSystem`.
+ * running application binds these same letters through `InputSystem`.
  *
  * @param enabled False while the gizmo is not interactive (play mode, a mode that owns the whole panel).
  */

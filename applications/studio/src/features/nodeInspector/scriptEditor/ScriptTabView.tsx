@@ -16,7 +16,7 @@ const MonacoScriptEditor = React.lazy(() => import('./MonacoScriptEditor'))
 
 /**
  * What the script debugger has to say about this script, in the tab's header: that its breakpoints will
- * not stop a game playing in Studio (with the switch to Play in window), or that the game running now
+ * not stop an application playing in Studio (with the switch to Play in window), or that the application running now
  * was built before this script's latest edits.
  */
 function DebugHint({ moduleId }: { moduleId: string }) {
@@ -25,7 +25,7 @@ function DebugHint({ moduleId }: { moduleId: string }) {
   const debug = useScriptDebugger()
   const prefs = useEditorPrefs()
   const hasBreakpoints = breakpoints.some(b => b.moduleId === moduleId && b.enabled)
-  // In the browser Cleo cannot drive the game's debugger: point at the one that can, prominently.
+  // In the browser Cleo cannot drive the application's debugger: point at the one that can, prominently.
   if (!canDebugScripts() && hasBreakpoints) {
     return (
       <span className='shrink-0 rounded px-1.5 text-ui-sm text-warning bg-warning/10'

@@ -2,7 +2,7 @@ import { GAMEPAD_BUTTONS } from 'cleo'
 import type { InputMap } from 'cleo'
 import { round } from './inspect'
 
-// Input an agent feeds a running game, and what it reads back. Pure: the plan (every press, release and
+// Input an agent feeds a running application, and what it reads back. Pure: the plan (every press, release and
 // mouse move on one clock) and the trace (sampled numbers as text) are worked out here and unit-tested;
 // play.ts dispatches the steps as DOM events and takes the samples.
 
@@ -60,7 +60,7 @@ export function resolveAction(map: InputMap, name: string): { key?: string; mous
   const usable = action.bindings.filter(b => b.source.device === 'key' || (b.source.device === 'mouse' && MOUSE_INDEX[b.source.button] !== undefined))
   const hit = usable.find(b => !part || b.part === part)
   if (!hit) {
-    // An action bound only to the pad (a gamepad-first game) is pressed on the pad.
+    // An action bound only to the pad (a gamepad-first application) is pressed on the pad.
     const pad = action.bindings.find(b => b.source.device === 'gamepad' && (!part || b.part === part))
     if (pad && pad.source.device === 'gamepad') return { pad: pad.source.button, player: pad.source.player ?? 0 }
     const parts = [...new Set(usable.map(b => b.part).filter(Boolean))]

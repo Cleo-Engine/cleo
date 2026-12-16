@@ -133,7 +133,7 @@ export interface WeaponHostOptions {
     projectiles?: readonly string[];
     /** Fastest projectile accepted, m/s. Default 80. */
     maxProjectileSpeed?: number;
-    /** The game's say on a hit (damage, score). Peers are told regardless. */
+    /** The application's say on a hit (damage, score). Peers are told regardless. */
     onHit?: (hit: HitReport) => void;
     gravity?: () => ArrayLike<number>;
 }

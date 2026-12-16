@@ -7,8 +7,8 @@
 // What the probe found (Electron 45, 2026-12-07): the element must be a DIRECT child of the canvas drawing it; the
 // canvas must be rendered on the page (off-screen, `opacity: 0` or `visibility: hidden` draw nothing) but may be clipped
 // to nothing (`clip-path: inset(100%)`); a new child can be drawn one animation frame later (before that the draw throws
-// "No cached paint record"); the canvas's CSS size maps onto its bitmap, so a layer laid out at the game's size draws
-// scaled to the frame's pixels; a draw costs well under a millisecond after the first.
+// "No cached paint record"); the canvas's CSS size maps onto its bitmap, so a layer laid out at the application's size
+// draws scaled to the frame's pixels; a draw costs well under a millisecond after the first.
 
 /** The UI layer's root element: what a capture copies. */
 export const UI_LAYER_SELECTOR = '[data-cleo-ui-layer]'

@@ -109,7 +109,7 @@ export interface FrameView {
     sunDirection: number[];
     /**
      * Seconds of the render clock, advanced by the frame delta (clamped, so a stall never makes plants
-     * jump), times the game's time scale when `effectsFollowTimeScale` is on. Wind, clouds, fog, flicker,
+     * jump), times the application's time scale when `effectsFollowTimeScale` is on. Wind, clouds, fog, flicker,
      * water ripples and custom materials' `u_time` all run on it.
      */
     windTime: number;

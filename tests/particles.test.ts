@@ -113,7 +113,7 @@ describe('particle system asset', () => {
         const def = defaultParticleSystem();
         def.emitters[0].render.textureId = 'tex1';
         expect(particleSystemReferences(def)).toEqual({ textures: ['tex1'], models: [] });
-        // A lit emitter's surface maps are references too: a published game must ship them.
+        // A lit emitter's surface maps are references too: a published application must ship them.
         def.emitters[0].render.normalTextureId = 'tex1_n';
         def.emitters[0].render.ormTextureId = 'tex1_orm';
         expect(particleSystemReferences(def).textures).toEqual(['tex1', 'tex1_n', 'tex1_orm']);

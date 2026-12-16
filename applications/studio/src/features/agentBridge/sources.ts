@@ -17,12 +17,13 @@ import { placeForAgent, prefabImportLines, prefabSearchLines, projectPrefabs } f
 // and asset_import's `source` brings one in through the browser's own ingest (assetSources/useSourceIngest.ts), with no
 // window: the model review is answered by the call, a sign-in is never asked for (the user signs in from the source's
 // tab), and the progress card still shows. A download lands where the browser's do, under the source's own root
-// (`/Sketchfab/Models/<Name>`): what is not the game's own stays out of its folders until someone moves it in. While it
-// downloads, the call reports progress, so the agent's server keeps waiting for as long as it moves. Everything goes through the AssetSource contract, so a source addon added
-// later is the agent's too with nothing written here.
+// (`/Sketchfab/Models/<Name>`): what is not the application's own stays out of its folders until someone moves it in.
+// While it downloads, the call reports progress, so the agent's server keeps waiting for as long as it moves.
+// Everything goes through the AssetSource contract, so a source addon added later is the agent's too with nothing
+// written here.
 //
-// Licences: the agent keeps to ones a game may be sold with and changed in (no non-commercial, no-derivatives or
-// editorial licence: licenseRestricts) unless the call says `restricted`, which it does only when the user asked.
+// Licences: the agent keeps to ones an application may be sold with and changed in (no non-commercial, no-derivatives
+// or editorial licence: licenseRestricts) unless the call says `restricted`, which it does only when the user asked.
 
 /** The largest download the agent may start without picking a smaller variant. */
 export const AGENT_DOWNLOAD_CAP = 200 * 1024 * 1024

@@ -103,7 +103,7 @@ const build = await call('scene_edit', {
         { op: 'create', type: 'cube', parent: '$cube', name: 'Smoke Cube Mesh', material: { name: 'Smoke Orange', baseColor: [0.9, 0.35, 0.05], roughness: 0.4 } },
         { op: 'update', node: '$cube', shapes: 'fit' },
         { op: 'create', type: 'pointLight', name: 'Smoke Lamp', position: [1.5, 2.5, -1.5], props: { 'light.intensity': 2500 } },
-        // The game view needs a camera of its own: behind the cube (-Z), looking along +Z and down a little.
+        // The application view needs a camera of its own: behind the cube (-Z), looking along +Z and down a little.
         { op: 'create', type: 'perspectiveCamera', name: 'Smoke Camera', position: [0, 2.2, -4.5], rotation: [18, 0, 0] },
         { op: 'select', node: '$cube' },
     ],
@@ -141,12 +141,12 @@ check(moved > 1, `holding W moved the cube (${moved} m)`);
 const endY = Number(/Smoke Cube: moved [\d.]+ m \[[^\]]*\] -> \[[^,]*,([-\d.]+)/.exec(run.text)?.[1] ?? -1);
 check(!/airborne throughout/.test(run.text) && endY > 0.4, `the cube stayed on the floor its collider was fitted to (y ${endY})`);
 check(/Stopped; back to editing/.test(run.text), 'the run stopped itself');
-// The same action from a gamepad: the game reads a standard pad, as it would a real one.
+// The same action from a gamepad: the application reads a standard pad, as it would a real one.
 const padRun = await call('play_control', { action: 'play', input: [{ at: 0.3, stick: 'left', axis: [0, 1], hold: 1.2 }], watch: ['Smoke Cube'], stopAfter: true });
 const padMoved = Number(/Smoke Cube: moved ([\d.]+) m/.exec(padRun.text)?.[1] ?? 0);
 check(padMoved > 1, `pushing the left stick moved the cube (${padMoved} m)`);
 
-// A long run cancelled from the client stops the game in Studio.
+// A long run cancelled from the client stops the application in Studio.
 const ac = new AbortController();
 setTimeout(() => ac.abort(), 1500);
 await call('play_control', { action: 'simulate', runSeconds: 30 }, { expectError: true, signal: ac.signal });

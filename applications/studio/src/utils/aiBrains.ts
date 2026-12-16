@@ -23,7 +23,7 @@ import { cryptoRandomId } from './ids'
  * `ControllerNode.behavior` / `.goals` / `.fuzzy` stay the runtime source of truth — the controller
  * keeps a full copy and `brainId` records where it came from. That mirrors tilesets and animation
  * fields rather than materials, and it buys two things: the runtime dispatch needs no registry and no
- * change at all, and a published game ships nothing extra because the copy rides inside the serialized
+ * change at all, and a published application ships nothing extra because the copy rides inside the serialized
  * scene. {@link reembedBrains} is what carries an edit back out to controllers that already hold a
  * stale copy.
  */

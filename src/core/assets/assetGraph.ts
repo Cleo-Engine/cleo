@@ -15,7 +15,7 @@ import { engineEventBus } from '../eventBus';
  * answer "who references it", "through which field", or "what else breaks if I change it" — and the last
  * one is what propagation needs. The edge's `field` is exactly the attribution those walks threw away.
  *
- * A published game never populates this, so it costs nothing at runtime.
+ * A published application never populates this, so it costs nothing at runtime.
  */
 
 /** An asset's identity. `kind` is opaque to this module; the host defines the vocabulary. */

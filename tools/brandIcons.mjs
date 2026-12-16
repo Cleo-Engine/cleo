@@ -512,7 +512,7 @@ write('applications/app-kit/desktop/icons/icon-creator.png', icon(clear, rect, 2
 
 // The brand typeface, Outfit (the wordmarks: CLEO ENGINE and the app's name under it), beside each app's logo with its
 // licence: the pre-bundle splash and app-kit's theme.css load it from brand/outfit.ttf, and Publish ships the same file
-// with a game (cleo/outfit.ttf). The variable font: every weight in one file.
+// with an application (cleo/outfit.ttf). The variable font: every weight in one file.
 const fonts = path.join(root, 'applications', 'app-kit', 'src', 'assets', 'fonts', 'outfit');
 for (const app of ['studio', 'creator']) {
     write(`applications/${app}/public/brand/outfit.ttf`, readFileSync(path.join(fonts, 'Outfit-VariableFont_wght.ttf')));

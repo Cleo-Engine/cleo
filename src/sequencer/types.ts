@@ -308,7 +308,7 @@ export interface SequenceData {
     duration: number;
     /** Studio's snapping rate. Playback is continuous. */
     fps: number;
-    /** `game` follows App.timeScale and pauses with the game; `real` runs on the wall clock. */
+    /** `game` follows App.timeScale and pauses with the application; `real` runs on the wall clock. */
     clock: 'game' | 'real';
     loop: boolean;
     slots: SequenceSlot[];

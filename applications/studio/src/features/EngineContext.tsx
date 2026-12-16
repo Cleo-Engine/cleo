@@ -431,11 +431,11 @@ const EngineContext = createContext<{
   stopPlay: () => void;
   pausePlay: () => void;
   /**
-   * Play in window (features/playWindow/): the whole game as data — every scene, the open one live and as
+   * Play in window (features/playWindow/): the whole application as data — every scene, the open one live and as
    * the entry, with the textures, sounds, clips and templates they use — built the way Publish builds it,
    * ready for `packGameBin`. Scripts stay as source. Makes the same refreshes to the open scene that Play
    * makes first, and puts the open Sequencer tabs' working copies in, as Play does. Never touches the
-   * running engine: the game runs in another window.
+   * running engine: the application runs in another window.
    */
   buildWindowPlayData: (options?: { fromSlot?: string }) => Promise<any>;
   /**
@@ -682,7 +682,7 @@ const EngineContext = createContext<{
   editingFaceId: string | null;
   /** Open (or focus) a face's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
   enterFaceEditor: (id?: string, adoptTabId?: string, name?: string) => FaceAsset | undefined;
-  /** Persist an edited face (the game's face library follows). */
+  /** Persist an edited face (the application's face library follows). */
   saveFace: (asset: FaceAsset) => void;
   /** Try the open face tab's face on another model. */
   setFacePreviewModel: (tabId: string, modelId: string) => void;
@@ -1387,7 +1387,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // value would be a commit behind.
   const mainModeRef = useRef(mainMode);
   mainModeRef.current = mainMode;
-  // Editor tabs: the Main tab (real game scene) plus any open library tabs. Each tab's live scene + root
+  // Editor tabs: the Main tab (real application scene) plus any open library tabs. Each tab's live scene + root
   // live in tabRuntimeRef, not React state. Restored tabs arrive as METADATA only — their runtime sessions
   // are built lazily (see hydrateTab), and the boot effect prunes any whose asset has since been deleted.
   const [tabs, setTabs] = useState<EditorTab[]>(restoredSession.tabs);
@@ -1690,7 +1690,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     input.setMap(inputMap);
     input.setOverlayMaps([EDITOR_CAMERA_MAP]);
     // `setMap` resets every map to its AUTHORED enable state, so the edit/play split has to be applied
-    // again here. Without it, rebinding a key while the game is running would hand the keyboard back to
+    // again here. Without it, rebinding a key while the application is running would hand the keyboard back to
     // Studio's camera mid-play. Simulate is the exception: nobody is controlled, so the Studio camera
     // keeps the keyboard there exactly as the SET_PLAY_STATE handler set it up.
     if (isPlayModeRef.current && !isSimulatingRef.current) {
@@ -1703,7 +1703,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       input.enableMap('UI');
     } else {
       input.enableMap('EditorCamera');
-      // Nothing reads the game maps while authoring, and leaving Gameplay live would mean WASD driving
+      // Nothing reads the application maps while authoring, and leaving Gameplay live would mean WASD driving
       // both the viewport camera and a character that is not running.
       input.disableMap('Gameplay');
     }
@@ -2384,7 +2384,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   };
 
   // SURFACES. Named by id, never copied: a collider, a landscape material's surfaces and water say which one they
-  // are made of, and the game resolves it through `surfaceLibrary` (kept in step below), so an edit is heard at once.
+  // are made of, and the application resolves it through `surfaceLibrary` (kept in step below), so an edit is heard at
+  // once.
   const [surfaces, setSurfaces] = useState<SurfaceAsset[]>([]);
   const surfacesLoadedRef = useRef(false);
   useEffect(() => {
@@ -2509,8 +2510,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   };
 
   // FACES. Named by id, never copied, like surfaces: a Face node names the one it uses, a placed model links the one its
-  // morphs follow and a skeleton names its default, and the game resolves them through `faceLibrary` (kept in step
-  // below), so a saved edit shows at once.
+  // morphs follow and a skeleton names its default, and the application resolves them through `faceLibrary` (kept in
+  // step below), so a saved edit shows at once.
   const [faces, setFaces] = useState<FaceAsset[]>([]);
   const facesLoadedRef = useRef(false);
   useEffect(() => {
@@ -3026,7 +3027,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       .map(dep => rebuild(dep, dep.source));
     const changed = new Map([next, ...dependents].map(a => [a.id, a]));
     setScriptAssets(prev => prev.map(x => changed.get(x.id) ?? x));
-    // Hot reload: a game running, in Studio or in a window, takes the new version at once (playWindow/scriptReload.ts).
+    // Hot reload: an application running, in Studio or in a window, takes the new version at once
+    // (playWindow/scriptReload.ts).
     if (existing.source !== source && ((startedRef.current && playSceneRef.current) || isWindowPlayActive())) {
       const pathOf = buildScriptGraphCtx(scriptPathsRef.current, library).pathOf;
       const reloads: ChangedScript[] = [next, ...dependents].map(a => ({
@@ -3133,7 +3135,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   }, []);
 
   // The script debugger's view of the scripts (scriptDebugger/debugSession.ts): what a build packs (the
-  // SAVED sources), and what each script reads now — so a breakpoint in a script edited since the game was
+  // SAVED sources), and what each script reads now — so a breakpoint in a script edited since the application was
   // built can wait for Restart instead of landing on the wrong line of the code that runs.
   useEffect(() => {
     const ctx = () => buildScriptGraphCtx(scriptPathsRef.current, scriptAssetsRef.current);
@@ -3628,7 +3630,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // A script tab shows the template it was opened from, when it was (scriptHost.ts): its runtime is that tab's.
   const shownTab = shownTabOf(activeTab, tabs, hasRuntime);
   const activeRuntime = shownTab.kind !== 'scene' ? tabRuntimeRef.current.get(shownTab.id) : undefined;
-  // The scene the inspectors/gizmo/AddNew currently edit: the game scene (Main tab) or a template/material/animation scene.
+  // The scene the inspectors/gizmo/AddNew currently edit: the application scene (Main tab) or a
+  // template/material/animation scene.
   const activeScene = activeRuntime ? activeRuntime.scene : editorSceneRef.current;
   // What the tree, the Inspector and viewport picking show: the running simulation while Simulating, the
   // edited scene otherwise. Deliberately NOT `editorScene`: publish, the asset graph, undo and the gizmo
@@ -4274,7 +4277,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   /**
    * Embed a rig's sockets into every model built on it, and push them onto everything showing those
    * models. The rig is where sockets are AUTHORED; the model's skin is what the runtime reads, and what
-   * carries them into templates, bundles and the published game. Stored-scene copies are reached later by
+   * carries them into templates, bundles and the published application. Stored-scene copies are reached later by
    * `resyncScene`, the same way the IK rig is. `onlyModels` limits it to a model whose link just changed.
    */
   const syncRigSockets = (rig: RigAsset, onlyModels?: string[]) => {
@@ -6579,10 +6582,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     setActiveTab, commitTab, clearTabDirty,
     liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'), withoutDirty,
   });
-  // The game's surface library follows Studio's (and the project's default), so a Play hears what is authored.
+  // The application's surface library follows Studio's (and the project's default), so a Play hears what is authored.
   useEffect(() => { surfaceLibrary.configure(surfaces, audioSettings.defaultSurface); }, [surfaces, audioSettings.defaultSurface]);
-  // The game's face library follows Studio's, each pose binding's bones taken from the pose it names, so a Play (and
-  // every Face node in Studio) shows the saved faces and an edit to a pose reaches the faces that bind it.
+  // The application's face library follows Studio's, each pose binding's bones taken from the pose it names, so a Play
+  // (and every Face node in Studio) shows the saved faces and an edit to a pose reaches the faces that bind it.
   useEffect(() => { faceLibrary.set(runtimeFaces(faces, poseAssets)); }, [faces, poseAssets]);
   // A skeleton's default face is a link too: a model naming none of its own follows it, so the placed copies in the
   // open scenes take a changed default at once (a link is not structural: nothing rebuilds).
@@ -7737,7 +7740,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // Switch the engine to the active tab's scene whenever the active tab changes.
   useEffect(() => {
     // Play owns the engine's scene while it runs: startPlay installs a built play scene, and letting a tab
-    // switch reinstall a Studio scene on top of it would wipe the running game.
+    // switch reinstall a Studio scene on top of it would wipe the running application.
     if (isPlayModeRef.current) return;
     applyActiveTab(tabsRef.current.find(t => t.id === activeTabId) ?? tabsRef.current[0]);
   }, [activeTabId]);
@@ -8505,7 +8508,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       if (liveScene && !isPlayMode && editorMode !== 'particleSystem' && editorMode !== 'spriteEffect') liveScene.particlePreview = vis.particles.editor;
       // A STAGING scene — the animation editors' preview stage — is lit and framed by Studio, not
       // authored, so it gets no helper icons at all: an exhaustive table, so a new mode has to decide
-      // (see MODE_SHOWS_SCENE_HELPERS). Play is always the game's own scene.
+      // (see MODE_SHOWS_SCENE_HELPERS). Play is always the application's own scene.
       if (!isPlayMode && !MODE_SHOWS_SCENE_HELPERS[editorMode]) return;
       suppressReconcileRef.current = true;
       try {
@@ -8515,7 +8518,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // play mode never marks the tab dirty.
           // Simulate is watched through Studio's eyes, so it wears the Editor channel's overlays.
           const playScene = instanceRef.current?.scene;
-          // Triggers come from the physics world, not the authored nodes: a game makes most of its own
+          // Triggers come from the physics world, not the authored nodes: an application makes most of its own
           // (hitboxes, hurtboxes on spawned enemies) and switches them many times a second.
           // Motion-matching trails ride the Animation cards' Runtime switch, in Play and Simulate alike (as the cards do).
           if (playScene) reconcileEditorHelpers(playScene, vis,
@@ -8682,21 +8685,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         CleoEngine.authoringMode = false;
         setIsPlayMode(true);
         setIsSimulating(simulate);
-        // The game swallows the browser's default for the keys it binds; Simulate is Studio's, so
+        // The application swallows the browser's default for the keys it binds; Simulate is Studio's, so
         // nothing is. Set here and undone on 'stop' — left on, every field in Studio lost W A S D Q E,
         // Enter, Escape and the arrows for the rest of the session after the first Play.
         InputSystem.instance.preventDefault = !simulate;
         // Every run starts with the default cursor, whatever a previous run's script set (Input.mouse.hide).
         InputSystem.instance.setCursor('');
         if (simulate) {
-          // Nobody is controlled: the Studio camera keeps the keyboard and mouse, the game's controls
+          // Nobody is controlled: the Studio camera keeps the keyboard and mouse, the application's controls
           // stay down (so the player character just stands there), and a click never grabs the pointer.
           InputSystem.instance.pointerLockOnClick = false;
           InputSystem.instance.enableMap('EditorCamera');
           InputSystem.instance.disableMap('Gameplay');
         } else {
           InputSystem.instance.pointerLockOnClick = true;
-          // Studio's camera stands down while the game has the keyboard; the game's maps come up.
+          // Studio's camera stands down while the application has the keyboard; the application's maps come up.
           InputSystem.instance.disableMap('EditorCamera');
           InputSystem.instance.enableMap('Gameplay');
         }
@@ -8709,14 +8712,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // The grid follows its Runtime toggle in game mode (off by default); Simulate is Studio's view.
           instanceRef.current.renderer.setGridVisible(simulate
             ? debugVisibilityRef.current.grid.editor : debugVisibilityRef.current.grid.runtime);
-          // Never render a debug channel in the running game (in case Play is pressed in Options mode).
+          // Never render a debug channel in the running application (in case Play is pressed in Options mode).
           instanceRef.current.renderer.debugView = 'final';
-          // The running game IS the scene, whichever tab Play was pressed from — so it meters, and
+          // The running application IS the scene, whichever tab Play was pressed from — so it meters, and
           // it wears the project's post-processing, even when Play was pressed from a preview tab.
           instanceRef.current.renderer.setExposureMeteringAllowed(true);
           instanceRef.current.renderer.setPostProcessingAllowed(true);
         }
-        // The running game is the only place sounds play. `scene` is the play scene, not Studio's,
+        // The running application is the only place sounds play. `scene` is the play scene, not Studio's,
         // so this never un-silences the authoring one.
         const playScene = instanceRef.current.scene;
         if (playScene) playScene.soundsEnabled = true;
@@ -8725,7 +8728,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // in the old 51-key whitelist, so the callback was never registered and never fired.
         escapeSubRef.current?.();
         // UI/Cancel (Escape, a pad's B) lets the mouse go only while Escape is the release key: set to another,
-        // that key alone does (the input system's releaseKey), so a fullscreen game keeps Esc for itself.
+        // that key alone does (the input system's releaseKey), so a fullscreen application keeps Esc for itself.
         escapeSubRef.current = simulate ? null : InputSystem.instance.onAction('UI/Cancel', (state) => {
           if (state.started && getEditorPrefs().releaseMouseKey === 'Escape') InputSystem.instance.releasePointerLock();
         });
@@ -8750,7 +8753,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // longer references, and leaving Studio with audio still playing is never right.
         AudioManager.Instance.stopAll();
         AudioManager.Instance.resume();
-        // The mix back to the project's: what the game's scripts, snapshots and ducks did to it ends with Play.
+        // The mix back to the project's: what the application's scripts, snapshots and ducks did to it ends with Play.
         AudioManager.Instance.mixer.resetToConfig();
         // Restore the Studio grid when returning to the Studio scene, honouring its Editor toggle.
         if (instanceRef.current.renderer) {
@@ -8768,9 +8771,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         InputSystem.instance.releasePointerLock();
         escapeSubRef.current?.();
         escapeSubRef.current = null;
-        // Drop anything the game left held before the Studio camera takes the keyboard back.
+        // Drop anything the application left held before the Studio camera takes the keyboard back.
         InputSystem.instance.resetState();
-        // A game that hid or restyled the cursor (Input.mouse.hide / setCursor) must not leave it so in Studio.
+        // An application that hid or restyled the cursor (Input.mouse.hide / setCursor) must not leave it so in Studio.
         InputSystem.instance.setCursor('');
         InputSystem.instance.enableMap('EditorCamera');
         InputSystem.instance.disableMap('Gameplay');
@@ -8938,7 +8941,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     try { scene.dispose(); } catch (e) { Logger.error(`Failed to release the play scene: ${e}`, 'Studio'); }
   };
 
-  /** How a play scene built while the game plays (App.preloadScene) is built: a few milliseconds a frame. */
+  /** How a play scene built while the application plays (App.preloadScene) is built: a few milliseconds a frame. */
   type PlaySceneSlicing = { signal: AbortSignal };
 
   const buildPlayScene = async (): Promise<Scene> => (await buildPlaySceneCore())!;
@@ -9089,9 +9092,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     onProgress?.(0.9, 'Starting');
     // A simulation keeps watching through the Studio camera across a runtime scene switch.
     if (isSimulatingRef.current) carryEditorCamera(instance.scene, scene);
-    // The game's autoloads, carried alive out of the scene being left (before it is released).
+    // The application's autoloads, carried alive out of the scene being left (before it is released).
     bringAutoloads(scene, instance.scene, projectSettingsRef.current.autoloads ?? []);
-    // Held keys, gestures and edges only — NOT the map. Un-binding the game between scenes would
+    // Held keys, gestures and edges only — NOT the map. Un-binding the application between scenes would
     // leave the next one dead.
     instance.input.resetState();
     instance.physics.clear();
@@ -9152,7 +9155,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   /**
    * Simulate views the play scene through Studio's OWN camera node, carried across rather than copied:
    * its free-fly onUpdate closure goes with it, so navigation keeps working, and Stop hands back the very
-   * view the user flew to. Pinned on arrival, or the play scene's first game camera would win the scan.
+   * view the user flew to. Pinned on arrival, or the play scene's first application camera would win the scan.
    * withoutDirty: it is editor-owned, but leaving the Studio scene must not even look like an edit.
    */
   const carryEditorCamera = (from: Scene | null | undefined, to: Scene) => {
@@ -9174,7 +9177,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   const startPlay = () => startSession(false);
   const startSimulate = () => startSession(true);
-  // Play in window's build. From the AUTHORED scene and the refs, never `activeScene`: the game is the scene
+  // Play in window's build. From the AUTHORED scene and the refs, never `activeScene`: the application is the scene
   // tab's, whichever tab is in front. The open scene leads (it is the entry, as Play starts there), and it
   // gets the refreshes startSession makes before it builds.
   const buildWindowPlayData = async (options: { fromSlot?: string } = {}): Promise<any> => {
@@ -9182,7 +9185,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const instance = instanceRef.current;
     if (!scene || !instance) throw new Error('No scene to play');
     // Until the project's scene is parsed in (and between a scene switch's halves) Studio's scene is the
-    // bare boot scene, and the open id is '' or the old one's: the game would be an empty "Scene".
+    // bare boot scene, and the open id is '' or the old one's: the application would be an empty "Scene".
     if (!scenesLoadedRef.current || !openSceneIdRef.current || openingSceneRef.current)
       throw new Error('The project is still opening; play it once it is open');
     stopSequencePreviews();
@@ -9192,7 +9195,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const listed = projectMetaRef.current?.scenes ?? [];
     // A scene not saved into the project's list yet still plays: it is the one on screen.
     const scenes = listed.some(s => s.id === openId) ? listed : [...listed, { id: openId, name: 'Scene' } as SceneMeta];
-    // The game's name and version, which its loading screens show as the published game's would.
+    // The application's name and version, which its loading screens show as the published application's would.
     const projectName = (await loadProjects().catch(() => [])).find(p => p.id === activeProjectId())?.name ?? '';
     const settings = projectSettingsRef.current;
     const game = { name: resolveGameName(settings, projectName) || 'Cleo Game', version: settings.identity.version, appId: '' };
@@ -9210,7 +9213,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     });
     const entry = data?.scenes?.[openId]?.scene;
     if (entry) applySequenceWorkingCopiesToJson(entry);
-    // The game window saves where in-Studio Play does (the project's Play saves), and may start from one.
+    // The application window saves where in-Studio Play does (the project's Play saves), and may start from one.
     const playSaves: PlaySavesConfig = { namespace: activeProjectId(), ...(options.fromSlot ? { fromSlot: options.fromSlot } : {}) };
     data.config = { ...(data.config ?? {}), playSaves };
     return data;
@@ -9227,8 +9230,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const startSession = async (simulate: boolean, movie?: (scene: Scene | null) => void, fromSave?: SaveDocument) => {
     const instance = instanceRef.current;
     if (!instance) { movie?.(null); return; }
-    // One game at a time: while one runs in its own window (Play in window), Play, Simulate and a movie
-    // render here wait for it to end, so the transport never drives two games.
+    // One application at a time: while one runs in its own window (Play in window), Play, Simulate and a movie
+    // render here wait for it to end, so the transport never drives two applications.
     if (isWindowPlayActive()) { movie?.(null); return; }
     // The play scene is built from the authored one: a Sequencer preview must hand it back first.
     stopSequencePreviews();
@@ -9246,7 +9249,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       return;
     }
 
-    // Play always runs the game scene, from wherever the user happens to be; Stop brings them back.
+    // Play always runs the application scene, from wherever the user happens to be; Stop brings them back.
     // It cannot be done in one pass: both this and the tab-activate effect call instance.setScene, and
     // passive effects are scheduled, not flushed — commit the switch first, then re-enter from an effect.
     if (activeTabIdRef.current !== SCENE_TAB_ID || mainModeRef.current !== 'scene') {
@@ -9275,8 +9278,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // A fresh session evaluates every script module afresh: edits made since the last Play apply, and no
     // module state leaks from one session into the next.
     resetScriptModules();
-    // The game's loading screens as the published game's (its name and version, the project's Splash and loading
-    // settings), and its startup script, which runs before anything of the game is built, as it does in the game.
+    // The application's loading screens as the published application's (its name and version, the project's Splash and
+    // loading settings), and its startup script, which runs before anything of the application is built, as it does in
+    // the application.
     {
       const settings = projectSettingsRef.current;
       const projectName = (await loadProjects().catch(() => [])).find(p => p.id === activeProjectId())?.name ?? '';
@@ -9296,7 +9300,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if ([...editorSceneRef.current.nodes].some(n => n instanceof CameraNode && n.screenMaterials.length > 0))
       await ensureWgslTranslator();
     // A template added or edited since the scene's shaders were built can still be spawned in this session: its
-    // shaders are built now, before the game starts, instead of on its first spawn.
+    // shaders are built now, before the application starts, instead of on its first spawn.
     const fresh = unplacedTemplates(templatesRef.current, editorSceneRef.current).filter(t => !preparedTemplatesRef.current.has(t));
     if (fresh.length) {
       const load = beginLoad('Starting the application', [{ id: 'shaders', label: 'Compiling shaders', weight: 1 }], 'overlay', { showAfterMs: 150 });
@@ -9321,7 +9325,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     applySequenceWorkingCopies(newScene);
     isSimulatingRef.current = simulate;
     if (simulate) carryEditorCamera(editorSceneRef.current, newScene);
-    // The game's autoloads (Options ▸ Project ▸ Published game), made fresh in its first scene.
+    // The application's autoloads (Options ▸ Project ▸ Published application), made fresh in its first scene.
     clearAutoloads();
     bringAutoloads(newScene, null, projectSettingsRef.current.autoloads ?? []);
     instance.setScene(newScene);
@@ -9354,8 +9358,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance?.attachLoop();
     if (!instance) return;
     // The editor's switches back NOW, before the Studio scene is the engine's again, rather than in the effect after
-    // the next render: a frame of the Studio scene run as the game stepped its 2D bodies and AI, and the author saved
-    // a guard a little off where it was placed (as starting Play sets them before the play scene runs).
+    // the next render: a frame of the Studio scene run as the application stepped its 2D bodies and AI, and the author
+    // saved a guard a little off where it was placed (as starting Play sets them before the play scene runs).
     isPlayModeRef.current = false;
     CleoEngine.authoringMode = true;
     // Before the play scene is released: disposing it would take the Studio camera down with it.
@@ -9365,7 +9369,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance.renderer.applyRenderSettings(playRenderRef.current);
     playRenderRef.current = null;
     instance.setScene(editorSceneRef.current);
-    // Held keys, gestures and edges only — NOT the map. Un-binding the game between scenes would
+    // Held keys, gestures and edges only — NOT the map. Un-binding the application between scenes would
     // leave the next one dead.
     instance.input.resetState();
     instance.physics.clear();
@@ -9393,7 +9397,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const instance = instanceRef.current;
     if (!instance) return;
     // Clear input/physics so key bindings and bodies from the previous run don't stack.
-    // Held keys, gestures and edges only — NOT the map. Un-binding the game between scenes would
+    // Held keys, gestures and edges only — NOT the map. Un-binding the application between scenes would
     // leave the next one dead.
     instance.input.resetState();
     instance.physics.clear();
@@ -9403,7 +9407,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     resetSaveSession();
     const newScene = await buildPlayScene();
     if (isSimulatingRef.current) carryEditorCamera(instance.scene, newScene);
-    // A restart is a new game: its autoloads made fresh.
+    // A restart is a new application: its autoloads made fresh.
     clearAutoloads();
     bringAutoloads(newScene, null, projectSettingsRef.current.autoloads ?? []);
     instance.renderer.applyRenderSettings(playRenderRef.current);
@@ -9518,9 +9522,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // features/unloadGuard.ts. What is left for `beforeunload` is the browser's tab close and its reload
   // button — the two the page genuinely cannot own.
   const hasUnsavedWork = savingState === 'saving' || Object.keys(dirtyTabs).length > 0;
-  // And while a game plays in the browser: outside fullscreen Chrome keeps Ctrl+W, Ctrl+T and Ctrl+N from the page,
-  // so a game that walks on Ctrl and W would close Studio mid-play. Not in the desktop shell, which binds none
-  // of them and would ask about unsaved work there is none of.
+  // And while an application plays in the browser: outside fullscreen Chrome keeps Ctrl+W, Ctrl+T and Ctrl+N from the
+  // page, so an application that walks on Ctrl and W would close Studio mid-play. Not in the desktop shell, which binds
+  // none of them and would ask about unsaved work there is none of.
   const playingInBrowser = isPlayMode && !isSimulating && !getShellBridge();
   const blocksUnload = hasUnsavedWork || playingInBrowser;
   useEffect(() => {
@@ -9544,8 +9548,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ...and whether a save is running, which restarting into an update waits for (features/updates/restartToUpdate.ts).
   useEffect(() => { setSaveInFlight(savingState === 'saving'); }, [savingState]);
 
-  // The project browser's card shows the project's cover (Options ▸ Project ▸ Published game ▸ Cover) when it has
-  // one, instead of its main scene's thumbnail: a small copy kept on the project's record, made again when the
+  // The project browser's card shows the project's cover (Options ▸ Project ▸ Published application ▸ Cover) when it
+  // has one, instead of its main scene's thumbnail: a small copy kept on the project's record, made again when the
   // cover changes and dropped when it is cleared. A fresh clone gets it the first time it is opened.
   const coverId = projectSettings.identity.cover;
   useEffect(() => {

@@ -5,7 +5,7 @@ import { parseLogMessage, logpointCondition } from '../src/features/scriptDebugg
 import { parseDebugPrefs, type DebugPrefs } from '../src/features/scriptDebugger/debugPrefs';
 import { hoverExpression } from '../src/features/scriptDebugger/monacoDebug';
 
-// The script debugger's session logic against a fake game window: what it sends over the DevTools
+// The script debugger's session logic against a fake application window: what it sends over the DevTools
 // protocol, and how it reads what comes back. The real relay is app-kit/desktop/playDebugger.js.
 
 const SESSION = 'aaaabbbbccccdddd';
@@ -192,7 +192,7 @@ describe('a stop', () => {
     expect(s.paused!.frames[1]).toMatchObject({ moduleId: null, user: false });
     expect(f.log).toContain('raise');
     expect(f.log).toContain('reveal /Player/Hero:12');
-    // The game's audio is hushed and its window says why it froze.
+    // The application's audio is hushed and its window says why it froze.
     expect(f.sent.some(m => m.method === 'Debugger.evaluateOnCallFrame' && m.params.expression.includes('__cleoDebug'))).toBe(true);
     expect(f.sent.some(m => m.method === 'Overlay.setPausedInDebuggerMessage' && m.params.message)).toBe(true);
   });
@@ -245,7 +245,7 @@ describe('a stop', () => {
     c.onProtocolEvent(SESSION, 'Debugger.resumed', {});
     c.onProtocolEvent(SESSION, 'Debugger.paused', { reason: 'other', callFrames: [frame('7', 4)] });
     expect(c.getSnapshot().paused!.reason).toBe('step');
-    // A step is not a new stop: Studio is not raised again, the game not asked.
+    // A step is not a new stop: Studio is not raised again, the application not asked.
     expect(f.log).not.toContain('raise');
     expect(f.log).not.toContain('ping');
     c.stepOut();

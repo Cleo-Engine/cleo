@@ -9,7 +9,7 @@ import type { CollisionWorld2D, Ground2D } from './types';
 // One frame of a 2D body, as a pure function of the collision world: substeps of at most 1/120 s, each
 // running the script's hook, the generic locomotion, gravity and move-and-slide. Pure so the 2D physics
 // pass (World2D) and the 2D navigation bake share it: a jump the bake links is flown by exactly the code
-// that will fly it in the game.
+// that will fly it in the application.
 
 /** The longest substep, seconds: short enough that a jump's arc is the same at any frame rate. */
 export const MAX_SUBSTEP_2D = 1 / 120;

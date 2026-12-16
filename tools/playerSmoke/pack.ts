@@ -1,8 +1,8 @@
-// Writes the smoke games tools/playerSmoke.mjs runs: one runnable desktop game folder per case, made the way
-// Publish makes one (the prebuilt player's files for the game's parts, index.html with its preload links,
+// Writes the smoke applications tools/playerSmoke.mjs runs: one runnable desktop application folder per case, made the
+// way Publish makes one (the prebuilt player's files for the application's parts, index.html with its preload links,
 // game.bin from packGameBin, the desktop shell from app-kit/desktop/gameTemplates.js), around a tiny scene:
 // a floor, a falling crate and a probe node whose script reports what ran to window.CLEO_SMOKE, plus a
-// texture and a sound, to show the game read them from game.bin and kept none of their bytes.
+// texture and a sound, to show the application read them from game.bin and kept none of their bytes.
 //
 // Run through vite-node with Studio's vitest config (its aliases): see playerSmoke.mjs.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage } from '../../src/core/s
 const ROOT = path.resolve(__dirname, '../..');
 const PLAYER = path.join(ROOT, 'applications/studio/public/player');
 const BRAND = path.join(ROOT, 'applications/studio/public/brand');
-/** Who every smoke game is: its page's splash shows it, and the startup script reads it back. */
+/** Who every smoke application is: its page's splash shows it, and the startup script reads it back. */
 const GAME = { name: 'Smoke Game', version: '1.2.3' };
 const require = createRequire(import.meta.url);
 const templates = require(path.join(ROOT, 'applications/app-kit/desktop/gameTemplates.js'));
@@ -35,15 +35,15 @@ export interface SmokeCase {
   /** Keep the WebGL 2 shaders (WebGL 2 fallback). */
   webgl2: boolean;
   /**
-   * The graphics API the game was published to run on (Options ▸ Project ▸ Published game ▸ Graphics API), which
-   * the player must start the engine on. Absent: none written, as a game from before it had one.
+   * The graphics API the application was published to run on (Options ▸ Project ▸ Published application ▸ Graphics
+   * API), which the player must start the engine on. Absent: none written, as an application from before it had one.
    */
   graphics?: 'webgpu' | 'webgl2';
-  /** A features preset the game is built with (Project ▸ Features): its left-out shaders are not shipped. */
+  /** A features preset the application is built with (Project ▸ Features): its left-out shaders are not shipped. */
   preset?: string;
   /**
-   * Runs a startup script (Options ▸ Project ▸ Published game ▸ Splash and loading): it puts up a loading screen of
-   * its own and plays one intro card, and the first scene must start only after the card.
+   * Runs a startup script (Options ▸ Project ▸ Published application ▸ Splash and loading): it puts up a loading screen
+   * of its own and plays one intro card, and the first scene must start only after the card.
    */
   startup?: boolean;
 }
@@ -65,7 +65,7 @@ const node = (extra: any) => ({ position: [0, 0, 0], rotation: [0, 0, 0], scale:
 
 /**
  * The probe: after 90 frames, what the engine ran on and where the crate is (it starts at y = 3, rests at 0.5).
- * A game asking for the physics worker waits for it (up to 900 frames): the worker can come up after the
+ * An application asking for the physics worker waits for it (up to 900 frames): the worker can come up after the
  * first frames, which then step on the main thread.
  */
 const probe = (wantWorker: boolean) => `function(__cleoImport, __cleoExports) {
@@ -157,8 +157,8 @@ const probe = (wantWorker: boolean) => `function(__cleoImport, __cleoExports) {
 }`;
 
 /**
- * The startup script, as Publish writes a script module: it runs before anything has loaded, reads the game's name
- * and version, puts up a loading screen of its own (recording what the engine tells it) and plays one intro card.
+ * The startup script, as Publish writes a script module: it runs before anything has loaded, reads the application's
+ * name and version, puts up a loading screen of its own (recording what the engine tells it) and plays one intro card.
  */
 const STARTUP_SCRIPT = `function(__cleoImport, __cleoExports) {
   const cleo = __cleoImport('cleo');
@@ -177,7 +177,7 @@ const STARTUP_SCRIPT = `function(__cleoImport, __cleoExports) {
 
 /**
  * Watches the scene the probe left: once collected, nothing may still hold it (a closure the UI made, a
- * React fiber, an engine list), or every mesh of a level stays in memory after the game moves on. Top-level in
+ * React fiber, an engine list), or every mesh of a level stays in memory after the application moves on. Top-level in
  * game.scripts.js, not inside the probe: a closure made in a node script keeps that script's `cleo` import,
  * which keeps its node (and so the scene) alive. A frame at a time for up to two seconds, since the switch
  * itself holds the old scene for a few frames. `sceneFreed` is null when the page cannot collect on demand.
@@ -246,7 +246,7 @@ function gameData(c: SmokeCase, enabled: ReadonlySet<string>) {
             node({ type: 'collider', name: 'Floor', id: 'floor', position: [0, -0.5, 0], collider: { mass: 0, shapes: [box(20, 1, 20)] } }),
             node({ type: 'collider', name: 'Crate', id: 'crate', position: [0, 3, 0], collider: { mass: 1, shapes: [box(1, 1, 1)] } }),
             node({ type: 'node', name: 'Probe', id: 'probe' }),
-            // As Publish strips them, only those of the features the game is built with.
+            // As Publish strips them, only those of the features the application is built with.
             ...(enabled.has('decals') ? [node({ type: 'decal', name: 'Scorch', id: 'scorch' })] : []),
             ...(enabled.has('volumetricFog') ? [node({ type: 'volumetricFog', name: 'Mist', id: 'mist' })] : []),
           ],
@@ -263,7 +263,7 @@ function gameData(c: SmokeCase, enabled: ReadonlySet<string>) {
   };
 }
 
-/** Write every case's game folder under `out`; returns each folder with the player files and bytes it ships. */
+/** Write every case's application folder under `out`; returns each folder with the player files and bytes it ships. */
 export function writeSmokeGames(out: string) {
   const build: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'));
   const indexHtml = readFileSync(path.join(PLAYER, 'index.html'), 'utf8');
@@ -277,7 +277,7 @@ export function writeSmokeGames(out: string) {
     // What Publish does (buildMultiSceneGameData, publishClient): the program list, then the shaders for it.
     if (c.programList) data.config.graphics.programs = collectPrograms(data, data.config.render);
     if (c.startup) data.startupScript = '/Boot/Smoke';
-    // What buildMultiSceneGameData and publishClient do with the features the game is built without.
+    // What buildMultiSceneGameData and publishClient do with the features the application is built without.
     data.config.features = [...enabled].sort();
     const absentApi: Record<string, string> = {};
     for (const f of FEATURES) if (!enabled.has(f.id)) for (const name of featureApiNames(f.id)) absentApi[name] = f.label;
@@ -295,7 +295,7 @@ export function writeSmokeGames(out: string) {
       mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
       writeFileSync(path.join(dir, f), text);
     }
-    // The page as Publish writes it: the game's splash in it, and Cleo's logo beside it.
+    // The page as Publish writes it: the application's splash in it, and Cleo's logo beside it.
     writeFileSync(path.join(dir, 'index.html'), fillGamePage(withModulePreloads(indexHtml, build, files), GAME));
     mkdirSync(path.join(dir, 'cleo'), { recursive: true });
     writeFileSync(path.join(dir, CLEO_LOGO_FILES.logo), readFileSync(path.join(BRAND, 'logo.png')));

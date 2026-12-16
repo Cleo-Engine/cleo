@@ -66,7 +66,7 @@ const RIPPLE_LINGER = 10;
 const RIPPLE_FADE = 2;
 /** Metres the live waves lift or lower the surface at most, for the culling boxes. */
 const LIVE_REACH = 0.3;
-/** Milliseconds a node's list of what crosses its surface stays news (a paused game's goes stale). */
+/** Milliseconds a node's list of what crosses its surface stays news (a paused application's goes stale). */
 const DISTURBANCE_FRESH_MS = 250;
 
 /**
@@ -228,7 +228,7 @@ export class WaterPasses {
             const fine = (flowUp > 0 || liveUp > 0) && this._liveSim ? [this._liveSim.origin[0], this._liveSim.origin[1], WAVE_SIM_SIDE] : null;
             const tiles = this._tilesOf(node, info, oceanLevel, up + surfUp, side, fine, water.tileDrawn, water.tileSteep);
             if (!tiles.length) continue;
-            // The waves' clock: the physics' drawn time while the game runs (so floaters ride what is drawn),
+            // The waves' clock: the physics' drawn time while the application runs (so floaters ride what is drawn),
             // else the frame's; the node's wave speed applied, as physics applies it.
             const clock = waterTime(this._view.windTime);
             const t = clock * node.waveSpeed;

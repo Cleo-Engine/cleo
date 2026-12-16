@@ -1,7 +1,7 @@
 // The host contract (docs/design/netsync.md §7.2), over real sockets: settings from flags, the environment and the
-// game; join tokens; a warm host allocated over its control port, joined, emptied and ended (or reused); draining;
-// and the Agones lifecycle against a stand-in for its SDK sidecar. The
-// parts that run a game run the Sandbox, and live with it (examples/sandbox/tests/net/hostApp.test.ts).
+// application; join tokens; a warm host allocated over its control port, joined, emptied and ended (or reused);
+// draining; and the Agones lifecycle against a stand-in for its SDK sidecar. The
+// parts that run an application run the Sandbox, and live with it (examples/sandbox/tests/net/hostApp.test.ts).
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { createServer, type Server } from 'node:http';

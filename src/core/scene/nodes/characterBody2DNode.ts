@@ -19,7 +19,7 @@ import { CHARACTER_BODY_2D_PRESETS, type CharacterBody2DPreset } from "./presets
 
 /**
  * A 2D character's body, the 2D twin of a Character: a box standing on its feet at the node's position,
- * moved through the tilemaps and 2D colliders by the scene's 2D physics every frame the game plays --
+ * moved through the tilemaps and 2D colliders by the scene's 2D physics every frame the application plays --
  * sliding along walls, landing on floors and one-way platforms, walking up and down slopes and steps.
  *
  * It walks (or flies), runs while sprinting, and jumps, with coyote time and a jump buffer, because a
@@ -28,7 +28,7 @@ import { CHARACTER_BODY_2D_PRESETS, type CharacterBody2DPreset } from "./presets
  * {@link drive}, exactly as on a 3D Character. Uncontrolled and undriven it is INERT: it falls, and keeps
  * whatever velocity a script gives it.
  *
- * A game's own moves -- a dash, a double jump, a wall jump, a jump cut, a knock-back -- are the game's,
+ * An application's own moves -- a dash, a double jump, a wall jump, a jump cut, a knock-back -- are the application's,
  * written in its script's `onMove2D(dt, substep)`, which runs every physics substep (at most 1/120 s)
  * before the engine's steering. Return `true` from it to own that substep: the engine's steering and jump
  * are skipped and the script's `velocity2D` stands, while gravity (times `gravityScale`) and collision still
@@ -131,7 +131,7 @@ export class CharacterBody2DNode extends Node {
     public get controller(): ControllerNode | null { return this._controller; }
     /**
      * Control with `controller.control(body)`; assigning a controller here does that, and null releases.
-     * The strings 'platformer' and 'none' named the built-in controller, which moved to the game's scripts:
+     * The strings 'platformer' and 'none' named the built-in controller, which moved to the application's scripts:
      * they are accepted and ignored, so an old script still runs.
      */
     public set controller(value: ControllerNode | null | string) {
@@ -275,7 +275,7 @@ export class CharacterBody2DNode extends Node {
 
 /**
  * The generic tuning of a body saved with the built-in platformer controller, before the platformer moved
- * to the game's scripts: its run speed, acceleration, jump and fall carry over, while its dash, air jumps
+ * to the application's scripts: its run speed, acceleration, jump and fall carry over, while its dash, air jumps
  * and wall jump -- now script -- are dropped. A `controller: 'none'` body, moved by its velocity alone,
  * becomes a flier when it had no gravity, and keeps its fall otherwise.
  */

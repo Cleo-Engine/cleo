@@ -23,7 +23,7 @@ const cube = () => ({
   indices: [0, 1, 2, 0, 2, 3],
 });
 
-/** A game-data object in the shape buildMultiSceneGameData produces. */
+/** An application-data object in the shape buildMultiSceneGameData produces. */
 const gameWith = (children: any[], textureBytes: any[] = []) => ({
   version: 2,
   entry: 'main',
@@ -71,7 +71,7 @@ describe('game.bin round-trip', () => {
   });
 
   // The stamp publishing checks against public/player/build.json before it ships a bundle, and the
-  // player re-checks at boot. Without it a player built before a packer change renders the game wrong
+  // player re-checks at boot. Without it a player built before a packer change renders the application wrong
   // in silence — which is exactly how a month-stale bundle published flat terrain and dead animation
   // fields. Not asserting a literal: the point is that the number travels, not what it currently is.
   it('stamps the player contract into the manifest', () => {

@@ -135,7 +135,7 @@ class TilemapGrid2D implements Grid2D {
 }
 
 /**
- * The scene's 2D physics (Scene.physics2D): each frame the game plays, it drops every 2D collider with
+ * The scene's 2D physics (Scene.physics2D): each frame the application plays, it drops every 2D collider with
  * mass and moves every 2D character body through the tilemaps and 2D colliders, carries what stands on
  * moving platforms, and tells 2D triggers what came in and went out. Queries (raycast, overlap) read the
  * same world between steps.
@@ -258,7 +258,7 @@ export class World2D {
         return entry.shape;
     }
 
-    /** One frame of `dt` seconds of game time. */
+    /** One frame of `dt` seconds of application time. */
     public step(dt: number, view: World2DSceneView): void {
         if (!(dt > 0)) return;
         this.refresh(view, true);

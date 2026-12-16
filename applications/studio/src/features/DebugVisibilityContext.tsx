@@ -37,14 +37,14 @@ export type DebugVisibility = Record<DebugCategory, DebugCategoryState>;
 export interface DebugCategoryMeta {
   key: DebugCategory;
   label: string;
-  /** False for editor-chrome that has no meaning in the running game (the reference grid). */
+  /** False for editor-chrome that has no meaning in the running application (the reference grid). */
   runtimeAvailable: boolean;
   /**
    * The one kind of scene the row means something in; absent, both. A row that does not apply is left out
    * of the menu and treated as off (`effectiveDebugVisibility`), whatever its stored switches say.
    */
   only?: OverlayDimension;
-  /** Means something only while the game runs (Play or Simulate): it has no Studio switch. See `switchesFor`. */
+  /** Means something only while the application runs (Play or Simulate): it has no Studio switch. See `switchesFor`. */
   whileRunning?: boolean;
 }
 
@@ -62,8 +62,8 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   { key: 'boundingBoxes', label: 'Bounding boxes', runtimeAvailable: true },
   { key: 'skeleton', label: 'Skeletons', runtimeAvailable: true, only: '3D' },
   // A card over each model playing an animation (AnimationCardsOverlay.tsx): what it plays, and its blend while a
-  // blend space plays. Animations play only while the game runs, so only its Runtime switch does anything; it can be
-  // set beforehand.
+  // blend space plays. Animations play only while the application runs, so only its Runtime switch does anything; it
+  // can be set beforehand.
   { key: 'animation', label: 'Animation cards', runtimeAvailable: true, only: '3D', whileRunning: true },
   // The colliders foliage props get in Play, drawn on the scattered instances near the camera — the same
   // disc and cap the physics uses — so a trunk collider can be checked against the trunks it stands on.
@@ -76,14 +76,14 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   // slopes' floor lines (utils/editorHelpers.ts ensureTileCollision). Off by default: over a painted level it is a lot
   // of lines, wanted while laying out collision rather than all the time.
   { key: 'tileCollision', label: 'Tile collision', runtimeAvailable: true, only: '2D' },
-  // The Light Occluder 2Ds' outlines (editorHelpers ensureCollider2DOutline, lilac): they draw nothing in the game, so
-  // this is how they are seen, placed and picked. On by default, as the collision wireframes are.
+  // The Light Occluder 2Ds' outlines (editorHelpers ensureCollider2DOutline, lilac): they draw nothing in the
+  // application, so this is how they are seen, placed and picked. On by default, as the collision wireframes are.
   { key: 'lightOccluders', label: 'Light occluders', runtimeAvailable: true, only: '2D' },
   // Not an overlay: whether particle systems SIMULATE while authoring.
-  // Editor only — a playing game always simulates them.
+  // Editor only — a playing application always simulates them.
   { key: 'particles', label: 'Preview particles', runtimeAvailable: false },
-  // The game's UI nodes over the viewport. Off while authoring the scene, where a HUD only hides the world
-  // being edited; always on in UI mode (the subject there) and in Play (the game draws its own UI).
+  // The application's UI nodes over the viewport. Off while authoring the scene, where a HUD only hides the world
+  // being edited; always on in UI mode (the subject there) and in Play (the application draws its own UI).
   { key: 'gameUi', label: 'UI', runtimeAvailable: false },
   // Runtime-capable even though the grid is renderer chrome rather than a scene node: EngineContext's
   // reconcile asserts `setGridVisible` from whichever channel is in force, so Play honours this switch.
@@ -92,7 +92,7 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
 
 const META = new Map(DEBUG_CATEGORIES.map(m => [m.key, m]));
 
-/** Which of a row's switches can be changed: the Studio one unless the row means something only while the game runs. */
+/** Which of a row's switches can be changed: the Studio one unless the row means something only while the application runs. */
 export function switchesFor(meta: DebugCategoryMeta): { editor: boolean; runtime: boolean } {
   return { editor: !meta.whileRunning, runtime: meta.runtimeAvailable };
 }

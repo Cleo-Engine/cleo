@@ -1,8 +1,8 @@
 /**
- * The captions on screen: plain DOM over the game, drawn from the caption store (audio/captions.ts) whenever it
+ * The captions on screen: plain DOM over the application, drawn from the caption store (audio/captions.ts) whenever it
  * changes and as its entries expire. Mounted by the player beside the touch controls, and by Studio over its viewport
- * while the game plays. Bottom-centre, a line per caption, a speaker's name in their colour, on a band as opaque as the
- * settings say.
+ * while the application plays. Bottom-centre, a line per caption, a speaker's name in their colour, on a band as opaque
+ * as the settings say.
  */
 
 import { captionStore, captionText, type CaptionStore } from '../../audio/captions';

@@ -4,7 +4,7 @@
 // the clips themselves on the character that plays them, is motionBake.ts.
 //
 // Small on purpose. A state embeds a copy of this (as a blend space's state embeds its field), so it rides
-// through scene saves, templates and the published game unchanged; what is derived from the clips (the
+// through scene saves, templates and the published application unchanged; what is derived from the clips (the
 // feature table) is rebuilt where it plays and never shipped.
 // ---------------------------------------------------------------------------
 

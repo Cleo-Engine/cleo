@@ -14,13 +14,13 @@ import { topScreenEntry } from "./uiScreens";
  *
  * Navigation is opt-in. A menu is navigated once it is open as a screen (`UI.screens.push`: the top one is), or once
  * something in it holds the focus (a script called `focus()`), and from then on the UI map's Navigate, Submit and
- * Cancel drive it, every frame, paused or not. A game whose menus read Submit themselves, and never open a screen or
- * focus anything, sees no change: a click on its buttons takes no focus, because no menu is being navigated.
+ * Cancel drive it, every frame, paused or not. An application whose menus read Submit themselves, and never open a
+ * screen or focus anything, sees no change: a click on its buttons takes no focus, because no menu is being navigated.
  *
  * Runs once a frame from the scene, after the layout pass, so every rect compared is this frame's.
  */
 
-/** How the focus model reads the UI map's actions: the input system's states in a game, a table in a test. */
+/** How the focus model reads the UI map's actions: the input system's states in an application, a table in a test. */
 export type UIActionReader = (action: string) => Readonly<ActionState> | undefined;
 
 /** The actions read, qualified by the UI map so a gameplay action of the same name cannot drive a menu. */
@@ -134,7 +134,8 @@ function clearFocus(state: FocusState): void {
 
 /**
  * Give `node` the focus. `visible` shows the ring (keys, pad, a script); a click focuses without it. A click
- * (`fromPointer`) takes the focus only inside the menu being navigated, so a game with no menu open is untouched.
+ * (`fromPointer`) takes the focus only inside the menu being navigated, so an application with no menu open is
+ * untouched.
  */
 export function focusUINode(node: UINode, visible: boolean, fromPointer: boolean = false): boolean {
     const scene = node.scene;

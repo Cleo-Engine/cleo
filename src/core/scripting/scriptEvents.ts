@@ -1,4 +1,4 @@
-// Game events: named messages scripts send each other without knowing who listens.
+// Application events: named messages scripts send each other without knowing who listens.
 //
 //   GameEvents.emit('PlayerDied', { by: 'Hollow' })       // anywhere
 //   @onEvent('PlayerDied') onDied(info) { … }              // on any script (see decorators.ts)

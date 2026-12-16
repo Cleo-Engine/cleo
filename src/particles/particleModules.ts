@@ -416,7 +416,7 @@ export interface RenderSettings {
     mesh: ParticleMeshKind;
     /** The model asset `meshData` was captured from — informational, for Studio and the asset graph. */
     modelId: string | null;
-    /** The captured model geometry, unit diameter. Embedded so a published game needs no model library. */
+    /** The captured model geometry, unit diameter. Embedded so a published application needs no model library. */
     meshData: ParticleMeshData | null;
     /**
      * Draw back to front within the emitter (a GPU bitonic sort, every frame). Only alpha blending needs

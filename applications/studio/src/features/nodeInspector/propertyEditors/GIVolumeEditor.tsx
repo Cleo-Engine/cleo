@@ -42,7 +42,7 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
   }, [renderer, props.node])
 
   // Save the capture as a bake: the scene keeps its id, the project storage its bytes, and the next load
-  // (and a published game) takes it instead of capturing again.
+  // (and a published application) takes it instead of capturing again.
   const saveBake = async () => {
     const scene = instance?.scene
     if (!renderer || !scene) return

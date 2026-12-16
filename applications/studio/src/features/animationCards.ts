@@ -1,10 +1,10 @@
 import type { Animator } from 'cleo'
 
 // What an animation card says, and where the cards go: the eye menu's Animation cards, a small card over each model
-// that plays an animation while the game runs (AnimationCardsOverlay.tsx draws them). Plain data in, plain data out,
-// so it is tested without a renderer. A card says only what applies to the model now: what it plays, its blend while a
-// blend space plays, the layers and actions over it, and a warning only when something is wrong. The full readout
-// (every parameter, each value's spread) is the State Machine inspector's (animation/FieldDebugReadout.tsx).
+// that plays an animation while the application runs (AnimationCardsOverlay.tsx draws them). Plain data in, plain data
+// out, so it is tested without a renderer. A card says only what applies to the model now: what it plays, its blend
+// while a blend space plays, the layers and actions over it, and a warning only when something is wrong. The full
+// readout (every parameter, each value's spread) is the State Machine inspector's (animation/FieldDebugReadout.tsx).
 
 /** What a card reads of an Animator: these alone, so a test can hand it a plain object. */
 export type CardAnimator = Pick<Animator,

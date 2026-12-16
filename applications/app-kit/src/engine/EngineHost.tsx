@@ -10,7 +10,7 @@ export interface EngineHostBus {
 
 /**
  * The slice of an application's engine state that shared chrome reads: the running engine, whether a
- * game is playing in it, and the app's event bus. Every application that hosts a `CleoEngine` provides
+ * application is playing in it, and the app's event bus. Every application that hosts a `CleoEngine` provides
  * one -- Studio from inside its EngineProvider, Cleo Creator from its own small host -- so the
  * renderer and performance panels, the viewport host and anything else in the app-kit never reach for
  * an application's own context.
@@ -18,7 +18,7 @@ export interface EngineHostBus {
 export interface EngineHost {
   /** Null until the engine has initialised (device acquired, shaders built). */
   instance: CleoEngine | null;
-  /** True while a game runs in the engine; settings panels re-sync from the renderer when it flips. */
+  /** True while an application runs in the engine; settings panels re-sync from the renderer when it flips. */
   isPlayMode: boolean;
   /** Where panels announce a change (`SCENE_CHANGED` after a renderer setting moves). */
   eventEmitter: EngineHostBus | null;

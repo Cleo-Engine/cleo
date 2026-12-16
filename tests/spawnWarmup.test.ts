@@ -18,9 +18,9 @@ import {
 } from '../src/core/scene/spawnWarmup';
 
 // What a scene can spawn is drawn with it while its shaders are prepared (Renderer.prepareShaders): the Sandbox's
-// first shot froze the game for seconds, its muzzle flash's particles and its bullet hole's decal compiling the frame
-// they first appeared. The copies must draw and do nothing else: no script, no physics, no camera or sound of their
-// own, nothing started, nothing saved, gone after.
+// first shot froze the application for seconds, its muzzle flash's particles and its bullet hole's decal compiling the
+// frame they first appeared. The copies must draw and do nothing else: no script, no physics, no camera or sound of
+// their own, nothing started, nothing saved, gone after.
 
 afterEach(() => {
     authoring.enabled = false;
@@ -73,7 +73,7 @@ describe('warmCopyJson', () => {
         expect(copy.scriptVars).toBeUndefined();
         expect(copy.__sourceId).toBeUndefined();
         expect(copy.saved).toBeUndefined();
-        // Fresh ids: a published game's script provider is keyed by the template's.
+        // Fresh ids: a published application's script provider is keyed by the template's.
         expect(ids(copy).some(id => ids(source).includes(id))).toBe(false);
         expect(find(copy, 'Flash').type).toBe('particleSystem');
         expect(find(copy, 'Light').type).toBe('light');
@@ -107,7 +107,7 @@ describe('mountSpawnWarmup', () => {
         const holder = scene.root.children.find(c => c.name === SPAWN_WARMUP_HOLDER)!;
         expect(holder).toBeDefined();
         expect(holder.isEditorOwned).toBe(true);
-        // Never the template's ids: nothing a published game shipped attaches.
+        // Never the template's ids: nothing a published application shipped attaches.
         expect(asked.some(id => ids(source).includes(id))).toBe(false);
         expect([...scene.particleSystems].length).toBe(1);
         expect([...scene.decals].length).toBe(1);

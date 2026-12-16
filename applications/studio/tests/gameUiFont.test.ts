@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { GAME_UI_FONT } from '../src/features/gameUi/uiTypes'
 
 // UI text with no family of its own used to inherit whatever page it was mounted in: monospace in Studio, the
-// browser's default (often serif) in a published game, and the first `[data-cleo-overlay]` element's font in a
+// browser's default (often serif) in a published application, and the first `[data-cleo-overlay]` element's font in a
 // movie, which was rarely the UI layer. One font now, set on the UI layer's own root and read by the movie painter.
 
 const src = (path: string) => readFileSync(resolve(__dirname, '..', path), 'utf8')

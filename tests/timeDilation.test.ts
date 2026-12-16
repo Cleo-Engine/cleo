@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { TimeDilation } from '../src/core/timeDilation';
 
-// The game clock's speed (src/core/timeDilation.ts): a base time scale times a brief dilation (a hit-stop)
+// The application clock's speed (src/core/timeDilation.ts): a base time scale times a brief dilation (a hit-stop)
 // that counts down in REAL time.
 
-/** Run `frames` frames of `dt` real seconds; the game time they add up to. */
+/** Run `frames` frames of `dt` real seconds; the application time they add up to. */
 function run(d: TimeDilation, frames: number, dt = 1 / 60): number {
     let game = 0;
     for (let i = 0; i < frames; i++) game += dt * d.update(dt);

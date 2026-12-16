@@ -37,7 +37,7 @@ export interface SyncHostOptions {
     focusOf?: (peerId: number) => ArrayLike<number> | null;
     /** Metres at which a node's priority halves with distance from the focus. Default 20. */
     focusFalloff?: number;
-    /** A name for the scene peers should be in (the game's scene id). Default: empty. */
+    /** A name for the scene peers should be in (the application's scene id). Default: empty. */
     sceneKey?: (scene: Scene) => string;
 }
 

@@ -4,7 +4,7 @@
 //      Sequencer tabs' working copies, so unsaved keys are filmed.
 //   2. The Sequence node to film: the tab's own node in the scene, else the first that links the asset, else a
 //      host carrying the working copy (no director script then). App.movieRender names it before the scene
-//      starts, so a game that starts its cinematic from a menu (the Valley) plays it at once.
+//      starts, so an application that starts its cinematic from a menu (the Valley) plays it at once.
 //   3. The movie's render settings (the project's look, cinematic quality), the engine handed to the driver
 //      (cleo's renderMovie + beginMovieEngine), and every frame read back, the UI drawn over it by the page
 //      itself (gameUi/uiElementCapture.ts) and written: MP4 through WebCodecs, or numbered PNGs.

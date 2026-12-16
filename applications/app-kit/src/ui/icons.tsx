@@ -185,7 +185,7 @@ export const SignOutIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M10 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H10' /><path d='M14 8l4 4-4 4M18 12H9' /></Glyph>
 );
 
-/** A triangle with an exclamation mark: a caution (a license that limits what a game may do with an asset). */
+/** A triangle with an exclamation mark: a caution (a license that limits what an application may do with an asset). */
 export const WarningIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M12 3.5 21 19.5H3Z' /><path d='M12 10v4' /><path d='M12 17h.01' /></Glyph>
 );

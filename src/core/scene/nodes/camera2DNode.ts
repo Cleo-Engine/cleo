@@ -16,7 +16,7 @@ export interface Camera2DSceneView {
 }
 
 /**
- * The 2D game camera: orthographic, sized in art pixels, following a node with a dead zone, look-ahead
+ * The 2D camera: orthographic, sized in art pixels, following a node with a dead zone, look-ahead
  * and damping, confined to the room (Room2DNode) the node stands in, sliding into the next one when it
  * crosses over, and shaking on demand.
  *
@@ -27,7 +27,7 @@ export interface Camera2DSceneView {
  * projection to the screen every frame (`fitView`); the node's own camera extents are not authored.
  *
  * MOTION runs in the scene's late pass, after every script has moved what it moves, and only while the
- * game plays: in Studio the camera stays where it is placed, drawn as its reference frame.
+ * application plays: in Studio the camera stays where it is placed, drawn as its reference frame.
  *
  * ROOM ZOOM. A room that sets a camera zoom (Room2DNode.cameraZoomEnabled) takes the view to it while the target is
  * in it, and a room that sets none gives the camera's own `zoom` back, each change made as the room that sets the
@@ -73,7 +73,7 @@ export class Camera2DNode extends CameraNode {
     private _targetName = '';
     private _room: Room2DNode | null = null;
     private _transition: { fromX: number; fromY: number; t: number } | null = null;
-    /** The zoom the view is drawn at; NaN until the game's first frame (then `zoom`). */
+    /** The zoom the view is drawn at; NaN until the application's first frame (then `zoom`). */
     private _viewZoom = NaN;
     private _zoomChange: { from: number; t: number; seconds: number; easing: TransitionEasing } | null = null;
     /** The screen the view was last fitted to, so a zoom change refits it before the room confines it. */
@@ -142,7 +142,7 @@ export class Camera2DNode extends CameraNode {
 
     /**
      * The scene's late pass: follow, confine, slide, shake. `playing` false (authoring, paused) leaves the
-     * camera where it is. `delta` is game time; the slide and the shake run on `unscaledDelta`, so a
+     * camera where it is. `delta` is application time; the slide and the shake run on `unscaledDelta`, so a
      * hit-stop does not stop the camera.
      */
     public lateUpdate(delta: number, unscaledDelta: number, playing: boolean, scene: Camera2DSceneView): void {
@@ -243,7 +243,8 @@ export class Camera2DNode extends CameraNode {
 
     /**
      * The target crossed from `from` into `to`: change the zoom as the room that sets it says -- the one entered, or
-     * else the one left (giving the camera's zoom back). Cut on the game's first frame, and where neither sets one.
+     * else the one left (giving the camera's zoom back). Cut on the application's first frame, and where neither sets
+     * one.
      */
     private _startZoomChange(from: Room2DNode | null, to: Room2DNode | null): void {
         const rule = to?.cameraZoomEnabled ? to : from?.cameraZoomEnabled ? from : null;

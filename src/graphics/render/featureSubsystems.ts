@@ -1,6 +1,6 @@
 // The render subsystems of the engine's optional features (src/core/features/registry.ts), as the core sees them:
 // each one's surface (picked off its class, as a TYPE: nothing here loads a feature) and a null stand-in for a
-// renderer whose game was built without it. The Renderer asks the registry for each feature's factory and falls
+// renderer whose application was built without it. The Renderer asks the registry for each feature's factory and falls
 // back to the stand-in, so every pass that holds one calls it the same way either way; the stand-ins draw
 // nothing, allocate nothing, and keep any setting written to them so render settings still round-trip.
 import { Framebuffer } from '../framebuffer';

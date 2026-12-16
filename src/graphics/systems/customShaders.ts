@@ -437,7 +437,7 @@ vec4 cleoScreenReflection(vec3 worldPos, vec3 R) {
  * The forward prelude plus `cleoScreenReflection`, for a material whose source calls it.
  *
  * OPT-IN, and that is about saved materials, not cost. `compiledWgslHash` covers the whole assembled
- * prelude, and a published game on WebGPU renders a custom material only from WGSL whose hash still
+ * prelude, and a published application on WebGPU renders a custom material only from WGSL whose hash still
  * matches (`webgpuHalf`). Adding these uniforms and this function to every forward material would have
  * invalidated the stored translation of every one already saved — each would stop drawing on WebGPU
  * until reopened in Studio. Materials that never name the helper assemble exactly as before.
@@ -917,7 +917,7 @@ const screenBody = (dialect: ShaderDialect) =>
  * velocity buffer (`cleoVelocity` / `cleoObjectVelocity`), both, or neither.
  *
  * OPT-IN for the reason {@link FORWARD_REFLECTION_INTERFACE} is: `compiledWgslHash` covers the whole
- * assembled prelude, and a published game renders a custom material on WebGPU only from WGSL whose hash
+ * assembled prelude, and a published application renders a custom material on WebGPU only from WGSL whose hash
  * still matches. Pasting either library into every screen material would have invalidated the stored
  * translation of each one already saved. A material that never names a helper assembles as it always has.
  *
@@ -1428,7 +1428,7 @@ export function ensureCustomShader(mat: CustomMaterial, options?: { background?:
         return false;
     }
 
-    // A running game (Play, or a published build) compiles a custom material that just appeared IN THE
+    // A running application (Play, or a published build) compiles a custom material that just appeared IN THE
     // BACKGROUND (KHR_parallel_shader_compile): the material's models skip their draws for the few frames
     // it takes, with its stand-in registered so a mesh can still be packed to its attributes, instead of
     // the frame stalling on a link. Authoring keeps the synchronous build — its errors are what the
@@ -1570,7 +1570,7 @@ function webgpuHalf(mat: CustomMaterial, key: string): { wgsl?: string;
     const iface = mat.renderMode === 'screen' ? screenInterfaceFor(mat.fragmentSource)
                 : mat.renderMode === 'deferred' ? DEFERRED_INTERFACE : FORWARD_INTERFACE;
     const vulkan = assembleCustomFragment(mat.renderMode, mat.fragmentSource, mat.uniforms, 'vulkan');
-    // A live translator (Studio) wins. Without one — every published game — the WGSL the material
+    // A live translator (Studio) wins. Without one — every published application — the WGSL the material
     // was saved with is used, but only when it was translated from EXACTLY this Vulkan source: the hash
     // covers the user's code and the engine prelude alike, so an engine update that moved a binding
     // invalidates a stored translation instead of binding it wrong.
@@ -1706,7 +1706,7 @@ export function customWgslHash(renderMode: CustomRenderMode, fragmentSource: str
     return cyrb53(assembleCustomFragment(renderMode, fragmentSource, uniforms, 'vulkan'));
 }
 
-/** Whether a translator is available — false in a published game, and in Studio before naga loads. */
+/** Whether a translator is available — false in a published application, and in Studio before naga loads. */
 export function hasWgslTranslator(): boolean { return translator !== null; }
 
 /**

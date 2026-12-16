@@ -42,7 +42,7 @@ export { ALL_LAYERS };
  * rig sees through is cut from the meshes this Collider holds. Its collisions reach `onCollision` on this node
  * itself.
  *
- * The body exists only while the scene runs (Play, a published game, a spawn): Studio's own scene
+ * The body exists only while the scene runs (Play, a published application, a spawn): Studio's own scene
  * authors colliders and never simulates them. Read it as {@link body}.
  */
 export class ColliderNode extends Node {

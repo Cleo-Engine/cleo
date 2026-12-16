@@ -11,8 +11,8 @@ import { rendererSource } from './helpers/rendererSource';
 
 
 /**
- * A published game builds only the programs `programsFor` lists. Two ways that goes wrong quietly:
- * a program added to the renderer later that nobody classified (it would never ship, and every game
+ * A published application builds only the programs `programsFor` lists. Two ways that goes wrong quietly:
+ * a program added to the renderer later that nobody classified (it would never ship, and every application
  * would build it mid-play with a warning), and a list that names a program the renderer cannot build.
  */
 
@@ -121,9 +121,9 @@ describe('programsFor', () => {
 });
 
 describe('what a script can switch on', () => {
-    // The published settings are how a game starts. The Sandbox's player turns depth of field on when it aims
-    // (`App.updateRenderSettings({ dofEnabled: true })`): published with it off, the game linked DOF's programs the
-    // first time a gun was raised.
+    // The published settings are how an application starts. The Sandbox's player turns depth of field on when it aims
+    // (`App.updateRenderSettings({ dofEnabled: true })`): published with it off, the application linked DOF's programs
+    // the first time a gun was raised.
     const listed = (sources: string[], render: Record<string, unknown> = { dofEnabled: false, ssrEnabled: false }) => {
         const use = createProgramUsage();
         usageFromRenderSettings(render, use);

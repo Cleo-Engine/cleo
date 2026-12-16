@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { selectShaders, variantsNamed, type ShaderLibraryJson } from '../src/features/publish/shaderSelection';
 
 // What a publish copies from the player's shader library into a game (shaderSelection.ts): every module's
-// base program, the variants the program list names, and the GLSL only for a game that may run on WebGL 2.
+// base program, the variants the program list names, and the GLSL only for an application that may run on WebGL 2.
 
 const program = (name: string) => ({ wgsl: `// ${name}`, vertex: `#version 300 es // ${name} vs`, fragment: `#version 300 es // ${name} fs`, entryPoints: {}, resources: [], vertexInputs: [], uniformBlocks: [] });
 

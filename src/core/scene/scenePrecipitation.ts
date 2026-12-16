@@ -1,5 +1,5 @@
 // What the core sees of a scene's falling rain and snow (`scene.precipitation`): the weather feature's
-// PrecipitationRig (src/modules/weather), or, in a game built without weather, a stand-in where nothing falls.
+// PrecipitationRig (src/modules/weather), or, in an application built without weather, a stand-in where nothing falls.
 // A leaf: the rig itself is only ever named as a type here.
 import type { PrecipitationRig } from './precipitationRig';
 

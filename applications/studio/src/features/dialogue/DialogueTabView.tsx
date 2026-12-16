@@ -13,8 +13,8 @@ import { useDialogue } from './DialogueEditorContext'
 // The dialogue tab, in the viewport's place: the lines in order (speaker, caption, voice; drag to reorder), the selected
 // line's voice with its caption segments on a lane under it (drag across to make one, edges to retime, double-click to
 // edit its words, Ctrl + click to pick several and drag them together; ✂ cuts the caption at its sentences), and the
-// caption as the game shows it. The wheel zooms the voice about the pointer, a right-drag (or Shift + wheel) pans it,
-// and Fit shows the whole line again. Settings in Properties.
+// caption as the application shows it. The wheel zooms the voice about the pointer, a right-drag (or Shift + wheel)
+// pans it, and Fit shows the whole line again. Settings in Properties.
 
 export default function DialogueTabView() {
   const { editorMode, soundSamples } = useCleoEngine()

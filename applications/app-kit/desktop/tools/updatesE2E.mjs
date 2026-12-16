@@ -5,8 +5,9 @@
 //   - an update served from a local feed (CLEO_UPDATE_FEED) is found, downloaded and reported ready; the menu bar's
 //     Update button shows it and its notes; this unpackaged build refuses to install it;
 //   - Help ▸ About shows the changelog;
-//   - Options ▸ Project ▸ Published game ▸ Cover's camera captures the editing view of a copy of the Sandbox example
-//     into the project folder (Assets/Publishing), points the settings at it, and gives the project card a cover.
+//   - Options ▸ Project ▸ Published application ▸ Cover's camera captures the editing view of a copy of the Sandbox
+//     example into the project folder (Assets/Publishing), points the settings at it, and gives the project card a
+//     cover.
 //
 //   node applications/app-kit/desktop/tools/updatesE2E.mjs        (needs a built editor: npm run studio:build,
 //                                                                  and the Sandbox's data: npm run examples:fetch)

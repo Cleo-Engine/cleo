@@ -1,9 +1,9 @@
-// Static templates for a published desktop (Electron) game folder.
+// Static templates for a published desktop (Electron) application folder.
 // main.js serves the folder over game://app with the two cross-origin isolation headers (gameProtocol.js,
 // copied beside it), so the page has SharedArrayBuffer (the physics worker's results come back through
 // shared memory) without an HTTP server. The page reads game.bin over the same scheme, a byte range at a
 // time (applications/studio/src/player/gameSource.ts). The page is sandboxed; its one preload
-// (gamePreload.js) lends it the game's save files, which gameSaves.js keeps in <app data>/<folder>/saves.
+// (gamePreload.js) lends it the application's save files, which gameSaves.js keeps in <app data>/<folder>/saves.
 
 const fs = require('fs');
 const path = require('path');
@@ -19,8 +19,8 @@ const gameSaves = require('./gameSaves');
 gameProtocol.registerGameScheme(protocol);
 
 // HTML-in-Canvas (a canvas with layoutsubtree, drawElementImage): world UI panels that are Hidden by the world are
-// drawn into the game's frame, where walls in front of them hide them. Chromium ships it behind this switch until
-// Electron 46; it only adds the API, so nothing else on the page changes.
+// drawn into the application's frame, where walls in front of them hide them. Chromium ships it behind this switch
+// until Electron 46; it only adds the API, so nothing else on the page changes.
 app.commandLine.appendSwitch('enable-blink-features', 'CanvasDrawElement');
 
 // Window options from the project (Options ▸ Project ▸ General), written at publish time.
@@ -29,20 +29,20 @@ function windowOptions() {
   catch { return {}; }
 }
 
-// The game's data folder, <app data>/<savesFolder>: fixed at publish time (Options ▸ Project ▸ Saves), so a
-// player's saves stay put whatever the game folder or installer is called. Before the app is ready, as Electron
+// The application's data folder, <app data>/<savesFolder>: fixed at publish time (Options ▸ Project ▸ Saves), so a
+// player's saves stay put whatever the application folder or installer is called. Before the app is ready, as Electron
 // requires. A --user-data-dir on the command line (a test, a portable launch) wins.
 const savesFolder = windowOptions().savesFolder;
 if (typeof savesFolder === 'string' && savesFolder && !app.commandLine.hasSwitch('user-data-dir'))
   app.setPath('userData', path.join(app.getPath('appData'), savesFolder));
 
-// Windows groups a taskbar button with its Start Menu shortcut by this id, which the installer gives the game's
-// app id (Options > Project > Published game > App id).
+// Windows groups a taskbar button with its Start Menu shortcut by this id, which the installer gives the application's
+// app id (Options > Project > Published application > App id).
 const appId = windowOptions().appId;
 if (process.platform === 'win32' && typeof appId === 'string' && appId) app.setAppUserModelId(appId);
 
-// The game's icon (Options > Project > Published game > Icon), when it has one: Publish writes icon.ico and icon.png
-// beside this file. macOS ignores a window icon and uses the bundle's.
+// The application's icon (Options > Project > Published application > Icon), when it has one: Publish writes icon.ico
+// and icon.png beside this file. macOS ignores a window icon and uses the bundle's.
 function windowIcon() {
   const file = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
   return fs.existsSync(file) ? file : undefined;
@@ -94,10 +94,10 @@ const GAME_SAVES_JS = fs.readFileSync(path.join(__dirname, 'gameSaves.js'), 'utf
 const GAME_PRELOAD_JS = fs.readFileSync(path.join(__dirname, 'gamePreload.js'), 'utf-8');
 
 /**
- * Write the Electron half of a desktop game into `dir`, beside its web files: main.js and the files it needs,
+ * Write the Electron half of a desktop application into `dir`, beside its web files: main.js and the files it needs,
  * and window.json. Shared by Publish (main.js) and the player smoke test, so both run the same shell.
  *   window: { title, width, height, fullscreen, resizable }; savesFolder: the data folder's name;
- *   appId: the game's application id (`gameAppId`, or the project's own); version: the game's version.
+ *   appId: the application's app id (`gameAppId`, or the project's own); version: the application's version.
  */
 function writeDesktopShell(dir, { window: win = {}, savesFolder = '', appId = '', version = '' } = {}) {
   fs.writeFileSync(path.join(dir, 'window.json'), JSON.stringify({
@@ -117,7 +117,7 @@ function writeDesktopShell(dir, { window: win = {}, savesFolder = '', appId = ''
 }
 
 // npm (and electron-builder, which validates package.json) only accepts lowercase URL-safe names, so a
-// folder like "New folder" or "My Game!" has to be slugged. The original stays as productName.
+// folder like "New folder" or "My Application!" has to be slugged. The original stays as productName.
 function npmPackageName(name) {
   const slug = String(name || '')
     .toLowerCase()
@@ -127,9 +127,9 @@ function npmPackageName(name) {
   return slug || 'cleo-game';
 }
 
-// The app id a game had before projects kept their own (Options > Project > Published game > App id): made from
-// its name, so renaming the game made the next installer a different app. A project from before keeps it
-// (projectSettings.ts `legacyAppId`, which mirrors this; tests/desktopGameProtocol.test.ts holds them together).
+// The app id an application had before projects kept their own (Options > Project > Published application > App id):
+// made from its name, so renaming the application made the next installer a different app. A project from before keeps
+// it (projectSettings.ts `legacyAppId`, which mirrors this; tests/desktopGameProtocol.test.ts holds them together).
 const GAME_APP_ID_PREFIX = 'com.cleo.game.';
 function gameAppId(name) {
   return GAME_APP_ID_PREFIX + (String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'cleogame');
@@ -140,7 +140,7 @@ function isAppId(id) {
   return typeof id === 'string' && id.length <= 128 && /^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$/.test(id);
 }
 
-/** A game version: semver with an optional pre-release, as projectSettings.ts `cleanGameVersion` accepts. */
+/** An application version: semver with an optional pre-release, as projectSettings.ts `cleanGameVersion` accepts. */
 function isGameVersion(v) {
   return typeof v === 'string' && v.length <= 64
     && /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/.test(v);
@@ -240,7 +240,7 @@ const GAME_INSTALLER_NSH = `!include nsDialogs.nsh
 !macroend
 `;
 
-// A web build's _headers (Netlify, Cloudflare Pages): the cross-origin isolation the desktop game gets from
+// A web build's _headers (Netlify, Cloudflare Pages): the cross-origin isolation the desktop application gets from
 // main.js, for hosts that read the file.
 const WEB_HEADERS = `/*
   Cross-Origin-Opener-Policy: same-origin

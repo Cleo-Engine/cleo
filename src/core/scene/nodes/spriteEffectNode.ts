@@ -45,8 +45,8 @@ const UP = vec3.fromValues(0, 1, 0);
  * shadow, and a multi-view bake's views as the camera moves round it.
  *
  * A liquid's effect also has a stain: a decal flipbook the node lays on the ground under it when it plays, at the
- * baked offset, which spreads as the spray lands and stays for its lifetime. It exists only in the game (never in
- * the saved scene, nor in Studio's edit view).
+ * baked offset, which spreads as the spray lands and stays for its lifetime. It exists only in the application (never
+ * in the saved scene, nor in Studio's edit view).
  *
  * Scripts play one where something happens with {@link SpriteEffectNode.spawn}:
  * `SpriteEffectNode.spawn(this.hit, this.scene!.root, point, { normal })`.
@@ -216,7 +216,7 @@ export class SpriteEffectNode extends ParticleSystemNode implements ShadowCardCa
         return (s.fps > 0 ? s.frames / s.fps : 0) + s.lifetime;
     }
 
-    /** Lay the stain under the effect, in the game only: Studio's edit view never holds it. */
+    /** Lay the stain under the effect, in the application only: Studio's edit view never holds it. */
     private _layStain(): void {
         const s = this._effect.stain;
         if (!s || !s.enabled || !this._stainOn || authoring.enabled) return;
@@ -257,7 +257,7 @@ export class SpriteEffectNode extends ParticleSystemNode implements ShadowCardCa
         if (decal && decal.parent) decal.parent.removeChild(decal);
     }
 
-    /** The stain is the game's, not the scene's: never saved. */
+    /** The stain is the application's, not the scene's: never saved. */
     protected _serializableChildren(): Node[] {
         return this._children.filter(c => c !== this._stain);
     }

@@ -1,6 +1,6 @@
 // What a script knows about the network (docs/design/netsync.md §6.9): `this.net` on every node, and the
 // `@netcall` routing behind it. The engine side only — an interface a NetSync session fills in (src/netsync/sync/
-// scriptSync.ts) by setting `scene.net`. A scene with none is OFFLINE: a single-player game, which is its own
+// scriptSync.ts) by setting `scene.net`. A scene with none is OFFLINE: a single-player application, which is its own
 // host, so code guarded with `if (!this.net.isHost) return` runs there as it always did.
 
 import type { Node } from '../scene/nodes/node';
@@ -36,7 +36,7 @@ export interface SceneNet {
     rewound?<T>(tick: number, fn: () => T): T;
     /** Route a `@netcall`: run `original` here, send it on, or both, as `options` say. */
     call(node: Node, method: string, original: (...args: unknown[]) => unknown, args: unknown[], options: NetCallOptions): unknown;
-    /** Raise a game event (`@onEvent`, GameEvents) on other machines. */
+    /** Raise an application event (`@onEvent`, GameEvents) on other machines. */
     emit(name: string, payload: unknown, to: NetEventTarget): void;
     /**
      * Send an event-system event (`@eventDispatch({ to })`, `Events.send(name, args, { to })`) to other machines,
@@ -59,9 +59,9 @@ export class NodeNet {
 
     private get _net(): SceneNet | null { return this._node.scene?.net ?? null; }
 
-    /** In a NetSync session (as host or peer). False in a single-player game. */
+    /** In a NetSync session (as host or peer). False in a single-player application. */
     public get online(): boolean { return !!this._net; }
-    /** This machine decides the game: the NetSync host, or any offline game. */
+    /** This machine decides the application: the NetSync host, or any offline application. */
     public get isHost(): boolean { return this._net ? this._net.role === 'host' : true; }
     /** A player's machine in a session: it follows the host and predicts its own character. */
     public get isPeer(): boolean { return this._net?.role === 'peer'; }
@@ -101,7 +101,7 @@ export class NodeNet {
         return net?.rewound && Number.isFinite(tick) && tick > 0 ? net.rewound(tick, fn) : fn();
     }
 
-    /** Raise game event `name` with `payload` on other machines (offline: nothing — there are none). */
+    /** Raise application event `name` with `payload` on other machines (offline: nothing — there are none). */
     public emit(name: string, payload?: unknown, to: NetEventTarget = 'all'): void {
         this._net?.emit(name, payload, to);
     }

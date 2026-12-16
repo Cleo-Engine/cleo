@@ -1,9 +1,10 @@
-// Hot reload: a script saved while the game runs takes effect in it at once, with no restart. In-Studio Play puts it
-// on its play scene (EngineContext.saveScriptSource); a game in a window gets it over the play channel (protocol.ts,
-// `scripts`) and puts it on its own (player/session.tsx). Both through here, onto the engine's hotReloadScripts.
+// Hot reload: a script saved while the application runs takes effect in it at once, with no restart. In-Studio Play
+// puts it on its play scene (EngineContext.saveScriptSource); an application in a window gets it over the play channel
+// (protocol.ts, `scripts`) and puts it on its own (player/session.tsx). Both through here, onto the engine's
+// hotReloadScripts.
 //
 // A node is matched to its script by its link to the asset (`__scriptId`), which every build keeps: the play scene's
-// nodes, the baked templates a script spawns from, and the scenes a game in a window has yet to load.
+// nodes, the baked templates a script spawns from, and the scenes an application in a window has yet to load.
 
 import { hotReloadScripts, type HotReloadResult, type Node, type Scene, type ScriptReload } from 'cleo';
 import { SCRIPT_ID_VAR } from '../../utils/scripts';
@@ -34,8 +35,8 @@ export function applyScriptChanges(scene: Scene, scripts: readonly ChangedScript
 }
 
 /**
- * Give a scene's JSON, before it is built, the class scripts saved since the game started (`saved`, by asset id): a
- * game in a window loads each later scene from the pack it started with, which has the old ones.
+ * Give a scene's JSON, before it is built, the class scripts saved since the application started (`saved`, by asset
+ * id): an application in a window loads each later scene from the pack it started with, which has the old ones.
  */
 export function patchSceneScripts(tree: any, saved: ReadonlyMap<string, ChangedScript>): void {
   if (!saved.size) return;

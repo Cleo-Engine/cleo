@@ -85,7 +85,7 @@ export interface DecalFlipbook {
     rows: number;
     /** Cells actually used, at most `columns x rows`. */
     frames: number;
-    /** Playback rate, in frames per second of (scaled) game time. */
+    /** Playback rate, in frames per second of (scaled) application time. */
     fps: number;
     /** Wrap at the end; otherwise hold the last frame (a pool that has settled). */
     loop: boolean;
@@ -321,7 +321,7 @@ export class DecalNode extends Node {
     /**
      * Plays the material's maps as an atlas, cell by cell (a pool spreading, a stain drying). `null`
      * projects the whole image. The clock is the scene's: it starts at the decal's first update in play,
-     * so a decal spawned from a template plays from its first frame, and runs on scaled game time.
+     * so a decal spawned from a template plays from its first frame, and runs on scaled application time.
      */
     public get flipbook(): DecalFlipbook | null { return this._flipbook; }
     public set flipbook(v: DecalFlipbook | null) { this._flipbook = decalFlipbookFrom(v); }

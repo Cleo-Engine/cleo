@@ -872,7 +872,7 @@ export class EditorOverlays {
     private _renderGizmos(gizmoNodes: ModelNode[]): void {
         // Always on top: depth test off. Depth WRITES are off too, and that is a change — the pass
         // used to write into `_targets.scene.depth`, which it shares with the scene, so a gizmo silently
-        // occluded every game sprite drawn after it. Now that the overlay borrows the same attachment
+        // occluded every scene sprite drawn after it. Now that the overlay borrows the same attachment
         // the bug would be structural rather than incidental, so it goes. WebGPU has no separate
         // 'test off', hence compare 'always'.
         const pass = this._beginOverlayPass('gizmos');

@@ -7,7 +7,7 @@ import { keyPlayGeometry } from '../src/utils/playGeometryKeys';
 /**
  * Scenes that place the same asset share it (the engine's SharedGeometry): a scene built while another is alive (the
  * one being played, or one built ahead by App.preloadScene) neither reads nor decodes geometry that scene already
- * has, at whatever transform it places it. Here: the player's side, which keys static models by the game file's
+ * has, at whatever transform it places it. Here: the player's side, which keys static models by the application file's
  * geometry ids and leaves unread what is resident; and Studio's Play, which keys them by content.
  */
 

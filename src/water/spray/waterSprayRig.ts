@@ -14,11 +14,11 @@ import { seedSalt } from '../../particles/particleRuntime';
 
 /** Metres round the camera the static colliders standing in the water are gathered from. */
 const OBSTACLE_REACH = 60;
-/** Milliseconds a water's obstacles stand before they are gathered again (they move when the game moves them). */
+/** Milliseconds a water's obstacles stand before they are gathered again (they move when the application moves them). */
 const OBSTACLE_REFRESH_MS = 250;
 /** Milliseconds an unbaked water's spray points stand while it is being edited (a gizmo drag). */
 const FIELD_REBUILD_MS = 500;
-/** Milliseconds a water's list of bodies crossing it stays news (a paused game's goes stale). */
+/** Milliseconds a water's list of bodies crossing it stays news (a paused application's goes stale). */
 const BODIES_FRESH_MS = 250;
 
 /** What the rig keeps per Water node: its flow's spray points and the obstacles' round the camera. */
@@ -36,7 +36,7 @@ interface WaterSpray {
  * (sprayParticles.ts), one per look, kept at the camera; each frame the most important spray points near it
  * (at most 32 a look, within a budget of particles a second) are fed to them as spawn points
  * (particles/particleSources.ts). Owned by the Scene and run once per update, editing too: water runs while it
- * is edited, and its spray with it. Bodies throw spray only while the game runs (WaterVolumeNode.disturbances).
+ * is edited, and its spray with it. Bodies throw spray only while the application runs (WaterVolumeNode.disturbances).
  *
  * The systems are NOT in the scene tree (never saved, listed or picked), as the rain's are not
  * (core/scene/precipitationRig.ts): they carry the scene (Studio's particle preview toggle governs them) and

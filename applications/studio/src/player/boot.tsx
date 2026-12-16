@@ -19,7 +19,7 @@ import { physicsBackendOverride, physicsWorkerOverride } from '../features/optio
 // a scene's JSON per visit).
 //
 //   - index.tsx, the PUBLISHED player (public/player/game.js), silent, its scripts precompiled;
-//   - session.tsx, Play in window (play.html), which runs Studio's game in a process of its own, with
+//   - session.tsx, Play in window (play.html), which runs Studio's application in a process of its own, with
 //     the Logger on and scripts compiled from source.
 // It mirrors Studio's play lifecycle (Scene.parse -> setScene -> run -> scene.start). The UI is scene
 // nodes, painted into #ui-root.
@@ -32,7 +32,7 @@ export interface PlayerBootOptions {
   source: GameSource;
   /** Its header and manifest, read before the engine loads (the shaders are installed from it). */
   header: GameHeader;
-  /** Keep the engine Logger on. A shipped game runs silent; Play in window forwards it to Studio. */
+  /** Keep the engine Logger on. A shipped application runs silent; Play in window forwards it to Studio. */
   logging?: boolean;
   /** The graphics API to ask for, over the pack's. Play in window passes Studio's own preference. */
   graphicsBackend?: BackendKind;
@@ -41,9 +41,9 @@ export interface PlayerBootOptions {
   /** Makes the worker Gaussian Splats nodes sort their splats in (engine src/splats/sorter.ts); absent: they sort here. */
   splatSortWorkerFactory?: () => Worker;
   /**
-   * Loads and installs the engine's optional features the game was built with (`config.features`): the published
+   * Loads and installs the engine's optional features the application was built with (`config.features`): the published
    * player's, each a chunk of its own (src/modules/loaders.ts). Absent where the whole engine is already
-   * installed (Play in window), which then restricts itself to the game's features instead.
+   * installed (Play in window), which then restricts itself to the application's features instead.
    */
   loadFeatures?: (ids: readonly string[]) => Promise<void>;
   /** Called after each scene has started: the entry scene and every App.loadScene. */
@@ -51,16 +51,16 @@ export interface PlayerBootOptions {
   /** A last edit to every scene's JSON before it is parsed (Play in window: the scripts saved since it started). */
   prepareScene?: (sceneJson: any) => void;
   /**
-   * Where the game's saves go. Defaults to the desktop shell's files (`window.cleoSaves`) when the page has
-   * them, else IndexedDB under the game's namespace (`config.saves`). Play in window passes Studio's Play
+   * Where the application's saves go. Defaults to the desktop shell's files (`window.cleoSaves`) when the page has
+   * them, else IndexedDB under the application's namespace (`config.saves`). Play in window passes Studio's Play
    * store, which its Saves panel reads.
    */
   saveStore?: SaveStore;
-  /** A save to start from instead of a fresh game (Play from save): its scene is the one that starts. */
+  /** A save to start from instead of a fresh application (Play from save): its scene is the one that starts. */
   startFromSave?: () => Promise<SaveDocument | null>;
   /**
-   * Where Cleo's logo and the brand typeface are served for the loading screens: a published game has cleo/logo.png
-   * and cleo/outfit.ttf beside it (Publish writes them); Play in window passes Studio's own brand files.
+   * Where Cleo's logo and the brand typeface are served for the loading screens: a published application has
+   * cleo/logo.png and cleo/outfit.ttf beside it (Publish writes them); Play in window passes Studio's own brand files.
    */
   screenAssets?: { logo: string; logoPixels: string; font?: string };
   /** A failure past boot: a scene switch that threw. Defaults to {@link showError}. */
@@ -71,13 +71,13 @@ export interface PlayerBootOptions {
    */
   prepareShaders?: boolean;
   /**
-   * Join a NetSync host instead of playing alone (docs/design/netsync.md, phase 9): the game's scene is loaded as
-   * a follower of the host's, this player's character predicted here.
+   * Join a NetSync host instead of playing alone (docs/design/netsync.md, phase 9): the application's scene is loaded
+   * as a follower of the host's, this player's character predicted here.
    */
   netsync?: PlayerNetSync;
 }
 
-/** Where a game's NetSync host is, and how to join it (a join ticket from the allocator, or Play › Multiplayer). */
+/** Where an application's NetSync host is, and how to join it (a join ticket from the allocator, or Play › Multiplayer). */
 export interface PlayerNetSync {
   endpoint: import('cleo/netsync/index').HostEndpoint;
   connectOptions?: import('cleo/netsync/index').ConnectOptions;
@@ -108,7 +108,7 @@ const NEEDS_WEBGPU =
   'Try a current Chrome or Edge, or update the graphics driver. (The application was published without its\n' +
   'WebGL 2 shaders: Options ▸ Project ▸ WebGL 2 fallback.)';
 
-/** Throw the reason a WebGPU-only game cannot run here, if it cannot: no WebGPU, or no adapter for it. */
+/** Throw the reason a WebGPU-only application cannot run here, if it cannot: no WebGPU, or no adapter for it. */
 async function requireWebGPU(): Promise<void> {
   const gpu = (navigator as any).gpu;
   const adapter = gpu ? await gpu.requestAdapter().catch(() => null) : null;
@@ -125,9 +125,9 @@ function reportBackends(engine: CleoEngine, graphicsAsked: string | undefined): 
     console.warn(`[Cleo] physics runs on ${physics.backend} instead of ${physics.requestedBackend}: ${physics.backendFallbackReason}`);
 }
 
-/** Boot the game in `buffer` and start its entry scene. Resolves once that scene has started. */
+/** Boot the application in `buffer` and start its entry scene. Resolves once that scene has started. */
 export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHandle> {
-  // Before anything else, so nothing logs past a shipped game's switch-off.
+  // Before anything else, so nothing logs past a shipped application's switch-off.
   // Uncaught crashes still surface through showError, which is Logger-independent.
   Logger.setEnabled(!!options.logging);
   const fail = options.onError ?? showError;
@@ -139,23 +139,23 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   const claimed = new Set<string>();
 
   // Refuse a game.bin from a packer newer than this bundle. Only a NEWER pack is fatal; an older one
-  // carries no `contract` field at all. A throw, not Logger: Logger is off by now in a shipped game.
+  // carries no `contract` field at all. A throw, not Logger: Logger is off by now in a shipped application.
   if (typeof data.contract === 'number' && data.contract > PLAYER_CONTRACT)
     throw new Error(
       `This application was published for application format v${data.contract}, but this player only understands ` +
       `v${PLAYER_CONTRACT}. Rebuild the player ("npm run build:player") and publish again.`
     );
 
-  // The published player's shaders are handles onto the library the game carries (src/graphics/
+  // The published player's shaders are handles onto the library the application carries (src/graphics/
   // shaderLibrary.ts), and they are read from the moment the engine starts. Play in window's are inline.
   if (data.shaders) installShaderLibrary(data.shaders);
   else if (shadersAreLibraryHandles())
     throw new Error('This game.bin carries no shaders: it was packed for another player. Publish it again.');
-  // A game published without its WebGL 2 shaders (Options ▸ Project ▸ WebGL 2 fallback off) needs WebGPU:
+  // An application published without its WebGL 2 shaders (Options ▸ Project ▸ WebGL 2 fallback off) needs WebGPU:
   // said here, before the engine would fall back to a WebGL 2 it has no shaders for.
   if (data?.config?.graphics?.webgl2 === false) await requireWebGPU();
 
-  // The engine's optional features this game was built with (Project ▸ Features), before anything parses or the
+  // The engine's optional features this application was built with (Project ▸ Features), before anything parses or the
   // engine is built: a feature's node types, scene lists and render subsystems come from them. Play in window runs
   // the whole engine, restricted to the same set, so it plays what a publish ships.
   const features: readonly string[] | undefined = Array.isArray(data?.config?.features) ? data.config.features : undefined;
@@ -163,11 +163,11 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     if (options.loadFeatures) await options.loadFeatures(features);
     else restrictFeatures(features);
   }
-  // Script names of the features the game goes without, which then say so rather than read undefined.
+  // Script names of the features the application goes without, which then say so rather than read undefined.
   setAbsentFeatureNames(data?.config?.absentApi ?? null);
 
-  // The loading screens and intro cards (src/core/screens): the game's name and version, the project's Splash and
-  // loading settings (from the page Publish wrote, else the pack's), Cleo's logo, and texture images read from
+  // The loading screens and intro cards (src/core/screens): the application's name and version, the project's Splash
+  // and loading settings (from the page Publish wrote, else the pack's), Cleo's logo, and texture images read from
   // game.bin. Then the startup script, which may restyle or replace all of it, and the start-up screen, opened over
   // the one the page shows (#cleo-loading) so the two are one element where they look alike.
   const packedTextures = new Map((data.textures ?? []).map(t => [t.id, t]));
@@ -187,7 +187,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     const t = packedTextures.get(id);
     return t ? URL.createObjectURL(await readTexture(t)) : null;
   });
-  // Script modules (shared code scripts import), keyed by module id: a published game's precompiled, a pack that
+  // Script modules (shared code scripts import), keyed by module id: a published application's precompiled, a pack that
   // kept its sources' (Play in window) registered too. Evaluated lazily on first import and kept for the whole
   // session, so a module's state survives App.loadScene. Set here, before anything imports one: the startup script.
   setScriptModuleProvider(id => ((window as any).CLEO_GAME_MODULES ?? {})[id]);
@@ -213,9 +213,9 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   PhysicsSystem.workerFactory = options.physicsWorkerFactory;
   if (options.splatSortWorkerFactory) setWorkerFactory('splatSort', options.splatSortWorkerFactory);
   const graphics = data?.config?.graphics ?? { clearColor: [0, 0, 0, 1] };
-  // The graphics API: the one the page asks for (Play in window: Studio's), else the one the game was published
-  // to run on (Options ▸ Project ▸ Published game). A WebGPU-only game asks for WebGPU whatever the page prefers: it
-  // has no WebGL 2 shaders to fall back on. A game from before either runs on the engine's default.
+  // The graphics API: the one the page asks for (Play in window: Studio's), else the one the application was published
+  // to run on (Options ▸ Project ▸ Published application). A WebGPU-only application asks for WebGPU whatever the page
+  // prefers: it has no WebGL 2 shaders to fall back on. An application from before either runs on the engine's default.
   const backend = graphics.webgl2 === false ? 'webgpu' : (options.graphicsBackend ?? graphics.backend);
   const engine = new CleoEngine({
     graphics: backend ? { ...graphics, backend } : graphics,
@@ -230,18 +230,19 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // The project's mixer and spatial budget, before any scene parses (absent: the four built-in buses at unity), then
   // its output volume and window title (Options ▸ Engine / Project). Older builds carry none of them.
   AudioManager.Instance.configure(data?.config?.audio ?? {});
-  // The game's faces (`config.faces`), before any scene parses: Face nodes, models and skeletons name them by id.
+  // The application's faces (`config.faces`), before any scene parses: Face nodes, models and skeletons name them by
+  // id.
   faceLibrary.set((Array.isArray(data?.config?.faces) ? data.config.faces : []).map(parseFaceDef).filter((f: FaceDef | null): f is FaceDef => !!f));
-  // The game's live data sources (`config.data.sources`, the Live data feature), before a binding reads one.
+  // The application's live data sources (`config.data.sources`, the Live data feature), before a binding reads one.
   setDataSourceConfig(data?.config?.data?.sources ?? []);
   const masterVolume = data?.config?.audio?.masterVolume;
   if (typeof masterVolume === 'number') AudioManager.Instance.mixer.masterVolume = masterVolume;
   const title = data?.config?.window?.title;
   if (typeof title === 'string' && title.trim()) document.title = title.trim();
 
-  // Where SaveGame writes (Options ▸ Project ▸ General ▸ Saves). A desktop game's shell lends it a folder of
-  // files; a web game keeps them on its origin, under its own namespace, so two games served from one site
-  // do not read each other's.
+  // Where SaveGame writes (Options ▸ Project ▸ General ▸ Saves). A desktop application's shell lends it a folder of
+  // files; a web application keeps them on its origin, under its own namespace, so two applications served from one
+  // site do not read each other's.
   const saves = data?.config?.saves ?? {};
   const bridge = (window as any).cleoSaves;
   const saveStore = options.saveStore ?? (bridge
@@ -261,15 +262,15 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     },
   });
   setBootProgress('textures', 0, 'Loading…');
-  // What the game runs on, said even with the Logger off (a shipped game's): a backend it fell back from would
-  // otherwise go unnoticed.
+  // What the application runs on, said even with the Logger off (a shipped application's): a backend it fell back from
+  // would otherwise go unnoticed.
   reportBackends(engine, backend);
 
   engine.renderer.applyRenderSettings(data?.config?.render);
   // Before engine.run(), so frame one already has bindings. An older build's bin carries no
   // `config.input`; parseInputMap reads that as the shipped defaults rather than as no bindings at all.
   InputSystem.instance.setMap(data?.config?.input);
-  // A game built without the Input feature (Project ▸ Features; config.features lists what it was built with,
+  // An application built without the Input feature (Project ▸ Features; config.features lists what it was built with,
   // absent on older builds) takes no input: every action map off, no pointer capture, no touch controls.
   const takesInput = !Array.isArray(data?.config?.features) || data.config.features.includes('input');
   if (!takesInput) for (const map of InputSystem.instance.map.maps) InputSystem.instance.disableMap(map.name);
@@ -278,8 +279,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   if (!viewport) throw new Error('Missing #game-viewport element');
   engine.setViewport(viewport);
   engine.input.preventDefault = true;
-  // As Studio's Play does: a click on the game captures the mouse (mouse-look is gated on the lock),
-  // and the UI/Cancel action lets it go again. Not inside a page that embeds the game (Options ▸ Project ▸
+  // As Studio's Play does: a click on the application captures the mouse (mouse-look is gated on the lock),
+  // and the UI/Cancel action lets it go again. Not inside a page that embeds the application (Options ▸ Project ▸
   // Embedding): there a click picks, and the page keeps its pointer.
   const embedded = data?.config?.embed?.enabled === true && window.parent !== window;
   InputSystem.instance.pointerLockOnClick = takesInput && !embedded;
@@ -290,9 +291,9 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // `getScene` must stay a FUNCTION: App.loadScene replaces engine.scene wholesale.
   const uiRoot = document.getElementById('ui-root');
   if (uiRoot) {
-    // The game's UI nodes, drawn by React: a part of the player of its own, loaded only by a game built with the
-    // UI feature (or an older one, which lists no features). This file holds no JSX, or the JSX runtime would
-    // bring React back into every game.
+    // The application's UI nodes, drawn by React: a part of the player of its own, loaded only by an application built
+    // with the UI feature (or an older one, which lists no features). This file holds no JSX, or the JSX runtime would
+    // bring React back into every application.
     if (!features || features.includes('gameUi')) (await import('./uiHost')).mountUILayer(uiRoot, () => engine.scene);
     // The touch controls (plain DOM), on a device with a touch screen.
     mountVirtualControls(uiRoot, takesInput ? InputSystem.instance.map.virtualControls : []);
@@ -366,7 +367,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     for (const bakeId of candidates) if (!live.has(bakeId)) GiBakeRegistry.delete(bakeId);
   };
   // Template scripts compiled now rather than on their first spawn. Only a pack that kept its sources (Play in window)
-  // has any: a published game's are functions already.
+  // has any: a published application's are functions already.
   precompileTemplateScripts(registeredTemplates().map(t => t.node));
 
   /**
@@ -442,11 +443,12 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     }
     if (!built) return;
     const { scene } = built;
-    // The scene's own look (exposure, shadows, post), as Studio shows it. A game published before
+    // The scene's own look (exposure, shadows, post), as Studio shows it. An application published before
     // scenes carried one keeps the boot settings throughout.
     engine.renderer.applyRenderSettings(entry.render);
     const outgoing = engine.scene;
-    // The game's autoloads: made in its first scene, carried alive into every one after (before the one left goes).
+    // The application's autoloads: made in its first scene, carried alive into every one after (before the one left
+    // goes).
     bringAutoloads(scene, outgoing ?? null, Array.isArray(data?.config?.autoloads) ? data.config.autoloads : []);
     // The project's UI theme, before the scene's UI first draws (the UI feature's; absent without it).
     if (!outgoing && data?.config?.uiTheme) featureFactory<(theme: unknown) => void>('uiTheme')?.(data.config.uiTheme);
@@ -458,7 +460,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     adoptResidentMeshes(scene.root);
     engine.setScene(scene);
     // The scene we just replaced is gone for good: release its GPU meshes, terrain bodies and its
-    // permanent SCENE_CHANGED subscription. Without this a game that switches scenes leaks a full set
+    // permanent SCENE_CHANGED subscription. Without this an application that switches scenes leaks a full set
     // every time.
     if (outgoing && outgoing !== scene) outgoing.dispose();
     // The captures of the scene just left go with it, unless this one, a template or a scene built ahead uses them.
@@ -477,8 +479,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     const first = started++ === 0;
     if (ready && !first && !hold) {
       // Built ahead, its meshes up: the switch is what the player sees, so it starts now. No shader sweep, whose frames
-      // draw everything at every level of detail where the player is looking: the pipelines the game recorded were
-      // built at boot, and anything else builds as it is first drawn.
+      // draw everything at every level of detail where the player is looking: the pipelines the application recorded
+      // were built at boot, and anything else builds as it is first drawn.
       onProgress?.(0.9, 'Starting');
       scene.start();
       options.onSceneStarted?.(entry.name);
@@ -487,7 +489,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     await prepareForStart(scene, first, onProgress);
     onProgress?.(0.9, 'Starting');
     if (hold) return () => { scene.start(); options.onSceneStarted?.(entry.name); };
-    // The intro cards the game plays as it starts: its first scene opens as they end, not behind them.
+    // The intro cards the application plays as it starts: its first scene opens as they end, not behind them.
     if (first) await introCards;
     await new Promise<void>(resolve => setTimeout(() => { scene.start(); resolve(); }, 100));
     options.onSceneStarted?.(entry.name);
@@ -501,7 +503,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     if (!table[id]) return null;
     const { onProgress, signal } = prep;
     const stage = async (fraction: number, name: string) => { onProgress?.(fraction * 0.7, name); await nextFrame(); };
-    // Sliced: a preload runs while the game plays, so no step of it may hold a frame up for long.
+    // Sliced: a preload runs while the application plays, so no step of it may hold a frame up for long.
     const built = await buildGameScene(content, id, stage, json => options.prepareScene?.(json), { signal, sliced: true });
     if (!built) return null;
     const { scene } = built;
@@ -534,7 +536,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
       const ready = loadOptions?.prepared;
       if (!id) { ready?.dispose(); Logger.warn(`loadScene: unknown scene "${nameOrId}"`, 'Player'); return; }
       engine.physics.clear();
-      // Held keys and in-flight gestures only — NOT the map. Un-binding the game between scenes would
+      // Held keys and in-flight gestures only — NOT the map. Un-binding the application between scenes would
       // leave the next one dead.
       engine.input.resetState();
       if (ready && ready.id !== id) ready.dispose();
@@ -561,7 +563,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     else Logger.warn(`Play from save: the save's scene "${startDoc.scene.name || startDoc.scene.id}" is not in this application; starting at the entry scene.`, 'Player');
   }
 
-  // The entry scene is read while the textures are; the game starts once both are in, so it opens with every
+  // The entry scene is read while the textures are; the application starts once both are in, so it opens with every
   // texture on the GPU.
   if (options.netsync) {
     // Online: the scene is the host's, loaded as its follower once joined.

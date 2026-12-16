@@ -4,9 +4,9 @@ import { walkUserNodes } from '../nodeRefs'
 import { count, note, warn, type Effect } from './effects'
 import { scriptFacts } from './scriptFacts'
 
-// What a project settings change does to the game, for the project tool's Effects: input actions scripts still read
-// that are gone, actions a player cannot press on some device, a key on two actions, layers renamed under colliders
-// that use them, and which scenes a section reaches.
+// What a project settings change does to the application, for the project tool's Effects: input actions scripts still
+// read that are gone, actions a player cannot press on some device, a key on two actions, layers renamed under
+// colliders that use them, and which scenes a section reaches.
 
 interface Binding { source?: { device?: string; code?: string; button?: string | number; axis?: string } }
 interface Action { name: string; bindings?: Binding[] }

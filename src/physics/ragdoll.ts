@@ -995,7 +995,7 @@ export class Ragdoll implements PhysicsMappingSource {
     /**
      * Freeze the ragdoll once it has come to rest. A corpse lying still costs the solver nothing to
      * look at, but a live ragdoll is ~20 bodies and joints stepped every substep and tested by every
-     * raycast, and a game that kills things keeps adding them. Frozen, the bodies and joints leave the
+     * raycast, and an application that kills things keeps adding them. Frozen, the bodies and joints leave the
      * world while the Body objects stay — the animator keeps reading their last transforms, so the
      * pose holds exactly where it fell.
      *

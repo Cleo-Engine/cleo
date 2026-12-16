@@ -13,9 +13,9 @@ import {
     RENDER_FACTORY, createNullClouds, createNullDecals, createNullFluids, createNullFog, createNullGi, createNullParticles, createNullFoliage,
 } from '../src/graphics/render/featureSubsystems';
 
-// The engine's optional features (src/modules/<id>): what a published game built without one does in its place.
-// The player restricts nothing (it installs only what the game was built with); Play in window installs every
-// feature and restricts them to the game's, which is what these tests do.
+// The engine's optional features (src/modules/<id>): what a published application built without one does in its place.
+// The player restricts nothing (it installs only what the application was built with); Play in window installs every
+// feature and restricts them to the application's, which is what these tests do.
 
 afterEach(() => { restrictFeatures(null); setAbsentFeatureNames(null); });
 

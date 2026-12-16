@@ -5,11 +5,11 @@ import type { InputActionMap } from 'cleo'
  *
  * Installed through `InputSystem.setOverlayMaps`, which keeps it structurally separate from the
  * project's map: overlays live in a different field and are never serialized, so there is no path by
- * which a Studio binding could end up in a published game. That is the whole reason overlays exist as a
+ * which a Studio binding could end up in a published application. That is the whole reason overlays exist as a
  * concept rather than Studio simply appending to the project's maps.
  *
  * The map is disabled in two situations, and both used to be `if` statements scattered through the
- * camera callbacks: while a gizmo is being dragged (GIZMO_DRAG_START/END), and while the game is
+ * camera callbacks: while a gizmo is being dragged (GIZMO_DRAG_START/END), and while the application is
  * playing. Expressing them as "the map is off" rather than as a guard per read means a held key gets a
  * proper cancel instead of the camera simply freezing mid-motion.
  *

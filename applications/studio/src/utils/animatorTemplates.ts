@@ -8,7 +8,7 @@
 // dodge, a hit) are states of a full-body Actions layer, each entered by its own trigger, fired by name: the script
 // says when, the graph says how (the clip, its blends, its way back).
 //
-// General on purpose: movement and one-shots are what every character game shares. Nothing here is named after a
+// General on purpose: movement and one-shots are what every character application shares. Nothing here is named after a
 // genre. Engine-free apart from types, so it is unit-testable.
 
 import type {

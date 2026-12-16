@@ -46,7 +46,7 @@ export interface SequencePlayerHost {
      * previews: the viewport keeps Studio's camera, and the shot is only reported in `shotCamera`.
      */
     readonly applyCuts?: boolean;
-    /** True while Studio previews: spawn tracks spawn nothing (the scene being edited is not the game's). */
+    /** True while Studio previews: spawn tracks spawn nothing (the scene being edited is not the application's). */
     readonly authoring?: boolean;
     /** Sequence seconds per real second right now, which audio tracks play at. Default 1. */
     readonly playbackRate?: number;
@@ -384,7 +384,7 @@ export class SequencePlayer {
         const accessor = state.accessor;
 
         // A node's own transform moves its world matrix: report it, so the host refreshes it this frame (and
-        // again when the original is put back). Renderer and game targets are not nodes.
+        // again when the original is put back). Renderer and application targets are not nodes.
         const moves = !track.target && isTransformPath(track.path) && typeof (root as any).updateTransforms === 'function';
         if (!this._restores.has(key)) {
             const original = snapshotValue(accessor.get());

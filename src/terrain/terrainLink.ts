@@ -4,8 +4,8 @@
 // a new revision, or "Save edits to asset" in another scene -- the landscape is rebased: the new shape plus its own
 // difference, so the edits survive.
 //
-// The landscape still saves its full heights and masks (so it loads without the asset, and a published game never
-// needs one); the link adds the difference, sparse: only the tiles that were edited.
+// The landscape still saves its full heights and masks (so it loads without the asset, and a published application
+// never needs one); the link adds the difference, sparse: only the tiles that were edited.
 
 import { base64ToBytes, bytesToBase64 } from '../core/base64';
 

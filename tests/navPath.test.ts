@@ -117,7 +117,7 @@ describe('followPath', () => {
         expect(vec3.length(out)).toBe(0);
     });
 
-    // The rest of the control layer is gravity-relative and this must be too: a game with sideways
+    // The rest of the control layer is gravity-relative and this must be too: an application with sideways
     // gravity still follows a path, even though the navmesh under it had to be built XZ-planar.
     it('steers on the plane defined by `up`, not on XZ', () => {
         const sidewaysUp = vec3.fromValues(1, 0, 0);

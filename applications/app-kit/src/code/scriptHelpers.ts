@@ -1,4 +1,4 @@
-// The script editor's helpers: short recipes for what a game script does most (find a node, read an input
+// The script editor's helpers: short recipes for what an application script does most (find a node, read an input
 // action, wait, spawn, play a sound), each a snippet with the imports it needs and the page of the docs that
 // explains it. Offered two ways: in the completion list where the cursor can take them (a statement inside a
 // method, or a member of the class), and from the Helpers menu above the editor, grouped by what they are

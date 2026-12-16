@@ -8,11 +8,11 @@ import type { LiveNodeDetail, LiveValue } from '../playWindow/protocol';
 import { nodeTypeLabel } from '../sceneInspector/nodeTypeCatalog';
 import { PROCESS_MODE_OPTIONS } from './propertyEditors/NodeInfo';
 
-// The Properties panel for a node picked in the Scene panel's Game tree (playWindow/liveGame.ts): that node as it is in
-// the game running in its window, a few times a second, and changed there as it is edited here. Nothing is kept: the
-// game forgets it on Restart, and the scene being edited never sees it.
+// The Properties panel for a node picked in the Scene panel's Application tree (playWindow/liveGame.ts): that node as
+// it is in the application running in its window, a few times a second, and changed there as it is edited here. Nothing
+// is kept: the application forgets it on Restart, and the scene being edited never sees it.
 
-/** A text the running game takes when it is committed (Enter, or leaving the box), not on every key. */
+/** A text the running application takes when it is committed (Enter, or leaving the box), not on every key. */
 function CommitText({ value, onCommit }: { value: string; onCommit: (value: string) => void }) {
   const [draft, setDraft] = useState(value);
   const [editing, setEditing] = useState(false);
@@ -111,7 +111,7 @@ function LiveNodeCards({ detail }: { detail: LiveNodeDetail }) {
   );
 }
 
-/** The Properties panel while a node of the Game tree is picked. */
+/** The Properties panel while a node of the Application tree is picked. */
 export default function LiveNodeInspector() {
   const { detail, gone } = useLiveGame();
   return (

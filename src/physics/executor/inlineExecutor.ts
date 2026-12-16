@@ -8,7 +8,7 @@ import { NO_CONTACTS, type PhysicsExecutor, type StepResult, type SubstepHooks }
  * cannon's accumulator, `step(1/60, dt, 5)`, which kept its own clock: it stopped at 5 substeps (0.083 s)
  * while scripts got up to 0.333 s, it abandoned the loop once the substeps took 16.7 ms of wall time, and
  * it threw the leftover away. So below 60 fps — or whenever physics got heavy — bodies covered less ground
- * than the game believed, and a speed-driven locomotion blend slid from sprint to walk; above 60 fps the
+ * than the application believed, and a speed-driven locomotion blend slid from sprint to walk; above 60 fps the
  * body moved in 1/60 s jumps that read as 0 and 2x speed on alternate frames. Equal substeps that sum to
  * the frame have none of that, and stay at or under the 1/60 s that keeps ragdoll joints and contacts stable.
  */

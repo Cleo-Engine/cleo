@@ -1,6 +1,6 @@
-// The game data of a project read as a bundle (a project folder through the folder codec, or a bundle), packed
+// The application data of a project read as a bundle (a project folder through the folder codec, or a bundle), packed
 // the way Play in window packs it: for running a project headless without Studio — the netsync host's
-// development games and tests (applications/host/src/exampleGame.ts), and `openProject` in cleo/testing.
+// development applications and tests (applications/host/src/exampleGame.ts), and `openProject` in cleo/testing.
 //
 // The same data a Play-in-window pack carries — scenes, baked templates (scripts injected, materials resolved), the
 // shared animation clips, the input map, the project's settings — built with Studio's own publish helpers.
@@ -18,13 +18,13 @@ import { expandStoredScene } from '../../utils/storedScenes'
 import { runtimeFaces } from '../../utils/faces'
 
 export interface ProjectGameOptions {
-  /** Physics backend to record in the game's config. Default: the project's, else the engine's. */
+  /** Physics backend to record in the application's config. Default: the project's, else the engine's. */
   physicsBackend?: string
-  /** Change the game data before it is packed (a test raising a match's bot count, say). */
+  /** Change the application data before it is packed (a test raising a match's bot count, say). */
   edit?: (data: Record<string, any>) => void
 }
 
-/** The game data of `bundle` (readBundle's shape), as Play in window builds it, before packing. */
+/** The application data of `bundle` (readBundle's shape), as Play in window builds it, before packing. */
 export function projectGameData(bundle: any, options: ProjectGameOptions = {}): Record<string, any> {
   const libs = bundle.libraries ?? {}
   const sceneTable: Record<string, { scene?: any }> = {}

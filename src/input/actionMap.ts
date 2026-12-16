@@ -493,7 +493,7 @@ export function normalizeProcessor(raw: unknown): Processor | null {
             };
         }
         case 'scale':
-            // 1000x is already absurd for a sensitivity; beyond it a typo silently makes a game unplayable.
+            // 1000x is already absurd for a sensitivity; beyond it a typo silently makes an application unplayable.
             return { kind: 'scale', factor: clamp(finiteOr(p.factor, 1), -1000, 1000) };
         case 'invert':
             return { kind: 'invert', x: p.x === true, y: p.y === true };
@@ -623,7 +623,7 @@ export function normalizeVirtualControl(raw: unknown): VirtualControl | null {
         kind,
         x: clamp(finiteOr(c.x, 0.5), 0, 1),
         y: clamp(finiteOr(c.y, 0.5), 0, 1),
-        // Below ~2% of viewport height nothing is hittable by a thumb; above 40% it covers the game.
+        // Below ~2% of viewport height nothing is hittable by a thumb; above 40% it covers the application.
         radius: clamp(finiteOr(c.radius, 0.1), 0.02, 0.4),
     };
     if (kind === 'stick') out.deadzone = clamp(finiteOr(c.deadzone, 0.12), 0, 0.9);
@@ -651,7 +651,7 @@ export function normalizeTouchConfig(raw: unknown): TouchGestureConfig {
  * Build a full {@link InputMap} from anything — a partial, a stale record, `undefined`, or junk.
  *
  * A blob with no readable maps at all falls back to {@link DEFAULT_INPUT_MAP} rather than to an empty
- * map: an empty map is a game where nothing responds, which reads to the player as a broken build, while
+ * map: an empty map is an application where nothing responds, which reads to the player as a broken build, while
  * the defaults at least move the character.
  */
 export function parseInputMap(raw: unknown): InputMap {

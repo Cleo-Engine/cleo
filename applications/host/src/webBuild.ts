@@ -1,7 +1,7 @@
-// A project folder published as a web game, in memory, the way Studio's Publish ▸ Web does it
+// A project folder published as a web application, in memory, the way Studio's Publish ▸ Web does it
 // (features/publish/publishClient.ts): the player's page and modules (applications/studio/public/player, built by
-// `npm run build:player`), the game's shaders, game.bin and game.scripts.js. The host runs the very same game.bin,
-// so the game a browser opens and the one the host runs have one content hash.
+// `npm run build:player`), the application's shaders, game.bin and game.scripts.js. The host runs the very same
+// game.bin, so the application a browser opens and the one the host runs have one content hash.
 //
 // For development and the guides: `cleo-host --example <folder> --serve` publishes the example, hosts it and
 // serves the page, ready to join.
@@ -25,11 +25,11 @@ export interface WebBuild {
     bin: Uint8Array;
     /** game.scripts.js. */
     scripts: string;
-    /** Every file of the published game by its path in the game's folder (index.html, game.js, chunks/…, game.bin…). */
+    /** Every file of the published application by its path in the application's folder (index.html, game.js, chunks/…, game.bin…). */
     files: Map<string, Uint8Array>;
 }
 
-/** Publish the project folder at `dir` as a web game. Every engine feature is in (an example has no feature list). */
+/** Publish the project folder at `dir` as a web application. Every engine feature is in (an example has no feature list). */
 export async function buildExampleWeb(dir: string, options: ExampleGameOptions = {}): Promise<WebBuild> {
     const buildFile = path.join(PLAYER_DIR, 'build.json');
     if (!existsSync(buildFile)) throw new Error(`No player build at ${PLAYER_DIR}: run "npm run build:player" first.`);

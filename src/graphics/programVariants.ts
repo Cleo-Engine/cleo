@@ -10,7 +10,7 @@
 // writes uniforms has to know variants exist. A physical name is `<table name>~<tag>`; '~' never
 // appears in a program-table name.
 //
-// Variants are only used where the program set is planned up front (a published game, which knows its
+// Variants are only used where the program set is planned up front (a published application, which knows its
 // shadow filter and materials) or when asked for explicitly. Studio builds the base programs, whose
 // runtime branches cover every setting it can toggle without a recompile — with ONE exception: the
 // parallax march is never compiled into a base program, because the march writes frag_depth and that

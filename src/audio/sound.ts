@@ -124,10 +124,10 @@ export class Sound {
     private _connectedNode: AudioNode | null = null;
 
     /**
-     * @param bytes The encoded sample: its bytes, or a Blob of them (a published game reads each sound from
+     * @param bytes The encoded sample: its bytes, or a Blob of them (a published application reads each sound from
      *   game.bin as a Blob, which never brings the bytes into the page).
      * @param options.retainSource Keep the bytes for {@link source} (default): Studio saves and publishes
-     *   them. A published game passes false: nothing is kept but howler's decoded buffer, and the blob: URL is
+     *   them. A published application passes false: nothing is kept but howler's decoded buffer, and the blob: URL is
      *   let go as soon as howler has read it. A Blob is never kept as a source.
      */
     constructor(id: string, bytes: Uint8Array | Blob, mime: string, settings: SoundSettings, mixer: Mixer | null = null,
@@ -390,7 +390,7 @@ export class Sound {
     }
 
     /**
-     * The voices sounding now (not paused, not ended). For pausing a bus's voices with the game, and the ducking
+     * The voices sounding now (not paused, not ended). For pausing a bus's voices with the application, and the ducking
      * pass, which weighs each by {@link voiceLevel}.
      */
     public playingVoices(): number[] {

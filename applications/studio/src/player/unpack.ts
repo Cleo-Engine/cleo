@@ -1,6 +1,6 @@
 // Reader for the `game.bin` container written by features/publish/pack.ts; see that file for the byte
 // layout. Two ways in:
-//   - a running game reads it by range (gameSource.ts): readGameHeader at boot, then readChunkSet for each
+//   - a running application reads it by range (gameSource.ts): readGameHeader at boot, then readChunkSet for each
 //     scene's chunks (collectSceneRefs names them), so the file itself is never held;
 //   - unpackGameBin over the whole file in one buffer, every numeric array a VIEW onto it (tests, tools).
 // The inflate* functions put a scene's arrays back into its JSON from either.
@@ -54,13 +54,13 @@ export interface ChunkLookup {
 export interface UnpackedGame extends ChunkLookup {
   manifest: PackManifest;
   textures: UnpackedTexture[];
-  /** Empty for a game published before audio existed, or one with no Sound nodes. */
+  /** Empty for an application published before audio existed, or one with no Sound nodes. */
   sounds: UnpackedSound[];
-  /** GI Volume bakes by id (views into game.bin). Empty for a game with none. */
+  /** GI Volume bakes by id (views into game.bin). Empty for an application with none. */
   giBakes: { id: string; bytes: Uint8Array }[];
 }
 
-/** What a running game knows of its game.bin before reading any chunk. */
+/** What a running application knows of its game.bin before reading any chunk. */
 export interface GameHeader {
   manifest: PackManifest;
   /** Where the blob region starts: chunk refs are relative to it. */
@@ -266,10 +266,10 @@ function isStaticModelJson(model: any): boolean {
 }
 
 /**
- * Key the static models of a scene tree by their geometry (`model.geometryKey`, the game file's geometry id, which the
- * packer dedupes by content), in place: models that draw the same geometry, in this scene or in any other alive at
- * the same time, then share it. Returns the keys. Only Model nodes' own models: foliage, instanced and skinned models
- * keep geometry of their own.
+ * Key the static models of a scene tree by their geometry (`model.geometryKey`, the application file's geometry id,
+ * which the packer dedupes by content), in place: models that draw the same geometry, in this scene or in any other
+ * alive at the same time, then share it. Returns the keys. Only Model nodes' own models: foliage, instanced and skinned
+ * models keep geometry of their own.
  */
 export function keySharedModels(node: any, out: Set<string> = new Set()): Set<string> {
   if (!node || typeof node !== 'object') return out;
@@ -440,7 +440,7 @@ export function collectSceneRefs(node: any, manifest: PackManifest, options: {
         }
       }
     }
-    // A Water node's flow bake rides the GI bake chain (same registry, same game data).
+    // A Water node's flow bake rides the GI bake chain (same registry, same application data).
     const bakeId = n.giVolume?.bakeId ?? n.waterVolume?.bakeId;
     if (typeof bakeId === 'string' && bakeId) refs.giBakeIds.push(bakeId);
     // A GI Volume's baked occlusion maps ride the same chain.

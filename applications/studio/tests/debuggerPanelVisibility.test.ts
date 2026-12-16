@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 
-// The Debugger tab is for scripts: it is up while a game plays in a window (where a breakpoint stops it) or a
+// The Debugger tab is for scripts: it is up while an application plays in a window (where a breakpoint stops it) or a
 // script is open in a tab, and out of the bottom strip otherwise. Source-text checks, for the reason
 // performancePlayPin.test.ts gives: importing DockLayout pulls in Monaco, which needs a browser window.
 

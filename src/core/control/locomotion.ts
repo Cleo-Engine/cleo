@@ -11,7 +11,7 @@
  * {@link LocomotionSense} as plain numbers, and everything that must survive to the next frame rides in
  * {@link LocomotionState}, which the caller owns and gets back — the same shape as `resolveFrame` and
  * `stepTouchGestures`. That is what makes a jump-buffer window or a slope projection something a test can
- * drive in three lines instead of something you verify by playing the game.
+ * drive in three lines instead of something you verify by playing the application.
  *
  * ## The handedness
  *
@@ -32,7 +32,7 @@
  *
  * ## Gravity
  *
- * Nothing here assumes +Y. The vertical channel is the component along `sense.up`, so a game with
+ * Nothing here assumes +Y. The vertical channel is the component along `sense.up`, so an application with
  * inverted or sideways gravity keeps working — which the script it replaces did not, having hard-coded
  * `moveY = -n[1] * into`.
  */

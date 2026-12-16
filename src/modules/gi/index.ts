@@ -1,6 +1,6 @@
 // The Global illumination feature (catalog id `gi`): GI Volumes: probe grids, their capture, relight, bake and apply.
-// Installed by the full engine (src/modules/all.ts); a published game built with it loads it as a chunk of its own
-// (src/modules/loaders.ts).
+// Installed by the full engine (src/modules/all.ts); a published application built with it loads it as a chunk of its
+// own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { GIVolumeNode } from "../../core/scene/nodes/giVolumeNode";

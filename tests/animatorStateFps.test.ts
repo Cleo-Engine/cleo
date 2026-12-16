@@ -6,7 +6,7 @@ import type { AnimatedModel, Animation, Skin } from '../src/animation/animatedMo
 import type { AnimationField } from '../src/animation/animationField';
 
 // Stop motion (AnimationState.fps): a stepped state SAMPLES its clips at a held frame, taken from the continuous
-// clock on a beat of `fps` frames per second of game time. The clock itself -- events, exit time, root travel,
+// clock on a beat of `fps` frames per second of application time. The clock itself -- events, exit time, root travel,
 // cross-fade and blend weights -- stays continuous.
 //
 // One joint sliding along +X, so the pose reads as one number: the joint's model-space X.

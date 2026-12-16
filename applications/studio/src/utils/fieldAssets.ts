@@ -8,7 +8,7 @@ import { deepClone } from '@cleo/app-kit/utils/deepClone'
 
 // The assets script fields hold (`skin: Material`, `icon: Texture`, …), as Studio sees them: stored as
 // `{ $asset, id }` inside a node's `scriptVars` (src/core/properties/fieldRefs.ts). This module finds them in
-// serialized trees, says which library each kind lives in, and builds the game's ONE asset table, where a
+// serialized trees, says which library each kind lives in, and builds the application's ONE asset table, where a
 // material or tileset several fields name is stored once.
 
 /** The library an asset field's kind is kept in (a sound field names a sound SAMPLE). */
@@ -42,7 +42,7 @@ export function fieldAssetIds(roots: readonly any[], kind: AssetFieldKind): Set<
 }
 
 /**
- * The game's asset table for the trees in `roots` (scenes and templates, serialized): each material and
+ * The application's asset table for the trees in `roots` (scenes and templates, serialized): each material and
  * tileset a script field names, once, as the JSON the engine parses. Undefined when no field names one.
  */
 export function buildFieldAssetTable(

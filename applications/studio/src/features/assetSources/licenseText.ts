@@ -15,14 +15,14 @@ export function licenseLimits(license: ItemLicense | AssetLicense): string[] {
 }
 
 /**
- * Whether `license` limits what a game made with the asset may be: not for sale, not changed, or not for games at
- * all. What the browser's cards badge and the Publish checks warn about.
+ * Whether `license` limits what an application made with the asset may be: not for sale, not changed, or not for
+ * applications at all. What the browser's cards badge and the Publish checks warn about.
  */
 export function licenseRestricts(license: ItemLicense | AssetLicense): boolean {
   return !license.commercialUse || !!license.noDerivatives || !!license.editorialOnly
 }
 
-/** The limits a restricting license puts on a game, in a few words ('Not for commercial use · No changes'). */
+/** The limits a restricting license puts on an application, in a few words ('Not for commercial use · No changes'). */
 export function licenseRestrictionSummary(license: ItemLicense | AssetLicense): string {
   const parts: string[] = []
   if (license.editorialOnly) parts.push('Editorial use only')

@@ -196,7 +196,8 @@ export async function scriptWrite(p: any, getHost: GetHost): Promise<CommandResu
     if (pl.attachErrors.length) lines.push(`Not attached: ${pl.attachErrors.join('; ')}`)
     const note = designNote(pl.source)
     if (note) lines.push(note)
-    // What this version does to the game: who runs it, what its field changes do, actions and events it relies on.
+    // What this version does to the application: who runs it, what its field changes do, actions and events it relies
+    // on.
     const block = effectsBlock(scriptEffects({
       asset, before: pl.existing ? pl.existing.variables : null, library, scriptPaths: e.scriptPaths,
       root: e.instance ? readScene(getHost()).root : null,

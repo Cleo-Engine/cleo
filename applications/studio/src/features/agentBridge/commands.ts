@@ -345,7 +345,7 @@ const commands: Record<string, Command> = {
   'asset.files': assetFiles,
 
   async history(p, getHost) {
-    // Undo acts on the edited scene, which the running game is a copy of: Ctrl+Z is off during Play too.
+    // Undo acts on the edited scene, which the running application is a copy of: Ctrl+Z is off during Play too.
     if (p.action !== 'status' && getHost().engine.isPlayMode)
       throw new Error('The application is running: undo and redo act on the edited scene, so stop first (play_control {"action":"stop"}).')
     const steps = p.steps ?? 1

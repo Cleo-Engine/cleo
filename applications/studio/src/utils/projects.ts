@@ -29,8 +29,8 @@ export type ProjectRecord = {
   /** Data URL of the project's main scene thumbnail, shown on its card in the browser. */
   thumbnail?: string;
   /**
-   * Data URL of the project's cover (Options ▸ Project ▸ Published game ▸ Cover), a small copy of it: shown on the
-   * card instead of the scene thumbnail while the project has one. `coverId` is the texture it was made from, so
+   * Data URL of the project's cover (Options ▸ Project ▸ Published application ▸ Cover), a small copy of it: shown on
+   * the card instead of the scene thumbnail while the project has one. `coverId` is the texture it was made from, so
    * a new cover is noticed.
    */
   cover?: string;
@@ -357,7 +357,7 @@ export async function initProjects(): Promise<{ projects: ProjectRecord[]; activ
 
 /** What a new project starts with besides its name (the new-project dialog): its settings and first scene. */
 export interface NewProjectOptions {
-  /** Its Project Settings: the features its games ship, the addons it turns on. Absent: the defaults. */
+  /** Its Project Settings: the features its applications ship, the addons it turns on. Absent: the defaults. */
   settings?: ProjectSettings;
   /** Its first scene's dimension. */
   dimension?: '2D' | '3D';

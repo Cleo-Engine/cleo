@@ -51,7 +51,7 @@ const PIXEL_MARGIN = 2;
  * LIT 2D: a lit sprite (Sprite.lit) or a lit tilemap layer (TilemapLayerConfig.lit) takes the scene's lights
  * -- the same Light nodes as 3D, through this frame's light grid (an orthographic camera's one cluster) at the
  * fixed light exposure FLAT_2D_LIGHT_SCALE -- over the 2D ambient (RenderSettings.ambient2D). The grid is built
- * only when the scene has lit 2D content (or lit chrome): an all-unlit 2D game builds nothing more than before.
+ * only when the scene has lit 2D content (or lit chrome): an all-unlit 2D application builds nothing more than before.
  * 2D SHADOWS: a light that Casts Shadows is blocked by the Light Occluder 2Ds, through this frame's occluder edges
  * (render/occluders2D.ts), built beside the light grid whenever anything is lit.
  *
@@ -121,7 +121,7 @@ export class Frame2DPasses {
 
         // Chrome that is LIT (the camera gizmo is Blinn-Phong) reads the frame's lights from group 3, like
         // any forward draw: give it this frame's, from whatever lights the scene holds. So do lit sprites and lit
-        // tilemap layers. Only when there is either: a published game's unlit 2D frame never builds a grid.
+        // tilemap layers. Only when there is either: a published application's unlit 2D frame never builds a grid.
         const lit2D = hasLit2D(scene);
         this._view.lit2D = lit2D;
         if (lit2D || gizmos.length > 0 || helpers.length > 0) {

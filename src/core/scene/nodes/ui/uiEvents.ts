@@ -10,7 +10,7 @@ import type { UINode } from "./uiNode";
  *   @eventListener('ui:Pressed', { where: { name: 'Resume' } }) resume() { this.close() }
  *   @eventListener('ui:ValueChanged') changed(widget: UINode, value: unknown) { … }
  *
- * Sent whether or not the game is paused, as a menu needs.
+ * Sent whether or not the application is paused, as a menu needs.
  */
 export const UIEvents = {
     /** A button was pressed: by a click, by Submit while it holds the focus, or by a script calling `press()`. (button) */

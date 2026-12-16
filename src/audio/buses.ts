@@ -13,7 +13,7 @@ import { SnapshotMixer } from "./snapshots";
 
 /**
  * The mixer: the project's buses (mixerConfig.ts) as a live Web Audio graph (mixerGraph.ts) on howler's context, and
- * the values a game changes as it runs.
+ * the values an application changes as it runs.
  *
  *     [sample rack] -> bus ... -> master bus -> Howler.masterGain (the output volume) -> speakers
  *
@@ -23,8 +23,8 @@ import { SnapshotMixer } from "./snapshots";
  * does not hear it.
  *
  * `master` is a bus like the others, with its own fader and inserts. The OUTPUT volume after it (howler's own volume,
- * {@link masterVolume}) is the player's level: the project's master volume, times what the player sets in a game's
- * options.
+ * {@link masterVolume}) is the player's level: the project's master volume, times what the player sets in an
+ * application's options.
  *
  * Over the live values, once a frame ({@link frame}): SNAPSHOTS (a base one crossfaded, overlays stacked by intensity,
  * snapshots.ts) and DUCKING (a trigger bus's voices turning a target bus down, ducking.ts).
@@ -79,7 +79,7 @@ export class Mixer {
     /**
      * Take a new authored mixer (a project opened, or the Mixer panel changed it). A value the edit changed replaces
      * the live one; values it left alone keep whatever a script set, so editing one fader during Play does not undo
-     * the game's own mixing on the others.
+     * the application's own mixing on the others.
      */
     public configure(raw: MixerConfig | unknown): void {
         const next = parseMixerConfig(raw);
@@ -247,7 +247,7 @@ export class Mixer {
     public get activeSnapshot(): string | null { return this._snapshots.base; }
 
     /**
-     * Lay snapshot `name` over the mix at `intensity` (0..1), reached over `seconds`: an overlay a game moves
+     * Lay snapshot `name` over the mix at `intensity` (0..1), reached over `seconds`: an overlay an application moves
      * continuously (how deep under water, how low the health). Overlays stack by their order in the project's list.
      */
     public overlay(name: string, intensity = 1, seconds = 0): void {
@@ -383,7 +383,7 @@ export class Mixer {
         Logger.print('warn', [`No mixer snapshot "${name}"`], 'Audio');
     }
 
-    /** Output volume, 0..1: howler's own, after master. What a game's volume option and Options ▸ Engine set. */
+    /** Output volume, 0..1: howler's own, after master. What an application's volume option and Options ▸ Engine set. */
     public get masterVolume(): number { return Howler.volume(); }
     public set masterVolume(value: number) {
         const volume = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 1));
@@ -421,7 +421,7 @@ export class Mixer {
         return gain;
     }
 
-    /** The buses whose voices pause with the game: those whose own chain to master has one marked to. */
+    /** The buses whose voices pause with the application: those whose own chain to master has one marked to. */
     public pausingBuses(): Set<string> {
         const out = new Set<string>();
         for (const bus of this._config.buses) {

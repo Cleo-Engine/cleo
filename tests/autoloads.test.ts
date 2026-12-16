@@ -8,8 +8,8 @@ import { stableHexId } from '../src/core/math';
 import { Logger } from '../src/core/logger';
 import '../src/cleo';
 
-// Autoloads: templates a game makes once, when it starts, and carries alive into every scene after. The same nodes
-// move: their state, timers and input routing with them, and they neither start nor spawn again.
+// Autoloads: templates an application makes once, when it starts, and carries alive into every scene after. The same
+// nodes move: their state, timers and input routing with them, and they neither start nor spawn again.
 
 const music = { id: 'tpl-music', name: 'Music', node: { id: 'm-root', name: 'Music', type: 'node', children: [
     { id: 'm-deck', name: 'Deck', type: 'node', children: [] },
