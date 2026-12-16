@@ -13,8 +13,9 @@ import { baseOf, isRawByteKind, repairVfs, stemOf, type AssetKind, type VfsEntry
 import { decodeAsset, readAssetJson, withoutMeasured } from './codec'
 import {
   ASSETS_DIR, AUDIO_REL, INPUT_REL, PROJECT_FILE, SETTINGS_REL, assetRelOfMeta, bakeIdOfRel, kindOfFileName, metaRelOf, nameOfRel,
-  roleOfRel, vfsFolderOfRel, vfsPathOfRel,
+  roleOfRel, scanOfRel, vfsFolderOfRel, vfsPathOfRel,
 } from './layout'
+import type { ScanKind } from '../scanAssets'
 import { parseJsonText, toJsonText } from './jsonText'
 import { resolveIdentities, type IdentityResult, type KnownEntry } from './identity'
 import { metaText, recordWithFileSlot, type AssetMeta } from './meta'
@@ -65,6 +66,8 @@ export interface FolderDelta {
   inputMap?: unknown | null
   audioSettings?: unknown | null
   bakes: { put: { id: string; bytes: Uint8Array }[]; removed: string[] }
+  /** Scan payloads (Scans/), new or changed, and the ids of those whose file is gone. */
+  scans: { put: { id: string; kind: ScanKind; bytes: Uint8Array }[]; removed: string[] }
   /** Files Studio cannot read. The cache keeps what it had for them and nothing may overwrite them. */
   blocked: FolderProblem[]
   /** Files Studio should write back: missing or wrong metas, ids re-minted after a copy. */
@@ -158,6 +161,15 @@ export async function readFolderDelta(input: DeltaInput): Promise<FolderDelta> {
     if (content !== undefined) bakes.put.push({ id: bakeIdOfRel(f.rel)!, bytes: typeof content === 'string' ? new TextEncoder().encode(content) : content })
   }
   for (const rel of previous.keys()) if (roleOfRel(rel) === 'bake' && !now.has(rel)) bakes.removed.push(bakeIdOfRel(rel)!)
+
+  // Scans: whole files like the bakes, each the payload of the asset its name gives.
+  const scans: FolderDelta['scans'] = { put: [], removed: [] }
+  for (const f of listing) {
+    const scan = roleOfRel(f.rel) === 'scan' ? scanOfRel(f.rel) : null
+    const content = scan ? read.get(f.rel) : undefined
+    if (scan && content !== undefined) scans.put.push({ ...scan, bytes: typeof content === 'string' ? new TextEncoder().encode(content) : content })
+  }
+  for (const rel of previous.keys()) if (roleOfRel(rel) === 'scan' && !now.has(rel)) scans.removed.push(scanOfRel(rel)!.id)
 
   // Identity of every asset file present now.
   const assetRels = listing.filter(f => { const r = roleOfRel(f.rel); return r === 'asset' || r === 'derived' }).map(f => f.rel).sort()
@@ -279,7 +291,7 @@ export async function readFolderDelta(input: DeltaInput): Promise<FolderDelta> {
   // The rest of the cache state: whole-value files and bakes, as the listing has them.
   for (const f of listing) {
     const role = roleOfRel(f.rel)
-    if ((role === 'project' || role === 'settings' || role === 'input' || role === 'audio' || role === 'bake') && !blockedRels.has(f.rel)) next.set(f.rel, { sha: f.sha })
+    if ((role === 'project' || role === 'settings' || role === 'input' || role === 'audio' || role === 'bake' || role === 'scan') && !blockedRels.has(f.rel)) next.set(f.rel, { sha: f.sha })
   }
   if (blockedRels.has(PROJECT_FILE) && previous.has(PROJECT_FILE)) next.set(PROJECT_FILE, previous.get(PROJECT_FILE)!)
 
@@ -287,5 +299,5 @@ export async function readFolderDelta(input: DeltaInput): Promise<FolderDelta> {
   for (const dir of input.dirs) { const f = vfsFolderOfRel(dir); if (f && f !== '/') folders.add(f) }
   const vfs = repairVfs({ version: 1, folders: [...folders], entries: vfsEntries }).next
 
-  return { upserts, removed, vfs, project, settings, inputMap, audioSettings, bakes, blocked, fixes, next, identity, unchanged }
+  return { upserts, removed, vfs, project, settings, inputMap, audioSettings, bakes, scans, blocked, fixes, next, identity, unchanged }
 }

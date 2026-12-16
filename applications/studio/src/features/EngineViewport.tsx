@@ -4,6 +4,7 @@ import { useCleoEngine } from "./EngineContext";
 import { Raycaster, Node, Vec, Logger, SequenceNode, SpriteEffectNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey, UINode, Terrain } from "cleo";
 import { LANDSCAPE_GEOMETRY_DRAG_MIME, landscapeConfigFor, linkLandscape } from "../utils/landscapeGeometry";
 import { SPRITE_EFFECT_DRAG_MIME } from "../utils/spriteEffects";
+import { carriesScan, scanNodeFor, scanOfDrop } from "../utils/scanNodes";
 import { assignLandscapeMaterial } from "../utils/terrainMaterials";
 import { arrangeTargets, clientToUI, endUINudge, nudgeUI, placeUIAt } from "./gameUi/uiArrange";
 import { uiAuthoring } from "./gameUi/uiAuthoring";
@@ -135,7 +136,7 @@ export default function EngineViewport() {
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode, spriteEffects, linkSpriteEffectToNode,
             mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings, tilesets, addTileset,
-            terrainMaterials, landscapeGeometries, setProjectSettings, rigs } = useCleoEngine();
+            terrainMaterials, landscapeGeometries, setProjectSettings, rigs, pointClouds, splatAssets } = useCleoEngine();
     // Images dropped on the 2D view are asked about (texture, sprite, sheet) on their way in, as in Assets.
     const importImages = useImageImport();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
@@ -942,7 +943,7 @@ export default function EngineViewport() {
         if (types.includes('text/cleo-template') || types.includes('text/cleo-model') || types.includes(NEW_NODE_MIME)
             || types.includes('text/cleo-sequence') || types.includes('text/cleo-material') || types.includes(SOURCE_ASSET_MIME)
             || types.includes(LANDSCAPE_GEOMETRY_DRAG_MIME) || types.includes('text/cleo-terrain-material')
-            || types.includes('text/cleo-tileset') || types.includes(SPRITE_EFFECT_DRAG_MIME) || twoD) {
+            || types.includes('text/cleo-tileset') || types.includes(SPRITE_EFFECT_DRAG_MIME) || carriesScan(types) || twoD) {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
         }
@@ -1066,6 +1067,20 @@ export default function EngineViewport() {
             if (material && allTerrainFoliageRules(node.terrain.layerStack.base.material).length) node.terrain.generateFoliageEverywhere();
             dropParent.addChild(node);
             if (point) node.setPosition([point[0], 0, point[2]]);
+            eventEmitter.emit('SCENE_CHANGED');
+            eventEmitter.emit('SELECT_NODE', node.id);
+            return;
+        }
+
+        // A point cloud or a splat capture: a node showing it, at the origin -- a scan keeps the positions it was
+        // measured at, so the cursor's point is ignored, as a sequence's is.
+        const scan = scanOfDrop(e.dataTransfer);
+        if (scan) {
+            e.preventDefault();
+            const asset = (scan.kind === 'pointCloud' ? pointClouds : splatAssets).find(a => a.id === scan.id);
+            if (!asset) return;
+            const node = scanNodeFor(scan.kind, asset.id, asset.name);
+            dropParent.addChild(node);
             eventEmitter.emit('SCENE_CHANGED');
             eventEmitter.emit('SELECT_NODE', node.id);
             return;

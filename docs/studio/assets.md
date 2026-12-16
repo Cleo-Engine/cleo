@@ -10,7 +10,7 @@ A single toolbar row:
 | Control | Does |
 |---|---|
 | **+ Add ▾** | Material, Landscape Material, Template, Script, Tileset, **AI Brain (Machine)**, **AI Brain (Goals)**, **Particle System**, **Sequence**, **Animator**, Sound, Animation, Scene, Folder. The menu opens upward, over the viewport. |
-| **Import** | Picks models, textures and sounds from disk and imports them, as dropping them on the panel does. Reads **Importing…** while it works. |
+| **Import** | Picks models, scans (point clouds and Gaussian splats), textures and sounds from disk and imports them, as dropping them on the panel does. Reads **Importing…** while it works. |
 | **Creator** | Opens Cleo Creator in its own window. Assets you save there appear here under `/Creator` while the project is linked to the Creator, and follow your edits; a broken link on the button means it is not. See [Creator assets](#creator-assets). |
 | **Search** | Filters by name. |
 | **Audit** | Flags assets a library holds but the explorer is not showing, and orphan entries pointing at deleted assets. Carries a warning badge when either exists. |
@@ -78,6 +78,8 @@ between them. Search covers the root you are browsing.
 | **Sequence** | `.sequence` | **+ Add ▸ Sequence**, or **Edit in Sequencer** on a Sequence node | [Sequencer mode](sequencer.md#sequencer-mode), over the open scene | linked from a Sequence node, which embeds a copy |
 | **Sprite Animation** | `.spriteanim` | **+ Add ▸ Sprite Animation**, or the pencil (or save button) in an Animated Sprite's **Clips** | [Its tab](sprite-animation.md): clips on a frame strip, the state machine on a graph | linked from an Animated Sprite, which embeds a copy and shows its tileset |
 | **Tileset** | `.tileset` | **+ Add** (empty: its atlas is any image, picked in its tab), or importing an image as a sprite or a sheet in the 2D view | Tileset mode | tilemap layers, sprites |
+| **Point Cloud** | `.pointcloud` | Import / drop of a `.las`, `.laz` or `.ply` file | *no editor*: its look is each node's own | [Point Cloud nodes](point-clouds.md) |
+| **Gaussian Splats** | `.splats` | Import / drop of a splat `.ply`, `.splat` or `.spz` file | *no editor*: its look is each node's own | [Gaussian Splats nodes](splats.md) |
 | **Audio source** | real | Import / drop | *no editor* | backs Sound samples |
 | **Sound sample** | `.sound` | **+ Add**, or derived | [Sound mode](audio.md) | sound nodes |
 
@@ -197,6 +199,7 @@ to acquire either.
 |---|---|---|
 | A model | Viewport or tree | Places it |
 | A template | Viewport or tree | Places an instance |
+| A point cloud or Gaussian splats | Viewport or tree | Adds a node showing it |
 | A material | A model node's material slot | Assigns it |
 | A material | A model in the viewport | Assigns it to the material slot under the cursor |
 | A texture | A texture slot | Assigns it |

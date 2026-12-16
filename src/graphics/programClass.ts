@@ -23,6 +23,9 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     foliageImpostorInstanced: 'feature', shadowMapImpostorInstanced: 'feature',
     // A sprite effect's sun shadow (render/shadows.ts): with a sprite effect that casts one.
     shadowMapCard: 'feature',
+    // Point Clouds and Gaussian Splats (render/pointClouds.ts, render/splats.ts): with a node of theirs.
+    pointCloud: 'feature', pointCloudForward: 'feature', pointCloudEdl: 'feature',
+    splatDraw: 'feature', splatColor: 'feature',
     tilemap: 'feature',
     ssil: 'feature', ssilTemporal: 'feature', ssilBlur: 'feature', ssilHistory: 'feature',
     ssr: 'feature', ssrResolve: 'feature', ssrTemporal: 'feature',

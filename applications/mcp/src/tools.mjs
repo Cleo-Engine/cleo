@@ -504,7 +504,8 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'audio as audio.as says (Studio\'s import window asks): effect (loop, slices), ui, music (a stem of new music at tempo, '
             + 'or of `music` by name; several files: one music), voice (a line of new or named `dialogue`, `text` its caption); '
             + 'a model (.glb .gltf .fbx .obj; its folder as path brings its .bin and textures) as a model and its materials, no '
-            + 'review window (normalize: metres, default 2; false keeps its size). From path (a file or folder here), url, or '
+            + 'review window (normalize: metres, default 2; false keeps its size); a scan (.ply .las .laz .splat .spz) as a point '
+            + 'cloud or splats (`scan`). From path (a file or folder here), url, or '
             + 'base64 {name, data}. source {from, id, kind}: download an asset_search result and import it, under the source\'s own '
             + 'folder as Studio\'s downloads are (`folder` is for files; asset_files move takes it into the game; a source\'s model '
             + 'normalizes to 2 m unless normalize says; sky: an hdri becomes the scene\'s sky; a prefab installs with its kits, and '
@@ -525,6 +526,10 @@ export function toolDefinitions(bridge, opts = {}) {
             pixelArt: z.boolean().optional(),
             separate: z.boolean().optional().describe('A model file\'s parts as one model each.'),
             merge: z.boolean().optional().describe('A model file\'s meshes as one mesh (one node, one animator).'),
+            scan: z.strictObject({
+                as: z.enum(['pointCloud', 'splats']).optional(), up: z.enum(['z', 'y', '-y']).optional(), units: z.string().optional(),
+                maxPoints: z.number().optional(),
+            }).optional(),
             audio: z.strictObject({
                 as: z.enum(['effect', 'ui', 'music', 'voice']), loop: z.boolean().optional(), slices: z.boolean().optional(),
                 music: z.string().optional(), tempo: z.number().optional(), dialogue: z.string().optional(), text: z.string().optional(),

@@ -25,4 +25,6 @@ export const FEATURE_LOADERS: Readonly<Record<string, () => Promise<{ default: F
     joints: () => import("./joints/index"),
     data: () => import("./data/index"),
     elements: () => import("./elements/index"),
+    pointClouds: () => import("./pointClouds/index"),
+    splats: () => import("./splats/index"),
 };

@@ -13,6 +13,8 @@ import type { VolumetricFogPasses } from './volumetricFog';
 import type { ParticlePasses } from './particlePasses';
 import type { FoliagePasses } from './foliage';
 import type { WaterPasses } from './water';
+import type { PointCloudPasses } from './pointClouds';
+import type { SplatPasses } from './splats';
 import { TemporalHistory } from './temporalHistory';
 
 /** A screen-sized target matched to the render resolution, made on first use. */
@@ -32,6 +34,8 @@ export const RENDER_FACTORY = {
     particles: 'render.particles',
     foliage: 'render.foliage',
     water: 'render.water',
+    pointClouds: 'render.pointClouds',
+    splats: 'render.splats',
 } as const;
 
 // --- Decals (feature `decals`) ------------------------------------------------------------------------------------
@@ -58,6 +62,24 @@ export function createNullFluids(): FluidSubsystem {
         // Allocates nothing until first used, which a stand-in never is.
         fluidHistory: new TemporalHistory({ depth: false }),
     };
+}
+
+// --- Point clouds (feature `pointClouds`) -------------------------------------------------------------------------
+
+/** What the renderer and the forward pass use of the point passes (render/pointClouds.ts). */
+export type PointCloudSubsystem = Pick<PointCloudPasses, 'prepare' | 'gBufferPass' | 'forwardPass' | 'edlPass' | 'hasPoints' | 'pendingPipelines' | 'releaseAll'>;
+
+export function createNullPointClouds(): PointCloudSubsystem {
+    return { prepare() {}, gBufferPass() {}, forwardPass() {}, edlPass() {}, hasPoints: false, pendingPipelines: 0, releaseAll() {} };
+}
+
+// --- Gaussian splats (feature `splats`) ----------------------------------------------------------------------------
+
+/** What the renderer and the transparents use of the splat passes (render/splats.ts). */
+export type SplatSubsystem = Pick<SplatPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'pendingPipelines' | 'releaseAll'>;
+
+export function createNullSplats(): SplatSubsystem {
+    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, pendingPipelines: 0, releaseAll() {} };
 }
 
 // --- Water surfaces (feature `water`) ------------------------------------------------------------------------------

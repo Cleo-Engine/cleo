@@ -37,6 +37,7 @@ import type { RenderSubsystems } from './subsystems';
 import type { FrameFog } from './transparentFog';
 import { MAX_SCENE_SNAPSHOTS, planTransparentSteps, type PlanFaces, type PlanItem, type PlanVolume } from './transparentPlan';
 import type { FluidVolumeNode } from '../../core/scene/nodes/fluidVolumeNode';
+import type { SplatNode } from '../../core/scene/nodes/splatNode';
 import type { FrameFroxels } from './volumetricFog';
 import type { UnderwaterFog } from './water';
 
@@ -282,7 +283,9 @@ export class ForwardPass {
         // Transparent models: back-to-front, depth-tested against opaque, no depth writes. Thumbnails
         // are the exception — their coverage alpha comes from the scene depth, so they must write it.
         this.forwardDepthWrite = this._host.thumbnailMode;
-        this._runTransparents(scene, this._host.passEnabled['transparent'] !== false ? transparentQueue : [], fluidVolumes);
+        // Gaussian Splats among them, far to near with the glass and the smoke (render/splats.ts).
+        const splats = this._host.passEnabled['splats'] !== false ? this._sys.splats.visibleNodes(scene) : [];
+        this._runTransparents(scene, this._host.passEnabled['transparent'] !== false ? transparentQueue : [], fluidVolumes, splats);
         this.forwardDepthWrite = true;
         this.sceneBuffersLive = false;
 
@@ -403,6 +406,8 @@ export class ForwardPass {
 
         this.forwardDepthWrite = true;
         this._runForwardQueue('forwardOpaque', opaqueDrawQueue);
+        // Point clouds, unlit and depth-written like the opaques (no G-buffer here, so no eye-dome lighting).
+        if (this._sys.pointClouds.hasPoints && this._passes.beginPass('pointClouds')) this._sys.pointClouds.forwardPass();
 
         // Snapshot the opaque depth for the post-processing passes (god rays, screen materials)
         // that sample it after this pipeline finishes.
@@ -427,7 +432,7 @@ export class ForwardPass {
         // `forwardDepthWrite` alone is deliberate, not an omission. This pipeline has no height fog, water or
         // smoke volumes.
         this._buildTransparentFog({ sky: null, froxels, underwater: null });
-        this._runTransparents(scene, transparentDrawQueue, []);
+        this._runTransparents(scene, transparentDrawQueue, [], this._host.passEnabled['splats'] !== false ? this._sys.splats.visibleNodes(scene) : []);
         this.sceneBuffersLive = false;
 
         // GPU particles, as in the deferred overlay.
@@ -462,7 +467,8 @@ export class ForwardPass {
      * refracting ones read (render/transparentPlan.ts). Each model fogs itself with this frame's fog
      * (render/transparentFog.ts). `queue` is sorted here; `volumes` come far to near (FluidVolumePasses.visibleVolumes).
      */
-    private _runTransparents(scene: Scene, queue: ModelNode[], volumes: readonly FluidVolumeNode[]): void {
+    private _runTransparents(scene: Scene, queue: ModelNode[], volumes: readonly FluidVolumeNode[],
+                             splats: readonly SplatNode[] = []): void {
         const camPos = this._view.camera.position;
         const depthKey = new Map<ModelNode, number>();
         // By the centre of what each one draws, as the opaque G-buffer sorts (GeometryPass), not by its origin: an
@@ -479,7 +485,15 @@ export class ForwardPass {
                 backFacesFirst: materials.some(drawsBackFacesFirst),
             };
         });
-        const volumeItems: PlanVolume[] = volumes.map(v => ({ distance: vec3.squaredDistance(camPos, v.worldPosition) }));
+        // The smoke volumes and the splat captures are one list for the plan, far to near: each is drawn whole, between
+        // the transparent models in front of it and behind it.
+        const extras: { distance: number; volume?: FluidVolumeNode; splats?: SplatNode }[] = [
+            ...volumes.map(v => ({ distance: vec3.squaredDistance(camPos, v.worldPosition), volume: v })),
+            ...splats.map(s => ({ distance: vec3.squaredDistance(camPos, s.getBoundingSphere().center), splats: s })),
+        ];
+        // Stable: two volumes at one distance keep the order FluidVolumePasses gave them.
+        if (splats.length > 0) extras.sort((a, b) => b.distance - a.distance);
+        const volumeItems: PlanVolume[] = extras.map(e => ({ distance: e.distance }));
         const steps = planTransparentSteps(items, volumeItems, this._host.thumbnailMode ? 0 : MAX_SCENE_SNAPSHOTS);
 
         this.sceneBuffersLive = !this._host.thumbnailMode;
@@ -492,8 +506,24 @@ export class ForwardPass {
                 this._passes.scope('transparent');
                 this._runForwardQueue('transparent', step.from === 0 && step.to === queue.length ? queue : queue.slice(step.from, step.to), step.faces);
             } else if (step.kind === 'fluids') {
-                this._passes.scope('fluidVolumes');
-                this._fluids.renderFluidVolumes(scene, step.volumes.map(i => volumes[i]));
+                // Runs of one kind: smoke volumes batch together, splat captures draw in one pass.
+                let run: number[] = [];
+                const flush = () => {
+                    if (run.length === 0) return;
+                    if (extras[run[0]].volume) {
+                        this._passes.scope('fluidVolumes');
+                        this._fluids.renderFluidVolumes(scene, run.map(i => extras[i].volume!));
+                    } else {
+                        this._passes.scope('splats');
+                        this._sys.splats.drawNodes(run.map(i => extras[i].splats!));
+                    }
+                    run = [];
+                };
+                for (const i of step.volumes) {
+                    if (run.length > 0 && !!extras[run[0]].volume !== !!extras[i].volume) flush();
+                    run.push(i);
+                }
+                flush();
             } else {
                 this._snapshotSceneColor(step.mips);
             }

@@ -58,6 +58,10 @@ export interface SceneRefs {
   dialogueIds?: string[];
   /** Landscape links to Landscape Geometry assets (`terrain.link.landscapeGeometryId`). Added at SCENE_REFS_VERSION 11. */
   landscapeGeometryIds?: string[];
+  /** Point Cloud node links (`pointCloudId`). Added at SCENE_REFS_VERSION 14. */
+  pointCloudIds?: string[];
+  /** Gaussian Splats node links (`splatsId`). Added at SCENE_REFS_VERSION 14. */
+  splatIds?: string[];
   /** Animated Sprite links (`animationSetId`). Added at SCENE_REFS_VERSION 10. */
   spriteAnimIds?: string[];
   /**

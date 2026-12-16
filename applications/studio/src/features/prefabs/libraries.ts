@@ -7,8 +7,12 @@ import type { PrefabStamp } from './manifest'
 // Which bundle library holds each asset kind, and the small record helpers the packer and the installer share.
 // Pure; no engine.
 
-/** Every kind a prefab can carry: all but scenes (a prefab is assets, never a level). */
-export type PackKind = Exclude<AssetKind, 'scene'>
+/**
+ * Every kind a prefab can carry: all but scenes (a prefab is assets, never a level) and scans. A scan's payload is
+ * hundreds of megabytes of one place's points, which a prefab's bundle does not carry; its record alone would install
+ * as a node showing nothing.
+ */
+export type PackKind = Exclude<AssetKind, 'scene' | 'pointCloud' | 'splats'>
 
 export const LIBRARY_OF: Record<PackKind, keyof BundleLibraries> = {
   image: 'images',
@@ -41,6 +45,10 @@ export const LIBRARY_OF: Record<PackKind, keyof BundleLibraries> = {
 }
 
 export const PACK_KINDS = Object.keys(LIBRARY_OF) as PackKind[]
+const PACK_KIND_SET: ReadonlySet<string> = new Set(PACK_KINDS)
+
+/** Whether a prefab can carry an asset of `kind` (see {@link PackKind}). */
+export const isPackKind = (kind: string): kind is PackKind => PACK_KIND_SET.has(kind)
 
 /**
  * The order assets enter a project, so that nothing arrives before what it names: bytes, then what samples them,
@@ -85,8 +93,11 @@ export function fallbackFileName(kind: PackKind, rec: AnyRecord, mime?: string):
 /** Ids Studio mints at random (32 hex digits), as opposed to the readable ones textures and sounds may keep. */
 export const isRandomId = (id: string) => /^[0-9a-f]{32}$/.test(id)
 
+/** The `Remaps` tables a prefab fills: every one but the scans', which a prefab never carries (see {@link PackKind}). */
+type PackRemap = Exclude<keyof Remaps, 'pointCloud' | 'splats'>
+
 /** The table of bundleMerge's `Remaps` each kind's re-minted ids go in (images and textures share one: an image id IS a texture id). */
-export const REMAP_OF: Record<PackKind, keyof Remaps> = {
+export const REMAP_OF: Record<PackKind, PackRemap> = {
   image: 'tex', texture: 'tex', audioSource: 'audio', soundSample: 'sound', material: 'mat', terrainMaterial: 'tmat',
   template: 'tpl', model: 'model', script: 'script', animationField: 'afield', animation: 'anim', rig: 'rig',
   tileset: 'tileset', aiBrain: 'brain', animController: 'ctrl', boneMask: 'mask', pose: 'pose', particleSystem: 'vfx', spriteEffect: 'sfx', motionDatabase: 'mdb',

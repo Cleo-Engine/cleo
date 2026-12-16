@@ -19,6 +19,7 @@ import { readModelLibrary, writeModelLibrary } from '../../utils/modelStore'
 import { putTextures, deleteTextures } from '../../utils/textureStore'
 import { putAudio, deleteAudio } from '../../utils/audioStore'
 import { putGiBake, deleteGiBakes } from '../../utils/giBakeStore'
+import { putScan, deleteScans } from '../../utils/scanStore'
 import { createFreshProjectMeta, type ProjectMeta, type SceneMeta } from '../../utils/sceneStorage'
 import { buildTextureAsset, type TextureAsset } from '../../utils/textureAssets'
 import { buildSoundSampleAsset, type SoundSampleAsset } from '../../utils/soundSamples'
@@ -150,7 +151,7 @@ export async function writeDeltaIntoCache(pid: string, delta: FolderDelta, opts:
 
   for (const name of dirty) await idbSet(libKey(name as LibName, pid), libs.get(name)!)
 
-  // Byte payloads: images and audio by their own id, bakes by theirs.
+  // Byte payloads: images and audio by their own id, bakes and scans by theirs.
   const imageRows = delta.upserts.filter(e => e.kind === 'image' && e.bytes)
   if (imageRows.length) {
     await putTextures(imageRows.map(e => ({ id: e.guid, blob: new Blob([e.bytes!.bytes as BlobPart], { type: e.bytes!.mime }), mime: e.bytes!.mime, config: e.bytes!.config ?? {} })), pid)
@@ -165,6 +166,9 @@ export async function writeDeltaIntoCache(pid: string, delta: FolderDelta, opts:
   if (audioGone.length) await deleteAudio(audioGone, pid)
   for (const bake of delta.bakes.put) await putGiBake(bake.id, bake.bytes, pid)
   if (delta.bakes.removed.length) await deleteGiBakes(delta.bakes.removed, pid)
+  // Scans by their asset's id. One at a time: each may be hundreds of megabytes, and the Blob is all that is kept.
+  for (const scan of delta.scans.put) await putScan(scan.id, scan.kind, new Blob([scan.bytes as BlobPart]), pid)
+  if (delta.scans.removed.length) await deleteScans(delta.scans.removed, pid)
 
   // Scenes and the project meta.
   for (const e of scenesUp) await idbSet(sceneKey(e.guid, pid), e.scene!.data)

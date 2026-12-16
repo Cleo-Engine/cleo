@@ -5,11 +5,12 @@
 // the NetSync dedicated host (applications/host), which runs the same game headless. One implementation, so the
 // host simulates exactly the scene the players see.
 
-import { Scene, Logger, GiBakeRegistry, registerTemplates, addScriptModuleSources, parseRuntimeScene, parseRuntimeSceneSliced, registerAssetTable, SharedGeometry, parseGeometry, nextFrame } from 'cleo';
+import { Scene, Logger, GiBakeRegistry, registerTemplates, addScriptModuleSources, parseRuntimeScene, parseRuntimeSceneSliced, registerAssetTable, SharedGeometry, parseGeometry, nextFrame, setPayloadResolver } from 'cleo';
 import type { PackManifest } from '../features/publish/pack';
 import type { GameSource } from './gameSource';
 import { inflateSceneGeometry, inflateTerrainData, inflateTilemapData, readChunkSet, collectSceneRefs, keySharedModels, type GameHeader, type SceneRefs } from './unpack';
 import { attachSharedAnimations, attachSharedAnimationSteps, attachTemplateAnimations } from './animations';
+import { decodeChunk } from './chunkDecode';
 
 /** Where a game's bytes are, and which geometry chunks have already been handed to the engine (see readChunkSet). */
 export interface GameContentSource {
@@ -47,7 +48,31 @@ export async function installGameContent(at: GameContentSource): Promise<Set<str
   // A pack whose scripts were NOT extracted (Play in window) keeps each node's `script` source, which the
   // engine compiles at parse, and carries the module SOURCES here, which it compiles on first import.
   addScriptModuleSources(data.modules);
+  installScanSources(at, data);
   return permanentBakes;
+}
+
+/**
+ * Let the game's Point Clouds and Gaussian Splats read their scans out of game.bin while the scene runs: each node
+ * asks for its asset by id, and every part it asks for after is one range read of the session's source (never
+ * read before the scene, unlike its other chunks: a cloud reads only the octree nodes its view needs).
+ */
+export function installScanSources(at: GameContentSource, data: PackManifest): void {
+  for (const kind of ['pointCloud', 'splats'] as const) {
+    const scans = (data.scans ?? []).filter(s => s.kind === kind);
+    setPayloadResolver(kind, async id => {
+      const scan = scans.find(s => s.id === id);
+      if (!scan) return null;
+      return {
+        header: scan.header,
+        read: async (part: number) => {
+          const ref = scan.parts[part];
+          if (!ref) throw new Error(`The game has no part ${part} of scan ${id}`);
+          return decodeChunk(await at.source.read(at.header.blobStart + ref.o, ref.l), ref);
+        },
+      };
+    });
+  }
 }
 
 /** A stage of {@link buildGameScene}, for a loading screen: resolve when it may go on. */

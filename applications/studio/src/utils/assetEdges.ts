@@ -130,6 +130,9 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // A landscape's link to the Landscape Geometry it follows (terrain.link), and a geometry's default landscape material.
     if (key === 'landscapeGeometryId') { push(out, 'landscapeGeometry', val, key); continue }
     if (key === 'defaultMaterialId') { push(out, 'terrainMaterial', val, key); continue }
+    // A Point Cloud's and a Gaussian Splats node's scan, by id: nothing of it is copied onto the node.
+    if (key === 'pointCloudId') { push(out, 'pointCloud', val, key); continue }
+    if (key === 'splatsId') { push(out, 'splats', val, key); continue }
     // What a collider, water, a landscape surface or a Footsteps node is made of: a sound surface, by id. Only a
     // string: a water column's `surface` is its height.
     if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {
@@ -377,6 +380,10 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
     case 'landscapeGeometry':
       push(out, 'terrainMaterial', asset.defaultMaterialId, 'defaultMaterialId')
       break
+    // A scan is its own points or splats: it names no other asset.
+    case 'pointCloud':
+    case 'splats':
+      break
     case 'terrainMaterial':
       walkRefs(asset.material, out)
       for (const t of asset.textures ?? []) push(out, 'texture', t?.id, 'textures[].id')
@@ -482,6 +489,8 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.dialogueIds, 'dialogue', SCENE_LINK_FIELD.dialogue)
   each(refs.spriteAnimIds, 'spriteAnim', SCENE_LINK_FIELD.spriteAnim)
   each(refs.landscapeGeometryIds, 'landscapeGeometry', SCENE_LINK_FIELD.landscapeGeometry)
+  each(refs.pointCloudIds, 'pointCloud', SCENE_LINK_FIELD.pointCloud)
+  each(refs.splatIds, 'splats', SCENE_LINK_FIELD.splats)
   each(refs.textureIds, 'texture', SCENE_LINK_FIELD.texture)
   each(refs.scriptIds, 'script', SCENE_LINK_FIELD.script)
   each(refs.animationFieldIds, 'animationField', SCENE_LINK_FIELD.animationField)
@@ -524,6 +533,8 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   dialogue: 'dialogueId',
   spriteAnim: 'animationSetId',
   landscapeGeometry: 'terrain.link.landscapeGeometryId',
+  pointCloud: 'pointCloudId',
+  splats: 'splatsId',
   animationField: 'state.fieldId',
   motionDatabase: 'state.motion.databaseId',
   animController: 'stateMachine.controllerId',

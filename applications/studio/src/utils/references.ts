@@ -391,6 +391,23 @@ export function collectReferencedLandscapeGeometryIds(scene: Scene | null | unde
   return set
 }
 
+/**
+ * POINT CLOUD asset ids a scene's Point Cloud nodes show. A node names its asset by id and copies nothing of it (the
+ * payload is read from the scan store as the camera needs it), so the link is the whole relationship.
+ */
+export function collectReferencedPointCloudIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.pointClouds ?? []) if (node.pointCloudId && !node.isEditorOwned) set.add(node.pointCloudId)
+  return set
+}
+
+/** GAUSSIAN SPLATS asset ids a scene's Gaussian Splats nodes show (linked by id, like a point cloud). */
+export function collectReferencedSplatIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.splatNodes ?? []) if (node.splatsId && !node.isEditorOwned) set.add(node.splatsId)
+  return set
+}
+
 /** DIALOGUE asset ids a scene's Dialogue nodes link (each embeds a copy; this is about the links). */
 export function collectReferencedDialogueIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -712,7 +729,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 11: landscape links to Landscape Geometry (`landscapeGeometryIds`).
 // 12: face links (`faceIds`): placed models' faces and Face nodes' assets.
 // 13: sprite effect links (`spriteEffectIds`).
-export const SCENE_REFS_VERSION = 13
+// 14: scan links (`pointCloudIds`, `splatIds`): what Point Cloud and Gaussian Splats nodes show.
+export const SCENE_REFS_VERSION = 14
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -754,6 +772,8 @@ export function buildSceneRefs(
     dialogueIds: [...collectReferencedDialogueIds(scene)],
     spriteAnimIds: [...collectReferencedSpriteAnimIds(scene)],
     landscapeGeometryIds: [...collectReferencedLandscapeGeometryIds(scene)],
+    pointCloudIds: [...collectReferencedPointCloudIds(scene)],
+    splatIds: [...collectReferencedSplatIds(scene)],
     scriptIds: [...collectReferencedScriptIds(scene)],
     animationFieldIds: [...collectReferencedAnimationFieldIds(scene)],
     animControllerIds: [...collectReferencedAnimControllerIds(scene)],
@@ -794,6 +814,9 @@ export type SceneRefsShape = {
   dialogueIds: string[]
   spriteAnimIds: string[]
   landscapeGeometryIds: string[]
+  /** Absent in refs from before scans (version < 14). */
+  pointCloudIds?: string[]
+  splatIds?: string[]
   textureIds: string[]
   scriptIds: string[]
   animationFieldIds: string[]

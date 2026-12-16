@@ -229,6 +229,44 @@ A ray from `Raycaster.raycast` (and a script's mouse pick) hits an instance, not
 carries `instance`. Instances are meant to stand still: moving the node re-places every instance that frame, and a
 moving Instanced Model smears under TAA and motion blur.
 
+### PointCloudNode — `'pointCloud'`
+
+A scanned site or survey from a point cloud asset (`.pointcloud`), its octree read a node at a time as the view needs
+it, within a point budget, and drawn unlit with eye-dome lighting. Part of the **Point clouds** feature. See
+[Point clouds](../studio/point-clouds.md).
+
+```ts
+pointCloudId: string
+colorMode: 'rgb' | 'intensity' | 'elevation' | 'classification' = 'rgb'
+elevationGradient: Gradient;  intensityGradient: Gradient
+elevationAuto: boolean = true;  elevationMin: number;  elevationMax: number
+classColors: string[]            // 32 sRGB hex colours, by class code
+hiddenClasses: number[]
+pointSize: number = 2.2;  sizeMode: 'fixed' | 'adaptive' = 'adaptive';  minPointSize = 1.5;  maxPointSize = 32
+shape: 'square' | 'round' = 'round'
+pointBudget: number = 2_000_000;  detail: number = 1
+edlStrength: number = 0.4;  edlRadius: number = 1.4;  brightness: number = 1
+cropEnabled: boolean;  cropMin: [x, y, z];  cropMax: [x, y, z]
+get drawnPoints / loadedPoints / pendingNodes: number
+pointInfo(instance: number): { position, color, intensity, classification, world } | null
+```
+
+A ray hits the nearest drawn point within a few pixels; the hit's `instance` names it for `pointInfo`.
+
+### SplatNode — `'splats'`
+
+A Gaussian splat capture from a splat asset (`.splats`), its parts read as the scene starts, sorted far to near in a
+worker and drawn among the transparents. Part of the **Gaussian splats** feature. See [Gaussian splats](../studio/splats.md).
+
+```ts
+splatsId: string
+brightness: number = 1;  splatScale: number = 1
+shDegree: number = 3             // the highest harmonic degree drawn (the asset's own at most)
+minOpacity: number = 0
+cropEnabled: boolean;  cropMin: [x, y, z];  cropMax: [x, y, z]
+get splatCount / loadedSplats: number
+```
+
 ---
 
 ## Cameras

@@ -112,6 +112,7 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 | [tailwind-merge](https://github.com/dcastil/tailwind-merge) | 3.6.0 | MIT | © 2021 Dany Castillo | app-kit, Studio | Class names |
 | [xatlasjs](https://github.com/repalash/xatlas.js), the WebAssembly build of [xatlas](https://github.com/jpcy/xatlas) | 0.2.0 | MIT | © 2018-2020 Jonathan Young (xatlas); by Palash Bansal (the build) | Studio | Lightmap uvs for baked occlusion maps |
 | [web-ifc](https://github.com/ThatOpen/engine_web-ifc) | 0.0.81 | MPL-2.0 | © That Open Company and contributors | Studio | Reading IFC files (building and plant models) into Element Models, in the import worker |
+| [laz-perf](https://github.com/hobuinc/laz-perf) | 0.0.7 | Apache-2.0 | © Hobu, Inc. and contributors | Studio | Reading LAZ files (compressed point clouds) into Point Cloud assets, in the import worker |
 
 mediabunny and web-ifc are used unmodified, as npm packages; their sources are available at the links above, as MPL-2.0 asks.
 

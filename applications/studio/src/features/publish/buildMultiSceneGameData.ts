@@ -11,6 +11,7 @@ import { stripDimensionData, stampSceneDimension } from './stripDimensionData'
 import { featureStripRules, stripFeatureNodes, stripFeatureSettings } from './featureStrip'
 import { featureUsage, disabledFeatureUses, type FeatureUsage } from './featureUsage'
 import { collectPublishedTextureIds, collectPublishedSoundIds, collectGiBakeIds } from '../../utils/references'
+import { getScan } from '../../utils/scanStore'
 import { collectPrograms } from './collectProgramUsage'
 import { extractNodeState } from '../../utils/projectStorage'
 import { migrateScenePhysics } from '../../utils/physicsMigration'
@@ -280,6 +281,17 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     if (bytes) giBakes.push({ id, bytes })
   }
   if (giBakes.length) out.giBakes = giBakes
+  // The scans the scenes and templates show (Point Clouds, Gaussian Splats), as their stored payloads: the packer
+  // reads each into its parts (pack.ts readScanParts). A node whose asset is missing shows nothing.
+  const wantedScans = new Map<string, 'pointCloud' | 'splats'>()
+  for (const entry of Object.values(scenes)) collectScanIds(entry.scene, wantedScans)
+  collectScanIds(templates, wantedScans)
+  const scans: { kind: 'pointCloud' | 'splats'; id: string; blob: Blob }[] = []
+  for (const [id, kind] of wantedScans) {
+    const stored = await getScan(id)
+    if (stored && stored.kind === kind) scans.push({ kind, id, blob: stored.blob })
+  }
+  if (scans.length) out.scans = scans
   if (animations.length) { out.animations = animations; out.modelAnimations = modelAnimations }
   // One config for the whole game. `render` is per-project here even though a scene blob carries its
   // own copy; `input` is project-wide by design and has no per-scene form at all.
@@ -334,6 +346,19 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
  * The startup script as a module: its id (where it lives, `/Boot/Startup`) and the sources the game needs to run it,
  * its own and its imports'. Undefined when the asset is gone or the explorer has not indexed it (no path, so no id).
  */
+/** Every scan a serialized tree's Point Cloud and Gaussian Splats nodes show, by asset id, into `out`. */
+export function collectScanIds(value: unknown, out: Map<string, 'pointCloud' | 'splats'>, depth = 0): void {
+  if (!value || typeof value !== 'object' || depth > 512) return
+  if (Array.isArray(value)) { for (const v of value) collectScanIds(v, out, depth + 1); return }
+  const node = value as Record<string, unknown>
+  if (node.type === 'pointCloud' && typeof node.pointCloudId === 'string' && node.pointCloudId) out.set(node.pointCloudId, 'pointCloud')
+  if (node.type === 'splats' && typeof node.splatsId === 'string' && node.splatsId) out.set(node.splatsId, 'splats')
+  for (const key of Object.keys(node)) {
+    const v = node[key]
+    if (v && typeof v === 'object' && !ArrayBuffer.isView(v)) collectScanIds(v, out, depth + 1)
+  }
+}
+
 export function startupModule(
   assetId: string, scriptAssets: readonly ScriptAsset[], scriptPaths: ReadonlyMap<string, string>,
 ): { id: string; modules: Record<string, string> } | undefined {

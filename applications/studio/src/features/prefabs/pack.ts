@@ -14,7 +14,7 @@ import {
 } from './manifest'
 import {
   KIND_FOLDER_NAME, LIBRARY_OF, PACK_KINDS, REMAP_OF, assetKeyOf, emptyRemaps, fallbackFileName, recordsOf, remapRecord,
-  remapsEmpty, type AnyRecord, type PackKind,
+  remapsEmpty, isPackKind, type AnyRecord, type PackKind,
 } from './libraries'
 
 // The packer: what a prefab carries, and the pack itself. One pure module for both the repo's build tool
@@ -220,7 +220,8 @@ export function prefabClosure(project: PackProject, seeds: readonly (string | Cl
         continue
       }
       own.push({ kind, id })
-      for (const e of edgesOfAsset(kind, rec)) queue.push({ kind: e.to.kind as PackKind, id: e.to.id })
+      // A scan a template's node shows is not carried (PackKind): that node installs showing nothing until it is given one.
+      for (const e of edgesOfAsset(kind, rec)) if (isPackKind(e.to.kind)) queue.push({ kind: e.to.kind, id: e.to.id })
 
       if (kind === 'script') {
         const { modules, missing: lost } = importClosure([{ source: rec.source, path: ctx.pathOf(rec.id) }], ctx)
@@ -322,7 +323,10 @@ export function buildPrefabPack(project: PackProject, draft: PrefabDraft, opts: 
   for (const sel of draft.include ?? []) {
     const found = project.vfs.entries.filter(e => e.kind !== 'scene' && (e.assetId === sel || isUnder(e.path, sel)))
     if (!found.length) warnings.push(`"${sel}" names no asset to include.`)
-    for (const e of found) included.push({ kind: e.kind as PackKind, id: e.assetId })
+    for (const e of found) {
+      if (isPackKind(e.kind)) included.push({ kind: e.kind, id: e.assetId })
+      else warnings.push(`"${e.path}" is a scan, which a prefab does not carry.`)
+    }
   }
   const seeds = [...[...entryRefs, ...companionRefs].map(x => x.t?.id).filter((id): id is string => !!id), ...included]
 

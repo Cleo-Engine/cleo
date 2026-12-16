@@ -12,6 +12,9 @@ import { folderSegment } from '../assetSources/ingestFolders'
 import { AUDIO_USES, BATCH, audioImportOpen, defaultAudioChoice, type AudioImportChoice, type AudioUse } from '../sound/audioImport'
 import { importAudioFiles } from '../sound/importAudio'
 import { extractPeaks } from '../sound/waveform'
+import { isScanFile } from '../assets/uploadRouter'
+import { runScanImport, type ScanLibrary } from '../scans/useScanImport'
+import { defaultScanChoice, scanImportOpen } from '../scans/scanImport'
 
 // asset_import: content from outside the project. Files the MCP server read for the agent (a path on this machine,
 // a URL, or bytes it was handed: applications/mcp/src/importFiles.mjs) arrive here as base64 and go through Studio's
@@ -131,6 +134,32 @@ async function importModels(h: BridgeHost, files: File[], p: any): Promise<strin
   ]
 }
 
+/**
+ * Point clouds and splat captures, with no review: each built as the review would start it (its format's up axis, the
+ * units the file names, centred, every point), changed by `p.scan` (`{ as: 'pointCloud' | 'splats', up, units, centre,
+ * maxPoints, minOpacity }`).
+ */
+async function importScans(h: BridgeHost, files: File[], p: any): Promise<string[]> {
+  if (scanImportOpen()) throw new Error('A scan import is waiting for its review in Studio: the user finishes or cancels it first.')
+  const o = p.scan ?? {}
+  const ids = await runScanImport(files, () => h.engine as unknown as ScanLibrary, async items => items.map(item => {
+    const base = defaultScanChoice(item)
+    const kind = o.as === 'splats' && (item.probe.kind === 'splats' || item.probe.canBeSplats) ? 'splats'
+      : o.as === 'pointCloud' && item.probe.canBePoints ? 'pointCloud' : base.kind
+    return {
+      ...base, kind,
+      ...(o.up === 'z' || o.up === 'y' || o.up === '-y' ? { up: o.up } : {}),
+      ...(typeof o.units === 'string' ? { units: o.units } : {}),
+      ...(typeof o.centre === 'boolean' ? { centre: o.centre } : {}),
+      ...(typeof o.maxPoints === 'number' ? { maxPoints: o.maxPoints } : {}),
+      ...(typeof o.minOpacity === 'number' ? { minOpacity: o.minOpacity } : {}),
+      ...(files.length === 1 && p.name ? { name: String(p.name) } : {}),
+    }
+  }))
+  if (!ids.length) throw new Error('The scan import made nothing (logs_read {scope:"Import"} says why).')
+  return ids.map(id => `scan asset ${id} (scene_edit create {type:"pointCloud", pointCloudId} or {type:"splats", splatsId} places it)`)
+}
+
 export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal, progress?: ProgressReporter): Promise<CommandResult> {
   const h = ready(getHost)
   if (p.source) return importFromSource(h, getHost, p, signal, progress)
@@ -139,7 +168,10 @@ export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal
   const all = files.map(toFile)
   const models = all.filter(isModelFile)
   const lines: string[] = []
-  if (models.length) {
+  const scans = all.filter(isScanFile)
+  if (scans.length) {
+    lines.push(...await importScans(h, scans, p))
+  } else if (models.length) {
     // A model takes its .bin and textures with it; a loose image beside it is its texture too.
     lines.push(...await importModels(h, all, p))
   } else {

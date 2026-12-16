@@ -23,6 +23,8 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   vehicles: ['vehicle'],
   joints: ['joint'],
   data: ['dataBinding'],
+  pointClouds: ['pointCloud'],
+  splats: ['splats'],
   ai: ['navMesh'],
   gameUi: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton',
            'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',

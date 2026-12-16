@@ -3,9 +3,11 @@ import { useEditorSessions } from '../EditorSessionsContext'
 import { DocScope, Modal, ModalHeader, ModalFooter, SectionTitle, Toggle, Button, FileButton, NumberInput, cn, hintClass } from '@cleo/app-kit/ui'
 import SubmeshGroupEditor from './SubmeshGroupEditor'
 import { defaultGroupsByMaterial, compactGroups, type PartGroup } from '../../utils/submeshGroups'
+import ScanImportReview from '../scans/ScanImportReview'
 
 // Review modal shown once per imported model, between parsing and committing to the library: import
-// state, replacements for referenced-but-missing textures, and scale normalization.
+// state, replacements for referenced-but-missing textures, and scale normalization. The same window reviews a scan
+// (a point cloud or a Gaussian splat capture: scans/ScanImportReview.tsx) when that is what was dropped.
 export default function ModelImportModal() {
   const { pendingModelImport, resolveModelImport } = useEditorSessions()
 
@@ -33,7 +35,7 @@ export default function ModelImportModal() {
     setGroups([])
   }, [pendingModelImport])
 
-  if (!pendingModelImport) return null
+  if (!pendingModelImport) return <ScanImportReview />
   const info = pendingModelImport
 
   // Both toggles on = "split into assets, and merge within each" — which only has an answer once the

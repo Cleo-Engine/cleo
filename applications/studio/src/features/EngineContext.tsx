@@ -84,6 +84,7 @@ import { detachMusic, type MusicAsset } from "../utils/musicAssets";
 import { detachDialogue, type DialogueAsset } from "../utils/dialogueAssets";
 import { detachSpriteAnim, readSpriteAnimAsset, type SpriteAnimAsset } from "../utils/spriteAnimAssets";
 import { rebaseLinkedLandscapes, type LandscapeGeometryAsset } from "../utils/landscapeGeometry";
+import type { ScanAsset } from "../utils/scanAssets";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
 import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
 import { isWindowPlayActive, windowPlay } from "./playWindow/windowPlay";
@@ -749,6 +750,16 @@ const EngineContext = createContext<{
   removeLandscapeGeometry: (id: string) => void;
   /** Add or replace a geometry and rebase every live landscape that follows it (its own edits kept on top). */
   commitLandscapeGeometry: (g: LandscapeGeometryAsset) => void;
+  // Scans (`.pointcloud`, `.splats`): the records only, a name, a thumbnail and a summary. Each payload lives in the
+  // scan store (utils/scanStore.ts), which the asset explorer's delete clears with the record.
+  pointClouds: ScanAsset[];
+  addPointCloud: (a: ScanAsset) => void;
+  updatePointCloud: (id: string, a: ScanAsset) => void;
+  removePointCloud: (id: string) => void;
+  splatAssets: ScanAsset[];
+  addSplatAsset: (a: ScanAsset) => void;
+  updateSplatAsset: (id: string, a: ScanAsset) => void;
+  removeSplatAsset: (id: string) => void;
   // Animation controller assets (a shared state machine: parameters, layers, slots)
   animControllers: AnimControllerAsset[];
   addAnimController: (c: AnimControllerAsset) => void;
@@ -1181,6 +1192,14 @@ const EngineContext = createContext<{
     updateLandscapeGeometry: () => {},
     removeLandscapeGeometry: () => {},
     commitLandscapeGeometry: () => {},
+    pointClouds: [],
+    addPointCloud: () => {},
+    updatePointCloud: () => {},
+    removePointCloud: () => {},
+    splatAssets: [],
+    addSplatAsset: () => {},
+    updateSplatAsset: () => {},
+    removeSplatAsset: () => {},
     animControllers: [],
     addAnimController: () => {},
     removeAnimController: () => {},
@@ -2578,6 +2597,38 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     rebaseLiveLandscapes();
   };
 
+  // SCANS. A point cloud's or a splat capture's record: its name, its picture and what its import learnt. The
+  // payload is not in it (utils/scanStore.ts holds that, a Blob per asset read a range at a time), so a list of them
+  // is small and persists as one key per kind like the brains. A node names its scan by id and copies nothing.
+  const [pointClouds, setPointClouds] = useState<ScanAsset[]>([]);
+  const pointCloudsLoadedRef = useRef(false);
+  const [splatAssets, setSplatAssets] = useState<ScanAsset[]>([]);
+  const splatAssetsLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<ScanAsset[]>(libKey('pointClouds'));
+        if (list && list.length) setPointClouds(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load point clouds:', e); }
+      finally { pointCloudsLoadedRef.current = true; }
+    })();
+    (async () => {
+      try {
+        const list = await idbGet<ScanAsset[]>(libKey('splatAssets'));
+        if (list && list.length) setSplatAssets(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load Gaussian splats:', e); }
+      finally { splatAssetsLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('pointClouds'), pointClouds, pointCloudsLoadedRef);
+  usePersistedLibrary(libKey('splatAssets'), splatAssets, splatAssetsLoadedRef);
+  const addPointCloud = (a: ScanAsset) => setPointClouds(prev => [...prev, a]);
+  const updatePointCloud = (id: string, a: ScanAsset) => setPointClouds(prev => prev.map(x => x.id === id ? a : x));
+  const removePointCloud = (id: string) => setPointClouds(prev => prev.filter(x => x.id !== id));
+  const addSplatAsset = (a: ScanAsset) => setSplatAssets(prev => [...prev, a]);
+  const updateSplatAsset = (id: string, a: ScanAsset) => setSplatAssets(prev => prev.map(x => x.id === id ? a : x));
+  const removeSplatAsset = (id: string) => setSplatAssets(prev => prev.filter(x => x.id !== id));
+
   // Animation controllers, bone masks and pose assets: plain JSON records, persisted like the brains. A
   // ModelNode embeds a resolved copy of what it uses (controllerId / maskId / poseRef record the source),
   // so deleting a library entry leaves every character playing what it already copied.
@@ -3165,7 +3216,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
       audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, spriteAnimAssetsLoadedRef, landscapeGeometriesLoadedRef, animControllersLoadedRef,
-      boneMasksLoadedRef, poseAssetsLoadedRef, facesLoadedRef, spriteEffectsLoadedRef, motionDatabasesLoadedRef];
+      boneMasksLoadedRef, poseAssetsLoadedRef, facesLoadedRef, spriteEffectsLoadedRef, motionDatabasesLoadedRef,
+      pointCloudsLoadedRef, splatAssetsLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
       const ready = flags.filter(f => f.current).length;
@@ -9578,6 +9630,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addDialogueAsset, removeDialogueAsset, updateDialogueAsset,
     addSpriteAnimAsset, removeSpriteAnimAsset, updateSpriteAnimAsset,
     addLandscapeGeometry, removeLandscapeGeometry, updateLandscapeGeometry, commitLandscapeGeometry,
+    addPointCloud, removePointCloud, updatePointCloud,
+    addSplatAsset, removeSplatAsset, updateSplatAsset,
     addAnimController, removeAnimController, updateAnimController,
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
@@ -9589,9 +9643,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
     particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
+    pointClouds, splatAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
        particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
+       pointClouds, splatAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -9954,6 +10010,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       updateLandscapeGeometry,
       removeLandscapeGeometry,
       commitLandscapeGeometry,
+      pointClouds,
+      addPointCloud,
+      updatePointCloud,
+      removePointCloud,
+      splatAssets,
+      addSplatAsset,
+      updateSplatAsset,
+      removeSplatAsset,
       animControllers,
       addAnimController,
       removeAnimController,

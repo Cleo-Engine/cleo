@@ -12,6 +12,8 @@ import { SoundNode } from "./nodes/soundNode";
 import { AudioManager } from "../../audio/audioManager";
 import type { LandscapeNode } from "./nodes/landscapeNode";
 import type { InstancedModelNode } from "./nodes/instancedModelNode";
+import type { PointCloudNode } from "./nodes/pointCloudNode";
+import type { SplatNode } from "./nodes/splatNode";
 import type { TilemapNode } from "./nodes/tilemapNode";
 import { LightNode } from "./nodes/lightNode";
 import { LightProbeNode } from "./nodes/lightProbeNode";
@@ -288,6 +290,8 @@ export class Scene {
     private _sprites: Set<SpriteNode>;
     private _landscapes: Set<LandscapeNode>;
     private _instancedModels: Set<InstancedModelNode> = new Set();
+    private _pointClouds: Set<PointCloudNode> = new Set();
+    private _splatNodes: Set<SplatNode> = new Set();
     private _tilemaps: Set<TilemapNode> = new Set();
     private _lodGroups: Set<LodGroupNode> = new Set();
     private _drawDistanceNodes: Set<Node> = new Set();
@@ -1492,6 +1496,8 @@ export class Scene {
         this._sprites = new Set();
         this._landscapes = new Set();
         this._instancedModels = new Set();
+        this._pointClouds = new Set();
+        this._splatNodes = new Set();
         this._tilemaps = new Set();
         this._lodGroups = new Set();
         this._drawDistanceNodes = new Set();
@@ -1548,6 +1554,9 @@ export class Scene {
             if (kinds === 0 && node.nodeType === 'trigger' && this.dimension === '2D') this._areas2D.add(node as TriggerNode);
             // Nor an Instanced Model, which can ride one too.
             if (kinds === 0 && node.nodeType === 'instancedModel') this._instancedModels.add(node as InstancedModelNode);
+            // Scans: no kind bit of their own (all are taken), filed by type like the Instanced Model.
+            if (kinds === 0 && node.nodeType === 'pointCloud') this._pointClouds.add(node as PointCloudNode);
+            if (kinds === 0 && node.nodeType === 'splats') this._splatNodes.add(node as SplatNode);
             if (kinds === 0 && !node.socketAttachment && !(node.drawDistance > 0)) continue;
             if (kinds & K.LIGHT)
                 this._lights.add(node as LightNode);
@@ -1958,6 +1967,20 @@ export class Scene {
         if (this._dirty)
             this._breadthFirstTraversal();
         return this._instancedModels;
+    }
+
+    /** Every Point Cloud ({@link PointCloudNode}) in the scene. */
+    public get pointClouds(): Set<PointCloudNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._pointClouds;
+    }
+
+    /** Every Gaussian Splats node ({@link SplatNode}) in the scene. */
+    public get splatNodes(): Set<SplatNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._splatNodes;
     }
 
     /** Every {@link SequenceNode} in the scene. */

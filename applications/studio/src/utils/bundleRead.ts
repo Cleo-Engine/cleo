@@ -68,6 +68,9 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     musicAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}musicAssets.json`)) ?? [],
     dialogueAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}dialogueAssets.json`)) ?? [],
     landscapeGeometries: (await src.json(`${BUNDLE_PATHS.librariesDir}landscapeGeometries.json`)) ?? [],
+    // Absent in a bundle written before scans, or with none.
+    pointClouds: (await src.json(`${BUNDLE_PATHS.librariesDir}pointClouds.json`)) ?? [],
+    splatAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}splatAssets.json`)) ?? [],
     spriteAnimAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}spriteAnimAssets.json`)) ?? [],
     // Absent in a bundle written before controllers, bone masks and pose assets existed.
     animControllers: (await src.json(`${BUNDLE_PATHS.librariesDir}animControllers.json`)) ?? [],
@@ -126,7 +129,8 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     if (!index || !blob) throw new Error('Bundle is missing assets.bin');
     await inflateBundleAssets(bundle, blob, index);
     return { bundle, transfer: [...bundle.textures.map(t => t.bytes), ...(bundle.audio ?? []).map(a => a.bytes),
-                                ...(bundle.giBakes ?? []).map(g => g.bytes)] };
+                                ...(bundle.giBakes ?? []).map(g => g.bytes),
+                                ...(bundle.scans ?? []).flatMap(s => (s.bytes instanceof ArrayBuffer ? [s.bytes] : []))] };
   }
 
   // --- Format 1: one payload file per texture -----------------------------------------------------
@@ -221,6 +225,9 @@ export async function bundleEntries(bundle: BundleData): Promise<BundleEntry[]> 
   if (libraries.audioSettings) entries.push(json(`${BUNDLE_PATHS.librariesDir}audioSettings.json`, libraries.audioSettings));
   // Faces only when there are some, so a project without any exports exactly what it did before faces were assets.
   if (libraries.faces?.length) entries.push(json(`${BUNDLE_PATHS.librariesDir}faces.json`, libraries.faces));
+  // Scans the same way: a project without any exports what it did before them.
+  if (libraries.pointClouds?.length) entries.push(json(`${BUNDLE_PATHS.librariesDir}pointClouds.json`, libraries.pointClouds));
+  if (libraries.splatAssets?.length) entries.push(json(`${BUNDLE_PATHS.librariesDir}splatAssets.json`, libraries.splatAssets));
   // Only when carried, so a bundle without the records stays exactly what it was.
   if (libraries.images) entries.push(json(`${BUNDLE_PATHS.librariesDir}images.json`, libraries.images));
   if (libraries.textures) entries.push(json(`${BUNDLE_PATHS.librariesDir}textures.json`, libraries.textures));

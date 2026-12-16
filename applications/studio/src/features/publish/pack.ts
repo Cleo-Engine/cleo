@@ -176,10 +176,66 @@ export interface PackManifest {
   /** GI Volume bakes (`.cgib`), by bake id. Absent on older games and on games with none. */
   giBakes?: { id: string; o: number; l: number }[];
   /**
+   * The scans the scenes show (Point Clouds' octrees, Gaussian Splats' captures), by asset id: each one's header and
+   * its parts, one chunk each, which the player reads one at a time while the scene runs (player/gameContent.ts).
+   * Player contract 95.
+   */
+  scans?: PackedScan[];
+  /**
    * A compressed pack's payloads (layout version 2): the one chunk every payload marker in the manifest points
    * into, read with the manifest. Absent from version 1 and when nothing was big enough to move.
    */
   payloads?: ChunkRef;
+}
+
+/** A scan in game.bin: its payload's header (engine pointClouds/container.ts, splats/container.ts) and its parts. */
+export interface PackedScan {
+  kind: 'pointCloud' | 'splats';
+  id: string;
+  header: unknown;
+  parts: ChunkRef[];
+}
+
+/** A scan as the game data hands it to the packer: the stored payload, still a Blob (utils/scanStore.ts). */
+export interface ScanPayloadSource {
+  kind: 'pointCloud' | 'splats';
+  id: string;
+  blob: Blob;
+}
+
+/**
+ * The header of a scan payload (engine core/assets/payloadContainer.ts: magic, header length, header JSON, parts at
+ * the next multiple of 8). Read here rather than imported: this file runs in the project worker, which takes no
+ * engine module.
+ */
+async function readScanHeader(blob: Blob, magic: string): Promise<{ header: { parts: { o: number[]; l: number[] } } & Record<string, unknown>; partsStart: number }> {
+  const prefix = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  for (let i = 0; i < 8; i++) if (prefix[i] !== magic.charCodeAt(i)) throw new Error(`A scan payload is not a ${magic} file`);
+  const length = new DataView(prefix.buffer).getUint32(8, true);
+  const header = JSON.parse(new TextDecoder().decode(await blob.slice(12, 12 + length).arrayBuffer()));
+  if (!header?.parts || !Array.isArray(header.parts.o)) throw new Error('A scan payload\'s part table is damaged');
+  return { header, partsStart: Math.ceil((12 + length) / 8) * 8 };
+}
+
+/**
+ * Read each scan payload of `data` (`data.scans`, Blobs) into its header and parts, in place, for the packer to lay
+ * out: one part at a time from the Blob, so a scan is read once, here.
+ */
+async function readScanParts(data: any): Promise<void> {
+  const sources: ScanPayloadSource[] = Array.isArray(data?.scans) ? data.scans : [];
+  const out: { kind: ScanPayloadSource['kind']; id: string; header: unknown; parts: Uint8Array[] }[] = [];
+  for (const s of sources) {
+    if (!s?.blob || (s.kind !== 'pointCloud' && s.kind !== 'splats')) continue;
+    const { header, partsStart } = await readScanHeader(s.blob, s.kind === 'pointCloud' ? 'CLEOPTS1' : 'CLEOSPL1');
+    const { parts: table, ...rest } = header;
+    const parts: Uint8Array[] = [];
+    for (let i = 0; i < table.o.length; i++) {
+      const o = partsStart + table.o[i];
+      parts.push(new Uint8Array(await s.blob.slice(o, o + table.l[i]).arrayBuffer()));
+    }
+    out.push({ kind: s.kind, id: s.id, header: rest, parts });
+  }
+  data.scans = out;
 }
 
 export interface PackStats {
@@ -323,6 +379,7 @@ export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats 
  * packGameBin does. `encode` is chunkCodec.ts's encodeChunk (see the import above for why it is passed in).
  */
 export async function packGameBinCompressed(data: any, encode: ChunkEncoder): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
+  await readScanParts(data);
   const { manifest, writer, finish, counter } = assemble(data);
   // The bulk payloads left in the manifest (now plain arrays and strings, see assemble) move into one chunk, which
   // the player reads, and inflates, once: thousands of small chunks would each cost a read and a decompressor.
@@ -609,6 +666,15 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     giBakes.push(own({ id: b.id, o: 0, l: 0 }, ref));
   }
 
+  // --- Scans: each part a chunk of its own, stored as it is (already quantized, laid out for the GPU) ---------
+
+  const scans: PackedScan[] = [];
+  for (const s of (data?.scans ?? [])) {
+    if (!s || !Array.isArray(s.parts)) continue;
+    // The references themselves: the writer fills their offsets in when it lays the blob out.
+    scans.push({ kind: s.kind, id: s.id, header: s.header, parts: s.parts.map((p: Uint8Array) => addChunk(p)) });
+  }
+
   // --- Assemble ---------------------------------------------------------------------------------
 
   const manifest: PackManifest = {
@@ -633,6 +699,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     textures,
     sounds,
     ...(giBakes.length ? { giBakes } : {}),
+    ...(scans.length ? { scans } : {}),
   };
 
   // Last line of defence before the manifest becomes text. Anything still holding a typed array —

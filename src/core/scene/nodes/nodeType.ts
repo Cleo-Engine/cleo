@@ -13,7 +13,7 @@ export type NodeType = 'node' | 'model' | 'instancedModel' | 'light' | 'lightPro
   | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'playerSpawn'
-  | 'dataBinding' | 'elementModel'
+  | 'dataBinding' | 'elementModel' | 'pointCloud' | 'splats'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer' | 'uiGrid' | 'uiScroll' | 'uiList'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiKeyCapture';
 

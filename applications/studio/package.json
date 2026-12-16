@@ -37,6 +37,7 @@
     "dockview-react": "^7.0.2",
     "javascript-obfuscator": "^4.2.2",
     "jszip": "^3.10.1",
+    "laz-perf": "0.0.7",
     "lip-sync-engine": "2.0.1",
     "mediabunny": "^1.65.2",
     "monaco-editor": "^0.52.2",

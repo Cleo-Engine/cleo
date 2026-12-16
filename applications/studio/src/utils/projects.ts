@@ -15,6 +15,7 @@ import { MIGRATABLE_LS_KEYS, lsKey, projectLsKeys } from './lsScope';
 import { deleteProjectTextures, migrateUnscopedTextures } from './textureStore';
 import { deleteProjectAudio } from './audioStore';
 import { deleteProjectGiBakes } from './giBakeStore';
+import { deleteProjectScans } from './scanStore';
 import { deleteProjectPlaySaves } from '../features/saves/playSaves';
 import { createFreshProjectMeta } from './sceneStorage';
 import { EMPTY_VFS } from './vfs';
@@ -242,7 +243,7 @@ async function migrateWorkspace(existing?: ProjectRecord): Promise<ProjectRecord
 }
 
 /**
- * Erase every trace of a project: kv keys, texture, audio and GI bake payloads, its Play saves, localStorage,
+ * Erase every trace of a project: kv keys, texture, audio, GI bake and scan payloads, its Play saves, localStorage,
  * and its registry entry. A folder project's folder is the user's, and stays.
  */
 export async function wipeProject(id: string): Promise<void> {
@@ -250,6 +251,7 @@ export async function wipeProject(id: string): Promise<void> {
   await deleteProjectTextures(id);
   await deleteProjectAudio(id);
   await deleteProjectGiBakes(id);
+  await deleteProjectScans(id);
   try { await deleteProjectPlaySaves(id); } catch (e) { Logger.warn(`Could not delete the project's Play saves: ${e}`, 'Studio'); }
   for (const key of projectLsKeys(id)) {
     try { localStorage.removeItem(key); } catch { /* ignore */ }

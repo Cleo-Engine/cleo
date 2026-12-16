@@ -60,7 +60,9 @@ import { AutoExposure } from './render/autoExposure';
 import { PostEffects, type PostStage } from './render/postEffects';
 import type { VolumetricCloudPasses } from './render/clouds';
 import type { DecalPasses } from './render/decals';
-import { createNullClouds, createNullDecals, createNullFluids, createNullFog, createNullFoliage, createNullGi, createNullParticles, createNullWater, RENDER_FACTORY } from './render/featureSubsystems';
+import { createNullClouds, createNullDecals, createNullFluids, createNullFog, createNullFoliage, createNullGi, createNullParticles, createNullWater, createNullPointClouds, createNullSplats, RENDER_FACTORY } from './render/featureSubsystems';
+import type { PointCloudPasses } from './render/pointClouds';
+import type { SplatPasses } from './render/splats';
 import type { CloudSubsystem, DecalSubsystem, FluidSubsystem, FogSubsystem, FoliageSubsystem, GiSubsystem, ParticleSubsystem } from './render/featureSubsystems';
 import { featureFactory } from '../core/features/registry';
 import type { FluidVolumePasses } from './render/fluids';
@@ -661,6 +663,21 @@ export class Renderer {
                 ssrForward: () => this._ssrForwardParams(),
             }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._projection, this._fullscreen, this._subsystems)
                 ?? createNullWater(),
+            pointClouds: featureFactory<(...a: ConstructorParameters<typeof PointCloudPasses>) => PointCloudPasses>(RENDER_FACTORY.pointClouds)?.({
+                get renderHeight() { return renderer._renderHeight; },
+                get renderWidth() { return renderer._renderWidth; },
+                get deferred() { return renderer._deferred; },
+                get thumbnailMode() { return renderer._thumbnailMode; },
+                get deferPipelines() { return renderer._pipelines.deferring; },
+            }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._projection, this._subsystems)
+                ?? createNullPointClouds(),
+            splats: featureFactory<(...a: ConstructorParameters<typeof SplatPasses>) => SplatPasses>(RENDER_FACTORY.splats)?.({
+                get renderHeight() { return renderer._renderHeight; },
+                get renderWidth() { return renderer._renderWidth; },
+                get thumbnailMode() { return renderer._thumbnailMode; },
+                get deferPipelines() { return renderer._pipelines.deferring; },
+            }, this._view, this._targets, this._passes, this._projection, this._subsystems)
+                ?? createNullSplats(),
         } satisfies RenderSubsystems);
         this._ssil.ssaoEnabled = config.ssao !== false; // default: SSAO on
         this._shadows.shadowDistance = config.shadowDistance ?? 100;
@@ -1066,7 +1083,8 @@ export class Renderer {
                 },
                 // Programs compiling in the background while a stand-in draws (a particle variant) count too.
                 building: () => this._pipelines.pendingBuilds + pendingCustomCompiles() + this._programs.compileQueue.pendingCount
-                    + this._particlePasses.pendingPipelines > 0 || this._pipelines.warming,
+                    + this._particlePasses.pendingPipelines + this._subsystems.pointClouds.pendingPipelines
+                    + this._subsystems.splats.pendingPipelines > 0 || this._pipelines.warming,
                 counts: () => shaderActivity.counts(),
                 warm: () => shaderActivity.snapshot().warm,
             }, sweep, { onProgress: options.onProgress, signal: options.signal, timeoutMs: options.timeoutMs });
@@ -1079,7 +1097,7 @@ export class Renderer {
         if (sweep.rendered > 0) this.invalidateTemporalHistory();
         if (options.warmup?.count) this.snapExposure();
         const remaining = this._pipelines.pendingBuilds + pendingCustomCompiles() + this._programs.compileQueue.pendingCount
-            + this._particlePasses.pendingPipelines;
+            + this._particlePasses.pendingPipelines + this._subsystems.pointClouds.pendingPipelines + this._subsystems.splats.pendingPipelines;
         const seconds = (performance.now() - t0) / 1000; // wall-clock: as above
         this._reportShaders(t0, seconds, result, remaining, sweep, customs.length, options.warmup?.count ?? 0);
         return { built: result.built, remaining, frames: sweep.rendered, timedOut: result.timedOut, seconds,
@@ -1388,6 +1406,12 @@ export class Renderer {
         this._passes.scope('foliage.upload');
         this._foliage.ensureFoliageUploaded(scene);
         this._passes.endScope();
+        // Point clouds choose and upload this view's octree nodes, and splat captures their parts, order and colours,
+        // while no pass is open (render/pointClouds.ts, render/splats.ts).
+        this._passes.scope('pointClouds.upload');
+        this._subsystems.pointClouds.prepare(scene);
+        this._subsystems.splats.prepare(scene);
+        this._passes.endScope();
         this._stats.checkGLErrors('framePrologue');
 
         this._shadows.shadowsActive = false;
@@ -1575,6 +1599,8 @@ export class Renderer {
     public releaseSceneWork(): void {
         this._gi.releaseAll();
         this._capture.probes.releaseAll();
+        this._subsystems.pointClouds.releaseAll();
+        this._subsystems.splats.releaseAll();
     }
 
     /**
@@ -1682,9 +1708,16 @@ export class Renderer {
         this._passes.scope('geometry');
         this._geometry.geometryPass(scene);
         this._stats.checkGLErrors('geometry');
+        // 1'. Point clouds, into the same G-buffer, then their eye-dome lighting over it (render/pointClouds.ts).
+        const points = this._subsystems.pointClouds;
+        if (points.hasPoints && this._passes.beginPass('pointClouds')) {
+            points.gBufferPass();
+            if (this._passes.beginPass('pointClouds.edl')) points.edlPass();
+            this._stats.checkGLErrors('pointClouds');
+        }
         // BOTH counters, not just `objects`: instanced foliage bumps only `instances`, and a landscape
         // whose only deferred geometry is grass would otherwise lose its AO.
-        const gBufferHasGeometry = frameStats.objects > 0 || frameStats.instances > 0;
+        const gBufferHasGeometry = frameStats.objects > 0 || frameStats.instances > 0 || frameStats.pointsDrawn > 0;
         // 1a. Surface decals, resolved into the G-buffer before anything reads it — SSIL occludes the
         // decal's normal and the lighting pass shades its albedo like the surface's own.
         if (this._decals.surfaceDecals.length > 0 && gBufferHasGeometry && this._passes.beginPass('decals')) {

@@ -56,7 +56,7 @@ function readOther(h: BridgeHost, kind: string, name: string): CommandResult {
   const e = h.engine
   const lists: Record<string, { id: string; name: string }[]> = {
     template: e.templates, model: e.models, material: e.materials, animation: e.animations,
-    animationField: e.animationFields, rig: e.rigs,
+    animationField: e.animationFields, rig: e.rigs, pointCloud: e.pointClouds, splats: e.splatAssets,
   }
   const list = lists[kind]
   if (!list) throw new Error(`asset_read cannot read a ${kind}.`)

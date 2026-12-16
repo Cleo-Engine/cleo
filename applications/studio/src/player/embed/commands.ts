@@ -126,12 +126,16 @@ export function pickAt(scene: Scene, x: number, y: number, size: { width: number
     return true;
   });
   if (!hit) return null;
+  // A Point Cloud names the point (duck-typed: the point clouds feature is a chunk this part does not import).
+  const pointOf = (hit.node as { pointInfo?: (i: number) => { color: number[]; intensity: number; classification: number } | null }).pointInfo;
+  const scanPoint = pointOf && hit.instance !== undefined ? pointOf.call(hit.node, hit.instance) : null;
   return {
     node: nodeInfo(scene, owner ?? hit.node),
     point: v3(hit.point),
     distance: hit.distance,
     ...(hit.instance !== undefined ? { instance: hit.instance } : {}),
     ...(element ? { element } : {}),
+    ...(scanPoint ? { scanPoint: { color: [...scanPoint.color], intensity: scanPoint.intensity, classification: scanPoint.classification } } : {}),
   };
 }
 

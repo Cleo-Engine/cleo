@@ -251,7 +251,7 @@ const EDITOR_ONLY: { test: RegExp; what: string }[] = [
   { test: /[\\/]src[\\/]graphics[\\/]utils[\\/](assimp|gltfLoader|fbxEmbedded)/, what: 'a model importer' },
   { test: /[\\/]src[\\/]sequencer[\\/]movie[\\/]/, what: 'the movie renderer' },
   { test: /[\\/]src[\\/]core[\\/]scripting[\\/]sucraseTranspiler\.ts$/, what: 'the script compiler' },
-  { test: /[\\/]node_modules[\\/](sucrase|monaco-editor|web-ifc)[\\/]/, what: 'an editor-only library' },
+  { test: /[\\/]node_modules[\\/](sucrase|monaco-editor|web-ifc|laz-perf)[\\/]/, what: 'an editor-only library' },
   // meshoptimizer's decoder is the player's (a published game.bin's meshes, player/chunkDecode.ts); the rest of it
   // (the encoder, the simplifier) is Studio's.
   { test: /[\\/]node_modules[\\/]meshoptimizer[\\/](?!meshopt_decoder\.)/, what: 'an editor-only part of meshoptimizer' },
@@ -330,6 +330,8 @@ export default defineConfig(() => withoutInlineShaders(mergeConfig(engineConfig,
         // A second entry of the same build rather than Vite's worker pipeline, so the page and the worker
         // share chunks: the physics backends are loaded by both and must not ship twice.
         'physics-worker': path.resolve(__dirname, 'src/workers/physicsWorkerEntry.ts'),
+        // The splat sort (src/splats/sorter.ts): a few kilobytes, started only by a game with Gaussian Splats.
+        'splat-sort-worker': path.resolve(__dirname, 'src/workers/splatSortWorkerEntry.ts'),
       },
       output: {
         format: 'es',

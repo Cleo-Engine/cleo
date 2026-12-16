@@ -52,6 +52,8 @@ After that the two halves are independent, and you can read either first:
 | [Multiplayer](studio/multiplayer.md) | Online play: what syncs, Play › Multiplayer with a local host and a window per player |
 | [Live data](studio/data.md) | Data Sources and Data Bindings: sensor feeds written into the scene with no script |
 | [CAD and BIM models](studio/elements.md) | IFC files as Element Models: thousands of parts, each coloured, hidden or picked on its own |
+| [Point clouds](studio/point-clouds.md) | PLY, LAS and LAZ scans as Point Clouds: millions of points streamed as the camera needs them |
+| [Gaussian splats](studio/splats.md) | PLY, .splat and .spz captures drawn as view-dependent splats |
 | [Saves](studio/saves.md) | The Saves panel: a project's Play saves, to inspect, export, import and play from |
 | [Publishing](studio/publishing.md) | Exporting a playable game |
 | [Project features](studio/project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |

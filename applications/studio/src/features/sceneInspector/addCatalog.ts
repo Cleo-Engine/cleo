@@ -81,6 +81,8 @@ import {
   applyPreset,
   JointNode,
   DataBindingNode,
+  PointCloudNode,
+  SplatNode,
 } from 'cleo'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
@@ -101,7 +103,7 @@ import {
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
-  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon,
+  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon, PointCloudIcon, SplatsIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
@@ -845,6 +847,18 @@ export const ADD_ITEMS: AddItem[] = [
     // properties (docs/studio/data.md). Pick its source, field and property in its card.
     id: 'dataBinding', label: 'Data Binding', icon: DataBindingIcon, category: 'data', placeable: false,
     create: async () => new DataBindingNode('Data Binding'),
+  },
+  {
+    // A Point Cloud, empty until it is given a point cloud asset in its card; dropping the asset from the Assets panel
+    // makes one already showing it. Not placeable: a scan keeps the positions it was measured at, so its node stays at
+    // the origin rather than where a drop lands.
+    id: 'pointCloud', label: 'Point Cloud', icon: PointCloudIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async () => new PointCloudNode('Point Cloud'),
+  },
+  {
+    // Gaussian Splats, the same way: given a splats asset in its card, or made by dropping one.
+    id: 'splats', label: 'Gaussian Splats', icon: SplatsIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async () => new SplatNode('Gaussian Splats'),
   },
   {
     // A banner held along its top edge. Under a character it becomes a cape (Ride On: Chest).

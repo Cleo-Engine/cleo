@@ -285,6 +285,20 @@ export const FEATURES: readonly FeatureDef[] = [
         nodeTypes: ['elementModel'],
         apiNames: ['ElementModelNode'],
     },
+    {
+        id: 'pointClouds', label: 'Point clouds', group: 'data',
+        description: 'Point Cloud nodes: scanned sites and surveys of millions of points, streamed as the camera needs them and shaded with eye-dome lighting.',
+        nodeTypes: ['pointCloud'],
+        shaderModules: wgsl('pointCloud', 'pointCloudEdl'),
+        apiNames: ['PointCloudNode'],
+    },
+    {
+        id: 'splats', label: 'Gaussian splats', group: 'data',
+        description: 'Gaussian Splats nodes: captured places and objects drawn as millions of soft, view-dependent splats.',
+        nodeTypes: ['splats'],
+        shaderModules: wgsl('splatDraw', 'splatColor'),
+        apiNames: ['SplatNode'],
+    },
 
     // --- Platform --------------------------------------------------------------------------------------------
     {

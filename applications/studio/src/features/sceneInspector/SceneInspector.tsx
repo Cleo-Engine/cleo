@@ -6,6 +6,7 @@ import { useCleoEngine } from '../EngineContext'
 import { CleoEngine, Logger, Node, isEditorOwnedName, isUINodeType } from 'cleo';
 import type { SceneChange } from 'cleo';
 import { NEW_NODE_MIME, addItemTo, findAddItem } from './addCatalog';
+import { carriesScan, scanNodeFor, scanOfDrop } from '../../utils/scanNodes';
 import { noteAdded } from './addPrefs';
 import { twoDOf } from '../options/projectSettings';
 import { TEMPLATE_ID_VAR } from '../../utils/templates';
@@ -150,7 +151,8 @@ export default function SceneInspector() {
   // `inspectedScene` is the running play scene while Simulating, so the tree shows the live simulation (spawns,
   // despawns, renames). Every structural edit below stays gated on isPlayMode, which Simulate keeps true.
   const { inspectedScene: editorScene, isSimulating, eventEmitter, isPlayMode, editorMode, editingTemplate, templateRootId,
-          attachScriptToNode, activeTab, sceneList, openSceneId, selectedNode, instance, viewDimension, projectSettings } = useCleoEngine()
+          attachScriptToNode, activeTab, sceneList, openSceneId, selectedNode, instance, viewDimension, projectSettings,
+          pointClouds, splatAssets } = useCleoEngine()
   const [ nodes, setNodes ] = useState<NodeDescription | null>(null);
   const [ filter, setFilter ] = useState('');
   // A light's row glyph shows the light's colour (lightTints.tsx).
@@ -594,7 +596,7 @@ export default function SceneInspector() {
   // What this panel accepts from elsewhere in Studio. Node-to-node moves must NOT be listed: they
   // belong to react-arborist, and leaving them out stops both drag systems acting on one drop.
   const nativeDrag = (types: readonly string[]) =>
-    types.includes(SCRIPT_MIME) ? 'script' : types.includes(NEW_NODE_MIME) ? 'new-node' : null;
+    types.includes(SCRIPT_MIME) ? 'script' : types.includes(NEW_NODE_MIME) ? 'new-node' : carriesScan(types) ? 'scan' : null;
 
   /*
    * Both handlers run in the CAPTURE phase and stop propagation, so these drags never reach the react-dnd
@@ -633,15 +635,30 @@ export default function SceneInspector() {
       return;
     }
 
-    // A new node from the Add section: parent it under the row it was dropped on, or under the tree root.
-    const item = findAddItem(event.dataTransfer.getData(NEW_NODE_MIME));
+    // A new node from the Add section, or a scan from the Assets explorer: parent it under the row it was dropped on,
+    // or under the tree root.
+    const item = kind === 'new-node' ? findAddItem(event.dataTransfer.getData(NEW_NODE_MIME)) : undefined;
     const parent = targetElement ? editorScene?.getNodeById(targetElement.id) : treeRoot();
-    if (!item || !parent) return;
+    if (!parent || (kind === 'new-node' && !item)) return;
     const closed = copyLockApplies(editorMode, editingTemplate) ? addChildRefusal(parent) : null;
     if (closed) {
       Logger.warn(`Cannot add a node there: ${closed}`, 'Studio');
       return;
     }
+
+    // A point cloud or a splat capture: a node showing it, at its parent's origin (a scan keeps the positions it was
+    // measured at), added and selected as the viewport's drop does.
+    if (kind === 'scan') {
+      const scan = scanOfDrop(event.dataTransfer);
+      const asset = scan ? (scan.kind === 'pointCloud' ? pointClouds : splatAssets).find(a => a.id === scan.id) : undefined;
+      if (!scan || !asset) return;
+      const node = scanNodeFor(scan.kind, asset.id, asset.name);
+      parent.addChild(node);
+      eventEmitter.emit('SCENE_CHANGED');
+      eventEmitter.emit('SELECT_NODE', node.id);
+      return;
+    }
+    if (!item) return;
     addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: treeRoot(), copiesLock: copyLockApplies(editorMode, editingTemplate),
                               dimension: viewDimension, twoD: twoDOf(projectSettings) })
       .then(() => noteAdded(item.id)).catch(err => console.error(err));

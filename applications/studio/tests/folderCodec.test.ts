@@ -7,7 +7,7 @@ import { hashAsset } from '../src/utils/assetHash';
 import { toJsonText, parseJsonText, isLfsPointerBytes } from '../src/utils/folder/jsonText';
 import {
   encodeSegment, decodeSegment, relOfVfsPath, vfsPathOfRel, kindOfFileName, blobRel, hashOfBlobRel, roleOfRel,
-  bakeRel, bakeIdOfRel, isSafeScriptSegment,
+  bakeRel, bakeIdOfRel, isSafeScriptSegment, scanRel, scanOfRel,
 } from '../src/utils/folder/layout';
 import { parseMeta, metaText, recordWithFileSlot, recordWithFile } from '../src/utils/folder/meta';
 import { encodeAsset, decodeAsset, readAssetJson, BLOB_MIN_BYTES } from '../src/utils/folder/codec';
@@ -112,13 +112,18 @@ describe('layout', () => {
     expect(kindOfFileName('README.md')).toBe(null);
     expect(kindOfFileName('bg_01_background_png')).toBe(null);
   });
-  it('names blobs and bakes, and recognises them', () => {
+  it('names blobs, bakes and scans, and recognises them', () => {
     const h = 'ab' + '0'.repeat(62);
     expect(blobRel(h)).toBe(`Blobs/ab/${h}.bin`);
     expect(hashOfBlobRel(blobRel(h))).toBe(h);
     expect(hashOfBlobRel(`Blobs/cd/${h}.bin`)).toBe(null);
     expect(roleOfRel(blobRel(h))).toBe('blob');
     expect(bakeIdOfRel(bakeRel('gi:1'))).toBe('gi:1');
+    // A scan's payload beside them, named by its asset and kind (its record is an asset file in Assets/).
+    expect(scanRel('p1', 'pointCloud')).toBe('Scans/p1.cgpts');
+    expect(scanOfRel(scanRel('s:1', 'splats'))).toEqual({ id: 's:1', kind: 'splats' });
+    expect(roleOfRel('Scans/p1.cgpts')).toBe('scan');
+    expect(kindOfFileName('Quarry.pointcloud')).toBe('pointCloud');
     expect(roleOfRel('Assets/a.mat.meta')).toBe('meta');
     expect(roleOfRel('package.json')).toBe('other');
   });

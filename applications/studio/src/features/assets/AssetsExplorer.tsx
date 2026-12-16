@@ -40,10 +40,11 @@ import { CREATOR_ROOT } from '../creator/creatorPins'
 import { PLACE_INSTANCED_MODEL } from '../instancedModels/placeInstanced'
 import { exportModelAsGlb } from '../export/exportActions'
 import { useIfcImport } from '../elements/useIfcImport'
+import { useScanImport } from '../scans/useScanImport'
 import { useProjectName } from '../projects/useProjectName'
 
 /** What the toolbar's Import button takes: models, textures and sounds. */
-const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.bvh,.ifc,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus'
+const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.bvh,.ifc,.ply,.las,.laz,.splat,.spz,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus'
 
 // The bottom bar's single "Assets" tab: one file-manager view over all five asset libraries, with real
 // folders. Folder layout lives in VfsContext, SVAR's store owns what is on screen, useFileManagerBridge
@@ -92,6 +93,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   const importImages = useImageImport()
   const importAudio = useAudioImport()
   const importIfc = useIfcImport()
+  const importScans = useScanImport()
   const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
   const features = useProjectFeatures()
   // The tree's root reads "<project> Files" rather than SVAR's "My files".
@@ -194,6 +196,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
         importAudio,
         importAnimations: importAnimationFiles,
         importIfc,
+        importScans,
       })
     } catch (err) {
       Logger.error('Import failed: ' + err, 'Studio')
@@ -201,7 +204,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       importingRef.current = false
       setImporting(false)
     }
-  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio, importAnimationFiles, importIfc])
+  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio, importAnimationFiles, importIfc, importScans])
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : []
@@ -443,12 +446,14 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     menuMaterialRef.current = material ? { id: material.id, parentId: isMaterialInstance(material) ? material.instance.parentMaterialId : null } : null
     // Something downloaded whose images are gone offers to download them again.
     menuRepairRef.current = item && mode !== 'multiselect' ? missingUnder(item.id, mode === 'folder') : []
-    // Duplicate copies what was right-clicked, or the selection; never a root (Poly Haven, Creator, the game's).
+    // Duplicate copies what was right-clicked, or the selection; never a root (Poly Haven, Creator, the game's), nor a
+    // scan, whose copy would be hundreds of megabytes of the same points (two nodes can show one).
     const state = apiRef.current?.getState()
     menuDuplicateRef.current = mode === 'multiselect'
       ? [...(state?.panels?.[state.activePanel ?? 0]?.selected ?? [])]
       : item ? [item.id] : []
-    const duplicable = menuDuplicateRef.current.some(p => p !== '/' && !externalRootsRef.current.includes(p))
+    const isScan = (p: string) => { const k = pathIndexRef.current.get(p)?.kind; return k === 'pointCloud' || k === 'splats' }
+    const duplicable = menuDuplicateRef.current.some(p => p !== '/' && !externalRootsRef.current.includes(p) && !isScan(p))
     const extra: IFileMenuOption[] = []
     if (menuTemplateRef.current) extra.push({ id: 'cleo-create-variant', icon: 'wxi-plus', text: 'Create Variant' })
     // A model can go down as an instance: into the selected Instanced Model of it, or a new one (Alt-drop does the same).

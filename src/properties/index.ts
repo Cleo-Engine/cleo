@@ -18,6 +18,7 @@ import './gameplay';
 import './physics';
 import './joints';
 import './data';
+import './pointClouds';
 import './ui';
 import './transform';
 

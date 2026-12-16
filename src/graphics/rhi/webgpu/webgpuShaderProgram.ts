@@ -23,9 +23,18 @@ const VERTEX_FORMATS: Readonly<Record<string, VertexFormat>> = {
     'vec2<f32>': 'float32x2',
     'vec3<f32>': 'float32x3',
     'vec4<f32>': 'float32x4',
+    'i32': 'sint32',
+    'vec2<i32>': 'sint32x2',
+    'vec3<i32>': 'sint32x3',
     'vec4<i32>': 'sint32x4',
+    'u32': 'uint32',
+    'vec2<u32>': 'uint32x2',
+    'vec3<u32>': 'uint32x3',
     'vec4<u32>': 'uint32x4',
 };
+
+/** Whether a program may declare a vertex input of this WGSL type (tests check every program of the table against it). */
+export function isVertexInputType(type: string): boolean { return type in VERTEX_FORMATS; }
 
 export class WebGPUShaderProgram implements ShaderProgram {
     public readonly attributes: AttributeInfo[];

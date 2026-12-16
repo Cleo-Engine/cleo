@@ -81,9 +81,20 @@ if (packed.status !== 0) { console.error(String(packed.stdout)); process.exit(pa
 const shell = path.join(out, 'shell');
 mkdirSync(shell, { recursive: true });
 writeFileSync(path.join(shell, 'package.json'), JSON.stringify({ name: 'cleo-embed-smoke', version: '0.0.0', main: 'main.js' }));
+// The page's and the game's warnings and errors, each once, into console.log: printed when a check fails.
+const consoleLog = path.join(out, 'console.log');
+writeFileSync(consoleLog, '');
 writeFileSync(path.join(shell, 'main.js'), `const { app, BrowserWindow } = require('electron');
+const { appendFileSync } = require('fs');
 app.whenReady().then(() => {
   const win = new BrowserWindow({ width: 700, height: 420, webPreferences: { backgroundThrottling: false } });
+  const seen = new Set();
+  win.webContents.on('console-message', e => {
+    const text = String(e.message).slice(0, 600);
+    if ((e.level !== 'error' && e.level !== 'warning' && !/WebGL|GL_/.test(text)) || seen.has(text) || seen.size > 60) return;
+    seen.add(text);
+    appendFileSync(${JSON.stringify(consoleLog)}, e.level + ': ' + text + '\\n');
+  });
   win.loadURL(${JSON.stringify(pageOrigin + '/index.html')});
 });
 app.on('window-all-closed', () => app.quit());
@@ -128,7 +139,7 @@ if (report.error) { console.error(`FAIL ${report.error}`); console.error(JSON.st
 // 4. Check each step.
 const s = report.steps;
 const checks = [
-  ['handshake', s.ready?.scene === 'Main' && s.ready?.scenes?.join() === 'Main,Site' && s.ready?.contract >= 94, s.ready],
+  ['handshake', s.ready?.scene === 'Main' && s.ready?.scenes?.join() === 'Main,Site' && s.ready?.contract >= 95, s.ready],
   ['find by group', s.find?.length === 1 && s.find[0].path === 'Box', s.find],
   ['set then get', JSON.stringify(s.get?.position) === '[0,0.5,0]' && s.get?.name === 'Box', s.get],
   ['camera', s.camera?.node?.name === 'Camera' && s.camera.position?.join() === '0,1.5,5', s.camera],
@@ -145,10 +156,20 @@ const checks = [
   ['an element\'s colour is drawn', !!s.elementColor && Math.abs(s.elementColor.before[0] - s.elementColor.before[1]) < 8
     && s.elementColor.after[1] > s.elementColor.after[0] + 30 && s.elementColor.after[1] > s.elementColor.after[2] + 30, s.elementColor],
   ['a hidden element is not picked', s.elementHidden !== 'B', s.elementHidden],
+  // The cloud's points are blue (20, 60, 255) and unlit, and the capture's splats the same: both must come out the
+  // same colour, whatever the exposure and the tone mapping make of it.
+  ['a point cloud is picked', s.scanPick?.node === 'Scan' && s.scanPick.scanPoint?.classification === 6, s.scanPick],
+  ['its points are drawn', !!s.scanColour && s.scanColour[2] > s.scanColour[0] + 60 && s.scanColour[2] > s.scanColour[1] + 40, s.scanColour],
+  ['splats are drawn alike', !!s.splatColour && !!s.scanColour && [0, 1, 2].every(i => Math.abs(s.splatColour[i] - s.scanColour[i]) <= 12), [s.scanColour, s.splatColour]],
+  ['a splat is picked', s.splatPick?.node?.name === 'Capture', s.splatPick],
 ];
 let failed = 0;
 for (const [name, ok, value] of checks) {
   if (!ok) failed++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(24)} ${ok ? '' : JSON.stringify(value)}`);
+}
+if (failed) {
+  const log = readFileSync(consoleLog, 'utf8').trim();
+  if (log) console.log('log:\n' + log);
 }
 process.exit(failed ? 1 : 0);

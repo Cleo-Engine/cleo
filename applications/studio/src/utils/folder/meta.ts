@@ -47,6 +47,7 @@ const KINDS: ReadonlySet<string> = new Set<AssetKind>([
   'image', 'texture', 'audioSource', 'soundSample', 'material', 'terrainMaterial', 'template', 'model', 'scene',
   'script', 'animationField', 'animation', 'rig', 'tileset', 'aiBrain', 'animController', 'boneMask', 'pose',
   'particleSystem', 'sequence', 'surface', 'music', 'dialogue', 'spriteAnim', 'landscapeGeometry', 'face', 'spriteEffect', 'motionDatabase',
+  'pointCloud', 'splats',
 ])
 
 export function isAssetKind(v: unknown): v is AssetKind {

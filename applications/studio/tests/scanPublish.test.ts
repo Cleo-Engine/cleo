@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { encodeContainer, payloadSource, resetPayloadSources } from 'cleo'
+import { packGameBinForPlay, PLAYER_CONTRACT } from '../src/features/publish/pack'
+import { collectScanIds } from '../src/features/publish/buildMultiSceneGameData'
+import { blobSource, bufferSource } from '../src/player/gameSource'
+import { readGameHeader } from '../src/player/unpack'
+import { installScanSources } from '../src/player/gameContent'
+import { runUpload } from '../src/features/assets/uploadRouter'
+import { defaultScanChoice, viewOf, type ScanImportItem } from '../src/features/scans/scanImport'
+
+// Scans on their way through the app: from a dropped file to the review, and from the scan store into game.bin, where
+// the player reads them a part at a time while the scene runs.
+
+const parts = [new Uint8Array([1, 2, 3, 4]), new Uint8Array([5, 6, 7, 8, 9, 10, 11, 12]), new Uint8Array(0)]
+const stored = () => new Blob(encodeContainer('CLEOPTS1', { version: 1, count: 1, nodes: { mask: [0], count: [1] } }, parts) as BlobPart[])
+
+describe('scans in a published game', () => {
+  beforeEach(() => resetPayloadSources())
+
+  it('finds the scans scenes and templates show, however deep', () => {
+    const out = new Map<string, 'pointCloud' | 'splats'>()
+    collectScanIds({ type: 'node', children: [
+      { type: 'pointCloud', pointCloudId: 'site', children: [{ type: 'splats', splatsId: 'room' }] },
+      { type: 'pointCloud', pointCloudId: '' },
+      // A name in other data is not a node.
+      { type: 'model', pointCloudId: 'no' },
+    ] }, out)
+    expect([...out]).toEqual([['site', 'pointCloud'], ['room', 'splats']])
+  })
+
+  for (const kind of ['blob', 'buffer'] as const) {
+    it(`packs a stored scan and reads its parts one at a time from a ${kind} source`, async () => {
+      const { buffer } = await packGameBinForPlay({ scenes: {}, scans: [{ kind: 'pointCloud', id: 'site', blob: stored() }] })
+      const source = kind === 'blob' ? blobSource(new Blob([buffer])) : bufferSource(buffer)
+      const header = await readGameHeader(source)
+      expect(header.manifest.contract).toBe(PLAYER_CONTRACT)
+      const scan = header.manifest.scans![0]
+      expect(scan).toMatchObject({ kind: 'pointCloud', id: 'site', header: { version: 1, count: 1 } })
+      // The part table is the chunk references now.
+      expect((scan.header as any).parts).toBeUndefined()
+      expect(scan.parts.map(p => p.l)).toEqual([4, 8, 0])
+
+      installScanSources({ source, header, claimed: new Set() }, header.manifest)
+      const before = source.stats.requests
+      const payload = await payloadSource('pointCloud', 'site')
+      expect(source.stats.requests).toBe(before) // the header came with the manifest: nothing read yet
+      expect([...await payload!.read(1)]).toEqual([5, 6, 7, 8, 9, 10, 11, 12])
+      expect([...await payload!.read(0)]).toEqual([1, 2, 3, 4])
+      await expect(payload!.read(9)).rejects.toThrow(/no part 9/)
+      expect(await payloadSource('splats', 'site')).toBeNull()
+    })
+  }
+
+  it('refuses a stored payload that is not what its record says', async () => {
+    await expect(packGameBinForPlay({ scenes: {}, scans: [{ kind: 'splats', id: 'x', blob: stored() }] })).rejects.toThrow(/CLEOSPL1/)
+  })
+})
+
+describe('dropping scan files', () => {
+  const file = (name: string) => new File(['x'], name)
+
+  it('sends every scan to the review and leaves the rest of the drop to its own', async () => {
+    const seen: Record<string, string[]> = {}
+    const note = (k: string) => async (files: File[]) => { seen[k] = files.map(f => f.name) }
+    await runUpload([file('site.LAZ'), file('room.ply'), file('hall.spz'), file('sit.splat'), file('crate.glb')], {
+      importModelFiles: note('models'), importScans: note('scans'), emit: () => {},
+    })
+    expect(seen.scans).toEqual(['site.LAZ', 'room.ply', 'hall.spz', 'sit.splat'])
+    expect(seen.models).toEqual(['crate.glb'])
+  })
+
+  const item = (probe: Partial<ScanImportItem['probe']>, name = 'Quarry.las'): ScanImportItem => ({
+    file: file(name), previews: { x: '', y: '', z: '' },
+    probe: { kind: 'pointCloud', defaultUp: 'z', unitsHint: 'usft', canBePoints: true, canBeSplats: false, ...probe } as ScanImportItem['probe'],
+  })
+
+  it('starts the review from what the file says', () => {
+    expect(defaultScanChoice(item({}))).toMatchObject({ name: 'Quarry', kind: 'pointCloud', up: 'z', units: 'usft', centre: true, maxPoints: null })
+    expect(defaultScanChoice(item({ kind: 'splats', defaultUp: '-y', unitsHint: null }, 'room.ply'))).toMatchObject({ name: 'room', kind: 'splats', up: '-y', units: 'm' })
+  })
+
+  it('shows the side of the file that is up for each up axis', () => {
+    expect(viewOf('z', 'top').raster).toBe('z')
+    expect(viewOf('z', 'front')).toEqual({ raster: 'y' })
+    expect(viewOf('y', 'front')).toEqual({ raster: 'z' })
+    // A capture whose up is -Y stands on its head in the file: shown turned over.
+    expect(viewOf('-y', 'front')).toEqual({ raster: 'z', transform: 'scaleY(-1)' })
+  })
+})

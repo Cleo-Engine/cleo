@@ -28,6 +28,8 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   waterVolume: 'environment', fluidVolume: 'environment',
   // Geometry
   model: 'geometry', instancedModel: 'geometry', lodGroup: 'geometry', elementModel: 'geometry',
+  // Scans: drawn things, as an Element Model is, whatever palette group adds them
+  pointCloud: 'geometry', splats: 'geometry',
   // Effects
   decal: 'effects', particleSystem: 'effects', spriteEffect: 'effects', forceField: 'effects',
   // Physics
@@ -64,6 +66,8 @@ export const ADD_ITEM_CATEGORY: Readonly<Record<string, IconCategory>> = {
   weather: 'environment',
   sequence: 'cinematics',
   trigger: 'physics',
+  pointCloud: 'geometry',
+  splats: 'geometry',
 }
 
 /** The colour an Add palette group's own icon (the palette's rail) takes: what most of the group adds. */

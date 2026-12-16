@@ -99,6 +99,8 @@ export interface PickHit {
   instance?: number;
   /** Which element of an Element Model was hit. */
   element?: ElementInfo;
+  /** What the point of a Point Cloud that was hit is: its scan colour (0..255), intensity and class. */
+  scanPoint?: { color: number[]; intensity: number; classification: number };
 }
 
 /** Elements of an Element Model, by GlobalId (or name) or by index. */

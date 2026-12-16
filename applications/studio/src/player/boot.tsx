@@ -1,4 +1,4 @@
-import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef, adoptResidentMeshes, uploadSceneMeshes, setDataSourceConfig } from 'cleo';
+import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef, adoptResidentMeshes, uploadSceneMeshes, setDataSourceConfig, setWorkerFactory } from 'cleo';
 import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard, FaceDef, PreparedScene } from 'cleo';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
@@ -38,6 +38,8 @@ export interface PlayerBootOptions {
   graphicsBackend?: BackendKind;
   /** Makes the physics worker (PhysicsSystem.workerFactory), for the project's Physics thread option. */
   physicsWorkerFactory: () => Worker;
+  /** Makes the worker Gaussian Splats nodes sort their splats in (engine src/splats/sorter.ts); absent: they sort here. */
+  splatSortWorkerFactory?: () => Worker;
   /**
    * Loads and installs the engine's optional features the game was built with (`config.features`): the published
    * player's, each a chunk of its own (src/modules/loaders.ts). Absent where the whole engine is already
@@ -209,6 +211,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // The project's Physics thread option (config.physics.worker) needs a way to make the worker; where one
   // cannot start, the step stays on the main thread.
   PhysicsSystem.workerFactory = options.physicsWorkerFactory;
+  if (options.splatSortWorkerFactory) setWorkerFactory('splatSort', options.splatSortWorkerFactory);
   const graphics = data?.config?.graphics ?? { clearColor: [0, 0, 0, 1] };
   // The graphics API: the one the page asks for (Play in window: Studio's), else the one the game was published
   // to run on (Options ▸ Project ▸ Published game). A WebGPU-only game asks for WebGPU whatever the page prefers: it

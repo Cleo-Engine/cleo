@@ -274,6 +274,23 @@ export const ElementModelIcon = () => (
 export const DataBindingIcon = () => (
   <S><circle cx="6" cy="18" r="2" fill="currentColor" stroke="none" /><path d="M6 11a7 7 0 0 1 7 7M6 4.5a13.5 13.5 0 0 1 13.5 13.5" /></S>
 );
+/** Point Cloud: a mound of measured dots, thinning toward its top -- a scan drawn as the points it is. */
+export const PointCloudIcon = () => (
+  <S stroke="none" fill="currentColor">
+    <circle cx="4" cy="19" r="1.3" /><circle cx="8" cy="19" r="1.3" /><circle cx="12" cy="19" r="1.3" /><circle cx="16" cy="19" r="1.3" /><circle cx="20" cy="19" r="1.3" />
+    <circle cx="6" cy="14.5" r="1.2" opacity="0.85" /><circle cx="10" cy="14.5" r="1.2" opacity="0.85" /><circle cx="14" cy="14.5" r="1.2" opacity="0.85" /><circle cx="18" cy="14.5" r="1.2" opacity="0.85" />
+    <circle cx="8" cy="10" r="1.1" opacity="0.7" /><circle cx="12" cy="10" r="1.1" opacity="0.7" /><circle cx="16" cy="10" r="1.1" opacity="0.7" />
+    <circle cx="10" cy="5.5" r="1" opacity="0.55" /><circle cx="14" cy="5.5" r="1" opacity="0.55" />
+  </S>
+);
+/** Gaussian Splats: soft ellipses overlapping, each a blob of colour, together the captured thing. */
+export const SplatsIcon = () => (
+  <S>
+    <ellipse cx="9" cy="9.5" rx="6" ry="3.8" transform="rotate(-25 9 9.5)" fill="currentColor" fillOpacity="0.2" opacity="0.7" />
+    <ellipse cx="15.5" cy="12.5" rx="5.5" ry="3.4" transform="rotate(22 15.5 12.5)" fill="currentColor" fillOpacity="0.25" opacity="0.85" />
+    <ellipse cx="10" cy="16.5" rx="4.2" ry="2.6" transform="rotate(-8 10 16.5)" fill="currentColor" fillOpacity="0.35" />
+  </S>
+);
 /** Force field: a vortex spiralling out of the point it pulls toward (not Wind's streamlines, which it resembled). */
 export const ForceFieldIcon = () => (
   <S><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><path d="M13.6 12a1.6 1.6 0 0 0-1.6-1.6 3.2 3.2 0 0 0-3.2 3.2 4.8 4.8 0 0 0 4.8 4.8 6.4 6.4 0 0 0 6.4-6.4 8 8 0 0 0-8-8" /><path d="M14.2 2.5 12 4.4l2 2.2" /></S>

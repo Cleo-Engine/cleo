@@ -49,7 +49,7 @@ rejects with the reason.
 | `set(node, path, value)` | Write one property of one node |
 | `setVisible(node, visible)` | Show or hide a node and everything under it |
 | `camera.get()`, `camera.set({ position, target })`, `camera.flyTo({ position, target, seconds })`, `camera.use(node)` | The active camera |
-| `pick(x, y)` | What is under a point of the frame, in CSS pixels from its top left |
+| `pick(x, y)` | What is under a point of the frame, in CSS pixels from its top left: the node, the point hit and its distance; on an Element Model, the part (`element`); on a [Point Cloud](../studio/point-clouds.md), the point's colour, intensity and class (`scanPoint`) |
 | `onPick(fn)`, `onHover(fn)` | What the user clicks; what is under the pointer as it changes |
 | `emit(name, payload)`, `on(name, fn)` | Events to and from the game's scripts |
 | `onSceneChange(fn)` | Each scene that starts |

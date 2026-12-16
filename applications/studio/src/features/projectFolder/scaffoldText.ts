@@ -5,7 +5,7 @@
 //   vitest.config.mjs   script unit tests under tests/, against the headless engine (the SDK)
 //   .vscode/            hides Studio's files, "Debug Cleo game" (F5) and its tasks
 //   .gitignore          .cleo/ and node_modules/ are regenerable
-//   .gitattributes      LF text for JSON and metas; images, audio, Blobs/, Baked/ and Derived/ through Git LFS
+//   .gitattributes      LF text for JSON and metas; images, audio, Blobs/, Baked/, Scans/ and Derived/ through Git LFS
 //   README.md           what the folder is and how to work with it
 //
 // Each is written ONCE, where none exists (`keep`), because the user may make it their own — except the two
@@ -92,11 +92,12 @@ export const VSCODE_SETTINGS = `{
     "**/*.meta": true,
     "Blobs": true,
     "Baked": true,
+    "Scans": true,
     "Derived": true,
     ".cleo": true,
     "node_modules": true
   },
-  "search.exclude": { "node_modules": true, ".cleo": true, "Blobs": true, "Baked": true, "Derived": true },
+  "search.exclude": { "node_modules": true, ".cleo": true, "Blobs": true, "Baked": true, "Scans": true, "Derived": true },
   // Saving is what pushes an edit back to Studio, so a short auto-save makes the two feel live.
   "files.autoSave": "afterDelay",
   "files.autoSaveDelay": 500
@@ -159,7 +160,7 @@ export const anyCase = (ext: string) => '*.' + [...ext].map(c => (/[a-z]/i.test(
 export const LFS_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tga', 'tiff', 'ktx2', 'hdr', 'exr', 'avif',
   'wav', 'mp3', 'ogg', 'm4a', 'flac', 'aac', 'opus', 'webm']
 export const TEXT_EXTS = ['cleo', 'json', 'meta', 'ts', 'mat', 'mati', 'tmat', 'tpl', 'model', 'scene', 'blendspace', 'anim', 'rig',
-  'tileset', 'brain', 'animator', 'mask', 'pose', 'vfx', 'sequence', 'surface', 'face', 'music', 'dialogue', 'spriteanim', 'landscape', 'tex', 'sound']
+  'tileset', 'brain', 'animator', 'mask', 'pose', 'vfx', 'sequence', 'surface', 'face', 'music', 'dialogue', 'spriteanim', 'landscape', 'pointcloud', 'splats', 'tex', 'sound']
 
 export const GITATTRIBUTES = [
   '# Cleo: text stays LF everywhere; binaries go through Git LFS (git lfs install, once per machine).',
@@ -167,6 +168,7 @@ export const GITATTRIBUTES = [
   ...TEXT_EXTS.map(ext => `*.${ext} text eol=lf`),
   'Blobs/** filter=lfs diff=lfs merge=lfs -text',
   'Baked/** filter=lfs diff=lfs merge=lfs -text',
+  'Scans/** filter=lfs diff=lfs merge=lfs -text',
   'Derived/** filter=lfs diff=lfs merge=lfs -text',
   ...LFS_EXTS.map(ext => `${anyCase(ext)} filter=lfs diff=lfs merge=lfs -text`),
   '',
@@ -187,6 +189,7 @@ A Cleo project. Open this folder in Cleo (Project ▸ Open Folder…, or double-
 | \`*.meta\` | Each asset's identity. Keep a meta with its file: moving or renaming both keeps every reference to the asset. |
 | \`Blobs/\` | Mesh, animation and terrain data, named by content. Never edit by hand. |
 | \`Baked/\` | Baked lighting and water. |
+| \`Scans/\` | The points of point clouds and the splats of Gaussian splats, named by asset. Never edit by hand. |
 | \`ProjectSettings/\` | Project settings and input bindings. |
 | \`tests/\` | Script unit tests (\`npm test\`). |
 

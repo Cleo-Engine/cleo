@@ -36,6 +36,11 @@ export const RENDER_PASSES = [
     'particles.sim',
     'geometry',
     'foliage',
+    // Point Clouds (render/pointClouds.ts): choosing and uploading this view's octree nodes in the prologue (with the
+    // splat captures' parts and colours), drawing them into the G-buffer, and their eye-dome lighting.
+    'pointClouds.upload',
+    'pointClouds',
+    'pointClouds.edl',
     // GPU occlusion query boxes against the finished G-buffer depth (graphics/gpuOcclusion.ts).
     'occlusion.queries',
     // Decal volumes: the landscape-only receiver depth, then the DBuffer write + its G-buffer resolve.
@@ -74,6 +79,8 @@ export const RENDER_PASSES = [
     // Froxel fog for VolumetricFogNode: lit, integrated and composited over the opaque scene.
     'volumetricFog',
     'transparent',
+    // Gaussian Splats, drawn among the transparents (render/splats.ts).
+    'splats',
     'particles',
     '2d',
     'gizmos',
@@ -109,7 +116,7 @@ export type RenderPass = typeof RENDER_PASSES[number];
 /** Passes the profiler panel offers as on/off switches. Excludes any pass the image cannot do without. */
 export const TOGGLEABLE_PASSES: RenderPass[] = [
     'shadows.cascades', 'shadows.spot', 'shadows.point', 'weather.shelter', 'foliage', 'decals', 'decals.emissive', 'ssao', 'ssao.temporal', 'ssao.blur', 'ssao.history', 'ssr', 'ssr.temporal', 'subsurface', 'sky', 'clouds', 'skyFog', 'taa', 'grid',
-    'transparent', 'particles', '2d', 'gizmos', 'overlay', 'velocity', 'motionBlur', 'godRays', 'bloom.bright',
+    'transparent', 'splats', 'pointClouds', 'pointClouds.edl', 'particles', '2d', 'gizmos', 'overlay', 'velocity', 'motionBlur', 'godRays', 'bloom.bright',
     'bloom.blur', 'bloom.composite', 'chromatic', 'screenMaterials',
     // `dof.coc` switches depth of field as a whole. Its other two passes report their own timings
     // but are deliberately NOT switchable: the gather and the composite are halves of one effect,
@@ -176,6 +183,11 @@ export const PASS_LABEL_TO_SCOPE: Readonly<Record<string, RenderPass>> = {
     forwardOpaque: 'forwardOpaque',
     transparent: 'transparent',
     particles: 'particles',
+    pointClouds: 'pointClouds',
+    'pointClouds.edl': 'pointClouds.edl',
+    splats: 'splats',
+    // A capture's view-dependent colours, worked out in the prologue with the uploads.
+    'splats.color': 'pointClouds.upload',
     // The simulation step: a compute pass on WebGPU, the ping-pong render pass on WebGL2 — the same span.
     'particles.sim': 'particles.sim',
 

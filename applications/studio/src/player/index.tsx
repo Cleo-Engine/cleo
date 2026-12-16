@@ -26,6 +26,15 @@ function createPhysicsWorker(): Worker {
   return new Worker(url, { type: 'module', name: 'cleo-physics' });
 }
 
+/**
+ * The splat sort worker: splat-sort-worker.js, the player build's third entry (src/workers/splatSortWorkerEntry.ts),
+ * the sort alone. Written like the physics worker's, for the same reason.
+ */
+function createSplatSortWorker(): Worker {
+  const url = new URL(/* @vite-ignore */ './splat-sort-worker.js', import.meta.url);
+  return new Worker(url, { type: 'module', name: 'cleo-splat-sort' });
+}
+
 /** Load the optional features the game was built with, each a chunk beside this one, and install them. */
 async function loadFeatures(ids: readonly string[]): Promise<void> {
   const modules = await Promise.all(ids.filter(id => FEATURE_LOADERS[id]).map(async id => {
@@ -55,6 +64,7 @@ async function boot(): Promise<void> {
     // A shipped game runs silent.
     logging: false,
     physicsWorkerFactory: createPhysicsWorker,
+    splatSortWorkerFactory: createSplatSortWorker,
     // Online when the address says which host to join (netsyncJoin.ts).
     netsync: netsyncFromUrl() ?? await netsyncFromAllocator(header.manifest.config) ?? undefined,
     onSceneStarted: name => embed?.sceneStarted(name),

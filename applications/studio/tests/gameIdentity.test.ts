@@ -107,7 +107,7 @@ describe('the game in game.bin', () => {
     // shapes, in-between shapes and wrinkle maps; 91 motion matching, animator styles and a rig's postures; 92 a page that
     // embeds the game (config.embed and the embed part); 93 live data (config.data and Data Binding nodes); 94 Element
     // Models (a building imported from IFC). The game's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(94);
+    expect(PLAYER_CONTRACT).toBe(95);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

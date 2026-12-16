@@ -19,7 +19,7 @@ export const ADD_TYPES = {
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
     effects: ['decal', 'particleSystem', 'spriteEffect', 'forceField'],
     simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'joint', 'cloth'],
-    data: ['dataBinding'],
+    data: ['dataBinding', 'pointCloud', 'splats'],
     ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
         'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
 };
@@ -49,6 +49,8 @@ export const ASSET_KINDS = [
     'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'motionDatabase', 'animController',
     'rig', 'aiBrain', 'particleSystem', 'spriteEffect', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
     'spriteAnim', 'face',
+    // Scans: listed and read (their summary and size), never written: their points come only from an import.
+    'pointCloud', 'splats',
 ];
 
 /**

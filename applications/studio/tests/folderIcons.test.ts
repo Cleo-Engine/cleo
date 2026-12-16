@@ -29,7 +29,8 @@ describe('folderIconFor — badge, not replacement', () => {
       expect(svg, kind).toContain(folderBody);
       // ...and so is the kind's own glyph, lifted verbatim out of its standalone icon.
       const own = svgOf(iconFor(kind));
-      const firstShape = own.match(/<(?:path|rect|circle)[^>]*\/>/)![0];
+      // (Gaussian splats are drawn with ellipses alone.)
+      const firstShape = own.match(/<(?:path|rect|circle|ellipse)[^>]*\/>/)![0];
       expect(svg, kind).toContain(firstShape);
     }
   });

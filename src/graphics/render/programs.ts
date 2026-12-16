@@ -125,6 +125,11 @@ import GeometryFoliageImpostorProgram from '../shaders/wgsl/geometryFoliageImpos
 import OcclusionBoxProgram from '../shaders/wgsl/occlusionBox.wgsl';
 import ShadowMapImpostorProgram from '../shaders/wgsl/shadowMapImpostor.wgsl';
 import ShadowMapCardProgram from '../shaders/wgsl/shadowMapCard.wgsl';
+import PointCloudProgram from '../shaders/wgsl/pointCloud.wgsl';
+import PointCloudForwardProgram from '../shaders/wgsl/pointCloudForward.wgsl';
+import PointCloudEdlProgram from '../shaders/wgsl/pointCloudEdl.wgsl';
+import SplatDrawProgram from '../shaders/wgsl/splatDraw.wgsl';
+import SplatColorProgram from '../shaders/wgsl/splatColor.wgsl';
 import GeometryBasicProgram from '../shaders/wgsl/geometryBasic.wgsl';
 import GeometryBasicSkinnedProgram from '../shaders/wgsl/geometryBasicSkinned.wgsl';
 import DeferredLightingProgram from '../shaders/wgsl/deferredLighting.wgsl';
@@ -425,6 +430,13 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['subsurfaceComposite',          SubsurfaceCompositeProgram],
         // A sprite effect's sun shadow: its frame on a card turned to the light (render/shadows.ts). APPENDED.
         ['shadowMapCard',                ShadowMapCardProgram],
+        // Point Clouds: the G-buffer and forward draws, and the eye-dome lighting (render/pointClouds.ts). APPENDED.
+        ['pointCloud',                   PointCloudProgram],
+        ['pointCloudForward',            PointCloudForwardProgram],
+        ['pointCloudEdl',                PointCloudEdlProgram],
+        // Gaussian Splats: the draw and the view-dependent colours (render/splats.ts). APPENDED.
+        ['splatDraw',                    SplatDrawProgram],
+        ['splatColor',                   SplatColorProgram],
     ];
 }
 

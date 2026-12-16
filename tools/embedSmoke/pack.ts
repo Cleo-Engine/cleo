@@ -15,6 +15,8 @@ import { Geometry } from '../../src/core/geometry';
 import { Material } from '../../src/graphics/material';
 import { serializeGeometry } from '../../src/graphics/model';
 import { encodeRanges } from '../../src/elements/elementData';
+import { POINT_CLOUD_VERSION, writePoint, POINT_STRIDE } from '../../src/pointClouds/container';
+import { SPLATS_VERSION, IDENTITY_BASIS, partLayout, covarianceOf, toHalf } from '../../src/splats/container';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage } from '../../src/core/screens/cleoPage';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -38,6 +40,49 @@ function plant() {
             elements: { globalIds: ['A', 'B'], names: ['Part A', 'Part B'], types: ['IfcWall', 'IfcPump'], storey: [0, 0], storeys: ['Ground'], properties: [null, { Pset_Pump: { Tag: 'P-1' } }] },
         },
     });
+}
+
+/**
+ * A point cloud of one octree node: a wall of blue points, 1 x 1 m, 2 cm apart, class 6 (building), facing the camera.
+ * Already in the packer's form (header and parts), as readScanParts would have made it from a stored payload.
+ */
+function wallScan() {
+    const points: number[][] = [];
+    for (let i = 0; i <= 50; i++) for (let j = 0; j <= 50; j++) points.push([-0.5 + i * 0.02, -0.5 + j * 0.02, 0]);
+    const bytes = new Uint8Array(points.length * POINT_STRIDE);
+    points.forEach((p, k) => writePoint(bytes, k, [-0.5, -0.5, -0.5], 1, p[0], p[1], p[2], 1000, 20, 60, 255, 6));
+    return {
+        kind: 'pointCloud', id: 'wall-scan',
+        header: {
+            version: POINT_CLOUD_VERSION, count: points.length, root: { min: [-0.5, -0.5, -0.5], size: 1 },
+            bounds: { min: [-0.5, -0.5, 0], max: [0.5, 0.5, 0] }, origin: [0, 0, 0],
+            attributes: { color: true, intensity: true, classification: true }, intensityRange: [0, 2000], classes: { 6: points.length },
+            spacing: 0.02, nodes: { mask: [0], count: [points.length] },
+        },
+        parts: [bytes],
+    };
+}
+
+/** A splat capture: 12 x 12 round splats of the wall's own blue, filling a 0.8 m square facing the camera. */
+function splatScan() {
+    const n = 144;
+    const layout = partLayout(n, 0);
+    const part = new Uint8Array(layout.total);
+    const centres = new Float32Array(part.buffer, layout.centres.o, n * 4);
+    const cov = new Uint16Array(part.buffer, layout.covariance.o, n * 8);
+    for (let k = 0; k < n; k++) {
+        const x = (k % 12) / 11 * 0.8 - 0.4, y = Math.floor(k / 12) / 11 * 0.8 - 0.4;
+        centres.set([x, y, 0, 0.95], k * 4);
+        const c = covarianceOf(0.05, 0.05, 0.01, 1, 0, 0, 0);
+        c.forEach((v, i) => { cov[k * 8 + i] = toHalf(v); });
+        part.set([20, 60, 255, 242], layout.colour.o + k * 4);
+    }
+    return {
+        kind: 'splats', id: 'blue-splats',
+        header: { version: SPLATS_VERSION, count: n, shDegree: 0, shRanges: [], shBasis: [...IDENTITY_BASIS],
+                  bounds: { min: [-0.4, -0.4, 0], max: [0.4, 0.4, 0] }, origin: [0, 0, 0], partCounts: [n] },
+        parts: [part],
+    };
 }
 
 /** The game's one script: it answers the page's Ping with a Pong, on the page channel. */
@@ -113,6 +158,41 @@ function hostPage(gameUrl: string): string {
       const hidden = await player.pick(at.x, 200);
       step('elementHidden', hidden && hidden.element ? hidden.element.globalId : null);
     }
+
+    // A point cloud and a splat capture, each read a part at a time while the scene runs: drawn, and the cloud picked.
+    // Several points of ONE picture: the exposure may still be settling from one to the next.
+    const coloursAt = async points => {
+      const shot = await player.capture({ maxSize: 640, format: 'png' });
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + shot.data;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const k = img.width / 640;
+      return points.map(([x, y]) => Array.from(ctx.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data));
+    };
+    let scanHit = null;
+    for (let tries = 0; tries < 40 && !scanHit; tries++) {
+      await new Promise(r => setTimeout(r, 150));
+      for (let x = 120; x < 200 && !scanHit; x += 8) {
+        const hit = await player.pick(x, 200);
+        if (hit && hit.node.name === 'Scan') scanHit = { x, hit };
+      }
+    }
+    step('scanPick', scanHit && { x: scanHit.x, node: scanHit.hit.node.name, scanPoint: scanHit.hit.scanPoint });
+    // Drawn once their pipelines are built, which a busy machine takes longer for than reading the scans: a picture
+    // every half second until the cloud shows (its blue), for at most fifteen seconds.
+    let scanColour = null, splatColour = null;
+    for (let tries = 0; tries < 30; tries++) {
+      await new Promise(r => setTimeout(r, 500));
+      [scanColour, splatColour] = await coloursAt([[160, 200], [480, 200]]);
+      if (scanColour[2] > scanColour[0] + 60 && splatColour[2] > splatColour[0] + 60) break;
+    }
+    step('scanColour', scanColour);
+    step('splatColour', splatColour);
+    step('splatPick', await player.pick(480, 200));
     result.ok = true;
   } catch (e) {
     result.error = String(e && e.message || e);
@@ -154,6 +234,9 @@ export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string
             node({ type: 'light', name: 'Sun', id: 'sun', rotation: [30, 160, 0], lightType: 'directional',
                 light: { unit: 'photometric', color: [1, 1, 1], intensity: 20000 }, castShadows: false }),
             plant(),
+            node({ type: 'pointCloud', name: 'Scan', id: 'scan', position: [-2.6, 0.5, 0], pointCloudId: 'wall-scan',
+              sizeMode: 'fixed', pointSize: 4, shape: 'square', edlStrength: 0 }),
+            node({ type: 'splats', name: 'Capture', id: 'capture', position: [2.6, 0.5, 0], splatsId: 'blue-splats' }),
           ],
         }),
       },
@@ -168,6 +251,7 @@ export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string
       embed: { enabled: true, allowedOrigins: [pageOrigin], permissions: { scenes: true, write: true, camera: true, events: true, data: true, capture: true } },
     },
   };
+  data.scans = [wallScan(), splatScan()];
   data.shaderLibrary = selectShaders(library, { programs: undefined, programModules: programModules(), webgl2: true, leaveOut: new Set() });
   const parts = playerFeaturesFor(data.config, build);
   if (!parts.includes('embed')) throw new Error('The player build has no embed part: run "npm run build:player".');

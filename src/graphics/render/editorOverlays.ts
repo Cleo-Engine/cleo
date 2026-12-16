@@ -72,10 +72,12 @@ export interface EditorOverlaysHost {
  * whole (an inactive LOD level, a node switched off, one past its draw distance), and so are shadow-only nodes,
  * landscape chunks and editor chrome (a body's collider wireframe is a CHILD of the node it follows), except the
  * viewport icons standing for nodes in it (SpriteNode.editorIcon), so a selected GI volume's icon is outlined.
+ * A node with neither a mesh nor a sprite but a box of its own ({@link BoxOutlined}) is outlined as that box.
  */
-export function selectionDrawables(root: Node | null | undefined): { models: ModelNode[]; sprites: SpriteNode[] } {
+export function selectionDrawables(root: Node | null | undefined): { models: ModelNode[]; sprites: SpriteNode[]; boxes?: Node[] } {
     const models: ModelNode[] = [];
     const sprites: SpriteNode[] = [];
+    const boxes: Node[] = [];
     const walk = (node: Node) => {
         // A branch that is not drawn is left out whole; a node the editor hid on its own (Node.editorHidden,
         // a model tab's hidden part) is left out alone, its children answering for themselves.
@@ -89,19 +91,30 @@ export function selectionDrawables(root: Node | null | undefined): { models: Mod
                 if (!node.shadowOnly && !node.isTerrainChunk) models.push(node);
             } else if (node instanceof SpriteNode) {
                 if (!node.shadowOnly) sprites.push(node);
+            } else if (typeof (node as Node & BoxOutlined).selectionBox === 'function') {
+                boxes.push(node);
             }
         }
         for (const child of node.children) walk(child);
     };
     if (root) walk(root);
-    return { models, sprites };
+    return boxes.length ? { models, sprites, boxes } : { models, sprites };
+}
+
+/**
+ * A node the selection outlines as a box, because what it draws is no mesh the mask could redraw (a scan of millions of
+ * points). Duck-typed: those nodes belong to optional features.
+ */
+export interface BoxOutlined {
+    /** The world matrix that makes a unit cube round the origin the node's box, into `out`; null when it has none yet. */
+    selectionBox?(out: mat4): mat4 | null;
 }
 
 /**
  * What the selection outline draws, split by how it is outlined: see {@link selectionDrawableSets}. `ranges`
  * narrows a model to some of its sub-meshes (by index); a model not in it is drawn whole.
  */
-export interface SelectionDrawables { models: ModelNode[]; sprites: SpriteNode[]; ranges?: Map<ModelNode, readonly number[]> }
+export interface SelectionDrawables { models: ModelNode[]; sprites: SpriteNode[]; boxes?: Node[]; ranges?: Map<ModelNode, readonly number[]> }
 
 /**
  * A selected PART of a model (Renderer.setSelectedParts): node `nodeId` with everything under it, or, given
@@ -160,12 +173,13 @@ export function selectionDrawableSets(scene: Scene, ids: Iterable<string>, prima
     const primaryRoot = primaryId ? scene.getNodeById(primaryId) : null;
     const primary = selectionDrawables(primaryRoot);
     const others: SelectionDrawables = { models: [], sprites: [] };
-    const seen = new Set<Node>([...primary.models, ...primary.sprites]);
+    const seen = new Set<Node>([...primary.models, ...primary.sprites, ...(primary.boxes ?? [])]);
     for (const id of ids) {
         if (id === primaryId) continue;
-        const { models, sprites } = selectionDrawables(scene.getNodeById(id));
+        const { models, sprites, boxes } = selectionDrawables(scene.getNodeById(id));
         for (const m of models) if (!seen.has(m)) { seen.add(m); others.models.push(m); }
         for (const s of sprites) if (!seen.has(s)) { seen.add(s); others.sprites.push(s); }
+        for (const b of boxes ?? []) if (!seen.has(b)) { seen.add(b); (others.boxes ??= []).push(b); }
     }
     return { primary, others };
 }
@@ -416,8 +430,8 @@ export class EditorOverlays {
                                hover: SelectionDrawables = { models: [], sprites: [] }): void {
         const hovering = hover.models.length > 0 || hover.sprites.length > 0;
         this._post.outlineHoverActive = hovering;
-        this._post.outlineActive = primary.models.length > 0 || primary.sprites.length > 0
-            || others.models.length > 0 || others.sprites.length > 0 || hovering;
+        this._post.outlineActive = primary.models.length > 0 || primary.sprites.length > 0 || !!primary.boxes?.length
+            || others.models.length > 0 || others.sprites.length > 0 || !!others.boxes?.length || hovering;
 
         // Opened and cleared even with nothing selected, or a silhouette from the previous selection
         // survives. `clearValue`, not the standing clear colour: the mask wants transparent black.
@@ -484,6 +498,12 @@ export class EditorOverlays {
                     const laidOut = node.editorIcon ? this._sprites.drawnIconMatrix(node) : null;
                     if (laidOut) drawWith(this._sprites.iconBadgeDisc, 'sprite', laidOut);
                     else drawWith(this._sprites.spriteQuad, 'sprite', this._sprites.spriteBillboardMatrix(node));
+                }
+
+                // A box for what no mesh stands for: the position-only cube, through the vertex layout it was built for.
+                for (const node of set.boxes ?? []) {
+                    const box = (node as Node & BoxOutlined).selectionBox?.(this._maskModelScratch);
+                    if (box) drawWith(this._sys.sky.iblCubeMesh, 'irradiance', box);
                 }
             };
             drawSet(hover, MASK_HOVER);

@@ -28,6 +28,15 @@ import { equirectToCubeFaces } from '../utils/hdri/equirectToCube'
 import { readIfc, ifcResultTransferables, type IfcReader, type IfcReadResult } from '../utils/ifcRead'
 // The IFC reader's WebAssembly, by URL: the reader itself is loaded only by an IFC import (see ifcReader below).
 import ifcWasmUrl from 'web-ifc/web-ifc.wasm?url'
+import { probeScan } from '../utils/scans/probe'
+import { buildPointCloud } from '../utils/scans/octreeBuild'
+import { buildSplats } from '../utils/scans/splatEncode'
+import type { LazPerfModule } from '../utils/scans/laz'
+import type { ScanBuildOptions, ScanProbe } from '../utils/scans/types'
+import type { PointCloudHeader } from 'cleo/pointClouds/container'
+import type { SplatsHeader } from 'cleo/splats/container'
+// The LAZ decompressor's WebAssembly, by URL: like the IFC reader, it is started only by a LAZ import (lazModule below).
+import lazWasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
 
 /** Non-glTF formats (.obj/.fbx/.glb) — assimp's WASM converter. */
 export interface ParseModelJob {
@@ -87,7 +96,33 @@ export interface ParseIfcJob {
   file: File
 }
 
+/**
+ * A point cloud or splat capture (PLY, LAS, LAZ, .splat, SPZ) read once through: what it holds, its bounds and
+ * attributes, and three small views of it, for the review before it is built (utils/scans/probe.ts).
+ */
+export interface ProbeScanJob {
+  kind: 'probeScan'
+  file: File
+}
+
+/** A scan built into a point cloud asset's container, as the review decided (utils/scans/octreeBuild.ts). */
+export interface BuildPointCloudJob {
+  kind: 'buildPointCloud'
+  file: File
+  probe: ScanProbe
+  decision: ScanBuildOptions
+}
+
+/** A splat capture built into a splat asset's container (utils/scans/splatEncode.ts). */
+export interface BuildSplatsJob {
+  kind: 'buildSplats'
+  file: File
+  probe: ScanProbe
+  decision: ScanBuildOptions
+}
+
 export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob | HdriToCubeJob | ParseIfcJob
+  | ProbeScanJob | BuildPointCloudJob | BuildSplatsJob
 
 export interface ParseModelResult {
   kind: 'parseModel'
@@ -125,7 +160,29 @@ export interface ParseIfcResult {
   read: IfcReadResult
 }
 
+export interface ProbeScanResult {
+  kind: 'probeScan'
+  probe: ScanProbe
+}
+
+/**
+ * A built container, as a Blob: it posts back by reference, and the browser keeps a large one on disk, so a
+ * cloud of hundreds of megabytes never has to be one buffer on either side.
+ */
+export interface BuildPointCloudResult {
+  kind: 'buildPointCloud'
+  blob: Blob
+  header: PointCloudHeader
+}
+
+export interface BuildSplatsResult {
+  kind: 'buildSplats'
+  blob: Blob
+  header: SplatsHeader
+}
+
 export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult | HdriToCubeResult | ParseIfcResult
+  | ProbeScanResult | BuildPointCloudResult | BuildSplatsResult
 
 export interface ImportJobOutcome {
   result: ImportJobResult
@@ -147,8 +204,41 @@ function ifcReader(): Promise<IfcReader> {
   })()
 }
 
+/**
+ * The LAZ decompressor (laz-perf, Apache-2.0), started once on first use. Its browser build serves a page and a
+ * worker alike; it is told where its WebAssembly is, as the bundler emitted it.
+ */
+let lazStarted: Promise<LazPerfModule> | null = null
+type LazFactory = (module: object) => Promise<LazPerfModule>
+function lazModule(): Promise<LazPerfModule> {
+  return lazStarted ??= (async () => {
+    // A CommonJS package: its factory is a named export, or one on the default export, by how it was bundled.
+    const lazPerf = await import('laz-perf') as unknown as { createLazPerf?: LazFactory; default?: { createLazPerf?: LazFactory } }
+    const create = lazPerf.createLazPerf ?? lazPerf.default?.createLazPerf
+    if (!create) throw new Error('The LAZ decompressor could not be loaded')
+    return create({ locateFile: (path: string) => (path.endsWith('.wasm') ? lazWasmUrl : path) })
+  })().catch(error => {
+    // A start that failed is not remembered, so the next LAZ import tries again.
+    lazStarted = null
+    throw error
+  })
+}
+
 export async function runImportJob(job: ImportJob, onProgress: ProgressSink = () => {}): Promise<ImportJobOutcome> {
   switch (job.kind) {
+    case 'probeScan': {
+      const probe = await probeScan(job.file, { laz: lazModule, onProgress })
+      const { x, y, z } = probe.previews
+      return { result: { kind: 'probeScan', probe }, transfer: [x.pixels.buffer, y.pixels.buffer, z.pixels.buffer] }
+    }
+    case 'buildPointCloud': {
+      const { blob, header } = await buildPointCloud(job.file, job.probe, job.decision, onProgress, { laz: lazModule })
+      return { result: { kind: 'buildPointCloud', blob, header }, transfer: [] }
+    }
+    case 'buildSplats': {
+      const { blob, header } = await buildSplats(job.file, job.probe, job.decision, onProgress)
+      return { result: { kind: 'buildSplats', blob, header }, transfer: [] }
+    }
     case 'parseIfc': {
       onProgress(0.02, 'Starting the IFC reader')
       const api = await ifcReader()

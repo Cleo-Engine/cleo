@@ -5,7 +5,7 @@ import { isEditorOnlyNode, type Node, type Scene } from 'cleo'
 // it: node visibility is Studio's view and never saved, so nothing of it reaches the scene file or a game.
 
 const DRAWN_TYPES = new Set(['model', 'cloth', 'sprite', 'animatedSprite', 'particleSystem', 'spriteEffect', 'decal', 'landscape',
-  'tilemap', 'waterVolume', 'fluidVolume'])
+  'tilemap', 'waterVolume', 'fluidVolume', 'pointCloud', 'splats'])
 
 interface Isolation { scene: Scene; hidden: Node[]; roots: string[] }
 

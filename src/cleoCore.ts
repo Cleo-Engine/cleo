@@ -661,6 +661,18 @@ export { setDataSourceConfig, dataSourceConfig, onDataSourceConfig, setDataHubAc
 export {
     compilePropertyPath, isTransformPath, captureVisibility, snapshotValue, type PropertyAccessor,
 } from "./core/properties/propertyPath";
+// Large payloads read a part at a time while a scene runs (a point cloud's nodes, a splat capture's parts): where
+// they come from (the host sets a resolver per kind), and the one-file container they are kept in.
+export {
+    setPayloadResolver, hasPayloadResolver, payloadSource, resetPayloadSources, resetPayloadSource, onPayloadSourcesChanged, payloadSourcesVersion,
+    memoryPayloadSource, type PayloadSource, type PayloadResolver,
+} from "./core/assets/payloadSources";
+export {
+    encodeContainer, openContainer, containerPayloadSource, blobRangeReader, bytesRangeReader,
+    type PartTable, type RangeReader, type OpenedContainer,
+} from "./core/assets/payloadContainer";
+// How the host makes the engine's helper workers (the splat sort): set once at startup by Studio and the player.
+export { setWorkerFactory, createWorker } from "./core/workerFactories";
 import "./core/properties/assetKinds";
 // What the script compile calls for decorators, and what reads them back. The decorators themselves (@child,
 // @onAction, @attribute, @save, …) are 'cleo/decorators' (./decorators.ts), registered at the end of this file.

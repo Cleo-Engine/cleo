@@ -22,6 +22,17 @@ export function isIfcFile(file: File): boolean {
   return extOf(file.name) === '.ifc'
 }
 
+/**
+ * A scan: a point cloud (PLY, LAS, LAZ) or a Gaussian splat capture (PLY, .splat, .spz), imported through the scan
+ * review (scans/useScanImport.ts). A PLY is always routed here: the review reads which of the two it is (and says so
+ * for a PLY mesh, which is not imported as a scan).
+ */
+export const SCAN_EXTS = ['.ply', '.las', '.laz', '.splat', '.spz'] as const
+
+export function isScanFile(file: File): boolean {
+  return (SCAN_EXTS as readonly string[]).includes(extOf(file.name))
+}
+
 export function isAudioFile(file: File): boolean {
   return (AUDIO_EXTS as readonly string[]).includes(extOf(file.name))
 }
@@ -79,6 +90,8 @@ export type UploadDeps = {
   importAnimations?: (files: File[]) => Promise<unknown>
   /** Where IFC files go: each one an Element Model (features/elements/useIfcImport.ts). Unset, they are ignored. */
   importIfc?: (files: File[]) => Promise<unknown>
+  /** Where scans go (point clouds, splat captures): the scan review (features/scans/useScanImport.ts). Unset, ignored. */
+  importScans?: (files: File[]) => Promise<unknown>
 }
 
 /**
@@ -106,6 +119,14 @@ export async function runUpload(files: File[], deps: UploadDeps): Promise<void> 
   if (ifcs.length) {
     if (deps.importIfc) await deps.importIfc(ifcs)
     files = files.filter(f => !isIfcFile(f))
+    if (!files.length) return
+  }
+
+  // Scans, the same: a file of their own each, claimed by nothing else.
+  const scans = files.filter(isScanFile)
+  if (scans.length) {
+    if (deps.importScans) await deps.importScans(scans)
+    files = files.filter(f => !isScanFile(f))
     if (!files.length) return
   }
 

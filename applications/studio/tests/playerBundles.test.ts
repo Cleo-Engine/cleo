@@ -42,6 +42,9 @@ const FEATURE_ROOTS: Record<string, string[]> = {
   // Live data: the hub, its transports and the MQTT link; only the seams (src/core/data/dataConfig.ts) are core.
   data: ['src/core/scene/nodes/dataBindingNode.ts', 'src/data/hub.ts', 'src/data/transports.ts', 'src/data/mqtt.ts'],
   elements: ['src/core/scene/nodes/elementModelNode.ts', 'src/elements/elementData.ts'],
+  pointClouds: ['src/core/scene/nodes/pointCloudNode.ts', 'src/graphics/render/pointClouds.ts', 'src/pointClouds/streamer.ts', 'src/pointClouds/lod.ts'],
+  // The sort itself (src/splats/sort.ts) is the splat sort worker's entry, so it ships with every game: a few hundred bytes.
+  splats: ['src/core/scene/nodes/splatNode.ts', 'src/graphics/render/splats.ts', 'src/splats/stream.ts', 'src/splats/sorter.ts'],
 };
 
 describe.skipIf(!built)('the published player build', () => {

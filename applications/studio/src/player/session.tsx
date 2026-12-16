@@ -10,6 +10,7 @@ import { AudioManager, CleoEngine, Logger, scriptLocationOf } from 'cleo';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { bootPlayer, hideLoadingWhenSmooth, setLoadingText, showError, type PlayerHandle } from './boot';
 import { createPhysicsWorker } from '../workers/physicsWorkerHost';
+import { installSplatSortWorker } from '../workers/splatSortWorkerHost';
 import { PLAY_CHANNEL, SESSION_PARAM, encodeLogEntry, gameLockName, isMessageFor, ownerLockName, type ChangedScript, type GameEvent, type GameState, type RemoteLogOp } from '../features/playWindow/protocol';
 import { applyScriptChanges, patchSceneScripts } from '../features/playWindow/scriptReload';
 import { applyLiveEdit, describeNode, snapshotTree } from '../features/playWindow/liveTree';
@@ -169,6 +170,8 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
     const playSaves: PlaySavesConfig | undefined = header.manifest?.config?.playSaves;
     const saveStore = playSaves?.namespace ? playSaveStore(playSaves.namespace) : undefined;
     const fromSlot = playSaves?.fromSlot;
+    // Gaussian Splats sort in a worker, as in Studio's viewport.
+    installSplatSortWorker();
     handle = await bootPlayer({
       source,
       header,

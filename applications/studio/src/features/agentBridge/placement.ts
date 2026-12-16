@@ -37,6 +37,8 @@ export const DEFAULT_FOLDERS: Record<string, string> = {
   motionDatabase: '/Animation',
   animation: '/Animation',
   face: '/Animation/Faces',
+  pointCloud: '/Scans',
+  splats: '/Scans',
 }
 
 export function explorerKind(kind: string): AssetKind {

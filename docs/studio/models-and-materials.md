@@ -23,7 +23,8 @@ faces and hands often have) keeps its four strongest, their weights scaled back 
 
 Import stops once per model and asks before it commits: which textures are missing, how the file's
 parts become assets, and what size it comes in at. **Accept & Import** commits it; **Cancel** skips
-that model.
+that model. A scan gets a review of its own in the same window: see [Point clouds](point-clouds.md#the-review-modal)
+and [Gaussian splats](splats.md#the-review-modal).
 
 | Control | Does |
 |---|---|

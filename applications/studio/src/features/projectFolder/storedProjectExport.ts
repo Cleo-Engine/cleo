@@ -11,6 +11,7 @@ import { readModelLibrary } from '../../utils/modelStore'
 import { getAllTextures } from '../../utils/textureStore'
 import { getAllAudio } from '../../utils/audioStore'
 import { getAllGiBakes } from '../../utils/giBakeStore'
+import { listScans } from '../../utils/scanStore'
 import { EMPTY_VFS, type VfsIndex } from '../../utils/vfs'
 import type { ProjectMeta, SceneAssetData } from '../../utils/sceneStorage'
 import type { ProjectRecord } from '../../utils/projects'
@@ -19,7 +20,7 @@ import { exportBundleJob } from '../../workers/workerClient'
 const ARRAY_LIBS: LibName[] = [
   'materials', 'terrainMaterials', 'templates', 'scripts', 'animationFields', 'animations', 'rigs', 'tilesets',
   'aiBrains', 'particleSystems', 'spriteEffects', 'motionDatabases', 'sequences', 'surfaces', 'faces', 'musicAssets', 'dialogueAssets', 'spriteAnimAssets', 'landscapeGeometries', 'animControllers', 'boneMasks', 'poseAssets', 'audioSources',
-  'soundSamples', 'images', 'textures',
+  'soundSamples', 'images', 'textures', 'pointClouds', 'splatAssets',
 ]
 
 /** Everything one stored project holds, as an export bundle. */
@@ -44,6 +45,8 @@ export async function readStoredBundle(record: ProjectRecord): Promise<BundleDat
     const bytes = g.bytes instanceof Uint8Array ? g.bytes : new Uint8Array(g.bytes as ArrayBufferLike)
     return { id: g.id, bytes: bytes.slice().buffer as ArrayBuffer }
   })
+  // Scans as the store's Blobs, unread: the export worker reads each one where it packs it.
+  const scans = (await listScans(pid)).map(s => ({ id: s.id, kind: s.kind, bytes: s.blob }))
   return {
     manifest: {
       formatVersion: BUNDLE_FORMAT_VERSION, kind: 'project', createdAt: Date.now(),
@@ -56,6 +59,7 @@ export async function readStoredBundle(record: ProjectRecord): Promise<BundleDat
     textures,
     audio,
     giBakes,
+    scans,
   }
 }
 

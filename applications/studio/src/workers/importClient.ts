@@ -2,6 +2,7 @@
 // cancel-by-terminate, and an inline fallback when no worker can be created.
 
 import { runImportJob, ImportJob, ImportJobResult, ProgressSink } from './importJobs';
+import type { ScanBuildOptions, ScanProbe } from '../utils/scans/types';
 import { Logger } from 'cleo';
 
 interface Response {
@@ -189,4 +190,28 @@ export async function parseIfcFile(file: File, onProgress?: ProgressSink) {
   const result = await dispatch({ kind: 'parseIfc', file }, onProgress)
   if (result.kind !== 'parseIfc') throw new Error('Unexpected import job result')
   return result.read
+}
+
+/**
+ * Read a point cloud or splat capture once through, for its review: counts, bounds, attributes, previews
+ * (utils/scans/types.ts). Off the main thread when possible; rejects with `ImportCancelled` when cancelled.
+ */
+export async function probeScanFile(file: File, onProgress?: ProgressSink): Promise<ScanProbe> {
+  const result = await dispatch({ kind: 'probeScan', file }, onProgress)
+  if (result.kind !== 'probeScan') throw new Error('Unexpected import job result')
+  return result.probe
+}
+
+/** Build a probed scan into a point cloud asset's container (a Blob) and its header. */
+export async function buildPointCloudFile(file: File, probe: ScanProbe, decision: ScanBuildOptions, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'buildPointCloud', file, probe, decision }, onProgress)
+  if (result.kind !== 'buildPointCloud') throw new Error('Unexpected import job result')
+  return { blob: result.blob, header: result.header }
+}
+
+/** Build a probed splat capture into a splat asset's container (a Blob) and its header. */
+export async function buildSplatsFile(file: File, probe: ScanProbe, decision: ScanBuildOptions, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'buildSplats', file, probe, decision }, onProgress)
+  if (result.kind !== 'buildSplats') throw new Error('Unexpected import job result')
+  return { blob: result.blob, header: result.header }
 }

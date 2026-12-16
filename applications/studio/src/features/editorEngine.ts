@@ -1,7 +1,9 @@
-import { CleoEngine, TextureManager, AudioManager, GiBakeRegistry, InputSystem, Logger, clearTemplates, resetScriptModules } from 'cleo';
+import { CleoEngine, TextureManager, AudioManager, GiBakeRegistry, InputSystem, Logger, clearTemplates, resetScriptModules, resetPayloadSources } from 'cleo';
 import type { RenderSettings } from 'cleo';
 import NullImage from '../images/null.png';
 import { installPhysicsWorker } from '../workers/physicsWorkerHost';
+import { installSplatSortWorker } from '../workers/splatSortWorkerHost';
+import { installScanResolvers } from '../utils/scanStore';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { registerViewportIcons, viewportIconStackTextures } from './viewportIcons';
 import { EDITOR_CLEAR_COLOR } from './engineContextTypes';
@@ -61,6 +63,11 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
   await next.initialize({ onProgress: options.onProgress });
   // Before the runtime options: the project's Physics thread setting needs a way to make the worker.
   installPhysicsWorker();
+  // Gaussian Splats sort their splats in a worker of their own (workers/splatSortWorkerHost.ts).
+  installSplatSortWorker();
+  // Point Cloud and Gaussian Splats nodes read their scans out of the scan store, a range at a time. Once for the
+  // session: the resolvers ask the store of whichever project is open at each read.
+  installScanResolvers();
   pristineRenderSettings = next.renderer.getRenderSettings();
   registerEditorTextures();
   // The "+n" badge viewport icons crowded on one spot collapse into (features/viewportIcons.ts).
@@ -112,6 +119,8 @@ export async function resetEngineProjectState(): Promise<void> {
   TextureManager.Instance.clearExcept(baselineTextures);
   AudioManager.Instance.clear();
   GiBakeRegistry.clear();
+  // The scan sources the closed project's nodes opened hold its stored Blobs: the next project's nodes ask afresh.
+  resetPayloadSources();
   clearTemplates();
   resetScriptModules();
 }

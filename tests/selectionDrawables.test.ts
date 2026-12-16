@@ -93,6 +93,22 @@ describe('selectionDrawables', () => {
         expect(selectionDrawableSets(scene, [], null)).toEqual({ primary: { models: [], sprites: [] }, others: { models: [], sprites: [] } });
     });
 
+    it('gives a node with a box of its own to outline (a scan has no mesh), once, on the primary\'s side first', () => {
+        const scene = new Scene();
+        const boxed = (name: string) => Object.assign(new Node(name), { selectionBox: (out: unknown) => out });
+        const site = new Node('Site'), scan = boxed('Scan'), other = boxed('Other'), crate = model('Crate');
+        site.addChild(scan);
+        site.addChild(crate);
+        scene.root.addChild(site);
+        scene.root.addChild(other);
+        expect(selectionDrawables(site)).toEqual({ models: [crate], sprites: [], boxes: [scan] });
+        const { primary, others } = selectionDrawableSets(scene, [site.id, scan.id, other.id], site.id);
+        expect(primary.boxes).toEqual([scan]);
+        expect(others.boxes).toEqual([other]);
+        scan.visible = false;
+        expect(selectionDrawables(site).boxes).toBeUndefined();
+    });
+
     it('draws nothing for no selection or a hidden one', () => {
         expect(selectionDrawables(null)).toEqual({ models: [], sprites: [] });
         const gone = model('gone');
