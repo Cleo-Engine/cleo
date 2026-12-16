@@ -156,6 +156,17 @@ export class DataHub implements DataHubAccess {
     }
 
     /**
+     * Called with each new record of a source on the `data` channel (at the frame's event flush), the source held open
+     * meanwhile. Returns the function that stops both.
+     */
+    public listen(source: string, fn: (record: DataRecord) => void): () => void {
+        const name = this._find(source)?.def.name ?? source;
+        const release = this.hold(name);
+        const off = Events.on(`${DATA_CHANNEL}:${name}`, fn as (...args: unknown[]) => void);
+        return () => { off(); release(); };
+    }
+
+    /**
      * Hear every message of a source as it arrives, as it arrived (before it is read into records): what Studio records
      * a source's feed with, to play it back later. Returns the function that stops it.
      */

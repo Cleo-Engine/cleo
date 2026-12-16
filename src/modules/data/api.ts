@@ -1,7 +1,6 @@
 // What the Live data feature adds to the engine API (scripts' `import { ... } from 'cleo'`, and the full barrel
 // src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published game loads the feature as a chunk.
-import { Events } from "../../core/events/hub";
-import { DATA_CHANNEL, dataHub } from "../../data/hub";
+import { dataHub } from "../../data/hub";
 import type { DataRecord } from "../../data/source";
 import type { DataSourceStatus } from "../../data/transports";
 
@@ -53,10 +52,7 @@ export const Data = {
      * function that stops it (a node's `this.listen('data:<source>', …)` stops by itself when the node goes).
      */
     on(source: string, fn: (record: DataRecord) => void): () => void {
-        const name = dataHub().state(source)?.def.name ?? source;
-        const release = dataHub().hold(name);
-        const off = Events.on(`${DATA_CHANNEL}:${name}`, fn as (...args: unknown[]) => void);
-        return () => { off(); release(); };
+        return dataHub().listen(source, fn);
     },
     /** Keep the source open (connected) until the returned function is called, with no binding reading it. */
     hold(source: string): () => void {
