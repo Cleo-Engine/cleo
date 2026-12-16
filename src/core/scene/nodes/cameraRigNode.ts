@@ -1,5 +1,5 @@
 import { Camera } from "../../camera";
-import { aimFromDirection, boomOffset, collisionRatio, shakeOffsets } from "../../cameraRigMath";
+import { aimFromDirection, blendRigPose, boomOffset, collisionRatio, rigPoseFor, shakeOffsets, type RigPose } from "../../cameraRigMath";
 import { Logger } from "../../logger";
 import { RAD2DEG, clamp, dampAngleDeg, dampTime, dampVec3Time, wrapDegrees, finiteOr } from "../../math";
 import type { Scene } from "../scene";
@@ -136,6 +136,10 @@ export class CameraRigNode extends Node {
     private _warnedNoCamera: boolean = false;
     private _warnedDanglingFollow: boolean = false;
     private _warnedDanglingLookAt: boolean = false;
+    /** The flight {@link flyTo} started, or null. Runtime only. */
+    private _flight: {
+        from: RigPose; to: RigPose; now: RigPose; seconds: number; t: number; movesPivot: boolean; done: () => void;
+    } | null = null;
 
     // Scratch, to keep the per-frame path allocation-free.
     private static readonly _v0: vec3 = vec3.create();
@@ -277,6 +281,65 @@ export class CameraRigNode extends Node {
         return this;
     }
 
+    // --- flights -----------------------------------------------------------------------------------------
+
+    /**
+     * Fly the camera to `eye`, looking at `target`, over `seconds` (eased in and out): the pivot moves onto `target`,
+     * the arm grows or shrinks to the distance between them, and the aim turns the short way round. A rig that follows
+     * a node keeps following it: only its aim and arm fly, so its camera ends at `eye` looking at the pivot. Resolves
+     * when it lands, or when {@link stopFlight} or another flight ends it. 0 seconds jumps. A flight is
+     * advanced by the rig's own late pass, so it waits while the rig is out of the scene.
+     *
+     *   await rig.flyTo([4, 3, 6], [0, 1, 0], 0.8)
+     */
+    public flyTo(eye: ArrayLike<number>, target: ArrayLike<number>, seconds: number = 1): Promise<void> {
+        this.stopFlight();
+        const movesPivot = !this._resolveFollow();
+        const aimAt = movesPivot ? target : this._initialized ? this._pivot : this.worldPosition;
+        const to = rigPoseFor(eye, aimAt);
+        if (!movesPivot) to.pivot = [aimAt[0], aimAt[1], aimAt[2]];
+        const from: RigPose = {
+            pivot: [this._pivot[0], this._pivot[1], this._pivot[2]],
+            yaw: this._yaw, pitch: this._pitch, armLength: this.armLength,
+        };
+        if (!this._initialized) { const p = this.worldPosition; from.pivot = [p[0], p[1], p[2]]; }
+        return new Promise<void>(resolve => {
+            this._flight = {
+                from, to, now: { pivot: [...from.pivot] as [number, number, number], yaw: from.yaw, pitch: from.pitch, armLength: from.armLength },
+                seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 0, t: 0, movesPivot, done: resolve,
+            };
+            // With no time to take, land now: the camera is there on this frame's pass.
+            if (this._flight.seconds === 0) this._stepFlight(0, true);
+        });
+    }
+
+    /** End a {@link flyTo} flight where it is now. Its promise resolves. Nothing happens with no flight. */
+    public stopFlight(): void {
+        const flight = this._flight;
+        if (!flight) return;
+        this._flight = null;
+        flight.done();
+    }
+
+    /** Whether a {@link flyTo} flight is under way. */
+    public get flying(): boolean { return this._flight !== null; }
+
+    /** Advance the flight by `dt` seconds (all of it with `land`) and put the rig on its pose. */
+    private _stepFlight(dt: number, land: boolean): void {
+        const flight = this._flight;
+        if (!flight) return;
+        flight.t = land || flight.seconds === 0 ? 1 : Math.min(1, flight.t + dt / flight.seconds);
+        const pose = blendRigPose(flight.now, flight.from, flight.to, flight.t);
+        this._yaw = this._clampYaw(pose.yaw);
+        this._pitch = clamp(pose.pitch, this.pitchMin, this.pitchMax);
+        this.armLength = Math.max(0, pose.armLength);
+        if (flight.movesPivot) {
+            vec3.set(this._pivot, pose.pivot[0], pose.pivot[1], pose.pivot[2]);
+            this.setWorldPosition(this._pivot);
+        }
+        if (flight.t >= 1) this.stopFlight();
+    }
+
     // --- camera child resolution ---------------------------------------------------------------------
 
     /** The CameraNode this rig drives, or null. */
@@ -354,6 +417,8 @@ export class CameraRigNode extends Node {
 
         this._updatePivot(dt, rigid);
         this._updateAim(dt, rigid);
+        // A flight's pose wins over the aim and, with nothing followed, over the authored pivot. Paused or in Studio it lands.
+        this._stepFlight(dt, snap);
 
         // The rig's world orientation; its local orientation is this relative to the parent.
         const worldRotation = quat.fromEuler(CameraRigNode._q0, this._pitch, this._yaw, 0);

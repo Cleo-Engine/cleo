@@ -88,10 +88,11 @@ export type GamepadAxis = typeof GAMEPAD_AXES[number];
 export const MAX_GAMEPAD_PLAYERS = 4;
 
 /**
- * Recognized touch gestures. `tap`, `doubleTap` and `longPress` are one-shot buttons; `drag` and `pinch`
- * are continuous — `drag` produces a per-frame movement pair, `pinch` a per-frame scale delta.
+ * Recognized touch gestures. `tap`, `doubleTap` and `longPress` are one-shot buttons; `drag`, `pinch` and `pan`
+ * are continuous — `drag` produces a per-frame movement pair (one finger), `pinch` a per-frame scale delta, and `pan`
+ * the movement of two fingers together (the point between them), the way a view is slid with two fingers.
  */
-export const TOUCH_GESTURES = ['tap', 'doubleTap', 'longPress', 'drag', 'pinch'] as const;
+export const TOUCH_GESTURES = ['tap', 'doubleTap', 'longPress', 'drag', 'pinch', 'pan'] as const;
 export type TouchGesture = typeof TOUCH_GESTURES[number];
 
 /**

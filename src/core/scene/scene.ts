@@ -62,7 +62,7 @@ import type { AISystem } from "../../ai/aiSystem";
 import type { SceneChange } from "../eventBus";
 import { authoring } from "../eventBus";
 import { discardQueuedFor, flushChannels } from "../events/hub";
-import { releaseNodeEvents } from "./nodes/nodeScripting";
+import { releaseNodeEvents, unwrapScriptNode } from "./nodes/nodeScripting";
 import { cloneNodeJson, regenerateNodeIds } from "./nodeJson";
 import { v4 as uuidv4 } from 'uuid';
 import { getTemplate, templateNames } from "./templates";
@@ -283,6 +283,10 @@ export class Scene {
     // in `_cameras` is breadth-first, so without a pin whichever camera happens to sit earliest in
     // the tree wins — which is how Studio's viewport camera lost to an application camera loaded ahead of it.
     private _pinnedCamera: CameraNode | null = null;
+    // What a script outlines (setHighlight): node ids, so a node that leaves the scene simply stops being drawn.
+    private _highlighted: string[] = [];
+    private _highlightedHover: string | null = null;
+    private _highlightColor: [number, number, number] | null = null;
     private _lights: Set<LightNode>;
     private _models: Set<ModelNode>;
     /** `_models` minus the landscapes' generated chunks (see {@link modelsExceptTerrain}). */
@@ -1799,6 +1803,7 @@ export class Scene {
         // The incoming tree replaces the old one wholesale, so a pin on a node of the outgoing tree is
         // stale. Hosts re-pin after parsing (Studio does so in ensureEditorCamera).
         this._pinnedCamera = null;
+        this.clearHighlight();
         const newScene = new Node('root');
         newScene.scene = this;
         // Before the tree: a Trigger builds a 3D sensor or none (a 2D scene's are the 2D world's) as it parses.
@@ -1926,6 +1931,59 @@ export class Scene {
 
     /** The camera claimed with {@link setActiveCamera}, or null when the default scan picks one. */
     public get pinnedCamera(): CameraNode | null { return this._pinnedCamera; }
+
+    /**
+     * Outline nodes on screen, as the selection is outlined in Studio: `selected` with a full border (the first the
+     * brightest), `hovered` with a thin one and a faint fill. Each node is outlined with everything it draws under it
+     * (its models and sprites), so a template copy is outlined as one shape. Replaces what was highlighted before;
+     * a node that leaves the scene stops being outlined.
+     *
+     *   this.scene.setHighlight([picked], hoverNode)
+     */
+    public setHighlight(selected: Node | readonly Node[] | null, hovered: Node | null = null): void {
+        const list = selected == null ? [] : Array.isArray(selected) ? selected : [selected as Node];
+        const ids: string[] = [];
+        for (const entry of list) {
+            const node = unwrapScriptNode(entry);
+            if (node instanceof Node && !ids.includes(node.id)) ids.push(node.id);
+        }
+        this._highlighted = ids;
+        const hover = unwrapScriptNode(hovered);
+        this._highlightedHover = hover instanceof Node ? hover.id : null;
+    }
+
+    /** Outline nothing: {@link setHighlight} with no nodes. */
+    public clearHighlight(): void {
+        this._highlighted = [];
+        this._highlightedHover = null;
+    }
+
+    /** The nodes {@link setHighlight} outlines, still in the scene, the brightest first. */
+    public get highlighted(): Node[] {
+        const out: Node[] = [];
+        for (const id of this._highlighted) { const node = this.getNodeById(id); if (node) out.push(node); }
+        return out;
+    }
+
+    /** The node {@link setHighlight} outlines as hovered, or null. */
+    public get highlightedHover(): Node | null {
+        return this._highlightedHover ? this.getNodeById(this._highlightedHover) ?? null : null;
+    }
+
+    /** The ids {@link setHighlight} holds, for the renderer: the selected (brightest first) and the hovered. */
+    public get highlightIds(): { readonly selected: readonly string[]; readonly hovered: string | null } {
+        return { selected: this._highlighted, hovered: this._highlightedHover };
+    }
+
+    /**
+     * The colour of the outline {@link setHighlight} draws, RGB 0..1 as it shows on screen (no exposure or grade reaches
+     * it), or null for the standard outline colour. Kept with the scene, like the highlight itself.
+     */
+    public get highlightColor(): [number, number, number] | null { return this._highlightColor; }
+    public set highlightColor(color: readonly [number, number, number] | null) {
+        this._highlightColor = color && color.length >= 3 && color.every(c => Number.isFinite(c))
+            ? [color[0], color[1], color[2]] : null;
+    }
 
     /** Every reverb zone in the scene. */
     public get reverbZones(): Set<ReverbZoneNode> {

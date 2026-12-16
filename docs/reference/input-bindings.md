@@ -82,8 +82,9 @@ promote player 3.
 
 ### Touch — `TOUCH_GESTURES`
 
-`tap`, `doubleTap`, `longPress` are one-shot buttons. `drag` produces a per-frame movement pair;
-`pinch` a per-frame scale delta.
+`tap`, `doubleTap`, `longPress` are one-shot buttons. `drag` produces a per-frame movement pair (one finger);
+`pinch` a per-frame scale delta; `pan` the per-frame movement of the point between two fingers, in pixels, the way
+a view is slid with two fingers. Pinch and pan read the same two fingers, so both run at once.
 
 ### Virtual
 

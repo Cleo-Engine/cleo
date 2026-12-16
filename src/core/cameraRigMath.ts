@@ -1,5 +1,5 @@
 import { vec3 } from "gl-matrix";
-import { clamp, noise1 } from "./math";
+import { aimFromDirection, clamp, noise1, smoothstep, wrapDegrees } from "./math";
 export { aimFromDirection } from "./math";
 
 /**
@@ -60,5 +60,36 @@ export function shakeOffsets(
         out.position[i] = noise1(t, seed + i * 7919) * positionAmplitude[i] * strength;
         out.rotation[i] = noise1(t, seed + (i + 3) * 7919) * rotationAmplitude[i] * strength;
     }
+    return out;
+}
+
+/**
+ * Where a rig must be for its camera to sit at `eye` looking at `target`: its pivot on the target, the arm the
+ * distance between them, and the angles of the view (yaw from +Z, pitch positive looking down). The socket offset is
+ * not counted: a rig with one ends that far from `eye`.
+ */
+export interface RigPose {
+    pivot: [number, number, number];
+    yaw: number;
+    pitch: number;
+    armLength: number;
+}
+
+export function rigPoseFor(eye: ArrayLike<number>, target: ArrayLike<number>): RigPose {
+    const direction = vec3.fromValues(target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]);
+    const { yaw, pitch } = aimFromDirection(direction);
+    return { pivot: [target[0], target[1], target[2]], yaw, pitch, armLength: vec3.length(direction) };
+}
+
+/**
+ * A pose `t` (0..1) of the way from `from` to `to`, eased in and out (smoothstep), into `out`. Yaw takes the short
+ * way round, so a flight from 170 to -170 degrees turns 20 degrees, not 340.
+ */
+export function blendRigPose(out: RigPose, from: RigPose, to: RigPose, t: number): RigPose {
+    const k = smoothstep(0, 1, clamp(t, 0, 1));
+    for (let i = 0; i < 3; i++) out.pivot[i] = from.pivot[i] + (to.pivot[i] - from.pivot[i]) * k;
+    out.yaw = wrapDegrees(from.yaw + wrapDegrees(to.yaw - from.yaw) * k);
+    out.pitch = from.pitch + (to.pitch - from.pitch) * k;
+    out.armLength = from.armLength + (to.armLength - from.armLength) * k;
     return out;
 }

@@ -128,6 +128,7 @@ export function createDeviceSnapshot(): DeviceSnapshot {
         gestures: {
             tap: false, doubleTap: false, longPress: false,
             drag: [0, 0], dragActive: false, pinch: 0, pinchScale: 1, pinchActive: false,
+            pan: [0, 0], panActive: false,
         },
         virtual: new Map<string, VirtualReading>(),
     };
@@ -237,10 +238,12 @@ function readSource(source: BindingSource, snapshot: DeviceSnapshot): Reading {
                 case 'doubleTap': return { value: g.doubleTap ? 1 : 0, vector: NO_VECTOR };
                 case 'longPress': return { value: g.longPress ? 1 : 0, vector: NO_VECTOR };
                 case 'pinch': return { value: g.pinch, vector: NO_VECTOR };
-                case 'drag': {
-                    if (source.axis === 'x') return { value: g.drag[0], vector: NO_VECTOR };
-                    if (source.axis === 'y') return { value: g.drag[1], vector: NO_VECTOR };
-                    const vector: Vec2 = [g.drag[0], g.drag[1]];
+                case 'drag':
+                case 'pan': {
+                    const move = source.gesture === 'pan' ? g.pan : g.drag;
+                    if (source.axis === 'x') return { value: move[0], vector: NO_VECTOR };
+                    if (source.axis === 'y') return { value: move[1], vector: NO_VECTOR };
+                    const vector: Vec2 = [move[0], move[1]];
                     return { value: Math.hypot(vector[0], vector[1]), vector };
                 }
             }

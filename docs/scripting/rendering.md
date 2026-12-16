@@ -351,6 +351,30 @@ matters because the position is authored data you do not want to lose by togglin
 
 Screen materials run in camera order and only for the **active** camera.
 
+## Outlining nodes
+
+A script outlines nodes with the outline Studio draws round its selection: a full border round what is selected, a
+thin one with a faint fill round what is pointed at. A node is outlined with everything it draws under it, so a
+template copy of two models is outlined as one shape, and an outline shows through what stands in front of it.
+
+```ts
+scene.setHighlight(selected: Node | Node[] | null, hovered?: Node | null): void   // replaces the last call's
+scene.clearHighlight(): void
+scene.highlighted: Node[]                 // the selected ones still in the scene, the brightest first
+scene.highlightedHover: Node | null
+scene.highlightColor: [r, g, b] | null    // as shown on screen, 0..1; null for the standard colour
+```
+
+```ts
+onUpdate() {
+  const hit = Input.mouse.pick()
+  this.scene.setHighlight(this.picked ? [this.picked] : [], hit?.node ?? null)
+}
+```
+
+The first node selected is drawn brightest, the others a shade darker. A node that leaves the scene stops being
+outlined. In Studio's Play, a node Studio has selected keeps its own outline beside the script's.
+
 ## Textures
 
 ```ts

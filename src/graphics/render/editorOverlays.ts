@@ -184,6 +184,42 @@ export function selectionDrawableSets(scene: Scene, ids: Iterable<string>, prima
     return { primary, others };
 }
 
+const isEmptySet = (set: SelectionDrawables) => set.models.length === 0 && set.sprites.length === 0 && !set.boxes?.length;
+
+/**
+ * Studio's selection sets with what a script outlines (Scene.setHighlight) added. With nothing of Studio's selected
+ * (always, in a published application), the script's first node is the primary, its others the rest, and its hovered
+ * node the hover; the outline takes the scene's `highlightColor`. Beside a Studio selection, the script's nodes join
+ * the others and its hover stands in only for no Studio hover, all in Studio's colour. `color` is null for the
+ * standard outline colour.
+ */
+export function withSceneHighlight(
+    scene: Scene,
+    sets: { primary: SelectionDrawables; others: SelectionDrawables; hover: SelectionDrawables },
+): { primary: SelectionDrawables; others: SelectionDrawables; hover: SelectionDrawables; color: [number, number, number] | null } {
+    const { selected, hovered } = scene.highlightIds;
+    if (selected.length === 0 && !hovered) return { ...sets, color: null };
+    const studioSelects = !isEmptySet(sets.primary) || !isEmptySet(sets.others);
+    const studioHovers = !isEmptySet(sets.hover);
+    let { primary, others, hover } = sets;
+    if (selected.length > 0) {
+        const scripted = selectionDrawableSets(scene, selected, studioSelects ? null : selected[0]);
+        if (!studioSelects) ({ primary, others } = scripted);
+        else {
+            const seen = new Set<Node>([...primary.models, ...primary.sprites, ...others.models, ...others.sprites]);
+            others = { ...others, models: [...others.models], sprites: [...others.sprites] };
+            for (const m of [...scripted.primary.models, ...scripted.others.models]) if (!seen.has(m)) { seen.add(m); others.models.push(m); }
+            for (const s of [...scripted.primary.sprites, ...scripted.others.sprites]) if (!seen.has(s)) { seen.add(s); others.sprites.push(s); }
+        }
+    }
+    if (hovered && !studioHovers) {
+        const { models, sprites } = selectionDrawables(scene.getNodeById(hovered));
+        hover = { models, sprites };
+    }
+    const color = !studioSelects && !studioHovers ? scene.highlightColor : null;
+    return { primary, others, hover, color };
+}
+
 /**
  * The mask values outlinePost.wgsl reads: the primary selection and the rest in red (1 and 0.6), the hovered part
  * in green. Drawn with {@link MASK_MAX_BLEND}, so a hovered part over a selected one keeps both.
@@ -515,7 +551,8 @@ export class EditorOverlays {
 
     /**
      * What this frame's selection mask draws, from the renderer's selection: its parts when Studio selected
-     * parts (Renderer.setSelectedParts), else each selected node's subtree; and the hovered part.
+     * parts (Renderer.setSelectedParts), else each selected node's subtree; and the hovered part. What a script
+     * outlines (Scene.setHighlight) joins it, see {@link withSceneHighlight}, which also picks the outline's colour.
      */
     public selectionToDraw(scene: Scene): { primary: SelectionDrawables; others: SelectionDrawables; hover: SelectionDrawables } {
         const parts = this._host.selectedParts;
@@ -524,7 +561,9 @@ export class EditorOverlays {
             : selectionDrawableSets(scene, this._host.selectedNodeIds, this._host.selectedNodeId);
         const hovered = this._host.hoveredPart;
         const hover = hovered ? partDrawableSets(scene, [hovered], hovered).primary : { models: [], sprites: [] };
-        return { primary, others, hover };
+        const sets = withSceneHighlight(scene, { primary, others, hover });
+        this._post.outlineColorOverride = sets.color;
+        return sets;
     }
 
     /**

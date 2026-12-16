@@ -160,6 +160,8 @@ export class PostEffects {
     public outlineMaskFBO!: Framebuffer;
     public outlineActive: boolean = false;
     public outlineColor: [number, number, number] = [1.0, 0.55, 0.1];
+    /** This frame's outline colour in place of {@link outlineColor}: a script's (Scene.highlightColor), or null. */
+    public outlineColorOverride: [number, number, number] | null = null;
     public outlineWidth: number = 5.0;
     /** Whether the mask holds a hovered part this frame (its green channel; EditorOverlays.renderSelectionMask). */
     public outlineHoverActive: boolean = false;
@@ -470,7 +472,7 @@ export class PostEffects {
         this._shaderManager.setUniform('u_purkinjeStrength', this.purkinjeStrength);
         this._shaderManager.setUniform('u_nitsPerUnit', REFERENCE_ILLUMINANCE / Math.max(1e-9, this._view.preExposure));
         this._shaderManager.setUniform('u_texelSize', [1 / this._host.renderWidth, 1 / this._host.renderHeight]);
-        this._shaderManager.setUniform('u_outlineColor', this.outlineColor);
+        this._shaderManager.setUniform('u_outlineColor', this.outlineColorOverride ?? this.outlineColor);
         this._shaderManager.setUniform('u_outlineWidth', this.outlineWidth);
         const hover = this.hoverOutline;
         this._shaderManager.setUniform('u_hover', [hover.width, hover.opacity, hover.fill, this.outlineHoverActive ? 1 : 0]);

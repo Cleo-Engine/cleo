@@ -140,8 +140,9 @@ Actions suit verbs (`Fire`, `Look`). An application that wants the **cursor** â€
 a strategy game or 2D application â€” reads `Input.mouse`, which is independent of the action map:
 
 ```ts
-Input.mouse.x / .y / .position      // canvas CSS pixels, Y down
+Input.mouse.x / .y / .position      // canvas CSS pixels, Y down (a finger moves them too)
 Input.mouse.nx / .ny                // the same, 0..1
+Input.mouse.viewSize                // the view's [width, height] in CSS pixels: what the pixels are of
 Input.mouse.deltaX / .deltaY        // movement this frame (the only motion while captured)
 Input.mouse.wheelX / .wheelY        // scroll this frame
 Input.mouse.overCanvas              // the cursor is over the game

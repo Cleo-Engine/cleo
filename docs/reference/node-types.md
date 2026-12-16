@@ -299,6 +299,7 @@ addYaw(raw: number): void ; addPitch(raw: number): void
 setOrbit(yaw: number, pitch: number): void
 shake(amount: number): void ; stopShake(): void ; get trauma: number
 snapToTarget(): void
+flyTo(eye: Vec3, target: Vec3, seconds = 1): Promise<void> ; stopFlight(): void ; get flying: boolean
 get camera: CameraNode | null
 get pivotPosition: vec3 ; get currentArmLength: number
 ```
@@ -312,6 +313,11 @@ Fields: `followOffset`, `followSpace` (`'world' | 'targetYaw' | 'targetFull'`), 
 layer but See Through and No Camera) / `seeThroughLayers` (See through, default See Through) /
 `ditherRadius = 1` / `ditherStrength = 0.85`, `shakePositionAmplitude`, `shakeRotationAmplitude`,
 `shakeFrequency`, `shakeDecay`, `shakeSustained`, `cameraNodeId`.
+
+`flyTo` eases the rig so its camera ends at `eye` looking at `target`: the pivot moves onto `target` (with nothing
+followed), the arm becomes the distance between them and the aim turns the short way round. A rig that follows a
+node keeps following it, and only its aim and arm fly. It resolves on landing, or when `stopFlight` or another
+flight ends it. A camera under a rig is moved this way, never by moving the camera: the rig would put it back.
 
 > Put a shoulder offset on **`socketOffset`**, never on the Camera child — the rig rewrites the
 > child's whole local position every frame and would overwrite it.

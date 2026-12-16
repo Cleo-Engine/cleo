@@ -6,7 +6,7 @@
 // the capture, the event channel — through EmbedHost, and the tests a headless one.
 
 import {
-  CameraNode, App, MathUtils, Raycaster, aimFromDirection, compilePropertyPath, isTransformPath, liveNodeAtPath, livePathOf,
+  CameraNode, CameraRigNode, App, MathUtils, Raycaster, aimFromDirection, compilePropertyPath, isTransformPath, liveNodeAtPath, livePathOf,
   type CleoEngine, type Node, type Scene,
 } from 'cleo';
 import { quat, vec3 } from 'gl-matrix';
@@ -162,6 +162,15 @@ export function aimNode(node: Node, position: Vec3, target: Vec3): void {
   settle(node);
 }
 
+/**
+ * The camera rig that drives `cam`, if one does: a rig rewrites its camera every frame, so a camera under one is
+ * moved by moving the rig (CameraRigNode.flyTo), or it would be put back at once.
+ */
+export function rigDriving(cam: CameraNode): CameraRigNode | null {
+  for (let n = cam.parent; n; n = n.parent) if (n instanceof CameraRigNode) return n.camera === cam ? n : null;
+  return null;
+}
+
 /** Bring `node`'s world transform up to date now, so what is read back is where it was put, not last frame's. */
 function settle(node: Node): void {
   node.updateTransforms(node.parent ? node.parent.worldTransform : null);
@@ -198,9 +207,24 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
     return { node: nodeInfo(scene(), cam), position: v3(cam.worldPosition), forward: v3(cam.worldForward), fov: cam.camera.fov };
   };
 
+  /** Put the camera a rig drives at `position` looking at `target` now, and the camera where the rig put it. */
+  const placeRig = (rig: CameraRigNode, position: Vec3, target: Vec3): void => {
+    void rig.flyTo(position, target, 0);
+    rig.lateUpdate(0, true);
+  };
+
   const fly = (position: Vec3, target: Vec3, seconds: number): Promise<void> => {
     stopFlight?.();
     const cam = cameraNode();
+    const rig = rigDriving(cam);
+    if (rig) {
+      if (!(seconds > 0)) { placeRig(rig, position, target); return Promise.resolve(); }
+      const flight = rig.flyTo(position, target, seconds);
+      const finish = () => { rig.stopFlight(); if (stopFlight === finish) { stopFlight = null; flightScene = null; } };
+      stopFlight = finish;
+      flightScene = host.engine.scene;
+      return flight.then(() => { if (stopFlight === finish) { stopFlight = null; flightScene = null; } });
+    }
     if (!(seconds > 0)) { aimNode(cam, position, target); return Promise.resolve(); }
     const fromPos = v3(cam.worldPosition);
     const reach = Math.hypot(target[0] - position[0], target[1] - position[1], target[2] - position[2]) || 1;
@@ -272,7 +296,15 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
         stopFlight?.();
         const cam = cameraNode();
         const position = request.position !== undefined ? readVec3(request.position, 'position') : v3(cam.worldPosition);
-        if (request.target !== undefined) aimNode(cam, position, readVec3(request.target, 'target'));
+        const rig = rigDriving(cam);
+        if (rig) {
+          // No target: keep looking the way it does, at what the rig turns about (its arm's length ahead).
+          const fwd = cam.worldForward;
+          const reach = Math.max(rig.armLength, 1);
+          const target = request.target !== undefined ? readVec3(request.target, 'target')
+            : [position[0] + fwd[0] * reach, position[1] + fwd[1] * reach, position[2] + fwd[2] * reach] as Vec3;
+          placeRig(rig, position, target);
+        } else if (request.target !== undefined) aimNode(cam, position, readVec3(request.target, 'target'));
         else { cam.setWorldPosition(position); settle(cam); }
         return cameraState();
       }

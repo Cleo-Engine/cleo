@@ -15,6 +15,7 @@ import { seededRandom } from "./math";
 import type { NetEventTarget, SceneNet } from "./net/sceneNet";
 import { setEventTransportResolver } from "./events/broker";
 import { ScenePreloads, type LoadProgressListener, type PreparedScene } from "./scenePreload";
+import { pageIsFullscreen, requestPageFullscreen } from "./fullscreen";
 
 export type { LoadProgressListener, PreparedScene } from "./scenePreload";
 
@@ -431,6 +432,30 @@ export const App = {
       exposureCompensationCurve: renderer.exposureCompensationCurve,
       ...settings,
     });
+  },
+
+  /** Whether the application fills the screen (see {@link setFullscreen}). */
+  get isFullscreen(): boolean {
+    return pageIsFullscreen();
+  },
+  /**
+   * Fill the screen with the application, or leave fullscreen. In Studio's Play the view goes fullscreen with its UI;
+   * a published application takes the whole page. A browser allows it only right after a click or a key press, so
+   * call it from an input handler or a button's event (an `onUpdate` that saw the click this frame works too).
+   * Resolves true once it is as asked, false when the browser refused (or a page that embeds the application does
+   * not allow it).
+   *
+   *   @eventListener('ui:Pressed', { where: { name: 'Fullscreen' } })
+   *   full() { void App.toggleFullscreen() }
+   */
+  setFullscreen(on: boolean): Promise<boolean> {
+    const engine = CleoEngine.instance;
+    const canvas = engine && !engine.headless ? engine.renderer.canvas : null;
+    return requestPageFullscreen(on, canvas);
+  },
+  /** {@link setFullscreen} to the other state. */
+  toggleFullscreen(): Promise<boolean> {
+    return this.setFullscreen(!pageIsFullscreen());
   },
 };
 

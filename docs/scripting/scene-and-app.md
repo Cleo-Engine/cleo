@@ -34,8 +34,16 @@ App.gravity: [number, number, number]     // get and set
 App.getRenderSettings(): RenderSettings | undefined
 App.updateRenderSettings(settings: Partial<RenderSettings>): void
 
+App.isFullscreen: boolean
+App.setFullscreen(on: boolean): Promise<boolean> ; App.toggleFullscreen(): Promise<boolean>
+
 App.movieRender: { sequenceNodeId, sequenceName, width, height, fps } | null   // the movie being rendered
 ```
+
+**Fullscreen.** `App.setFullscreen(true)` fills the screen with the application: in Studio's Play the view with its
+UI, and in a published application the whole page. A browser allows it only right after a click or a key press, so
+call it from a button's `ui:Pressed` or an input handler. It resolves true once the screen is as asked, and false
+when the browser refused, or when a page that embeds the application does not allow it.
 
 ```ts
 export default class PlayButtonNode extends UIButtonNode {

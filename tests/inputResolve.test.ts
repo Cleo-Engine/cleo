@@ -486,3 +486,26 @@ describe('the shipped default map', () => {
         expect(b.states.get('Move')).toEqual<ActionState>(a.states.get('Move')!);
     });
 });
+
+describe('touch pan binding', () => {
+    const PAN_MAP: InputActionMap = {
+        name: 'Viewer',
+        enabled: true,
+        actions: [
+            { name: 'View Pan', kind: 'vector', bindings: [{ id: 'pan', source: { device: 'touch', gesture: 'pan' } }] },
+            { name: 'View Pan X', kind: 'axis', bindings: [{ id: 'panX', source: { device: 'touch', gesture: 'pan', axis: 'x' } }] },
+        ],
+    };
+
+    it('reads the two-finger movement as a vector, and one axis of it', () => {
+        const gestures = { ...createDeviceSnapshot().gestures, pan: [12, -5] as [number, number], panActive: true };
+        const result = step([PAN_MAP], ['Viewer'], snapshot({ gestures }), createResolveState());
+        expect(result.states.get('Viewer/View Pan')?.vector).toEqual([12, -5]);
+        expect(result.states.get('Viewer/View Pan X')?.value).toBe(12);
+    });
+
+    it('is still with no pan', () => {
+        const result = step([PAN_MAP], ['Viewer'], snapshot(), createResolveState());
+        expect(result.states.get('Viewer/View Pan')?.vector).toEqual([0, 0]);
+    });
+});

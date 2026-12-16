@@ -249,3 +249,64 @@ describe('purity', () => {
         expect(stepTouchGestures(stepped.state, [], -1, CONFIG).state.elapsed).toBe(0);
     });
 });
+
+describe('pan (two fingers)', () => {
+    it('reports the movement of the point between the fingers, past the threshold', () => {
+        const { outputs } = play([
+            [down(1, 100, 100), down(2, 200, 100)],      // midpoint (150, 100)
+            [move(1, 120, 100), move(2, 220, 100)],      // (170, 100): 20 px, past the drag threshold
+            [move(1, 130, 110), move(2, 230, 110)],      // (180, 110)
+        ]);
+        expect(outputs[0].panActive).toBe(false);
+        expect(outputs[1].panActive).toBe(true);
+        expect(outputs[1].pan).toEqual([20, 0]);
+        expect(outputs[2].pan).toEqual([10, 10]);
+        // Two fingers are never a one-finger drag.
+        expect(outputs.some(o => o.dragActive)).toBe(false);
+    });
+
+    it('stays silent while the fingers rest', () => {
+        const { outputs } = play([
+            [down(1, 100, 100), down(2, 200, 100)],
+            [move(1, 101, 100)],
+            [move(2, 201, 101)],
+        ]);
+        expect(outputs.every(o => !o.panActive && o.pan[0] === 0 && o.pan[1] === 0)).toBe(true);
+    });
+
+    it('runs with a pinch: spreading fingers that also slide do both', () => {
+        const { outputs } = play([
+            [down(1, 100, 100), down(2, 200, 100)],
+            [move(1, 80, 140), move(2, 320, 140)],        // 240 apart (pinch), midpoint (200, 140)
+        ]);
+        expect(outputs[1].pinchActive).toBe(true);
+        expect(outputs[1].panActive).toBe(true);
+        expect(outputs[1].pan).toEqual([50, 40]);
+    });
+
+    it('ends when a finger lifts, and a new pair starts over with no jump', () => {
+        const { outputs } = play([
+            [down(1, 100, 100), down(2, 200, 100)],
+            [move(1, 140, 100), move(2, 240, 100)],
+            [up(2, 240, 100)],
+            [down(3, 600, 600)],                          // a new pair: midpoint far from the old one
+            [move(3, 601, 600)],
+            [move(1, 160, 100), move(3, 621, 600)],       // both 20 px: the new pair's midpoint moves 20
+        ]);
+        expect(outputs[1].panActive).toBe(true);
+        expect(outputs[2].panActive).toBe(false);
+        expect(outputs[2].pan).toEqual([0, 0]);
+        expect(outputs[3].pan).toEqual([0, 0]);
+        expect(outputs[4].pan).toEqual([0, 0]);
+        expect(outputs[5].panActive).toBe(true);
+        expect(outputs[5].pan).toEqual([20, 0]);
+    });
+
+    it('is no pan with three fingers', () => {
+        const { outputs } = play([
+            [down(1, 0, 0), down(2, 100, 0), down(3, 200, 0)],
+            [move(1, 50, 50), move(2, 150, 50), move(3, 250, 50)],
+        ]);
+        expect(outputs[1].panActive).toBe(false);
+    });
+});

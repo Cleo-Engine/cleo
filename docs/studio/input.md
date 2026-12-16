@@ -61,7 +61,8 @@ right now — a gamepad button with no pad plugged in, a touch gesture on a desk
 **⋯** opens a binding's modifiers and processors.
 
 Sources come from seven device kinds: *Keyboard*, *Mouse button*, *Mouse axis*, *Gamepad button*,
-*Gamepad axis*, *Touch gesture* and *On-screen control*. Keys are **physical**: `KeyW` is the same
+*Gamepad axis*, *Touch gesture* and *On-screen control*. The touch gestures are `tap`, `doubleTap`, `longPress`,
+`drag` (one finger), `pinch` and `pan` (two fingers moving together). Keys are **physical**: `KeyW` is the same
 key whether it prints `w` or `z`. Left and right modifiers are distinct, so "either Shift" is two
 bindings. A gamepad source can be fixed to one local player (*P1*, *P2*, …) or left on *Any pad*,
 which follows whichever pad is pushing hardest — right for one player.

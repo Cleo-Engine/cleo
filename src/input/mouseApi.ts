@@ -76,6 +76,11 @@ export const mouse = {
     /** The same position normalized to the canvas, 0..1, Y down. */
     get nx(): number { return snapshot().pointer.x; },
     get ny(): number { return snapshot().pointer.y; },
+    /**
+     * The view's size in CSS pixels, `[width, height]`: what the cursor position and the pixel deltas (the mouse's,
+     * a drag's) are measured against. `[0, 0]` with no view.
+     */
+    get viewSize(): [number, number] { const s = canvasSize(); return s ? [s.w, s.h] : [0, 0]; },
 
     /** Movement this frame in pixels. The only motion there is while the mouse is captured. */
     get deltaX(): number { return snapshot().pointer.deltaX; },
