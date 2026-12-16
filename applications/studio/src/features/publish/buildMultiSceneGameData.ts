@@ -348,13 +348,18 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
  * it, its own and its imports'. Undefined when the asset is gone or the explorer has not indexed it (no path, so no
  * id).
  */
-/** Every scan a serialized tree's Point Cloud and Gaussian Splats nodes show, by asset id, into `out`. */
+/**
+ * Every scan a serialized tree's Point Cloud and Gaussian Splats nodes show, by asset id, into `out`. A node set to
+ * read its content from a URL packs nothing: the application reads that address while it runs.
+ */
 export function collectScanIds(value: unknown, out: Map<string, 'pointCloud' | 'splats'>, depth = 0): void {
   if (!value || typeof value !== 'object' || depth > 512) return
   if (Array.isArray(value)) { for (const v of value) collectScanIds(v, out, depth + 1); return }
   const node = value as Record<string, unknown>
-  if (node.type === 'pointCloud' && typeof node.pointCloudId === 'string' && node.pointCloudId) out.set(node.pointCloudId, 'pointCloud')
-  if (node.type === 'splats' && typeof node.splatsId === 'string' && node.splatsId) out.set(node.splatsId, 'splats')
+  // A URL node's children may still show assets of their own: only the node itself is skipped.
+  const byAsset = node.contentSource !== 'url'
+  if (byAsset && node.type === 'pointCloud' && typeof node.pointCloudId === 'string' && node.pointCloudId) out.set(node.pointCloudId, 'pointCloud')
+  if (byAsset && node.type === 'splats' && typeof node.splatsId === 'string' && node.splatsId) out.set(node.splatsId, 'splats')
   for (const key of Object.keys(node)) {
     const v = node[key]
     if (v && typeof v === 'object' && !ArrayBuffer.isView(v)) collectScanIds(v, out, depth + 1)

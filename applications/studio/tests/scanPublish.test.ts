@@ -29,6 +29,17 @@ describe('scans in a published game', () => {
     expect([...out]).toEqual([['site', 'pointCloud'], ['room', 'splats']])
   })
 
+  it('packs nothing for a node that reads its content from a URL, but still what is under it', () => {
+    const out = new Map<string, 'pointCloud' | 'splats'>()
+    collectScanIds({ type: 'node', children: [
+      { type: 'splats', splatsId: 'room', contentSource: 'url', contentUrl: 'https://data.test/room.cgspl', children: [
+        { type: 'pointCloud', pointCloudId: 'site' },
+      ] },
+      { type: 'pointCloud', pointCloudId: 'yard', contentSource: 'url', contentUrl: 'https://data.test/yard.cgpts' },
+    ] }, out)
+    expect([...out]).toEqual([['site', 'pointCloud']])
+  })
+
   for (const kind of ['blob', 'buffer'] as const) {
     it(`packs a stored scan and reads its parts one at a time from a ${kind} source`, async () => {
       const { buffer } = await packGameBinForPlay({ scenes: {}, scans: [{ kind: 'pointCloud', id: 'site', blob: stored() }] })

@@ -175,7 +175,10 @@ export class PointCloudPasses {
                 }
                 this._syncTextures(node, gpu);
                 this._syncTree(node, gpu);
-                if (gpu.draw.length > 0) {
+                // Its content is complete once every node its view needs is read and on the GPU; until then a node
+                // that waits for it (Show while streaming off) is not drawn.
+                if (!node.contentReveal.revealed && node.cutComplete && gpu.draw.length === chosen.length) node.contentReveal.reveal(node);
+                if (gpu.draw.length > 0 && node.contentShown) {
                     this._drawn.push(node);
                     if (node.edlStrength > 0) this._edl = true;
                 }

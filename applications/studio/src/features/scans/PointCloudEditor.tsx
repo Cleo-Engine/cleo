@@ -8,8 +8,10 @@ import { PointCloudIcon } from '../sceneInspector/nodeIcons'
 import DeclaredSections from '../properties/DeclaredSections'
 import { formatBytes, formatCount, type ScanAsset } from '../../utils/scanAssets'
 import { cropIsDefault, fitCropToScan } from '../../utils/scanNodes'
+import { ContentSourceRows } from '../remoteContent/ContentSourceRows'
 
-// The Point Cloud's card (docs/studio/point-clouds.md): the asset it shows and what that holds, its look and detail
+// The Point Cloud's card (docs/studio/point-clouds.md): where its points come from (an asset, or a URL) and how they
+// show while they stream in, what the asset holds, its look and detail
 // rows, the colour mode's gradient, and the classes its points carry, each with its colour and an eye to hide it.
 
 /** Redraws a few times a second while the cloud is still reading nodes, so the counts move. */
@@ -29,6 +31,7 @@ export function PointCloudEditor({ node }: { node: PointCloudNode }) {
   const changed = () => { eventEmitter.emit('SCENE_CHANGED', { kind: 'component', node }); bump(x => x + 1) }
   const assets = library.pointClouds ?? []
   const asset = assets.find(a => a.id === node.pointCloudId)
+  const byAsset = node.contentSource === 'asset'
   const stream = node.stream
   useTicker(stream.status === 'loading' || node.pendingNodes > 0)
 
@@ -45,20 +48,27 @@ export function PointCloudEditor({ node }: { node: PointCloudNode }) {
     <DocScope page='studio/point-clouds'>
       <Collapsable title='Point Cloud' icon={<PointCloudIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='node.pointCloud' defaultOpen>
         <div className='w-full p-2'>
-          <div className='flex items-center gap-2 mb-2'>
-            <span className={cn(labelClass, 'w-[96px] shrink-0')}>Asset</span>
-            <Select value={node.pointCloudId} className='flex-1 min-w-0'
-              onChange={e => { node.pointCloudId = e.target.value; changed() }}>
-              <option value=''>None</option>
-              {assets.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </Select>
-          </div>
-          {!node.pointCloudId && <Hint className='mb-2'>Pick the point cloud it shows, or drop one from the Assets panel.</Hint>}
-          {node.pointCloudId && !asset && <Hint className='mb-2'>Its asset is not in the project any more.</Hint>}
-          {stream.status === 'error' && <Hint className='mb-2'>{stream.message}</Hint>}
-          {asset && (
+          <ContentSourceRows node={node} onChange={changed}
+            progress={{ load: node.contentLoad, status: stream.status, message: stream.message, pending: stream.pending > 0 || node.pendingNodes > 0 }}
+            asset={
+              <Select value={node.pointCloudId} className='w-full'
+                onChange={e => { node.pointCloudId = e.target.value; changed() }}>
+                <option value=''>None</option>
+                {assets.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </Select>
+            } />
+          {byAsset && !node.pointCloudId && <Hint className='mb-2'>Pick the point cloud it shows, or drop one from the Assets panel.</Hint>}
+          {byAsset && node.pointCloudId && !asset && <Hint className='mb-2'>Its asset is not in the project any more.</Hint>}
+          {byAsset && asset && (
             <p className='text-ui-sm text-muted mb-2 tabular-nums'>
               {formatCount(asset.summary.count)} points in {formatCount(asset.summary.parts)} nodes, {formatBytes(asset.bytes)}.
+              {' '}Drawing {formatCount(node.drawnPoints)}, {formatCount(node.loadedPoints)} read
+              {node.pendingNodes > 0 ? `, ${node.pendingNodes} nodes to read` : ''}.
+            </p>
+          )}
+          {!byAsset && stream.header && (
+            <p className='text-ui-sm text-muted mb-2 tabular-nums'>
+              {formatCount(stream.header.count)} points in {formatCount(stream.tree.length)} nodes.
               {' '}Drawing {formatCount(node.drawnPoints)}, {formatCount(node.loadedPoints)} read
               {node.pendingNodes > 0 ? `, ${node.pendingNodes} nodes to read` : ''}.
             </p>

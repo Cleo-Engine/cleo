@@ -152,7 +152,8 @@ export class SplatPasses {
         const visibility = this._sys.visibility;
         for (const node of scene.splatNodes) {
             const gpu = this._nodes.get(node);
-            if (!node.visible || !gpu || (!gpu.sortedOnGpu && gpu.drawCount === 0)) continue;
+            // A node that waits for its content to be complete (Show while streaming off) is not drawn before.
+            if (!node.visible || !node.contentShown || !gpu || (!gpu.sortedOnGpu && gpu.drawCount === 0)) continue;
             const box = node.getBoundingBox();
             if (visibility.frustumCulling && !visibility.frustum.intersectsAABB(box.min, box.max)) continue;
             out.push(node);
@@ -209,6 +210,7 @@ export class SplatPasses {
                     entries += pages.length;
                 }
                 const local = node.localView(camera.position, forward);
+                const setsKey = sets.map(s => s.node).join(',');
                 if (gpuSorts && entries > 0) {
                     // The worker's order, from before, is not drawn any more.
                     if (node.sorter.order) node.sorter.release();
@@ -219,7 +221,7 @@ export class SplatPasses {
                     gpu.drawCount = 0;
                 } else {
                     gpu.sortedOnGpu = false;
-                    node.sorter.update(node.stream, sets, sets.map(s => s.node).join(','), local.eye, local.forward);
+                    node.sorter.update(node.stream, sets, setsKey, local.eye, local.forward);
                     const order = node.sorter.order;
                     if (order && node.sorter.orderVersion !== gpu.orderVersion) {
                         device.writeBuffer(gpu.order, 0, order.subarray(0, node.sorter.orderCount));
@@ -228,6 +230,11 @@ export class SplatPasses {
                     }
                 }
                 this._resolveColours(node, gpu, local);
+                // Its content is complete once every splat its view needs is read, on the GPU and in the order drawn.
+                if (!node.contentReveal.revealed && node.cutComplete && sets.length === drawn.length && entries > 0 &&
+                    (gpuSorts || node.sorter.orderKey === setsKey)) {
+                    node.contentReveal.reveal(node);
+                }
             }
         } catch (error) {
             this._failed = true;

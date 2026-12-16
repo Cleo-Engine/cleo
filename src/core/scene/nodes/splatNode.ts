@@ -5,6 +5,8 @@ import { MAX_SH_DEGREE } from "../../../splats/container";
 import { SplatStream } from "../../../splats/stream";
 import { SplatSorter } from "../../../splats/sorter";
 import type { SplatSelection } from "../../../splats/lod";
+import type { ContentAuth } from "../../assets/httpRanges";
+import { ContentReveal, contentKeyOf, contentLoadState, readContentSource, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
 
 /** Picking: how wide a ray is, as an angle (radians). */
 const PICK_ANGLE = 0.004;
@@ -35,9 +37,15 @@ const NO_SELECTION: SplatSelection = { draw: [], want: [], keep: [], splats: 0 }
  * Splats are unlit (their colour is the light they were captured in) and see-through at their edges: they are
  * drawn among the transparent things of the scene, farthest first, and hidden behind what is solid.
  */
-export class SplatNode extends Node {
-    /** The splat asset shown. */
+export class SplatNode extends Node implements ContentSourceFields {
+    /** The splat asset shown (when {@link contentSource} is `asset`). */
     public splatsId: string = '';
+    /** Its asset, or a file read from {@link contentUrl} while the application runs (src/core/scene/nodes/contentSource.ts). */
+    public contentSource: ContentSourceKind = 'asset';
+    public contentUrl: string = '';
+    public contentAuth: ContentAuth = 'none';
+    /** Draw splats as they arrive (true), or only once the view's are all read (false). */
+    public showWhileStreaming: boolean = false;
     /** A multiplier on the colours. */
     public brightness: number = 1;
     /** A multiplier on every splat's size. */
@@ -59,6 +67,8 @@ export class SplatNode extends Node {
     public readonly stream = new SplatStream();
     /** The draw order, worked out as the view moves (where the GPU does not sort). */
     public readonly sorter = new SplatSorter();
+    /** When the content first showed, and its events. */
+    public readonly contentReveal = new ContentReveal();
 
     private _splatInverse = mat4.create();
     private _splatInverseVersion = -1;
@@ -66,10 +76,23 @@ export class SplatNode extends Node {
     private _splatBoxKey = '';
     private _splatSphere = { center: vec3.create(), radius: 0 };
     private _splatSelection: SplatSelection = NO_SELECTION;
+    private _cutComplete = false;
 
     constructor(name: string, id: string = uuidv4()) {
         super(name, 'splats', id);
     }
+
+    /** The id the stream reads: the asset's, or the address's. */
+    public get contentKey(): string { return contentKeyOf(this, this.splatsId); }
+    /** The address's download state (null for an asset). */
+    public get contentLoad() { return this.contentSource === 'url' ? contentLoadState('splats', this.contentKey) : null; }
+    /**
+     * Whether the last view's splats were all read (nothing more to read for it, or nothing more that fits): what a
+     * node waits for before it first shows, unless it shows while streaming.
+     */
+    public get cutComplete(): boolean { return this._cutComplete; }
+    /** Whether the renderer may draw it now. */
+    public get contentShown(): boolean { return this.showWhileStreaming || this.contentReveal.revealed; }
 
     /** The capture's own splats (0 before its header is read). */
     public get splatCount(): number { return this.stream.header?.count ?? 0; }
@@ -115,11 +138,17 @@ export class SplatNode extends Node {
      */
     public chooseNodes(view: SplatView, frame: number): readonly number[] {
         const stream = this.stream;
-        if (stream.assetId !== this.splatsId) stream.setAsset(this.splatsId);
+        const key = this.contentKey;
+        this.contentReveal.follow(key);
+        if (stream.assetId !== key) stream.setAsset(key);
         else stream.checkSources();
+        if (stream.status === 'error' || stream.status === 'missing') this.contentReveal.fail(this, stream.message ?? 'The splats could not be read');
         const header = stream.header;
+        this._cutComplete = false;
         if (!header || !this.visible) {
             this._splatSelection = NO_SELECTION;
+            const load = this.contentLoad;
+            if (load && load.total > 0) this.contentReveal.progress(this, load.phase === 'building' ? load.done : load.done / load.total * 0.5);
             return this._splatSelection.draw;
         }
         const inverse = this.localFrame();
@@ -146,7 +175,15 @@ export class SplatNode extends Node {
             budget: Math.max(1, this.splatBudget),
             thresholdPx: THRESHOLD_PX / Math.max(0.05, this.detail),
         }, frame);
-        return this._splatSelection.draw;
+        const selection = this._splatSelection;
+        // Complete: nothing left to read for this view, or nothing more that fits (no read went out).
+        this._cutComplete = selection.draw.length > 0 && (selection.want.length === 0 || stream.pending === 0);
+        if (!this.contentReveal.revealed) {
+            const wanted = stream.reads + selection.want.length;
+            const base = this.contentSource === 'url' ? 0.5 : 0;
+            this.contentReveal.progress(this, base + (1 - base) * (wanted > 0 ? stream.reads / wanted : 0));
+        }
+        return selection.draw;
     }
 
     /** The view's eye and forward in the capture's own frame (forward unit length). */
@@ -197,7 +234,7 @@ export class SplatNode extends Node {
      */
     public raycastNode(origin: ArrayLike<number>, dir: ArrayLike<number>, maxT: number): { t: number; instance: number } | null {
         const stream = this.stream;
-        if (!stream.header || !this.visible) return null;
+        if (!stream.header || !this.visible || !this.contentShown) return null;
         const inv = this.localFrame();
         const o = vec3.transformMat4(vec3.create(), vec3.fromValues(origin[0], origin[1], origin[2]), inv);
         const far = vec3.transformMat4(vec3.create(), vec3.fromValues(origin[0] + dir[0], origin[1] + dir[1], origin[2] + dir[2]), inv);
@@ -240,6 +277,7 @@ export class SplatNode extends Node {
             splatsId: this.splatsId, brightness: this.brightness, splatScale: this.splatScale, shDegree: this.shDegree,
             minOpacity: this.minOpacity, splatBudget: this.splatBudget, detail: this.detail,
             cropEnabled: this.cropEnabled, cropMin: this.cropMin.slice(), cropMax: this.cropMax.slice(),
+            ...writeContentSource(this),
         };
     }
 
@@ -249,6 +287,7 @@ export class SplatNode extends Node {
         const vec = (v: unknown, fallback: [number, number, number]): [number, number, number] =>
             Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && Number.isFinite(x)) ? [v[0], v[1], v[2]] : fallback;
         if (typeof json.splatsId === 'string') node.splatsId = json.splatsId;
+        readContentSource(node, json);
         node.brightness = num(json.brightness, node.brightness, 0, 100);
         node.splatScale = num(json.splatScale, node.splatScale, 0.01, 10);
         node.shDegree = Math.round(num(json.shDegree, node.shDegree, 0, MAX_SH_DEGREE));

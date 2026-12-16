@@ -4,7 +4,8 @@
 // holds more than the renderer has room for.
 
 import { payloadSource, payloadSourcesVersion, type PayloadSource } from '../core/assets/payloadSources';
-import { isOldSplatsHeader, isSplatsHeader, partLayout, splatTree, SPLAT_PAGE, type SplatsHeader, type SplatTree } from './container';
+import { registerUrlPayloadKind } from '../core/assets/remotePayloads';
+import { isOldSplatsHeader, isSplatsHeader, partLayout, splatTree, SPLATS_MAGIC, SPLAT_PAGE, type SplatsHeader, type SplatTree } from './container';
 import { selectSplatNodes, type SplatLodOptions, type SplatLodView, type SplatSelection } from './lod';
 
 /** The payload kind a splat capture's asset is resolved as. */
@@ -62,6 +63,9 @@ export class SplatStream {
 
     public setAsset(id: string): void {
         if (id === this.assetId && this._sourcesVersion === payloadSourcesVersion()) return;
+        // A node whose source is a URL reads a Cleo-built splat file from there, streamed by range (or a raw
+        // capture, built where a raw builder is set): the address ids of this kind are answered from now on.
+        registerUrlPayloadKind(SPLATS_PAYLOAD, SPLATS_MAGIC);
         this.assetId = id;
         this._reset();
         if (!id) return;

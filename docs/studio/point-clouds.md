@@ -40,13 +40,23 @@ for the other files** imports the rest the same way.
 
 What a Point Cloud node shows, and how it draws it.
 
-**Point Cloud** — the node's card: the asset it shows, then its look, its detail and its crop.
+**Point Cloud** — the node's card: where its points come from, then its look, its detail and its crop.
+
+**Source** — the points the node shows: a point cloud asset of the project, or a file it reads from a URL while the
+application runs ([Point clouds from a URL](#point-clouds-from-a-url)).
+
+| Setting | What it does |
+|---|---|
+| **Source** | **Asset**: a point cloud asset of the project, packed into the application when it is published. **URL**: a file read from a server while the application runs. |
+| **Asset** | The point cloud asset it shows. The line under it says how many points the asset holds, how many are drawn now and how many have been read. |
+| **URL** | The address of the file it reads: a Cleo-built point cloud file (**Export scan file**). Typing is committed on Enter or on leaving the field. |
+| **Sign-in** | **None**: the request carries nothing. **The page's cookies**: it carries the page's cookies for that server, for a file only signed-in people may read. |
+| **Show while streaming** | Off (the default): nothing is drawn until every node the view needs is read and uploaded, then the cloud appears at once. On: what has arrived is drawn from the start, coarse first. |
 
 **Look** — how the points are coloured, sized and shaded.
 
 | Setting | What it does |
 |---|---|
-| **Asset** | The point cloud asset it shows. The line under it says how many points the asset holds, how many are drawn now and how many have been read. |
 | **Colour by** | **Scan colour** (the colour each point was scanned with), **Intensity** (how strongly it returned the scanner's light), **Height**, or **Class**. |
 | **Height range from bounds** | Height colours run from the cloud's lowest point to its highest. Off, from **Height from (m)** to **Height to (m)**. |
 | **Height from (m)** | Where the height colours start, in the cloud's own metres. |
@@ -69,6 +79,23 @@ What a Point Cloud node shows, and how it draws it.
 | **Classes** | Each class the cloud's points carry, with its colour in the Class mode and an eye to hide every point of it. |
 
 Eye-dome lighting needs the deferred renderer: in the forward one, points are drawn without it.
+
+## Point clouds from a URL
+
+A Point Cloud node can read its points from a file on a server while the application runs, instead of from the
+application's own files.
+
+1. **Export the cloud**: right-click its asset in the Assets panel ▸ **Export scan file**. It saves the asset's own
+   file (`.cgpts`).
+2. **Put the file on a server** the application's page may read: the same rules as for
+   [splats from a URL](splats.md#splats-from-a-url).
+3. **Set the node's Source to URL**, and type the file's address in **URL**.
+
+The node reads the octree's header first, then only the nodes its view needs, a range of the file at a time. With
+**Show while streaming** off (the default), the cloud appears once every node its first view needs is read and
+uploaded; from then on, finer nodes come in as the camera moves. A publish packs nothing for a node set to a URL.
+The node fires the same content events as a Gaussian Splats node: `ContentProgress`, `ContentLoaded` and
+`ContentFailed`, on the `content` channel.
 
 ## Picking and scripts
 

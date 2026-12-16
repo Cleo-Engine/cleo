@@ -48,13 +48,23 @@ Building the detail levels takes about as long again as reading the file.
 
 What a Gaussian Splats node shows, and how it draws it.
 
-**Gaussian Splats** — the node's card: the capture it shows, then its look, its detail and its crop.
+**Gaussian Splats** — the node's card: where its capture comes from, then its look, its detail and its crop.
+
+**Source** — the capture the node shows: a splat asset of the project, or a file it reads from a URL while the
+application runs ([Splats from a URL](#splats-from-a-url)).
+
+| Setting | What it does |
+|---|---|
+| **Source** | **Asset**: a splat asset of the project, packed into the application when it is published. **URL**: a file read from a server while the application runs. |
+| **Asset** | The splat asset it shows. The line under it says how many splats it holds, how many the view draws, and how many are read. |
+| **URL** | The address of the file it reads: a Cleo-built splat file (**Export scan file**). Typing is committed on Enter or on leaving the field. |
+| **Sign-in** | **None**: the request carries nothing. **The page's cookies**: it carries the page's cookies for that server, for a file only signed-in people may read. |
+| **Show while streaming** | Off (the default): nothing is drawn until every splat the view needs is read, then the capture appears at once. On: what has arrived is drawn from the start, coarse levels first. |
 
 **Look** — how bright, how large and how faithful to the view the splats are drawn.
 
 | Setting | What it does |
 |---|---|
-| **Asset** | The splat asset it shows. The line under it says how many splats it holds, how many the view draws, and how many are read. |
 | **Brightness** | A multiplier on every colour. |
 | **Splat scale** | A multiplier on every splat's size: below 1, the capture looks sharper and gappier. |
 | **View-dependent colour** | The highest harmonic degree drawn, 0 to 3 (the asset's own at most): 0 is one colour per splat whatever the angle, and the cheapest. |
@@ -76,6 +86,43 @@ What a Gaussian Splats node shows, and how it draws it.
 | **Crop to** | Its upper corner. |
 
 **Fit to the capture**, under the crop rows, puts the box round the whole capture again.
+
+## Splats from a URL
+
+A Gaussian Splats node can read its capture from a file on a server while the application runs, instead of from the
+application's own files: the application stays small, and the file on the server can change without publishing again.
+
+1. **Export the capture**: right-click its asset in the Assets panel ▸ **Export scan file**. It saves the asset's own
+   file (`.cgspl`), the one Studio built when the capture was imported.
+2. **Put the file on a server** the application's page may read (below).
+3. **Set the node's Source to URL**, and type the file's address in **URL**.
+
+The node reads the file's header first, then only the detail levels its view needs, a range of the file at a time, as
+it reads them from the application's own files. A server that does not answer range requests sends the whole file,
+which is read into memory first; the card shows the download.
+
+**Show while streaming** — whether the capture is drawn as it arrives. Off (the default), the node draws nothing
+until every splat its first view needs is read and ready to draw: the capture then appears at once, complete. After
+that, finer levels still come in as the camera moves, since a large capture is never read whole. On, the node draws
+what has arrived from the start, coarse levels first. This holds for an asset's capture as well as a URL's.
+
+**The server** — it must let the application's page read the file: it answers with an `Access-Control-Allow-Origin`
+header naming the page's origin, and exposes `Content-Range` (`Access-Control-Expose-Headers: Content-Range`) so the
+file can be read by range. With **Sign-in** on **The page's cookies**, it must also send
+`Access-Control-Allow-Credentials: true`, and name the origin rather than `*`. When the request cannot be made, the
+card and the Logger say so.
+
+A publish packs nothing for a node set to a URL: the application reads the address when it runs.
+
+**Content events** — fired at the node on the `content` channel, so a script on it or above it hears them, as does
+`Events.on('content:ContentLoaded', …)`. Each carries `node`, `from` (the address, or the asset's id) and `progress`
+(0 to 1).
+
+| Event | When |
+|---|---|
+| **ContentProgress** | As the download and the first view's levels arrive, every twentieth of the way. |
+| **ContentLoaded** | Once, when the content is first complete for a view. |
+| **ContentFailed** | When the file cannot be read; `message` says why. |
 
 ## Memory
 

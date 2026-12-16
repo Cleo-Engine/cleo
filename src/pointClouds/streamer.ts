@@ -6,7 +6,8 @@
 // against the generation it was asked in, so a read that lands after the asset changed is dropped.
 
 import { payloadSource, payloadSourcesVersion, type PayloadSource } from '../core/assets/payloadSources';
-import { buildOctree, isPointCloudHeader, levelSpacing, POINT_STRIDE, type OctreeNode, type PointCloudHeader } from './container';
+import { registerUrlPayloadKind } from '../core/assets/remotePayloads';
+import { buildOctree, isPointCloudHeader, levelSpacing, POINT_CLOUD_MAGIC, POINT_STRIDE, type OctreeNode, type PointCloudHeader } from './container';
 import { surfaceDensity } from './density';
 
 /** The payload kind a point cloud's asset is resolved as. */
@@ -26,6 +27,8 @@ export class PointCloudStream {
     public tree: OctreeNode[] = [];
     /** Bumped whenever a node arrives or the asset changes: what the renderer compares to upload anew. */
     public version = 0;
+    /** Node reads started since the asset was set (progress, and diagnosis). */
+    public reads = 0;
 
     private _source: PayloadSource | null = null;
     private _generation = 0;
@@ -41,6 +44,9 @@ export class PointCloudStream {
     /** Show asset `id` (its header is read now; nodes as they are asked for). */
     public setAsset(id: string): void {
         if (id === this.assetId && this._sourcesVersion === payloadSourcesVersion()) return;
+        // A node whose source is a URL reads a Cleo-built point cloud file from there, streamed by range (or a raw
+        // capture, built where a raw builder is set): the address ids of this kind are answered from now on.
+        registerUrlPayloadKind(POINT_CLOUD_PAYLOAD, POINT_CLOUD_MAGIC);
         this.assetId = id;
         this._reset();
         if (!id) return;
@@ -134,6 +140,7 @@ export class PointCloudStream {
 
     private _read(source: PayloadSource, i: number): void {
         const generation = this._generation;
+        this.reads++;
         this._inFlight.add(i);
         source.read(i).then(bytes => {
             if (generation !== this._generation) return;
@@ -168,6 +175,7 @@ export class PointCloudStream {
         this._inFlight.clear();
         this._failed.clear();
         this._cachedPoints = 0;
+        this.reads = 0;
         this.status = 'none';
         this.message = null;
         this.version++;

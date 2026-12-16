@@ -6,6 +6,8 @@ import { CLASS_SLOTS, defaultClassColor } from "../../../pointClouds/classes";
 import { levelSpacing, readPoint, POINT_STRIDE, type OctreeNode, type PointRecord } from "../../../pointClouds/container";
 import { selectNodes, type LodSelection } from "../../../pointClouds/lod";
 import { PointCloudStream } from "../../../pointClouds/streamer";
+import type { ContentAuth } from "../../assets/httpRanges";
+import { ContentReveal, contentKeyOf, contentLoadState, readContentSource, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
 
 /** What a point is coloured by. */
 export type PointColorMode = 'rgb' | 'intensity' | 'elevation' | 'classification';
@@ -53,9 +55,15 @@ const PICK_NODE_STRIDE = 2 ** 24;
  * Points are unlit: they show the colour they were scanned with, or their intensity, height or class. Eye-dome
  * lighting shades their edges so the shapes read without any light in the scene.
  */
-export class PointCloudNode extends Node {
-    /** The point cloud asset shown. */
+export class PointCloudNode extends Node implements ContentSourceFields {
+    /** The point cloud asset shown (when {@link contentSource} is `asset`). */
     public pointCloudId: string = '';
+    /** Its asset, or a file read from {@link contentUrl} while the application runs (src/core/scene/nodes/contentSource.ts). */
+    public contentSource: ContentSourceKind = 'asset';
+    public contentUrl: string = '';
+    public contentAuth: ContentAuth = 'none';
+    /** Draw points as they arrive (true), or only once the view's are all read and uploaded (false). */
+    public showWhileStreaming: boolean = false;
     public colorMode: PointColorMode = 'rgb';
     /** Colours for the elevation mode, low to high (sRGB). */
     public elevationGradient: Gradient = defaultElevationGradient();
@@ -92,6 +100,9 @@ export class PointCloudNode extends Node {
 
     /** The asset's nodes as they are read. */
     public readonly stream = new PointCloudStream();
+    /** When the content first showed, and its events. */
+    public readonly contentReveal = new ContentReveal();
+    private _cutComplete = false;
 
     private _pcSelection: LodSelection = { draw: [], want: [], points: 0 };
     private _pcInverse = mat4.create();
@@ -103,6 +114,18 @@ export class PointCloudNode extends Node {
     constructor(name: string, id: string = uuidv4()) {
         super(name, 'pointCloud', id);
     }
+
+    /** The id the stream reads: the asset's, or the address's. */
+    public get contentKey(): string { return contentKeyOf(this, this.pointCloudId); }
+    /** The address's download state (null for an asset). */
+    public get contentLoad() { return this.contentSource === 'url' ? contentLoadState('pointCloud', this.contentKey) : null; }
+    /**
+     * Whether the last view's nodes were all read (nothing more to read for it, or nothing more that fits): what a
+     * node waits for before it first shows, unless it shows while streaming.
+     */
+    public get cutComplete(): boolean { return this._cutComplete; }
+    /** Whether the renderer may draw it now. */
+    public get contentShown(): boolean { return this.showWhileStreaming || this.contentReveal.revealed; }
 
     /** The nodes chosen by the last {@link chooseNodes}, most important first. */
     public get drawn(): readonly number[] { return this._pcSelection.draw; }
@@ -142,11 +165,17 @@ export class PointCloudNode extends Node {
      */
     public chooseNodes(view: PointCloudView, frame: number): readonly number[] {
         const stream = this.stream;
-        if (stream.assetId !== this.pointCloudId) stream.setAsset(this.pointCloudId);
+        const key = this.contentKey;
+        this.contentReveal.follow(key);
+        if (stream.assetId !== key) stream.setAsset(key);
         else stream.checkSources();
+        if (stream.status === 'error' || stream.status === 'missing') this.contentReveal.fail(this, stream.message ?? 'The point cloud could not be read');
         const header = stream.header;
+        this._cutComplete = false;
         if (!header || stream.tree.length === 0 || !this.visible) {
             this._pcSelection = { draw: [], want: [], points: 0 };
+            const load = this.contentLoad;
+            if (load && load.total > 0) this.contentReveal.progress(this, load.phase === 'building' ? load.done : load.done / load.total * 0.5);
             return this._pcSelection.draw;
         }
         const inverse = this._inverse();
@@ -172,6 +201,13 @@ export class PointCloudNode extends Node {
         });
         this._pcSelection = selection;
         stream.request(selection.want, selection.draw, frame);
+        // Complete: nothing left to read for this view, or nothing more that can be (no read is out).
+        this._cutComplete = selection.draw.length > 0 && (selection.want.length === 0 || stream.pending === 0);
+        if (!this.contentReveal.revealed) {
+            const wanted = stream.reads + selection.want.length;
+            const base = this.contentSource === 'url' ? 0.5 : 0;
+            this.contentReveal.progress(this, base + (1 - base) * (wanted > 0 ? stream.reads / wanted : 0));
+        }
         // Half as much again as is drawn stays in memory, so turning round does not read it all again.
         stream.evict(Math.max(this.pointBudget * 1.5, selection.points), new Set(selection.draw));
         return selection.draw;
@@ -224,7 +260,7 @@ export class PointCloudNode extends Node {
      */
     public raycastNode(origin: ArrayLike<number>, dir: ArrayLike<number>, maxT: number): { t: number; instance: number } | null {
         const stream = this.stream;
-        if (!stream.header || !this.visible) return null;
+        if (!stream.header || !this.visible || !this.contentShown) return null;
         const inv = this._inverse();
         const o = vec3.transformMat4(vec3.create(), vec3.fromValues(origin[0], origin[1], origin[2]), inv);
         const far = vec3.transformMat4(vec3.create(), vec3.fromValues(origin[0] + dir[0], origin[1] + dir[1], origin[2] + dir[2]), inv);
@@ -282,6 +318,7 @@ export class PointCloudNode extends Node {
             shape: this.shape, pointBudget: this.pointBudget, detail: this.detail,
             edlStrength: this.edlStrength, edlRadius: this.edlRadius, brightness: this.brightness,
             cropEnabled: this.cropEnabled, cropMin: this.cropMin.slice(), cropMax: this.cropMax.slice(),
+            ...writeContentSource(this),
         };
     }
 
@@ -291,6 +328,7 @@ export class PointCloudNode extends Node {
         const vec = (v: unknown, fallback: [number, number, number]): [number, number, number] =>
             Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && Number.isFinite(x)) ? [v[0], v[1], v[2]] : fallback;
         if (typeof json.pointCloudId === 'string') node.pointCloudId = json.pointCloudId;
+        readContentSource(node, json);
         if (POINT_COLOR_MODES.includes(json.colorMode)) node.colorMode = json.colorMode;
         if (json.elevationGradient) node.elevationGradient = parseGradient(json.elevationGradient, defaultElevationGradient());
         if (json.intensityGradient) node.intensityGradient = parseGradient(json.intensityGradient, defaultIntensityGradient());

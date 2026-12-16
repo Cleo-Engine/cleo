@@ -39,12 +39,15 @@ export class SplatSorter {
     /** The id of the last sort asked for, and of the one {@link order} answers. */
     public requested = 0;
     public answered = 0;
+    /** The nodes {@link order} was sorted for (the `setsKey` it was asked with), '' before any. */
+    public orderKey = '';
 
     private _worker: Worker | null | undefined = undefined;
     private _asset = '';
     private _sent = new Set<number>();
     private _pending = false;
     private _setsKey = '';
+    private _pendingKey = '';
     private _lastEye = [NaN, NaN, NaN];
     private _lastForward = [0, 0, 0];
     private _scratch: SortScratch | null = null;
@@ -84,6 +87,7 @@ export class SplatSorter {
                 this._sent.add(s.node);
             }
             this._pending = true;
+            this._pendingKey = setsKey;
             this._worker.postMessage({ type: 'sort', id, eye: this._lastEye, forward: this._lastForward,
                                        sets: sets.map(s => ({ node: s.node, count: s.count, pages: s.pages })) });
             return;
@@ -101,6 +105,7 @@ export class SplatSorter {
         this.orderCount = sortSplatSets(own, eye, forward, order, this._scratch);
         this.order = order;
         this.answered = id;
+        this.orderKey = setsKey;
         this.orderVersion++;
     }
 
@@ -124,6 +129,7 @@ export class SplatSorter {
         this._sent.clear();
         this._setsKey = '';
         this.order = null;
+        this.orderKey = '';
         this.orderCount = 0;
         this.answered = ++this.requested;
     }
@@ -139,6 +145,7 @@ export class SplatSorter {
         this._pending = false;
         this.order = msg.order;
         this.orderCount = msg.count;
+        this.orderKey = this._pendingKey;
         this.answered = msg.id;
         this.orderVersion++;
     }

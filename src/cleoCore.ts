@@ -674,6 +674,21 @@ export {
     encodeContainer, openContainer, containerPayloadSource, blobRangeReader, bytesRangeReader,
     type PartTable, type RangeReader, type OpenedContainer,
 } from "./core/assets/payloadContainer";
+// Content read from an address while the application runs (a Point Cloud or Gaussian Splats node set to a URL): the
+// file reads, the address ids and their load state, and the fields and events of a node that loads content.
+export {
+    openUrl, fetchBytes, readBody, parseContentRange, fetchFailure, requestInit, CONTENT_AUTHS, PROBE_BYTES,
+    type ContentAuth, type ByteProgress, type OpenedUrl,
+} from "./core/assets/httpRanges";
+export {
+    urlContentKey, parseUrlKey, urlLoadState, registerUrlPayloadKind, setRawPayloadBuilder,
+    type UrlLoadPhase, type UrlLoadState, type RawPayloadBuilder,
+} from "./core/assets/remotePayloads";
+export { setUrlPayloadOpener, URL_PAYLOAD_PREFIX } from "./core/assets/payloadSources";
+export {
+    CONTENT_SOURCES, CONTENT_CHANNEL, ContentReveal, contentKeyOf, readContentSource, writeContentSource, contentLoadState,
+    type ContentSourceKind, type ContentSourceFields, type ContentEventInfo,
+} from "./core/scene/nodes/contentSource";
 // How the host makes the engine's helper workers (the splat sort): set once at startup by Studio and the player.
 export { setWorkerFactory, createWorker } from "./core/workerFactories";
 import "./core/properties/assetKinds";

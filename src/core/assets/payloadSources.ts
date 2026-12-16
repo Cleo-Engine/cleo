@@ -20,6 +20,10 @@ export type PayloadResolver = (id: string) => Promise<PayloadSource | null>;
 
 const resolvers = new Map<string, PayloadResolver>();
 const sources = new Map<string, Promise<PayloadSource | null>>();
+/** Opens an id naming an address (`url:...`, see remotePayloads.ts) for any kind, whatever the host's resolver. */
+let urlOpener: ((kind: string, id: string) => Promise<PayloadSource | null>) | null = null;
+/** What an address id starts with. */
+export const URL_PAYLOAD_PREFIX = 'url:';
 const listeners = new Set<(kind: string) => void>();
 let version = 0;
 
@@ -32,6 +36,20 @@ const keyOf = (kind: string, id: string) => `${kind}\u0000${id}`;
 export function setPayloadResolver(kind: string, resolve: PayloadResolver | null): void {
     if (resolve) resolvers.set(kind, resolve); else resolvers.delete(kind);
     resetPayloadSources(kind);
+}
+
+/**
+ * Where ids naming an address (`url:...`) are opened from now on, for every kind (null: nowhere). Address sources
+ * already resolved are dropped, and their nodes asked again.
+ */
+export function setUrlPayloadOpener(open: ((kind: string, id: string) => Promise<PayloadSource | null>) | null): void {
+    if (open === urlOpener) return;
+    urlOpener = open;
+    let dropped = false;
+    for (const key of [...sources.keys()]) {
+        if (key.slice(key.indexOf('\u0000') + 1).startsWith(URL_PAYLOAD_PREFIX)) { sources.delete(key); dropped = true; }
+    }
+    if (dropped) { version++; for (const cb of [...listeners]) cb('*'); }
 }
 
 /** Whether a resolver is set for `kind`. */
@@ -47,7 +65,8 @@ export function payloadSource(kind: string, id: string): Promise<PayloadSource |
     const key = keyOf(kind, id);
     const known = sources.get(key);
     if (known) return known;
-    const resolve = resolvers.get(kind);
+    const resolve: PayloadResolver | undefined = id.startsWith(URL_PAYLOAD_PREFIX) && urlOpener
+        ? (address => urlOpener!(kind, address)) : resolvers.get(kind);
     if (!resolve) return Promise.resolve(null);
     const pending = resolve(id).catch(error => {
         if (sources.get(key) === pending) sources.delete(key);
