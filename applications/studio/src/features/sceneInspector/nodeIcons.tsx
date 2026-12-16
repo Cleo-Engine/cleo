@@ -266,6 +266,10 @@ export const WheelIcon = () => (
 export const JointIcon = () => (
   <S><circle cx="12" cy="12" r="2.4" /><path d="M10.3 10.3 6 6M13.7 13.7 18 18" /><circle cx="4.8" cy="4.8" r="1.8" fill="currentColor" stroke="none" /><circle cx="19.2" cy="19.2" r="1.8" fill="currentColor" stroke="none" /></S>
 );
+/** Data Binding: a feed's waves reaching a point, a reading arriving at what it changes. */
+export const DataBindingIcon = () => (
+  <S><circle cx="6" cy="18" r="2" fill="currentColor" stroke="none" /><path d="M6 11a7 7 0 0 1 7 7M6 4.5a13.5 13.5 0 0 1 13.5 13.5" /></S>
+);
 /** Force field: a vortex spiralling out of the point it pulls toward (not Wind's streamlines, which it resembled). */
 export const ForceFieldIcon = () => (
   <S><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><path d="M13.6 12a1.6 1.6 0 0 0-1.6-1.6 3.2 3.2 0 0 0-3.2 3.2 4.8 4.8 0 0 0 4.8 4.8 6.4 6.4 0 0 0 6.4-6.4 8 8 0 0 0-8-8" /><path d="M14.2 2.5 12 4.4l2 2.2" /></S>

@@ -19,6 +19,7 @@ export const ADD_TYPES = {
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
     effects: ['decal', 'particleSystem', 'spriteEffect', 'forceField'],
     simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'joint', 'cloth'],
+    data: ['dataBinding'],
     ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
         'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
 };

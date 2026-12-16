@@ -50,6 +50,7 @@ After that the two halves are independent, and you can read either first:
 | [Scripting workflow](studio/scripting-workflow.md) | Script assets, the code editor, editing in VS Code |
 | [Debugging scripts](studio/debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for a game playing in a window |
 | [Multiplayer](studio/multiplayer.md) | Online play: what syncs, Play › Multiplayer with a local host and a window per player |
+| [Live data](studio/data.md) | Data Sources and Data Bindings: sensor feeds written into the scene with no script |
 | [Saves](studio/saves.md) | The Saves panel: a project's Play saves, to inspect, export, import and play from |
 | [Publishing](studio/publishing.md) | Exporting a playable game |
 | [Project features](studio/project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
@@ -85,6 +86,7 @@ After that the two halves are independent, and you can read either first:
 | [Math and utilities](scripting/math-and-utils.md) | Vectors, easing, raycasting, logging |
 | [Patterns](scripting/patterns.md) | Common recipes, and a consolidated list of gotchas |
 | [Multiplayer](scripting/multiplayer.md) | `this.net`, `@synced`, `@netcall`, `Net.emit`, `Game.random` |
+| [Live data](scripting/data.md) | `Data`: data sources, latest readings, new ones as they arrive |
 | [Embedding](scripting/embedding.md) | A web page that embeds the game and drives it: `cleo-embed.js`, the `page` event channel |
 
 ## Reference

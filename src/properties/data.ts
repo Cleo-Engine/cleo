@@ -1,0 +1,76 @@
+// The Data Binding node's declared properties (see declare.ts), documented on the live data page (docs/studio/data.md).
+// Studio draws the source and field pickers and the gradient of its card itself (features/data/); these are the rows.
+// A binding running in Play looks for its nodes again and writes every value again when one of them changes.
+
+import { Choice } from '../core/properties/types';
+import { DataFieldName, DataSourceName, PropertyPath } from '../core/scripting/fieldTypes';
+import { Node } from '../core/scene/nodes/node';
+import {
+    DataBindingNode, DATA_BINDING_TARGETS, type DataBindingTarget,
+} from '../core/scene/nodes/dataBindingNode';
+import { DATA_MAPPING_KINDS, parseMapping, type DataMapping, type DataMappingKind } from '../data/mapping';
+import { declareProperties, nodeIdAccess, type PropertyDeclaration } from './declare';
+
+/** Every change looks for the nodes again and writes again. */
+function refreshing(decl: PropertyDeclaration<DataBindingNode>): PropertyDeclaration<DataBindingNode> {
+    return {
+        ...decl,
+        set: (n, v) => {
+            if (decl.set) decl.set(n, v); else (n as any)[decl.key] = v;
+            n.refresh();
+        },
+    };
+}
+const refresh = (decls: PropertyDeclaration<DataBindingNode>[]) => decls.map(refreshing);
+
+const TARGET_LABELS: Record<DataBindingTarget, string> = { parent: 'Its parent', node: 'A node', match: 'Matching nodes' };
+const MAPPING_LABELS: Record<DataMappingKind, string> = {
+    direct: 'As it is', linear: 'Range', gradient: 'Gradient', steps: 'Steps', map: 'Lookup', text: 'Text',
+};
+
+const mapped = (...kinds: DataMappingKind[]) => (n: DataBindingNode) => kinds.includes(n.mapping.kind);
+const matching = (n: DataBindingNode) => n.target === 'match';
+
+/** A row of the mapping's own settings: read from it, and written as a new mapping of the same kind. */
+function mappingRow(key: string, field: string, decl: Omit<PropertyDeclaration<DataBindingNode>, 'key' | 'get' | 'set'>): PropertyDeclaration<DataBindingNode> {
+    return {
+        ...decl,
+        key,
+        get: n => (n.mapping as Record<string, unknown>)[field],
+        set: (n, v) => { n.mapping = parseMapping({ ...n.mapping, [field]: v }); },
+    };
+}
+
+declareProperties(DataBindingNode, 'Data Binding', [
+    { title: '', props: refresh([
+        { key: 'source', label: 'Source', type: DataSourceName },
+        { key: 'field', label: 'Field', type: DataFieldName },
+        { key: 'property', label: 'Property', type: PropertyPath },
+        { key: 'enabled', type: Boolean },
+    ]) },
+    { title: 'Writes to', props: refresh([
+        { key: 'target', label: 'Writes to', type: Choice([...DATA_BINDING_TARGETS], DATA_BINDING_TARGETS.map(t => TARGET_LABELS[t])) },
+        { key: 'targetId', label: 'Node', type: Node, when: n => n.target === 'node', ...nodeIdAccess('targetId') },
+        { key: 'key', label: 'Key', type: String, when: n => n.target !== 'match' },
+        { key: 'matchIn', label: 'Match in', type: Choice(['children', 'group'], ['Under a node', 'A group']), when: matching },
+        { key: 'matchRootId', label: 'Under', type: Node, when: n => matching(n) && n.matchIn === 'children', ...nodeIdAccess('matchRootId') },
+        { key: 'matchGroup', label: 'Group', type: String, when: n => matching(n) && n.matchIn === 'group' },
+        { key: 'matchBy', label: 'Match by', type: Choice(['name', 'variable'], ['Name', 'Variable']), when: matching },
+        { key: 'matchVariable', label: 'Variable', type: String, when: n => matching(n) && n.matchBy === 'variable' },
+    ]) },
+    { title: 'Mapping', props: refresh([
+        {
+            key: 'mappingKind', label: 'Mapping', type: Choice([...DATA_MAPPING_KINDS], DATA_MAPPING_KINDS.map(k => MAPPING_LABELS[k])),
+            get: n => n.mapping.kind,
+            set: (n, v) => { n.mapping = parseMapping({ ...(n.mapping as DataMapping), kind: v }); },
+        },
+        mappingRow('mapping.inMin', 'inMin', { label: 'From', type: Number, step: 0.1, when: mapped('linear', 'gradient') }),
+        mappingRow('mapping.inMax', 'inMax', { label: 'To', type: Number, step: 0.1, when: mapped('linear', 'gradient') }),
+        mappingRow('mapping.outMin', 'outMin', { label: 'Out from', type: Number, step: 0.1, when: n => mapped('linear')(n) && typeof (n.mapping as any).outMin === 'number' }),
+        mappingRow('mapping.outMax', 'outMax', { label: 'Out to', type: Number, step: 0.1, when: n => mapped('linear')(n) && typeof (n.mapping as any).outMax === 'number' }),
+        mappingRow('mapping.clamp', 'clamp', { label: 'Clamp', type: Boolean, when: mapped('linear') }),
+        mappingRow('mapping.format', 'format', { label: 'Format', type: String, when: mapped('text') }),
+        { key: 'smoothing', label: 'Smoothing', type: Number, min: 0, max: 10, step: 0.05, unit: 's' },
+        { key: 'staleMode', label: 'When stale', type: Choice(['keep', 'value'], ['Keep the last', 'Write a value']) },
+    ]) },
+], { kind: 'component', docs: 'studio/data', section: 'data-binding' });

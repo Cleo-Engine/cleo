@@ -331,6 +331,15 @@ cloth they act on. A 2D scene's are in [2D](#2d).
 | **Vehicle** | A 1200 kg box [chassis](vehicles.md) (a Collider, no mesh) holding an empty Vehicle. Add its wheels and choose its drive from the Vehicle's Properties; the meshes are yours. |
 | **Joint** | A [joint](joints.md): a Hinge holding the selected Collider to the world, where the node is, its axis the node's X. Choose its Type, and **Connected to** another Collider to join the two. |
 
+### Data
+
+What brings the world outside the game into it: readings from sensors, machines and services
+([Live data](data.md)).
+
+| Entry | What you get |
+|---|---|
+| **Data Binding** | Under the selected node: it writes a field of a live data source into one of the node's properties each time a reading arrives (a colour, a level, a light, a text). Pick its **Source**, **Field** and **Property** in its card; **Writes to** ▸ Matching nodes colours a whole floor of rooms, each by its own sensor. |
+
 ### UI — Layout
 
 The roots and containers a UI is laid out with.

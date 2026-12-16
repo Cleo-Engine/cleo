@@ -21,7 +21,7 @@ import { useStableActions } from "@cleo/app-kit/utils/useStableActions";
 import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../utils/dirtyDebug";
 import { isEditorOwnedChange } from "../utils/editorOwned";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
-import { setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
+import { setDataSourceConfig, setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
 import type { SaveDocument, AnimationStateMachine, PreparedScene, ExtractClipOptions } from "cleo";
 import { SharedGeometry, adoptResidentMeshes, uploadSceneMeshes, parseRuntimeSceneSliced } from "cleo";
 import { keyPlayGeometry } from "../utils/playGeometryKeys";
@@ -162,7 +162,7 @@ import { stackMaterials } from "../utils/terrainAccess";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
 import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
-import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf } from "./options/projectSettings";
+import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf, dataSourcesOf } from "./options/projectSettings";
 import { apply2DGrid, reset2DGrid, sceneArtPpu, view2DContext } from "./viewport/view2D";
 import { cursorZoomContext } from "./viewport/zoomPick";
 import StudioMaterialEditorHost from "./materials/StudioMaterialEditorHost";
@@ -1648,6 +1648,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   }, [projectSettings.collisionLayers]);
   // And the UI theme (Options ▸ Project ▸ UI theme): every styled element redraws with it, in Studio and in Play.
   useEffect(() => { setUITheme(projectSettings.uiTheme ?? null); }, [projectSettings.uiTheme]);
+  // And the live data sources (Options ▸ Project ▸ Data), which Play's Data Bindings and scripts read.
+  useEffect(() => { setDataSourceConfig(dataSourcesOf(projectSettings)); }, [projectSettings.data]);
   // And the string tables (Options ▸ Project ▸ Text), shown in UI mode's preview language, which Play starts in too.
   useEffect(() => {
     setUIStrings(projectSettings.strings ?? null);

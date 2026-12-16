@@ -32,6 +32,8 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   decal: 'effects', particleSystem: 'effects', spriteEffect: 'effects', forceField: 'effects',
   // Physics
   collider: 'physics', trigger: 'physics', cloth: 'physics', vehicle: 'physics', wheel: 'physics', joint: 'physics',
+  // Live data: logic, as scripts are
+  dataBinding: 'gameplay',
   // 2D
   sprite: 'twoD', animatedSprite: 'twoD', tilemap: 'twoD', camera2D: 'twoD', room2D: 'twoD', parallaxLayer: 'twoD',
   characterBody2D: 'twoD', body2D: 'twoD', lightOccluder2D: 'twoD', area2D: 'twoD',
@@ -47,7 +49,7 @@ export const nodeCategoryOf = (type: string): IconCategory =>
 /** The category of what an Add palette's group holds, by default (see ADD_ITEM_CATEGORY for the exceptions). */
 const ADD_GROUP_CATEGORY: Record<AddCategory, IconCategory> = {
   gameplay: 'gameplay', cameras: 'cinematics', lights: 'light', audio: 'audio', sprites: 'twoD',
-  primitives: 'geometry', complex: 'geometry', environment: 'environment', effects: 'effects', simulation: 'physics',
+  primitives: 'geometry', complex: 'geometry', environment: 'environment', effects: 'effects', simulation: 'physics', data: 'gameplay',
   uiLayout: 'ui', uiCore: 'ui', uiWidgets: 'ui', uiPresets: 'ui',
 }
 

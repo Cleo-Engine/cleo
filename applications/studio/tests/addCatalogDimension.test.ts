@@ -20,7 +20,7 @@ describe('the Add catalog by dimension', () => {
   it('leads the 2D view with the 2D category, labelled 2D, and drops the categories with nothing for it', () => {
     const scene = addMenuCategories('scene', undefined, '2D')
     expect(scene[0].category).toMatchObject({ value: 'sprites', label: '2D' })
-    expect(scene.map(e => e.category.value)).toEqual(['sprites', 'gameplay', 'lights', 'audio', 'effects'])
+    expect(scene.map(e => e.category.value)).toEqual(['sprites', 'gameplay', 'lights', 'audio', 'effects', 'data'])
     for (const { items } of scene) for (const item of items) expect(item.dimension).not.toBe('3D')
   })
 

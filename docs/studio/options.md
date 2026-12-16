@@ -377,6 +377,7 @@ and how a game's scripts talk to it.
 - **Allowed pages** — the web addresses (origins: scheme, host and port, as `https://dashboard.example.com`) whose
   pages may drive the game. A page from anywhere else gets no answer, only a note saying why. `*` lets any page in:
   for testing, never for a game you share.
+- **What the page may do** — six switches, one for each kind of call the page may make:
 - **Switch scenes** — the page may load and preload the game's scenes.
 - **Change the scene** — the page may set nodes' properties, show and hide nodes, pause the game and scale its clock.
   Reading the scene, finding nodes and picking are always allowed.
@@ -384,6 +385,38 @@ and how a game's scripts talk to it.
 - **Send events** — the page may send events the game's scripts hear on the `page` channel.
 - **Send data** — the page may hand records to the game's live data sources and sign them in.
 - **Capture the view** — the page may take an image of what the player sees.
+
+### Data
+
+The game's live data sources: where readings from sensors, machines and services come from, and how their messages
+carry them. Data Binding nodes write them into the scene, and scripts read them with `Data`
+(see [Live data](data.md), which explains every setting below).
+
+- **Data sources** — the project's sources: pick one to edit it, **+** makes a new one.
+- **Connection** — where the readings come from:
+- **Name** — what bindings and scripts call the source.
+- **Transport** — WebSocket, Server-Sent Events, HTTP (polled), MQTT, Page (handed over by the page that embeds the
+  game) or Recording.
+- **Address** — `wss://` for a WebSocket or MQTT broker, `https://` for Server-Sent Events and polling.
+- **Topics** — MQTT: the topics to subscribe to, separated by commas.
+- **Poll every** — HTTP: seconds between two requests.
+- **Auth** — None, Token (handed over at run time, never published) or Cookies (the page's own sign-in).
+- **Token parameter** — where a token goes on a WebSocket or SSE address (`?access_token=`).
+- **User name** — MQTT: the user name the broker knows the game by.
+- **Test token** — a token for Connect and Play on this machine only. It is never saved in the project or published.
+- **Messages** — how a message carries its readings:
+- **Format** — JSON, or CSV with a first line naming the columns.
+- **Records** — where the list of records is in a message (`data.sensors`). Empty: the message itself.
+- **Key** — the field naming a record's thing (`id`); `$topic` for the MQTT topic.
+- **Time** — the field holding when the reading was taken. Empty: when it arrived.
+- **Stale after** — seconds after which a thing's last reading counts as stale. 0: never.
+- **Recording** — messages kept from the source, played back on game time:
+- **Use recording** — play the recorded messages back instead of connecting.
+- **Loop** — play the recording again and again.
+
+**Connect** opens the source here in Studio and shows the latest record of every thing it reports; **From the latest
+reading** lists the values it carries as fields. **Record** keeps every message that arrives until **Stop**, to play
+back with **Use recording**: a twin that runs without its live feed.
 
 ### Input
 

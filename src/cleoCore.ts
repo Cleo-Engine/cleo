@@ -642,7 +642,7 @@ export {
     SOUNDS_GROUP, ownedSoundsGroup,
     Color, ColorAlpha, Vec2, Vec3, Vec4, CollisionLayer, CollisionMask,
     ClipName, SoundName, SocketName, TemplateName, NodeName, TriggerName, SpriteClipName, ActionName, SceneName, LayerName, ParamName, SliceName,
-    SurfaceName,
+    SurfaceName, DataSourceName, DataFieldName, PropertyPath,
 } from "./core/scripting/fieldTypes";
 export type { ProjectTriggers, ProjectActions } from "./core/scripting/fieldTypes";
 export {
@@ -656,6 +656,8 @@ export {
 } from "./core/properties/fieldRefs";
 export type { AssetFieldRef, NodePathRef, AssetTable, AssetResolver } from "./core/properties/fieldRefs";
 export { relativeNodePath, nodeAtRelativePath, livePathOf, liveNodeAtPath } from "./core/save/nodePaths";
+// Live data's seams into the core (the feature itself is src/modules/data): the sources a game was published with, and its hub.
+export { setDataSourceConfig, dataSourceConfig, onDataSourceConfig, setDataHubAccess, dataHubAccess, type DataHubAccess } from "./core/data/dataConfig";
 export {
     compilePropertyPath, isTransformPath, captureVisibility, snapshotValue, type PropertyAccessor,
 } from "./core/properties/propertyPath";

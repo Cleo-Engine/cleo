@@ -96,6 +96,12 @@ export type ParamName = string & { readonly __pick?: "param" };
 export type SliceName = string & { readonly __pick?: "slice" };
 /** One of the project's sound surfaces, by id (`Surfaces.get(id)`): what a collider or the ground is made of. */
 export type SurfaceName = string & { readonly __pick?: "surface" };
+/** One of the project's live data sources, by id (Options ▸ Project ▸ Data): what `Data.get` and a Data Binding read. */
+export type DataSourceName = string & { readonly __pick?: "dataSource" };
+/** A field of a live data source's records (`temp`, `state`). */
+export type DataFieldName = string & { readonly __pick?: "dataField" };
+/** A property of a node by dotted path (`light.intensity`, `model.material.properties.baseColor`). */
+export type PropertyPath = string & { readonly __pick?: "propertyPath" };
 /**
  * The trigger names a project's animators declare, one key each. Empty here, so a trigger is any string;
  * Studio augments it for a project's scripts (a generated `.cleo/types/project.d.ts`), which turns
@@ -146,6 +152,12 @@ export const ParamName: PropertyToken = propertyToken({ kind: 'name', name: 'par
 export const SliceName: PropertyToken = propertyToken({ kind: 'name', name: 'slice' });
 /** A sound surface's id (the declaration token for {@link SurfaceName}). */
 export const SurfaceName: PropertyToken = propertyToken({ kind: 'name', name: 'surface' });
+/** A live data source's id (the declaration token for {@link DataSourceName}). */
+export const DataSourceName: PropertyToken = propertyToken({ kind: 'name', name: 'dataSource' });
+/** A live data field's name (the declaration token for {@link DataFieldName}). */
+export const DataFieldName: PropertyToken = propertyToken({ kind: 'name', name: 'dataField' });
+/** A node property's dotted path (the declaration token for {@link PropertyPath}). */
+export const PropertyPath: PropertyToken = propertyToken({ kind: 'name', name: 'propertyPath' });
 /** An animator trigger name (the declaration token for {@link TriggerName}). */
 export const TriggerName: PropertyToken = propertyToken({ kind: 'name', name: 'trigger' });
 /** An input action name (the declaration token for {@link ActionName}). */

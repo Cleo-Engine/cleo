@@ -80,6 +80,7 @@ import {
   lightPresetsFor,
   applyPreset,
   JointNode,
+  DataBindingNode,
 } from 'cleo'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
@@ -100,7 +101,7 @@ import {
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
-  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon,
+  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
@@ -114,7 +115,7 @@ import { DEFAULT_TWO_D_SETTINGS, type ProjectTwoDSettings } from '../options/pro
 export const NEW_NODE_MIME = 'text/cleo-new-node';
 
 export type AddCategory = 'gameplay' | 'cameras' | 'lights' | 'audio' | 'sprites' | 'primitives' | 'complex'
-  | 'environment' | 'effects' | 'simulation' | 'uiLayout' | 'uiCore' | 'uiWidgets' | 'uiPresets';
+  | 'environment' | 'effects' | 'simulation' | 'data' | 'uiLayout' | 'uiCore' | 'uiWidgets' | 'uiPresets';
 
 // `doc` is the category's heading in the Add catalog docs, which is what its hover card shows. Literal
 // keys, so the docs coverage test can check each one resolves.
@@ -131,6 +132,7 @@ export const ADD_CATEGORIES: { value: AddCategory, label: string, doc: string }[
   { value: 'environment', label: 'Environment', doc: 'studio/scene-authoring#environment' },
   { value: 'effects', label: 'Effects', doc: 'studio/scene-authoring#effects' },
   { value: 'simulation', label: 'Simulation', doc: 'studio/scene-authoring#simulation' },
+  { value: 'data', label: 'Data', doc: 'studio/scene-authoring#data' },
   // UI categories: the UI Elements palette's half (see AddNew), which shows in UI mode and in a template.
   { value: 'uiLayout', label: 'Layout', doc: 'studio/scene-authoring#ui--layout' },
   { value: 'uiCore', label: 'Elements', doc: 'studio/scene-authoring#ui--elements' },
@@ -835,6 +837,12 @@ export const ADD_ITEMS: AddItem[] = [
     // +X, until its Type and Connected to say otherwise (docs/studio/joints.md).
     id: 'joint', label: 'Joint', icon: JointIcon, category: 'simulation', dimension: '3D',
     create: async () => new JointNode('joint'),
+  },
+  {
+    // A Data Binding, put under the selected node: it writes a field of a live data source into one of that node's
+    // properties (docs/studio/data.md). Pick its source, field and property in its card.
+    id: 'dataBinding', label: 'Data Binding', icon: DataBindingIcon, category: 'data', placeable: false,
+    create: async () => new DataBindingNode('Data Binding'),
   },
   {
     // A banner held along its top edge. Under a character it becomes a cape (Ride On: Chest).

@@ -59,6 +59,10 @@ function hostPage(gameUrl: string): string {
     try { await player.get('Nowhere', 'name'); step('refusal', 'none'); } catch (e) { step('refusal', String(e.message)); }
     await player.setVisible('Box', false);
     step('hidden', await player.pick(320, 180));
+    // Live data: the page feeds a source, and the Data Binding under the box moves it.
+    await player.data.push('Feed', [{ id: 'box', pos: [0, 2, 0] }]);
+    await new Promise(r => setTimeout(r, 300));
+    step('data', await player.get('Box', 'position'));
     result.ok = true;
   } catch (e) {
     result.error = String(e && e.message || e);
@@ -90,7 +94,9 @@ export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string
         scene: node({
           name: 'root', type: 'node', id: 'root',
           children: [
-            node({ type: 'model', name: 'Box', id: 'box', position: [3, 0.5, 0], groups: ['boxes'], model: box }),
+            node({ type: 'model', name: 'Box', id: 'box', position: [3, 0.5, 0], groups: ['boxes'], model: box, children: [
+                node({ type: 'dataBinding', name: 'Binding', id: 'binding', source: 'feed', field: 'pos', key: 'box', property: 'position' }),
+            ] }),
             node({ type: 'camera', name: 'Camera', id: 'camera', position: [0, 1, 6], rotation: [0, 180, 0],
               camera: { type: 'perspective', fov: 60, near: 0.1, far: 100 }, active: true }),
             node({ type: 'node', name: 'Relay', id: 'relay' }),
@@ -104,6 +110,7 @@ export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string
       render: { exposure: 1 },
       physics: { gravity: [0, -9.81, 0], backend: 'cannon', worker: 'off' },
       features: [...enabled].sort(),
+      data: { sources: [{ id: 'feed', name: 'Feed', transport: 'page', key: 'id' }] },
       embed: { enabled: true, allowedOrigins: [pageOrigin], permissions: { scenes: true, write: true, camera: true, events: true, data: true, capture: true } },
     },
   };

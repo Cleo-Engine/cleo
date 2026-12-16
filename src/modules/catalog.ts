@@ -16,7 +16,7 @@
 // A build profile, in effect (disabled classes and build options, detected from the project), with the compile
 // step replaced by choosing from what the player was built with.
 
-export type FeatureGroup = 'rendering' | 'world' | 'effects' | '2d' | 'simulation' | 'gameplay' | 'cinematic' | 'platform';
+export type FeatureGroup = 'rendering' | 'world' | 'effects' | '2d' | 'simulation' | 'gameplay' | 'cinematic' | 'data' | 'platform';
 
 export const FEATURE_GROUPS: readonly { id: FeatureGroup; label: string }[] = [
     { id: 'rendering', label: 'Rendering' },
@@ -26,6 +26,7 @@ export const FEATURE_GROUPS: readonly { id: FeatureGroup; label: string }[] = [
     { id: 'simulation', label: 'Simulation' },
     { id: 'gameplay', label: 'Gameplay' },
     { id: 'cinematic', label: 'Cinematic' },
+    { id: 'data', label: 'Data' },
     { id: 'platform', label: 'Platform' },
 ];
 
@@ -268,6 +269,14 @@ export const FEATURES: readonly FeatureDef[] = [
         description: 'Sequences: timed camera cuts, animation and events.',
         nodeTypes: ['sequence'],
         apiNames: ['SequenceNode', 'SequencePlayer'],
+    },
+
+    // --- Data ------------------------------------------------------------------------------------------------
+    {
+        id: 'data', label: 'Live data', group: 'data',
+        description: 'Data sources (WebSocket, SSE, HTTP, MQTT, the embedding page) and Data Binding nodes that write their readings into the scene.',
+        nodeTypes: ['dataBinding'],
+        apiNames: ['Data', 'DataBindingNode'],
     },
 
     // --- Platform --------------------------------------------------------------------------------------------

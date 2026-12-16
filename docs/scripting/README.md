@@ -27,6 +27,7 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [Loading screens](loading-screens.md) | The start-up splash and scene loading screens, restyled or your own; intro cards; the startup script |
 | [Saving and loading](save-game.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
 | [Multiplayer](multiplayer.md) | `this.net`, `@synced` fields, `@netcall` methods, `Net.emit`, `Game.random`: scripts in an online game |
+| [Live data](data.md) | `Data`: the game's data sources, their latest readings, each new one as it arrives |
 | [Embedding](embedding.md) | A web page that embeds the game and drives it: `cleo-embed.js`, the `page` event channel |
 | [Audio](audio.md) | Playing sound |
 | [Rendering](rendering.md) | Materials, lights, cameras, post-processing |

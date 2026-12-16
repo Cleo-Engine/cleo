@@ -13,11 +13,12 @@
 /** What a NAME field names: the inspector lists the names of that kind the node can reach. */
 export type NameKind =
     | 'clip' | 'sound' | 'socket' | 'template' | 'node' | 'trigger' | 'spriteClip'
-    | 'action' | 'scene' | 'layer' | 'param' | 'slice' | 'surface';
+    | 'action' | 'scene' | 'layer' | 'param' | 'slice' | 'surface'
+    | 'dataSource' | 'dataField' | 'propertyPath';
 
 export const NAME_KINDS: readonly NameKind[] = [
     'clip', 'sound', 'socket', 'template', 'node', 'trigger', 'spriteClip', 'action', 'scene', 'layer', 'param', 'slice',
-    'surface',
+    'surface', 'dataSource', 'dataField', 'propertyPath',
 ];
 
 /**
@@ -139,6 +140,8 @@ const NAMED: Record<string, PropertyType> = {
     scenename: { kind: 'name', name: 'scene' }, layername: { kind: 'name', name: 'layer' },
     paramname: { kind: 'name', name: 'param' }, slicename: { kind: 'name', name: 'slice' },
     surfacename: { kind: 'name', name: 'surface' },
+    datasourcename: { kind: 'name', name: 'dataSource' }, datafieldname: { kind: 'name', name: 'dataField' },
+    propertypath: { kind: 'name', name: 'propertyPath' },
     collisionlayer: { kind: 'layers' }, collisionmask: { kind: 'layers', mask: true },
     material: { kind: 'asset', asset: 'material' }, texture: { kind: 'asset', asset: 'texture' },
     sound: { kind: 'asset', asset: 'sound' }, tileset: { kind: 'asset', asset: 'tileset' },
@@ -226,6 +229,7 @@ const NAME_LABEL: Record<NameKind, string> = {
     clip: 'ClipName', sound: 'SoundName', socket: 'SocketName', template: 'TemplateName', node: 'NodeName',
     trigger: 'TriggerName', spriteClip: 'SpriteClipName', action: 'ActionName', scene: 'SceneName',
     layer: 'LayerName', param: 'ParamName', slice: 'SliceName', surface: 'SurfaceName',
+    dataSource: 'DataSourceName', dataField: 'DataFieldName', propertyPath: 'PropertyPath',
 };
 const ASSET_LABEL: Record<AssetFieldKind, string> = { material: 'Material', texture: 'Texture', sound: 'Sound', tileset: 'Tileset', spriteEffect: 'SpriteEffect' };
 

@@ -23,4 +23,5 @@ export const FEATURE_LOADERS: Readonly<Record<string, () => Promise<{ default: F
     ai: () => import("./ai/index"),
     vehicles: () => import("./vehicles/index"),
     joints: () => import("./joints/index"),
+    data: () => import("./data/index"),
 };

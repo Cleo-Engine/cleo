@@ -126,7 +126,7 @@ if (report.error) { console.error(`FAIL ${report.error}`); console.error(JSON.st
 // 4. Check each step.
 const s = report.steps;
 const checks = [
-  ['handshake', s.ready?.scene === 'Main' && s.ready?.scenes?.join() === 'Main,Site' && s.ready?.contract >= 92, s.ready],
+  ['handshake', s.ready?.scene === 'Main' && s.ready?.scenes?.join() === 'Main,Site' && s.ready?.contract >= 93, s.ready],
   ['find by group', s.find?.length === 1 && s.find[0].path === 'Box', s.find],
   ['set then get', JSON.stringify(s.get?.position) === '[0,0.5,0]' && s.get?.name === 'Box', s.get],
   ['camera', s.camera?.node?.name === 'Camera' && s.camera.position?.join() === '0,1.5,5', s.camera],
@@ -136,6 +136,7 @@ const checks = [
   ['capture', s.capture?.width > 0 && s.capture.bytes > 100, s.capture],
   ['refusal', /No node 'Nowhere'/.test(s.refusal ?? ''), s.refusal],
   ['hidden node not picked', s.hidden === null, s.hidden],
+  ['live data moves the box', JSON.stringify(s.data?.position) === '[0,2,0]', s.data],
 ];
 let failed = 0;
 for (const [name, ok, value] of checks) {

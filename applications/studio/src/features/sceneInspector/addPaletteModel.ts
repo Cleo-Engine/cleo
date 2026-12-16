@@ -3,7 +3,7 @@ import {
   ADD_ITEMS, addItemCategory, addMenuCategories, findAddItem, offeredIn,
   type AddCategory, type AddDimension, type AddItem,
 } from './addCatalog';
-import { CameraIcon, ClothIcon, ControllerAddIcon, LightIcon, ParticlesIcon, SkyAtmosphereIcon, SoundIcon, SpriteIcon } from './nodeIcons';
+import { CameraIcon, ClothIcon, ControllerAddIcon, DataBindingIcon, LightIcon, ParticlesIcon, SkyAtmosphereIcon, SoundIcon, SpriteIcon } from './nodeIcons';
 import { CubeIcon, TorusKnotIcon } from './primitiveIcons';
 import { SliderIcon, StackIcon, TextIcon } from './uiIcons';
 import { GroupIcon } from './menuIcons';
@@ -46,6 +46,7 @@ export const ADD_CATEGORY_GLYPH: Record<AddCategory, React.ComponentType> = {
   environment: SkyAtmosphereIcon,
   effects: ParticlesIcon,
   simulation: ClothIcon,
+  data: DataBindingIcon,
   uiLayout: StackIcon,
   uiCore: TextIcon,
   uiWidgets: SliderIcon,

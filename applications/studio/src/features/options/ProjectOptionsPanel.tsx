@@ -18,6 +18,7 @@ import PublishedGameOptions from './PublishedGameOptions'
 import AudioOptions from './AudioOptions'
 import CreditsOptions from './CreditsOptions'
 import EmbedOptions from './EmbedOptions'
+import DataSourcesOptions from './DataSourcesOptions'
 import { useCreatorProjectLink } from '../creator/useCreatorLink'
 
 // Options ▸ Project: what belongs to THIS game and travels with it — its name, its saves, its published game (the
@@ -36,6 +37,7 @@ export default function ProjectOptionsPanel({ active = true }: { active?: boolea
       { value: 'credits', label: 'Credits', doc: 'studio/options#credits', render: () => <CreditsOptions /> },
       { value: 'netsync', label: 'NetSync', doc: 'studio/options#netsync', render: () => <NetSyncOptions /> },
       { value: 'embed', label: 'Embedding', doc: 'studio/options#embedding', render: () => <EmbedOptions /> },
+      { value: 'data', label: 'Data', doc: 'studio/options#data', render: () => <DataSourcesOptions /> },
       { value: 'input', label: 'Input', doc: 'studio/options#input', render: () => <InputPage /> },
       { value: 'layers', label: 'Layers', doc: 'studio/options#layers', render: () => <CollisionLayersPage /> },
       { value: 'audio', label: 'Audio', doc: 'studio/options#audio', render: () => <AudioOptions /> },

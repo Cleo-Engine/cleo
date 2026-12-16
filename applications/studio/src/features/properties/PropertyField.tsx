@@ -10,6 +10,7 @@ import {
 } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
+import { dataSourcesOf } from '../options/projectSettings'
 import MaterialPicker from '../terrainMaterials/MaterialPicker'
 import TextureSlotPicker from '../texture/TextureSlotPicker'
 import NodeRefInput from '../nodeInspector/NodeRefInput'
@@ -59,6 +60,7 @@ export function usePickContext(): PickContext {
   return {
     sceneRoot: editorScene?.root, rigs, animations, templates, animControllers,
     actions, scenes: (sceneList ?? []).map(s => s.name), layers: projectSettings?.collisionLayers ?? [], surfaces,
+    dataSources: dataSourcesOf(projectSettings),
   }
 }
 

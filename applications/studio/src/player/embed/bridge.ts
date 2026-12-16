@@ -8,7 +8,7 @@
 // - A player part of its own (vite.player.config.ts PLAYER_FEATURES `embed`): a game without embedding ships none
 //   of it.
 
-import { Events, Game, InputSystem } from 'cleo';
+import { Events, Game, InputSystem, dataHubAccess } from 'cleo';
 import { encode, grabFrame } from '../../features/agentBridge/capture';
 import { PLAYER_CONTRACT } from '../../features/publish/pack';
 import type { PlayerHandle } from '../boot';
@@ -87,7 +87,8 @@ export function startEmbedBridge(handle: PlayerHandle, rawConfig: unknown, optio
       finally { echo = outer; }
     },
     watchPicks: (click, hover) => picks.watch(click, hover),
-    data: options.data,
+    // The Live data feature's hub, when the game was built with it.
+    data: options.data ?? dataHubAccess() ?? undefined,
   };
   const commands = createEmbedCommands(host, config.permissions);
 

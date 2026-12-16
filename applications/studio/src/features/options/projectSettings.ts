@@ -243,6 +243,40 @@ export interface ProjectSettings {
    * when the file does not say it: read it through {@link embedOf}.
    */
   embed?: EmbedConfig;
+  /**
+   * The game's live data sources (Options ▸ Project ▸ Data; the Live data feature, src/data in the engine): where each
+   * reads its readings from and how. Published as `config.data.sources`, minus nothing secret (a token is never kept
+   * here). Absent until one is made, and kept absent by the parse when the file does not say it: read it through
+   * {@link dataSourcesOf}.
+   */
+  data?: ProjectDataSettings;
+}
+
+/** The project's live data (see ProjectSettings.data). */
+export interface ProjectDataSettings {
+  /** Each source's settings, as the engine's parseDataSourceDef reads them (Studio edits them through it). */
+  sources: DataSourceSettings[];
+}
+
+/** A data source as kept here: the engine reads the rest of it (src/data/source.ts). */
+export type DataSourceSettings = { id: string; name: string; fields: { name: string }[] } & Record<string, unknown>;
+
+/** The project's data sources (see ProjectSettings.data): none until one is made. */
+export const dataSourcesOf = (s: { data?: ProjectDataSettings } | null | undefined): DataSourceSettings[] => s?.data?.sources ?? [];
+
+/** `raw` as the project's data sources: each one an object with an id and a name, its fields a list. */
+function parseDataSettings(raw: unknown): ProjectDataSettings {
+  const list = Array.isArray((raw as any)?.sources) ? (raw as any).sources as unknown[] : [];
+  const seen = new Set<string>();
+  const sources: DataSourceSettings[] = [];
+  for (const s of list) {
+    if (!s || typeof s !== 'object') continue;
+    const o = s as Record<string, unknown>;
+    if (typeof o.id !== 'string' || !o.id || typeof o.name !== 'string' || !o.name.trim() || seen.has(o.id)) continue;
+    seen.add(o.id);
+    sources.push({ ...o, id: o.id, name: o.name, fields: Array.isArray(o.fields) ? (o.fields as { name: string }[]).filter(f => f && typeof f.name === 'string') : [] });
+  }
+  return { sources };
 }
 
 /** The project's embedding settings (see ProjectSettings.embed): off, with no page allowed, until set. */
@@ -567,6 +601,8 @@ export function parseProjectSettings(raw: unknown): ProjectSettings {
     ...(o.strings !== undefined ? { strings: (o.strings && typeof o.strings === 'object' ? o.strings : {}) as UIStringTables } : {}),
     // Only when the file has it (see ProjectSettings.embed).
     ...(o.embed !== undefined ? { embed: parseEmbedConfig(o.embed) } : {}),
+    // Likewise (see ProjectSettings.data).
+    ...(o.data !== undefined ? { data: parseDataSettings(o.data) } : {}),
   };
 }
 
@@ -608,6 +644,8 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
     ...(s.uiTheme ? { uiTheme: s.uiTheme } : {}),
     // The string tables: the player picks the language closest to the player's own.
     ...(s.strings?.locales?.length ? { strings: s.strings } : {}),
+    // The live data sources (the Live data feature): the player hands them to the engine before the first scene.
+    ...(s.data?.sources?.length ? { data: { sources: s.data.sources.map(source => ({ ...source })) } } : {}),
     // Embedding (the player's embed/bridge.ts): only in a game that allows it, so others ship none of the bridge.
     ...(s.embed?.enabled ? { embed: {
       enabled: true, allowedOrigins: [...s.embed.allowedOrigins], permissions: { ...s.embed.permissions },

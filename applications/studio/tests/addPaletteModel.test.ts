@@ -16,8 +16,8 @@ const firstIds = (p: Partial<PaletteInput>, n = 3) => paletteSections(input(p)).
 
 describe('the palette sections', () => {
   it('lists every category of its half, in the catalog order, and the 2D view first in 2D', () => {
-    expect(sectionIds({})).toEqual(['gameplay', 'cameras', 'lights', 'audio', 'sprites', 'primitives', 'complex', 'environment', 'effects', 'simulation'])
-    expect(sectionIds({ dimension: '2D' })).toEqual(['sprites', 'gameplay', 'lights', 'audio', 'effects'])
+    expect(sectionIds({})).toEqual(['gameplay', 'cameras', 'lights', 'audio', 'sprites', 'primitives', 'complex', 'environment', 'effects', 'simulation', 'data'])
+    expect(sectionIds({ dimension: '2D' })).toEqual(['sprites', 'gameplay', 'lights', 'audio', 'effects', 'data'])
     expect(sectionIds({ scope: 'ui' })).toEqual(['uiLayout', 'uiCore', 'uiWidgets', 'uiPresets'])
   })
 

@@ -1,5 +1,6 @@
 import {
-  ModelNode, AnimatedModel, AnimatedSpriteNode, SoundNode, MusicNode, DialogueNode, JointNode, ownedSoundsGroup, isEditorOwnedName,
+  ModelNode, AnimatedModel, AnimatedSpriteNode, SoundNode, MusicNode, DialogueNode, JointNode, DataBindingNode, ownedSoundsGroup, isEditorOwnedName,
+  dataHub, keyableProperties,
   splitEventName, eventChannelOr, MUSIC_EVENTS, DIALOGUE_EVENTS, JOINT_EVENTS, ANIMATION_CHANNEL,
   type Node, type AnimationStateMachine, type NameKind,
 } from 'cleo'
@@ -33,6 +34,8 @@ export type PickContext = {
   layers?: readonly string[]
   /** The project's sound surfaces (a `SurfaceName` holds the id, shown by name). */
   surfaces?: readonly { id: string; name: string }[]
+  /** The project's live data sources (a `DataSourceName` holds the id, shown by name), with the fields each declares. */
+  dataSources?: readonly { id: string; name: string; fields: readonly { name: string }[] }[]
 }
 
 const isHelper = (n: Node) => isEditorOwnedName(n.name)
@@ -219,18 +222,57 @@ export function pickChoices(kind: NameKind, node: Node, ctx: PickContext): PickC
     case 'layer': return unique((ctx.layers ?? []).filter(Boolean).map(value => ({ value })))
     case 'slice': return unique(sliceChoices(node))
     case 'surface': return (ctx.surfaces ?? []).map(s => ({ value: s.id, label: s.name }))
+    case 'dataSource': return (ctx.dataSources ?? []).map(s => ({ value: s.id, label: s.name }))
+    case 'dataField': return unique(dataFieldChoices(node, ctx))
+    case 'propertyPath': return unique(propertyPathChoices(node))
   }
+}
+
+/**
+ * A Data Binding's (or a script's) data field: the fields its source declares, then those its latest readings carry
+ * (a source that keeps every value names none of them until one arrives, in Options ▸ Project ▸ Data's Connect or Play).
+ */
+function dataFieldChoices(node: Node, ctx: PickContext): PickChoice[] {
+  const sourceId = node instanceof DataBindingNode ? node.source : ''
+  const sources = sourceId ? (ctx.dataSources ?? []).filter(s => s.id === sourceId || s.name === sourceId) : (ctx.dataSources ?? [])
+  const out: PickChoice[] = []
+  for (const s of sources) {
+    for (const f of s.fields) out.push({ value: f.name, group: s.name })
+    for (const name of Object.keys(dataHub().state(s.id)?.last?.values ?? {})) out.push({ value: name, group: s.name })
+  }
+  return out
+}
+
+/**
+ * The properties a property path can name: those of the node a Data Binding writes to (its parent, the node it names,
+ * or the first it would match), else of the node itself. What the Sequencer keys (keyableProperties).
+ */
+function propertyPathChoices(node: Node): PickChoice[] {
+  let target: Node | null | undefined = node
+  if (node instanceof DataBindingNode) {
+    if (node.target === 'node') target = node.targetId ? node.scene?.getNodeById(node.targetId) : null
+    else if (node.target === 'match') {
+      const isCandidate = (n: Node) => !(n instanceof DataBindingNode) && !isHelper(n) && !n.name.startsWith('__')
+      if (node.matchIn === 'group') target = node.scene?.nodesInGroup(node.matchGroup).find(isCandidate)
+      else {
+        const root = node.matchRootId ? node.scene?.getNodeById(node.matchRootId) : node.parent
+        target = root?.children.find(isCandidate)
+      }
+    } else target = node.parent
+  }
+  if (!target) return []
+  return keyableProperties(target).map(p => ({ value: p.path, label: p.label ? `${p.label} (${p.path})` : p.path }))
 }
 
 /** Header text for a field's picker, e.g. "Clips of Player". */
 export const PICK_LABEL: Record<NameKind, string> = {
   clip: 'clip', sound: 'sound cue', socket: 'socket', template: 'template', node: 'node', trigger: 'animator trigger',
   spriteClip: 'sprite clip', param: 'animator parameter', action: 'input action', scene: 'scene', layer: 'collision layer',
-  slice: 'sound slice', surface: 'surface',
+  slice: 'sound slice', surface: 'surface', dataSource: 'data source', dataField: 'data field', propertyPath: 'property',
 }
 
 /** Names only those the project declares can be: picked from the list, never typed. */
-export const PICK_ONLY: ReadonlySet<NameKind> = new Set<NameKind>(['trigger', 'action', 'scene', 'layer', 'surface'])
+export const PICK_ONLY: ReadonlySet<NameKind> = new Set<NameKind>(['trigger', 'action', 'scene', 'layer', 'surface', 'dataSource'])
 
 /** What an animator fires of its own on the animation channel, besides its clips' markers. */
 const ANIMATION_EVENTS = ['StateEnter', 'StateExit', 'ActionFinished', 'ClipFinished', 'TriggerStarted', 'TriggerEnded'] as const
