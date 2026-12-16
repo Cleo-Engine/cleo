@@ -9,19 +9,13 @@ undone by **Stop**, whether a script made them or the panel did.
 ![The Dungeon example in Play: torch and fire point lights, shadows, bloom](../media/dungeon-torches.jpg)
 
 Every field with its type and default is in [Render settings](../reference/render-settings.md); this
-page is about using them.
+page is about using them. Which graphics API draws it all, WebGPU or WebGL 2, is a setting of this machine, under
+[Options ▸ Engine ▸ Runtime](options.md#runtime).
 
 ## Renderer Settings
 
-The **Renderer** page, section by section in panel order. The debug channels and the graphics API
-are ways of looking at a scene rather than part of it, so neither is saved with the scene.
-
-### Graphics API
-
-Which API drives the renderer, **WebGL 2** or **WebGPU**. The choice is a request, applied on the
-next editor reload: a graphics context cannot change API underneath the buffers, textures and
-programs already built on it. It belongs to this machine, not to the scene or the project. The API
-in use is marked *running*; a WebGPU request that could not be met says why and runs on WebGL 2.
+The **Renderer** page, section by section in panel order. The debug channels are a way of looking at a
+scene rather than part of it, so they are not saved with the scene.
 
 ### 2D Scenes
 

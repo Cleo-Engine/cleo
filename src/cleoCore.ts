@@ -329,7 +329,8 @@ export { customSeedTemplate, customSeedUniforms, tryCompileCustom, assembleCusto
          setWgslTranslator, hasWgslTranslator, vulkanUnsupportedReason, customWgslHash } from "./graphics/systems/customShaders";
 export type { ShaderDialect, WgslTranslator } from "./graphics/systems/customShaders";
 export { webgpuAvailableInBrowser, WEBGPU_IMPLEMENTED } from "./graphics/rhi/backendSelect";
-export type { BackendKind } from "./graphics/rhi/device";
+export type { BackendKind, DeviceCapabilities } from "./graphics/rhi/device";
+export { readHardwareInfo, type HardwareInfo } from "./graphics/rhi/hardwareInfo";
 export { Renderer, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "./graphics/renderer";
 export type { SkeletonOverlay, RenderSettings, QualityPreset, ToneMapper, Pipeline2D } from "./graphics/renderer";
 export { Skybox } from "./graphics/skybox";

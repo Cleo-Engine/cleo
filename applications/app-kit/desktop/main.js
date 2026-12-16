@@ -30,6 +30,11 @@ const isDev = process.env.CLEO_DEV === '1';
 // this switch until Electron 46; it only adds the API, so nothing else on the page changes.
 app.commandLine.appendSwitch('enable-blink-features', 'CanvasDrawElement');
 
+// The WebGPU adapter then names the GPU, its driver and the native API under WebGPU (Options ▸ Engine ▸ Runtime shows
+// them), which Chromium keeps from ordinary pages. Studio's shell only: a published build has its own
+// (gameTemplates.js), without it.
+app.commandLine.appendSwitch('enable-webgpu-developer-features');
+
 // --- The data folder ----------------------------------------------------------------------------
 //
 // Where the Windows installer was told to keep Studio's data (cleo-studio.ini beside the executable): userData

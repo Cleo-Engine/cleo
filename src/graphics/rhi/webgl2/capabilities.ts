@@ -1,4 +1,5 @@
 import type { DeviceCapabilities } from '../device';
+import { parseRendererName } from '../gpuName';
 
 // Read the WebGL2 device's real limits back, once, at boot. Takes its context by injection: this runs
 // while the context is being acquired, before the `gl` live binding is published.
@@ -91,10 +92,27 @@ function readAdapterInfo(gl: WebGL2RenderingContext): DeviceCapabilities['adapte
     const device = String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) ?? '');
     if (!vendor && !device) return undefined;
 
+    const { name, nativeApi, software } = parseRendererName(device);
     return {
         vendor,
         architecture: '',
         device,
         description: [vendor, device].filter(Boolean).join(' — '),
+        ...(name ? { name } : {}),
+        ...(nativeApi ? { nativeApi } : {}),
+        ...(software ? { software } : {}),
     };
+}
+
+/**
+ * The GPU as WebGL names it, through a context of its own that is dropped at once: for a WebGPU device whose browser
+ * withholds the name (rhi/hardwareInfo.ts). Asks for the same GPU, though a browser may still give each API another.
+ */
+export function probeAdapter(): DeviceCapabilities['adapterInfo'] {
+    if (typeof document === 'undefined') return undefined;
+    const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
+    if (!gl) return undefined;
+    const info = readAdapterInfo(gl);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return info;
 }

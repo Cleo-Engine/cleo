@@ -64,7 +64,7 @@ The JPEGs were saved with Pillow at quality 88 and 1280 px wide.
 
 1. **Install the Valley once** (and the Dungeon, with `x.slug === 'dungeon'`). Each persists in the capture profile:
    ```
-   curl -X POST 127.0.0.1:8095/eval -d "localStorage.setItem('cleo_renderer_backend','webgpu');
+   curl -X POST 127.0.0.1:8095/eval -d "localStorage.removeItem('cleo_renderer_backend');
      const ex = await import('/src/utils/examples.ts'); const e = (await ex.loadExampleIndex()).find(x => x.slug === 'valley');
      setTimeout(() => ex.importExample(e, undefined, true), 0)"
    ```

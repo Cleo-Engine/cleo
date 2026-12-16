@@ -100,6 +100,15 @@ export interface DeviceCapabilities {
         readonly architecture: string;
         readonly device: string;
         readonly description: string;
+        /** The GPU's name alone, where the API gives one (rhi/hardwareInfo.ts shows it). */
+        readonly name?: string;
+        /** The native API underneath (`Direct3D 12`), where the browser says which. */
+        readonly nativeApi?: string;
+        /** `discrete GPU`, `integrated GPU` or `CPU`, as the API words it. */
+        readonly type?: string;
+        readonly driver?: string;
+        /** Drawn by the processor, with no GPU behind it. */
+        readonly software?: boolean;
     };
 }
 

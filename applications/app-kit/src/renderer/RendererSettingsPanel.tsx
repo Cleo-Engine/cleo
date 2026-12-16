@@ -9,7 +9,6 @@ import { DocScope, Section, Slider, Toggle, Field, NumberInput, PresetMenu, Segm
 // The renderer's labels ("Foliage Density", "LOD1 Detail") are longer than the inspector's; at the shared
 // 12px they wrap in Field's default 70px column.
 const LABEL_W = 'w-[112px]';
-import BackendSelector from './BackendSelector';
 import ExposureSettingsFields from './ExposureSettingsFields';
 import Collapsable from '../ui/Collapsable';
 
@@ -505,10 +504,6 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
     <DocScope page='studio/rendering'>
     <div className='h-full overflow-y-auto p-3 text-ui-sm text-fg'>
       <div className='w-full'>
-      <Collapsable title='Graphics API' persistKey='renderer.graphics-api'><div className='w-full p-2'>
-        <BackendSelector />
-      </div></Collapsable>
-
       {/* How a 2D scene draws: the flat 2D frame (none of the 3D passes), or the whole 3D frame under it
           for a 2.5D scene that mixes models and 3D lights in. A 3D scene ignores it. */}
       <Collapsable title='2D Scenes' persistKey='renderer.2d-scenes' defaultOpen={false}><div className='w-full p-2'>

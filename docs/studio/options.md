@@ -5,7 +5,7 @@ node or an asset. It shows three panels over a live viewport, so a change can be
 
 | Panel | Holds | Scope |
 |---|---|---|
-| **Engine** | How the engine renders and runs this game | Renderer: the open scene. Runtime: the project |
+| **Engine** | How the engine renders and runs this application | Renderer: the open scene. Runtime: the project, except its Graphics, which is this machine's |
 | **Studio** | How Studio behaves for you | This machine, every project |
 | **Project** | What belongs to this application and travels with it | The project (exported in bundles) |
 
@@ -33,7 +33,31 @@ The live frame-time breakdown: what the frame costs, and where. See
 ### Runtime
 
 How every scene runs, project-wide: applied live in Studio's Play and shipped in the published
-game's config.
+application's config. **Graphics** is the exception: it belongs to this machine.
+
+**Graphics**
+
+The graphics API Studio renders with on this machine, and the hardware it runs on. The choice is yours alone: it is
+saved neither with the project nor with the scene, and Cleo Creator shares it.
+
+| Option | Default | Does |
+|---|---|---|
+| **Render API** | WebGPU | What drives the renderer: *WebGPU*, or *WebGL 2* for a browser or graphics card without it. It applies when Studio reloads, which **Reload now** does, asking first about unsaved work. Where WebGPU cannot start, Studio runs on WebGL 2 and says why here. A project can publish for either whatever this is set to: see [Published application](#published-application). |
+
+Below it is what Studio is running on. A browser tells a page little about the graphics card; the desktop app has all
+of it. A line the browser gives nothing for is left out.
+
+| Line | Shows |
+|---|---|
+| **Running on** | The graphics API in use now, which differs from **Render API** until Studio reloads, or when WebGPU could not start. |
+| **Native API** | The system's own graphics API underneath: Direct3D, Vulkan, Metal or OpenGL. *Expected, not reported* means the browser does not say, and this is the one it normally uses on this system. |
+| **GPU** | The graphics card doing the drawing. On a computer with two, this is the one Studio was given. |
+| **GPU type** | *Discrete* (a card of its own), *Integrated* (part of the processor) or *Software* (no graphics card: the processor draws, slowly). |
+| **Architecture** | The family of graphics cards it belongs to, as its maker names it. |
+| **Driver** | The version of the graphics driver, worth quoting when you report a rendering problem. |
+| **Compute shaders** | Whether the graphics card can run general work, such as culling foliage and simulating particles. WebGPU only. |
+| **GPU timing** | Whether the [Performance HUD](rendering.md#performance-hud) can measure the graphics card's time for each pass. |
+| **Largest texture** | The widest and tallest image the renderer can use here, in pixels. |
 
 **Physics**
 
@@ -269,10 +293,10 @@ Where the application starts, and which of the project's scenes it carries.
 
 What the application runs on, whoever plays it: the same on the web and on the desktop.
 
-- **Graphics API** — what the game draws with. *Same as Studio* is the one this Studio is set to run on
-  (Options ▸ Engine ▸ Renderer ▸ Graphics API, a setting of this machine), read when you publish; *WebGPU* or
-  *WebGL 2* fixes it for the project, whoever publishes. A game asked to run on WebGPU where there is none runs on
-  WebGL 2 if it carries the WebGL 2 shaders (below), and says it needs WebGPU if not. The game writes what it runs
+- **Graphics API** — what the application draws with. *Same as Studio* is the one this Studio is set to run on
+  (Options ▸ Engine ▸ Runtime ▸ Render API, a setting of this machine), read when you publish; *WebGPU* or
+  *WebGL 2* fixes it for the project, whoever publishes. An application asked to run on WebGPU where there is none runs on
+  WebGL 2 if it carries the WebGL 2 shaders (below), and says it needs WebGPU if not. The application writes what it runs
   on to the browser console as it starts, with the reason when it is not what it was asked for.
 - **WebGL 2 fallback** — ship the WebGL 2 versions of the shaders too, so a WebGPU application also runs where WebGPU
   does not. Off makes a WebGPU-only application, lighter by its GLSL shaders, which tells a player whose browser or

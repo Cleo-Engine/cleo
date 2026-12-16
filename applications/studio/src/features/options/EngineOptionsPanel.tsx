@@ -11,9 +11,11 @@ import {
   type EngineRuntimeSettings, type PhysicsBackendSetting, type PhysicsWorkerSetting,
 } from './projectSettings'
 import { editorPrefsStore, useEditorPrefs } from './editorPrefs'
+import GraphicsOptions from './GraphicsOptions'
 
-// Options ▸ Engine: how the engine renders and runs THIS game. Renderer settings are saved with the open
-// scene (each scene keeps its own look); the runtime settings are project-wide and ship in the build.
+// Options ▸ Engine: how the engine renders and runs THIS application. Renderer settings are saved with the open
+// scene (each scene keeps its own look); the runtime settings are project-wide and ship in the build, but for
+// Runtime's Graphics, which is this machine's.
 
 /**
  * `active`: whether the panel is on screen (its dock tab selected). Its sections are docked inside it (OptionsDock);
@@ -69,6 +71,8 @@ function RuntimeOptions() {
   return (
     <OptionsPageBody>
       {/* The explanations live in docs/studio/options.md › Runtime: each Field label's card is its row there. */}
+      <GraphicsOptions />
+
       <Section title='Physics'>
         <Field label='Gravity (m/s²)' labelClassName={OPTION_LABEL}>
           <VectorInput value={e.gravity} onChange={v => set({ gravity: [v[0], v[1], v[2]] })}

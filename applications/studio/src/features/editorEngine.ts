@@ -47,7 +47,7 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
     graphics: {
       clearColor: EDITOR_CLEAR_COLOR,
       // A request, resolved against what this build and browser can provide — the renderer reports the
-      // outcome through `backendFallbackReason`, which Renderer Settings shows. Read here because a context's
+      // outcome through `backendFallbackReason`, which Options ▸ Engine ▸ Runtime shows. Read here because a context's
       // API cannot change once resources exist on it.
       backend: readBackendPreference(),
       // Only the core and editor programs at boot: each project's own are linked before its scene parses

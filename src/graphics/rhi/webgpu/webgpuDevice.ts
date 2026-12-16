@@ -31,6 +31,7 @@ import type { PrimitiveTopology,
     ShaderStageFlags, IndexFormat, BlendState, ShaderResource, TextureConfigureDescriptor, AddressMode,
 } from '../types';
 import { resolveSampler, samplerKey } from '../samplerState';
+import { nativeApiName } from '../gpuName';
 import { TEXTURE_FORMAT_INFO, textureByteSize, isDepthFormat, ShaderStage, TextureUsage,
          isTriangleTopology } from '../types';
 
@@ -1993,7 +1994,12 @@ export async function acquireWebGPUDevice(
         }
     }
 
-    const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo }).info;
+    // `backend`, `type` and `driver` are Chromium's, given only to a page with its WebGPU developer features on
+    // (Studio's desktop app turns them on); everywhere else they are absent, and `device` and `description` are ''.
+    const info = (adapter as GPUAdapter & {
+        info?: GPUAdapterInfo & { backend?: string; type?: string; driver?: string };
+    }).info;
+    const nativeApi = nativeApiName(info?.backend ?? '');
     const limits = device.limits;
     const capabilities: DeviceCapabilities = {
         backend: 'webgpu',
@@ -2031,6 +2037,11 @@ export async function acquireWebGPUDevice(
                     architecture: info.architecture ?? '',
                     device: info.device ?? '',
                     description: info.description ?? '',
+                    ...(info.description ? { name: info.description } : {}),
+                    ...(nativeApi ? { nativeApi } : {}),
+                    ...(info.type ? { type: info.type } : {}),
+                    ...(info.driver ? { driver: info.driver } : {}),
+                    ...(info.isFallbackAdapter ? { software: true } : {}),
                 },
             }
             : {}),

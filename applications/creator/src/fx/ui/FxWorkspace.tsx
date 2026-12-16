@@ -123,8 +123,8 @@ export function FxWorkspace() {
   const bake = useGeneration({ title: 'Baking the flipbook' });
   const gpu = hasCompute && useGpu;
   // The GPU solver needs compute, which only the WebGPU backend has, and the backend is fixed when the engine is
-  // built. WebGL 2 is the default wherever nothing was picked (a fresh install, a new origin), so on WebGL 2 the
-  // switch turns the backend to WebGPU and reloads, as View ▸ WebGPU does. Unavailable only where WebGPU is.
+  // built. On a Creator set to WebGL 2 the switch turns the backend to WebGPU and reloads, as View ▸ WebGPU does.
+  // Unavailable only where WebGPU is.
   const fellBack = (instance?.renderer as { backendFallbackReason?: string | null } | undefined)?.backendFallbackReason;
   const gpuBlocked = hasCompute ? null
     : !webgpuAvailableInBrowser() ? 'This browser does not expose WebGPU.'
