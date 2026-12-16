@@ -656,6 +656,9 @@ export {
 } from "./core/properties/fieldRefs";
 export type { AssetFieldRef, NodePathRef, AssetTable, AssetResolver } from "./core/properties/fieldRefs";
 export { relativeNodePath, nodeAtRelativePath } from "./core/save/nodePaths";
+export {
+    compilePropertyPath, isTransformPath, captureVisibility, snapshotValue, type PropertyAccessor,
+} from "./core/properties/propertyPath";
 import "./core/properties/assetKinds";
 // What the script compile calls for decorators, and what reads them back. The decorators themselves (@child,
 // @onAction, @attribute, @save, …) are 'cleo/decorators' (./decorators.ts), registered at the end of this file.

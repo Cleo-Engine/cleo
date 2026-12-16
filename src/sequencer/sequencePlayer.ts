@@ -5,7 +5,7 @@ import {
     aimFromDirection, clamp01, evaluateKeyedNumber, evaluateKeyedStep, evaluateKeyedVector, rampWeight, smoothstep,
     Spline3, type Vec3Tuple,
 } from '../core/math';
-import { captureVisibility, compilePropertyPath, isTransformPath, snapshotValue, type PropertyAccessor } from './propertyPath';
+import { captureVisibility, compilePropertyPath, isTransformPath, snapshotValue, type PropertyAccessor } from '../core/properties/propertyPath';
 import { blendPresetValue, presetFields, sequencePresetsFor } from './presetRegistry';
 import type {
     AnimationTrack, AudioTrack, CameraCutTrack, EventKey, EventTrack, FoliageTrack, PathSection, PathTrack, ControlTrack,

@@ -1,6 +1,7 @@
 /**
  * Dotted property paths over live objects — `hour`, `camera.fov`, `light.intensity`, `opacity`,
- * `properties.waveStrength` — compiled once and then read and written every frame by a sequence.
+ * `properties.waveStrength` — compiled once and then read and written every frame: by a sequence, a data
+ * binding, or a page that embeds the game.
  *
  * A segment walks an own property, an accessor anywhere up the prototype chain, an array index, or a
  * `Map` key (a material's `properties`). The transform has methods rather than plain setters on a node, so

@@ -5,7 +5,6 @@ export {
 } from "../../core/scene/nodes/sequenceNode";
 export { SequencePlayer, type SequencePlayerHost, type SequenceEventListener, type SequencePose } from "../../sequencer/sequencePlayer";
 export { parseSequence, emptySequence, parseSequenceCurve } from "../../sequencer/parse";
-export { compilePropertyPath, isTransformPath, captureVisibility, type PropertyAccessor } from "../../sequencer/propertyPath";
 export { keyableProperties, sameKeyValue, type KeyableProperty } from "../../sequencer/keyable";
 export { SEQUENCE_VERSION, FOLIAGE_CHANNELS } from "../../sequencer/types";
 export { registerSequencePresets, sequencePresetsFor, presetFields, blendPresetValue } from "../../sequencer/presetRegistry";
