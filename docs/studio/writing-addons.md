@@ -151,7 +151,7 @@ A source is the agent's too, with nothing more to write: while its addon is on, 
 alongside the others and `asset_import` downloads from it through the same ingest as the browser, with no window and no
 sign-in prompt. Two things make that work well:
 
-- give each card its `license` in `search`, so the agent's list can leave out licences a game may not be sold with
+- give each card its `license` in `search`, so the agent's list can leave out licences an application may not be sold with
   (without it, the license in `details` is checked at download);
 - give each variant its `bytes` in `details`, so the agent's size limit can refuse an oversized download before it
   starts.
@@ -160,7 +160,7 @@ sign-in prompt. Two things make that work well:
 
 `details` gives each asset's license: its name and text, whether it asks for credit and whether it allows commercial
 use, changed versions and other licenses. Studio copies it into the asset's provenance, and a publish writes the credit
-of each asset the game ships. The source's `credit` is the line the browser shows at its foot; some services' terms
+of each asset the application ships. The source's `credit` is the line the browser shows at its foot; some services' terms
 require one.
 
 ## Servers a page cannot read

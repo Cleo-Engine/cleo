@@ -7,12 +7,12 @@ node or an asset. It shows three panels over a live viewport, so a change can be
 |---|---|---|
 | **Engine** | How the engine renders and runs this game | Renderer: the open scene. Runtime: the project |
 | **Studio** | How Studio behaves for you | This machine, every project |
-| **Project** | What belongs to this game and travels with it | The project (exported in bundles) |
+| **Project** | What belongs to this application and travels with it | The project (exported in bundles) |
 
 ## Sections
 
 Each panel's settings come in sections (Engine's Renderer, Performance and Runtime; Project's General, Published
-game, NetSync and the rest), tabbed along the panel's top. The sections are docked inside their panel: drag a tab
+application, NetSync and the rest), tabbed along the panel's top. The sections are docked inside their panel: drag a tab
 to stack it with others, put two side by side or one above the other, or Shift-drag it to float, and it stays
 within its panel, which keeps the arrangement on this machine. Tabs that do not fit the panel's width are listed
 under the arrow at the end of the strip. **View ▸ Reset Layout**, in Options mode, puts every panel's sections back in
@@ -41,9 +41,9 @@ How the physics world steps, and how much of it.
 
 | Option | Default | Does |
 |---|---|---|
-| **Gravity** | (0, −9.81, 0) | World gravity, m/s². Earth is (0, −9.81, 0); a top-down or space game often wants zero. |
+| **Gravity** | (0, −9.81, 0) | World gravity, m/s². Earth is (0, −9.81, 0); a top-down or space application often wants zero. |
 | **Max substeps / frame** | 8 | Each frame advances physics in equal substeps of at most 1/60 s, up to this many. Past it the substeps grow longer: the world still covers the whole frame, in coarser steps. Lower is less work on slow frames, and less stable stacks and joints. |
-| **Physics backend** | Jolt | The physics engine the game simulates with: *Jolt*, *Rapier* or *cannon-es*. Project-wide rather than per machine, because two engines do not simulate alike: the game must play the same everywhere. Read when the engine starts, so a change applies when the project is opened again. A Rapier game's published player is about 8.7 MB larger, a Jolt game's about 7.5 MB. `?physicsBackend=` in the URL asks for another one for a comparison. A project made before Jolt was the default reads as Jolt unless it was set to Rapier. One that cannot load here falls back to cannon-es, with the reason in the log. See [Physics backends](../reference/physics-backends.md). |
+| **Physics backend** | Jolt | The physics engine the application simulates with: *Jolt*, *Rapier* or *cannon-es*. Project-wide rather than per machine, because two engines do not simulate alike: the application must play the same everywhere. Read when the engine starts, so a change applies when the project is opened again. A Rapier application's published player is about 8.7 MB larger, a Jolt application's about 7.5 MB. `?physicsBackend=` in the URL asks for another one for a comparison. A project made before Jolt was the default reads as Jolt unless it was set to Rapier. One that cannot load here falls back to cannon-es, with the reason in the log. See [Physics backends](../reference/physics-backends.md). |
 | **Physics thread** | Worker | Where the physics step runs. *Worker* steps it in a Web Worker while the frame renders, taking the solver off the main thread; bodies are drawn interpolated to each frame's time (see [Physics threading](../reference/physics-threading.md)). A device that cannot run the worker (no Web Workers, a single CPU core, a worker that fails to start) steps on the main thread instead. *Main thread* steps it inside the frame. *Auto* starts on the main thread and moves to the worker once physics costs 1.5 ms a frame or 40 moving bodies, and back for a while if the worker stays behind. `?physicsWorker=off` in the URL (or `localStorage.cleo_physics_worker`, which the switch under Performance ▸ Workers sets) overrides it on one machine. |
 | **Simulation range** | 0 | Dynamic bodies farther than this from the camera, in metres, are frozen in place: still solid to rays, the camera and other bodies, but not simulated until the camera comes back. 0 simulates everything. A body can opt out (*Always*) or set its own range on its Collider. |
 | **Reacting bodies** | 6 | Jolt only: [reactions](reactions.md#physics-backends) run on that backend alone. The most characters whose [reactions](reactions.md) have their whole body (a powered ragdoll, 16 bodies and their muscles) at once. A hit that would only make one flinch or stumble while this many are reacting, or more than 40 m from the camera, moves nothing: the hit still counts (its `reaction:Hit` event, the scripts reading it). A fall always gets its body, taking it from the farthest character that is only flinching. A body lying still leaves the simulation and does not count. 0 lets only falls react. |
@@ -54,7 +54,7 @@ How the simulation treats a slow frame.
 
 | Option | Default | Does |
 |---|---|---|
-| **Max frame delta** | 0.1 s | The longest frame the simulation steps. A slower frame (a hitch, a breakpoint, a tab-out) slows the whole game down instead of taking one huge step: at 0.1 s, below 10 fps. |
+| **Max frame delta** | 0.1 s | The longest frame the simulation steps. A slower frame (a hitch, a breakpoint, a tab-out) slows the whole application down instead of taking one huge step: at 0.1 s, below 10 fps. |
 
 **Audio**
 
@@ -62,7 +62,7 @@ The mix every sound plays through.
 
 | Option | Default | Does |
 |---|---|---|
-| **Output volume** | 100 % | The game's volume after the mixer's master bus: a published game starts at it, and a game's own volume option changes it. |
+| **Output volume** | 100 % | The application's volume after the mixer's master bus: a published application starts at it, and an application's own volume option changes it. |
 
 ## Studio
 
@@ -90,10 +90,10 @@ The open project's [folder](project-folders.md) (desktop app), where its scripts
 
 **Debugging**
 
-Which debugger stops a game playing in a window (desktop app). See [Debugging scripts](debugging.md).
+Which debugger stops an application playing in a window (desktop app). See [Debugging scripts](debugging.md).
 
 - **Debug scripts with** — *Cleo* (breakpoints in the script editor, the Debugger panel) or *VS Code* (VS Code
-  attaches to the game window). One at a time: a game window takes one debugger.
+  attaches to the application window). One at a time: an application window takes one debugger.
 - **VS Code debug port** — the local port VS Code attaches to (9339), and whether VS Code is attached.
   **Copy launch configuration** copies "Attach to the Cleo game" for a workspace that already has its own
   launch.json.
@@ -142,14 +142,14 @@ A card on the node the pointer rests on, in the scene and a template (see [Hover
 
 **Play**
 
-The game's hold on the mouse and keyboard in Play, in the viewport and in a Play window.
+The application's hold on the mouse and keyboard in Play, in the viewport and in a Play window.
 
-- **Release mouse** — the key that lets the mouse go while the game has it, Esc by default. Pick it
+- **Release mouse** — the key that lets the mouse go while the application has it, Esc by default. Pick it
   from the list, or press the target icon and then the key. Outside fullscreen the browser also lets
-  the mouse go on Esc. In fullscreen Play (the icon at the viewport's top right, in the browser) the game
+  the mouse go on Esc. In fullscreen Play (the icon at the viewport's top right, in the browser) the application
   holds every key, browser shortcuts such as Ctrl+W included, so this key alone lets the mouse go, and
   holding Esc leaves fullscreen. Outside fullscreen the browser keeps Ctrl+W, Ctrl+T and Ctrl+N, so
-  Studio asks before the tab closes while a game plays.
+  Studio asks before the tab closes while an application plays.
 
 ### Keyboard
 
@@ -195,7 +195,7 @@ What Studio keeps of edits you have not saved yet, should it close without askin
 
 ## Project
 
-What belongs to this game and travels with it in a project bundle: its name, its saves, its published game,
+What belongs to this application and travels with it in a project bundle: its name, its saves, its published application,
 online play, embedding in a web page, the input map and the names of its collision layers.
 
 ### General
@@ -203,7 +203,7 @@ online play, embedding in a web page, the input map and the names of its collisi
 The project's name and main scene, and how its saves are kept.
 
 - **Name** — the project's name in the projects list and on the menu bar's logo button.
-- **Main scene** — the scene a published game starts in (the **Start scene** of the Published game page). Scenes
+- **Main scene** — the scene a published application starts in (the **Start scene** of the Published application page). Scenes
   load each other from scripts after that.
 - **Open at startup** — this project opens as soon as Studio starts, in the browser or the desktop app, instead of
   the project selector. One project at a time: while another one opens at startup, a warning names it, and
@@ -219,12 +219,12 @@ The project's name and main scene, and how its saves are kept.
 
 **Saves**
 
-How the game's saves are kept (see [Saving and loading](../scripting/save-game.md)). Every build of the
-game must agree on these, or a player's saves would vanish with an update.
+How the application's saves are kept (see [Saving and loading](../scripting/save-game.md)). Every build of the
+application must agree on these, or a player's saves would vanish with an update.
 
-- **Save version** — the game's own save version, written into every save. Raise it when what the game
+- **Save version** — the application's own save version, written into every save. Raise it when what the application
   saves changes shape; `SaveGame.onMigrate` then upgrades older saves as they load. 0 by default.
-- **Save folder** — where a published game keeps its saves: `<app data>/<folder>/saves` on the desktop
+- **Save folder** — where a published application keeps its saves: `<app data>/<folder>/saves` on the desktop
   (`%APPDATA%` on Windows), the storage namespace on the web. Empty = the title, or the project name.
   Set it before the first release and keep it: renaming it loses the saves players already have.
 
@@ -243,9 +243,9 @@ the 2D view zooms and snaps by them (see [Tilemaps and 2D](tilemap-2d.md)).
   sprites draw over the tiles they stand on) or **Top-down (by Y)** (sprites lower on the screen draw in
   front).
 
-### Published game
+### Published application
 
-Everything a publish (Project ▸ Publish: web, desktop or desktop installer) makes the game from that is not
+Everything a publish (Project ▸ Publish: web, desktop or desktop installer) makes the application from that is not
 its content: the scene it starts in and the scenes it carries, what it runs on, and how it presents itself.
 **Reset publish options** sets the page back to its defaults (the start scene and the physics backend are
 the project's own settings and stay). Every publish opens this page in the publish window first, with its settings
@@ -253,13 +253,13 @@ checked (see [Checking the settings](publishing.md#checking-the-settings)).
 
 **Start**
 
-Where the game starts, and which of the project's scenes it carries.
+Where the application starts, and which of the project's scenes it carries.
 
-- **Start scene** — the scene the game starts in: the project's main scene, the same setting as General's.
-- **Scenes** — the scenes the published game carries, one switch each. A new scene ships until it is switched
+- **Start scene** — the scene the application starts in: the project's main scene, the same setting as General's.
+- **Scenes** — the scenes the published application carries, one switch each. A new scene ships until it is switched
   off; the start scene always ships. A scene left out takes the textures, sounds and lighting bakes only it
-  used with it, so the game is smaller, and a script's `App.loadScene` does not find it.
-- **Autoloads** — templates the game makes once, when it starts (in Play too), and carries alive into every scene
+  used with it, so the application is smaller, and a script's `App.loadScene` does not find it.
+- **Autoloads** — templates the application makes once, when it starts (in Play too), and carries alive into every scene
   it loads after: a music director, an inventory, a quest log, a pause menu. They are made in the order listed (the up
   arrow moves one earlier), keep their state, timers and input across `App.loadScene`, and a script reaches one with
   `App.autoload('Its template')` (see [Autoloads](../scripting/scene-and-app.md#autoloads)). Keep them to logic and
@@ -267,25 +267,25 @@ Where the game starts, and which of the project's scenes it carries.
 
 **Rendering and physics**
 
-What the game runs on, whoever plays it: the same on the web and on the desktop.
+What the application runs on, whoever plays it: the same on the web and on the desktop.
 
 - **Graphics API** — what the game draws with. *Same as Studio* is the one this Studio is set to run on
   (Options ▸ Engine ▸ Renderer ▸ Graphics API, a setting of this machine), read when you publish; *WebGPU* or
   *WebGL 2* fixes it for the project, whoever publishes. A game asked to run on WebGPU where there is none runs on
   WebGL 2 if it carries the WebGL 2 shaders (below), and says it needs WebGPU if not. The game writes what it runs
   on to the browser console as it starts, with the reason when it is not what it was asked for.
-- **WebGL 2 fallback** — ship the WebGL 2 versions of the shaders too, so a WebGPU game also runs where WebGPU
-  does not. Off makes a WebGPU-only game, lighter by its GLSL shaders, which tells a player whose browser or
-  graphics card has no WebGPU that it needs it. Always on for a WebGL 2 game.
-- **Only used shaders** — compile just the shaders this game uses at startup, not all of them: a much
-  shorter first launch, and a smaller game: of each shader's variants it ships only those. An effect a script
+- **WebGL 2 fallback** — ship the WebGL 2 versions of the shaders too, so a WebGPU application also runs where WebGPU
+  does not. Off makes a WebGPU-only application, lighter by its GLSL shaders, which tells a player whose browser or
+  graphics card has no WebGPU that it needs it. Always on for a WebGL 2 application.
+- **Only used shaders** — compile just the shaders this application uses at startup, not all of them: a much
+  shorter first launch, and a smaller application: of each shader's variants it ships only those. An effect a script
   switches on in play counts as used when the script names any of its settings (`App.updateRenderSettings({
-  dofEnabled: true })`, or `bloomIntensity`), though the game starts with it off; the loading screen prepares
+  dofEnabled: true })`, or `bloomIntensity`), though the application starts with it off; the loading screen prepares
   only those effects. Anything missed still runs when first needed, drawn by the shader's general version (a
   parallax material then draws flat).
-- **Physics backend** — the physics engine the game simulates with: the project's, the same setting as Options ▸
+- **Physics backend** — the physics engine the application simulates with: the project's, the same setting as Options ▸
   Engine ▸ Runtime. Studio reads it when the project opens; a publish always uses it. A backend that cannot
-  load where the game runs falls back to cannon-es, said in the console.
+  load where the application runs falls back to cannon-es, said in the console.
 
 **Window and identity**
 
@@ -294,15 +294,15 @@ build fills the page it is embedded in, so only the title applies there.
 
 - **Title** — the window or browser-tab title, the desktop installer's product name and the folder a
   publish saves into. Empty = the project name.
-- **Version** — the game's own version, as three numbers (`1.2.0`, or `1.2.0-beta.1` before a release): its
+- **Version** — the application's own version, as three numbers (`1.2.0`, or `1.2.0-beta.1` before a release): its
   installer's and its package's, and written into `game.bin`. Raise it for every release, since an update is a
   higher version. 1.0.0 by default. It is not the save version below.
-- **App id** — the game's application id, reverse-DNS (`com.studio.game`): what Windows installs it under and
+- **App id** — the application's app id, reverse-DNS (`com.studio.game`): what Windows installs it under and
   groups its taskbar button by, and what a newer installer must share to install over the old one. A new project
   gets one of its own; an older one keeps the id its installers were always given (`com.cleo.game.` and its
   name), written here at its next publish. Set it before the first release and keep it: changing it makes the
-  next installer a different app. See [Game updates](../design/game-updates.md).
-- **Icon** — the image the game's icon is made from: the desktop window's, the executable's and the installer's,
+  next installer a different app. See [Application updates](../design/game-updates.md).
+- **Icon** — the image the application's icon is made from: the desktop window's, the executable's and the installer's,
   and the web page's favicon. Pick a square one of 512 pixels or more; another shape is fitted inside a square
   with clear sides, and a small one comes out soft. None = Cleo's icon.
 - **Cover** — the project's picture: the card the project browser shows for it, instead of its main scene's
@@ -315,43 +315,43 @@ build fills the page it is embedded in, so only the title applies there.
 
 **Splash and loading**
 
-What the game shows while it starts and while it switches scenes, and the cards it plays first. Left empty, it is
-Cleo's own splash, the one Studio opens with, with the game's title and version under it. Scripts can change all
+What the application shows while it starts and while it switches scenes, and the cards it plays first. Left empty, it is
+Cleo's own splash, the one Studio opens with, with the application's title and version under it. Scripts can change all
 of it: see [Loading screens and intro cards](../scripting/loading-screens.md). **Preview** shows the start-up
 screen with made-up progress, then the cards; **Reset splash** goes back to Cleo's.
 
 - **Heading** — the large line. Empty = CLEO ENGINE.
-- **Subtitle** — the line under it. Empty = the game's title and version, `Duskwell (1.0.2)`.
+- **Subtitle** — the line under it. Empty = the application's title and version, `Duskwell (1.0.2)`.
 - **Background** / **Text colour** / **Accent colour** — the screen's colours; the accent is the logo's glow
   and the bar's. The cross goes back to Cleo's.
 - **Background image** — a picture covering the screen, behind the logo.
 - **Logo** — the image that fills with progress: Cleo's, an image of the project's (pick it beside), or none,
   which shows a plain bar.
-- **Intro cards** — full-screen cards played one after another as the game starts, before its first scene:
+- **Intro cards** — full-screen cards played one after another as the application starts, before its first scene:
   each an image, a line of text, or both, shown for its seconds. A key, a click or a touch skips one. Loading
   goes on behind them.
 - **Made with Cleo** — a *Made with Cleo Engine* card before the others.
-- **Startup script** — a script run as the game starts, before anything has loaded: it can restyle the
+- **Startup script** — a script run as the application starts, before anything has loaded: it can restyle the
   screens, put up its own, and choose the cards. A script that fails is reported and skipped.
 
 ### Credits
 
 Every asset the project downloaded from an [asset source](asset-sources.md) (Poly Haven, Sketchfab): its name, linked
-to its page, who made it and its license. A tick marks the ones the published game ships, read from the scenes it
-ships and every template; the others are dimmed. A warning triangle marks a license that limits the game (not for
+to its page, who made it and its license. A tick marks the ones the published application ships, read from the scenes it
+ships and every template; the others are dimmed. A warning triangle marks a license that limits the application (not for
 commercial use, no changed versions, editorial only), with the limits in its tooltip.
 
-The copy button at the right of the title puts the credits the game carries on the clipboard: the text a publish
+The copy button at the right of the title puts the credits the application carries on the clipboard: the text a publish
 writes into [CREDITS.txt](publishing.md#credits).
 
 ### NetSync
 
-Online play: the game runs on a dedicated host its players join (see [NetSync](../design/netsync.md)).
-The host reads these from the published game; its own flags and environment variables win.
+Online play: the application runs on a dedicated host its players join (see [NetSync](../design/netsync.md)).
+The host reads these from the published application; its own flags and environment variables win.
 
-- **Online play** — publish the game for online play: its NetSync settings go into the build, and its web page
-  asks the allocator for a host to join. Off, the game is played alone, as always.
-- **Tick rate** — the host's simulation steps per second. 30 suits most games; every step is sent to every
+- **Online play** — publish the application for online play: its NetSync settings go into the build, and its web page
+  asks the allocator for a host to join. Off, the application is played alone, as always.
+- **Tick rate** — the host's simulation steps per second. 30 suits most applications; every step is sent to every
   player, so more costs bandwidth.
 - **Players per session** — how many players one session (one host) takes. 16 at most is what NetSync is
   measured for.
@@ -361,34 +361,34 @@ The host reads these from the published game; its own flags and environment vari
 - **Spawn point** — where those copies appear, spread out by player.
 - **Trust** — how far the host trusts what players say: carried props' positions and claimed hits. Co-op
   checks loosely; Versus checks tightly and refuses claims it cannot confirm.
-- **Allocator** — the address of the game's allocator (`cleo-allocator`): the published page asks it for a host
+- **Allocator** — the address of the application's allocator (`cleo-allocator`): the published page asks it for a host
   to join. Empty: the page joins only a host named in its address (`?join=…`).
 - **Game mode** — the mode the page asks the allocator for, when its address names none (`?mode=`).
 
 ### Embedding
 
-Whether a web page may put the published web game in a frame and drive it: a dashboard that shows a building, moves
+Whether a web page may put the published web application in a frame and drive it: a dashboard that shows a building, moves
 its camera, colours a room when a reading comes in and hears which part the user clicked. The page loads
 `cleo-embed.js`, which Publish writes beside the game; [Embedding](../scripting/embedding.md) shows the page's side
-and how a game's scripts talk to it.
+and how an application's scripts talk to it.
 
-- **Embedding** — answer the page around the game. Off, the game ignores every page, as always, and ships none of the
+- **Embedding** — answer the page around the application. Off, the application ignores every page, as always, and ships none of the
   code that answers one.
 - **Allowed pages** — the web addresses (origins: scheme, host and port, as `https://dashboard.example.com`) whose
-  pages may drive the game. A page from anywhere else gets no answer, only a note saying why. `*` lets any page in:
-  for testing, never for a game you share.
+  pages may drive the application. A page from anywhere else gets no answer, only a note saying why. `*` lets any page in:
+  for testing, never for an application you share.
 - **What the page may do** — six switches, one for each kind of call the page may make:
-- **Switch scenes** — the page may load and preload the game's scenes.
-- **Change the scene** — the page may set nodes' properties, show and hide nodes, pause the game and scale its clock.
+- **Switch scenes** — the page may load and preload the application's scenes.
+- **Change the scene** — the page may set nodes' properties, show and hide nodes, pause the application and scale its clock.
   Reading the scene, finding nodes and picking are always allowed.
 - **Move the camera** — the page may place the active camera, glide it, and look through another camera.
-- **Send events** — the page may send events the game's scripts hear on the `page` channel.
-- **Send data** — the page may hand records to the game's live data sources and sign them in.
+- **Send events** — the page may send events the application's scripts hear on the `page` channel.
+- **Send data** — the page may hand records to the application's live data sources and sign them in.
 - **Capture the view** — the page may take an image of what the player sees.
 
 ### Data
 
-The game's live data sources: where readings from sensors, machines and services come from, and how their messages
+The application's live data sources: where readings from sensors, machines and services come from, and how their messages
 carry them. Data Binding nodes write them into the scene, and scripts read them with `Data`
 (see [Live data](data.md), which explains every setting below).
 
@@ -396,13 +396,13 @@ carry them. Data Binding nodes write them into the scene, and scripts read them 
 - **Connection** — where the readings come from:
 - **Name** — what bindings and scripts call the source.
 - **Transport** — WebSocket, Server-Sent Events, HTTP (polled), MQTT, Page (handed over by the page that embeds the
-  game) or Recording.
+  application) or Recording.
 - **Address** — `wss://` for a WebSocket or MQTT broker, `https://` for Server-Sent Events and polling.
 - **Topics** — MQTT: the topics to subscribe to, separated by commas.
 - **Poll every** — HTTP: seconds between two requests.
 - **Auth** — None, Token (handed over at run time, never published) or Cookies (the page's own sign-in).
 - **Token parameter** — where a token goes on a WebSocket or SSE address (`?access_token=`).
-- **User name** — MQTT: the user name the broker knows the game by.
+- **User name** — MQTT: the user name the broker knows the application by.
 - **Test token** — a token for Connect and Play on this machine only. It is never saved in the project or published.
 - **Messages** — how a message carries its readings:
 - **Format** — JSON, or CSV with a first line naming the columns.
@@ -410,7 +410,7 @@ carry them. Data Binding nodes write them into the scene, and scripts read them 
 - **Key** — the field naming a record's thing (`id`); `$topic` for the MQTT topic.
 - **Time** — the field holding when the reading was taken. Empty: when it arrived.
 - **Stale after** — seconds after which a thing's last reading counts as stale. 0: never.
-- **Recording** — messages kept from the source, played back on game time:
+- **Recording** — messages kept from the source, played back on application time:
 - **Use recording** — play the recorded messages back instead of connecting.
 - **Loop** — play the recording again and again.
 
@@ -470,24 +470,24 @@ a button styled once looks the same everywhere, and changing the style changes t
 - **Styles**: each has a name, a style it **builds on** (its values first, this one's over them), the values
   it sets (tick a value to set it), and the same for each **state**: **Hover**, **Pressed**, **Focused**,
   **Disabled**. **Transition** blends a change of state over that many seconds; **Hover sound** and
-  **Press sound** play a sound sample as the pointer reaches it and as it is pressed, in the game.
+  **Press sound** play a sound sample as the pointer reaches it and as it is pressed, in the application.
 - **Tokens**: named colours and sizes a style's values can use instead of their own: change the token
   and every style using it follows.
 - A Text takes its colour from a style's **Text color**, as a button's label does; **Color** is a panel's or a
   button's fill.
 - **Fonts**: font files (`.ttf`, `.otf`, `.woff`, `.woff2`) imported into the project and loaded by the
-  game, by the family a style or a Text names.
+  application, by the family a style or a Text names.
 
-The theme is part of the project's settings and is published with the game.
+The theme is part of the project's settings and is published with the application.
 
 ### Text
 
-The game's text in every language it speaks: its **string tables**. A Text with a **Text key** shows that key's text in
+The application's text in every language it speaks: its **string tables**. A Text with a **Text key** shows that key's text in
 the player's language (see [UI → Text](ui.md#text)); a script asks with `UI.translate(key)`.
 
-- **Languages**: the languages the game has text in, as tags (`en`, `fr`, `pt-BR`). The first is the default; the
+- **Languages**: the languages the application has text in, as tags (`en`, `fr`, `pt-BR`). The first is the default; the
   star makes another the default. **Right to left** marks a language written that way, whose text runs right to
-  left. A published game starts in the language closest to the player's own; a script changes it with `UI.locale`.
+  left. A published application starts in the language closest to the player's own; a script changes it with `UI.locale`.
 - **Strings**: each key's text in every language. `{name}` in a text is filled by the script that asks for it
   (`UI.translate('greeting', { name })`). Keys ending `.one`, `.few`, `.other`... are a key's plural forms, chosen
   for `count` the language's way. A language left empty shows the default's. Keys named `input.key.ShiftLeft`,
@@ -497,7 +497,7 @@ the player's language (see [UI → Text](ui.md#text)); a script asks with `UI.tr
   one adds its languages and fills each key's cells (an empty cell keeps what was there).
 
 UI mode's bar shows the UI in any of these languages, or in **Pseudo**, to test a layout against longer text. The
-strings are part of the project's settings and are published with the game.
+strings are part of the project's settings and are published with the application.
 
 ### Layers
 

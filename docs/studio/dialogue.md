@@ -18,7 +18,7 @@ parts, each shown over its stretch of the voice. Drag across the lane to make a 
 double-click it to change its words; Ctrl + click (Cmd on a Mac) picks several, and dragging one of them moves them
 all. The wheel zooms the voice about the pointer, a right-drag (or Shift + wheel) pans it, and the fit button beside
 its length shows the whole line again. ✂ cuts the caption at its sentences and times the parts by how much each says;
-⤚ makes it one caption again. Below that, the caption as the game shows it. Every change is an undo step, and
+⤚ makes it one caption again. Below that, the caption as the application shows it. Every change is an undo step, and
 **Ctrl+S** saves the dialogue into every Dialogue node that plays it.
 
 #### Voice lane keys
@@ -70,7 +70,7 @@ the lip for F and V, and so on), each timed, and its caption's words guide the r
 its visemes, eased from one to the next, over whatever else its mouth is doing (its **Mouth blend** says how much
 speech takes over). A line never baked still moves: the jaw opens as loud as the voice is.
 
-Baking happens in Studio, once per line; a game plays the baked shapes and needs nothing else. The first bake of a
+Baking happens in Studio, once per line; an application plays the baked shapes and needs nothing else. The first bake of a
 session loads the speech reader (about 40 MB) and takes a few seconds; later ones are quick. It reads English best.
 
 | Setting | Meaning |
@@ -105,7 +105,7 @@ with a caption (Sound tab ▸ **Caption**) posts it when one of its voices start
 an arrow for the side it came from, and "x3" when it repeats. Dialogue comes first; at most **Max lines** show.
 
 The project sets how they start (**Options ▸ Project ▸ Audio ▸ Captions**); the player's own choice is kept between
-sessions in the game's save storage, and a game's settings menu changes it through `Captions`:
+sessions in the application's save storage, and an application's settings menu changes it through `Captions`:
 
 ```ts
 import { Captions } from 'cleo'
@@ -115,7 +115,7 @@ Captions.show('A distant bell tolls', { seconds: 3 })    // a caption of the scr
 
 ## Publishing
 
-A Dialogue node carries its dialogue, and its lines' voices ship with the game. A movie render does not draw captions
+A Dialogue node carries its dialogue, and its lines' voices ship with the application. A movie render does not draw captions
 yet.
 
 ## See also

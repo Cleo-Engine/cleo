@@ -27,7 +27,7 @@ cards at a time, so the count is ambientCG's own. The orders are ambientCG's: **
 search), **Most downloaded**, **Newest** and **Name**. A category is one of ambientCG's, such as Bricks, Day Sky HDRI or
 3D Bread, with its number of assets.
 
-The tab shows only while the project has the addon on, and hides while a game plays and in Options mode, like the
+The tab shows only while the project has the addon on, and hides while an application plays and in Options mode, like the
 Logger.
 
 ## Variants

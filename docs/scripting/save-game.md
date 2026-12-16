@@ -83,7 +83,7 @@ started.
 > A slot is a file name on the desktop: 1 to 64 letters, digits, `_`, `-` and `.`, not starting with a
 > dot, and none of the names Windows reserves (`CON`, `NUL`, `COM1`...). Anything else throws.
 
-> Saving throws outside of a running game (`SaveGame.available` is false): in Studio while not
+> Saving throws outside of a running application (`SaveGame.available` is false): in Studio while not
 > playing, or in a test with no store.
 
 ## What a save keeps
@@ -141,8 +141,8 @@ When a scene is built with saved state, the order is:
 
 ## Old saves and new builds
 
-Every save records the engine's format version and the game's own **save version** (Options ▸ Project
-▸ General ▸ Saves). When a game's saved data changes shape, raise the save version and register a
+Every save records the engine's format version and the application's own **save version** (Options ▸ Project
+▸ General ▸ Saves). When an application's saved data changes shape, raise the save version and register a
 migration before loading, from the scene that loads (a title screen's `onStart`):
 
 ```ts
@@ -160,8 +160,8 @@ name path, so keep the names of Saved nodes and their parents stable between rel
 | Running in | Saves go to |
 |---|---|
 | Studio (Play, Play in window) | The project's Play saves, listed in the [Saves panel](../studio/saves.md) |
-| A published desktop game | Files in `<app data>/<save folder>/saves`: `%APPDATA%` on Windows |
-| A published web game | The browser's storage for the site, under the game's save folder name |
+| A published desktop application | Files in `<app data>/<save folder>/saves`: `%APPDATA%` on Windows |
+| A published web application | The browser's storage for the site, under the application's save folder name |
 
 See [Publishing](../studio/publishing.md#saves) for what that means for players.
 

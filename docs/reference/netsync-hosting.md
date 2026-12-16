@@ -1,7 +1,7 @@
-# Hosting an online game
+# Hosting a multiplayer application
 
-An online Cleo game ([Multiplayer](../studio/multiplayer.md)) runs on **dedicated hosts**: a host is a Node
-process, `cleo-host`, that runs the game for one session (a match) of up to 16 players. Cleo does not choose where
+An online Cleo application ([Multiplayer](../studio/multiplayer.md)) runs on **dedicated hosts**: a host is a Node
+process, `cleo-host`, that runs the application for one session (a match) of up to 16 players. Cleo does not choose where
 hosts run; you do. Everything Cleo ships runs on any provider, and the few provider-specific parts are adapters you
 name in configuration. The reasoning is in [the design](../design/netsync.md) (§7).
 
@@ -9,7 +9,7 @@ name in configuration. The reasoning is in [the design](../design/netsync.md) (�
 
 | | What it is | Must be reachable on |
 |---|---|---|
-| **Host** (`cleo-host.mjs`) | Runs the game headless for one session. | UDP (WebTransport, any port); TCP (WebSocket, from the gateway); a private control port |
+| **Host** (`cleo-host.mjs`) | Runs the application headless for one session. | UDP (WebTransport, any port); TCP (WebSocket, from the gateway); a private control port |
 | **Allocator** (`cleo-allocator.mjs`) | Hands a player a **join ticket**: which host, its certificate hash, a signed join token. Gets hosts from a **fleet**. | HTTPS (players' pages call `POST /join`) |
 | **Gateway** (built into the allocator) | The WebSocket fallback's one entry: `wss://play.example.com/s/<session>` forwarded to the session's host. | TCP 443 with a real certificate for your domain |
 
@@ -22,7 +22,7 @@ its hash: no domain per host). Where a network blocks UDP they fall back to **We
 | | Examples | For |
 |---|---|---|
 | **One VPS** (or a few) | Hetzner, OVH, Vultr, DigitalOcean | Start here: cheapest per match (traffic is the cost that matters, and many VPS providers include it), simplest. Fixed capacity; you place regions by hand. |
-| **Managed game-server hosting** | Edgegap | A host per match near its players, global, scales to zero. Pay per vCPU-minute and per GB. |
+| **Managed server hosting** | Edgegap | A host per match near its players, global, scales to zero. Pay per vCPU-minute and per GB. |
 | **Kubernetes + Agones** | Agones on any cluster | A team that already runs Kubernetes. |
 | General app platforms, edge workers | Fly.io, Cloud Run, Cloudflare Workers | **Not for hosts**: no QUIC, or no long-running simulation. Fine for a lobby. |
 
@@ -35,7 +35,7 @@ npm run build:host
 npm run publish-host -- --game <Publish › Web's folder> --out <folder>
 ```
 
-The folder holds the built host and allocator, the game (the web build's own `game.bin`, so players and host
+The folder holds the built host and allocator, the application (the web build's own `game.bin`, so players and host
 agree on its content hash), a `Dockerfile` (`node:24-trixie-slim`: the WebTransport addon needs glibc 2.38 or
 newer, on amd64 or arm64), and a starting point for each option:
 
@@ -47,7 +47,7 @@ newer, on amd64 or arm64), and a starting point for each option:
 | Kubernetes + Agones | `deploy/agones-fleet.yaml` | `agones` | `agones` |
 | Edgegap | `deploy/edgegap.md` | `edgegap` | `edgegap` |
 
-Moving to another provider is another template and two adapter names: the image and the game stay the same.
+Moving to another provider is another template and two adapter names: the image and the application stay the same.
 
 ## One VPS, step by step
 
@@ -68,12 +68,12 @@ each more. A host needs about one vCPU while its match runs.
 
 ## The host's settings
 
-Every setting is a flag or an environment variable (what platforms set); what neither sets comes from the game's
+Every setting is a flag or an environment variable (what platforms set); what neither sets comes from the application's
 **Options › Project › NetSync**, then the default. `node cleo-host.mjs --help` lists them all. The main ones:
 
 | Environment | Default | |
 |---|---|---|
-| `NETSYNC_GAME`, `NETSYNC_SCRIPTS` | — | the game (`game/game.bin`, `game/game.scripts.js` in the image) |
+| `NETSYNC_GAME`, `NETSYNC_SCRIPTS` | — | the application (`game/game.bin`, `game/game.scripts.js` in the image) |
 | `NETSYNC_UDP_PORT`, `NETSYNC_TCP_PORT`, `NETSYNC_CONTROL_PORT` | 4433, 4480, 4490 | WebTransport, WebSocket, control (`off` for none) |
 | `NETSYNC_PUBLIC_ADDRESS` | — | the address players reach this host at |
 | `NETSYNC_SESSION` | — | `{"id", "scene"?, "mode"?, "maxPeers"?}`: start with this session |

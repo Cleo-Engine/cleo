@@ -7,7 +7,7 @@ also bakes what it leaves on the floor as an animated decal.
 ![The FX Creator on the Campfire preset: the scene on the left, the live viewport, the parameters on the right](../media/creator-fx.jpg)
 
 The **Viewport** runs the simulation continuously and draws it as a real engine volume, lit by the
-scene's sun and hidden behind the ground like anything else in a game. Every parameter change reaches
+scene's sun and hidden behind the ground like anything else in an application. Every parameter change reaches
 the next simulation step, so there is nothing to press to see it; only the region size, **Voxel size**
 and **Seed** start the simulation over. Drag to orbit, right-drag to pan (the mouse is captured while you
 drag), scroll to move closer. The move / rotate / scale buttons top-right of the viewport are Studio's.
@@ -331,7 +331,7 @@ The sun's strength and colour, the ambient and the camera's exposure. Its preset
 | **Sun illuminance** | Direct sunlight, in lux. A clear noon is about 100 000 lux. |
 | **Sun temperature** | The sun's colour as a colour temperature: about 2000 K at sunset, 5800 K at noon. |
 | **Ambient light** | Flat light from every direction, in lux. |
-| **Auto exposure** | Let the camera adapt to the scene's brightness, as a game camera does. Off, **Exposure** sets it by hand. |
+| **Auto exposure** | Let the camera adapt to the scene's brightness, as an application camera does. Off, **Exposure** sets it by hand. |
 | **Exposure** | Manual exposure, EV100. |
 
 ### Wind
@@ -473,7 +473,7 @@ start (warm-up, capture, loop blend), so the live preview keeps going beside it;
 writes the files. A bake is what Studio receives: **Bake flipbook** (or the toolbar's **Bake**) also writes it to the
 asset, and an edit after it marks the asset unbaked until the next (see [Bake](index.md#bake)). The **Output** menu picks
 which baked atlas the player and the atlas view show. **Bake presets**
-set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 px, relightable), Mobile
+set up the whole tab: Application-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 px, relightable), Mobile
 (4 × 4 of 64 px), Explosion one-shot and Liquid splash (24 frames from the release, and the floor decal).
 
 ![The Bake tab after baking: the Campfire's colour flipbook (left) and a blood spatter's floor decal (right), each with its player and atlas](../media/fx-bake.jpg)
@@ -495,7 +495,7 @@ set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 
 
 | Field | Meaning |
 |---|---|
-| **Six-way lightmaps** | The smoke lit from six directions, so a game can relight the flipbook with its own lights (six-way lighting). Two atlases: `_6way_pos` holds the light from the right, top and back in RGB with the alpha in A; `_6way_neg` the left, bottom and front in RGB with the fire's emission in A. Directions are the tile's own: back is away from the camera. Synced into Studio, the bake's [Sprite Effect](../studio/sprite-effects.md) is lit by them and casts the sun's shadow. On a sprite, put both on the flipbook's tileset (**Lighting maps**) and turn on **Lit**: the scene's sun, its shadows and nearby lights then light the smoke (see [Tilemaps and 2D](../studio/tilemap-2d.md)). |
+| **Six-way lightmaps** | The smoke lit from six directions, so an application can relight the flipbook with its own lights (six-way lighting). Two atlases: `_6way_pos` holds the light from the right, top and back in RGB with the alpha in A; `_6way_neg` the left, bottom and front in RGB with the fire's emission in A. Directions are the tile's own: back is away from the camera. Synced into Studio, the bake's [Sprite Effect](../studio/sprite-effects.md) is lit by them and casts the sun's shadow. On a sprite, put both on the flipbook's tileset (**Lighting maps**) and turn on **Lit**: the scene's sun, its shadows and nearby lights then light the smoke (see [Tilemaps and 2D](../studio/tilemap-2d.md)). |
 | **Motion vectors** | The flow on screen, for flipbook frame blending that morphs instead of cross-fading. R and G are 0.5 plus the motion to the right and up, in tile widths per frame, times **Motion scale**; a blend shader divides it back out. |
 | **Motion scale** | That encoding's scale, written to the sidecar. |
 | **Emission only** | The fire's light alone, behind the smoke in front of it, for an additive particle layer. |
@@ -524,7 +524,7 @@ animated atlases (give the decal the block's flipbook), and its Sprite Effect la
 
 ### In the engine
 
-The game never runs the simulation: it plays the bake. A fire becomes a flipbook on a camera-facing
+The application never runs the simulation: it plays the bake. A fire becomes a flipbook on a camera-facing
 sprite (an **Animated Sprite**, or a particle system's **Render** module, at the sidecar's columns, rows and
 FPS); a liquid's floor becomes a [Decal](../studio/node-inspector.md#decal) playing its decal flipbook
 once and holding the settled pool. The Valley and Dungeon examples' flames, blood and splashes are made this way,
@@ -539,7 +539,7 @@ lies flat on whatever is under it. A plume the camera may see from above or belo
 sidecar's `views` block (`octahedral`: the views per side, `framesPerView`, and `anchor`: where the effect's body
 sits, in tiles from the tile's middle, x y z in the effect's frame) lays out the atlas, and a particle
 system drawing it as a Face camera billboard blends the views nearest the camera on its one card. By hand, size the sprite to the effect's region as the tile frames it, and the decal box to the decal block's
-`size`, and the effect keeps its real proportions in the game.
+`size`, and the effect keeps its real proportions in the application.
 
 In Studio none of that is needed: a bake synced into a project becomes a
 [Sprite Effect](../studio/sprite-effects.md) in `/Creator/FX/<name>`, set up from the sidecar. It stands at the

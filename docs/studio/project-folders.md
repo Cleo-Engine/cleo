@@ -98,7 +98,7 @@ The folder is also a TypeScript project for the scripts under `Assets/`. Its `pa
 | `npm install` | Once: installs TypeScript and Vitest. |
 | `npm run typecheck` | Checks every script against the engine's types. |
 | `npm run watch` | The same, continuously. |
-| `npm run play` | Plays the game in Cleo (Play in window), opening the project first if needed. |
+| `npm run play` | Plays the application in Cleo (Play in window), opening the project first if needed. |
 | `npm run debug` | The same, with VS Code's debugger: press **F5** (*Debug Cleo game*) in VS Code. |
 | `npm test` | Runs the script tests in `tests/`. |
 
@@ -128,10 +128,10 @@ describe('Mover', () => {
 ```
 
 `script` is the script's path in the Assets panel. Scripts run through the engine's own script compiler, as in the
-game, so their imports of other scripts and their decorators behave exactly as they do when you press Play.
+application, so their imports of other scripts and their decorators behave exactly as they do when you press Play.
 `spawn` takes the node's scene JSON for anything else (`type: 'characterBody2D'`, `characterBody2D: { size }`, …).
 
-A test can also play the whole project: `openProject()` loads its main scene (or `scene`) the way a published game
+A test can also play the whole project: `openProject()` loads its main scene (or `scene`) the way a published application
 loads it, every model with its animator, every template and script, physics and AI, and steps it tick by tick. A
 key press reaches `Input.started` and `@onAction` methods alike. `readProject()` gives the project as data: its
 scenes, libraries and Assets tree.

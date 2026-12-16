@@ -43,7 +43,7 @@ Terms used throughout the documentation and in Studio's own labels.
 | **Latching band** | See *condition band*. |
 | **Layer** | Animation: a second set of states and transitions over the same parameters, blended on top of the base layer through an optional bone mask, by override or additive. Only the base layer drives root motion. |
 | **LOD** | Level of detail. A ladder of progressively simpler models with takeover distances. |
-| **Main scene** | The scene a published game starts in. |
+| **Main scene** | The scene a published application starts in. |
 | **Measured motion** | Speeds and angles derived from where a body actually went, as opposed to what was commanded. |
 | **Mode** | What Studio is currently for. Decides the viewport's purpose and which panels are visible. |
 | **Navmesh** | A baked walkable surface used for pathfinding. Baked from **colliders and terrain**, not render meshes. |
@@ -52,7 +52,7 @@ Terms used throughout the documentation and in Studio's own labels.
 | **Off-mesh link** | An authored connection between two navmesh points that are not walkably adjacent — a jump or a ladder. |
 | **Pawn** | Older name for a controlled *character*. |
 | **Perception** | An agent's senses: a vision cone with a range, a reaction delay and a memory span. |
-| **Player contract** | The version number guarding whether a published player understands a packed game. |
+| **Player contract** | The version number guarding whether a published player understands a packed application. |
 | **Start Point** | A node marking where the player starts: when the scene starts it makes a copy of a template whose Controller a player drives. See [Node types](node-types.md#startpointnode--startpoint). |
 | **Prefab** | Ready-made gameplay from the Prefabs tab: templates packed with the scripts, art and input actions they need, installed in `/Prefabs` and placed with a drop. See [Prefabs](../studio/prefabs.md). |
 | **POM** | Parallax occlusion mapping: faking depth by marching a height map in the fragment shader. Off by default. |

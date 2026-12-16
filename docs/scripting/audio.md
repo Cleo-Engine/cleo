@@ -139,10 +139,10 @@ music.timeOfPress(press)                  // the audio-clock time it was heard a
 
 `AudioManager.Instance.clock` is the clock itself (`heardNow()`, `ctxAtPerf(ms)`, `perfAtCtx(t)`, `outputDelay`):
 what maps an input event's time onto the audio clock and back. The music clock does not follow `App.timeScale`: a
-hit-stop or slow motion slows the game, never the music. The tempo map behind every beat is `tempoMap(music)`
+hit-stop or slow motion slows the application, never the music. The tempo map behind every beat is `tempoMap(music)`
 (`secondsAtBeat`, `beatAtSeconds`, `beatAtBar`, `barAt`).
 
-A game played to the music (presses on the beat, cues to hit as they come) is made of these pieces and the music's
+An application played to the music (presses on the beat, cues to hit as they come) is made of these pieces and the music's
 [event tracks](../studio/music.md#event-tracks-and-channels): lay the cues out as events (a track per kind, a lasting
 event for a held one, its value for anything else), hear them as they pass with `@onEvent('cues:*')`, and show the ones
 coming up from the playback ahead, each at the heard time it will sound:
@@ -164,7 +164,7 @@ for (const span of music.timeline(now, now + ahead)) {  // the playback ahead, a
 ```
 
 Each press is then `music.timeOfPress(press)` against that time: how early or late the player was, exact whatever the
-frame rate. A delay the engine cannot see (a TV's picture, a wireless pad) is the game's to take off: an offset the
+frame rate. A delay the engine cannot see (a TV's picture, a wireless pad) is the application's to take off: an offset the
 player sets in its options, kept in their [save](save-game.md).
 
 ## Surfaces
@@ -203,7 +203,7 @@ AudioManager.Instance.setListener(position: vec3, forward: vec3, up: vec3): void
 
 The project's buses (Studio's **Mixer**): the built-in `master`, `music`, `sfx` and `ui`, plus whatever the project
 adds (`voice`, `ambience`...). A script changes their LIVE values: what it sets lasts until the project's mixer
-changes the same value, or the game leaves Play.
+changes the same value, or the application leaves Play.
 
 ```ts
 import { Audio } from 'cleo'
@@ -234,7 +234,7 @@ onValueChanged(value: number) {
 ```
 
 Every move is smoothed (a few milliseconds even at `seconds = 0`), so a fader never clicks. A bus marked
-**Pauses with game** pauses its voices while `App.pause()` holds, and resumes them after.
+**Pauses with application** pauses its voices while `App.pause()` holds, and resumes them after.
 
 ### Snapshots
 

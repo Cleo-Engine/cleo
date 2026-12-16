@@ -71,7 +71,7 @@ dynamic body is **frozen in place**:
 The project's range is **Options ▸ Engine ▸ Runtime ▸ Simulation range** (`0` = simulate everything, the
 default). A body's **Simulation** setting picks that range, **Always** (never frozen — the player, or
 anything a far-away script depends on) or its own **Custom range**. Distance is measured from the active
-camera: the game camera in Play, the Studio camera in Simulate.
+camera: the application camera in Play, the Studio camera in Simulate.
 
 > A frozen character keeps reporting `isGrounded` as it did when it froze, so it never plays a fall.
 > Its script still runs and may still write a velocity; that does not thaw it. A hit or an impulse does.
@@ -161,7 +161,7 @@ detects other triggers: a weapon's hitbox entering a character's hurtbox, both t
 | **Layer** | The collision layer this trigger is on. In a 2D scene, the 2D world's layer bits. |
 | **Detects** | The layers it detects. A pair only overlaps when each side's **Detects** has the other's **Layer**. A hurtbox that detects only the hitbox layer never even reaches a contact test with its own character's body. |
 
-Trigger volumes are drawn in the viewport when the debug eye menu has them on. While the game runs (Play
+Trigger volumes are drawn in the viewport when the debug eye menu has them on. While the application runs (Play
 or Simulate) the overlay draws what physics is actually testing, including triggers scripts create:
 green for a zone, cyan for one that detects triggers, magenta for a continuous one, yellow while it
 overlaps something. A disabled trigger disappears on the frame it is switched off.
@@ -424,7 +424,7 @@ the automatic humanoid profile (or says the skeleton falls with the generic one)
 - **Test drop** drops the preview character onto a floor so you can see the fall. **Reset pose** brings it
   back.
 
-Every model on the rig falls with the saved profile, in scenes, templates and the published game.
+Every model on the rig falls with the saved profile, in scenes, templates and the published application.
 
 > **Keep twist limits loose.** The constraint solver's twist equation jitters when it is tight.
 

@@ -61,7 +61,7 @@ the ground far from its pose gives way to it.
 
 ### On its feet: physical animation
 
-A character flinching or staggering is never taken out of the game: it keeps its Collider and its control, so
+A character flinching or staggering is never taken out of the application: it keeps its Collider and its control, so
 it goes on walking, running, aiming and firing while it reacts. It is physical animation, on Jolt's ragdoll
 tools:
 
@@ -145,7 +145,7 @@ The presets:
 | Loose | Soft and floppy: a toy, a body barely conscious. |
 
 Sets are saved with the skeleton and embedded in every model on it, in scenes, templates and the published
-game, the same way as its ragdoll profile.
+application, the same way as its ragdoll profile.
 
 ## Muscles
 

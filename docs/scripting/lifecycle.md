@@ -164,7 +164,7 @@ onTrigger(other: Node) {
 
 ## Timers
 
-Game-time, pause-aware, and cancelled when their node despawns.
+Application-time, pause-aware, and cancelled when their node despawns.
 
 ```ts
 wait(seconds: number): Promise<void>
@@ -186,7 +186,7 @@ async onStart() {
 
 ### `every` versus a self-rescheduling `after`
 
-`every` fixes its period when it is scheduled. If the interval is itself a function of game state —
+`every` fixes its period when it is scheduled. If the interval is itself a function of application state —
 a difficulty curve, say — you want `after` that reschedules itself, because that re-reads the curve
 on every tick:
 
@@ -225,12 +225,12 @@ solves, and a UI button still responds. A progress bar's smoothing freezes, beca
 
 Each node has a **process mode** (`node.processMode`, the **While paused** row in Studio's Node Information) that
 decides whether it runs (its `onUpdate`, its actions and `@onHold`/`@onTap`, its `after`/`every` timers and
-`@every`, a controller's brain) while the game plays and while it is paused:
+`@every`, a controller's brain) while the application plays and while it is paused:
 
 | Mode | Studio says | Runs |
 |---|---|---|
 | `'inherit'` | As its parent | as the node above it does (the default; a scene's root runs as `'pausable'`) |
-| `'pausable'` | Stops | while the game plays, not while paused |
+| `'pausable'` | Stops | while the application plays, not while paused |
 | `'whenPaused'` | Only runs while paused | only while paused: a pause menu |
 | `'always'` | Keeps running | either way: a menu that also opens the pause, a clock, a music director |
 | `'disabled'` | Never runs | never |
@@ -249,13 +249,13 @@ A late update (`this.scene.addLateUpdate`) also runs every frame, paused or not.
 
 ## Time scale and hit-stop
 
-`App.timeScale` sets how fast game time runs: 1 is real time, 0.5 half speed, 0 stops the
+`App.timeScale` sets how fast application time runs: 1 is real time, 0.5 half speed, 0 stops the
 simulation while scripts keep getting `onUpdate` with a delta of 0. It scales everything that
 simulates: physics, timers, `onUpdate`'s delta, `App.time`, animators, particles, cloth and AI. It
 resets to 1 when a scene loads.
 
 `App.slowMotion(scale, seconds)` runs at `scale` for `seconds` of **real** time and then eases back.
-`App.hitStop(seconds = 0.08, scale = 0.2)` is the short version for impacts: when a blow lands, game
+`App.hitStop(seconds = 0.08, scale = 0.2)` is the short version for impacts: when a blow lands, application
 time drops to a fifth for a moment, so the hit reads as heavy without the stutter of a full freeze.
 A hit-stop always holds at least two frames, so it still shows on a slow machine where 0.08 s is a
 single frame. Overlapping calls keep the slower scale and the later end. `App.clearSlowMotion()` ends
@@ -267,7 +267,7 @@ onHitLanded(heavy: boolean) {
 }
 ```
 
-Some things keep real time on purpose, so the game stays responsive through a hit-stop:
+Some things keep real time on purpose, so the application stays responsive through a hit-stop:
 
 | Real time | Why |
 |---|---|
@@ -282,7 +282,7 @@ and `App.unscaledDelta` its real delta. A late update gets both deltas: `(delta,
 
 ## Hot reload
 
-Saving a script while the game runs puts the new version on every node running it, at once and without a
+Saving a script while the application runs puts the new version on every node running it, at once and without a
 restart. This works in Play, in a window started with **Play in window**, and when the script is saved from
 VS Code. Each node keeps what it has:
 
@@ -292,7 +292,7 @@ VS Code. Each node keeps what it has:
 - **Methods and hooks** are the new version's from the next call. A method the new version dropped is gone.
 - **Decorators** (`@onEvent`, `@every`, `@onAction`, `@onHold`...) are bound again from the new version, and an
   `@every` timer starts its count over.
-- **Copies spawned later** from a template run the new version, and so do the scenes the game loads after.
+- **Copies spawned later** from a template run the new version, and so do the scenes the application loads after.
 
 `onReload()` runs on each node once its new version is on it. Use it to redo what `onStart` set up from
 fields the new version reads differently:

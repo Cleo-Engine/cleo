@@ -197,7 +197,7 @@ updateLod(camPos: vec3): void
 ### InstancedModelNode — `'instancedModel'`
 
 Many copies of one model, placed by hand and drawn GPU-instanced through the foliage renderer, with the model's LOD
-levels and impostor. The node holds the model flattened (`prototype`, made by Studio from a Model asset, so a game
+levels and impostor. The node holds the model flattened (`prototype`, made by Studio from a Model asset, so an application
 needs no model library) and a list of instances: each a position, a rotation and an even scale in the node's own
 space, about the model's pivot (where a placed copy of it would stand). Moving the node moves them all. Part of the
 **Foliage & instancing** feature, which a landscape's foliage draws through too.
@@ -417,7 +417,7 @@ Serialized as `"startPoint": { "templateId": "<id>" | null }`. A node saved as t
   the scene, on every machine, makes the same ones.
 - **Camera.** The copy's first active Camera becomes the scene's (`setActiveCamera`) unless one is pinned.
 - **Saves.** A Saved copy a load brought back (same root id) is adopted instead of a second one being made.
-- **NetSync.** The host hands the copy to the first peer like a placed player; later peers get the game's
+- **NetSync.** The host hands the copy to the first peer like a placed player; later peers get the application's
   Player template, else a copy of a Start Point's template at that spawn.
 - A missing template, or one no player can drive, logs one warning and makes nothing. One that would start
   inside a collider logs a warning and spawns anyway.
@@ -853,7 +853,7 @@ get emits: boolean           // affects.emissive, and something non-zero to emit
 ```
 
 **Flipbooks.** The clock is the decal's own: `flipbookTime` starts at 0 on its first update in play and
-runs on scaled game time (slow motion and hit-stop slow it too); `playFlipbook()` restarts it. Before it
+runs on scaled application time (slow motion and hit-stop slow it too); `playFlipbook()` restarts it. Before it
 has ever played (`flipbookTime` is `Infinity`: Studio, a thumbnail) the last frame shows, so a
 one-shot is seen as it ends. Without `loop` the last frame holds; `blend` cross-fades each frame into the
 next. The FX Creator's liquid floor decals are such atlases, with the block to play them in their sidecar.
@@ -989,7 +989,7 @@ Never picked in the viewport.
 
 ### Camera2DNode — `'camera2D'`
 
-Extends `CameraNode`: the 2D game camera. Orthographic, sized in art pixels, following a node through rooms.
+Extends `CameraNode`: the 2D camera. Orthographic, sized in art pixels, following a node through rooms.
 
 ```ts
 pixelsPerUnit: number                      // art pixels per world unit (16)
@@ -1007,7 +1007,7 @@ snapToTarget(): void                        // jump to the target, no damping or
 fitView(width: number, height: number)      // called by the renderer each frame
 ```
 
-It moves in the scene's late pass, only while the game plays.
+It moves in the scene's late pass, only while the application plays.
 
 ### CharacterBody2DNode — `'characterBody2D'`
 
@@ -1060,7 +1060,7 @@ worldPolygon(out?): number[]              // world corners, counter-clockwise (a
 
 A shape that blocks 2D lights that Cast Shadows in the flat 2D frame (`scene.lightOccluders2D`): each such light
 tests the edges of the occluders within its range, per pixel. An occluder holding a light does not block it; hidden or
-not `enabled`, it blocks nothing. It draws nothing in the game. Feature `world2d`. See
+not `enabled`, it blocks nothing. It draws nothing in the application. Feature `world2d`. See
 [2D shadows](../studio/tilemap-2d.md#2d-shadows).
 
 A 2D trigger is a [TriggerNode](#triggernode--trigger) in a 2D scene.
@@ -1225,7 +1225,7 @@ mirrors, or null), `playOnStart`, `simulationSpeed`, `spawnRateScale`, `tint` (l
 
 Plays an embedded sprite effect (see [Sprite Effects](../studio/sprite-effects.md)): one baked flipbook in place, drawn
 by the particle renderer as one still particle, so it is lit as its bake allows and turns through a multi-view bake's
-views. A liquid's effect lays its stain, a decal flipbook, under it in the game (never saved, never in Studio's edit
+views. A liquid's effect lays its stain, a decal flipbook, under it in the application (never saved, never in Studio's edit
 view). With `castShadow` on, it casts the sun's shadow: its frame on a card turned to the sun.
 
 ```ts
@@ -1345,7 +1345,7 @@ Authored properties shared by every UI node: `anchorMin`, `anchorMax`, `offsetMi
 
 Resolved, read-only, and **live objects rewritten in place**: `rect`, `localRect`, `screenRect`,
 `clipRect`, `resolvedOpacity`, `resolvedVisible`, `onScreen`, `layoutVersion`, `revision`,
-`measuredContentSize`, `uiChildren`. While the game runs, `hovered` and `held` say whether the pointer
+`measuredContentSize`, `uiChildren`. While the application runs, `hovered` and `held` say whether the pointer
 is over an interactive element and pressed down on it.
 
 Focus, on every UI node: `focusMode: 'auto' | 'always' | 'never'` and the named neighbours `focusUp`,

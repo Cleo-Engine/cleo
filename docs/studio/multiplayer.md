@@ -1,13 +1,13 @@
 # Multiplayer
 
-Cleo games play online through **NetSync**: the game runs on a dedicated host, and every player's browser (or
+Cleo applications play online through **NetSync**: the application runs on a dedicated host, and every player's browser (or
 desktop build) joins it. The host decides what happens; each player sees the host's world and drives their own
 character at once, without waiting for the host to answer. How it works inside is in
-[the design](../design/netsync.md); this page is about making a game for it in Studio.
+[the design](../design/netsync.md); this page is about making an application for it in Studio.
 
 ## Turning it on
 
-**Options › Project › NetSync › Online play** makes the project an online game. The rest of that page — tick
+**Options › Project › NetSync › Online play** makes the project a multiplayer application. The rest of that page — tick
 rate, players per session, the player template and spawn point, trust, and the allocator a published page asks for
 a host — is described in [Options](options.md#netsync).
 
@@ -34,10 +34,10 @@ on the host.
 
 ## Play › Multiplayer
 
-Plays the game online on this machine: a local host and a game window per player, each joined to it as a
+Plays the application online on this machine: a local host and an application window per player, each joined to it as a
 published page would be. It is under the Play button's menu (the arrow beside it).
 
-1. The **dev host** runs the game for the players, on `http://127.0.0.1:4490`. In the **desktop Studio** it starts
+1. The **dev host** runs the application for the players, on `http://127.0.0.1:4490`. In the **desktop Studio** it starts
    by itself when the dialog opens (or on **Check**) and stops when Studio quits: nothing to run. The first
    start from the repository takes about half a minute, while the engine compiles. In a **browser**, start it once
    in a terminal at the repository: `npm run host -- --dev` (in PowerShell, `npm.cmd run host -- --dev`:
@@ -47,7 +47,7 @@ published page would be. It is under the Play button's menu (the arrow beside it
    it cannot), or *WebSocket (fallback)* to play the fallback on purpose — and a worse network than this machine
    has: **Lag** (ms added each way), **Jitter** (ms of random extra) and **Loss** (% of the player's state
    updates lost). Up to 8.
-3. **Start.** The windows open at once, spread across the screen, and show their loading screens while the game is
+3. **Start.** The windows open at once, spread across the screen, and show their loading screens while the application is
    built (as Play in window builds it); the dev host then runs it and every window joins. In a browser, one click
    may open only one pop-up: the other players' rows then say the pop-up was blocked, with an **Open** button
    each (one click per window). To have Start open them all, allow pop-ups for Studio's page once (the
@@ -61,11 +61,11 @@ While it runs, the dialog shows the **NetSync readings**:
 - **Each player** — its peer number, its link (and why it fell back, on hover), its round trip, how many of the
   host's states its prediction had to correct, and the largest error it corrected.
 
-**Stop** closes the windows and the host's game. A change in Studio reaches the game on the next Start.
+**Stop** closes the windows and the host's application. A change in Studio reaches the application on the next Start.
 
 ## From Studio to a VPS
 
-To play an online game with friends on a server of your own:
+To play a multiplayer application with friends on a server of your own:
 
 1. **Turn it on**: Options › Project › NetSync › **Online play** (see [Turning it on](#turning-it-on)).
 2. **Try it here**: Play's menu › **Multiplayer…** (in a browser, start the dev host first:
@@ -81,6 +81,6 @@ To play an online game with friends on a server of your own:
 
 - **Publish › Web** builds the page players open (with Online play on, it asks the allocator for a host).
 - The host is published from the repository for now: `npm run publish-host -- --game <the web build's folder>
-  --out <folder>` writes a folder with the built host, the same game, a Dockerfile and a template for each kind of
+  --out <folder>` writes a folder with the built host, the same application, a Dockerfile and a template for each kind of
   hosting (one VPS with Docker or systemd, Kubernetes with Agones, Edgegap). Its README says which to start from,
   and [Hosting](../reference/netsync-hosting.md) explains the pieces and every setting.

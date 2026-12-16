@@ -376,7 +376,7 @@ landscape material on a landscape in the viewport to paint it with that material
 A landscape made this way **follows** its geometry. What you sculpt and paint on it is kept as its own edits, a
 difference from the geometry. When the geometry changes, every landscape following it takes the new shape with its own
 edits on top. The geometry changes when the Creator saves the world again, or when another scene uses **Save edits to
-asset**. The scene still saves the landscape's full shape, so it opens even without the geometry, and a published game
+asset**. The scene still saves the landscape's full shape, so it opens even without the geometry, and a published application
 never needs it.
 
 In the Landscape node's inspector:

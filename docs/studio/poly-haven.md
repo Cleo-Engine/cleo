@@ -16,7 +16,7 @@ skies. See [The browser](asset-sources.md#the-browser) for its controls. A first
 catalogue of that kind once, so searching and sorting it after that cost no requests. A search with words is also
 ranked by Poly Haven's own search, which knows what the words mean.
 
-The tab shows only while the project has the addon on, and hides while a game plays and in Options mode, like the
+The tab shows only while the project has the addon on, and hides while an application plays and in Options mode, like the
 Logger.
 
 ## What each kind becomes

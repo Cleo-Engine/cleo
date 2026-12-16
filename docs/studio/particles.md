@@ -114,7 +114,7 @@ and writes the particle through `p`: `(*p).position`, `velocity`, `age`, `lifeti
 `(*p).lifetime = 0.0` to kill a particle.
 
 Press **Compile** (Ctrl+Enter). Code runs only after a successful compile of exactly that text; until
-then the emitter runs without it. Compile also produces the WebGL2 version, so a published game never
+then the emitter runs without it. Compile also produces the WebGL2 version, so a published application never
 needs the shader compiler.
 
 ## Rendering
@@ -207,7 +207,7 @@ It takes the colour and the flicker of the light the effect follows. 0, the defa
 | **Tint** | Multiplies every particle's colour, alpha included. |
 
 **Effect** — the `.vfx` asset the node plays, with ✎ into the particle editor. Linking one copies it
-onto the node, so the effect still plays where the library is not around (a published game ships
+onto the node, so the effect still plays where the library is not around (a published application ships
 none); ✕ unlinks without changing what plays. A node always holds an effect — a new one starts with
 the default emitter — so with no asset linked it offers **Create asset from this effect**, which makes
 the copy a library asset, links it and opens it. Emitters are edited only on an asset. Drag a particle

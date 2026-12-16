@@ -21,7 +21,7 @@ An AI agent such as Claude Code, OpenAI's Codex or Claude Desktop can work in St
 - open and create scenes, and open assets in their tabs
 - organise the Assets explorer: move and rename assets and folders, make folders, delete assets
 - take screenshots of the viewport, from up to four angles at once
-- play the game, press its keys, a gamepad's buttons and sticks or the touch screen, and read back how things
+- play the application, press its keys, a gamepad's buttons and sticks or the touch screen, and read back how things
   moved and what the console said
 
 Three addons make this up ([Addons](addons.md)), each turned on or off for the project in Project ▸ Addons:
@@ -228,13 +228,13 @@ The chip's menu shows how many commands have run and the last one. It also has t
 
 ## How the agent builds
 
-The agent builds a game the way Cleo is meant to be used, and its tools steer it there:
+The agent builds an application the way Cleo is meant to be used, and its tools steer it there:
 
 - **Everything it makes goes in a folder.** It files a feature together (`/Characters/Player/Scripts`,
   `/Characters/Player/Materials`); given no folder, a script goes to `/Scripts`, a material to `/Materials`, a
   template to `/Templates`, a scene to `/Scenes`, a piece of music to `/Audio/Music`, and so on. Nothing lands at the root.
 - **One job per script.** Health, a pickup, a spawner and a HUD readout are separate scripts on the nodes they
-  are about, not one manager holding the game. A script that grows past about 300 lines or six handlers comes
+  are about, not one manager holding the application. A script that grows past about 300 lines or six handlers comes
   back with a note to split it.
 - **Shared behaviour in a base class.** An enemy script that others extend, a pickup that a gem and a key
   specialise.
@@ -248,12 +248,12 @@ the example projects' scripts through its `engine_api` tool.
 
 The agent sees the consequences of its work in the same answer, so it can fix a mistake before you notice it.
 
-- **Effects.** Every change the agent makes comes back with a few lines about what it does to the game, problems
+- **Effects.** Every change the agent makes comes back with a few lines about what it does to the application, problems
   first:
   - A body with nothing under it will fall.
   - A Collider or Trigger with no shapes touches nothing.
   - A Character with no Collider over it has no body.
-  - The game camera will not see what was just placed.
+  - The application camera will not see what was just placed.
   - Nothing lights the scene.
   - A script looks up a node the scene lacks, or a field is still empty.
   - A template change reaches other scenes and variants.
@@ -261,10 +261,10 @@ The agent sees the consequences of its work in the same answer, so it can fix a 
   - A new default does not reach the nodes that already store a value.
   - An action was removed while scripts still read it, or one key is bound to two actions.
 - **Screenshots.**
-  - It can look at the scene as the player will see it: through the game's own camera, with Studio's icons and grid
+  - It can look at the scene as the player will see it: through the application's own camera, with Studio's icons and grid
     hidden.
   - It can see before and after a change side by side.
-  - It can see every pane of a split viewport, one image each, or a game playing in its own window.
+  - It can see every pane of a split viewport, one image each, or an application playing in its own window.
 - **API hints.** A script that misnames an engine member comes back with the members it probably meant, with their
   signatures.
 - **The project at a glance.** Before exploring, the agent reads the whole project in one answer: scenes, each
@@ -281,7 +281,7 @@ it picks the way the source's own tab does: the download shows in the progress p
 asset lands in the source's folder with its provenance, so a publish credits it.
 
 - **Only the addons you turned on.** The agent never turns an addon on. Turn one off and the agent no longer sees it.
-- **Licences a game may be sold with.** The agent keeps to assets whose licence allows commercial use and changes
+- **Licences an application may be sold with.** The agent keeps to assets whose licence allows commercial use and changes
   (CC0, CC BY and the like). Non-commercial, no-derivatives and editorial assets are hidden from it unless you ask for
   them.
 - **No windows.** A model is imported without the review window. A source's model is fitted to 2 m, as the window
@@ -303,9 +303,9 @@ asset lands in the source's folder with its provenance, so a publish credits it.
   Publish window for you to accept.
 - **Nothing is saved until someone saves.** The agent's edits mark the tab unsaved like yours do. The
   agent saves only when asked.
-- **Play stays separate.** While the game runs, the agent can watch it, capture it, read its logs and
+- **Play stays separate.** While the application runs, the agent can watch it, capture it, read its logs and
   press keys, mouse buttons, a gamepad and the touch screen in it (a test of a player controller), but it
-  cannot edit the scene. Stop discards anything changed during play, as it does for you. The agent always plays in Studio: a game
+  cannot edit the scene. Stop discards anything changed during play, as it does for you. The agent always plays in Studio: an application
   you started in its own window (Play target **Window**) it can only stop or pause.
 - **Mouse look under pointer lock cannot be pressed for.** A browser grants pointer lock only to a real
   click, so an agent tests looking around through a drag binding (a mouse button held while moving).
@@ -320,7 +320,7 @@ asset lands in the source's folder with its provenance, so a publish credits it.
   scripts importing a moved script are rewritten to its new path, a renamed template's root is renamed, and in a
   desktop project the files and their `.meta` files move on disk. A move or a new folder is one undo step; a delete
   is not undoable, and the agent deletes an asset something still uses only when told to. It keeps the explorer's
-  [roots](assets.md#roots): assets move out of Poly Haven and Creator into the game's folders, never into them, and
+  [roots](assets.md#roots): assets move out of Poly Haven and Creator into the application's folders, never into them, and
   Cleo Creator's assets are not renamed or deleted. A desktop project holds a large delete for you to confirm on its
   folder chip, as it does for your own.
 

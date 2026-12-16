@@ -1,10 +1,10 @@
 # Cookbook
 
-Recipes for the mechanics most games are made of, each built from the engine's general pieces (nodes, templates,
+Recipes for the mechanics most applications are made of, each built from the engine's general pieces (nodes, templates,
 scripts, events, data assets) and laid out the way a careful person would lay out their own project. They are
 written for people and for agents driving Studio through its MCP tools alike: each shows the tool calls that make
 it, then its scripts. [Patterns](patterns.md) has smaller recipes and a list of the usual mistakes; the example
-projects have whole games (`engine_api {example:"<words>"}` finds their scripts).
+projects have whole applications (`engine_api {example:"<words>"}` finds their scripts).
 
 Every script here type-checks against the engine. The comment on its first line is where it lives (its import
 path).
@@ -33,7 +33,7 @@ path).
   `other.isInGroup('player')`; `this.scene.nodesInGroup('enemies')` finds them all.
 - **Talking between scripts:** a direct call through a typed field when one thing drives another; an event
   dispatched at a node (it bubbles to its ancestors) for "something happened here"; an event on a channel
-  (`Events.emit('game:Scored', 10)`, heard by `@onEvent('game:Scored')`) for the whole game. See
+  (`Events.emit('game:Scored', 10)`, heard by `@onEvent('game:Scored')`) for the whole application. See
   [Events](events.md).
 
 ## Start a game mode from a prefab
@@ -115,7 +115,7 @@ export default class HazardNode extends TriggerNode {
 }
 ```
 
-A character's own script hears its death with `@eventListener('Died')` (events at it or beneath it); a game
+A character's own script hears its death with `@eventListener('Died')` (events at it or beneath it); an application
 manager hears every death with `@onEvent('Died')`.
 
 ## Blood on hit
@@ -423,10 +423,10 @@ export default class GoblinNode extends EnemyNode {
 }
 ```
 
-## Music that drives the game
+## Music that drives the application
 
 A piece of music's event tracks fire on channels of their own as the music is heard passing them: waves on the beat, a boss
-on the drop. The data is in the music (`asset_write {"kind":"music", ...}`); the game only listens.
+on the drop. The data is in the music (`asset_write {"kind":"music", ...}`); the application only listens.
 
 ```text
 asset_write {"kind":"music","name":"Arena Theme","folder":"/Audio/Music","set":{"eventTracks":[

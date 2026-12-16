@@ -133,6 +133,6 @@ condition nor an exit time is taken at once.
 
 What the machine reads. An Animated Sprite inside a Character Body 2D gets the body's state every frame: `grounded`,
 `velocityX`, `velocityY`, `speedX`, `onWall`, `facing`, `isJumping`, and the one-frame triggers `jumped`, `landed` and
-`dashed`. The others are the game's own: a script sets one (`setParam('dashing', true)`) or fires a trigger
+`dashed`. The others are the application's own: a script sets one (`setParam('dashing', true)`) or fires a trigger
 (`fireTrigger('attack')`). Here they drive the preview: drag a number, flip a switch, or fire a trigger. **+ Parameter**
-adds one of the game's own, for the conditions to read.
+adds one of the application's own, for the conditions to read.

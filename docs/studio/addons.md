@@ -68,7 +68,7 @@ Claude Code and Cleo Prefabs start on there, and Codex, ambientCG, Poly Haven an
 ## Addon dock tabs
 
 An addon's dock tab opens beside the panel it belongs with the first time the addon is turned on, and from then on
-stays where you put it, like any other panel. It hides while a game plays and in Options mode, the way the Logger
+stays where you put it, like any other panel. It hides while an application plays and in Options mode, the way the Logger
 does, and Reset Layout, in a mode that shows it, puts it back in its first place. Turning the addon off closes its tab.
 
 Addons come with Studio. Each one other than Studio's own is a folder of Studio's source, written against one public

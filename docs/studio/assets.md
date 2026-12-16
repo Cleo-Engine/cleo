@@ -35,14 +35,14 @@ Assets that came from elsewhere sit beside the project's root rather than inside
 
 | Root | Holds |
 |---|---|
-| **Valley Files** (named after the project) | The game's own assets |
+| **Valley Files** (named after the project) | The application's own assets |
 | **Poly Haven** (one per [asset source](asset-sources.md)) | What was downloaded from that source and not yet moved |
 | **Creator** | What [Cleo Creator](#creator-assets) saves |
 
 It goes one way. Move or cut an asset (or a folder of them) out of **Poly Haven** or **Creator** into the
-game's folders whenever you like, or Duplicate it there. Nothing goes into those roots by hand: moving, pasting
+application's folders whenever you like, or Duplicate it there. Nothing goes into those roots by hand: moving, pasting
 or making a folder there is refused with a note, and a new asset made while you browse one (**+ Add**, Import,
-a dropped file) lands at the top of the game's root instead. The roots themselves stay put under their names.
+a dropped file) lands at the top of the application's root instead. The roots themselves stay put under their names.
 Downloads in **Poly Haven** can still be renamed and deleted where they are.
 
 In **Split** view, or when the panel is too narrow for the folder tree, a root picker in the toolbar switches
@@ -111,7 +111,7 @@ holds nothing.
 **Duplicate** (right-click, or Ctrl+D in the explorer) copies the record and puts the copy beside the original,
 named with the first free number: **Rock.mat** becomes **Rock (2).mat**, a copy of **Rock (2)** becomes **Rock (3)**.
 A selection duplicates every asset in it; a folder duplicates whole, as **Props (2)** with a copy of everything
-inside. A copy of something in **Poly Haven** or **Creator** lands in the folder you are browsing, or the game's root,
+inside. A copy of something in **Poly Haven** or **Creator** lands in the folder you are browsing, or the application's root,
 since nothing is made inside those roots. A scene copies with fresh node ids. Copy then Paste does the same into
 another folder.
 
@@ -245,7 +245,7 @@ its wrinkle maps, made the default face of its skeleton unless the project alrea
 
 **Creator** is a [root](#roots) of its own, and read-only: renaming, moving or deleting inside it is
 refused with a note, because the next sync would undo it. You can move a Creator asset out into the
-game's folders: it stays where you put it and still follows the Creator's changes, so it still cannot
+application's folders: it stays where you put it and still follows the Creator's changes, so it still cannot
 be renamed or deleted in Studio. Duplicate an asset to make a copy of your own that the Creator no
 longer changes. The one exception is a clip's [events](animation.md#events-on-the-clip): the Creator
 does not author them, so they are placed in Studio and kept across every sync. When an asset is

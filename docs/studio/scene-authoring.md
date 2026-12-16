@@ -169,7 +169,7 @@ and a 2D scene's in [2D](#2d).
 
 ### Cameras
 
-What the game is seen through. The first active camera a scene starts with is the one the player sees.
+What the application is seen through. The first active camera a scene starts with is the one the player sees.
 
 | Entry | What you get |
 |---|---|
@@ -199,7 +199,7 @@ Sound in the world, the music and the spoken lines. See [Audio](audio.md).
 | **Ambient Sound** | A sound that fills a `10 × 4 × 10` area, heard the same everywhere inside it and fading over 2 m at its edge: a forest, a room's hum. See [Area](audio.md#area). |
 | **Reverb Zone** | A `10 × 4 × 10` box whose echo every sound heard inside takes on: a room, a cave, a hall. See [Reverb zones](audio.md#reverb-zones). |
 | **Footsteps** | Plays the steps of the characters under it, the sound picked by the surface each foot lands on. See [Footsteps](surfaces.md#footsteps-node). |
-| **Music** | Plays a music asset's tracks and moves between them as the game asks. Scene-wide, so it is not placed. See [The Music node](music.md#the-music-node). |
+| **Music** | Plays a music asset's tracks and moves between them as the application asks. Scene-wide, so it is not placed. See [The Music node](music.md#the-music-node). |
 | **Dialogue** | Plays a dialogue asset's lines, with captions. See [The Dialogue node](dialogue.md#the-dialogue-node). |
 
 ### 2D
@@ -212,12 +212,12 @@ shows this category first. In the 3D view it holds the sprites and tilemaps a 3D
 | **Sprite** | One picture from a tileset: flat in the plane in the 2D view, facing the camera in the 3D one. It shows nothing until a tileset is picked. See [Sprite](tilemap-2d.md#sprite). |
 | **Animated Sprite** | A sprite that plays clips of frames from a tileset (12 frames a second, looping). See [Animated sprite](tilemap-2d.md#animated-sprite). |
 | **Tilemap** | A grid painted with tiles: orthogonal, 1 × 1 cells, one "Ground" layer. In a 2D scene, no 3D colliders and the project's sprite order. See [Tilemaps](tilemap-2d.md#tilemaps). |
-| **Camera 2D** | The 2D game camera, at the project's pixels per unit: sized in art pixels, it follows a node through rooms. 2D view only. See [2D cameras and rooms](tilemap-2d.md#2d-cameras-and-rooms). |
+| **Camera 2D** | The 2D camera, at the project's pixels per unit: sized in art pixels, it follows a node through rooms. 2D view only. See [2D cameras and rooms](tilemap-2d.md#2d-cameras-and-rooms). |
 | **Room** | One `30 × 17` screen of a 2D world, which a Camera 2D keeps inside. 2D view only. See [Room](tilemap-2d.md#room). |
 | **Parallax Layer** | A backdrop sprite that moves with only part of the camera's travel, so it seems far away. 2D view only. See [Parallax Layer](tilemap-2d.md#parallax-layer). |
 | **Character Body 2D** | A 2D character's box and its walking, jumping and falling. 2D view only. See [Character Body 2D](tilemap-2d.md#character-body-2d). |
 | **Collider 2D** | A 2D box: static, or falling onto the tilemaps and other colliders when it has mass. 2D view only. See [Collider 2D](tilemap-2d.md#collider-2d). |
-| **Light Occluder 2D** | A shape that blocks 2D lights that Cast Shadows: put one over a wall, a pillar or a ledge. Draws nothing in the game. 2D view only. See [Light Occluder 2D](tilemap-2d.md#light-occluder-2d). |
+| **Light Occluder 2D** | A shape that blocks 2D lights that Cast Shadows: put one over a wall, a pillar or a ledge. Draws nothing in the application. 2D view only. See [Light Occluder 2D](tilemap-2d.md#light-occluder-2d). |
 
 The **Trigger** is here in the 2D view as well, a 1 × 1 box there (see [Trigger 2D](tilemap-2d.md#trigger-2d)); in
 the 3D view it is in [Simulation](#simulation).
@@ -334,7 +334,7 @@ cloth they act on. A 2D scene's are in [2D](#2d).
 
 ### Data
 
-What brings the world outside the game into it: readings from sensors, machines and services
+What brings the world outside the application into it: readings from sensors, machines and services
 ([Live data](data.md)).
 
 | Entry | What you get |
@@ -349,7 +349,7 @@ The roots and containers a UI is laid out with.
 
 | Entry | What you get |
 |---|---|
-| **Canvas** | The root of a screen-space UI: the HUD and menus drawn over the game. Not placed. |
+| **Canvas** | The root of a screen-space UI: the HUD and menus drawn over the application. Not placed. |
 | **World UI** | The root of a UI that stands in the world, pivoted at its bottom centre: a name over a head, a sign. |
 | **Column** | Lays its children out one under another. See [Column and Row](ui.md#column-and-row). |
 | **Row** | Lays its children out side by side. See [Column and Row](ui.md#column-and-row). |
@@ -387,7 +387,7 @@ Small trees of the pieces above, laid out and named, to start a screen from.
 
 | Entry | What you get |
 |---|---|
-| **Menu Screen** | A Canvas set up as a [screen](ui.md#screen-stack) that pauses the game and closes on Cancel, hidden until a script opens it with `UI.screens.push`: a dimmed backdrop and a centred panel with a title and Resume, Options and Quit buttons in a Column. |
+| **Menu Screen** | A Canvas set up as a [screen](ui.md#screen-stack) that pauses the application and closes on Cancel, hidden until a script opens it with `UI.screens.push`: a dimmed backdrop and a centred panel with a title and Resume, Options and Quit buttons in a Column. |
 | **Dialog** | A centred panel with a message and Cancel and OK buttons in a Row. |
 | **Labelled Slider** | A Row with a label and a slider filling the rest: a settings line. |
 | **Labelled Toggle** | A Row with a label and a toggle. |
@@ -854,7 +854,7 @@ off in Play, or turn the animation cards on *during* Play to see what each chara
 - **Overlay** — the helper the row switches.
 - **Studio** — whether it draws while you author, and while you Simulate (Simulate is watched through
   Studio's eyes).
-- **Runtime** — whether it draws in Play. Greyed out for the rows that mean nothing in a running game.
+- **Runtime** — whether it draws in Play. Greyed out for the rows that mean nothing in a running application.
 
 A selected Nav Mesh or GI Volume shows its own overlays whatever the menu says, and only then: its bake and
 what a bake would keep now ([Navigation meshes](ai-agents.md#the-preview)), or its probes. Selecting the node
@@ -874,12 +874,12 @@ animation and template tabs.
 | Studio icons | on — the markers of nodes that draw nothing of their own, and what those nodes are picked by: lights, sounds, the volumes (light probes, GI, exposure, occlusion and fog volumes, water, fluids, navmeshes, decals, 3D triggers), the environment (sky atmosphere, skybox, sky light, clouds, wind, weather), particle systems, force fields and cameras, and a 2D world's rooms and Camera 2D frames |
 | Bounding boxes | off |
 | Skeletons | off |
-| Animation cards | off — Runtime only: animations play only while the game runs |
+| Animation cards | off — Runtime only: animations play only while the application runs |
 | Foliage colliders | on |
 | Wind field | off — listed only in a scene with a Wind node: the scene's wind: arrows of the air round the camera, streaks it carries and the Force Fields that move it; shown anyway while the Wind node or such a field is selected |
 | Tile collision | off — 2D only: each tilemap as the 2D physics reads it, the outline of its solid regions in red, one-way platforms' tops in amber and slopes' floor lines in cyan; it follows the brush as you paint |
-| Light occluders | on — 2D only: the outline of each [Light Occluder 2D](tilemap-2d.md#light-occluder-2d), in lilac; they draw nothing in the game, so this is how they are seen and picked |
-| Preview particles | on — whether particle effects simulate while you author; editor only, since a running game always simulates them |
+| Light occluders | on — 2D only: the outline of each [Light Occluder 2D](tilemap-2d.md#light-occluder-2d), in lilac; they draw nothing in the application, so this is how they are seen and picked |
+| Preview particles | on — whether particle effects simulate while you author; editor only, since a running application always simulates them |
 | UI | off — always shown in UI mode and in Play |
 | Reference grid | on |
 
@@ -888,7 +888,7 @@ a blurred close-up of its picture, and it never shrinks below 28 pixels, so it c
 whole scene; the same holds when zooming in 2D.
 
 **Animation cards** puts a small card over each model that plays an animation, the six nearest on screen,
-following it as it moves, in Play and Simulate. Animations play only while the game runs, so the row has no
+following it as it moves, in Play and Simulate. Animations play only while the application runs, so the row has no
 Studio switch; turn its **Runtime** switch on before Play or during it. A card says only what applies to the
 model now:
 
@@ -924,14 +924,14 @@ sections.
 
 ### Scene
 
-The scene asset: its name, what kind of scene it is, and whether a published game starts in it.
+The scene asset: its name, what kind of scene it is, and whether a published application starts in it.
 
 | Setting | Meaning |
 |---|---|
 | **Name** | The scene's name in the project. |
 | **ID**, **Saved** | Read-only: the scene's id, and when it was last saved. |
 | **Type** | **2D** or **3D**. Decides Landscape versus Tilemap mode, and what a build keeps. |
-| **Set as main scene** | The scene a published game starts in. |
+| **Set as main scene** | The scene a published application starts in. |
 
 > Switching a scene's 2D/3D type warns first when it would strand authoring work — a landscape in a
 > scene about to become 2D, or a tilemap in one about to become 3D. A published build **discards**

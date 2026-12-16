@@ -1,6 +1,6 @@
 # Tilemaps and 2D
 
-A 2D game in Cleo is a scene authored as **2D**: you get the Tilemap editor instead of Landscape, a
+A 2D application in Cleo is a scene authored as **2D**: you get the Tilemap editor instead of Landscape, a
 unified Y-sorted 2D draw pass, and sprites instead of meshes.
 
 Make one with **+ Add ▸ 2D Scene** in the Assets panel or **File ▸ New 2D Scene**: it starts with a
@@ -331,7 +331,7 @@ with the same tileset.
 
 The list is in draw order, the layer drawn on top first: drag a row to move it. Each row has:
 
-- **Eye** — hide the layer in Studio's view only; the game still draws it (that is **Visible in game**).
+- **Eye** — hide the layer in Studio's view only; the application still draws it (that is **Visible in application**).
 - **Solo** — show this layer alone in Studio's view.
 - **Lock** — the brush leaves a locked layer alone, so it cannot be painted over by mistake.
 
@@ -347,7 +347,7 @@ The selected layer's settings are under the list:
 | Field | Meaning |
 |---|---|
 | **Name** | What the layer is called in the list and the toolbar. |
-| **Visible in game** | Whether the game draws the layer at all. |
+| **Visible in application** | Whether the application draws the layer at all. |
 | **Opacity** | How opaque the whole layer is drawn, 0 to 1. |
 | **Draw band** | The layer's place among the map's draw bands: a higher band draws over a lower one. |
 | **Z offset** | A small nudge along Z, so two layers in the same draw band do not flicker over each other. |
@@ -371,8 +371,8 @@ nothing is placed per tile.
 
 ## 2D physics
 
-2D games move their characters with the 2D physics, which reads tilemaps' tiles (solid, one-way, slopes,
-custom shapes) and 2D colliders, every frame the game plays. Character Body 2Ds, Collider 2Ds and Triggers are in the Add
+2D applications move their characters with the 2D physics, which reads tilemaps' tiles (solid, one-way, slopes,
+custom shapes) and 2D colliders, every frame the application plays. Character Body 2Ds, Collider 2Ds and Triggers are in the Add
 catalog's [2D](scene-authoring.md#2d) category, which the 2D view shows first.
 
 ### Character Body 2D
@@ -431,7 +431,7 @@ direction, easing in and out. Its box, layer and driver stay yours.
 
 ### Driving a 2D body
 
-The body owns walking and jumping; a game's own moves are its script's, the way the 3D examples add a roll
+The body owns walking and jumping; an application's own moves are its script's, the way the 3D examples add a roll
 or a lunge over a Character's walking. A dash, a double jump, a wall slide and wall jump, a jump that is
 shorter when the button is let go — Duskwell's warrior has all of them, in `examples/duskwell/Assets/Characters/Warrior/Scripts/DuskPlayer.ts`.
 
@@ -648,7 +648,7 @@ drawn: a click on its transparent corners selects what is behind it.
 
 ## The 2D view
 
-In Studio a 2D scene is viewed through an orthographic camera of Studio's own, which the game never sees. The
+In Studio a 2D scene is viewed through an orthographic camera of Studio's own, which the application never sees. The
 viewport's 2D/3D switch changes the view without changing the scene's authored dimension. A template opens in the
 view it is made for: one holding a 2D node (a tilemap, a 2D body, a Camera 2D, a Room) or only flat sprites opens
 in 2D, framed on its content.
@@ -738,11 +738,11 @@ one undo step.
 
 ## 2D cameras and rooms
 
-The game's view of a 2D scene is a Camera 2D's, and a Room says where it may go.
+The application's view of a 2D scene is a Camera 2D's, and a Room says where it may go.
 
 ### Camera 2D
 
-The game sees through a **Camera 2D** (**2D ▸ Camera 2D**, made at the project's pixels per unit), which
+The application sees through a **Camera 2D** (**2D ▸ Camera 2D**, made at the project's pixels per unit), which
 takes over in Play. Its presets set how it follows: **Platformer Follow** a little above the feet, looking
 ahead the way the target runs; **Top-Down** centred, the same in every direction; **Fixed Room** holding each
 room still and sliding to the next, one screen at a time. Its target, pixels and resolution stay yours. It is
@@ -767,7 +767,7 @@ and size its dead zone (see [Rect grips](#rect-grips)).
 
 | Field | Meaning |
 |---|---|
-| **Active** | The camera the game sees through in Play. |
+| **Active** | The camera the application sees through in Play. |
 | **Zoom** | How far in the view is: 2 shows half the reference resolution's world, twice as big. |
 | **Follow offset** | Where the camera looks from the followed node, in world units. |
 | **Dead zone** | The box round the view's centre the target moves in before the camera does, in world units. |
@@ -832,7 +832,7 @@ from the scene tree, never by a viewport click.
 A 2D scene draws through the renderer's **flat 2D frame**: the background, then one sorted and batched
 pass of tilemap layers, sprites and particles, then bloom and the rest of the post chain. None of the 3D
 frame runs — no shadow maps ([2D shadows](#2d-shadows) are its own), lighting pass, sky, fog, ambient occlusion, reflections, temporal antialiasing,
-motion blur or exposure meter — so a 2D game spends its frame on its own art. The exposure is fixed at
+motion blur or exposure meter — so a 2D application spends its frame on its own art. The exposure is fixed at
 1, so a pixel shows as it was drawn.
 
 Two things follow from that:
@@ -904,7 +904,7 @@ reaches: keep Cast Shadows to the lights that need it, and cover a long wall wit
 ### Light Occluder 2D
 
 A **Light Occluder 2D** (**2D ▸ Light Occluder 2D**) is a shape that blocks the light of lights that Cast Shadows
-([2D shadows](#2d-shadows)). It draws nothing in the game; the viewport outlines it in lilac (eye menu **Light
+([2D shadows](#2d-shadows)). It draws nothing in the application; the viewport outlines it in lilac (eye menu **Light
 occluders**, on by default), and it is placed, sized and turned as a [Collider 2D](#collider-2d) is: the same shapes,
 the same [rect grips](#rect-grips) and corner grips, and a **Polygon**'s **From sprite** button, which fits it to the
 outline of a sprite it carries, sits on or sits beside. Put one over each wall, floor or platform that should cast,

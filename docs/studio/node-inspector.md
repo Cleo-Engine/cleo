@@ -42,8 +42,8 @@ for its box is shown shorter (fewer decimals, then `1.2e6`); point at it for the
 | **Model** | Nodes with geometry | Which model asset it came from, and a jump into the model editor. |
 | **Material** | Model nodes, decals | Linked material thumbnail, edit / unlink / create. **One slot per submesh** on a merged import. A decal takes **PBR materials only**: linking any other kind is refused with a message. |
 | **Skeleton** | Nodes that are, or contain, a skinned model | The skeleton asset the character's clips, animators and blend spaces come from, with a ✎ into the rig editor. The list holds only the character's own skeleton and the skeletons it has been retargeted to. **Retarget skeleton…** adds another: pick a skeleton that has clips, check the mapping (**Map bones…** drags bones between the two), and **Use skeleton** saves the mapping on the character's own skeleton and switches it over. Sockets, foot IK and the ragdoll keep following the character's own bones. Under it, **This character** holds the little the character decides for itself; see [This character](#this-character). |
-| **Save** | Any non-UI node | What the game's saves keep of this node. **Saved** keeps its transform, whether it is spawned, its body's motion and its variables, and remembers when it is removed; on a template's root it makes every copy a script instantiates a Saved one. **Saved fields** lists its script's `@save` fields, which are kept whether or not it is Saved. **Custom state** shows when its script has an `onSave`. See [Saving and loading](../scripting/save-game.md). |
-| **NetSync** | Any non-UI node, while Project ▸ NetSync ▸ Online play is on | Whether the game's host sends this node to its players. **Synced** says why when it is automatic (a Character, a Collider with mass, a script with `@synced` fields or `@netcall` methods); otherwise it is a switch, and while off every player sees the node as the level placed it. **Synced fields** and **Netcalls** list what its script sends. See [Options › Project › NetSync](options.md#netsync). |
+| **Save** | Any non-UI node | What the application's saves keep of this node. **Saved** keeps its transform, whether it is spawned, its body's motion and its variables, and remembers when it is removed; on a template's root it makes every copy a script instantiates a Saved one. **Saved fields** lists its script's `@save` fields, which are kept whether or not it is Saved. **Custom state** shows when its script has an `onSave`. See [Saving and loading](../scripting/save-game.md). |
+| **NetSync** | Any non-UI node, while Project ▸ NetSync ▸ Online play is on | Whether the application's host sends this node to its players. **Synced** says why when it is automatic (a Character, a Collider with mass, a script with `@synced` fields or `@netcall` methods); otherwise it is a switch, and while off every player sees the node as the level placed it. **Synced fields** and **Netcalls** list what its script sends. See [Options › Project › NetSync](options.md#netsync). |
 | **Socket** | Any non-UI node, when a character with sockets is in reach or the node is already attached | Pins the node to a bone [socket](animation.md#sockets) on a character's skeleton — the sword in the hand: a target (**Nearest character above**, or a specific character) and a socket. |
 | **Behaviors** | Any node | Not in Properties: the separate **Behaviors** panel, with the script slot and that node's values for the script's attributes. See [Scripting workflow](scripting-workflow.md#the-behaviors-panel). |
 | **Collider** | Collider nodes | The rigid body: mass, surface, layers, constraints, and its shapes. See [Collider](physics.md#collider). |
@@ -395,7 +395,7 @@ What a capture sees is the static geometry: models, the landscape, and the trees
 
 Below the fields, a line gives the capture's progress, then how many probes light and how many are inside
 geometry. **Save bake** saves the finished capture with the project: the scene opens with it instead of
-capturing again, and a published game carries it. A bake taken for another grid, or before the geometry
+capturing again, and a published application carries it. A bake taken for another grid, or before the geometry
 round the volume changed, is refused and the volume captures again; save a new one. **Capture again**
 drops the saved bake and captures every probe again, after the static geometry inside the volume changed.
 
@@ -511,7 +511,7 @@ A physically based sky, baked to a cubemap whenever the sun moves, with air and 
 - **Moon** — part of the night sky. It rises opposite the sun, moved by the azimuth and elevation
   offsets, with a phase, size, colour and brightness. Once the sun has set, the scene's directional
   light shines from the moon at **Moonlight (lux)**, shadows included: the moon's own illuminance,
-  whatever the sun's lux is, so the night in Studio is the night in the game. A real full moon
+  whatever the sun's lux is, so the night in Studio is the night in the application. A real full moon
   gives about 0.25 lux; the default 1 is a bright, storybook one. The whole night sky (moonlit air,
   stars, airglow and the disc) follows the moon-to-sun ratio, so with lights in real units an auto
   exposure opens up to a sky that dark rather than the sky lighting the night. A scene saved before
@@ -624,7 +624,7 @@ Raymarched clouds: on or off, their opacity, and the groups below, with cloud **
   [Wind](#wind) does, with **Wind Speed** as the altitude wind at that node's Strength 1: its
   Strength scales it, and 0 stills the sky. Without a Wind node the direction set here is used.
   **Detail Wind Factor** makes the detail noise drift faster than the base.
-- **Sky Bake** — **Bake into Sky in Play**: play mode and published games bake the clouds into the
+- **Sky Bake** — **Bake into Sky in Play**: play mode and published applications bake the clouds into the
   sky cubemap at load and draw that as a static texture instead of raymarching every frame. Wind and
   cloud shadows freeze at the bake. The bake paints over the Sky Atmosphere, so without one the
   clouds stay live. **Preview Baked in Studio** shows the bake while authoring, **Re-bake When the
@@ -673,7 +673,7 @@ Raymarched clouds: on or off, their opacity, and the groups below, with cloud **
 | **Wind Direction** | Which way the clouds drift without a Wind node to follow. |
 | **Wind Speed** | How fast the clouds drift, in metres per second. |
 | **Detail Wind Factor** | How much faster the detail noise drifts than the shapes. |
-| **Bake into Sky in Play** | Play and published games bake the clouds into the sky at load and draw that instead of marching them every frame. Wind and cloud shadows freeze at the bake. |
+| **Bake into Sky in Play** | Play and published applications bake the clouds into the sky at load and draw that instead of marching them every frame. Wind and cloud shadows freeze at the bake. |
 | **Preview Baked in Studio** | Show the bake while authoring. |
 | **Re-bake When the Sun Moves** | Bake again during play once the sun has moved about 2°. |
 | **Bake Resolution** | The baked sky's face size. |
@@ -698,7 +698,7 @@ on the rim.
 **Flipbook** — plays the material's maps as an atlas of frames, every map from the same cell: a pool
 spreading, a stain drying. The Creator's liquid FX bake these (see [FX](../creator/fx.md#bake)). Frames
 run left to right and then down from the top row; playback starts at the decal's first update in Play
-and runs on game time, and outside Play the last frame shows. With **Loop** off, the last frame holds.
+and runs on application time, and outside Play the last frame shows. With **Loop** off, the last frame holds.
 
 **Albedo opacity** — the albedo's share of the coverage. Below 1, with a dark base colour, the decal
 darkens what it lands on while its roughness and normal still land whole: wet ground rather than paint.
@@ -719,7 +719,7 @@ darkens what it lands on while its roughness and normal still land whole: wet gr
 | **Animated** | Play the material's maps as a flipbook. |
 | **Columns** / **Rows** | The flipbook's grid of cells. |
 | **Frames** | Cells used, left to right and then down from the top row; at most columns × rows. |
-| **Frame rate** | Frames per second of game time, so slow motion and hit-stop slow it too. |
+| **Frame rate** | Frames per second of application time, so slow motion and hit-stop slow it too. |
 | **Loop** | Off, the last frame holds, as a pool that has settled. |
 | **Blend frames** | Cross-fade each frame into the next. |
 | **Inner colour** | The radial pattern's colour at the centre, its alpha the coverage. |
@@ -957,7 +957,7 @@ Many copies of one model, placed by hand and drawn together (see
 #### Start Point
 
 Where the player starts. A Start Point is an Empty that names a template: when the scene starts (Play, or the
-published game) it makes a copy of that template where it stands, facing its way. Only templates a player can be
+published application) it makes a copy of that template where it stands, facing its way. Only templates a player can be
 made from are offered: ones holding a Controller with Source **Player** that controls a Character, a Character
 Body 2D or a Vehicle inside the template. Every Start Point in a scene spawns, unless its **Spawn on start** is
 off: then it waits until a script wakes it. See
@@ -983,7 +983,7 @@ Near a cylinder's rim or a convex hull's edge it can call a near miss red.
 
 A Sequence node plays a cinematic: a `.sequence` asset's tracks that move a camera along a path, cut
 between cameras, animate properties of other nodes (a UI fade, the time of day, a light) and call script
-methods at given moments. The node keeps its own copy of the sequence (a published game needs no library),
+methods at given moments. The node keeps its own copy of the sequence (a published application needs no library),
 refreshed whenever the asset is saved. Play it from a script with `App.playSequence('Name')` or
 `node.play()`; while it plays it owns what it drives, and `stop()` puts all of it back. See
 [Sequencer](sequencer.md) and [Sequences](../scripting/scene-and-app.md#sequences).
@@ -991,7 +991,7 @@ refreshed whenever the asset is saved. Play it from a script with `App.playSeque
 | Field | |
 |---|---|
 | **Timeline** | The sequence asset it plays, its length and tracks. **✎** opens it in Sequencer mode, **✕** unlinks it (the copy keeps playing). Unlinked: pick one, drop one from the Assets tab, or **Edit in Sequencer** to make the copy an asset. |
-| **Autoplay** | Start playing on the first frame of Play or of the published game. Never while editing. |
+| **Autoplay** | Start playing on the first frame of Play or of the published application. Never while editing. |
 | **Slot rows** | One per slot: this scene's node for it, overriding the node the sequence was authored against (shown in brackets), which in turn wins over the slot's name path. |
 
 ### 2D

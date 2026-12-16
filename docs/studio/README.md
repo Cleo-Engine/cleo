@@ -1,6 +1,6 @@
 # Editor guide
 
-The Cleo Studio is where a game is assembled: scenes, models, materials, terrain, animation, AI, UI,
+The Cleo Studio is where an application is assembled: scenes, models, materials, terrain, animation, AI, UI,
 audio and the published build. This guide covers what every mode, panel and workflow does.
 
 If you are new, read [Core concepts](../concepts.md) first, then
@@ -51,7 +51,7 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [AI agents](ai-agents.md) | The Controller node, perception, steering, navmesh baking |
 | [Input](input.md) | Action maps, bindings, processors, rebinding |
 | [Scripting workflow](scripting-workflow.md) | Script assets, the code editor, editing in VS Code |
-| [Debugging scripts](debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for a game playing in a window |
+| [Debugging scripts](debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for an application playing in a window |
 | [AI agent link](ai-agent-link.md) | Letting an AI agent (Claude, over MCP) build, script and play-test in Studio |
 | [Multiplayer](multiplayer.md) | Online play: what syncs, Play › Multiplayer with a local host and a window per player, the NetSync readings |
 
@@ -60,8 +60,8 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | Page | Covers |
 |---|---|
 | [Rendering](rendering.md) | Every render setting, debug channels, the performance HUD |
-| [Publishing](publishing.md) | Exporting a playable game |
-| [Project features](project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
+| [Publishing](publishing.md) | Exporting a playable application |
+| [Project features](project-features.md) | Which engine features a project's applications ship: presets for 2D, 3D and more |
 | [Addons](addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
 | [Asset sources](asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
 | [ambientCG](ambientcg.md) | The ambientCG addon: free CC0 materials, HDRI skies and models, in the desktop app |
@@ -84,7 +84,7 @@ something you can look at:
 5. **Add a character and a controller**, and confirm you can walk around in Play
    ([AI agents](ai-agents.md), [Third-person example](../scripting/third-person-character.md)).
 6. **Rig the animation** — clips, a blend space, a state machine ([Animation](animation.md)).
-7. **Add the game's own rules** as scripts ([Scripting guide](../scripting/README.md)).
+7. **Add the application's own rules** as scripts ([Scripting guide](../scripting/README.md)).
 8. **Build a HUD** ([UI](ui.md)).
 9. **Light it and grade it** ([Rendering](rendering.md)).
 10. **Publish** ([Publishing](publishing.md)).

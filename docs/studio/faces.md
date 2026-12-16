@@ -136,7 +136,7 @@ the animation turns it.
 
 ### Life
 
-In the game, a face blinks and its eyes dart about a little. Neither runs in Studio's editing views.
+In the application, a face blinks and its eyes dart about a little. Neither runs in Studio's editing views.
 
 - **Blink** — blinking on or off.
 - **Blink every** — the seconds between blinks: each wait is picked between the two. Now and then it blinks

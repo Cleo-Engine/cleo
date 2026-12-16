@@ -24,7 +24,7 @@ clicking a card opens its details on the right.
   [Signing in](#signing-in).
 
 The bar wraps onto a second row when the dock is too narrow for all of it. A card with a tick is already in the
-project. A card with a warning triangle has a license that limits what a game may do with it (not for commercial use,
+project. A card with a warning triangle has a license that limits what an application may do with it (not for commercial use,
 no changed versions, editorial only); its tooltip says which. Scrolling to the end of the grid loads more cards. The count says how many assets match, or "96+" while a source that does not count them
 has more. The source's credit line ("Powered by Poly Haven", "Models provided by Sketchfab") stays at the foot of the
 tab and links to its site.
@@ -68,9 +68,9 @@ smaller resolution, and then the smallest one, when an asset does not come in th
 The license the source publishes the asset under, linked to its text, and what it asks of you: whether you must credit
 the authors, whether you may use it commercially, whether a changed version may be shared (Creative Commons'
 NoDerivatives) and whether it must be shared under the same license (ShareAlike). The line turns amber when the license
-limits what a game may be. The source's own summary follows when it gives one. Every Poly Haven asset is CC0: no credit
+limits what an application may be. The source's own summary follows when it gives one. Every Poly Haven asset is CC0: no credit
 is required, though Poly Haven appreciates it, and any use, commercial included, is allowed. Each Sketchfab model has
-its own license; most ask for credit, which the published game carries in its [credits](publishing.md#credits).
+its own license; most ask for credit, which the published application carries in its [credits](publishing.md#credits).
 
 ## Dragging an asset in
 
@@ -90,7 +90,7 @@ the source's tab to the Assets tab beside it.
 
 A model always goes through the [model import wizard](models-and-materials.md#the-review-modal) first, as any model
 file does. **Normalize size** starts off there for Poly Haven and ambientCG, whose models are already in metres, and on
-for Sketchfab, whose models come at any scale. The download runs on a progress card that can be cancelled. If you switch tabs, close the scene or start a game while it downloads, the
+for Sketchfab, whose models come at any scale. The download runs on a progress card that can be cancelled. If you switch tabs, close the scene or start an application while it downloads, the
 asset stays in the library and is not placed.
 
 Dropping an asset the project already has (the same asset at the same resolution) places the copy in the project, with
@@ -101,9 +101,9 @@ no second download. To download it again, use **Add to the project**.
 A viewport drop or **Add to the project** puts everything a download makes into one folder of the explorer, named
 `/<Source>/<Models|Materials|HDRIs>/<Name>`: its model, its materials and its textures, with their images in
 `Source/`. The source's folder is a [root](assets.md#roots) of its own beside the project's, so what was downloaded
-stays apart from the game's own assets until you move it in. A drop on one of the game's folders lands there instead
+stays apart from the application's own assets until you move it in. A drop on one of the application's folders lands there instead
 (a model in a new folder named after it, `Props/<Name>`); a drop on the source's root lands in its usual place. The
-files are ordinary assets after that: move them into the game's folders, rename or edit them like any other (nothing
+files are ordinary assets after that: move them into the application's folders, rename or edit them like any other (nothing
 can be moved back in). In a desktop project they are written into the project folder like everything else.
 
 - **A model** — what the model import wizard makes from the downloaded glTF or OBJ: a model asset, its materials and its
@@ -131,7 +131,7 @@ the asset keeps it. It never holds the key you signed in with.
 
 The project uses provenance to know what it already holds: the browser ticks those cards, and a drop places the copy
 the project has instead of downloading it again. It is also what the project's credits are made from: **Options ▸
-Project ▸ Credits** lists every downloaded asset, and a publish writes the ones the game ships into
+Project ▸ Credits** lists every downloaded asset, and a publish writes the ones the application ships into
 [CREDITS.txt](publishing.md#credits).
 
 ### Missing files
@@ -150,7 +150,7 @@ texture files beside it: the textures were filed as having no image while their 
 ## The AI agent
 
 An AI agent working on the project through the [agent link](ai-agent-link.md#asset-sources) can search the sources
-whose addons are on and import from them, as their tabs do. It keeps to licences a game may be sold with unless you ask
+whose addons are on and import from them, as their tabs do. It keeps to licences an application may be sold with unless you ask
 otherwise, never turns an addon on, and never opens a sign-in: a source that needs your account downloads for it only
 once you have signed in from its tab.
 

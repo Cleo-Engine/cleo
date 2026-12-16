@@ -94,15 +94,15 @@ After the menus come, when there is something to say:
 
 | Control | Does |
 |---|---|
-| **Play** | Runs the game, where the Play target says. While a game runs in its window, Play brings that window forward (or resumes it when paused). |
+| **Play** | Runs the application, where the Play target says. While an application runs in its window, Play brings that window forward (or resumes it when paused). |
 | **Play target** | The ▾ beside Play: **Play in Studio** (in the viewport) or **Play in window** (a window of its own). Remembered on this machine. See [Play in window](#play-in-window). |
 | **Simulate** | Runs physics, AI and scripts on a copy of the scene, watched through the Studio camera. Always in Studio. |
-| **Pause** | Freezes the game, in Studio or in its window. |
-| **Stop** | Ends the game. A game window closes. |
-| **Restart** | Only while a game runs in its window: rebuilds it from what Studio holds now and reloads the window. |
+| **Pause** | Freezes the application, in Studio or in its window. |
+| **Stop** | Ends the application. An application window closes. |
+| **Restart** | Only while an application runs in its window: rebuilds it from what Studio holds now and reloads the window. |
 
 Play, Simulate and Restart wait while a project, a scene or an import is still opening: until then
-Studio's scene is not the project's yet. Their tooltips say what they are waiting for. A game that is
+Studio's scene is not the project's yet. Their tooltips say what they are waiting for. An application that is
 already running is never held.
 
 **Right** — the [mode selector](modes.md), then the **Agent window**'s button (the mark and name of the agent it shows: **Claude** or **Codex**), which opens and closes the [Agent window](ai-agent-link.md#ai-agents-in-studio). It is there while an agent addon (Claude Code, Codex) is on. Last, in the desktop app, the **Update** button, when there is a newer version (see [Updates](#updates)).
@@ -231,7 +231,7 @@ page that describes it, so the dialog and these docs always agree.
 | **Ctrl + Shift + P** | Command palette: find any command, action or node to add by name |
 | **F1** | Open the docs for what the pointer is over (see [Documentation](#documentation)) |
 | **Shift + F1** | What's This?: click any part of Studio to open its docs |
-| **F8** / **F10** / **F11** / **Shift + F11** | Continue or pause, step over, step into, step out, while a game is being debugged (see [Debugging scripts](debugging.md)) |
+| **F8** / **F10** / **F11** / **Shift + F11** | Continue or pause, step over, step into, step out, while an application is being debugged (see [Debugging scripts](debugging.md)) |
 
 Save is captured before anything else sees it, so it works while you are typing in the code editor.
 Undo is *not*, so text fields and the code editor keep their own undo history — which is what you
@@ -312,7 +312,7 @@ stored for it. Every other mode keeps its own.
 | Centre | **Viewport** (locked) |
 | Left rail (20%) | The *Scene Elements* or *UI Elements* palette (both in a template), with *Saves* the tab after it, above the *Scene* tree |
 | Right rail (25%) | *Properties*, *Behaviors*, plus any mode-specific panels |
-| Bottom strip (30%) | *Logger*, *Assets*, the *Debugger* (while a game plays in a window or a script is open), the *Mixer*, the *Sequencer* (Sequencer mode), and in animation-field mode the *Blend Space* plot |
+| Bottom strip (30%) | *Logger*, *Assets*, the *Debugger* (while an application plays in a window or a script is open), the *Mixer*, the *Sequencer* (Sequencer mode), and in animation-field mode the *Blend Space* plot |
 
 ### Sections
 
@@ -348,8 +348,8 @@ can always see, and close, what you are in.
 | **Behaviors** | Script slot, and the node's values for the script's attributes. |
 | **Logger** | The console. |
 | **Assets** | The asset explorer. |
-| **Debugger** | Stop, step and continue a game playing in a window; its call stack, variables and every breakpoint. Shown while a game plays in a window or a script is open in a tab. Desktop app. See [Debugging scripts](debugging.md). |
-| **Saves** | The saves the game wrote while it played in Studio, newest first: inspect one, play from it, export, import or delete. The tab after the Add palettes, and shown where they are. See [Saves](saves.md). |
+| **Debugger** | Stop, step and continue an application playing in a window; its call stack, variables and every breakpoint. Shown while an application plays in a window or a script is open in a tab. Desktop app. See [Debugging scripts](debugging.md). |
+| **Saves** | The saves the application wrote while it played in Studio, newest first: inspect one, play from it, export, import or delete. The tab after the Add palettes, and shown where they are. See [Saves](saves.md). |
 | **Mixer** | The project's buses as channel strips: inserts, sends, output, mute, solo, fader and a live meter each, Master on the right. See [Audio](audio.md#mixer). |
 | **ambientCG** | ambientCG's free CC0 materials, HDRI skies and models, to drag onto the viewport or the Assets explorer. In the desktop app only. Shown while the project has the ambientCG addon on. See [ambientCG](ambientcg.md). |
 | **Poly Haven** | Poly Haven's free models, materials and HDRI skies, to drag onto the viewport or the Assets explorer. Shown while the project has the Poly Haven addon on. See [Poly Haven](poly-haven.md). |
@@ -375,7 +375,7 @@ can always see, and close, what you are in.
 | **Bone Masks** | The skeleton's bone masks, which animator layers and action slots pick from (rig tab, beside Skeleton). See [Bone masks](animation.md#bone-masks). |
 | **Engine** | Its Renderer, Performance and Runtime sections, docked inside it (options mode). See [Options](options.md#sections). |
 | **Studio** | Its Scripts, Viewport, Keyboard and Interface sections, docked inside it (options mode). |
-| **Project** | Its General, Published game, NetSync, Input, Layers, Audio, UI theme and Text sections, docked inside it (options mode). |
+| **Project** | Its General, Published application, NetSync, Input, Layers, Audio, UI theme and Text sections, docked inside it (options mode). |
 
 Which panels appear in which mode is in [Editor modes](modes.md).
 
@@ -407,7 +407,7 @@ way to it. An item with nothing to say is not shown.
 | Item | Shows | A click |
 |---|---|---|
 | **Errors and warnings** | How many errors and warnings the [console](#the-console) holds (its last 500 entries). Dimmed at zero, so it stays in place. | Shows the Console. |
-| **Game** | *Playing*, *Simulating* or *Paused* in the viewport, with the time scale when the game's scripts slow or speed time (*Playing ×0.5*). For a game in its own window: *In window · Dungeon*, *Paused in window*, *Building the game…*, *Stopped at a breakpoint*. | At a breakpoint, shows the line. |
+| **Application** | *Playing*, *Simulating* or *Paused* in the viewport, with the time scale when the application's scripts slow or speed time (*Playing ×0.5*). For an application in its own window: *In window · Dungeon*, *Paused in window*, *Building the application…*, *Stopped at a breakpoint*. | At a breakpoint, shows the line. |
 | **Selection** | The selected node's name, or *3 selected · Crate* (Crate is the one the inspector shows). The tooltip lists them. | — |
 
 **Right:**
@@ -459,7 +459,7 @@ the scene can draw with is built, wherever the camera is. Only what the project 
 - every material and its level-of-detail meshes, the water and the particles, including what is off
   screen or past a draw distance;
 - custom materials;
-- the screen materials of every camera, including the game camera that only Play looks through;
+- the screen materials of every camera, including the application camera that only Play looks through;
 - **what the scene can spawn**: every template it does not place (a muzzle flash, an impact, a bullet hole a
   script instantiates), drawn with it in front of the camera, its particles emitting, then taken away;
 - the effects that are on in the render settings, and those the project's scripts can switch on in play (a
@@ -475,7 +475,7 @@ moment later. A kind of node the scene did not have, added while you edit, is bu
 
 The copies of what the scene can spawn run no scripts, make no physics, are never saved and never mark the
 scene unsaved. A template added or edited after the scene opened is built when Play starts, under a short
-**Starting the game** step. Play in window and a published game do the same before their scene starts, under
+**Starting the application** step. Play in window and a published application do the same before their scene starts, under
 their own loading screen.
 
 Nothing should then pop in late or stall the first time it comes into view. A cold start on Windows can
@@ -491,31 +491,31 @@ throws the copy away and returns you to the tab you pressed Play from.
 
 While playing, all chrome panels are hidden — viewport only — and tabs, mode switching and Reset
 Layout are disabled. The debug overlay menu stays available, so you can flip runtime overlays on
-mid-game.
+mid-application.
 
 Changes made while playing are **not kept**.
 
 ### Play in window
 
-With the Play target set to **Play in window**, Play opens the game in a window of its own, which runs
+With the Play target set to **Play in window**, Play opens the application in a window of its own, which runs
 in its **own process**, apart from Studio's. A script that stops at a breakpoint, a long hang, or a
 crash stays in that window, and Studio keeps working.
 
-- The window opens at once and shows its loading screen while Studio builds the game. The build is
+- The window opens at once and shows its loading screen while Studio builds the application. The build is
   the one [Publish](publishing.md) makes: every scene, the open one first, with the textures, sounds,
   clips and templates they use. Scripts are not packed into a separate file; the window compiles them
   from source, as Play in Studio does.
-- **Studio stays editable.** Nothing locks, the Console stays up, and the game's log lines arrive in
-  it under `Game/…` scopes. A saved script reaches the running game at once (see
+- **Studio stays editable.** Nothing locks, the Console stays up, and the application's log lines arrive in
+  it under `Game/…` scopes. A saved script reaches the running application at once (see
   [Hot reload](../scripting/lifecycle.md#hot-reload)); other edits do not. Press **Restart** to rebuild from
-  what Studio holds now. The old game keeps running until the new one is ready, then the window reloads.
-- **Stop**, or closing the window, ends the game. Closing or reloading Studio closes its game window.
-- In-Studio Play, Simulate and Render Movie wait until the window's game has ended.
+  what Studio holds now. The old application keeps running until the new one is ready, then the window reloads.
+- **Stop**, or closing the window, ends the application. Closing or reloading Studio closes its application window.
+- In-Studio Play, Simulate and Render Movie wait until the window's application has ended.
 - In the desktop app the window is created by the app itself and has no access to Studio's files.
   In a browser it is a pop-up: allow pop-ups for Studio's site, and click inside the window once
   before its sound can start.
-- The Scene panel's **Game tree** button lists the running game's nodes, live, and the Properties panel
-  shows and changes the one you pick in it. See [Game tree](debugging.md#game-tree). The window has no
+- The Scene panel's **Application tree** button lists the running application's nodes, live, and the Properties panel
+  shows and changes the one you pick in it. See [Application tree](debugging.md#application-tree). The window has no
   Performance panel.
 - In the desktop app its scripts can be debugged from Studio: breakpoints, stepping and variables.
   See [Debugging scripts](debugging.md).

@@ -87,7 +87,7 @@ see a multi-view bake turn. Its settings are in Properties; every change is an u
 ### Stain
 
 A liquid's bake leaves a stain where it lands: a decal flipbook laid on the ground under the effect, at the place the
-bake found, spreading as the spray falls. It is laid in the game; the edit view shows the spray only. An effect without
+bake found, spreading as the spray falls. It is laid in the application; the edit view shows the spray only. An effect without
 one gets one by picking its **Stain colour**.
 
 | Setting | Meaning |
@@ -111,7 +111,7 @@ one gets one by picking its **Stain colour**.
 ## In a scene
 
 Drag a sprite effect from the Assets panel onto the viewport, or add a **Sprite Effect** from the Add palette's Effects
-group and pick its effect in the inspector. The node plays its own copy of the effect, so a published game needs no
+group and pick its effect in the inspector. The node plays its own copy of the effect, so a published application needs no
 library; saving the asset updates every copy.
 
 | Setting | Meaning |

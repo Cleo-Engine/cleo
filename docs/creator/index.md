@@ -1,7 +1,7 @@
 # Cleo Creator
 
 Cleo Creator is the procedural asset tool that ships beside the Editor. It runs the same engine as the
-Editor and a published game, so a preview looks the way the asset will in play, and it is built from the
+Editor and a published application, so a preview looks the way the asset will in play, and it is built from the
 same app-kit (`applications/app-kit`): the same panels, docking, console, tooltips and renderer
 settings.
 

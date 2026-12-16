@@ -1,6 +1,6 @@
 # Third-person strafe character
 
-> **Building a whole game?** [SOULS_DEMO.md](../../examples/dungeon/docs/SOULS_DEMO.md) documents the *Dungeon*
+> **Building a whole application?** [SOULS_DEMO.md](../../examples/dungeon/docs/SOULS_DEMO.md) documents the *Dungeon*
 > example, an action RPG: stamina combat, rolls with i-frames, lock-on, bonfires, with a full guide to swapping in
 > final art. Its scripts are the `Souls*.ts` files in its project folder, `examples/dungeon/Assets/`.
 
@@ -11,7 +11,7 @@ enough plays a turn-in-place.
 
 **Almost none of that is script any more.** Locomotion is a **Character** node and the input wiring is a
 **Controller** node, both engine types with their own inspectors. The two files here are what is left: a few
-lines of game-specific behaviour on top.
+lines of application-specific behaviour on top.
 
 | File | Attach to |
 |---|---|

@@ -1,7 +1,7 @@
 # Rendering from script
 
 Materials, lights, cameras and post-processing at runtime. Most of this is authored rather than
-scripted; come here when a game needs to *change* the look — a damage flash, a night falling, a
+scripted; come here when an application needs to *change* the look — a damage flash, a night falling, a
 scope overlay.
 
 ## Render settings
@@ -241,14 +241,14 @@ reads as moving, and the world sliding past as still. Both are zero on the first
 naming either helper makes the renderer draw the buffer even with TAA and motion blur off; only such a
 material gets it, so no other material's WGSL changes.
 
-On WebGPU, a published game has no GLSL translator: a custom material renders from the WGSL saved
+On WebGPU, a published application has no GLSL translator: a custom material renders from the WGSL saved
 with it (`compiledWgsl`), which the material inspector writes when it compiles the shader, and which is
 ignored if the source or the engine prelude changed since (`compiledWgslHash`). Play in Studio
 translates a camera's screen materials afresh, so they draw there either way; open the material once to
 save a current translation before publishing.
 
-A screen material's shader is built when a camera first shows it, which for a game camera is Play. On
-WebGPU that build happens in the background: the game starts at once, and the effect appears when its
+A screen material's shader is built when a camera first shows it, which for an application camera is Play. On
+WebGPU that build happens in the background: the application starts at once, and the effect appears when its
 shader is ready (a few seconds for a large one, longer the first time on an older GPU driver).
 
 > A custom material's `type` is a **content hash of its shader source**, so it changes on every

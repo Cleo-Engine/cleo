@@ -2,7 +2,7 @@
 
 ## Where to start
 
-What your machine needs to run Studio, the Creator or a published game, on each platform, is in
+What your machine needs to run Studio, the Creator or a published application, on each platform, is in
 [System requirements](../REQUIREMENTS.md).
 
 If you have never opened Studio, read [Core concepts](concepts.md) first. It is short, and
@@ -14,7 +14,7 @@ After that the two halves are independent, and you can read either first:
 | | |
 |---|---|
 | **[Editor guide](studio/README.md)** | What every mode, panel and workflow does. Read this to author scenes, import models, paint terrain, rig animation, build UI and publish. |
-| **[Scripting guide](scripting/README.md)** | How to write game code. Read this to make things move, react, spawn, score and end. |
+| **[Scripting guide](scripting/README.md)** | How to write application code. Read this to make things move, react, spawn, score and end. |
 | **[Cleo Creator](creator/index.md)** | The procedural asset tool: World Creator heightmaps and FX Creator fire/smoke flipbooks, ready to import into Studio. |
 | **[Reference](reference/node-types.md)** | Exhaustive tables: every node type, every export, every render setting, every input binding. Look things up here rather than reading it through. |
 
@@ -48,15 +48,15 @@ After that the two halves are independent, and you can read either first:
 | [Surfaces](studio/surfaces.md) | Footsteps and impacts by what things are made of |
 | [Rendering](studio/rendering.md) | Every render setting, debug channels, the performance HUD |
 | [Scripting workflow](studio/scripting-workflow.md) | Script assets, the code editor, editing in VS Code |
-| [Debugging scripts](studio/debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for a game playing in a window |
+| [Debugging scripts](studio/debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for an application playing in a window |
 | [Multiplayer](studio/multiplayer.md) | Online play: what syncs, Play › Multiplayer with a local host and a window per player |
 | [Live data](studio/data.md) | Data Sources and Data Bindings: sensor feeds written into the scene with no script |
 | [CAD and BIM models](studio/elements.md) | IFC files as Element Models: thousands of parts, each coloured, hidden or picked on its own |
 | [Point clouds](studio/point-clouds.md) | PLY, LAS and LAZ scans as Point Clouds: millions of points streamed as the camera needs them |
 | [Gaussian splats](studio/splats.md) | PLY, .splat and .spz captures drawn as view-dependent splats |
 | [Saves](studio/saves.md) | The Saves panel: a project's Play saves, to inspect, export, import and play from |
-| [Publishing](studio/publishing.md) | Exporting a playable game |
-| [Project features](studio/project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
+| [Publishing](studio/publishing.md) | Exporting a playable application |
+| [Project features](studio/project-features.md) | Which engine features a project's applications ship: presets for 2D, 3D and more |
 | [Addons](studio/addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
 | [Asset sources](studio/asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
 | [ambientCG](studio/ambientcg.md) | The ambientCG addon: free CC0 materials, HDRI skies and models, in the desktop app |
@@ -105,7 +105,7 @@ After that the two halves are independent, and you can read either first:
 | [Physics threading](reference/physics-threading.md) | The physics step on the main thread or in a Web Worker, and measurements |
 | [Physics backends](reference/physics-backends.md) | The layer physics runs behind (Jolt by default, Rapier, cannon-es), and how a backend is added |
 | [Reactive ragdolls](reference/reactive-ragdolls.md) | How reactions work, the systems they are modelled on and where the code is |
-| [Hosting an online game](reference/netsync-hosting.md) | Dedicated hosts, the allocator and gateway, where to run them, every host setting |
+| [Hosting a multiplayer application](reference/netsync-hosting.md) | Dedicated hosts, the allocator and gateway, where to run them, every host setting |
 | [Glossary](reference/glossary.md) | Terms used throughout |
 
 ## Prefabs

@@ -7,8 +7,8 @@ Project ▸ Addons or the new-project dialog.
 
 Anyone can browse. Downloading needs a Sketchfab account: the first download asks for your
 [API token](#signing-in). Each model is published under its own license, chosen by its author. Most ask that you
-credit them, and some forbid selling a game that uses them or sharing a changed version; the browser shows which, and
-a publish writes the credits into the game. The tab always shows "Models provided by Sketchfab", as Sketchfab's API
+credit them, and some forbid selling an application that uses them or sharing a changed version; the browser shows which, and
+a publish writes the credits into the application. The tab always shows "Models provided by Sketchfab", as Sketchfab's API
 terms ask.
 
 ## The Sketchfab tab
@@ -20,15 +20,15 @@ Sketchfab hides age-restricted models from searches.
 - **Category** — one of Sketchfab's 18 categories.
 - **License** — one license only (Sketchfab filters by one at a time). The licenses that allow the most come first.
 - **Size** — models of at most 10k, 50k, 100k or 500k triangles. Many Sketchfab models are scans or film assets of a
-  million triangles or more; a game prop is usually well under 50k.
+  million triangles or more; a real-time prop is usually well under 50k.
 - **Animation** — only animated models, or only models without animation.
 - **Order** — most liked, most viewed, newest, or Sketchfab's best match while there is a search.
 
-A card with a warning triangle has a license that limits the game: not for commercial use, no changed versions, or
+A card with a warning triangle has a license that limits the application: not for commercial use, no changed versions, or
 editorial only. The details list the model's triangles, vertices, textures (and the largest one's size), materials,
 animations, the download's size and when it was published.
 
-The tab shows only while the project has the addon on, and hides while a game plays and in Options mode, like the
+The tab shows only while the project has the addon on, and hides while an application plays and in Options mode, like the
 Logger.
 
 ## Signing in
@@ -74,10 +74,10 @@ Each model's license shows on its card's tooltip, in its details and in its Prov
 | **Free Standard** / **Standard** | Not required | Allowed | Allowed |
 | **Editorial** | Not required | News and events of public interest only | — |
 
-A game that ships a NonCommercial model may not be sold or earn money while it does. A NoDerivs model should ship as
+An application that ships a NonCommercial model may not be sold or earn money while it does. A NoDerivs model should ship as
 downloaded: pick **Original textures** for it, since reducing them changes it. The [Publish window](publishing.md#checking-the-settings)
-warns about both, and about editorial models, for whatever the game ships. **Options ▸ Project ▸ Credits** lists every
-downloaded model, and a publish writes the [credits](publishing.md#credits) of the ones the game ships beside it.
+warns about both, and about editorial models, for whatever the application ships. **Options ▸ Project ▸ Credits** lists every
+downloaded model, and a publish writes the [credits](publishing.md#credits) of the ones the application ships beside it.
 
 ## Settings
 

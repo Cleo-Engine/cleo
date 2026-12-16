@@ -20,7 +20,7 @@ character keeps its control (`ReactionController.hasControl`).
 ### A behaviour system
 
 The best-known commercial system of this kind is built from behaviours. What its public message set (exposed to
-one game's scripts and documented by its scripting community) shows of it:
+one application's scripts and documented by its scripting community) shows of it:
 
 - **Muscles.** Every joint is an angular spring-damper toward a target. Stiffness is given as a natural
   frequency in rad/s, typically 6 to 16 (12 by default); damping as a ratio, 1 critical. Global messages scale
@@ -75,7 +75,7 @@ animation and dropped to a free ragdoll once the hips strayed too far.
 
 ## What makes a reaction convincing
 
-What shipped games and the literature do about the things that most often make a reactive ragdoll look wrong, with
+What shipped applications and the literature do about the things that most often make a reactive ragdoll look wrong, with
 the numbers they use. The behaviour system's parameter names and defaults are its library defaults (its public
 message set as its helpers document it); the shipped values are tuned per situation and not public. Its stiffness reads
 as an angular frequency in rad/s, critically damped at damping 1: its characters run soft but critically damped,

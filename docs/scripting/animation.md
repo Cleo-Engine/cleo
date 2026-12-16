@@ -63,7 +63,7 @@ frame — no script in the loop:
 | Direction | Variable → Parent → `moveDir` | The strafe angle. |
 | Jumping | Variable → Parent → `isJumping` | |
 
-Use `setFloat` / `setBool` / `setTrigger` for game state the engine cannot measure — health,
+Use `setFloat` / `setBool` / `setTrigger` for application state the engine cannot measure — health,
 weapon type, whether a door is locked.
 
 ```ts
@@ -833,7 +833,7 @@ Each frame the controls are mixed in layers, each over the one before:
 5. blinks and the look, added, held back by the overrides of what else is on;
 6. a Sequencer track's value for the frame (`controls.<name>` on the Face node), over everything.
 
-Values stay within 0..1. Blinks, eye darts and looks run in the game only; everything else shows in Studio too. A
+Values stay within 0..1. Blinks, eye darts and looks run in the application only; everything else shows in Studio too. A
 look turns the head bone by the face's **Follow** and the eyes the rest, after the animation and foot placement,
 and lets go when the face looks ahead again. The face is taken to look along its model's +Z at rest.
 
@@ -849,7 +849,7 @@ animator.getUnturnedJointModelMatrix(jointIndex: number): mat4 | null           
 Each takes skeleton node indices and lets go with `null`. A skeleton nothing animates poses once when they change.
 A face drives these itself: on a character with a Face node, its turns and offsets replace yours.
 
-Faces are data too: `faceLibrary` holds the game's faces by id (`resolve(id, morphNames)` gives one ready to
+Faces are data too: `faceLibrary` holds the application's faces by id (`resolve(id, morphNames)` gives one ready to
 evaluate), and `parseFaceDef`, `compileFace` and `faceFromMorphNames` read, compile and make them.
 
 ## Bone matrices

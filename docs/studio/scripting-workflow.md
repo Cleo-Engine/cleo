@@ -242,20 +242,20 @@ Scripts are extracted and obfuscated at publish time and are resolved without `e
 how you write them changes.
 
 An instantiated copy of a scripted node resolves its script through the id it was copied *from*,
-which is why spawning template instances works in a published game.
+which is why spawning template instances works in a published application.
 
 ## Debugging
 
 A script error in the Console links to its line, and the script editor marks the lines that failed in
 the last run. In the desktop app you can set breakpoints in the script editor's margin and step through a
-game that plays in a window: see [Debugging scripts](debugging.md).
+application that plays in a window: see [Debugging scripts](debugging.md).
 
 ## Testing behaviour
 
 Studio has no test runner, but the engine's own suite runs against the same public API your
 scripts use. Where behaviour matters — a difficulty curve, a scoring rule — making the function
 public rather than private is worth doing, so it can be exercised directly rather than only through
-the game.
+the application.
 
 ## See also
 

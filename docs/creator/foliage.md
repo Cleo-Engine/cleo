@@ -7,7 +7,7 @@ materials, and export them as glTF models ready for a foliage rule.
 
 Pick **Grass**, **Bush**, **Tree** or **Rock** in the toolbar. Each kind keeps its own parameters, so switching
 back and forth loses nothing. Every edit regenerates the asset in a background worker, and the
-**Viewport** shows it as a real LOD group, switching levels by distance exactly as a game does. The
+**Viewport** shows it as a real LOD group, switching levels by distance exactly as an application does. The
 preview loads the same `.glb` files the export writes, through the Editor's own importer, so what you
 see is what you import. Drag to orbit, right-drag to pan, scroll to move closer; **F** frames the asset.
 
@@ -66,7 +66,7 @@ behind a plant shows its translucency.
 
 ### Wind
 
-While **Wind** is on, the asset is drawn as a foliage layer, the path a game's foliage rules use, so its
+While **Wind** is on, the asset is drawn as a foliage layer, the path an application's foliage rules use, so its
 foliage materials sway, vary and weather as they will in a level; with Wireframe on (which that path does
 not draw) it is shown still, as nodes. The viewport's readout says which.
 

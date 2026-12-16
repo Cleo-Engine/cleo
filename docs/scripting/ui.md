@@ -102,7 +102,7 @@ button.resetStyleOverride('tint') // the style's again
 button.look()                    // every styled value as it shows now, its state's (hover, pressed...) included
 ```
 
-A game can switch the whole theme, a high-contrast one from its settings menu, say:
+An application can switch the whole theme, a high-contrast one from its settings menu, say:
 
 ```ts
 import { setUITheme, uiTheme } from 'cleo'
@@ -202,7 +202,7 @@ export default class PauseMenuNode extends UIRootNode {
 
 - **`where` matches the first argument**, the widget, so `{ name: 'Resume' }` picks one button. Without
   it, the listener hears every widget under the node; `Events.current.target` is the widget too.
-- **They work while the game is paused.** A click is delivered at once, whatever the pause.
+- **They work while the application is paused.** A click is delivered at once, whatever the pause.
 - **A listener that throws is reported** in the console, and the other listeners still run.
 - **`UIEvents.Pressed`** and the other `UIEvents` names spell the same strings, for code that would
   rather not type them.
@@ -322,7 +322,7 @@ export default class HudNode extends UIRootNode {
 }
 ```
 
-Escape is both the UI map's Pause and its Cancel. While this menu is open the game is paused, and with it
+Escape is both the UI map's Pause and its Cancel. While this menu is open the application is paused, and with it
 the HUD's script (its process mode inherits), so the second Escape is heard as Cancel, which closes the
 menu. A script that must hear its keys while a paused menu is open needs `processMode = 'always'`.
 
@@ -340,21 +340,21 @@ What a screen does while it is open comes from its root's **Screen stack** setti
 
 | Option | Default | While open |
 |---|---|---|
-| `pausesGame` | `false` | The game is paused. It resumes when the last screen that paused it closes; a game paused already stays paused. |
-| `blocksGameInput` | `true` | The game's input maps are off, all but `UI`. |
+| `pausesGame` | `false` | The application is paused. It resumes when the last screen that paused it closes; an application paused already stays paused. |
+| `blocksGameInput` | `true` | The application's input maps are off, all but `UI`. |
 | `freesCursor` | `true` | The mouse is free; it is captured again afterwards if it was. |
 | `blocksBelow` | `true` | It takes every click over it, nothing under it is clicked, `Input.mouse.overUI` is true over it, and the touch controls hide. |
 | `closeOnCancel` | `false` | Cancel (Escape, pad B) closes it, unless a `ui:Cancel` listener calls `Events.current.cancel()`. |
 | `initialFocus` | `''` | The element, by name, the focus lands on. Empty: the first that can take it. |
 
 - **Each setting is undone by the last screen that wants it**: close a pause menu under an options
-  screen that also pauses and the game stays paused until the options screen closes too.
+  screen that also pauses and the application stays paused until the options screen closes too.
 - **The key or click that opens or closes a screen does nothing else.** What is held at that moment
   reads as up until it is let go: the Enter that opened a menu does not press its first button, and
   the click on Resume does not fire the gun bound to the mouse button.
 - **Closing gives the focus back** to the element that held it before the screen opened.
 - **A screen whose root is removed or despawned closes** on the next frame, giving back what it took.
-- **Loading a scene from a menu** gives the game back what the open screens took.
+- **Loading a scene from a menu** gives the application back what the open screens took.
 
 ## Showing and hiding
 
@@ -392,7 +392,7 @@ depthComposite: boolean       // drawn into the frame: what stands in front of i
 Readouts: `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`. `edgeAngleDeg` is what you point an
 off-screen arrow with.
 
-A world canvas with **Hidden by the world** (`depthComposite`) is drawn into the game's frame while it runs, so what
+A world canvas with **Hidden by the world** (`depthComposite`) is drawn into the application's frame while it runs, so what
 stands in front of it hides it; see [UI → Canvases](../studio/ui.md#canvases). `root.composited` says whether it is
 drawn that way now (the page can draw its elements, and it is not clamped to the screen).
 
@@ -404,13 +404,13 @@ UI layout still solves while paused, and buttons still respond to clicks. Three 
 behave:
 
 - **Keys while paused.** Give the menu's script `processMode = 'always'` (it also opens the menu) or
-  `'whenPaused'`, so its `@onAction` handlers and `onUpdate` run while the game is paused. See
+  `'whenPaused'`, so its `@onAction` handlers and `onUpdate` run while the application is paused. See
   [Lifecycle → Process mode](lifecycle.md#process-mode-what-runs-while-paused).
 - **Input maps.** Turn gameplay input off while the menu is open. The `UI` map (Navigate, Submit,
   Cancel, Pause) is on by default.
 - **The cursor.** `Input.releaseMouse()` frees it and keeps it free: a click on the menu's backdrop
-  does not capture it again. Resuming the game or enabling a map again ends that, so the next click
-  on the game captures the mouse as usual.
+  does not capture it again. Resuming the application or enabling a map again ends that, so the next click
+  on the application captures the mouse as usual.
 
 ```ts
 open() {
@@ -429,8 +429,8 @@ close() {
 
 ## Animation
 
-`animate` eases an element's look or place over the game's real clock, while it runs and while it is paused (a menu
-fading in over a paused game): `opacity`, `tint`, `position` (a slide), the offsets, `scale2d`, `rotationDeg`, a
+`animate` eases an element's look or place over the application's real clock, while it runs and while it is paused (a menu
+fading in over a paused application): `opacity`, `tint`, `position` (a slide), the offsets, `scale2d`, `rotationDeg`, a
 border or gradient colour. It resolves when it lands; another animation of the same value takes over.
 
 ```ts
@@ -441,7 +441,7 @@ panel.stopAnimations(true)        // where they were going
 ```
 
 Easings: `linear`, `easeIn`, `easeOut`, `easeInOut`, `easeOutCubic`, `easeInOutCubic`, `easeOutBack`,
-`easeOutElastic`, `instant`. `UI.reducedMotion` (the device's preference in a published game, and a setting a menu
+`easeOutElastic`, `instant`. `UI.reducedMotion` (the device's preference in a published application, and a setting a menu
 may offer) makes every animation land at once.
 
 ## Binding to a script's fields
@@ -497,7 +497,7 @@ diamonds.textKey = 'hud.diamonds'                 // "{count} diamond" / "{count
 diamonds.textParams = { count: player.diamonds }   // "3 diamonds", "3 diamantes" once the player picks Español
 ```
 
-A button's or toggle's label that is a key of the strings shows that key's text. A published game starts in the
+A button's or toggle's label that is a key of the strings shows that key's text. A published application starts in the
 language closest to the player's own; Studio's Play starts in UI mode's preview language.
 
 **Rich text.** With **Rich text** on (`richText`), a Text takes a few tags, never HTML: `<b>`, `<i>`, `<u>`, `<s>`,
@@ -517,7 +517,7 @@ with `announce` on is read out by a screen reader whenever it changes.
 ## Screen size and safe area
 
 A screen Canvas with **Inside safe area** (`respectSafeArea`) lays out clear of a phone's notch and home bar, or a
-TV's overscan: the published game reads the device's safe area. `UI.scale` is the player's UI size, an accessibility
+TV's overscan: the published application reads the device's safe area. `UI.scale` is the player's UI size, an accessibility
 setting a settings menu writes: every screen Canvas is drawn that many times its own scale (`0.25` to `4`, default
 `1`), and a Canvas laid out to fit its screen keeps fitting.
 

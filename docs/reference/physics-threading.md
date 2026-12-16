@@ -17,7 +17,7 @@ Projects saved before the worker became the default stored **Main thread** witho
 so they open on **Worker**. Choose Main thread again to keep it.
 
 `?physicsWorker=off|on|auto` in the page URL, or `localStorage.cleo_physics_worker`, overrides the project
-on one machine. A published game reads the same option; its player carries the worker inline, so it also
+on one machine. A published application reads the same option; its player carries the worker inline, so it also
 runs from a local folder.
 
 In Studio, Options ▸ Engine ▸ Performance ▸ **Workers** shows where the step runs and what the worker
@@ -92,7 +92,7 @@ Studio's and the Creator's dev servers send the headers that isolate the page
 (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`, from
 `crossOriginIsolationPlugin` in `applications/app-kit/vite.preset.ts`). So does the desktop shell: the
 packaged Studio is served over `app://` and a published desktop game over `game://`, each with the same
-two headers (`applications/app-kit/desktop/main.js`, `gameTemplates.js`). A published web game is isolated
+two headers (`applications/app-kit/desktop/main.js`, `gameTemplates.js`). A published web application is isolated
 where its host sends them; Publish writes them into a `_headers` file for the hosts that read one. A page
 served without them falls back to messages, which work the same, just later. Performance ▸ Workers shows
 which: *replies · shared memory* or *messages*.
@@ -169,6 +169,6 @@ At 50–55 fps (same scene, render cost lowered so frames are short; 2026-11-02)
 Drawing at the clock had to extrapolate on every frame longer than predicted, and at short frames that
 is most of them; there were no late steps in either run.
 
-Main-thread physics drops by about 63%, and the Valley ships with **Worker**. A game whose physics costs
+Main-thread physics drops by about 63%, and the Valley ships with **Worker**. An application whose physics costs
 well under a millisecond (one character and some props) gains little from the worker and pays a little
 for the copying; **Main thread** is the choice there.

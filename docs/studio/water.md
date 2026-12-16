@@ -149,7 +149,7 @@ currents carry them. The bake runs in the background while Studio keeps drawing,
 select something else: its card in the [progress window](interface.md#progress-and-notifications) shows how
 far it has got. **Cancel**, there or on the water's card, stops it; opening another project stops it too.
 Without a bake each water draws as it was drawn. The bake is saved with the project and published with the
-game.
+application.
 
 One press bakes the whole system: everything joined to this water through **Flows from** and **Flows into**,
 on one grid, so a river's water reaches its lake, crosses it and leaves down the river that drains it. An

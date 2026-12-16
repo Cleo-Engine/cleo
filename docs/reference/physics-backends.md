@@ -2,7 +2,7 @@
 
 Physics runs behind a backend-neutral layer, the physics counterpart of the renderer's RHI, so it can run
 on more than one physics engine. Three are implemented: Jolt, the default, Rapier and cannon-es. The
-engine's tests pin the cannon step bit for bit, so cannon games behave exactly as before.
+engine's tests pin the cannon step bit for bit, so cannon applications behave exactly as before.
 
 ## The layer
 
@@ -72,9 +72,9 @@ scripts when node bodies stopped being cannon's:
 
 ## Choosing a backend
 
-A game names its backend in **Options ▸ Engine ▸ Runtime ▸ Physics backend**. The choice belongs to the
-project, not the machine: two engines do not simulate alike, so a game must play the same everywhere. The
-published game's config always carries it (`physics.backend`), so a game keeps its backend even if the
+An application names its backend in **Options ▸ Engine ▸ Runtime ▸ Physics backend**. The choice belongs to the
+project, not the machine: two engines do not simulate alike, so an application must play the same everywhere. The
+published application's config always carries it (`physics.backend`), so an application keeps its backend even if the
 engine's default changes.
 
 Jolt is the default: a project that names no backend runs on it, and so does a request for one this build
@@ -133,11 +133,11 @@ bit for bit.
 | The physics worker copies the world through its backend's mirror and replica | Done |
 | A test keeps `cannon-es` inside `src/physics/pal/cannon/`; scripts are typed without it; the project chooses its backend | Done |
 | Rapier: the package, the spike, `RapierWorld` passing the conformance suite | Done |
-| Rapier: the engine and the Valley on it; published games carry only their backend | Done |
+| Rapier: the engine and the Valley on it; published applications carry only their backend | Done |
 | Rapier in the physics worker | Done |
 | Jolt: the package and the spike | Done |
 | Jolt: `JoltWorld` passing the conformance suite | Done |
-| Jolt: the engine and the Valley on it; published games carry only their backend | Done |
+| Jolt: the engine and the Valley on it; published applications carry only their backend | Done |
 | Jolt in the physics worker | Done |
 
 ## Vehicles
@@ -202,7 +202,7 @@ In the worker the bodies and joints copy as any others; the vehicle copy carries
 
 ## General joints
 
-`JointDescV2` (`pal/types.ts`) adds the joints a game builds with, next to the four originals a ragdoll is built
+`JointDescV2` (`pal/types.ts`) adds the joints an application builds with, next to the four originals a ragdoll is built
 of (which keep their exact path, bit for bit):
 
 - `sixDof`: two frames (`frameA` in A, `frameB` in B, each from its node origin; X the main axis, Y the second) and
@@ -336,8 +336,8 @@ A project picks Rapier in Options ▸ Engine ▸ Runtime. What differs from cann
   exactly as the main thread would: every position and velocity is identical, the golden scene's included
   (`tests/rapierWorker.test.ts`). A rotation written back into this thread's world reads one unit in the
   last place off, because Rapier renormalises what it is given.
-- **Published size.** A Rapier game ships about 4.3 MB more. Rapier is a chunk of the published player of
-  its own, which the page and the physics worker share, and Publish copies it only into a Rapier game.
+- **Published size.** A Rapier application ships about 4.3 MB more. Rapier is a chunk of the published player of
+  its own, which the page and the physics worker share, and Publish copies it only into a Rapier application.
 
 ## Jolt compared with cannon
 
@@ -359,13 +359,13 @@ A project picks Jolt in Options ▸ Engine ▸ Runtime. What differs from cannon
   the main thread would: every position, velocity and rotation of the golden scene is identical
   (`tests/joltWorker.test.ts`). In the Valley the worker steps in about 0.5 ms, and a step comes back in
   under a millisecond.
-- **Published size.** A Jolt game ships about 3.6 MB more. Jolt is a chunk of the published player of its
-  own, which the page and the physics worker share, and Publish copies it only into a Jolt game.
+- **Published size.** A Jolt application ships about 3.6 MB more. Jolt is a chunk of the published player of its
+  own, which the page and the physics worker share, and Publish copies it only into a Jolt application.
 
 ## Rapier: what the spike found
 
 Measured on `@dimforge/rapier3d-compat` 0.21.0, the package the engine uses: its WASM is embedded in the
-JavaScript (base64), which a published game loads as one chunk with no file of its own to fetch. The
+JavaScript (base64), which a published application loads as one chunk with no file of its own to fetch. The
 bundle is about 4.3 MB.
 
 - **Sleep.** With automatic sleep off (`setCanSleep(false)`), a body put to sleep by hand stays asleep,
@@ -406,7 +406,7 @@ Measured on `jolt-physics` 1.1.1 (JoltPhysics.js, the WASM build of Jolt Physics
 `pal/jolt/load.ts`.
 
 - **The build.** The package's default, `wasm-compat`, is single-threaded with its WASM embedded (base64,
-  about 3.2 MB), so it runs in a published game. The threaded build needs a cross-origin isolated page, and
+  about 3.2 MB), so it runs in a published application. The threaded build needs a cross-origin isolated page, and
   it also calls a contact listener written in JavaScript from its job threads, where that JavaScript does not
   exist: a step with job threads and a listener aborts. The backend needs a listener (sensor and contact
   events, contacts, per-contact response and friction), so Jolt runs single-threaded. Threads would need a

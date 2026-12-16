@@ -5,7 +5,7 @@ Everything exported from the `cleo` module, grouped. This is what
 `cleo/decorators`: see [Decorators: cleo/decorators](#decorators-cleodecorators), under Scripting.
 
 Types are marked *(type)*; everything else is a value you can call, construct or read. Most of what
-a game needs is in the first four sections — the rest exists because Studio is written against
+an application needs is in the first four sections — the rest exists because Studio is written against
 the same API your scripts are.
 
 ---
@@ -80,7 +80,7 @@ Layout helpers: `uiSetRect`, `uiSolveRect`, `uiRootScale`, `uiProjectToScreen`, 
 | `setScriptProvider`, `resolveNodeScript` | The no-eval path a published build uses. |
 | `attachScriptFactory`, `unwrapScriptNode` | Bind a factory to a node. |
 | `getData`, `setData`, `bindDataAccessors`, `canAccessVariable` | The variable access boundary. |
-| `GameEvents` | Named messages between scripts: `emit`, `on`, `off`. The game channel's one-payload form. |
+| `GameEvents` | Named messages between scripts: `emit`, `on`, `off`. The `game` channel's one-payload form. |
 | `Events` | The event system: channels (`'channel:Name'`), sync, async (`emitAsync`) and deferred (`post`) delivery, `next`, `request`, `route`, `send`. See [Events](../scripting/events.md). |
 | `EventChannel`, `CleoEvent`, `Emitter`, `Subject`, `ValueSubject`, `ChannelEmitter` | Its parts: a channel, the event being delivered, a listener store, watched values, the typed view `engineEventBus` is. |
 | `getChannel`, `dispatchAt`, `addTargetListener`, `sendEvent`, `hasScriptListeners`, `resetScriptChannels` | The event system for engine code. |
@@ -93,13 +93,13 @@ Layout helpers: `uiSetRect`, `uiSolveRect`, `uiRootScale`, `uiProjectToScreen`, 
 | `PropertyType`, `typeFromAnnotation`, `typeOfToken`, `propertyTypeLabel`, `defaultOf`, `Choice`, `ListOf`, `Integer` | The one type table: what a script annotation or a declaration token means. |
 | `registerAssetTable`, `resolveAsset`, `assetRefOf`, `isAssetRef`, `isNodePathRef`, `relativeNodePath`, `nodeAtRelativePath` | How an asset or node field's stored reference becomes the object (hosts: the player, Studio's Play). |
 | `SaveGame` | Save slots, globals, loading and migrations. See [Saving and loading](../scripting/save-game.md). |
-| `LoadingScreen` | The game's loading screens: restyle Cleo's (`style`) or put up your own (`use`). See [Loading screens](../scripting/loading-screens.md). |
-| `Splash`, `madeWithCleoCard` | Intro cards: `play` them now, or choose the ones the game starts with (`atStart`); the *Made with Cleo Engine* card. |
+| `LoadingScreen` | The application's loading screens: restyle Cleo's (`style`) or put up your own (`use`). See [Loading screens](../scripting/loading-screens.md). |
+| `Splash`, `madeWithCleoCard` | Intro cards: `play` them now, or choose the ones the application starts with (`atStart`); the *Made with Cleo Engine* card. |
 | `LoadingScreenStyle` / `LoadingScreenFactory` / `LoadingScreenInfo` / `LoadingScreenView` / `ImageRef` / `SplashCard` / `SplashPlayOptions` *(types)* | |
 | `openScreen`, `setGameIdentity`, `setBaseScreenStyle`, `setScreenAssets`, `setImageResolver`, `setBaseStartCards`, `startCards`, `resetScreens` | How a host shows the screens (the player, Studio's Play). |
 | `CardTimeline`, `steadyView`, `resolveLook`, `resolveImageRef`, `cleoScreenCss`, `cleoScreenMarkup`, `cleoScreenRootHtml`, `lookFromStyle`, `gameSubtitle`, `CLEO_LOOK_DEFAULTS` | Their parts: the cards' timeline, a view that never goes backwards, Cleo's look as strings a page can carry. |
 | `setSaveStore`, `getSaveStore` | Install where saves go (hosts: the player, Studio's Play). |
-| `createIndexedDbSaveStore`, `createBridgeSaveStore`, `createMemorySaveStore`, `createTextSaveStore` | The stores: browser storage, a desktop game's files, memory, any text backend. |
+| `createIndexedDbSaveStore`, `createBridgeSaveStore`, `createMemorySaveStore`, `createTextSaveStore` | The stores: browser storage, a desktop application's files, memory, any text backend. |
 | `parseRuntimeScene`, `resetSaveSession`, `beginSaveSessionFrom`, `captureOutgoing`, `captureScene` | How a host builds runtime scenes through the save session. |
 | `validateSaveDocument`, `migrateSaveDocument`, `isValidSlot`, `SAVE_FORMAT_VERSION` | Reading and checking `.cleosave` documents. |
 | `SaveDocument` / `SaveSlotInfo` / `SceneMemory` / `SaveStore` *(types)* | |
@@ -115,7 +115,7 @@ one from there fails to load, with an error saying where it went.
 |---|---|
 | `child`, `find`, `node` | Fill a field with a node found by name (under this one, or anywhere in the scene) or by a path from this one. |
 | `onAction`, `onHold`, `onTap` | Call a method on an input action: a press (or another change), a hold, a tap. |
-| `onEvent`, `every` | Call a method on an event sent anywhere on its channel, or every so many seconds of game time. |
+| `onEvent`, `every` | Call a method on an event sent anywhere on its channel, or every so many seconds of application time. |
 | `eventListener` | Call a method on an event dispatched at this node or beneath it: a clip's event marker (`'animation:hit'`), a Music node's beat (`'music:Beat'`). |
 | `eventDispatch`, `observable` | Send an event with a method's result each time it runs; when a field takes a new value. |
 | `animTrigger`, `animAction`, `animParam` | Command the animators under this node: fire a trigger, play a one-shot, keep a parameter set. |

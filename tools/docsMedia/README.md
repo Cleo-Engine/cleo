@@ -108,7 +108,7 @@ The JPEGs were saved with Pillow at quality 88 and 1280 px wide.
       `regionSize` and `blueCore`; `queue.dispatch(params)`). Frame with the orbit handle; `/record` 4 s.
    2. **Engine side.** Navigate to `/`, re-import the Valley (step 1) so it carries the latest bake, then
       `lookAt` the subject. Flipbook sprites animate in Studio; the bonfire's flames show there even though
-      the game lights them only on a rest. For a decal, place the camera, press **Simulate** (it carries the
+      the application lights them only on a rest. For a decal, place the camera, press **Simulate** (it carries the
       Studio camera into the running scene, and scripts run), then
       `(await scene()).instantiate('Blood Drops', { position, rotation })` and `/record` at once.
    3. **Compose.** Pair the two recordings frame by frame by their `frames.json` times, each cropped to the

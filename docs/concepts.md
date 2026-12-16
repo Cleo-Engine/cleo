@@ -5,7 +5,7 @@ which things happen inside a frame.
 
 ## Project
 
-A **project** is one game. It owns scenes, assets, an input map, render settings and editor
+A **project** is one application. It owns scenes, assets, an input map, render settings and editor
 preferences, and it is completely isolated from every other project — storage keys, dock layouts
 and libraries are all namespaced. You can have many, and switching between them reloads Studio.
 
@@ -15,7 +15,7 @@ A project is exported as a single `.zip` and imported the same way. See
 ## Scene
 
 A **scene** is a tree of nodes with a single invisible root. One scene in a project is the **main
-scene**, which is where a published game starts; scripts can switch to any other scene at runtime
+scene**, which is where a published application starts; scripts can switch to any other scene at runtime
 with `App.loadScene(name)`.
 
 A scene is authored as either **3D** or **2D**. The choice is not cosmetic: it decides whether you
@@ -128,11 +128,11 @@ Physics steps separately, driven by the engine, and writes results back into nod
 advances by exactly the frame's delta, split into equal substeps of at most 1/60 s, so bodies, scripts
 and animation share one clock and movement covers the same ground at 20 fps as at 144.
 
-> **Game time is not wall-clock time.** The per-frame delta is clamped to `0.1s`, so a tab left
+> **Application time is not wall-clock time.** The per-frame delta is clamped to `0.1s`, so a tab left
 > in the background does not resume with a single enormous step that tunnels every body through the
-> floor. A frame slower than that slows the whole game evenly rather than only the bodies. The two
-> clocks diverge permanently after that; use `App.time` when you need "how long has this game been
-> running". `App.timeScale` and hit-stops slow game time further; see
+> floor. A frame slower than that slows the whole application evenly rather than only the bodies. The two
+> clocks diverge permanently after that; use `App.time` when you need "how long has this application been
+> running". `App.timeScale` and hit-stops slow application time further; see
 > [Time scale and hit-stop](scripting/lifecycle.md#time-scale-and-hit-stop).
 
 ## Coordinate and sign conventions

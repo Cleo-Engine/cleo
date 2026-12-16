@@ -27,7 +27,7 @@ support-hand IK holds a weapon in two hands).
 
 Each is a `ReactionController`, or `null` when the model has no skeleton a powered ragdoll fits (see
 [What you need](../studio/reactions.md#what-you-need)), its reactions are turned **Off**, outside Play, or when the
-game does not run on the Jolt physics backend ([reactions are Jolt's](../studio/reactions.md#physics-backends);
+application does not run on the Jolt physics backend ([reactions are Jolt's](../studio/reactions.md#physics-backends);
 `physics.reactionsSupported` says which). One
 exists per model, made the first time it is asked for; a character that is not reacting costs nothing.
 

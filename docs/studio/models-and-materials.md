@@ -240,7 +240,7 @@ isolate the selection; the ones below it act on the selection.
   (**Ctrl+Shift+click** adds them), and the arrow keys walk the rows.
 
 A hidden part is not drawn, casts no shadow and cannot be clicked, so a click reaches what is behind it:
-hide the head to pick the eyes inside it. Hiding is for Studio alone: it is not saved, and the game shows
+hide the head to pick the eyes inside it. Hiding is for Studio alone: it is not saved, and the application shows
 the whole model.
 
 **What Properties shows:** the model's own settings, then what is selected. With nothing selected that is
@@ -407,7 +407,7 @@ added from another model updates when that model is edited. A skinned model has 
 - **Add LOD level from model…** — uses another, lower-poly model asset as a level.
 - **Impostor from** — shown for a model that came with an octahedral impostor (a tree from Cleo Creator).
   Past this distance a placed copy hides every level and draws the impostor, lit, shadowed and weathered
-  like the mesh. Copies of one model share a single draw. A game published without the Landscape
+  like the mesh. Copies of one model share a single draw. An application published without the Landscape
   feature has no impostor drawing, so its copies keep their last level instead.
 
 A model with LOD levels, a cull distance or an impostor instantiates as a LOD group node.
@@ -1017,7 +1017,7 @@ changes with it, and every instance changes with its parent wherever it has not 
 An instance is an asset of its own, `.mati`, with a material sphere in front of a faded one as its icon. A new
 one goes in a **MaterialInstances** folder beside its parent in the explorer: an instance of **Props/Oak Wood.mat**
 lands in **Props/MaterialInstances**. A parent in **Poly Haven** or **Creator** keeps its folder as it came, so
-instances made for it later go in **Material Instances** at the top of the game's files instead (the ones a model
+instances made for it later go in **Material Instances** at the top of the application's files instead (the ones a model
 import makes stay with the model, in its material's folder: see
 [Where an import puts things](#where-an-import-puts-things)). An instance you have moved stays where you put it.
 
@@ -1069,7 +1069,7 @@ values are the instance's to change). A property the instance changes has a **re
 puts the parent's value back. **Open parent**, at the top, opens the parent.
 
 Deleting a parent turns its instances into plain materials: each keeps its look, its links and its folder,
-and its `.mati` becomes a `.mat`. A published game sees only materials.
+and its `.mati` becomes a `.mat`. A published application sees only materials.
 
 ## See also
 

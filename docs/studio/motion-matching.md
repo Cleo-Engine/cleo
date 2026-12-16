@@ -199,11 +199,11 @@ of your own:
    searched with the rest), or add a [style](animation.md#styles) that swaps `walk` for it while a parameter holds
    (an `injured` bool, a weapon drawn), so it plays only then.
 8. **Try it.** **Save**, then **Drive** with **Play tags** set to the new tag to steer through it alone, and Play the
-   game with the eye menu's **Animation cards** on to see when it is picked (see
+   application with the eye menu's **Animation cards** on to see when it is picked (see
    [Seeing what it picks](#seeing-what-it-picks)).
 
 Each second of clip adds about 30 frames to search, twice that mirrored, and the database takes a little longer to
-measure when the game starts. A clip keeps its own terms: one under another licence is credited as that licence asks.
+measure when the application starts. A clip keeps its own terms: one under another licence is credited as that licence asks.
 
 ## The state
 
@@ -316,7 +316,7 @@ the captures too: a jump much higher than the captured ones holds their last mom
 ## Seeing what it picks
 
 With the eye menu's **Animation cards** switched on for **Runtime**, a motion-matched character draws its trails on
-the ground as the game runs (Play or Simulate), beside its card:
+the ground as the application runs (Play or Simulate), beside its card:
 
 - **grey**: where it has been over the last two seconds, with a short tick across it where it switched to another
   stretch of the captures;

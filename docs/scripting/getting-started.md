@@ -50,7 +50,7 @@ keep it internal.
 Shared code lives in its own script and is imported by **project path** — the folder path in the
 Assets panel without the `.script` extension. That path is also the file's path in the
 [VS Code workspace](../studio/scripting-workflow.md), so the same import works in all three places:
-the in-Studio editor, VS Code and the running game.
+the in-Studio editor, VS Code and the running application.
 
 ```ts
 // Assets: /Shared/Math.script            a MODULE: exports, but no default class
@@ -75,7 +75,7 @@ export default class Hollow extends EnemyBase { … }
   Module**, or just write one. A module is never attached to a node; the node script picker does
   not list it.
 - **A module runs once and is shared.** Every script importing it gets the same instance, and its
-  top-level state lives for the whole game session, across `App.loadScene`. A node's own script
+  top-level state lives for the whole application session, across `App.loadScene`. A node's own script
   still runs once per node.
 - **Base classes are inherited for real.** A class script extending another script's class gets its
   methods, getters and field defaults, and its fields appear in the inspector. A derived field's
@@ -87,7 +87,7 @@ export default class Hollow extends EnemyBase { … }
   finished loading throws, and the error names the cycle.
 - **Shared modules see public variables only.** `getData(node)` inside a module returns a node's
   public variables; pass a requester (`getData(node, this)` from a base-class method) for more.
-- Only modules something imports are shipped in a published game.
+- Only modules something imports are shipped in a published application.
 
 > **How:** scripts are ES-module-*shaped* but are never loaded as modules. Imports are rewritten to
 > lookups in the engine's module table, and each export becomes a getter on the script's exports

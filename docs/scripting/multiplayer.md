@@ -1,12 +1,12 @@
 # Multiplayer
 
-In an online game ([Multiplayer](../studio/multiplayer.md)) every script runs on the **host** and on every
+In a multiplayer application ([Multiplayer](../studio/multiplayer.md)) every script runs on the **host** and on every
 **peer** (a player's machine). The host decides what happens; a peer shows the host's world and predicts its own
 player's character. Most scripts need nothing new: characters, props with mass, their animation, carrying and
-shooting are synced by the engine. What follows is for game rules a script keeps itself: a door, a score, a
+shooting are synced by the engine. What follows is for application rules a script keeps itself: a door, a score, a
 pickup, a weapon.
 
-The same code runs offline, where a game is its own host: `this.net.isHost` is true, `@synced` fields are plain
+The same code runs offline, where an application is its own host: `this.net.isHost` is true, `@synced` fields are plain
 fields and `@netcall` methods simply run.
 
 ## Where am I: `this.net`
@@ -14,7 +14,7 @@ fields and `@netcall` methods simply run.
 | | |
 |---|---|
 | `this.net.online` | In a session (host or peer). False offline. |
-| `this.net.isHost` | This machine decides: the host, or any offline game. |
+| `this.net.isHost` | This machine decides: the host, or any offline application. |
 | `this.net.isPeer` | A player's machine in a session. |
 | `this.net.peerId` | This machine's player number (0 on the host and offline). |
 | `this.net.owner` | The player who owns this node (it is in their character's tree), 0 for the host's own. |
@@ -23,9 +23,9 @@ fields and `@netcall` methods simply run.
 | `this.net.mode` | On the host: the session's game mode (`coop`, `deathmatch`…), what the player asked the allocator for. '' elsewhere. |
 | `this.net.viewTick` | On a player's machine: the host tick it is showing other machines' nodes at (for shots, below). |
 | `this.net.rewound(tick, fn)` | On the host: run `fn` with every synced body back where it was at `tick` (below). |
-| `this.net.emit(name, payload, to)` | Raise a game event on other machines (below). |
+| `this.net.emit(name, payload, to)` | Raise an application event on other machines (below). |
 
-Decide game rules on the host, and let peers show the result:
+Decide application rules on the host, and let peers show the result:
 
 ```ts
 onTriggerEnter(other) {
@@ -69,7 +69,7 @@ import { netcall } from 'cleo/decorators'
   `anyone: true` for things any player may use (a door, a button). On the host, `this.net.caller` says who called.
 - `to: 'all'` — called on the host, it runs there and on every peer.
 - `to: 'owner'` — called on the host, it runs on the machine of the player who owns the node.
-- `reliable: false` sends it on the fast lane, where it may be lost: for effects, never for game state.
+- `reliable: false` sends it on the fast lane, where it may be lost: for effects, never for application state.
 
 The arguments travel like `@synced` values. A peer calling a `to: 'all'` or `to: 'owner'` method is ignored (only
 the host tells others), with a warning in the console.
@@ -97,7 +97,7 @@ The host goes back at most a second. Offline and on a peer `rewound` simply runs
 ## Events: `Net.emit`
 
 `this.net.emit('Cheer', { from: 'A' }, 'all')` (or `Net.emit` from code that is not a node's script) raises the
-game event on other machines, where `@onEvent('Cheer')` methods and `GameEvents` listeners receive it. `to` is
+application event on other machines, where `@onEvent('Cheer')` methods and `GameEvents` listeners receive it. `to` is
 `'all'` (the host and every peer, the default), `'peers'` or `'host'`. A peer's event to `'all'` reaches the host,
 which passes it on to the other peers. Offline it does nothing; raise it locally with `GameEvents.emit` as usual.
 

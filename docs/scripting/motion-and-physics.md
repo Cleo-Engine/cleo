@@ -422,8 +422,8 @@ hit wakes either.
 
 ## 2D physics
 
-A 2D game's characters are `CharacterBody2DNode`s, moved by the scene's 2D physics through tilemaps' tiles
-and `Body2DNode` colliders every frame the game plays (see [Tilemaps and 2D](../studio/tilemap-2d.md#2d-physics)).
+A 2D application's characters are `CharacterBody2DNode`s, moved by the scene's 2D physics through tilemaps' tiles
+and `Body2DNode` colliders every frame the application plays (see [Tilemaps and 2D](../studio/tilemap-2d.md#2d-physics)).
 
 ```ts
 const body = this as unknown as CharacterBody2DNode   // a script on the body
@@ -439,7 +439,7 @@ body.teleport(x, y)                                  // at once, at rest
 setMove2D(body.drive(), -1, 0)
 ```
 
-A game's own moves — a dash, a double jump, a wall jump — go in the body script's `onMove2D(dt, substep)`,
+An application's own moves — a dash, a double jump, a wall jump — go in the body script's `onMove2D(dt, substep)`,
 run every physics substep; see [2D characters](characters-and-controllers.md#2d-characters).
 
 A `TriggerNode` in a 2D scene is a 2D trigger box (`size`, `offset`): it reports `onTriggerEnter` /
@@ -453,7 +453,7 @@ scene.physics2D.raycast(x, y, dx, dy, maxDistance)   // { x, y, distance, owner 
 scene.physics2D.overlapsSolid(minX, minY, maxX, maxY)
 ```
 
-`scene.physics2D` is null in a game published without the 2D physics feature (Project ▸ Features).
+`scene.physics2D` is null in an application published without the 2D physics feature (Project ▸ Features).
 
 ## Wind
 

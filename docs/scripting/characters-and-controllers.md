@@ -76,7 +76,7 @@ class StartPointNode extends Node {
 - **Saves.** Mark the template's root **Saved** to keep the player across saves and scene visits: the copy a
   load brings back is adopted, not doubled. A copy that is not Saved is made fresh each time.
 - **Multiplayer.** The copy is made on the same ids on every machine, so a NetSync host hands it to the first
-  player who joins, like a placed player. Players beyond it get the game's **Player template** when one is set,
+  player who joins, like a placed player. Players beyond it get the application's **Player template** when one is set,
   else a copy of a Start Point's template at that spawn.
 
 Respawning is `spawn.player?.remove()` followed by `spawn.spawnPlayer()`, or moving the player back to the
@@ -297,7 +297,7 @@ angle uses. Getting it backwards is easy to miss, because forward and backward s
 
 ## Writing a script on a character
 
-Keep it to game state. Movement belongs to the node.
+Keep it to application state. Movement belongs to the node.
 
 ```ts
 import { CharacterNode, Logger } from 'cleo'
@@ -351,8 +351,8 @@ the look mean nothing to a 2D body, so a player controller reads its Move stick 
 `setMove2D(intent, x, y)` writes one. Sprint picks the run speed; `speedScale` throttles; a raised `jump`
 request jumps.
 
-**A game's own moves go in `onMove2D`.** The engine walks and jumps the body; a dash, a double jump, a
-wall jump or a jump cut is the game's, as a roll or a sprint is over a 3D Character. The handler runs every
+**An application's own moves go in `onMove2D`.** The engine walks and jumps the body; a dash, a double jump, a
+wall jump or a jump cut is the application's, as a roll or a sprint is over a 3D Character. The handler runs every
 physics substep (1/120 s or shorter), after the body's contacts are known and before the engine steers,
 so a move lasts the same time at any frame rate:
 

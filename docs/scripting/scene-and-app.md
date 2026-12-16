@@ -56,8 +56,8 @@ The new scene brings its own render settings: what its scene saved, applied befo
 scene's scripts can still change them in `onStart`, and what the last scene's scripts changed does
 not follow the player into the next.
 
-With `loadingScreen`, the switch is covered by the game's loading screen: Cleo's logo filling with progress, the
-load's `title` under the heading (in place of the game's name) and the stage, in the look the project's Splash and loading settings give it, unless a script restyled
+With `loadingScreen`, the switch is covered by the application's loading screen: Cleo's logo filling with progress, the
+load's `title` under the heading (in place of the application's name) and the stage, in the look the project's Splash and loading settings give it, unless a script restyled
 it or put up its own (`LoadingScreen`, see [Loading screens and intro cards](loading-screens.md)).
 The screen belongs to the host, not to either scene, so it stays up across the swap. It lifts once the
 new scene's first frames run smoothly. The progress is the host's real stages:
@@ -109,7 +109,7 @@ async open() {
 A preloaded scene is read, built and put on the GPU, but not started: nothing in it runs, plays or collides
 until it is entered, and its `onStart` handlers run then, as for any load.
 
-The build is paced so the game keeps running smoothly: a few milliseconds each frame, a group of props or a
+The build is paced so the application keeps running smoothly: a few milliseconds each frame, a group of props or a
 batch of landscape chunks at a time. A single large object, such as a character with its rig, is still built
 in one step, so the build takes longer than a load behind the loading screen. Preload early, as the player
 walks into the room, not at the door.
@@ -216,7 +216,7 @@ pointing *outside* the copied subtree are deliberately left alone.
 loading step draws a copy of every template the scene can spawn (spawnWarmup.ts; [The interface ▸ background
 work](../studio/interface.md)), and its scripts are compiled ahead. A node a script builds in code
 (`new ParticleSystemNode(…)`) is not prepared: on WebGPU its shaders build off the main thread the first time it
-draws, so it appears a moment late rather than holding the game, and Studio remembers them for the next session.
+draws, so it appears a moment late rather than holding the application, and Studio remembers them for the next session.
 
 ### The template registry
 
@@ -283,14 +283,14 @@ Three things this does deliberately:
 
 - It lives on **its own node at the scene root**, because timers die with their node — a spawner
   living on one of the things it spawns would stop scheduling when that thing died.
-- It reschedules with `after` rather than using `every`, so the interval can change as the game
+- It reschedules with `after` rather than using `every`, so the interval can change as the application
   gets harder.
 - Failing to find a spot is not an error. The next tick tries again from scratch.
 
 ## The event bus
 
 The engine's own events travel on the `engine` channel of the event system ([Events](events.md));
-`engineEventBus` is a typed view of it. For a game's own events use `Events`, `GameEvents` and the
+`engineEventBus` is a typed view of it. For an application's own events use `Events`, `GameEvents` and the
 event decorators instead.
 
 ```ts
@@ -314,8 +314,8 @@ engineEventBus.off(…) ; engineEventBus.once(…) ; engineEventBus.emit(…)
 change also carries a `StructureOp`: `add`, `remove`, `reparent`, `reparent-detach`, `spawn`,
 `despawn`, `sleep`.
 
-> Property-level events are gated on authoring mode, which is **off** in a published game, so a
-> shipped game pays nothing for them. Structural events always fire, because the scene itself
+> Property-level events are gated on authoring mode, which is **off** in a published application, so a
+> shipped application pays nothing for them. Structural events always fire, because the scene itself
 > depends on them. Do not build gameplay on the property-level events — they will not be there.
 
 ## Scene lifecycle
@@ -330,9 +330,9 @@ scene.dispose()
 
 ## Autoloads
 
-A game's **autoloads** are templates it makes once, when it starts, and carries alive into every scene it loads
+An application's **autoloads** are templates it makes once, when it starts, and carries alive into every scene it loads
 after: a music director, the player's inventory, a quest log, a pause menu. The project lists them in Options ▸
-Project ▸ Published game ▸ **Autoloads**; they work the same in Play, in a published game and on a NetSync host.
+Project ▸ Published application ▸ **Autoloads**; they work the same in Play, in a published application and on a NetSync host.
 
 ```ts
 App.autoload<T>(name: string): T | undefined   // by its template's name (or id)
@@ -354,7 +354,7 @@ timers and their input handlers come with them, and they neither start nor spawn
 their template's, so they are the same in every run and on every NetSync peer.
 
 Keep them to logic and UI. Physics belongs to each scene: a collider inside an autoload does not carry over. To keep
-something running while the game is paused (a pause menu), give it a [process mode](lifecycle.md#process-mode-what-runs-while-paused).
+something running while the application is paused (a pause menu), give it a [process mode](lifecycle.md#process-mode-what-runs-while-paused).
 
 ## Cameras
 
@@ -390,7 +390,7 @@ intro.onEvent((name, key) => { /* every event key it passes */ })
   director, or on the node in a slot. They fire as the playhead passes them, never on a `seek`.
 - **It runs before every `onUpdate`**, in the scene's sequence pass, so a script reads this frame's values
   and a camera the sequence moves renders the frame it moved.
-- **Its clock** is game time (it follows `App.timeScale`, and stops with `App.pause()`) unless the
+- **Its clock** is application time (it follows `App.timeScale`, and stops with `App.pause()`) unless the
   sequence says `real`.
 - **Script sections** give a method a stretch of time instead of a moment. It is called with a context as
   the playhead enters the section, every frame inside it, and as it leaves (on `stop()` too), so the
@@ -406,9 +406,9 @@ intro.onEvent((name, key) => { /* every event key it passes */ })
 
 The Sequencer's **Render** films a sequence offline ([Render Movie](../studio/sequencer.md#render-movie)).
 While it does, `App.movieRender` names the Sequence node being filmed, from before the scene starts, and it
-is `null` the rest of the time. A game whose cinematic starts from its own UI (a title menu's "Play intro")
+is `null` the rest of the time. An application whose cinematic starts from its own UI (a title menu's "Play intro")
 checks it in `onStart` and plays the sequence at once, since nobody is there to press the button; otherwise
-the movie plays the sequence itself. The game's clock is the movie's for the duration: `onUpdate`'s delta is
+the movie plays the sequence itself. The application's clock is the movie's for the duration: `onUpdate`'s delta is
 exactly a frame (or a sample) of it, and input is ignored.
 
 ```ts

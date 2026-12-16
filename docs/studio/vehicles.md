@@ -169,7 +169,7 @@ and each axle with two wheels gets an anti-roll bar.
 
 Place a Wheel at the wheel's centre with its suspension fully **extended**: the wheel hanging free. In
 Play it is pushed up from there as the vehicle settles on its springs. Put the wheel's mesh under it. While
-the game runs, the Wheel node spins with the wheel, turns with its steering and rides its suspension, and
+the application runs, the Wheel node spins with the wheel, turns with its steering and rides its suspension, and
 the mesh goes with it.
 
 ### Tyre

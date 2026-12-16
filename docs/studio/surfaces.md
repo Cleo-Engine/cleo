@@ -68,7 +68,7 @@ default. Something struck that names no surface plays the default, not the groun
 markers (on any clip its animator plays; see [Clip events](animation.md)) and at each one looks down for the ground,
 then plays that surface's footstep where the foot is — as loud as the character moves, quiet at a crawl and full at a
 run. The card draws that curve, with **Full at** to drag, and a ▶ to hear a step on the surface under it now; while
-the game plays, its header names the surface the last step was on.
+the application plays, its header names the surface the last step was on.
 
 | Setting | Meaning |
 |---|---|
@@ -94,8 +94,8 @@ listen for contacts: a project with none pays nothing.
 
 ## Publishing
 
-Every surface ships with the game (`config.audio.surfaces`), with the samples its footsteps and impacts play, and the
-project's default. A surface is looked up by id while the game runs, so nothing embeds a copy: an edit is heard at
+Every surface ships with the application (`config.audio.surfaces`), with the samples its footsteps and impacts play, and the
+project's default. A surface is looked up by id while the application runs, so nothing embeds a copy: an edit is heard at
 the next Play.
 
 ## See also

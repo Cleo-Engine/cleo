@@ -180,7 +180,7 @@ its travel removed already, so the choice stays locked until those edits are rem
 ### Extract clip
 
 Extract clip cuts a range of the clip on screen into a new clip of its own, saved as a `.anim` beside it. A long
-motion capture holds dozens of strides, where a game wants one: pick the range, snap its end to where the stride
+motion capture holds dozens of strides, where an application wants one: pick the range, snap its end to where the stride
 closes, take the travel away, and keep fewer keys. The new clip is on the same skeleton as the original, plays on
 every skeleton that plays the original, and opens in the player when it is made. Not offered for a clip synced from
 Cleo Creator.
@@ -287,7 +287,7 @@ this is: **Shared** and its name (with **Detach**, on a character that follows i
 
 The transport over the character has two ways to play:
 
-- **Test** (the graph-and-play button, or T) runs the animator on the character as the game will — the working
+- **Test** (the graph-and-play button, or T) runs the animator on the character as the application will — the working
   copy, unsaved edits included — and is on when the Animator opens. The graph lights the state each layer is in,
   the transport names it, and the Parameters panel drives the inputs. Studio has no physics, so a Linked parameter
   reads nothing (a speed reads 0) until you set it by hand there.
@@ -352,7 +352,7 @@ points in turn, and passes through a point either **left to right** (-o-) or **t
 way it is heading there. Hover a point for its two buttons: the first turns it from one to the other, the second
 deletes it (so does Delete with it selected). Double-clicking a line never adds a state.
 
-The points are layout, like a state's position: saved with the animator, by layer, and ignored by the game. A line
+The points are layout, like a state's position: saved with the animator, by layer, and ignored by the application. A line
 drawn at the top and the same pair's line inside an opened [group](#state-groups) keep their own. A line that goes
 away (its transitions removed, a state deleted or moved into a group) takes its points with it; a rename keeps them.
 
@@ -521,7 +521,7 @@ Every field:
 | **Speed from** | A parameter the rate is read from, live, in place of the fixed **Speed** (run faster the faster it moves). |
 | **× param** | A parameter the rate is multiplied by, live — one number speeds up every state that names it (a boss's second phase). A missing parameter multiplies by 1. |
 | **Start at** | Clip seconds to start from: one segment of a longer clip. A transition that waits for the clip end at that segment's end hands over to the next. |
-| **Frames** | Stop motion: the state's clip shows this many held poses a second (`fps`); empty plays smooth. The beat is in game time, whatever the state's speed — a faster run takes bigger steps between poses, not more of them — and it carries on from state to state, so a character keeps one rhythm. A blend space holds all its clips on the same frame. Only the poses step: the clip's events, exit time and [root motion](#root-motion), cross-fades, blend weights, layers and foot placement stay smooth, so the character still travels smoothly. Not on a pose state. |
+| **Frames** | Stop motion: the state's clip shows this many held poses a second (`fps`); empty plays smooth. The beat is in application time, whatever the state's speed — a faster run takes bigger steps between poses, not more of them — and it carries on from state to state, so a character keeps one rhythm. A blend space holds all its clips on the same frame. Only the poses step: the clip's events, exit time and [root motion](#root-motion), cross-fades, blend weights, layers and foot placement stay smooth, so the character still travels smoothly. Not on a pose state. |
 | **Extract root travel** | On a layer: the clip's ground travel is collected for a script's `consumeRootMotion()` instead of moving anything, and the root is held over the start spot. A roll that covers exactly the ground the dive does. |
 | **Placement** | How strongly foot placement (its weight, **Fixed** or **From** a parameter) applies in this state. On a layer it applies as far as the layer shows: a roll at 0 eases foot placement out and back in with the layer. |
 | **Lock planted feet** | Foot locking in this state, when the skeleton has it on (default on). Off, the state plants no foot, and a foot locked when it was entered fades back to the animation: a standing Idle whose small weight shifts should not be pinned. |
@@ -622,7 +622,7 @@ asset, and **every character using it updates**. **Detach** stops following it: 
 a copy as its own.
 
 > A character holds a resolved copy of its shared animator — that is what plays, and what ships in a
-> template, a bundle or a published game. Deleting a shared animator therefore leaves every character
+> template, a bundle or a published application. Deleting a shared animator therefore leaves every character
 > running the machine it last copied; it just stops tracking the asset.
 
 ## Layers and bone masks
@@ -730,7 +730,7 @@ and of the Animator part (with the character's layers on):
 
 In the Animator part, **Show: Layered** keeps the character's machine running with every layer while
 you edit (press **Test** on the transport): a weapon hold edited under its aim, its Steady and its hand
-IK, as the game shows it. **Pose alone** pins the pose by itself, as the Skeleton part always does.
+IK, as the application shows it. **Pose alone** pins the pose by itself, as the Skeleton part always does.
 For a pose a blend space holds, the crosshair beside it puts the blend space's probe on that sample.
 
 **New pose** captures the character as it stands now (every bone off its rest) into the skeleton's own
@@ -1125,7 +1125,7 @@ socket that inherited it would shrink a held sword to a centimetre; the scale co
 offset only.
 
 Sockets are written into the skin of every model on the skeleton, so they travel with it into templates,
-bundles and the published game. Renaming a socket detaches anything using the old name; deleting one
+bundles and the published application. Renaming a socket detaches anything using the old name; deleting one
 leaves its followers where they were.
 
 ### Attaching a node

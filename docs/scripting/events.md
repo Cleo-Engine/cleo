@@ -1,6 +1,6 @@
 # Events
 
-Events let one part of a game tell the others that something happened without knowing who is
+Events let one part of an application tell the others that something happened without knowing who is
 listening. A gun says it fired; the HUD, the sound and the score each hear it. Every event in Cleo
 travels on one system, whether a script sends it, an animator fires it, or the engine announces it to
 itself.
@@ -36,7 +36,7 @@ An event belongs to a **channel**, and only that channel's listeners hear it. Wr
 | `animation` | What animators fire: clip markers, `StateEnter`, `StateExit`, `ActionFinished`, `ClipFinished`, `TriggerStarted`, `TriggerEnded`. |
 | `animator` | Commands to animators, sent down from a node: `SetTrigger`, `SetParam`, `PlayAction` and the rest (see [Commanding the animator](#commanding-the-animator)). |
 | `engine` | The engine's own traffic: `SCENE_CHANGED`, `LOG`, `NODE_DIRTY` and the rest. `engineEventBus` is this channel. |
-| `ui` | What UI sends at its widgets and screens: `Pressed`, `ValueChanged`, `Submitted`, `Focused`, `Blurred`, `Cancel`, `ScreenOpened`, `ScreenClosed`, `Selected`, `Rebound` (see [UI → Widget events](ui.md#widget-events)). Delivered while the game is paused too. |
+| `ui` | What UI sends at its widgets and screens: `Pressed`, `ValueChanged`, `Submitted`, `Focused`, `Blurred`, `Cancel`, `ScreenOpened`, `ScreenClosed`, `Selected`, `Rebound` (see [UI → Widget events](ui.md#widget-events)). Delivered while the application is paused too. |
 | `music`, `dialogue` | What the Music and Dialogue nodes fire (see [Music, dialogue and clip events](#music-dialogue-and-clip-events)). Each node can name another channel. |
 | any other name | Made the first time it is used: `'combat:Hit'`, `'quest:Started'`. |
 
@@ -130,8 +130,8 @@ Each event is delivered in one of three ways. All three reach the same listeners
 | Async | `await Events.emitAsync(name, ...args)` | One after another. Each listener's promise is awaited before the next runs. `emitParallel` starts them all at once. |
 | Deferred | `Events.post(name, ...args)` | At the frame's event flush: after every node has updated, before the cameras and the drawing. |
 
-Deferred events wait while the game is paused, as timers do. One posted while the flush is running
-waits for the next frame, so a listener that posts what it hears cannot hang the game.
+Deferred events wait while the application is paused, as timers do. One posted while the flush is running
+waits for the next frame, so a listener that posts what it hears cannot hang the application.
 
 Listeners may return a value. `emitAsync` and `emitParallel` resolve to what they returned, and
 `Events.request(name, ...args)` returns the first value a listener gave:
@@ -277,11 +277,11 @@ See [Music](../studio/music.md) and [Dialogue](../studio/dialogue.md).
 | `this.sendEvent(name, args, options)` | Dispatch at this node with every option. |
 | `this.addEventListener(name, fn, options?)` | Listen at this node. Kept through despawns, as a web page element keeps its listeners. |
 | `this.listen(name, fn, options?)` | `Events.on`, released for you when the node despawns or is removed, as `this.after` timers are. |
-| `GameEvents.emit / on / off` | The original one-payload form of the game channel. It hears and sends the same events. |
+| `GameEvents.emit / on / off` | The original one-payload form of the `game` channel. It hears and sends the same events. |
 
 A listener added with `Events.on` or `GameEvents.on` stays until it is removed. It does not stop when
-your node despawns. Prefer `this.listen` or a decorator. Every listener a game added is dropped when
-the game stops, and when it starts again.
+your node despawns. Prefer `this.listen` or a decorator. Every listener an application added is dropped when
+the application stops, and when it starts again.
 
 A listener that throws is reported in the console with the event's name, and the other listeners
 still run.
@@ -366,7 +366,7 @@ A marker named `'channel:name'`, such as `combat:contact`, is sent on that chann
 
 ## Over the network
 
-In a NetSync game, `to` sends an event to other machines (see [Multiplayer](multiplayer.md)):
+In a NetSync application, `to` sends an event to other machines (see [Multiplayer](multiplayer.md)):
 
 - `'host'`: the host only.
 - `'peers'`: every player's machine.
@@ -433,5 +433,5 @@ Memory is let go with the node. When a scene is disposed, its nodes' decorated l
 `this.listen` subscriptions, the listeners added at them, and any deferred event still queued about
 them are all released, and the scene is collected. The engine before this kept every disposed scene
 whose scripts used `@onEvent`, and kept calling their handlers. `Events.on` and `GameEvents.on`
-listeners added by hand are dropped when the game stops or starts. The deferred queue holds at most
+listeners added by hand are dropped when the application stops or starts. The deferred queue holds at most
 50,000 events per channel. The cache of resolved event names holds at most 4,096.

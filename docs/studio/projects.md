@@ -1,6 +1,6 @@
 # Projects
 
-A **project** is one game: its scenes, all its asset libraries, its input map, its render settings
+A **project** is one application: its scenes, all its asset libraries, its input map, its render settings
 and its editor preferences. Projects are completely isolated from one another — storage, libraries
 and even dock layouts are namespaced per project.
 
@@ -54,7 +54,7 @@ Examples are the fastest way to see a working setup. These are documented in dep
 ## Scenes
 
 A project holds many scenes. One is the **main scene**, set in
-[Scene settings](scene-authoring.md#scene-settings) — that is where a published game starts.
+[Scene settings](scene-authoring.md#scene-settings) — that is where a published application starts.
 
 Scripts move between them with `App.loadScene(name)`, so a main menu, a level and an end screen are
 three scenes and two calls.
@@ -81,7 +81,7 @@ else.
 New-project and Merge confirm unsaved work first. A successful import opens the project it went into, in
 place: Replace and Merge close the current project, write the bundle into it, and open it again.
 
-Merge is what you want for combining an asset pack into an existing game. It is also the usual way
+Merge is what you want for combining an asset pack into an existing application. It is also the usual way
 to acquire the orphan entries the [asset audit](assets.md#missing-assets) reports, so it is worth
 running the audit afterwards.
 

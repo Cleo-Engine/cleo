@@ -86,7 +86,7 @@ yaw, which is what makes movement camera-relative.
 
 | Field | Meaning |
 |---|---|
-| **Basis** | **Camera rig under the character** (the first Camera Rig found walking the character's children — the usual third-person setup), **A specific node** (picked below it), or **World** (yaw 0, so movement is world-relative — what a top-down game wants). |
+| **Basis** | **Camera rig under the character** (the first Camera Rig found walking the character's children — the usual third-person setup), **A specific node** (picked below it), or **World** (yaw 0, so movement is world-relative — what a top-down application wants). |
 | **Node** | With **A specific node**: the node whose yaw is the aim. |
 | **Drive the camera rig** | Push the look input into that rig. On by default; leave it on unless something else already drives the rig, or the camera turns at double speed. Not shown for World. |
 

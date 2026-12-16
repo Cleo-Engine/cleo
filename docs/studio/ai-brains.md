@@ -90,7 +90,7 @@ transition.
 handle to handle to make a transition; duplicates are refused. Right-click a state for **Set as
 entry** or **Delete**. Delete removes states and **both directions** of an edge.
 
-While the game is playing, the current state is highlighted live (the shown layer's, on a layer).
+While the application is playing, the current state is highlighted live (the shown layer's, on a layer).
 
 **Layers.** The picker beside **+ State** shows the top level (**Base**) or one of the brain's **layers**;
 **+ Layer** adds one. A layer is a machine of its own over the same parameters, running beside the top level
