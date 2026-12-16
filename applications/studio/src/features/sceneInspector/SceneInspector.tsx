@@ -226,7 +226,7 @@ export default function SceneInspector() {
   // despawns, renames). Every structural edit below stays gated on isPlayMode, which Simulate keeps true.
   const { inspectedScene: editorScene, isSimulating, eventEmitter, isPlayMode, editorMode, editingTemplate, templateRootId,
           attachScriptToNode, activeTab, sceneList, openSceneId, selectedNode, instance, viewDimension, projectSettings,
-          pointClouds, splatAssets } = useCleoEngine()
+          pointClouds, splatAssets, volumeScanAssets } = useCleoEngine()
   const [ nodes, setNodes ] = useState<NodeDescription | null>(null);
   const [ filter, setFilter ] = useState('');
   // A light's row glyph shows the light's colour (lightTints.tsx).
@@ -760,7 +760,7 @@ export default function SceneInspector() {
     // measured at), added and selected as the viewport's drop does.
     if (kind === 'scan') {
       const scan = scanOfDrop(event.dataTransfer);
-      const asset = scan ? (scan.kind === 'pointCloud' ? pointClouds : splatAssets).find(a => a.id === scan.id) : undefined;
+      const asset = scan ? (scan.kind === 'pointCloud' ? pointClouds : scan.kind === 'volumeScan' ? volumeScanAssets : splatAssets).find(a => a.id === scan.id) : undefined;
       if (!scan || !asset) return;
       const node = scanNodeFor(scan.kind, asset.id, asset.name);
       parent.addChild(node);

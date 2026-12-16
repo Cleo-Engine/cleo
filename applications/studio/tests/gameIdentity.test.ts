@@ -108,8 +108,9 @@ describe('the game in game.bin', () => {
     // shapes, in-between shapes and wrinkle maps; 91 motion matching, animator styles and a rig's postures; 92 a page that
     // embeds the application (config.embed and the embed part); 93 live data (config.data and Data Binding nodes); 94
     // Element Models (a building imported from IFC); 95 point clouds and Gaussian splats; 96 the Player Spawn saved as
-    // the Start Point (`startPoint`); 97 a splat capture's detail levels. The application's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(97);
+    // the Start Point (`startPoint`); 97 a splat capture's detail levels; 98 volume scans. The application's identity itself
+    // bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(98);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

@@ -71,6 +71,7 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     // Absent in a bundle written before scans, or with none.
     pointClouds: (await src.json(`${BUNDLE_PATHS.librariesDir}pointClouds.json`)) ?? [],
     splatAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}splatAssets.json`)) ?? [],
+    volumeScanAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}volumeScanAssets.json`)) ?? [],
     spriteAnimAssets: (await src.json(`${BUNDLE_PATHS.librariesDir}spriteAnimAssets.json`)) ?? [],
     // Absent in a bundle written before controllers, bone masks and pose assets existed.
     animControllers: (await src.json(`${BUNDLE_PATHS.librariesDir}animControllers.json`)) ?? [],
@@ -228,6 +229,7 @@ export async function bundleEntries(bundle: BundleData): Promise<BundleEntry[]> 
   // Scans the same way: a project without any exports what it did before them.
   if (libraries.pointClouds?.length) entries.push(json(`${BUNDLE_PATHS.librariesDir}pointClouds.json`, libraries.pointClouds));
   if (libraries.splatAssets?.length) entries.push(json(`${BUNDLE_PATHS.librariesDir}splatAssets.json`, libraries.splatAssets));
+  if (libraries.volumeScanAssets?.length) entries.push(json(`${BUNDLE_PATHS.librariesDir}volumeScanAssets.json`, libraries.volumeScanAssets));
   // Only when carried, so a bundle without the records stays exactly what it was.
   if (libraries.images) entries.push(json(`${BUNDLE_PATHS.librariesDir}images.json`, libraries.images));
   if (libraries.textures) entries.push(json(`${BUNDLE_PATHS.librariesDir}textures.json`, libraries.textures));

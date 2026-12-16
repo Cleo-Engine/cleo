@@ -760,6 +760,10 @@ const EngineContext = createContext<{
   addSplatAsset: (a: ScanAsset) => void;
   updateSplatAsset: (id: string, a: ScanAsset) => void;
   removeSplatAsset: (id: string) => void;
+  volumeScanAssets: ScanAsset[];
+  addVolumeScanAsset: (a: ScanAsset) => void;
+  updateVolumeScanAsset: (id: string, a: ScanAsset) => void;
+  removeVolumeScanAsset: (id: string) => void;
   // Animation controller assets (a shared state machine: parameters, layers, slots)
   animControllers: AnimControllerAsset[];
   addAnimController: (c: AnimControllerAsset) => void;
@@ -1200,6 +1204,10 @@ const EngineContext = createContext<{
     addSplatAsset: () => {},
     updateSplatAsset: () => {},
     removeSplatAsset: () => {},
+    volumeScanAssets: [],
+    addVolumeScanAsset: () => {},
+    updateVolumeScanAsset: () => {},
+    removeVolumeScanAsset: () => {},
     animControllers: [],
     addAnimController: () => {},
     removeAnimController: () => {},
@@ -2605,6 +2613,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const pointCloudsLoadedRef = useRef(false);
   const [splatAssets, setSplatAssets] = useState<ScanAsset[]>([]);
   const splatAssetsLoadedRef = useRef(false);
+  const [volumeScanAssets, setVolumeScanAssets] = useState<ScanAsset[]>([]);
+  const volumeScanAssetsLoadedRef = useRef(false);
   useEffect(() => {
     (async () => {
       try {
@@ -2620,15 +2630,26 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       } catch (e) { console.warn('Failed to load Gaussian splats:', e); }
       finally { splatAssetsLoadedRef.current = true; }
     })();
+    (async () => {
+      try {
+        const list = await idbGet<ScanAsset[]>(libKey('volumeScanAssets'));
+        if (list && list.length) setVolumeScanAssets(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load volume scans:', e); }
+      finally { volumeScanAssetsLoadedRef.current = true; }
+    })();
   }, []);
   usePersistedLibrary(libKey('pointClouds'), pointClouds, pointCloudsLoadedRef);
   usePersistedLibrary(libKey('splatAssets'), splatAssets, splatAssetsLoadedRef);
+  usePersistedLibrary(libKey('volumeScanAssets'), volumeScanAssets, volumeScanAssetsLoadedRef);
   const addPointCloud = (a: ScanAsset) => setPointClouds(prev => [...prev, a]);
   const updatePointCloud = (id: string, a: ScanAsset) => setPointClouds(prev => prev.map(x => x.id === id ? a : x));
   const removePointCloud = (id: string) => setPointClouds(prev => prev.filter(x => x.id !== id));
   const addSplatAsset = (a: ScanAsset) => setSplatAssets(prev => [...prev, a]);
   const updateSplatAsset = (id: string, a: ScanAsset) => setSplatAssets(prev => prev.map(x => x.id === id ? a : x));
   const removeSplatAsset = (id: string) => setSplatAssets(prev => prev.filter(x => x.id !== id));
+  const addVolumeScanAsset = (a: ScanAsset) => setVolumeScanAssets(prev => [...prev, a]);
+  const updateVolumeScanAsset = (id: string, a: ScanAsset) => setVolumeScanAssets(prev => prev.map(x => x.id === id ? a : x));
+  const removeVolumeScanAsset = (id: string) => setVolumeScanAssets(prev => prev.filter(x => x.id !== id));
 
   // Animation controllers, bone masks and pose assets: plain JSON records, persisted like the brains. A
   // ModelNode embeds a resolved copy of what it uses (controllerId / maskId / poseRef record the source),
@@ -3219,7 +3240,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
       audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, spriteAnimAssetsLoadedRef, landscapeGeometriesLoadedRef, animControllersLoadedRef,
       boneMasksLoadedRef, poseAssetsLoadedRef, facesLoadedRef, spriteEffectsLoadedRef, motionDatabasesLoadedRef,
-      pointCloudsLoadedRef, splatAssetsLoadedRef];
+      pointCloudsLoadedRef, splatAssetsLoadedRef, volumeScanAssetsLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
       const ready = flags.filter(f => f.current).length;
@@ -9636,6 +9657,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addLandscapeGeometry, removeLandscapeGeometry, updateLandscapeGeometry, commitLandscapeGeometry,
     addPointCloud, removePointCloud, updatePointCloud,
     addSplatAsset, removeSplatAsset, updateSplatAsset,
+    addVolumeScanAsset, removeVolumeScanAsset, updateVolumeScanAsset,
     addAnimController, removeAnimController, updateAnimController,
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
@@ -9647,11 +9669,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
     particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
-    pointClouds, splatAssets,
+    pointClouds, splatAssets, volumeScanAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
        particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
-       pointClouds, splatAssets,
+       pointClouds, splatAssets, volumeScanAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -10022,6 +10044,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       addSplatAsset,
       updateSplatAsset,
       removeSplatAsset,
+      volumeScanAssets,
+      addVolumeScanAsset,
+      updateVolumeScanAsset,
+      removeVolumeScanAsset,
       animControllers,
       addAnimController,
       removeAnimController,

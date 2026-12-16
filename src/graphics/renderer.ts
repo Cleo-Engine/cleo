@@ -63,6 +63,8 @@ import type { DecalPasses } from './render/decals';
 import { createNullClouds, createNullDecals, createNullFluids, createNullFog, createNullFoliage, createNullGi, createNullParticles, createNullWater, createNullPointClouds, createNullSplats, RENDER_FACTORY } from './render/featureSubsystems';
 import type { PointCloudPasses } from './render/pointClouds';
 import type { SplatPasses } from './render/splats';
+import type { VolumeScanPasses } from './render/volumeScans';
+import { createNullVolumeScans } from './render/featureSubsystems';
 import type { CloudSubsystem, DecalSubsystem, FluidSubsystem, FogSubsystem, FoliageSubsystem, GiSubsystem, ParticleSubsystem } from './render/featureSubsystems';
 import { featureFactory } from '../core/features/registry';
 import type { FluidVolumePasses } from './render/fluids';
@@ -678,6 +680,14 @@ export class Renderer {
                 get deferPipelines() { return renderer._pipelines.deferring; },
             }, this._view, this._targets, this._passes, this._projection, this._subsystems)
                 ?? createNullSplats(),
+            volumeScans: featureFactory<(...a: ConstructorParameters<typeof VolumeScanPasses>) => VolumeScanPasses>(RENDER_FACTORY.volumeScans)?.({
+                get renderHeight() { return renderer._renderHeight; },
+                get renderWidth() { return renderer._renderWidth; },
+                get thumbnailMode() { return renderer._thumbnailMode; },
+                get deferPipelines() { return renderer._pipelines.deferring; },
+                get movieActive() { return renderer._movie.active; },
+            }, this._view, this._targets, this._passes, this._projection, this._fullscreen, this._subsystems)
+                ?? createNullVolumeScans(),
         } satisfies RenderSubsystems);
         this._ssil.ssaoEnabled = config.ssao !== false; // default: SSAO on
         this._shadows.shadowDistance = config.shadowDistance ?? 100;
@@ -1411,6 +1421,7 @@ export class Renderer {
         this._passes.scope('pointClouds.upload');
         this._subsystems.pointClouds.prepare(scene);
         this._subsystems.splats.prepare(scene);
+        this._subsystems.volumeScans.prepare(scene);
         this._passes.endScope();
         this._stats.checkGLErrors('framePrologue');
 
@@ -1601,6 +1612,7 @@ export class Renderer {
         this._capture.probes.releaseAll();
         this._subsystems.pointClouds.releaseAll();
         this._subsystems.splats.releaseAll();
+        this._subsystems.volumeScans.releaseAll();
     }
 
     /**
@@ -2939,6 +2951,10 @@ export class Renderer {
         // NOT on `_passEnabled['overlay']`, deliberately. That switch turns off the helper DRAWS; the
         // composite is the only way anything already in the buffer reaches the screen, so gating it
         // there would make one profiler toggle silently hide the grid and the gizmos too.
+        // Volume Scans drawn in Exact colours: their own display-referred layer, under the chrome (render/volumeScans.ts).
+        if (this._subsystems.volumeScans.exactDrawn && (this._debugViews.debugView === 'final' || paneTarget) && !this._movie.active)
+            graph.addPass({ id: 'volumeScans.exact', scope: 'overlay',
+                            execute: () => this._subsystems.volumeScans.compositeExact(paneTarget) });
         if (this._overlays.overlayDrawn && (this._debugViews.debugView === 'final' || paneTarget) && !this._movie.active)
             graph.addPass({ id: 'overlay', scope: 'overlay',
                             execute: () => this._overlays.overlayCompositePass(paneTarget) });

@@ -25,7 +25,8 @@ test('the whole catalog stays within budget', () => {
     // type list cut to a brief one so that it shrinks.
     // asset_search (the asset-source addons, ~1,000 with asset_import's source fields): 39,500.
     // 0.11 (engine_api docs search and batches, capture camera/compare/pane each/window, editor_status brief): 40,500.
-    assert.ok(total < 40_500, `catalog: ${total} characters`);
+    // 0.14 (volume scans: asset_import's `volume`, the volumeScan type): 41,000.
+    assert.ok(total < 41_000, `catalog: ${total} characters`);
     // And again (8,000 -> 8,100) with the point cloud and Gaussian splats nodes in it.
     assert.ok(size(tool('scene_edit')) < 8_100, `scene_edit: ${size(tool('scene_edit'))} characters`);
     // Claude Code cuts up-front descriptions at 4,096 characters.

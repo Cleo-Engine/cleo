@@ -54,6 +54,7 @@ After that the two halves are independent, and you can read either first:
 | [CAD and BIM models](studio/elements.md) | IFC files as Element Models: thousands of parts, each coloured, hidden or picked on its own |
 | [Point clouds](studio/point-clouds.md) | PLY, LAS and LAZ scans as Point Clouds: millions of points streamed as the camera needs them |
 | [Gaussian splats](studio/splats.md) | PLY, .splat and .spz captures drawn as view-dependent splats |
+| [Volume scans](studio/volume-scans.md) | CT, MRI and other 3D scans (NIfTI, NRRD, DICOM) with their labels, drawn see-through, as their brightest values or as surfaces |
 | [Saves](studio/saves.md) | The Saves panel: a project's Play saves, to inspect, export, import and play from |
 | [Publishing](studio/publishing.md) | Exporting a playable application |
 | [Project features](studio/project-features.md) | Which engine features a project's applications ship: presets for 2D, 3D and more |

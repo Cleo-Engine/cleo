@@ -12,7 +12,7 @@ import type { PrefabStamp } from './manifest'
  * hundreds of megabytes of one place's points, which a prefab's bundle does not carry; its record alone would install
  * as a node showing nothing.
  */
-export type PackKind = Exclude<AssetKind, 'scene' | 'pointCloud' | 'splats'>
+export type PackKind = Exclude<AssetKind, 'scene' | 'pointCloud' | 'splats' | 'volumeScan'>
 
 export const LIBRARY_OF: Record<PackKind, keyof BundleLibraries> = {
   image: 'images',
@@ -94,7 +94,7 @@ export function fallbackFileName(kind: PackKind, rec: AnyRecord, mime?: string):
 export const isRandomId = (id: string) => /^[0-9a-f]{32}$/.test(id)
 
 /** The `Remaps` tables a prefab fills: every one but the scans', which a prefab never carries (see {@link PackKind}). */
-type PackRemap = Exclude<keyof Remaps, 'pointCloud' | 'splats'>
+type PackRemap = Exclude<keyof Remaps, 'pointCloud' | 'splats' | 'volumeScan'>
 
 /** The table of bundleMerge's `Remaps` each kind's re-minted ids go in (images and textures share one: an image id IS a texture id). */
 export const REMAP_OF: Record<PackKind, PackRemap> = {

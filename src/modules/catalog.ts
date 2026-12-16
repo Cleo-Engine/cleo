@@ -299,6 +299,13 @@ export const FEATURES: readonly FeatureDef[] = [
         shaderModules: wgsl('splatDraw', 'splatColor'),
         apiNames: ['SplatNode'],
     },
+    {
+        id: 'volumeScans', label: 'Volume scans', group: 'data',
+        description: 'Volume Scan nodes: CT, MRI and other 3D scans with their labelled structures, drawn see-through, as their brightest values or as surfaces, with slice planes and a clip box.',
+        nodeTypes: ['volumeScan'],
+        shaderModules: wgsl('volumeScan'),
+        apiNames: ['VolumeScanNode'],
+    },
 
     // --- Platform --------------------------------------------------------------------------------------------
     {

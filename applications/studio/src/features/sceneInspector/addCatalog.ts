@@ -83,6 +83,7 @@ import {
   DataBindingNode,
   PointCloudNode,
   SplatNode,
+  VolumeScanNode,
 } from 'cleo'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
@@ -103,7 +104,7 @@ import {
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
-  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon, PointCloudIcon, SplatsIcon,
+  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon, PointCloudIcon, SplatsIcon, VolumeScanIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
@@ -859,6 +860,11 @@ export const ADD_ITEMS: AddItem[] = [
     // Gaussian Splats, the same way: given a splats asset in its card, or made by dropping one.
     id: 'splats', label: 'Gaussian Splats', icon: SplatsIcon, category: 'data', dimension: '3D', placeable: false,
     create: async () => new SplatNode('Gaussian Splats'),
+  },
+  {
+    // A Volume Scan, the same way: given a volume scan asset in its card, or made by dropping one.
+    id: 'volumeScan', label: 'Volume Scan', icon: VolumeScanIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async () => new VolumeScanNode('Volume Scan'),
   },
   {
     // A banner held along its top edge. Under a character it becomes a cape (Ride On: Chest).

@@ -27,4 +27,5 @@ export const FEATURE_LOADERS: Readonly<Record<string, () => Promise<{ default: F
     elements: () => import("./elements/index"),
     pointClouds: () => import("./pointClouds/index"),
     splats: () => import("./splats/index"),
+    volumeScans: () => import("./volumeScans/index"),
 };

@@ -4,6 +4,7 @@ import { DocScope, Modal, ModalHeader, ModalFooter, SectionTitle, Toggle, Button
 import SubmeshGroupEditor from './SubmeshGroupEditor'
 import { defaultGroupsByMaterial, compactGroups, type PartGroup } from '../../utils/submeshGroups'
 import ScanImportReview from '../scans/ScanImportReview'
+import VolumeImportReview from '../volumeScans/VolumeImportReview'
 
 // Review modal shown once per imported model, between parsing and committing to the library: import
 // state, replacements for referenced-but-missing textures, and scale normalization. The same window reviews a scan
@@ -35,7 +36,7 @@ export default function ModelImportModal() {
     setGroups([])
   }, [pendingModelImport])
 
-  if (!pendingModelImport) return <ScanImportReview />
+  if (!pendingModelImport) return <><ScanImportReview /><VolumeImportReview /></>
   const info = pendingModelImport
 
   // Both toggles on = "split into assets, and merge within each" — which only has an answer once the

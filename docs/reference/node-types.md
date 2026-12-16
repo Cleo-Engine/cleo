@@ -267,6 +267,29 @@ cropEnabled: boolean;  cropMin: [x, y, z];  cropMax: [x, y, z]
 get splatCount / loadedSplats: number
 ```
 
+### VolumeScanNode — `'volumeScan'`
+
+A 3D scan (a CT, an MRI, any grid of values) from a volume scan asset (`.volumescan`), with its labels, read slab by
+slab and raymarched among the transparents. Part of the **Volume scans** feature. See [Volume scans](../studio/volume-scans.md).
+
+```ts
+volumeId: string
+mode: 'tissue' | 'brightest' | 'surface';  colours: 'exact' | 'scene';  volumeShown: boolean
+windowFromAsset: boolean;  windowCentre: number;  windowWidth: number      // in the scan's unit
+transfer: Gradient               // colour and opacity per millimetre over the window
+density: number = 1;  brightness: number = 1;  shading: boolean;  quality: number = 1
+isoFromAsset: boolean;  isoValue: number;  isoColour: [r, g, b]
+labelsShown: boolean;  labelOpacity: number;  unlabelledShown: boolean
+labelLooks: Record<string, { shown?: boolean; colour?: [r, g, b] }>    // by label value
+sagittalShown / coronalShown / axialShown: boolean;  sagittal / coronal / axial: number (0..1);  sliceOpacity: number
+cropEnabled: boolean;  cropMin: [x, y, z];  cropMax: [x, y, z]
+sampleAt(world: Vec3): { value, unit, label, labelName } | null
+labelViews(): { value, name, colour, shown }[]
+resolvedWindow(): { centre, width }
+```
+
+A ray hits what the node draws (the tissue where it turns half opaque, the brightest value, the surface, or a slice plane).
+
 ---
 
 ## Cameras

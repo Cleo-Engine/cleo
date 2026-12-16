@@ -26,6 +26,8 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     // Point Clouds and Gaussian Splats (render/pointClouds.ts, render/splats.ts): with a node of theirs.
     pointCloud: 'feature', pointCloudForward: 'feature', pointCloudEdl: 'feature',
     splatDraw: 'feature', splatColor: 'feature',
+    // Volume Scans (render/volumeScans.ts): with a node of theirs.
+    volumeScan: 'feature',
     tilemap: 'feature',
     ssil: 'feature', ssilTemporal: 'feature', ssilBlur: 'feature', ssilHistory: 'feature',
     ssr: 'feature', ssrResolve: 'feature', ssrTemporal: 'feature',

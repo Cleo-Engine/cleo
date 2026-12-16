@@ -58,7 +58,7 @@ export async function installGameContent(at: GameContentSource): Promise<Set<str
  * read before the scene, unlike its other chunks: a cloud reads only the octree nodes its view needs).
  */
 export function installScanSources(at: GameContentSource, data: PackManifest): void {
-  for (const kind of ['pointCloud', 'splats'] as const) {
+  for (const kind of ['pointCloud', 'splats', 'volumeScan'] as const) {
     const scans = (data.scans ?? []).filter(s => s.kind === kind);
     setPayloadResolver(kind, async id => {
       const scan = scans.find(s => s.id === id);

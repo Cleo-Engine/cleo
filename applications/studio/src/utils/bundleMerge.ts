@@ -67,6 +67,7 @@ export interface LocalState {
   /** Optional: a caller from before scans has none, and nothing re-mints. */
   pointCloudIds?: Set<string>
   splatIds?: Set<string>
+  volumeScanIds?: Set<string>
   animControllerIds: Set<string>
   boneMaskIds: Set<string>
   poseAssetIds: Set<string>
@@ -104,6 +105,7 @@ export interface MergeResult {
   landscapeGeometries: LandscapeGeometryAsset[]
   pointClouds: ScanAsset[]
   splatAssets: ScanAsset[]
+  volumeScanAssets: ScanAsset[]
   /** The scans' payloads, under their records' (possibly re-minted) ids. */
   scans: BundleScan[]
   spriteAnimAssets: SpriteAnimAsset[]
@@ -147,6 +149,7 @@ export type Remaps = {
   /** Optional: a caller from before scans (the prefab installer, which carries none) has none, and nothing moves. */
   pointCloud?: Map<string, string>
   splats?: Map<string, string>
+  volumeScan?: Map<string, string>
   spriteAnim: Map<string, string>
   ctrl: Map<string, string>
   mask: Map<string, string>
@@ -229,6 +232,7 @@ export function remapDeep(obj: any, r: Remaps): void {
     // A Point Cloud's and a Gaussian Splats node's scan, by id.
     if (key === 'pointCloudId') { obj[key] = sub(r.pointCloud ?? NO_REMAP, val); continue }
     if (key === 'splatsId') { obj[key] = sub(r.splats ?? NO_REMAP, val); continue }
+    if (key === 'volumeId') { obj[key] = sub(r.volumeScan ?? NO_REMAP, val); continue }
     // An Animated Sprite's link to the `.spriteanim` asset it copied, and that copy's own id (the asset's).
     if (key === 'animationSetId') { obj[key] = sub(r.spriteAnim, val); continue }
     if (key === 'animationSet' && val && typeof val === 'object' && typeof (val as any).id === 'string') {
@@ -394,7 +398,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
     manifest: bundle.manifest, scenes: bundle.scenes, libraries: bundle.libraries, vfs: bundle.vfs,
   }) as Omit<BundleData, 'textures'>
   // Textures are deliberately left out of that clone; keep the originals and remap their ids apart.
-  const r: Remaps = { tex: new Map(), mat: new Map(), tmat: new Map(), tpl: new Map(), model: new Map(), script: new Map(), afield: new Map(), anim: new Map(), rig: new Map(), tileset: new Map(), brain: new Map(), vfx: new Map(), sfx: new Map(), mdb: new Map(), seq: new Map(), surface: new Map(), face: new Map(), music: new Map(), dialogue: new Map(), landscapeGeometry: new Map(), pointCloud: new Map(), splats: new Map(), spriteAnim: new Map(), ctrl: new Map(), mask: new Map(), pose: new Map(), audio: new Map(), sound: new Map() }
+  const r: Remaps = { tex: new Map(), mat: new Map(), tmat: new Map(), tpl: new Map(), model: new Map(), script: new Map(), afield: new Map(), anim: new Map(), rig: new Map(), tileset: new Map(), brain: new Map(), vfx: new Map(), sfx: new Map(), mdb: new Map(), seq: new Map(), surface: new Map(), face: new Map(), music: new Map(), dialogue: new Map(), landscapeGeometry: new Map(), pointCloud: new Map(), splats: new Map(), volumeScan: new Map(), spriteAnim: new Map(), ctrl: new Map(), mask: new Map(), pose: new Map(), audio: new Map(), sound: new Map() }
 
   // 1) Textures first, so their remaps are known before rewriting references.
   const textures: BundleTexture[] = []
@@ -438,6 +442,8 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   const pointCloudRemap = r.pointCloud!, splatRemap = r.splats!
   for (const p of data.libraries.pointClouds ?? []) if (local.pointCloudIds?.has(p.id)) pointCloudRemap.set(p.id, cryptoRandomId())
   for (const s of data.libraries.splatAssets ?? []) if (local.splatIds?.has(s.id)) splatRemap.set(s.id, cryptoRandomId())
+  const volumeScanRemap = r.volumeScan!
+  for (const v of data.libraries.volumeScanAssets ?? []) if (local.volumeScanIds?.has(v.id)) volumeScanRemap.set(v.id, cryptoRandomId())
   for (const a of data.libraries.spriteAnimAssets ?? []) if (local.spriteAnimIds?.has(a.id)) r.spriteAnim.set(a.id, cryptoRandomId())
   for (const c of data.libraries.animControllers ?? []) if (local.animControllerIds.has(c.id)) r.ctrl.set(c.id, cryptoRandomId())
   for (const m of data.libraries.boneMasks ?? []) if (local.boneMaskIds.has(m.id)) r.mask.set(m.id, cryptoRandomId())
@@ -484,7 +490,8 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   // as the textures were: they are kept as they are, and only their ids change).
   const pointClouds = (data.libraries.pointClouds ?? []).map(p => ({ ...p, id: sub(pointCloudRemap, p.id) }))
   const splatAssets = (data.libraries.splatAssets ?? []).map(s => ({ ...s, id: sub(splatRemap, s.id) }))
-  const scans = (bundle.scans ?? []).map(s => ({ ...s, id: sub(s.kind === 'splats' ? splatRemap : pointCloudRemap, s.id) }))
+  const volumeScanAssets = (data.libraries.volumeScanAssets ?? []).map(v => ({ ...v, id: sub(volumeScanRemap, v.id) }))
+  const scans = (bundle.scans ?? []).map(s => ({ ...s, id: sub(s.kind === 'splats' ? splatRemap : s.kind === 'volumeScan' ? volumeScanRemap : pointCloudRemap, s.id) }))
   // A sprite animation's set carries its id too, and its tileset link follows through the `tilesetId` branch.
   const spriteAnimAssets = (data.libraries.spriteAnimAssets ?? []).map(a => {
     const id = sub(r.spriteAnim, a.id)
@@ -581,6 +588,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
       : e.kind === 'landscapeGeometry' ? r.landscapeGeometry
       : e.kind === 'pointCloud' ? pointCloudRemap
       : e.kind === 'splats' ? splatRemap
+      : e.kind === 'volumeScan' ? volumeScanRemap
       : e.kind === 'spriteAnim' ? r.spriteAnim
       : e.kind === 'animController' ? r.ctrl
       : e.kind === 'boneMask' ? r.mask
@@ -599,5 +607,5 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
     vfsEntries.push({ ...e, path, assetId })
   }
 
-  return { materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, pointClouds, splatAssets, scans, animControllers, boneMasks, poseAssets, scenes, textures, audio, audioSources, soundSamples, vfsFolders, vfsEntries }
+  return { materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, pointClouds, splatAssets, volumeScanAssets, scans, animControllers, boneMasks, poseAssets, scenes, textures, audio, audioSources, soundSamples, vfsFolders, vfsEntries }
 }

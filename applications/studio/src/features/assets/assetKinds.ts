@@ -23,6 +23,7 @@ import { LANDSCAPE_GEOMETRY_DRAG_MIME, type LandscapeGeometryAsset } from '../..
 import { SPRITE_ANIM_DRAG_MIME, type SpriteAnimAsset } from '../../utils/spriteAnimAssets'
 import { FACE_DRAG_MIME, type FaceAsset } from '../../utils/faces'
 import { POINT_CLOUD_DRAG_MIME, SPLATS_DRAG_MIME, type ScanAsset } from '../../utils/scanAssets'
+import { VOLUME_SCAN_DRAG_MIME } from '../../utils/scanAssets'
 import { deleteScans } from '../../utils/scanStore'
 import { renderParticleSystemThumbnail } from '../../utils/particleThumbnails'
 import { SPRITE_EFFECT_DRAG_MIME, toRuntimeEffect, type SpriteEffectAsset } from '../../utils/spriteEffects'
@@ -81,6 +82,7 @@ export type AssetDeps = {
   /** The scan records (utils/scanAssets.ts); each payload lives in the scan store, never here. */
   pointClouds: ScanAsset[]
   splatAssets: ScanAsset[]
+  volumeScanAssets: ScanAsset[]
   scenes: SceneMeta[]
 
   addMaterial: (m: MaterialAsset) => void
@@ -170,6 +172,9 @@ export type AssetDeps = {
   addSplatAsset: (a: ScanAsset) => void
   updateSplatAsset: (id: string, a: ScanAsset) => void
   removeSplatAsset: (id: string) => void
+  addVolumeScanAsset: (a: ScanAsset) => void
+  updateVolumeScanAsset: (id: string, a: ScanAsset) => void
+  removeVolumeScanAsset: (id: string) => void
   createScene: (name?: string) => Promise<string>
   renameScene: (sceneId: string, name: string) => void
   deleteScene: (sceneId: string) => Promise<string | null>
@@ -239,6 +244,7 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'landscapeGeometry': return deps.landscapeGeometries.find(g => g.id === id)
     case 'pointCloud': return deps.pointClouds.find(p => p.id === id)
     case 'splats': return deps.splatAssets.find(s => s.id === id)
+    case 'volumeScan': return deps.volumeScanAssets.find(v => v.id === id)
   }
 }
 
@@ -265,7 +271,7 @@ export function sizeOfAsset(kind: AssetKind, id: string, deps: AssetDeps): numbe
   if (kind === 'audioSource') return deps.audioSources.find(a => a.id === id)?.byteSize || undefined
   if (kind === 'soundSample') return undefined
   // A scan's record is a name and a thumbnail; its size is the payload's, which the record states.
-  if (kind === 'pointCloud' || kind === 'splats') return (findAsset(kind, id, deps) as ScanAsset | undefined)?.bytes || undefined
+  if (kind === 'pointCloud' || kind === 'splats' || kind === 'volumeScan') return (findAsset(kind, id, deps) as ScanAsset | undefined)?.bytes || undefined
   const asset = findAsset(kind, id, deps)
   if (!asset) return undefined
   // Walked, not stringified: a model asset carries its vertex buffers, and building the text of one is
@@ -445,6 +451,11 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       if (a) deps.updateSplatAsset(id, { ...a, name: stem })
       break
     }
+    case 'volumeScan': {
+      const a = deps.volumeScanAssets.find(v => v.id === id)
+      if (a) deps.updateVolumeScanAsset(id, { ...a, name: stem })
+      break
+    }
     // The set keeps its own name too (what a sprite's embedded copy shows): both follow.
     case 'spriteAnim': {
       const a = deps.spriteAnimAssets.find(x => x.id === id)
@@ -498,6 +509,7 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     // The payload goes with the record: nothing else reads it, and it is the bulk of the project.
     case 'pointCloud': deps.removePointCloud(id); void deleteScans([id]); break
     case 'splats': deps.removeSplatAsset(id); void deleteScans([id]); break
+    case 'volumeScan': deps.removeVolumeScanAsset(id); void deleteScans([id]); break
     case 'scene': {
       void deps.deleteScene(id)
       break
@@ -750,6 +762,7 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
     // megabytes. Two nodes can show one scan.
     case 'pointCloud':
     case 'splats':
+    case 'volumeScan':
       return null
     case 'texture': {
       const a = deps.textures.find(t => t.id === id)
@@ -913,6 +926,7 @@ export async function regenerateThumbnail(
     // A scan's picture is drawn by its import, from its points; the record keeps it.
     case 'pointCloud':
     case 'splats':
+    case 'volumeScan':
       return false
   }
 }
@@ -948,6 +962,7 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
     // No tab either: a scan is placed by dragging it into a scene, and how it is drawn is its node's.
     case 'pointCloud':
     case 'splats':
+    case 'volumeScan':
       return false
     // Raw bytes have nothing to author, so an image opens the preview pane instead. What makes an image
     // usable — wrap, filters, mipmaps — belongs to a texture, and that is what has an editor.
@@ -1016,6 +1031,7 @@ export function deleteConsequence(kind: AssetKind): string {
     // Named by id and never copied: the node keeps the id of a scan that is gone, and shows nothing.
     case 'pointCloud': return 'Point Cloud nodes showing it go empty; its points are deleted'
     case 'splats': return 'Gaussian Splats nodes showing it go empty; its splats are deleted'
+    case 'volumeScan': return 'Volume Scan nodes showing it go empty; its voxels are deleted'
     case 'scene': return 'the project switches to another scene'
     case 'texture': return 'materials and tilesets using it show no texture'
     case 'image': return 'textures sourcing it lose their pixels'
@@ -1052,6 +1068,7 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'landscapeGeometry': return [[LANDSCAPE_GEOMETRY_DRAG_MIME, assetId]]
     case 'pointCloud': return [[POINT_CLOUD_DRAG_MIME, assetId]]
     case 'splats': return [[SPLATS_DRAG_MIME, assetId]]
+    case 'volumeScan': return [[VOLUME_SCAN_DRAG_MIME, assetId]]
     case 'scene': return [['text/cleo-scene', assetId], ['text/plain', assetId]]
     // Deliberately NOT the texture payload: dropping raw bytes into a material slot must not appear to
     // work, because a slot needs a texture's sampling, not just an image.
@@ -1104,6 +1121,7 @@ export const ASSET_CATEGORY: Record<AssetKind, IconCategory> = {
   model: 'geometry', material: 'geometry', texture: 'geometry', image: 'geometry',
   // Scans are drawn things, as an Element Model is: the colour their nodes take.
   pointCloud: 'geometry', splats: 'geometry',
+  volumeScan: 'geometry',
   particleSystem: 'effects', spriteEffect: 'effects',
   script: 'gameplay', aiBrain: 'gameplay',
   sequence: 'cinematics',
@@ -1160,6 +1178,8 @@ const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
   landscapeGeometry: glyph('environment', c => `<path d="M2 17.5 7.5 9l3.5 4.5L14.5 7 22 17.5z" fill="${c}" fill-opacity=".25"/><path d="M2 20.5h20M5 17.5l-1 3M9.5 17.5l-.5 3M14.5 17.5l.5 3M19 17.5l1 3" stroke-opacity=".55"/>`),
   // A point cloud: a mound of measured dots, thinning toward its top.
   pointCloud: glyph('geometry', c => `<circle cx="4" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="8" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="12" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="16" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="20" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="6" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="10" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="14" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="18" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="8" cy="10" r="1.1" fill="${c}" fill-opacity=".7" stroke="none"/><circle cx="12" cy="10" r="1.1" fill="${c}" fill-opacity=".7" stroke="none"/><circle cx="16" cy="10" r="1.1" fill="${c}" fill-opacity=".7" stroke="none"/><circle cx="10" cy="5.5" r="1" fill="${c}" fill-opacity=".55" stroke="none"/><circle cx="14" cy="5.5" r="1" fill="${c}" fill-opacity=".55" stroke="none"/>`),
+  // A volume scan: a stack of slices, the scan they build up between them.
+  volumeScan: glyph('geometry', c => `<path d="M3.5 16.5 12 20.5l8.5-4L12 12.5z" fill="${c}" fill-opacity=".45"/><path d="M3.5 12 12 16l8.5-4L12 8z" fill="${c}" fill-opacity=".3" stroke-opacity=".85"/><path d="M3.5 7.5 12 11.5l8.5-4L12 3.5z" fill="${c}" fill-opacity=".18" stroke-opacity=".7"/>`),
   // Gaussian splats: soft ellipses overlapping, each a blob of colour, together the captured thing.
   splats: glyph('geometry', c => `<ellipse cx="9" cy="9.5" rx="6" ry="3.8" transform="rotate(-25 9 9.5)" fill="${c}" fill-opacity=".2" stroke-opacity=".6"/><ellipse cx="15.5" cy="12.5" rx="5.5" ry="3.4" transform="rotate(22 15.5 12.5)" fill="${c}" fill-opacity=".25" stroke-opacity=".8"/><ellipse cx="10" cy="16.5" rx="4.2" ry="2.6" transform="rotate(-8 10 16.5)" fill="${c}" fill-opacity=".35"/>`),
   // A dialogue: two speech bubbles, one answering the other.

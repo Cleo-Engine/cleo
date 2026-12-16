@@ -505,7 +505,7 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'or of `music` by name; several files: one music), voice (a line of new or named `dialogue`, `text` its caption); '
             + 'a model (.glb .gltf .fbx .obj; its folder as path brings its .bin and textures) as a model and its materials, no '
             + 'review window (normalize: metres, default 2; false keeps its size); a scan (.ply .las .laz .splat .spz) as a point '
-            + 'cloud or splats (`scan`). From path (a file or folder here), url, or '
+            + 'cloud or splats (`scan`); volume scans (.nii .nrrd, DICOM folders) per `volume`. From path (a file or folder here), url, or '
             + 'base64 {name, data}. source {from, id, kind}: download an asset_search result and import it, under the source\'s own '
             + 'folder as Studio\'s downloads are (`folder` is for files; asset_files move takes it into the game; a source\'s model '
             + 'normalizes to 2 m unless normalize says; sky: an hdri becomes the scene\'s sky; a prefab installs with its kits, and '
@@ -529,6 +529,10 @@ export function toolDefinitions(bridge, opts = {}) {
             scan: z.strictObject({
                 as: z.enum(['pointCloud', 'splats']).optional(), up: z.enum(['z', 'y', '-y']).optional(), units: z.string().optional(),
                 maxPoints: z.number().optional(),
+            }).optional(),
+            volume: z.strictObject({
+                precision: z.union([z.literal(16), z.literal(8)]).optional(), shrink: z.number().int().min(1).max(16).optional(),
+                labels: z.boolean().optional(),
             }).optional(),
             audio: z.strictObject({
                 as: z.enum(['effect', 'ui', 'music', 'voice']), loop: z.boolean().optional(), slices: z.boolean().optional(),

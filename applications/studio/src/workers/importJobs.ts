@@ -35,6 +35,9 @@ import type { LazPerfModule } from '../utils/scans/laz'
 import type { ScanBuildOptions, ScanProbe } from '../utils/scans/types'
 import type { PointCloudHeader } from 'cleo/pointClouds/container'
 import type { SplatsHeader } from 'cleo/splats/container'
+import type { VolumeHeader } from 'cleo/volumeScans/container'
+import { buildVolume, probeVolumes, releaseVolumes } from '../utils/scans/volume/volumeImport'
+import type { VolumeChoice, VolumeProbe } from '../utils/scans/volume/volumeTypes'
 // The LAZ decompressor's WebAssembly, by URL: like the IFC reader, it is started only by a LAZ import (lazModule below).
 import lazWasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
 
@@ -121,8 +124,31 @@ export interface BuildSplatsJob {
   decision: ScanBuildOptions
 }
 
+/**
+ * Volume scan files (NIfTI, NRRD, DICOM series, their labels) read once through into the scans they hold, each held
+ * by the worker for its build (utils/scans/volume/volumeImport.ts).
+ */
+export interface ProbeVolumesJob {
+  kind: 'probeVolumes'
+  files: File[]
+}
+
+/** A held volume scan built into its asset's container. */
+export interface BuildVolumeJob {
+  kind: 'buildVolume'
+  token: string
+  choice: VolumeChoice
+}
+
+/** Held volume scans let go of (their import was cancelled). */
+export interface ReleaseVolumesJob {
+  kind: 'releaseVolumes'
+  tokens: string[]
+}
+
 export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob | HdriToCubeJob | ParseIfcJob
   | ProbeScanJob | BuildPointCloudJob | BuildSplatsJob
+  | ProbeVolumesJob | BuildVolumeJob | ReleaseVolumesJob
 
 export interface ParseModelResult {
   kind: 'parseModel'
@@ -181,8 +207,26 @@ export interface BuildSplatsResult {
   header: SplatsHeader
 }
 
+export interface ProbeVolumesResult {
+  kind: 'probeVolumes'
+  probes: VolumeProbe[]
+  /** Files that held no scan, and why. */
+  skipped: string[]
+}
+
+export interface BuildVolumeResult {
+  kind: 'buildVolume'
+  blob: Blob
+  header: VolumeHeader
+}
+
+export interface ReleaseVolumesResult {
+  kind: 'releaseVolumes'
+}
+
 export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult | HdriToCubeResult | ParseIfcResult
   | ProbeScanResult | BuildPointCloudResult | BuildSplatsResult
+  | ProbeVolumesResult | BuildVolumeResult | ReleaseVolumesResult
 
 export interface ImportJobOutcome {
   result: ImportJobResult
@@ -238,6 +282,19 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
     case 'buildSplats': {
       const { blob, header } = await buildSplats(job.file, job.probe, job.decision, onProgress)
       return { result: { kind: 'buildSplats', blob, header }, transfer: [] }
+    }
+    case 'probeVolumes': {
+      const { probes, skipped } = await probeVolumes(job.files, onProgress)
+      const transfer = probes.flatMap(p => [p.previews.front.pixels.buffer, p.previews.side.pixels.buffer, p.previews.top.pixels.buffer])
+      return { result: { kind: 'probeVolumes', probes, skipped }, transfer }
+    }
+    case 'buildVolume': {
+      const { blob, header } = await buildVolume(job.token, job.choice, onProgress)
+      return { result: { kind: 'buildVolume', blob, header }, transfer: [] }
+    }
+    case 'releaseVolumes': {
+      releaseVolumes(job.tokens)
+      return { result: { kind: 'releaseVolumes' }, transfer: [] }
     }
     case 'parseIfc': {
       onProgress(0.02, 'Starting the IFC reader')

@@ -96,6 +96,7 @@ export interface BundleLibraries {
   /** The scan records. Optional, so a bundle written before scans still reads; their payloads are `BundleData.scans`. */
   pointClouds?: ScanAsset[]
   splatAssets?: ScanAsset[]
+  volumeScanAssets?: ScanAsset[]
   spriteAnimAssets?: SpriteAnimAsset[]
   /** Optional, so a bundle written before controllers, bone masks and pose assets existed still reads. */
   animControllers?: AnimControllerAsset[]

@@ -113,6 +113,8 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 | [xatlasjs](https://github.com/repalash/xatlas.js), the WebAssembly build of [xatlas](https://github.com/jpcy/xatlas) | 0.2.0 | MIT | © 2018-2020 Jonathan Young (xatlas); by Palash Bansal (the build) | Studio | Lightmap uvs for baked occlusion maps |
 | [web-ifc](https://github.com/ThatOpen/engine_web-ifc) | 0.0.81 | MPL-2.0 | © That Open Company and contributors | Studio | Reading IFC files (building and plant models) into Element Models, in the import worker |
 | [laz-perf](https://github.com/hobuinc/laz-perf) | 0.0.7 | Apache-2.0 | © Hobu, Inc. and contributors | Studio | Reading LAZ files (compressed point clouds) into Point Cloud assets, in the import worker |
+| [@cornerstonejs/codec-openjpeg](https://github.com/cornerstonejs/codecs), the WebAssembly build of [OpenJPEG](https://github.com/uclouvain/openjpeg) | 1.3.6 | MIT (the build); BSD-2-Clause (OpenJPEG) | © Chris Hafey and the Cornerstone contributors (the build); © 2002-2014 Université catholique de Louvain and the OpenJPEG authors | Studio | Decoding JPEG 2000 DICOM images into volume scans, in the import worker |
+| [@cornerstonejs/codec-charls](https://github.com/cornerstonejs/codecs), the WebAssembly build of [CharLS](https://github.com/team-charls/charls) | 1.2.7 | MIT (the build); BSD-3-Clause (CharLS) | © 2020 Chris Hafey (the build); © 2007 Jan de Vaan and Victor Derks (CharLS) | Studio | Decoding JPEG-LS DICOM images into volume scans, in the import worker |
 
 mediabunny and web-ifc are used unmodified, as npm packages; their sources are available at the links above, as MPL-2.0 asks.
 
@@ -178,11 +180,11 @@ each package counted once.
 | MIT | 23 packages, among them the direct dependencies listed above |
 | Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `ts-interface-checker@0.1.13` |
 
-**Studio, Creator and app-kit**: 302 packages in all.
+**Studio, Creator and app-kit**: 304 packages in all.
 
 | Licence | Packages |
 |---|---|
-| MIT | 260 packages, among them the direct dependencies listed above |
+| MIT | 262 packages, among them the direct dependencies listed above |
 | ISC | `d3-color@3.1.0`, `d3-dispatch@3.0.1`, `d3-drag@3.0.0`, `d3-interpolate@3.0.1`, `d3-selection@3.0.0`, `d3-timer@3.0.1`, `d3-transition@3.0.1`, `d3-zoom@3.0.0`, `inherits@2.0.4`, `minimatch@3.1.5`, `picocolors@1.1.1`, `semver@7.8.5`, `yaml@1.10.3` |
 | BSD-2-Clause | `@javascript-obfuscator/escodegen@2.3.1`, `@javascript-obfuscator/estraverse@5.4.0`, `eslint-scope@8.4.0`, `esprima@4.0.1`, `esrecurse@4.3.0`, `estraverse@5.3.0`, `esutils@2.0.3`, `javascript-obfuscator@4.2.2`, `json-schema-typed@8.0.2` |
 | BSD-3-Clause | `charenc@0.0.2`, `crypt@0.0.2`, `d3-ease@3.0.1`, `fast-uri@3.1.5`, `hoist-non-react-statics@3.3.2`, `md5@2.3.0`, `source-map@0.5.7`, `source-map@0.6.1` |
@@ -1302,6 +1304,70 @@ Redistribution and use in source and binary forms, with or without modification,
 * Neither the name “Markdown” nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
+```
+
+### OpenJPEG (inside `@cornerstonejs/codec-openjpeg`'s WebAssembly)
+
+The copyright in this software is being made available under the 2-clauses BSD License, included below. This software
+may be subject to other third party and contributor rights, including patent rights, and no such rights are granted
+under this license.
+
+```
+Copyright (c) 2002-2014, Universite catholique de Louvain (UCL), Belgium
+Copyright (c) 2002-2014, Professor Benoit Macq
+Copyright (c) 2003-2014, Antonin Descampe
+Copyright (c) 2003-2009, Francois-Olivier Devaux
+Copyright (c) 2005, Herve Drolon, FreeImage Team
+Copyright (c) 2002-2003, Yannick Verschueren
+Copyright (c) 2001-2003, David Janssens
+Copyright (c) 2011-2012, Centre National d'Etudes Spatiales (CNES), France
+Copyright (c) 2012, CS Systemes d'Information, France
+
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS `AS IS' AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+### CharLS (inside `@cornerstonejs/codec-charls`'s WebAssembly)
+
+```
+BSD 3-Clause License
+
+Copyright (c) 2007, Jan de Vaan and Victor Derks
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+   products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### Mozilla Public License 2.0: the erosion filter (`applications/creator/src/world/erosionFilter.ts`, `applications/creator/src/world/shaders/erosionFilterCommon.wgsl`)
