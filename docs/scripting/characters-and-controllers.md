@@ -269,6 +269,7 @@ check that a prototype getter fails.
 | `isJumping` | True from take-off until the feet land, and through a jump's wind-up before it (`jumpWindup`). |
 | `turnRequest` | Turn clip selector: `0` none, `±1` 90°, `±2` 180°. |
 | `crouched` | True while it crouches (see [Crouching](#crouching)). |
+| `groundSlope` | Degrees the ground rises along the way it goes (the way it faces, standing): positive uphill, negative downhill, `0` in the air. Matched by a motion database's `slope` attribute (see [Attributes](../studio/motion-matching.md#attributes)). |
 
 Speed is not among them — read it as the built-in `planarSpeed`, which is **measured**, so a
 character jammed against a wall reads 0 and drops to idle instead of running on the spot.

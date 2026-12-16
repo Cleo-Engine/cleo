@@ -517,11 +517,11 @@ export type {
 } from "./animation/animator";
 // Motion matching: the database a motion state plays, its bake and search (Studio's database tab runs them too),
 // the path predictor, and the inertialization a switch eases by.
-export { MOTION_DATABASE_DEFAULTS, motionSettings, motionTags, entrySpans, motionDatabaseKey } from "./animation/motion/motionDatabase";
-export type { MotionDatabase, MotionDatabaseEntry, MotionFeatureBone, MotionTrajectory, MotionSettings, MotionTraverse, MotionJump } from "./animation/motion/motionDatabase";
-export { bakeMotionTable, frameAt, frameTime, rootAt, MIRROR_SUFFIX } from "./animation/motion/motionBake";
+export { MOTION_DATABASE_DEFAULTS, motionSettings, motionTags, entrySpans, entryBiasAt, entryValueAt, inSpans, motionDatabaseKey } from "./animation/motion/motionDatabase";
+export type { MotionDatabase, MotionDatabaseEntry, MotionFeatureBone, MotionTrajectory, MotionSettings, MotionTraverse, MotionJump, MotionAttribute } from "./animation/motion/motionDatabase";
+export { bakeMotionTable, frameAt, frameTime, rootAt, measureClipSlope, MIRROR_SUFFIX } from "./animation/motion/motionBake";
 export type { MotionTable, MotionRange, MotionGroup } from "./animation/motion/motionBake";
-export { searchMotion, searchMotionBrute, frameCost, frameCostByGroup, motionTagMask, setQueryTrajectory } from "./animation/motion/motionSearch";
+export { searchMotion, searchMotionBrute, frameCost, frameCostByGroup, frameExtra, motionTagMask, setQueryTrajectory } from "./animation/motion/motionSearch";
 export { MotionPlayer, motionTableFor } from "./animation/motion/motionPlayer";
 export type { MotionPlayOptions, MotionSearchReport } from "./animation/motion/motionPlayer";
 export { predictLocomotionPath, extrapolatePath } from "./animation/motion/trajectory";

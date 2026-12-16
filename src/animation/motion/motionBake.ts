@@ -3,7 +3,7 @@ import type { Animation, AnimationSampler, Skin } from '../animatedModel';
 import { humanoidRigOf } from '../animationRetarget';
 import { clipDuration, mirrorClip, rootMotionNodeOf } from '../clipEdit';
 import { findKey } from '../keyframes';
-import { entrySpans, motionDatabaseKey, motionSettings, motionTags, type MotionDatabase, type MotionJump, type MotionSettings, type MotionTraverse } from './motionDatabase';
+import { entryBiasAt, entrySpans, entryValueAt, inSpans, motionDatabaseKey, motionSettings, motionTags, type MotionDatabase, type MotionDatabaseEntry, type MotionJump, type MotionSettings, type MotionTraverse } from './motionDatabase';
 
 // ---------------------------------------------------------------------------
 // Baking a motion database: every frame of every stretch it names, measured on the skeleton that plays it.
@@ -71,6 +71,18 @@ export interface MotionTable {
      * 0 in every other stretch.
      */
     floor: Float32Array;
+    /**
+     * Per frame, the cost its entry's bias adds to the search (0 for most): positive picked less, negative more.
+     * Not part of the features, so a database without biases pays nothing for them.
+     */
+    frameBias: Float32Array;
+    /** Whether any frame has a bias: a search over a table with none skips them. */
+    anyBias: boolean;
+    /** Per frame, 1 inside a stretch played through once in (an entry's `playThrough`): no search switches away. */
+    hold: Uint8Array;
+    /** The attributes the frames carry (the database's, in order), and frames × attributes of their values. */
+    attributes: string[];
+    values: Float32Array;
     tags: string[];
     /** The node carrying the clips' travel, and the static model transform of the nodes above it. */
     rootNode: number | null;
@@ -84,6 +96,9 @@ export interface MotionTable {
 export interface MotionBoxes {
     smallMin: Float32Array; smallMax: Float32Array;
     largeMin: Float32Array; largeMax: Float32Array;
+    /** Per box: the least bias of its frames, and per attribute the span of their values (attributes × 2: min, max). */
+    smallBias: Float32Array; largeBias: Float32Array;
+    smallValues: Float32Array; largeValues: Float32Array;
     /** Per box: the union of its frames' tags, and whether any of them is searchable. */
     smallTags: Uint32Array; largeTags: Uint32Array;
     smallSearchable: Uint8Array; largeSearchable: Uint8Array;
@@ -286,7 +301,7 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
     const clips: Animation[] = [];
     const ranges: MotionRange[] = [];
     const missing: string[] = [];
-    const rows: { raw: Float32Array; root: Float32Array; floor?: Float32Array; range: number; searchable: Uint8Array }[] = [];
+    const rows: { raw: Float32Array; root: Float32Array; floor?: Float32Array; range: number; searchable: Uint8Array; entry: MotionDatabaseEntry }[] = [];
     const footL = rig.get('foot.L'), footR = rig.get('foot.R');
     let frames = 0;
     let rootNode: number | null = null;
@@ -323,8 +338,8 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
                     });
                     const spec = { start, count, rate, end, tail };
                     const row = bakeRange(poser, spec, { hips, legL, legR, bones: bones.map(b => ({ node: b.node!, position: b.position > 0, velocity: b.velocity > 0 })), hipsVelocity: settings.hipsVelocity > 0, times, dims, trajectoryOffset }, rangeIndex);
-                    rows.push(feet.length ? { ...row, floor: bakeFloor(poser, feet, spec) }
-                        : entry.jump ? { ...row, floor: bakeFlight(poser, hips, spec, entry.jump) } : row);
+                    rows.push(feet.length ? { ...row, entry, floor: bakeFloor(poser, feet, spec) }
+                        : entry.jump ? { ...row, entry, floor: bakeFlight(poser, hips, spec, entry.jump) } : { ...row, entry });
                     frames += count;
                 }
             }
@@ -338,6 +353,11 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
     const frameRange = new Uint32Array(frames);
     const frameTags = new Uint32Array(frames);
     const searchable = new Uint8Array(frames);
+    const frameBias = new Float32Array(frames);
+    const hold = new Uint8Array(frames);
+    const attributes = settings.attributes.map(a => a.name);
+    const A = attributes.length;
+    const values = new Float32Array(frames * A);
     let at = 0;
     for (const row of rows) {
         const range = ranges[row.range];
@@ -347,6 +367,17 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
         searchable.set(row.searchable, at);
         frameRange.fill(row.range, at, at + range.count);
         frameTags.fill(range.tags, at, at + range.count);
+        // The entry's metadata, frame by frame: its bias, where it may not be switched to and where it plays through,
+        // and its attributes' values (the same on its mirror image: a slope climbed mirrored is still climbed).
+        const e = row.entry;
+        const meta = !!(e.bias?.length || e.noEntry?.length || e.playThrough?.length || A);
+        for (let k = 0; meta && k < range.count; k++) {
+            const t = Math.min(range.end, range.start + k / rate), f = at + k;
+            if (e.bias?.length) frameBias[f] = entryBiasAt(e, t);
+            if (e.noEntry?.length && inSpans(e.noEntry, t)) searchable[f] = 0;
+            if (e.playThrough?.length && inSpans(e.playThrough, t)) hold[f] = 1;
+            for (let i = 0; i < A; i++) values[f * A + i] = entryValueAt(e, attributes[i], t, settings.attributes[i].default);
+        }
         at += range.count;
     }
     const mean = new Float32Array(dims);
@@ -373,9 +404,9 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
 
     return {
         key: motionDatabaseKey(db), settings, dims, frames, features, mean, scale, groups, trajectoryOffset,
-        clips, ranges, frameRange, frameTags, searchable, root, floor, tags,
+        clips, ranges, frameRange, frameTags, searchable, root, floor, frameBias, anyBias: frameBias.some(b => b !== 0), hold, attributes, values, tags,
         rootNode, rootParent: rootNode !== null ? restParentTransform(skin, rootNode) : mat4.create(),
-        missing, boxes: buildBoxes(features, dims, frames, frameTags, searchable),
+        missing, boxes: buildBoxes(features, dims, frames, frameTags, searchable, frameBias, values, A),
     };
 }
 
@@ -490,6 +521,43 @@ function bakeFloor(poser: ChainPoser, feet: number[], r: RangeSpec): Float32Arra
 }
 
 /**
+ * Degrees the floor under a capture rises along its travel over `[start, end]` (clip seconds): the lower foot's
+ * height, held at its lowest over a fifth of a second either side (a stride's lifted foot does not count), fitted
+ * against how far the hips have gone. Positive uphill. Null when the skeleton has no hips and feet, or the stretch
+ * goes nowhere (a capture on the spot has no slope to read). What a database's `slope` attribute is measured with.
+ */
+export function measureClipSlope(clip: Animation, skin: Skin, start: number, end: number, rate = 30): number | null {
+    const rig = humanoidRigOf(skin);
+    const hips = rig.get('hips'), feet = [rig.get('foot.L'), rig.get('foot.R')].filter((n): n is number => n !== undefined);
+    if (hips === undefined || !feet.length || !(end > start)) return null;
+    const poser = new ChainPoser(skin, clip, [hips, ...feet]);
+    const n = Math.max(2, Math.floor((end - start) * rate) + 1);
+    const low = new Float64Array(n), along = new Float64Array(n), p = vec3.create();
+    let px = 0, pz = 0, travelled = 0;
+    for (let k = 0; k < n; k++) {
+        poser.pose(Math.min(end, start + k / rate));
+        poser.position(hips, p);
+        if (k > 0) travelled += Math.hypot(p[0] - px, p[2] - pz);
+        px = p[0]; pz = p[2];
+        along[k] = travelled;
+        let m = Infinity;
+        for (const f of feet) { poser.position(f, p); m = Math.min(m, p[1]); }
+        low[k] = m;
+    }
+    if (travelled < 1e-3) return null;
+    const hold = Math.max(1, Math.round(0.2 * rate));
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let k = 0; k < n; k++) {
+        let m = Infinity;
+        for (let j = Math.max(0, k - hold); j <= Math.min(n - 1, k + hold); j++) m = Math.min(m, low[j]);
+        sx += along[k]; sy += m; sxx += along[k] * along[k]; sxy += along[k] * m;
+    }
+    const den = n * sxx - sx * sx;
+    if (Math.abs(den) < 1e-12) return null;
+    return Math.atan((n * sxy - sx * sy) / den) * 180 / Math.PI;
+}
+
+/**
  * A jump's flight, per frame of its stretch: how high the hips are over the line from their height as it leaves the
  * ground to their height as it comes down (never below it), 0 on the ground. What the character's own jump stands in
  * for, so the pose comes down by it.
@@ -518,13 +586,17 @@ export function floorAt(table: MotionTable, rangeIndex: number, time: number): n
     return F ? F[r.first + k0] + (F[r.first + k1] - F[r.first + k0]) * f : 0;
 }
 
-function buildBoxes(features: Float32Array, dims: number, frames: number, tags: Uint32Array, searchable: Uint8Array): MotionBoxes {
+function buildBoxes(features: Float32Array, dims: number, frames: number, tags: Uint32Array, searchable: Uint8Array,
+    bias: Float32Array, values: Float32Array, attributes: number): MotionBoxes {
     const make = (size: number) => {
         const count = Math.ceil(frames / size);
         const min = new Float32Array(count * dims).fill(Infinity);
         const max = new Float32Array(count * dims).fill(-Infinity);
         const boxTags = new Uint32Array(count);
         const any = new Uint8Array(count);
+        const boxBias = new Float32Array(count).fill(Infinity);
+        const boxValues = new Float32Array(count * attributes * 2);
+        for (let b = 0; b < count; b++) for (let a = 0; a < attributes; a++) { boxValues[(b * attributes + a) * 2] = Infinity; boxValues[(b * attributes + a) * 2 + 1] = -Infinity; }
         for (let f = 0; f < frames; f++) {
             const bi = Math.floor(f / size);
             boxTags[bi] |= tags[f];
@@ -534,13 +606,19 @@ function buildBoxes(features: Float32Array, dims: number, frames: number, tags: 
                 if (x < min[bi * dims + d]) min[bi * dims + d] = x;
                 if (x > max[bi * dims + d]) max[bi * dims + d] = x;
             }
+            if (bias[f] < boxBias[bi]) boxBias[bi] = bias[f];
+            for (let a = 0; a < attributes; a++) {
+                const v = values[f * attributes + a], o = (bi * attributes + a) * 2;
+                if (v < boxValues[o]) boxValues[o] = v;
+                if (v > boxValues[o + 1]) boxValues[o + 1] = v;
+            }
         }
-        return { min, max, tags: boxTags, any };
+        return { min, max, tags: boxTags, any, bias: boxBias, values: boxValues };
     };
     const s = make(BOX_SMALL), L = make(BOX_LARGE);
     return {
-        smallMin: s.min, smallMax: s.max, smallTags: s.tags, smallSearchable: s.any,
-        largeMin: L.min, largeMax: L.max, largeTags: L.tags, largeSearchable: L.any,
+        smallMin: s.min, smallMax: s.max, smallTags: s.tags, smallSearchable: s.any, smallBias: s.bias, smallValues: s.values,
+        largeMin: L.min, largeMax: L.max, largeTags: L.tags, largeSearchable: L.any, largeBias: L.bias, largeValues: L.values,
     };
 }
 

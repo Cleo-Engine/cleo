@@ -33,6 +33,41 @@ export interface MotionDatabaseEntry {
      * that moves by `'air'` picks among such stretches as the character leaves the ground.
      */
     jump?: MotionJump;
+    /**
+     * Stretches made less or more likely, `[start, end, cost]` in the clip's seconds: a positive cost is added to the
+     * frames' search cost (picked less), a negative one taken off it (picked more). Prefers the cleanest takes, and
+     * keeps an odd stretch for when nothing else fits, without cutting it out.
+     */
+    bias?: [number, number, number][];
+    /**
+     * Stretches never switched to: they still play on from before them, but no search starts in them (the middle of
+     * a gesture, a stumble's recovery).
+     */
+    noEntry?: [number, number][];
+    /**
+     * Stretches played through once in them: no search switches away inside them, so a plant-and-turn or a stop
+     * finishes as it was captured. A state change still searches.
+     */
+    playThrough?: [number, number][];
+    /**
+     * The values of the database's {@link MotionDatabase.attributes} on this clip: one for the whole clip, or
+     * `[start, end, value]` stretches (the attribute's default elsewhere).
+     */
+    values?: Record<string, number | [number, number, number][]>;
+}
+
+/**
+ * A number each frame carries and a motion state matches against one of its animator's parameters (the slope the
+ * character walks on, stairs, a load carried): the search adds `weight · ((value − parameter) / scale)²`.
+ */
+export interface MotionAttribute {
+    name: string;
+    /** How much a difference counts against the rest. Default 1. */
+    weight?: number;
+    /** The difference that counts as one: 10 for degrees of slope. Default 1. */
+    scale?: number;
+    /** The value of frames no entry gives one. Default 0. */
+    default?: number;
 }
 
 /** A jump a stretch of capture makes: when its feet leave the ground and when they touch it again. */
@@ -85,6 +120,10 @@ export interface MotionDatabase {
     searchInterval?: number;
     /** Seconds for a switch's difference in pose to halve (inertialization). */
     blendHalfLife?: number;
+    /** Numbers the frames carry, matched against a motion state's parameters (see {@link MotionAttribute}). */
+    attributes?: MotionAttribute[];
+    /** Cost added to carrying on with the frames playing: negative keeps a stretch playing longer, positive shorter. */
+    continuingBias?: number;
 }
 
 /** Every setting of a database, defaulted and clamped. */
@@ -95,6 +134,8 @@ export interface MotionSettings {
     sampleRate: number;
     searchInterval: number;
     blendHalfLife: number;
+    attributes: Required<MotionAttribute>[];
+    continuingBias: number;
 }
 
 export const MOTION_DATABASE_DEFAULTS: MotionSettings = {
@@ -107,12 +148,14 @@ export const MOTION_DATABASE_DEFAULTS: MotionSettings = {
     sampleRate: 30,
     searchInterval: 0.1,
     blendHalfLife: 0.1,
+    attributes: [],
+    continuingBias: 0,
 };
 
 const finite = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
 /** The settings a database plays by: its own, with every missing or unusable one defaulted. */
-export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity' | 'trajectory' | 'sampleRate' | 'searchInterval' | 'blendHalfLife'>): MotionSettings {
+export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity' | 'trajectory' | 'sampleRate' | 'searchInterval' | 'blendHalfLife' | 'attributes' | 'continuingBias'>): MotionSettings {
     const d = MOTION_DATABASE_DEFAULTS;
     const bones = (db.bones?.length ? db.bones : d.bones)
         .filter(b => typeof b?.slot === 'string' && b.slot.length > 0)
@@ -131,7 +174,32 @@ export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity'
         sampleRate: Math.min(120, Math.max(5, finite(db.sampleRate, d.sampleRate))),
         searchInterval: Math.min(2, Math.max(0.02, finite(db.searchInterval, d.searchInterval))),
         blendHalfLife: Math.min(1, Math.max(0, finite(db.blendHalfLife, d.blendHalfLife))),
+        attributes: (db.attributes ?? [])
+            .filter((a, i, all) => typeof a?.name === 'string' && a.name.length > 0 && all.findIndex(b => b?.name === a.name) === i)
+            .map(a => ({ name: a.name, weight: Math.max(0, finite(a.weight, 1)), scale: Math.max(1e-6, finite(a.scale, 1)), default: finite(a.default, 0) })),
+        continuingBias: finite(db.continuingBias, d.continuingBias),
     };
+}
+
+/** Whether clip time `t` lies in one of `spans` (`[start, end, ...]`). */
+export function inSpans(spans: readonly (readonly number[])[] | undefined, t: number): boolean {
+    for (const s of spans ?? []) if (t >= Math.min(s[0], s[1]) && t <= Math.max(s[0], s[1])) return true;
+    return false;
+}
+
+/** The cost an entry's bias adds at clip time `t`: every bias stretch covering it, summed. */
+export function entryBiasAt(entry: Pick<MotionDatabaseEntry, 'bias'>, t: number): number {
+    let c = 0;
+    for (const s of entry.bias ?? []) if (t >= Math.min(s[0], s[1]) && t <= Math.max(s[0], s[1]) && Number.isFinite(s[2])) c += s[2];
+    return c;
+}
+
+/** The value of attribute `name` on an entry at clip time `t`: a stretch's covering it, the entry's own, else `fallback`. */
+export function entryValueAt(entry: Pick<MotionDatabaseEntry, 'values'>, name: string, t: number, fallback: number): number {
+    const v = entry.values?.[name];
+    if (typeof v === 'number') return Number.isFinite(v) ? v : fallback;
+    for (const s of v ?? []) if (t >= Math.min(s[0], s[1]) && t <= Math.max(s[0], s[1]) && Number.isFinite(s[2])) return s[2];
+    return fallback;
 }
 
 /** Every tag the database's entries use, in first-seen order. Bit `i` of a frame's tag mask is `tags[i]`. */
@@ -170,10 +238,13 @@ export function entrySpans(entry: Pick<MotionDatabaseEntry, 'ranges' | 'exclude'
 export function motionDatabaseKey(db: MotionDatabase): string {
     const s = motionSettings(db);
     return JSON.stringify({
-        e: (db.entries ?? []).map(e => [e.clip, e.ranges ?? null, e.exclude ?? null, e.tags ?? [], !!e.mirror, ...(e.traverse ? [e.traverse] : []), ...(e.jump ? [{ j: e.jump }] : [])]),
+        e: (db.entries ?? []).map(e => [e.clip, e.ranges ?? null, e.exclude ?? null, e.tags ?? [], !!e.mirror, ...(e.traverse ? [e.traverse] : []), ...(e.jump ? [{ j: e.jump }] : []),
+            ...(e.bias?.length || e.noEntry?.length || e.playThrough?.length || e.values ? [{ b: e.bias ?? null, n: e.noEntry ?? null, p: e.playThrough ?? null, v: e.values ?? null }] : [])]),
         b: s.bones.map(b => [b.slot, b.position, b.velocity]),
         h: s.hipsVelocity,
         t: [s.trajectory.times, s.trajectory.position, s.trajectory.direction],
         r: s.sampleRate,
+        ...(s.attributes.length ? { a: s.attributes } : {}),
+        ...(s.continuingBias ? { c: s.continuingBias } : {}),
     });
 }

@@ -1,7 +1,7 @@
 import type { Animation, Skin } from '../animatedModel';
 import { bakeMotionTable, frameAt, frameTime, type MotionTable } from './motionBake';
 import { motionDatabaseKey, type MotionDatabase } from './motionDatabase';
-import { frameCost, frameCostByGroup, searchMotion, setQueryTrajectory } from './motionSearch';
+import { frameCost, frameCostByGroup, frameExtra, searchMotion, setQueryTrajectory } from './motionSearch';
 import type { PredictedPath } from './trajectory';
 import { Inertializer } from './inertialize';
 
@@ -21,6 +21,11 @@ export interface MotionPlayOptions {
     searchInterval: number;
     /** Seconds for a switch's offset to halve. */
     blendHalfLife: number;
+    /**
+     * The values the table's attributes are matched against, in its order (NaN leaves one out): written by the
+     * animator from its parameters before each update.
+     */
+    attributes?: Float32Array;
 }
 
 /** A switch is taken only when it beats carrying on by more than this (in scaled feature units). */
@@ -105,7 +110,7 @@ export class MotionPlayer {
         this.query.fill(0);
         if (path) setQueryTrajectory(t, this.query, path.positions, path.directions);
         this.lastPath = path;
-        const m = searchMotion(t, this.query, { tagMask: this.opts.tagMask });
+        const m = searchMotion(t, this.query, { tagMask: this.opts.tagMask, attributes: this.opts.attributes });
         const f = m.frame >= 0 ? m.frame : this.firstAllowedFrame();
         this.range = t.frameRange[f];
         this.time = frameTime(t, f);
@@ -133,6 +138,8 @@ export class MotionPlayer {
         const r = t.ranges[this.range];
         const runningOut = this.time + Math.max(dt, 1 / t.settings.sampleRate) >= r.end - 1e-4;
         const allowed = !this.opts.tagMask || (r.tags & this.opts.tagMask) !== 0;
+        // Inside a stretch played through: no switch until it ends, unless asked to search (a state change).
+        if (!runningOut && allowed && t.hold?.[frameAt(t, this.range, this.time)] && Number.isFinite(this.sinceSearch)) return false;
         let fresh: PredictedPath | null | undefined;
         if (!runningOut && allowed && this.sinceSearch < this.opts.searchInterval) {
             // Not due: search early only when what the character is asked to do has changed.
@@ -150,23 +157,26 @@ export class MotionPlayer {
         const p = fresh !== undefined ? fresh : path();
         this.lastPath = p;
         if (p) setQueryTrajectory(t, this.query, p.positions, p.directions);
-        const carryOn = runningOut || !allowed ? Infinity : frameCost(t, this.query, cur);
+        const attributes = this.opts.attributes;
+        // Carrying on costs what the frame playing costs, its bias and attributes too, with the database's continuing bias.
+        const carryOn = runningOut || !allowed ? Infinity
+            : frameCost(t, this.query, cur) + frameExtra(t, cur, attributes) + t.settings.continuingBias;
         const near = Math.round(CONTINUATION * t.settings.sampleRate);
         const m = searchMotion(t, this.query, {
-            tagMask: this.opts.tagMask,
+            tagMask: this.opts.tagMask, attributes,
             skipFrom: cur - near, skipTo: cur + near,
             bestCost: Number.isFinite(carryOn) ? carryOn - SWITCH_BIAS : Infinity,
         });
         this.lastSearch = {
             currentCost: carryOn,
             bestCost: m.cost,
-            groups: m.frame >= 0 ? frameCostByGroup(t, this.query, m.frame) : [],
+            groups: m.frame >= 0 ? frameCostByGroup(t, this.query, m.frame, attributes) : [],
             switched: m.frame >= 0,
         };
         if (m.frame < 0) {
             // Nothing better and nowhere to carry on to: keep the frames ahead of the stretch's end, wherever they are.
             if (!runningOut) return false;
-            const any = searchMotion(t, this.query, { tagMask: this.opts.tagMask });
+            const any = searchMotion(t, this.query, { tagMask: this.opts.tagMask, attributes });
             if (any.frame < 0) return false;
             return this.jumpTo(any.frame);
         }

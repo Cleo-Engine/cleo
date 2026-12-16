@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { mat4, quat, vec3 } from 'gl-matrix';
 import { parseBvh } from '../src/animation/bvh';
 import type { Animation } from '../src/animation/animatedModel';
-import { entrySpans, motionSettings, motionDatabaseKey, type MotionDatabase } from '../src/animation/motion/motionDatabase';
-import { bakeMotionTable, frameAt, frameTime, rootAt, type MotionTable } from '../src/animation/motion/motionBake';
-import { searchMotion, searchMotionBrute, motionTagMask, setQueryTrajectory, frameCost } from '../src/animation/motion/motionSearch';
+import { entrySpans, entryBiasAt, entryValueAt, motionSettings, motionDatabaseKey, type MotionDatabase } from '../src/animation/motion/motionDatabase';
+import { bakeMotionTable, frameAt, frameTime, measureClipSlope, rootAt, type MotionTable } from '../src/animation/motion/motionBake';
+import { searchMotion, searchMotionBrute, motionTagMask, setQueryTrajectory, frameCost, frameExtra } from '../src/animation/motion/motionSearch';
 import { predictLocomotionPath, extrapolatePath } from '../src/animation/motion/trajectory';
 import { Inertializer, angularVelocity, decaySpring, quatToScaledAxis, scaledAxisToQuat, type BoneMotion } from '../src/animation/motion/inertialize';
 import { createLocomotionState, locomotionTuning } from '../src/core/control/locomotion';
@@ -312,5 +312,108 @@ describe('the player', () => {
         for (let i = 0; i < 3; i++) player.update(1 / 60, () => want);
         expect(player.reactions).toBe(1);
         expect(player.lastPath).toBe(want);
+    });
+});
+
+describe('what an entry carries beyond its stretches and tags', () => {
+    // Two copies of one walk: the search cannot tell them apart by their features, so only what they carry decides.
+    const twin = (extra: Partial<MotionDatabase['entries'][number]>, more: Partial<MotionDatabase> = {}): MotionDatabase => ({
+        entries: [{ clip: 'Walk', ranges: [[0, 3.5]] }, { clip: 'Walk', ranges: [[0, 3.5]], ...extra }],
+        ...more,
+    });
+    const queryAt = (table: MotionTable, f: number) => table.features.slice(f * table.dims, (f + 1) * table.dims);
+
+    it('reads a bias and a value at a time, stretch by stretch or for the whole entry', () => {
+        const e = { bias: [[1, 2, 0.5], [1.5, 3, -0.2]] as [number, number, number][], values: { slope: [[0, 1, 10]] as [number, number, number][], stairs: 1 } };
+        expect(entryBiasAt(e, 0.5)).toBe(0);
+        expect(entryBiasAt(e, 1.75)).toBeCloseTo(0.3, 6);
+        expect(entryValueAt(e, 'slope', 0.5, 0)).toBe(10);
+        expect(entryValueAt(e, 'slope', 2, -1)).toBe(-1);
+        expect(entryValueAt(e, 'stairs', 2, 0)).toBe(1);
+        expect(motionSettings({ attributes: [{ name: 'slope', scale: 10 }, { name: 'slope' }, { name: '' }] }).attributes)
+            .toEqual([{ name: 'slope', weight: 1, scale: 10, default: 0 }]);
+    });
+
+    it('takes a biased twin less, and a favoured one more', () => {
+        const worse = bakeMotionTable(twin({ bias: [[0, 3.5, 1]] }), source());
+        const q = queryAt(worse, frameAt(worse, 1, 1));
+        expect(worse.frameRange[searchMotion(worse, q).frame]).toBe(0);
+        const better = bakeMotionTable(twin({ bias: [[0, 3.5, -1]] }), source());
+        expect(better.frameRange[searchMotion(better, queryAt(better, frameAt(better, 0, 1))).frame]).toBe(1);
+    });
+
+    it('never switches into a no-entry stretch, though its frames are there to play on into', () => {
+        const table = bakeMotionTable(twin({ noEntry: [[1, 2]] }), source());
+        const f = frameAt(table, 1, 1.5);
+        expect(table.searchable[f]).toBe(0);
+        expect(table.searchable[frameAt(table, 1, 0.5)]).toBe(1);
+        // Asked for exactly that frame, it finds its twin's instead.
+        expect(table.frameRange[searchMotion(table, queryAt(table, f)).frame]).toBe(0);
+    });
+
+    it('picks by attributes asked for, and leaves them out when nothing is asked', () => {
+        const db = twin({ values: { slope: 12 } }, { attributes: [{ name: 'slope', scale: 10 }] });
+        const table = bakeMotionTable(db, source());
+        expect(table.attributes).toEqual(['slope']);
+        const q = queryAt(table, frameAt(table, 0, 1));
+        // Uphill asked: the twin on a slope; level asked: the level one.
+        expect(table.frameRange[searchMotion(table, q, { attributes: [10] }).frame]).toBe(1);
+        expect(table.frameRange[searchMotion(table, q, { attributes: [0] }).frame]).toBe(0);
+        expect(frameExtra(table, frameAt(table, 1, 1), [2])).toBeCloseTo(1, 6);
+        expect(frameExtra(table, frameAt(table, 1, 1), [NaN])).toBe(0);
+    });
+
+    it('prunes with biases and attributes only work: it agrees with the exhaustive search', () => {
+        const db: MotionDatabase = { ...DB, attributes: [{ name: 'slope', scale: 5 }],
+            entries: DB.entries.map((e, i) => ({ ...e, bias: [[0.5, 2, i * 0.3 - 0.2]], values: { slope: [[1, 3, i * 4]] } })) };
+        const table = bakeMotionTable(db, source());
+        let seed = 3;
+        const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) - 0.5;
+        for (let i = 0; i < 40; i++) {
+            const f = Math.floor((rand() + 0.5) * table.frames);
+            const q = Float32Array.from(queryAt(table, f), x => x + rand() * 2);
+            const attributes = [rand() * 16];
+            const a = searchMotion(table, q, { attributes }), b = searchMotionBrute(table, q, { attributes });
+            expect(a.frame).toBe(b.frame);
+            expect(a.cost).toBeCloseTo(b.cost, 4);
+        }
+    });
+
+    it('plays a play-through stretch to its end, unless asked to search', () => {
+        const table = bakeMotionTable(twin({ playThrough: [[0, 3.5]] }), source());
+        const player = new MotionPlayer(table, { tagMask: 0, searchInterval: 0.05, blendHalfLife: 0.1 });
+        player.start(null);
+        // Inside the twin's play-through stretch, asked to stand still every frame (its frames walk on).
+        player.range = 1;
+        player.time = 0.5;
+        const stand = () => ({ positions: [0, 0, 0, 0, 0, 0], directions: [0, 1, 0, 1, 0, 1] });
+        let switched = 0;
+        for (let i = 0; i < 60; i++) { if (player.update(1 / 60, stand)) switched++; player.advance(1 / 60); }
+        expect(switched).toBe(0);
+        expect(player.range).toBe(1);
+        // A state change asks for a search: it may leave then.
+        player.requestSearch();
+        expect(player.update(1 / 60, stand)).toBe(true);
+    });
+
+    it('measures the slope a capture walks up, and none on the flat or on the spot', () => {
+        // The walk, its body rising a fifth of what it goes along: about 11.3 degrees uphill.
+        const lines = takeBvh(4, 150).split('\n');
+        const at = lines.findIndex(l => l.startsWith('Frame Time'));
+        for (let f = at + 1; f < lines.length; f++) {
+            const v = lines[f].split(' ');
+            v[1] = String(90 + 0.2 * Number(v[2]));
+            lines[f] = v.join(' ');
+        }
+        const uphill = parseBvh(lines.join('\n'), 'Uphill');
+        const { clips, skin } = source();
+        expect(measureClipSlope(uphill.animations[0], uphill.skin, 0.5, 3.5)).toBeCloseTo(Math.atan(0.2) * 180 / Math.PI, 0);
+        expect(Math.abs(measureClipSlope(clips.get('Walk')!, skin, 0.5, 3.5)!)).toBeLessThan(0.5);
+        expect(measureClipSlope(clips.get('Idle')!, skin, 0.5, 3.5)).toBeNull();
+    });
+
+    it('keys the bake by what an entry carries', () => {
+        expect(motionDatabaseKey(twin({ bias: [[0, 1, 1]] }))).not.toBe(motionDatabaseKey(twin({})));
+        expect(motionDatabaseKey(twin({}, { attributes: [{ name: 'slope' }] }))).not.toBe(motionDatabaseKey(twin({})));
     });
 });

@@ -566,6 +566,29 @@ describe('Animator — motion matching', () => {
         });
     });
 
+    it('matches a database attribute against the parameter its state names: a slope picks the uphill capture', () => {
+        // Two copies of the walk, one carrying a slope of 12: only the attribute tells them apart.
+        const database: MotionDatabase = {
+            attributes: [{ name: 'slope', scale: 10 }],
+            entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Walk', tags: ['walk'], values: { slope: 12 } }],
+        };
+        const machine: AnimationStateMachine = {
+            parameters: [{ name: 'Slope', type: 'float', default: 0 }],
+            states: [{ name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database, attributes: { slope: 'Slope' } } }],
+            transitions: [],
+        };
+        const rangeOf = (slope: number) => {
+            const { animator } = rig(machine, 150);
+            animator.setFloat('Slope', slope);
+            run(animator, 0.6);
+            // Ranges are laid out entry by entry: the sloped copy's come after the level one's.
+            const r = animator.motionDebug!.range;
+            return r;
+        };
+        const level = rangeOf(0), uphill = rangeOf(10);
+        expect(uphill).toBeGreaterThan(level);
+    });
+
     it('lands a vault on the floor it left, whatever floor the performer landed on', () => {
         const database: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Vault', tags: ['vault'], traverse: { contact: 1, height: 40, depth: 30 } }] };
         const machine: AnimationStateMachine = {

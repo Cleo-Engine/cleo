@@ -444,6 +444,12 @@ export interface AnimationMotionState {
     searchInterval?: number;
     /** Seconds for a switch's difference to halve; the database's own when absent. */
     blendHalfLife?: number;
+    /**
+     * The database's attributes this state matches, each against one of the animator's parameters (attribute name →
+     * parameter name): `{ slope: 'GroundSlope' }` picks the frames whose slope is nearest the parameter's value. An
+     * attribute named here with a parameter the animator lacks, or one not named, is left out.
+     */
+    attributes?: Record<string, string>;
 }
 
 /** A trigger that enters a state directly (see {@link AnimationState.triggers}). */
@@ -3257,6 +3263,7 @@ export class Animator {
             tagMask: this._styledTagMask(table, state),
             searchInterval: m.searchInterval ?? table.settings.searchInterval,
             blendHalfLife: m.blendHalfLife ?? table.settings.blendHalfLife,
+            ...(table.attributes.length ? { attributes: new Float32Array(table.attributes.length).fill(NaN) } : {}),
         };
         this._noRootMotion = true;
         // Another subset of the database already playing (Stand to Crouch): the next search moves there, inertialized.
@@ -3796,11 +3803,27 @@ export class Animator {
     /** Let the last switch ease off, and switch again if the player asks. */
     private _stepMotion(deltaTime: number): void {
         const player = this._motion!;
+        this._motionAttributes(player);
         player.inertia.update(deltaTime, player.opts.blendHalfLife);
         const fromRange = player.range, fromTime = player.time;
         if (!player.update(deltaTime, () => this._motionPath(player.table))) return;
         // Capture the pose on screen BEFORE the bones change, then the pose switched to, and ease between.
         this._afterMotionSwitch(fromRange, fromTime, true);
+    }
+
+    /**
+     * The values the playing state matches the database's attributes against, from the parameters it names for them
+     * (a bool counts 1 or 0); NaN for an attribute it does not match.
+     */
+    private _motionAttributes(player: MotionPlayer): void {
+        const out = player.opts.attributes;
+        if (!out) return;
+        const names = player.table.attributes, map = this._motionState?.attributes;
+        for (let i = 0; i < names.length; i++) {
+            const param = map?.[names[i]];
+            const v = param ? this._paramValues.get(param) : undefined;
+            out[i] = typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : NaN;
+        }
     }
 
     /** Each bone of a stretch at a time, as shown (on the character), and how it is moving; with the switch's offset when asked. */

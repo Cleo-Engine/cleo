@@ -513,11 +513,18 @@ interface AnimationMotionState {
   adjustDistance?: number        // 'blend': the farthest it may drift, world units (0.3; and 30 degrees)
   searchInterval?: number        // seconds between searches (the database's by default)
   blendHalfLife?: number         // seconds for a switch's difference to halve
+  attributes?: Record<string, string>   // a database attribute -> the parameter it is matched against
 }
 interface MotionDatabase {
   entries: { clip: string; ranges?: [number, number][]; exclude?: [number, number][]; tags?: string[]; mirror?: boolean
              traverse?: { contact: number; height: number; depth?: number }   // a vault or a climb: see below
-             jump?: { takeoff: number; land: number } }[]                       // a jump: see below
+             jump?: { takeoff: number; land: number }                         // a jump: see below
+             bias?: [number, number, number][]   // [start, end, cost]: + picked less, - picked more
+             noEntry?: [number, number][]        // never switched to (played on into)
+             playThrough?: [number, number][]    // no switch away inside them
+             values?: Record<string, number | [number, number, number][]> }[]   // attribute values: whole clip or [start, end, value]
+  attributes?: { name: string; weight?: number; scale?: number; default?: number }[]   // e.g. { name: 'slope', scale: 10 }
+  continuingBias?: number        // cost added to carrying on: negative keeps a stretch playing longer
   bones?: { slot: string; position?: number; velocity?: number }[]   // default: both feet
   hipsVelocity?: number
   trajectory?: { times?: number[]; position?: number; direction?: number }   // default 1/3, 2/3 and 1 s ahead
@@ -535,6 +542,14 @@ setMotionTarget(t: { distance: number; height: number; yaw: number; slant?: numb
                   // the far edge and the character falls), and how far on past the contact to be when it is over
                   // (onto a ledge far enough to stand)
 ```
+
+**What an entry carries.** Beyond its stretches and tags, an entry can weigh its frames: `bias` adds a cost to a
+stretch (prefer the clean takes, keep the odd ones for when nothing else fits), `noEntry` stretches are never switched
+to and `playThrough` ones are never left early, and `values` give the database's `attributes` (a slope, stairs, a
+load) per clip or per stretch. A motion state's `attributes` match them against parameters: with
+`attributes: { slope: 'GroundSlope' }` and a float parameter bound to the Character's `groundSlope`, the search adds
+`weight · ((value − GroundSlope) / scale)²` to each frame and picks the captures on the slope the character is on. See
+[Attributes](../studio/motion-matching.md#attributes).
 
 **Over an obstacle.** `drive: 'traverse'` vaults or climbs: entering, the state picks the entry with `traverse`
 (among its tags) that best fits what `setMotionTarget` gave it and plays it through, carrying the character up and

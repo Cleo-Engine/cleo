@@ -158,6 +158,13 @@ export class CharacterNode extends Node {
     public turnRequest: number = 0;
 
     /**
+     * Degrees the ground under it rises along the way it goes (the way it faces, standing): positive uphill,
+     * negative downhill, 0 in the air. An own property each frame, so an animator parameter can bind to it (a motion
+     * database's `slope` attribute matched against it picks uphill and downhill captures).
+     */
+    public groundSlope: number = 0;
+
+    /**
      * True while it crouches: its capsule is {@link crouchCapsuleHeight} tall. Follows the intent's `crouch`, except that
      * it stays down while there is no room to stand up, and stands for a jump where there is. Bind to a `Crouching`
      * bool parameter. Set by the engine; runtime only.
@@ -570,6 +577,19 @@ export class CharacterNode extends Node {
     private _stepLocomotion(delta: number): void {
         this._stepKnock(delta);
         this._stepLocomotionInner(delta);
+        this.groundSlope = this._measureGroundSlope();
+    }
+
+    /** {@link groundSlope}: the ground normal's rise along the way it goes (its velocity, or its facing standing still). */
+    private _measureGroundSlope(): number {
+        if (!this.isGrounded) return 0;
+        const n = this.groundNormal, v = this.velocity;
+        let dx = v[0], dz = v[2];
+        if (Math.hypot(dx, dz) < 0.2) { const f = this.worldForward; dx = f[0]; dz = f[2]; }
+        const l = Math.hypot(dx, dz);
+        if (l < 1e-6 || !(n[1] > 1e-3)) return 0;
+        // Along d, the ground rises by -(n·d) / n.y per unit: the horizontal part of an up normal leans downhill.
+        return Math.atan2(-(n[0] * dx + n[2] * dz) / l, n[1]) * 180 / Math.PI;
     }
 
     /** The shove fading; what of it went on the body last frame taken back first, what is left given now. */

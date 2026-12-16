@@ -16,6 +16,54 @@ export interface MotionSearchOptions {
     skipTo?: number;
     /** A cost to beat: frames no better than this are not returned. */
     bestCost?: number;
+    /**
+     * The value each of the table's attributes is matched against (a motion state's parameters), in the table's
+     * order; NaN, or absent, leaves that attribute out.
+     */
+    attributes?: ArrayLike<number>;
+}
+
+/** What frame `f` costs beyond its features: its bias, and how far its attributes are from the ones asked for. */
+export function frameExtra(table: MotionTable, f: number, attributes?: ArrayLike<number>): number {
+    let c = table.frameBias?.[f] ?? 0;
+    const A = table.attributes?.length ?? 0;
+    if (A && attributes) {
+        const defs = table.settings.attributes;
+        for (let a = 0; a < A; a++) {
+            const q = attributes[a];
+            if (!(q === q) || defs[a].weight === 0) continue;
+            const x = (table.values[f * A + a] - q) / defs[a].scale;
+            c += defs[a].weight * x * x;
+        }
+    }
+    return c;
+}
+
+// The least cost beyond the features any frame within a box could have: its least bias, and per attribute the
+// distance from the asked value to the box's span of values.
+function boxExtra(table: MotionTable, bias: Float32Array, values: Float32Array, box: number, attributes?: ArrayLike<number>): number {
+    let c = bias[box];
+    if (!Number.isFinite(c)) c = 0;
+    const A = table.attributes.length;
+    if (A && attributes) {
+        const defs = table.settings.attributes;
+        for (let a = 0; a < A; a++) {
+            const q = attributes[a];
+            if (!(q === q) || defs[a].weight === 0) continue;
+            const lo = values[(box * A + a) * 2], hi = values[(box * A + a) * 2 + 1];
+            const x = (q < lo ? lo - q : q > hi ? q - hi : 0) / defs[a].scale;
+            c += defs[a].weight * x * x;
+        }
+    }
+    return c;
+}
+
+/** Whether a search must weigh more than the features: a bias, or an attribute asked for. */
+function hasExtra(table: MotionTable, attributes?: ArrayLike<number>): boolean {
+    if (table.anyBias) return true;
+    if (!attributes || !table.attributes?.length) return false;
+    for (let a = 0; a < table.attributes.length; a++) if (attributes[a] === attributes[a]) return true;
+    return false;
 }
 
 export interface MotionMatch {
@@ -32,14 +80,19 @@ export function frameCost(table: MotionTable, query: ArrayLike<number>, f: numbe
     return c;
 }
 
-/** The squared distance of `query` from frame `f`, group by group (for a debugger). */
-export function frameCostByGroup(table: MotionTable, query: ArrayLike<number>, f: number): { name: string; cost: number }[] {
+/** The squared distance of `query` from frame `f`, group by group (for a debugger), with its bias and attributes. */
+export function frameCostByGroup(table: MotionTable, query: ArrayLike<number>, f: number, attributes?: ArrayLike<number>): { name: string; cost: number }[] {
     const o = f * table.dims;
-    return table.groups.map(g => {
+    const out = table.groups.map(g => {
         let c = 0;
         for (let d = g.offset; d < g.offset + g.size; d++) { const x = table.features[o + d] - query[d]; c += x * x; }
         return { name: g.name, cost: c };
     });
+    const bias = table.frameBias?.[f] ?? 0;
+    if (bias) out.push({ name: 'bias', cost: bias });
+    const attrs = frameExtra(table, f, attributes) - bias;
+    if (attrs) out.push({ name: 'attributes', cost: attrs });
+    return out;
 }
 
 // The least cost any frame within a box could have: per feature, the distance from the query to the box's span.
@@ -62,20 +115,25 @@ export function searchMotion(table: MotionTable, query: ArrayLike<number>, opts:
     const skipFrom = opts.skipFrom ?? -1, skipTo = opts.skipTo ?? -2;
     let best = opts.bestCost ?? Infinity;
     let bestFrame = -1;
+    // A bias or an attribute adds to a frame's cost, and to a box's least cost: none (the usual case) costs nothing.
+    const extra = hasExtra(table, opts.attributes) && !!boxes.smallBias;
+    const attrs = opts.attributes;
     const largeCount = Math.ceil(frames / BOX_LARGE);
     for (let L = 0; L < largeCount; L++) {
         if (!boxes.largeSearchable[L] || (mask && !(boxes.largeTags[L] & mask))) continue;
-        if (boxBound(boxes.largeMin, boxes.largeMax, L, dims, query, best) >= best) continue;
+        const lx = extra ? boxExtra(table, boxes.largeBias, boxes.largeValues, L, attrs) : 0;
+        if (lx + boxBound(boxes.largeMin, boxes.largeMax, L, dims, query, best - lx) >= best) continue;
         const smallFrom = L * (BOX_LARGE / BOX_SMALL);
         const smallTo = Math.min(Math.ceil(frames / BOX_SMALL), smallFrom + BOX_LARGE / BOX_SMALL);
         for (let S = smallFrom; S < smallTo; S++) {
             if (!boxes.smallSearchable[S] || (mask && !(boxes.smallTags[S] & mask))) continue;
-            if (boxBound(boxes.smallMin, boxes.smallMax, S, dims, query, best) >= best) continue;
+            const sx = extra ? boxExtra(table, boxes.smallBias, boxes.smallValues, S, attrs) : 0;
+            if (sx + boxBound(boxes.smallMin, boxes.smallMax, S, dims, query, best - sx) >= best) continue;
             const fTo = Math.min(frames, (S + 1) * BOX_SMALL);
             for (let f = S * BOX_SMALL; f < fTo; f++) {
                 if (!searchable[f] || (mask && !(frameTags[f] & mask)) || (f >= skipFrom && f <= skipTo)) continue;
                 const o = f * dims;
-                let c = 0;
+                let c = extra ? frameExtra(table, f, attrs) : 0;
                 for (let d = 0; d < dims; d++) {
                     const x = F[o + d] - query[d];
                     c += x * x;
@@ -95,7 +153,7 @@ export function searchMotionBrute(table: MotionTable, query: ArrayLike<number>, 
     let best = opts.bestCost ?? Infinity, bestFrame = -1;
     for (let f = 0; f < table.frames; f++) {
         if (!table.searchable[f] || (mask && !(table.frameTags[f] & mask)) || (f >= skipFrom && f <= skipTo)) continue;
-        const c = frameCost(table, query, f);
+        const c = frameCost(table, query, f) + frameExtra(table, f, opts.attributes);
         if (c < best) { best = c; bestFrame = f; }
     }
     return { frame: bestFrame, cost: bestFrame >= 0 ? best : Infinity };
