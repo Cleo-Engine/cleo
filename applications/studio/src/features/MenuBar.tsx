@@ -56,8 +56,9 @@ import {
   SpinnerIcon, LayoutIcon, ReloadIcon,
   PlayGlyph, SimulateGlyph, PauseGlyph, StopGlyph, RestartGlyph, PlayWindowIcon, PlayEditorIcon,
   FrameIcon, DeleteIcon, KeyboardIcon, InfoIcon, WebIcon, DesktopIcon, InstallerIcon, FeaturesIcon, AddonsIcon,
-  SavedViewsIcon, ScreenshotIcon,
+  SavedViewsIcon, ScreenshotIcon, OpenFolderIcon, RevealFolderIcon, CodeEditorIcon, ArchiveIcon,
 } from "./topbarIcons";
+import { ModelIcon } from "./sceneInspector/nodeIcons";
 import {
   SCREENSHOT_SIZES, screenshotBlocked, screenshotSizeFor, setScreenshotHeight, takeHighFidelityScreenshot,
   useScreenshotHeight, useScreenshotRunning,
@@ -636,20 +637,26 @@ export default function MenuBar() {
       id: 'project', label: 'Project', items: [
         // A folder project: the folder is the project; these reach it from here.
         ...(folderProject ? [
-          { kind: 'item' as const, label: 'Open Folder…', icon: <ImportIcon />, title: 'Open a project folder (one holding project.cleo): a clone, a copy from another machine',
+          { kind: 'item' as const, label: 'Open Folder…', icon: <OpenFolderIcon />, title: 'Open a project folder (one holding project.cleo): a clone, a copy from another machine',
             disabled: !stopped, onSelect: () => void openFolderDialog() },
-          { kind: 'item' as const, label: 'Show Project Folder', icon: <ExportIcon />, title: 'Show this project\'s folder in the file manager',
+          { kind: 'item' as const, label: 'Show Project Folder', icon: <RevealFolderIcon />, title: 'Show this project\'s folder in the file manager',
             onSelect: () => void showProjectFolder() },
-          { kind: 'item' as const, label: 'Open in Code Editor', icon: <ExportIcon />, title: 'Open this project\'s folder in VS Code (or the editor chosen in Options ▸ Studio ▸ Scripts)',
+          { kind: 'item' as const, label: 'Open in Code Editor', icon: <CodeEditorIcon />, title: 'Open this project\'s folder in VS Code (or the editor chosen in Options ▸ Studio ▸ Scripts)',
             onSelect: () => void openProjectInCodeEditor() },
           { kind: 'separator' as const },
         ] : []),
-        { kind: 'item', label: 'Import Project…', icon: <ImportIcon />, title: 'Import a project .zip: a new project, or replace or merge this one',
-          disabled: libEdit, onSelect: () => importInput.current?.click() },
-        { kind: 'item', label: 'Export Project', icon: <ExportIcon />, title: 'Export the whole project (scenes, assets, textures) to a .zip',
-          disabled: libEdit, onSelect: () => void onExport() },
-        { kind: 'item', label: 'Export Scene as glTF…', icon: <ExportIcon />, title: 'Save the open scene as a .glb, for another tool to open',
-          disabled: !editorScene, onSelect: () => { if (editorScene) void exportSceneAsGlb(editorScene, sceneList.find(s => s.id === openSceneId)?.name ?? activeTab.title, materials) } },
+        { kind: 'submenu', label: 'Import', icon: <ImportIcon />, title: 'Bring a project into Studio', disabled: libEdit, items: [
+          { kind: 'item', label: 'Project (.zip)…', icon: <ArchiveIcon />, title: 'Import a project .zip: a new project, or replace or merge this one',
+            onSelect: () => importInput.current?.click() },
+        ] },
+        // Disabled only when nothing in it can run: the command palette skips a disabled submenu's items.
+        { kind: 'submenu', label: 'Export', icon: <ExportIcon />, title: 'Write the project or the open scene out of Studio',
+          disabled: libEdit && !editorScene, items: [
+          { kind: 'item', label: 'Project (.zip)', icon: <ArchiveIcon />, title: 'Export the whole project (scenes, assets, textures) to a .zip',
+            disabled: libEdit, onSelect: () => void onExport() },
+          { kind: 'item', label: 'Scene as glTF…', icon: <span className='inline-block w-3.5 h-3.5'><ModelIcon /></span>, title: 'Save the open scene as a .glb, for another tool to open',
+            disabled: !editorScene, onSelect: () => { if (editorScene) void exportSceneAsGlb(editorScene, sceneList.find(s => s.id === openSceneId)?.name ?? activeTab.title, materials) } },
+        ] },
         { kind: 'separator' },
         { kind: 'item', label: 'Features…', icon: <FeaturesIcon />, title: "Choose the engine features this project's applications ship with: presets for 2D, 3D and more",
           disabled: !stopped, onSelect: () => setShowFeatures(true) },
@@ -768,7 +775,7 @@ export default function MenuBar() {
         {showProjects && <ProjectsModal onClose={() => setShowProjects(false)} />}
         <AppMenuBar menus={menus} />
         {paletteOpen && <CommandPalette commands={paletteCommands()} onClose={() => setPaletteOpen(false)} />}
-        {/* Read by Project ▸ Import Project…: a file picker needs an input to open. */}
+        {/* Read by Project ▸ Import ▸ Project (.zip)…: a file picker needs an input to open. */}
         <input ref={importInput} className="hidden" type='file' accept='.zip' id='load-project-file' name='file' onChange={(e) => { onImport(e.target.files); e.currentTarget.value = ''; }} />
         {/* The save's outcome, a publish under way and the agent link are the bottom bar's (StudioStatusBar). */}
         {/* A folder project's folder, only when it needs attention (changed on disk, unreadable files, a refused write). */}

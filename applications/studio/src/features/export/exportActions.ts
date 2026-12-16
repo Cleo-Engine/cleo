@@ -5,7 +5,7 @@ import type { MaterialAsset } from '../../utils/materials'
 import { modelAssetGlb, nodesGlb, saveGlb } from './gltfExport'
 
 // What Studio's menus run for Export as glTF (docs/studio/models-and-materials.md › Export as glTF): the selected nodes
-// (the scene tree's menu), a model asset (the Assets panel's), the open scene (Project ▸ Export Scene as glTF). Each
+// (the scene tree's menu), a model asset (the Assets panel's), the open scene (Project ▸ Export ▸ Scene as glTF). Each
 // says how it went in a toast.
 
 const megabytes = (n: number) => `${(n / 1e6).toFixed(n < 1e6 ? 2 : 1)} MB`

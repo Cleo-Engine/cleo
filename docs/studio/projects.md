@@ -61,7 +61,7 @@ three scenes and two calls.
 
 ## Export
 
-**Project ▸ Export Project** writes the whole project to a single `.zip`: every scene, all libraries, the folder
+**Project ▸ Export ▸ Project (.zip)** writes the whole project to a single `.zip`: every scene, all libraries, the folder
 layout, preferences and every texture and audio payload. It is assembled off the main thread, so
 Studio stays responsive.
 
@@ -70,7 +70,7 @@ else.
 
 ## Import
 
-**Project ▸ Import Project…** reads a project `.zip` and offers three outcomes:
+**Project ▸ Import ▸ Project (.zip)…** reads a project `.zip` and offers three outcomes:
 
 | Outcome | Effect |
 |---|---|

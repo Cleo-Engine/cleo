@@ -262,7 +262,7 @@ deletions included.
 
 In the desktop app the Assets panel is the project folder's `Assets/` folder: every asset is a file there,
 with a `.meta` beside it ([Project folders](project-folders.md)). In the browser assets live in the browser's
-storage; export the project (**Project ▸ Export Project**) to get them out.
+storage; export the project (**Project ▸ Export ▸ Project (.zip)**) to get them out.
 
 ## See also
 

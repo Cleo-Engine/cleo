@@ -134,7 +134,7 @@ What Studio made goes back out as glTF binary (`.glb`), the format every 3D pack
 - **A model**: the Assets panel's menu on a model ▸ **Export as glTF**. Its parts, its skeleton and skin, its morphs,
   its materials and the clips on its rig.
 - **Some nodes**: the scene tree's menu ▸ More ▸ **Export as glTF…**. The selected nodes and everything under them.
-- **The scene**: Project ▸ **Export Scene as glTF…**.
+- **The scene**: Project ▸ **Export ▸ Scene as glTF…**.
 
 A node keeps its place in the hierarchy, its name and its transform. A model is a mesh with its materials (base colour,
 metal and roughness, normal, occlusion and emissive maps, the images embedded); an Instanced Model is its model once,
