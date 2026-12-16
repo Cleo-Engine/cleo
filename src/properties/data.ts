@@ -52,11 +52,14 @@ declareProperties(DataBindingNode, 'Data Binding', [
         { key: 'target', label: 'Writes to', type: Choice([...DATA_BINDING_TARGETS], DATA_BINDING_TARGETS.map(t => TARGET_LABELS[t])) },
         { key: 'targetId', label: 'Node', type: Node, when: n => n.target === 'node', ...nodeIdAccess('targetId') },
         { key: 'key', label: 'Key', type: String, when: n => n.target !== 'match' },
-        { key: 'matchIn', label: 'Match in', type: Choice(['children', 'group'], ['Under a node', 'A group']), when: matching },
-        { key: 'matchRootId', label: 'Under', type: Node, when: n => matching(n) && n.matchIn === 'children', ...nodeIdAccess('matchRootId') },
+        { key: 'matchIn', label: 'Match in', type: Choice(['children', 'group', 'elements'], ['Under a node', 'A group', 'Elements of a model']), when: matching },
+        { key: 'matchRootId', label: 'Under', type: Node, when: n => matching(n) && n.matchIn !== 'group', ...nodeIdAccess('matchRootId') },
         { key: 'matchGroup', label: 'Group', type: String, when: n => matching(n) && n.matchIn === 'group' },
-        { key: 'matchBy', label: 'Match by', type: Choice(['name', 'variable'], ['Name', 'Variable']), when: matching },
-        { key: 'matchVariable', label: 'Variable', type: String, when: n => matching(n) && n.matchBy === 'variable' },
+        {
+            key: 'matchBy', label: 'Match by', when: matching,
+            type: Choice(['name', 'variable', 'globalId', 'type', 'property'], ['Name', 'Variable', 'Element id', 'Element type', 'Element property']),
+        },
+        { key: 'matchVariable', label: 'Variable', type: String, when: n => matching(n) && (n.matchBy === 'variable' || n.matchBy === 'property') },
     ]) },
     { title: 'Mapping', props: refresh([
         {

@@ -25,6 +25,9 @@ import { objPbrOf, objAsParseResult } from 'cleo/graphics/utils/objMaterials'
 import { decodeRadianceHdr } from '../utils/hdri/rgbe'
 import { decodeExr, isExr } from '../utils/hdri/exr'
 import { equirectToCubeFaces } from '../utils/hdri/equirectToCube'
+import { readIfc, ifcResultTransferables, type IfcReader, type IfcReadResult } from '../utils/ifcRead'
+// The IFC reader's WebAssembly, by URL: the reader itself is loaded only by an IFC import (see ifcReader below).
+import ifcWasmUrl from 'web-ifc/web-ifc.wasm?url'
 
 /** Non-glTF formats (.obj/.fbx/.glb) — assimp's WASM converter. */
 export interface ParseModelJob {
@@ -78,7 +81,13 @@ export interface HdriToCubeJob {
   exposureEv?: number
 }
 
-export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob | HdriToCubeJob
+/** .ifc — a building or plant model, read into an Element Model's batches and element table (utils/ifcRead.ts). */
+export interface ParseIfcJob {
+  kind: 'parseIfc'
+  file: File
+}
+
+export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob | HdriToCubeJob | ParseIfcJob
 
 export interface ParseModelResult {
   kind: 'parseModel'
@@ -111,7 +120,12 @@ export interface HdriToCubeResult {
   faces: Uint8ClampedArray[]
 }
 
-export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult | HdriToCubeResult
+export interface ParseIfcResult {
+  kind: 'parseIfc'
+  read: IfcReadResult
+}
+
+export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult | HdriToCubeResult | ParseIfcResult
 
 export interface ImportJobOutcome {
   result: ImportJobResult
@@ -122,8 +136,27 @@ export interface ImportJobOutcome {
 /** Progress callback shape. The inline path supplies a no-op. */
 export type ProgressSink = (fraction: number, stage: string) => void
 
+/** The IFC reader (web-ifc, MPL-2.0), started once on first use: single-threaded, so it needs no cross-origin isolation. */
+let ifcReaderStarted: Promise<IfcReader> | null = null
+function ifcReader(): Promise<IfcReader> {
+  return ifcReaderStarted ??= (async () => {
+    const { IfcAPI } = await import('web-ifc')
+    const api = new IfcAPI()
+    await api.Init((path: string) => (path.endsWith('.wasm') ? ifcWasmUrl : path), true)
+    return api as unknown as IfcReader
+  })()
+}
+
 export async function runImportJob(job: ImportJob, onProgress: ProgressSink = () => {}): Promise<ImportJobOutcome> {
   switch (job.kind) {
+    case 'parseIfc': {
+      onProgress(0.02, 'Starting the IFC reader')
+      const api = await ifcReader()
+      const bytes = new Uint8Array(await job.file.arrayBuffer())
+      const read = await readIfc(api, bytes, onProgress)
+      onProgress(1, 'Read')
+      return { result: { kind: 'parseIfc', read }, transfer: ifcResultTransferables(read) }
+    }
     case 'hdriToCube': {
       onProgress(0.05, 'Reading the HDRI')
       // A Radiance .hdr (Poly Haven) or an OpenEXR .exr (ambientCG), told apart by their first bytes, not the name.

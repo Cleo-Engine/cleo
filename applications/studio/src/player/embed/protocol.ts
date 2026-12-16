@@ -80,6 +80,16 @@ export type NodeSelector = string | { id: string } | { path: string } | { name: 
 
 export type Vec3 = [number, number, number];
 
+/** One part of an Element Model (a building's wall, a plant's pump), as the page sees it. */
+export interface ElementInfo {
+  index: number;
+  /** Its id in its source: an IFC GlobalId. */
+  globalId: string;
+  name: string;
+  type: string;
+  storey: string | null;
+}
+
 /** A world hit under a point of the view. */
 export interface PickHit {
   node: NodeInfo;
@@ -87,7 +97,12 @@ export interface PickHit {
   distance: number;
   /** Which copy of an Instanced Model was hit. */
   instance?: number;
+  /** Which element of an Element Model was hit. */
+  element?: ElementInfo;
 }
+
+/** Elements of an Element Model, by GlobalId (or name) or by index. */
+export type ElementSelector = (string | number)[];
 
 export interface CameraState {
   node: NodeInfo | null;
@@ -121,6 +136,11 @@ export type EmbedRequest =
   | { type: 'game.resume' }
   | { type: 'game.timeScale'; value: number }
   | { type: 'capture'; maxSize?: number; format?: 'png' | 'jpeg' }
+  | { type: 'elements.find'; node: NodeSelector; text: string; limit?: number }
+  | { type: 'elements.properties'; node: NodeSelector; element: string | number }
+  | { type: 'elements.look'; node: NodeSelector; elements: ElementSelector; look: 'color' | 'visible' | 'highlight'; value: unknown }
+  | { type: 'elements.isolate'; node: NodeSelector; elements: ElementSelector | null }
+  | { type: 'elements.clear'; node: NodeSelector }
   | { type: 'data.push'; source: string; records: unknown }
   | { type: 'data.auth'; source: string; token: string };
 
@@ -131,6 +151,7 @@ export function permissionFor(type: EmbedRequestType): EmbedPermission | null {
   switch (type) {
     case 'scene.load': case 'scene.preload': return 'scenes';
     case 'node.set': case 'node.setVisible': return 'write';
+    case 'elements.look': case 'elements.isolate': case 'elements.clear': return 'write';
     case 'camera.set': case 'camera.flyTo': case 'camera.use': return 'camera';
     case 'events.emit': return 'events';
     case 'game.pause': case 'game.resume': case 'game.timeScale': return 'write';

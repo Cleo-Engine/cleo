@@ -27,7 +27,7 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   volumetricClouds: 'environment', landscape: 'environment', wind: 'environment', weather: 'environment',
   waterVolume: 'environment', fluidVolume: 'environment',
   // Geometry
-  model: 'geometry', instancedModel: 'geometry', lodGroup: 'geometry',
+  model: 'geometry', instancedModel: 'geometry', lodGroup: 'geometry', elementModel: 'geometry',
   // Effects
   decal: 'effects', particleSystem: 'effects', spriteEffect: 'effects', forceField: 'effects',
   // Physics

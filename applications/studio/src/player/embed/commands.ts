@@ -11,7 +11,7 @@ import {
 } from 'cleo';
 import { quat, vec3 } from 'gl-matrix';
 import {
-  permissionFor, toWire,
+  permissionFor, toWire, type ElementInfo, type ElementSelector,
   type CameraState, type CaptureResult, type EmbedPermission, type EmbedRequest, type NodeInfo, type NodeSelector,
   type PickHit, type Vec3,
 } from './protocol';
@@ -34,6 +34,25 @@ export interface EmbedHost {
   /** The Live data feature's hub, when the game has it. */
   data?: { push(source: string, records: unknown): void; auth(source: string, token: string): void };
 }
+
+/** An Element Model's batches (the elements feature's ELEMENT_CHUNK_PREFIX): picked, then reported as the model. */
+const ELEMENT_CHUNK = '__element_chunk__';
+
+/** What an Element Model offers the page (duck-typed: the elements feature is a chunk this part does not import). */
+interface Elements {
+  elementCount: number;
+  elements: { globalIds: string[]; names: string[]; types: string[] };
+  element(index: number): ElementInfo | null;
+  findElement(key: string): number;
+  elementProperties(index: number): unknown;
+  elementOfHit(node: Node, triangle: number | undefined): number;
+  isElementVisible(index: number): boolean;
+  setElementLook(index: number, look: 'color' | 'visible' | 'highlight', value: unknown): boolean;
+  isolate(elements: readonly number[] | null): void;
+  clearLooks(): void;
+}
+const isElements = (n: unknown): n is Elements & Node =>
+  !!n && typeof (n as Elements).elementOfHit === 'function' && typeof (n as Elements).setElementLook === 'function';
 
 /** Nodes the page never sees in a search: the engine's own (`__terrain_chunk__3`, `__editor__…`). */
 const isInternal = (node: Node) => node.name.startsWith('__');
@@ -96,13 +115,23 @@ export function pickAt(scene: Scene, x: number, y: number, size: { width: number
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new EmbedError('A pick takes finite x and y, in CSS pixels of the view.');
   const ray = Raycaster.screenToRay(x, y, size.width, size.height, camera);
   const nodes = [...scene.nodes].filter(isDrawn);
-  const hit = Raycaster.raycast(ray, nodes, Infinity, true)[0];
+  // A hit on an Element Model's batch is a hit on the model, at one of its elements; one on a hidden element is none.
+  let owner: (Elements & Node) | null = null, element: ElementInfo | null = null;
+  const hit = Raycaster.raycast(ray, nodes, Infinity, true).find(h => {
+    owner = h.node.name.startsWith(ELEMENT_CHUNK) && isElements(h.node.parent) ? h.node.parent : null;
+    if (!owner) { element = null; return true; }
+    const index = owner.elementOfHit(h.node, h.triangle);
+    if (index >= 0 && !owner.isElementVisible(index)) return false;
+    element = owner.element(index);
+    return true;
+  });
   if (!hit) return null;
   return {
-    node: nodeInfo(scene, hit.node),
+    node: nodeInfo(scene, owner ?? hit.node),
     point: v3(hit.point),
     distance: hit.distance,
     ...(hit.instance !== undefined ? { instance: hit.instance } : {}),
+    ...(element ? { element } : {}),
   };
 }
 
@@ -112,6 +141,7 @@ export function pickAt(scene: Scene, x: number, y: number, size: { width: number
  * as a unit box around their origin; not the engine's own nodes (`__terrain_chunk__…`, `__editor__…`).
  */
 function isDrawn(node: Node): boolean {
+  if (node.name.startsWith(ELEMENT_CHUNK)) return true;
   if (node.name.startsWith('__')) return false;
   if (node.nodeType === 'model' || node.nodeType === 'sprite') return true;
   return typeof (node as { raycastNode?: unknown }).raycastNode === 'function';
@@ -282,6 +312,38 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
         return host.capture(maxSize, request.format === 'jpeg' ? 'jpeg' : 'png');
       }
 
+      case 'elements.find': {
+        const model = elementsOf(scene(), request.node);
+        const text = String(request.text ?? '').trim().toLowerCase();
+        const limit = Math.max(1, Math.min(10_000, Math.floor(Number(request.limit) || 100)));
+        const out: ElementInfo[] = [];
+        const t = model.elements;
+        for (let i = 0; i < model.elementCount && out.length < limit; i++)
+          if (!text || t.globalIds[i].toLowerCase() === text || t.names[i].toLowerCase().includes(text) || t.types[i].toLowerCase().includes(text)) out.push(model.element(i)!);
+        return out;
+      }
+      case 'elements.properties': {
+        const model = elementsOf(scene(), request.node);
+        const i = elementIndex(model, request.element);
+        return { element: model.element(i), properties: wire(model.elementProperties(i)) };
+      }
+      case 'elements.look': {
+        const model = elementsOf(scene(), request.node);
+        const look = request.look === 'visible' || request.look === 'highlight' ? request.look : 'color';
+        let changed = 0;
+        for (const e of elementList(model, request.elements)) if (model.setElementLook(e, look, request.value)) changed++;
+        return changed;
+      }
+      case 'elements.isolate': {
+        const model = elementsOf(scene(), request.node);
+        model.isolate(request.elements === null ? null : elementList(model, request.elements));
+        return true;
+      }
+      case 'elements.clear': {
+        elementsOf(scene(), request.node).clearLooks();
+        return true;
+      }
+
       case 'data.push':
       case 'data.auth': {
         if (!host.data) throw new EmbedError('This game was published without the Live data feature.');
@@ -299,6 +361,25 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
     run,
     dispose() { stopFlight?.(); },
   };
+}
+
+/** The Element Model a selector names. */
+function elementsOf(scene: Scene, select: NodeSelector): Elements & Node {
+  const node = selectOne(scene, select);
+  if (!isElements(node)) throw new EmbedError(`'${node.name}' is not an Element Model.`);
+  return node;
+}
+
+/** An element by index, or by GlobalId or name. */
+function elementIndex(model: Elements, key: string | number): number {
+  const i = typeof key === 'number' ? key : model.findElement(String(key));
+  if (!(Number.isInteger(i) && i >= 0 && i < model.elementCount)) throw new EmbedError(`No element ${typeof key === 'number' ? `#${key}` : `'${key}'`} in this model.`);
+  return i;
+}
+
+function elementList(model: Elements, keys: ElementSelector): number[] {
+  if (!Array.isArray(keys)) throw new EmbedError('Elements are a list of GlobalIds, names or indexes.');
+  return keys.map(k => elementIndex(model, k));
 }
 
 const PERMISSION_TEXT: Record<EmbedPermission, string> = {

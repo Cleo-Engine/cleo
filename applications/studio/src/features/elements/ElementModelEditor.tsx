@@ -1,0 +1,137 @@
+import { useMemo, useState } from 'react'
+import { defaultDataGradient, MathUtils, type ElementModelNode } from 'cleo'
+import Collapsable from '@cleo/app-kit/ui/Collapsable'
+import { Button, DocScope, Hint, SectionTitle, TextInput, Toggle, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
+import { ElementModelIcon } from '../sceneInspector/nodeIcons'
+
+// The Element Model's card (docs/studio/elements.md): what it holds, its storeys and types shown or hidden, a search
+// over its elements with the found one's property sets, and a quick colouring by a property. The looks set here are
+// for looking at it while you work: they are not saved, and Play starts with every element as imported.
+
+const MAX_FOUND = 40
+
+export function ElementModelEditor({ node }: { node: ElementModelNode }) {
+  const [, bump] = useState(0)
+  const [query, setQuery] = useState('')
+  const [picked, setPicked] = useState<number | null>(null)
+  const [colourBy, setColourBy] = useState('')
+  const changed = () => { node.applyLooks(); bump(x => x + 1) }
+  const t = node.elements
+
+  const storeyCounts = useMemo(() => t.storeys.map((_, s) => t.storey.filter(x => x === s).length), [t])
+  const typeCounts = useMemo(() => {
+    const m = new Map<string, number[]>()
+    t.types.forEach((type, i) => { const list = m.get(type || '—') ?? []; list.push(i); m.set(type || '—', list) })
+    return [...m.entries()].sort((a, b) => b[1].length - a[1].length)
+  }, [t])
+
+  const found = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return []
+    const out: number[] = []
+    for (let i = 0; i < t.globalIds.length && out.length < MAX_FOUND; i++)
+      if (t.names[i].toLowerCase().includes(q) || t.globalIds[i].toLowerCase() === q || t.types[i].toLowerCase().includes(q)) out.push(i)
+    return out
+  }, [query, t])
+
+  const allIn = (list: number[]) => list.every(i => node.isElementVisible(i))
+  const pick = (i: number) => {
+    if (picked !== null) node.highlight(picked, false)
+    setPicked(i)
+    node.highlight(i, true)
+    changed()
+  }
+  const colourByProperty = () => {
+    const values: [number, number][] = []
+    for (let i = 0; i < node.elementCount; i++) {
+      const v = node.elementProperty(i, colourBy.trim())
+      const n = typeof v === 'number' ? v : typeof v === 'boolean' ? Number(v) : Number(v)
+      if (v !== undefined && Number.isFinite(n)) values.push([i, n])
+    }
+    if (!values.length) return
+    const lo = Math.min(...values.map(v => v[1])), hi = Math.max(...values.map(v => v[1]))
+    const gradient = defaultDataGradient()
+    for (const [i, v] of values) node.setColor(i, MathUtils.evaluateGradient(gradient, hi > lo ? (v - lo) / (hi - lo) : 0.5).slice(0, 3))
+    changed()
+  }
+  const props = picked !== null ? node.elementProperties(picked) : null
+  const info = picked !== null ? node.element(picked) : null
+
+  return (
+    <DocScope page='studio/elements'>
+      <Collapsable title='Element Model' icon={<ElementModelIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='node.elementModel' defaultOpen>
+        <div className='w-full p-2'>
+          <p className='text-ui-sm text-muted'>
+            {node.elementCount.toLocaleString()} elements, {t.storeys.length} storey{t.storeys.length === 1 ? '' : 's'}.
+            {' '}Origin in its source: {node.origin.map(v => Number(v.toFixed(3))).join(', ')} m.
+          </p>
+
+          {t.storeys.length > 0 && (
+            <>
+              <SectionTitle title='Storeys' className='mt-3 mb-1' />
+              {t.storeys.map((name, s) => {
+                const list = t.storey.flatMap((x, i) => (x === s ? [i] : []))
+                return (
+                  <div key={s} className='flex items-center gap-2 text-ui-sm'>
+                    <Toggle checked={allIn(list)} title={`Show ${name}`} onChange={v => { node.setVisible(list, v); changed() }} />
+                    <span className='flex-1 truncate'>{name}</span>
+                    <span className='text-muted tabular-nums'>{storeyCounts[s]}</span>
+                  </div>
+                )
+              })}
+            </>
+          )}
+
+          <SectionTitle title='Types' className='mt-3 mb-1' />
+          {typeCounts.slice(0, 30).map(([type, list]) => (
+            <div key={type} className='flex items-center gap-2 text-ui-sm'>
+              <Toggle checked={allIn(list)} title={`Show every ${type}`} onChange={v => { node.setVisible(list, v); changed() }} />
+              <span className='flex-1 truncate'>{type}</span>
+              <span className='text-muted tabular-nums'>{list.length}</span>
+            </div>
+          ))}
+
+          <SectionTitle title='Find' className='mt-3 mb-1' />
+          <TextInput className='w-full' value={query} placeholder='Name, type or GlobalId' onChange={setQuery} />
+          <div className='mt-1 flex max-h-48 flex-col overflow-auto'>
+            {found.map(i => (
+              <button key={i} className={cn('truncate rounded px-1 py-0.5 text-left text-ui-sm hover:bg-control', picked === i && 'bg-control')}
+                title={t.globalIds[i]} onClick={() => pick(i)}>
+                {t.names[i] || t.globalIds[i]} <span className='text-muted'>{t.types[i]}</span>
+              </button>
+            ))}
+            {query.trim() && !found.length && <Hint>Nothing matches.</Hint>}
+          </div>
+
+          {info && (
+            <>
+              <SectionTitle title='Properties' className='mt-3 mb-1' />
+              <div className='flex flex-col gap-0.5 text-ui-sm'>
+                <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>GlobalId</span><span className='truncate font-mono'>{info.globalId}</span></div>
+                <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>Type</span><span>{info.type}</span></div>
+                {info.storey && <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>Storey</span><span>{info.storey}</span></div>}
+                {props && Object.entries(props).map(([set, values]) => (
+                  <div key={set} className='mt-1'>
+                    <div className='text-muted'>{set}</div>
+                    {Object.entries(values).map(([k, v]) => (
+                      <div key={k} className='flex gap-2 pl-2'><span className={cn(labelClass, 'w-[120px] truncate')} title={`${set}.${k}`}>{k}</span><span className='truncate'>{String(v)}</span></div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          <SectionTitle title='Colour by' className='mt-3 mb-1' />
+          <div className='flex items-center gap-1'>
+            <TextInput className='flex-1' value={colourBy} placeholder='Pset_SpaceCommon.NetFloorArea' onChange={setColourBy} />
+            <Button size='sm' variant='ghost' title='Colour every element by this property, low blue to high red' onClick={colourByProperty}>Colour</Button>
+          </div>
+          <div className='mt-2 flex justify-end'>
+            <Button size='sm' variant='ghost' title='Every element as imported again' onClick={() => { node.clearLooks(); setPicked(null); changed() }}>Clear looks</Button>
+          </div>
+        </div>
+      </Collapsable>
+    </DocScope>
+  )
+}

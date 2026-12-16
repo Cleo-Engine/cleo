@@ -58,16 +58,16 @@ A Data Binding writes one field of a source into a property of a node, every tim
 |---|---|
 | **Source** | The data source it reads. |
 | **Field** | The value it writes. |
-| **Property** | What it writes into, by its path: `visible`, `position`, `light.intensity`, `model.material.properties.baseColor`, a UI Text's `text`, a variable's `variables.temp.value`. |
+| **Property** | What it writes into, by its path: `visible`, `position`, `light.intensity`, `model.material.properties.baseColor`, a UI Text's `text`, a variable's `variables.temp.value`. Writing to elements: `color`, `visible` or `highlight`. |
 | **Enabled** | It writes. Off: it leaves the nodes as they are. |
 | **Writes to** | **Its parent** (where it is put, the usual case), **A node** it names, or **Matching nodes**: every node whose name or variable equals a record's key, each written from its own record. |
 | **Node** | With **A node**: the node it writes to. |
 | **Key** | With its parent or a node: the thing whose readings it writes (a record's key). Empty: the latest reading of any thing. |
-| **Match in** | With matching nodes: look for them **Under a node** (its descendants) or in **A group**. |
-| **Under** | The node whose descendants are matched. Empty: the binding's parent. |
+| **Match in** | With matching nodes: look for them **Under a node** (its descendants), in **A group**, or among the **Elements of a model** (an [Element Model](elements.md)'s parts). |
+| **Under** | The node whose descendants are matched, or the Element Model whose elements are. Empty: the binding's parent. |
 | **Group** | The group whose nodes are matched. |
-| **Match by** | What a node is matched to a key by: its **Name**, or one of its **Variable**s (an id kept on each node). |
-| **Variable** | The variable holding each node's key. |
+| **Match by** | What a node is matched to a key by: its **Name**, or one of its **Variable**s (an id kept on each node). An element: its **Element id** (GlobalId), **Element type**, or an **Element property** (`Pset_Pump.Tag`). |
+| **Variable** | The variable holding each node's key, or the element property (`Set.Property`). |
 | **Mapping** | What the reading becomes: **As it is**; **Range** (From and To onto Out from and Out to); **Gradient** (From and To onto a colour); **Steps** (the value of the last threshold the reading reaches); **Lookup** (a value for each text, as a state's colour); **Text** (a template: `{value:1} {unit}`). |
 | **From** | The reading at the start of the range or gradient. |
 | **To** | The reading at its end. |

@@ -104,6 +104,8 @@ export class Model {
     // Index ranges parallel to `_materials`, empty when the model is one whole-buffer draw. All parts
     // must share `type` and `config.transparent` — the renderer picks its pass from `materials[0]`.
     private _submeshes: Submesh[];
+    /** Set by {@link setDrawRanges}: the ranges are what is drawn, however few (none draws nothing). */
+    private _explicitRanges = false;
 
     constructor(geometry: Geometry, material: Material | Material[], submeshes: Submesh[] = []) {
         this._geometry = geometry;
@@ -272,7 +274,22 @@ export class Model {
     /** Index ranges parallel to {@link materials}; empty when the whole index buffer is one draw. */
     public get submeshes(): Submesh[] { return this._submeshes; }
     /** True when this model needs one draw call per material rather than a single whole-buffer draw. */
-    public get hasSubmeshes(): boolean { return this._submeshes.length > 1; }
+    public get hasSubmeshes(): boolean { return this._explicitRanges || this._submeshes.length > 1; }
+
+    /**
+     * Draw only `ranges` of the index buffer, each with its material (parallel): what an Element Model redraws its
+     * batches with when elements are coloured, hidden or highlighted (src/core/scene/nodes/elementModelNode.ts), with
+     * no new geometry and nothing uploaded. Every material must share the first's type and transparency. One range or
+     * none is drawn as given (none draws nothing); `null` stops drawing them as ranges (the ranges set last stay as
+     * the model's submeshes: a model drawn this way is never serialized).
+     */
+    public setDrawRanges(ranges: Submesh[] | null, materials?: Material[]): void {
+        if (!ranges) { this._explicitRanges = false; return; }
+        if (materials && materials.length !== ranges.length) throw new Error(`Model.setDrawRanges: ${ranges.length} ranges vs ${materials.length} materials`);
+        this._submeshes = ranges;
+        if (materials && materials.length) this._materials = materials;
+        this._explicitRanges = true;
+    }
 
     /**
      * Which submesh (material slot) holds `triangle`, a triangle index into the geometry (a raycast hit's

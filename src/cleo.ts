@@ -24,6 +24,7 @@ export * from "./modules/water/api";
 export * from "./modules/vehicles/api";
 export * from "./modules/joints/api";
 export * from "./modules/data/api";
+export * from "./modules/elements/api";
 // The particle modules also name a `RenderSettings` (an emitter's draw settings, particles/particleModules.ts);
 // the engine's own name is the renderer's.
 export type { RenderSettings } from "./cleoCore";

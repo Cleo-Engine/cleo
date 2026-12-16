@@ -111,8 +111,9 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 | [react-arborist](https://github.com/jameskerr/react-arborist) | 3.16.0 | MIT | © James Kerr | Studio | The Scene tree |
 | [tailwind-merge](https://github.com/dcastil/tailwind-merge) | 3.6.0 | MIT | © 2021 Dany Castillo | app-kit, Studio | Class names |
 | [xatlasjs](https://github.com/repalash/xatlas.js), the WebAssembly build of [xatlas](https://github.com/jpcy/xatlas) | 0.2.0 | MIT | © 2018-2020 Jonathan Young (xatlas); by Palash Bansal (the build) | Studio | Lightmap uvs for baked occlusion maps |
+| [web-ifc](https://github.com/ThatOpen/engine_web-ifc) | 0.0.81 | MPL-2.0 | © That Open Company and contributors | Studio | Reading IFC files (building and plant models) into Element Models, in the import worker |
 
-mediabunny is used unmodified, as an npm package; its source is available at the link above, as MPL-2.0 asks.
+mediabunny and web-ifc are used unmodified, as npm packages; their sources are available at the links above, as MPL-2.0 asks.
 
 ### Adapted code
 
@@ -189,7 +190,7 @@ each package counted once.
 | (MIT OR CC0-1.0) | `type-fest@5.8.0` |
 | (MIT OR GPL-3.0-or-later) | `jszip@3.10.1` |
 | 0BSD | `tslib@2.8.1` |
-| MPL-2.0 | `mediabunny@1.65.2` |
+| MPL-2.0 | `mediabunny@1.65.2`, `web-ifc@0.0.81` |
 
 **Desktop app (packaging and updates)**: 182 packages in all.
 
@@ -1314,7 +1315,7 @@ This Source Code Form is subject to the terms of the Mozilla Public License, v. 
 MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 ```
 
-mediabunny (Studio and Creator) is MPL-2.0 too, used unmodified; its licence travels with the package.
+mediabunny (Studio and Creator) and web-ifc (Studio) are MPL-2.0 too, used unmodified; their licences travel with the packages.
 
 ### Apache License 2.0: Filament and Khronos PBR Neutral (`chunks/grade.wgsl`, `chunks/pbrLighting.wgsl`, `chunks/octNormal.wgsl`, `chunks/modelVarying.wgsl`)
 

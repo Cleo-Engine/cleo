@@ -17,6 +17,11 @@ export function isImageFile(file: File): boolean {
   return IMAGE_EXTS.includes(extOf(file.name))
 }
 
+/** A building or plant model from a BIM tool, imported as an Element Model (features/elements/useIfcImport.ts). */
+export function isIfcFile(file: File): boolean {
+  return extOf(file.name) === '.ifc'
+}
+
 export function isAudioFile(file: File): boolean {
   return (AUDIO_EXTS as readonly string[]).includes(extOf(file.name))
 }
@@ -72,6 +77,8 @@ export type UploadDeps = {
    * Unset, they go with the models, whose import hands them on to the same place.
    */
   importAnimations?: (files: File[]) => Promise<unknown>
+  /** Where IFC files go: each one an Element Model (features/elements/useIfcImport.ts). Unset, they are ignored. */
+  importIfc?: (files: File[]) => Promise<unknown>
 }
 
 /**
@@ -92,6 +99,14 @@ export async function runUpload(files: File[], deps: UploadDeps): Promise<void> 
     // One emit per file that lands, rather than one for the batch: the reads resolve independently, and
     // the reconciler is idempotent, so the extra passes cost a comparison each.
     for (const file of sounds) addSound(file, () => deps.emit('SOUNDS_CHANGED'))
+  }
+
+  // IFC files carry their own geometry and data, and nothing else claims them: straight to their import.
+  const ifcs = files.filter(isIfcFile)
+  if (ifcs.length) {
+    if (deps.importIfc) await deps.importIfc(ifcs)
+    files = files.filter(f => !isIfcFile(f))
+    if (!files.length) return
   }
 
   // Motion files have no mesh and no textures: straight to the animation import, and out of the batch below.

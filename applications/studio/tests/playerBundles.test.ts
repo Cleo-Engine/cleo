@@ -41,6 +41,7 @@ const FEATURE_ROOTS: Record<string, string[]> = {
   joints: ['src/core/scene/nodes/jointNode.ts'],
   // Live data: the hub, its transports and the MQTT link; only the seams (src/core/data/dataConfig.ts) are core.
   data: ['src/core/scene/nodes/dataBindingNode.ts', 'src/data/hub.ts', 'src/data/transports.ts', 'src/data/mqtt.ts'],
+  elements: ['src/core/scene/nodes/elementModelNode.ts', 'src/elements/elementData.ts'],
 };
 
 describe.skipIf(!built)('the published player build', () => {

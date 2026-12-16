@@ -1,4 +1,4 @@
-import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode, InstancedModelNode, JointNode, DataBindingNode } from 'cleo'
+import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode, InstancedModelNode, JointNode, DataBindingNode, ElementModelNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
 import MorphsSlot from '../../morphs/MorphsSlot'
@@ -32,6 +32,7 @@ import ClothEditor from './ClothEditor'
 import { VehicleEditor, WheelEditor } from './VehicleEditor'
 import { JointEditor } from '../physicsEditors/JointEditor'
 import { DataBindingEditor } from '../../data/DataBindingEditor'
+import { ElementModelEditor } from '../../elements/ElementModelEditor'
 import WaterVolumeEditor from './WaterVolumeEditor'
 import OcclusionVolumeEditor from './OcclusionVolumeEditor'
 import PlayerSpawnEditor from './PlayerSpawnEditor'
@@ -157,6 +158,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'wheel' && <WheelEditor key={props.node.id} node={props.node as WheelNode} /> }
           { props.node.nodeType === 'joint' && <JointEditor key={props.node.id} node={props.node as JointNode} /> }
           { props.node.nodeType === 'dataBinding' && <DataBindingEditor key={props.node.id} node={props.node as DataBindingNode} /> }
+          { props.node.nodeType === 'elementModel' && <ElementModelEditor key={props.node.id} node={props.node as ElementModelNode} /> }
           { props.node.nodeType === 'waterVolume' && <WaterVolumeEditor key={props.node.id} node={props.node as WaterVolumeNode} /> }
           { props.node.nodeType === 'occlusionVolume' && <OcclusionVolumeEditor key={props.node.id} node={props.node as OcclusionVolumeNode} /> }
           { props.node.nodeType === 'tilemap' && <TilemapEditor node={props.node as TilemapNode} /> }

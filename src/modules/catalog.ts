@@ -278,6 +278,12 @@ export const FEATURES: readonly FeatureDef[] = [
         nodeTypes: ['dataBinding'],
         apiNames: ['Data', 'DataBindingNode'],
     },
+    {
+        id: 'elements', label: 'CAD & BIM models', group: 'data',
+        description: 'Element Models: buildings and plants imported from IFC, each of their thousands of parts coloured, hidden or picked on its own.',
+        nodeTypes: ['elementModel'],
+        apiNames: ['ElementModelNode'],
+    },
 
     // --- Platform --------------------------------------------------------------------------------------------
     {

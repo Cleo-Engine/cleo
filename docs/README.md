@@ -51,6 +51,7 @@ After that the two halves are independent, and you can read either first:
 | [Debugging scripts](studio/debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for a game playing in a window |
 | [Multiplayer](studio/multiplayer.md) | Online play: what syncs, Play › Multiplayer with a local host and a window per player |
 | [Live data](studio/data.md) | Data Sources and Data Bindings: sensor feeds written into the scene with no script |
+| [CAD and BIM models](studio/elements.md) | IFC files as Element Models: thousands of parts, each coloured, hidden or picked on its own |
 | [Saves](studio/saves.md) | The Saves panel: a project's Play saves, to inspect, export, import and play from |
 | [Publishing](studio/publishing.md) | Exporting a playable game |
 | [Project features](studio/project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |

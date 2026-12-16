@@ -295,8 +295,9 @@ export function inflateSceneGeometry(node: any, game: ChunkLookup, shared?: Shar
     for (const f of (terrain.foliage ?? [])) inflateFoliageSource(f, game);
     for (const rule of serializedTerrainFoliageRules(terrain)) inflateFoliageSource(rule, game);
   }
-  // An Instanced Model's flattened model, interned by pack as a foliage source.
+  // An Instanced Model's flattened model, interned by pack as a foliage source; an Element Model's batches likewise.
   inflateFoliageSource(node.instancedModel?.prototype, game);
+  inflateFoliageSource(node.elementModel, game);
 
   for (const child of (node.children ?? [])) inflateSceneGeometry(child, game, shared);
 }
@@ -430,6 +431,7 @@ export function collectSceneRefs(node: any, manifest: PackManifest, options: {
       }
     }
     collectFoliageSource(n.instancedModel?.prototype, manifest, refs.chunks);
+    collectFoliageSource(n.elementModel, manifest, refs.chunks);
     if (data) {
       for (const layer of (n.tilemap?.layers ?? [])) {
         for (const chunk of (layer?.chunks ?? [])) {

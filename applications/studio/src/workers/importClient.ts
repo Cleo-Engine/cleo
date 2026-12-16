@@ -180,3 +180,13 @@ export async function parseAnimationFiles(files: File[], onProgress?: ProgressSi
   if (result.kind !== 'parseAnimations') throw new Error('Unexpected import job result');
   return result.parsed;
 }
+
+/**
+ * Read an IFC file into an Element Model's batches and element table, off the main thread when possible.
+ * Rejects with `ImportCancelled` when `cancelAllImports()` fires.
+ */
+export async function parseIfcFile(file: File, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'parseIfc', file }, onProgress)
+  if (result.kind !== 'parseIfc') throw new Error('Unexpected import job result')
+  return result.read
+}

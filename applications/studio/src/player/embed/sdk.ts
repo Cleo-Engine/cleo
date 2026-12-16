@@ -11,11 +11,11 @@
 
 import {
   EMBED_PROTOCOL, isGameMessage,
-  type CameraState, type CaptureResult, type EmbedPermission, type EmbedRequest, type GameMessage, type NodeInfo,
-  type NodeSelector, type Notice, type PickHit, type ReadyInfo, type Vec3,
+  type CameraState, type CaptureResult, type ElementInfo, type ElementSelector, type EmbedPermission, type EmbedRequest,
+  type GameMessage, type NodeInfo, type NodeSelector, type Notice, type PickHit, type ReadyInfo, type Vec3,
 } from './protocol';
 
-export type { CameraState, CaptureResult, EmbedPermission, NodeInfo, NodeSelector, PickHit, ReadyInfo, Vec3 };
+export type { CameraState, CaptureResult, ElementInfo, ElementSelector, EmbedPermission, NodeInfo, NodeSelector, PickHit, ReadyInfo, Vec3 };
 
 export interface MountOptions {
   /** The game's page: the index.html Publish wrote, by URL. */
@@ -204,6 +204,28 @@ export class CleoPlayer {
   capture(options: { maxSize?: number; format?: 'png' | 'jpeg' } = {}): Promise<CaptureResult> {
     return this._ask({ type: 'capture', ...options }) as Promise<CaptureResult>;
   }
+
+  /** The parts of an Element Model (a building or plant imported from IFC), by GlobalId, name or index. */
+  readonly elements = {
+    /** Elements whose name or type holds `text`, or whose GlobalId is it ('' for all), at most `limit` (100). */
+    find: (model: NodeSelector, text = '', limit?: number): Promise<ElementInfo[]> =>
+      this._ask({ type: 'elements.find', node: model, text, ...(limit ? { limit } : {}) }) as Promise<ElementInfo[]>,
+    /** One element's property sets (`{ Pset_WallCommon: { FireRating: 'EI60' } }`). */
+    properties: (model: NodeSelector, element: string | number): Promise<{ element: ElementInfo; properties: Record<string, Record<string, unknown>> | null }> =>
+      this._ask({ type: 'elements.properties', node: model, element }) as Promise<{ element: ElementInfo; properties: Record<string, Record<string, unknown>> | null }>,
+    /** Colour elements ([r, g, b] in 0..1, or null for their own colour). */
+    color: (model: NodeSelector, elements: ElementSelector, color: Vec3 | null): Promise<number> =>
+      this._ask({ type: 'elements.look', node: model, elements, look: 'color', value: color }) as Promise<number>,
+    setVisible: (model: NodeSelector, elements: ElementSelector, visible: boolean): Promise<number> =>
+      this._ask({ type: 'elements.look', node: model, elements, look: 'visible', value: visible }) as Promise<number>,
+    highlight: (model: NodeSelector, elements: ElementSelector, on = true): Promise<number> =>
+      this._ask({ type: 'elements.look', node: model, elements, look: 'highlight', value: on }) as Promise<number>,
+    /** Show only these elements (null shows them all again). */
+    isolate: (model: NodeSelector, elements: ElementSelector | null): Promise<true> =>
+      this._ask({ type: 'elements.isolate', node: model, elements }) as Promise<true>,
+    /** Every element as imported again. */
+    clear: (model: NodeSelector): Promise<true> => this._ask({ type: 'elements.clear', node: model }) as Promise<true>,
+  };
 
   readonly data = {
     /** Hand records to one of the game's data sources whose transport is "Page" (the Live data feature). */

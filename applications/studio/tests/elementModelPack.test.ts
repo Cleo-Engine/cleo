@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import { packGameBin } from '../src/features/publish/pack'
+import { unpackGameBin, inflateSceneGeometry, readGameHeader, readChunkSet, collectSceneRefs } from '../src/player/unpack'
+import { bufferSource } from '../src/player/gameSource'
+import { elementModelDataOf } from '../src/features/elements/useIfcImport'
+import type { IfcReadResult } from '../src/utils/ifcRead'
+
+// An Element Model in a published game: its batches' geometry interned into game.bin's geometry table like any
+// model's (pack.ts), and put back by the player (unpack.ts), its element table and ranges riding as they went in.
+
+const read = (): IfcReadResult => ({
+  schema: 'IFC4',
+  batches: [
+    { color: [0.8, 0.8, 0.8, 1], positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0, 0, 3, 0, 0, 2, 1, 0]), normals: new Float32Array(18).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0)), indices: new Uint32Array([0, 1, 2, 3, 4, 5]), ranges: new Uint32Array([0, 0, 3, 1, 3, 3]) },
+    { color: [0.2, 0.4, 0.9, 0.5], positions: new Float32Array([0, 2, 0, 1, 2, 0, 0, 3, 0]), normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), indices: new Uint32Array([0, 1, 2]), ranges: new Uint32Array([2, 0, 3]) },
+  ],
+  elements: { globalIds: ['A', 'B', 'C'], names: ['Wall', 'Wall', 'Window'], types: ['IfcWall', 'IfcWall', 'IfcWindow'], storey: [0, 0, 0], storeys: ['Ground'], properties: [null, null, { Pset: { U: 1.1 } }] },
+  origin: [100, 0, -50],
+  triangles: 3,
+})
+
+const gameWith = (children: any[]) => ({
+  version: 2, entry: 'main',
+  scenes: { main: { name: 'Main', scene: { name: 'root', children } } },
+  config: { graphics: { clearColor: [0, 0, 0, 1] } },
+  textureBytes: [],
+})
+
+const elementNode = () => ({ type: 'elementModel', name: 'Plant', id: 'plant', children: [], elementModel: elementModelDataOf(read(), 'plant.ifc') })
+
+describe('an Element Model in game.bin', () => {
+  it('makes a model of each batch, the glass one transparent', () => {
+    const data = elementModelDataOf(read(), 'plant.ifc')
+    expect(data.models).toHaveLength(2)
+    expect(data.models[1].material.config?.transparent).toBe(true)
+    expect(data.source).toEqual({ file: 'plant.ifc', schema: 'IFC4' })
+  })
+
+  it('interns its batches and puts them back, the rest as it went in', () => {
+    const live = elementNode()
+    const data = live.elementModel
+    const before = data.models[0].geometry
+    const game = unpackGameBin(packGameBin(gameWith([live])).buffer)
+    expect(JSON.stringify(game.manifest.scenes).includes('"positions"')).toBe(false)
+    // The data it was given keeps its geometry (the node serializes it by reference): the packer interns a copy.
+    expect(data.models[0].geometry).toBe(before)
+
+    const scene = game.manifest.scenes.main.scene as any
+    inflateSceneGeometry(scene, game)
+    const em = scene.children[0].elementModel
+    expect(Array.from(em.models[0].geometry.positions)).toEqual(Array.from(read().batches[0].positions))
+    expect(Array.from(em.models[1].geometry.indices)).toEqual([0, 1, 2])
+    expect(em.ranges).toEqual(data.ranges)
+    expect(em.elements.globalIds).toEqual(['A', 'B', 'C'])
+    expect(em.origin).toEqual([100, 0, -50])
+  })
+
+  it('names its chunks among the scene\'s, so a game read by range inflates it', async () => {
+    const source = bufferSource(packGameBin(gameWith([elementNode()])).buffer)
+    const header = await readGameHeader(source)
+    const scene = header.manifest.scenes.main.scene as any
+    const game = await readChunkSet(source, header, collectSceneRefs(scene, header.manifest))
+    inflateSceneGeometry(scene, game)
+    expect(scene.children[0].elementModel.models[0].geometry.positions.length).toBe(18)
+  })
+})

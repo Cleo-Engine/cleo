@@ -266,6 +266,10 @@ export const WheelIcon = () => (
 export const JointIcon = () => (
   <S><circle cx="12" cy="12" r="2.4" /><path d="M10.3 10.3 6 6M13.7 13.7 18 18" /><circle cx="4.8" cy="4.8" r="1.8" fill="currentColor" stroke="none" /><circle cx="19.2" cy="19.2" r="1.8" fill="currentColor" stroke="none" /></S>
 );
+/** Element Model: a building of storeys and parts, each its own (a BIM or CAD model). */
+export const ElementModelIcon = () => (
+  <S><path d="M4 20.5h16M6 20.5V8l6-4.5 6 4.5v12.5" /><path d="M9.5 11.5h5M9.5 15h5M12 11.5v7" /></S>
+);
 /** Data Binding: a feed's waves reaching a point, a reading arriving at what it changes. */
 export const DataBindingIcon = () => (
   <S><circle cx="6" cy="18" r="2" fill="currentColor" stroke="none" /><path d="M6 11a7 7 0 0 1 7 7M6 4.5a13.5 13.5 0 0 1 13.5 13.5" /></S>

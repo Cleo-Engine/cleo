@@ -71,7 +71,9 @@ const pageOrigin = `http://localhost:${pageServer.port}`;
 
 // 2. Write them (TypeScript, through vite-node with Studio's aliases).
 const viteNode = path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'vite-node.cmd' : 'vite-node');
-const packed = spawnSync(viteNode, ['--config', 'applications/studio/vitest.config.ts', 'tools/embedSmoke/pack.ts', out, gameUrl, pageOrigin],
+// SMOKE_BACKEND=webgpu|webgl2: the graphics API the game is published to run on (default: the engine's).
+const backend = process.env.SMOKE_BACKEND ?? '';
+const packed = spawnSync(viteNode, ['--config', 'applications/studio/vitest.config.ts', 'tools/embedSmoke/pack.ts', out, gameUrl, pageOrigin, backend],
   { cwd: root, stdio: ['ignore', 'pipe', 'inherit'], shell: process.platform === 'win32' });
 if (packed.status !== 0) { console.error(String(packed.stdout)); process.exit(packed.status ?? 1); }
 
@@ -126,7 +128,7 @@ if (report.error) { console.error(`FAIL ${report.error}`); console.error(JSON.st
 // 4. Check each step.
 const s = report.steps;
 const checks = [
-  ['handshake', s.ready?.scene === 'Main' && s.ready?.scenes?.join() === 'Main,Site' && s.ready?.contract >= 93, s.ready],
+  ['handshake', s.ready?.scene === 'Main' && s.ready?.scenes?.join() === 'Main,Site' && s.ready?.contract >= 94, s.ready],
   ['find by group', s.find?.length === 1 && s.find[0].path === 'Box', s.find],
   ['set then get', JSON.stringify(s.get?.position) === '[0,0.5,0]' && s.get?.name === 'Box', s.get],
   ['camera', s.camera?.node?.name === 'Camera' && s.camera.position?.join() === '0,1.5,5', s.camera],
@@ -137,6 +139,12 @@ const checks = [
   ['refusal', /No node 'Nowhere'/.test(s.refusal ?? ''), s.refusal],
   ['hidden node not picked', s.hidden === null, s.hidden],
   ['live data moves the box', JSON.stringify(s.data?.position) === '[0,2,0]', s.data],
+  ['element model parts', s.elements?.length === 2 && s.elements[1].globalId === 'B', s.elements],
+  ['pick names the element', s.elementPick?.node === 'Plant' && s.elementPick.element?.type === 'IfcPump', s.elementPick],
+  // Grey before; green over red and blue after (lit and tone-mapped, so not pure green).
+  ['an element\'s colour is drawn', !!s.elementColor && Math.abs(s.elementColor.before[0] - s.elementColor.before[1]) < 8
+    && s.elementColor.after[1] > s.elementColor.after[0] + 30 && s.elementColor.after[1] > s.elementColor.after[2] + 30, s.elementColor],
+  ['a hidden element is not picked', s.elementHidden !== 'B', s.elementHidden],
 ];
 let failed = 0;
 for (const [name, ok, value] of checks) {

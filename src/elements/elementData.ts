@@ -1,0 +1,110 @@
+// What an Element Model holds (src/core/scene/nodes/elementModelNode.ts): a CAD or BIM model of thousands of parts
+// ("elements": walls, doors, pipes, pumps), stored as a few merged batches rather than a node per part. Pure: no
+// engine, no GL.
+//
+// - `models`: the batches, each a Model.serialize() JSON (geometry and material). A batch's index buffer holds its
+//   elements one after another, so an element is one index range of its batch.
+// - `ranges`: per batch, base64 of a Uint32Array of [element, first index, index count] triples, by first index.
+// - `elements`: the element table, one entry per element: its id in the source (an IFC GlobalId), name, type,
+//   storey and property sets.
+// - `origin`: the world point the source's coordinates were moved by at import (metres), so a model kilometres from
+//   its source's zero stays precise in float32. Kept for whoever places it back on the map.
+
+export type ElementPropertyValue = string | number | boolean;
+/** An element's property sets: set name, then property name, then value (`Pset_WallCommon.FireRating`). */
+export type ElementProperties = Record<string, Record<string, ElementPropertyValue>>;
+
+export interface ElementTable {
+    /** Each element's id in its source (an IFC GlobalId). */
+    globalIds: string[];
+    names: string[];
+    /** Each element's type in its source (`IfcWall`, `IfcDoor`). */
+    types: string[];
+    /** Each element's storey, an index into {@link storeys}; -1 for none. */
+    storey: number[];
+    storeys: string[];
+    properties: (ElementProperties | null)[];
+}
+
+export interface ElementModelData {
+    models: any[];
+    ranges: string[];
+    elements: ElementTable;
+    origin: [number, number, number];
+    /** Where it came from: the file's name and its schema (`IFC4`). */
+    source?: { file?: string; schema?: string };
+}
+
+/** One element, as a script or the page sees it. */
+export interface ElementInfo {
+    index: number;
+    globalId: string;
+    name: string;
+    type: string;
+    storey: string | null;
+}
+
+export function encodeRanges(triples: Uint32Array): string {
+    const bytes = new Uint8Array(triples.buffer, triples.byteOffset, triples.byteLength);
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+}
+
+export function decodeRanges(text: unknown): Uint32Array {
+    if (text instanceof Uint32Array) return text;
+    if (typeof text !== 'string' || !text) return new Uint32Array(0);
+    const bin = atob(text);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Uint32Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 12) * 3);
+}
+
+const strings = (v: unknown, n: number): string[] =>
+    Array.from({ length: n }, (_, i) => (Array.isArray(v) && typeof v[i] === 'string' ? v[i] : ''));
+
+/** `raw` as an element table: every column `count` long. */
+export function parseElementTable(raw: unknown): ElementTable {
+    const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
+    const count = Array.isArray(r.globalIds) ? r.globalIds.length : 0;
+    const storeys = Array.isArray(r.storeys) ? r.storeys.map((s: unknown) => String(s ?? '')) : [];
+    return {
+        globalIds: strings(r.globalIds, count),
+        names: strings(r.names, count),
+        types: strings(r.types, count),
+        storey: Array.from({ length: count }, (_, i) => {
+            const s = Array.isArray(r.storey) ? Number(r.storey[i]) : -1;
+            return Number.isInteger(s) && s >= 0 && s < storeys.length ? s : -1;
+        }),
+        storeys,
+        properties: Array.from({ length: count }, (_, i) => {
+            const p = Array.isArray(r.properties) ? r.properties[i] : null;
+            return p && typeof p === 'object' ? p as ElementProperties : null;
+        }),
+    };
+}
+
+/** A property of an element by `Set.Property` (or a bare property name, looked for in every set). */
+export function elementProperty(props: ElementProperties | null, path: string): ElementPropertyValue | undefined {
+    if (!props || !path) return undefined;
+    const dot = path.indexOf('.');
+    if (dot > 0) {
+        const v = props[path.slice(0, dot)]?.[path.slice(dot + 1)];
+        if (v !== undefined) return v;
+    }
+    for (const set of Object.values(props)) if (set && path in set) return set[path];
+    return undefined;
+}
+
+/** The element whose range holds index position `at` in batch `ranges` (triples by first index), or -1. */
+export function elementAtIndex(ranges: Uint32Array, at: number): number {
+    let lo = 0, hi = ranges.length / 3 - 1;
+    while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const start = ranges[mid * 3 + 1], count = ranges[mid * 3 + 2];
+        if (at < start) hi = mid - 1;
+        else if (at >= start + count) lo = mid + 1;
+        else return ranges[mid * 3];
+    }
+    return -1;
+}

@@ -14,6 +14,7 @@ import { enabledFeatures } from '../../src/modules/catalog';
 import { Geometry } from '../../src/core/geometry';
 import { Material } from '../../src/graphics/material';
 import { serializeGeometry } from '../../src/graphics/model';
+import { encodeRanges } from '../../src/elements/elementData';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage } from '../../src/core/screens/cleoPage';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -21,6 +22,23 @@ const PLAYER = path.join(ROOT, 'applications/studio/public/player');
 const BRAND = path.join(ROOT, 'applications/studio/public/brand');
 
 const node = (extra: any) => ({ position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [], ...extra });
+
+/** Two parts, A and B, each a 1 x 1 quad facing +Z, on either side of the box: one batch, one range each. */
+function plant() {
+    const quad = (x0: number) => [x0, 0, 0.6, x0 + 1, 0, 0.6, x0 + 1, 1, 0.6, x0, 1, 0.6];
+    const positions = new Float32Array([...quad(-1.6), ...quad(0.6)]);
+    const normals = new Float32Array(24).map((_, i) => (i % 3 === 2 ? 1 : 0));
+    const indices = new Uint32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    return node({
+        type: 'elementModel', name: 'Plant', id: 'plant',
+        elementModel: {
+            models: [{ geometry: { positions, normals, texCoords: new Float32Array(16), indices }, material: Material.PBR({ baseColor: [0.6, 0.6, 0.6], roughness: 0.9 }).serialize() }],
+            ranges: [encodeRanges(new Uint32Array([0, 0, 6, 1, 6, 6]))],
+            origin: [0, 0, 0],
+            elements: { globalIds: ['A', 'B'], names: ['Part A', 'Part B'], types: ['IfcWall', 'IfcPump'], storey: [0, 0], storeys: ['Ground'], properties: [null, { Pset_Pump: { Tag: 'P-1' } }] },
+        },
+    });
+}
 
 /** The game's one script: it answers the page's Ping with a Pong, on the page channel. */
 const RELAY = `function(__cleoImport, __cleoExports) {
@@ -63,6 +81,38 @@ function hostPage(gameUrl: string): string {
     await player.data.push('Feed', [{ id: 'box', pos: [0, 2, 0] }]);
     await new Promise(r => setTimeout(r, 300));
     step('data', await player.get('Box', 'position'));
+
+    // An Element Model: find its parts, pick one, colour it and see the colour drawn, then hide it.
+    step('elements', await player.elements.find('Plant'));
+    let at = null;
+    for (let x = 330; x < 470 && !at; x += 6) {
+      const hit = await player.pick(x, 200);
+      if (hit && hit.element && hit.element.globalId === 'B') at = { x, hit };
+    }
+    step('elementPick', at && { x: at.x, node: at.hit.node.name, element: at.hit.element });
+    const pixel = async () => {
+      const shot = await player.capture({ maxSize: 640, format: 'png' });
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + shot.data;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const k = img.width / 640;
+      return Array.from(ctx.getImageData(Math.round(at.x * k), Math.round(200 * k), 1, 1).data);
+    };
+    if (at) {
+      const before = await pixel();
+      await player.elements.color('Plant', ['B'], [0, 1, 0]);
+      await new Promise(r => setTimeout(r, 300));
+      const after = await pixel();
+      step('elementColor', { before, after });
+      await player.elements.setVisible('Plant', ['B'], false);
+      await new Promise(r => setTimeout(r, 300));
+      const hidden = await player.pick(at.x, 200);
+      step('elementHidden', hidden && hidden.element ? hidden.element.globalId : null);
+    }
     result.ok = true;
   } catch (e) {
     result.error = String(e && e.message || e);
@@ -72,7 +122,7 @@ function hostPage(gameUrl: string): string {
 }
 
 /** Write the game into `out/game` and the page into `out/page`; `gameUrl` is where the page will find the game. */
-export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string) {
+export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string, backend?: 'webgl2' | 'webgpu') {
   const build: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'));
   const indexHtml = readFileSync(path.join(PLAYER, 'index.html'), 'utf8');
   const library = JSON.parse(readFileSync(path.join(PLAYER, build.shaders!.file), 'utf8')).modules;
@@ -100,13 +150,17 @@ export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string
             node({ type: 'camera', name: 'Camera', id: 'camera', position: [0, 1, 6], rotation: [0, 180, 0],
               camera: { type: 'perspective', fov: 60, near: 0.1, far: 100 }, active: true }),
             node({ type: 'node', name: 'Relay', id: 'relay' }),
+            // A sun from behind the camera, so the parts' colours show.
+            node({ type: 'light', name: 'Sun', id: 'sun', rotation: [30, 160, 0], lightType: 'directional',
+                light: { unit: 'photometric', color: [1, 1, 1], intensity: 20000 }, castShadows: false }),
+            plant(),
           ],
         }),
       },
       site: { name: 'Site', scene: node({ name: 'root', type: 'node', id: 'root-site', children: [] }) },
     },
     config: {
-      graphics: { clearColor: [0.1, 0.1, 0.12, 1] },
+      graphics: { clearColor: [0.1, 0.1, 0.12, 1], ...(backend ? { backend } : {}) },
       render: { exposure: 1 },
       physics: { gravity: [0, -9.81, 0], backend: 'cannon', worker: 'off' },
       features: [...enabled].sort(),
@@ -136,5 +190,5 @@ export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string
 }
 
 // vite-node runs this file as the script: <out> <gameUrl> <pageOrigin>
-const [out, gameUrl, pageOrigin] = process.argv.slice(2);
-if (out && gameUrl && pageOrigin) console.log(JSON.stringify(writeEmbedSmoke(out, gameUrl, pageOrigin)));
+const [out, gameUrl, pageOrigin, backend] = process.argv.slice(2);
+if (out && gameUrl && pageOrigin) console.log(JSON.stringify(writeEmbedSmoke(out, gameUrl, pageOrigin, backend === 'webgpu' || backend === 'webgl2' ? backend : undefined)));

@@ -532,6 +532,14 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
         internFoliageSource(node.instancedModel.prototype);
       }
 
+      // An Element Model's batches are models in the same shape (`models`), held by reference the same way: interned
+      // from a copy, as a foliage source's are.
+      const elements = node.elementModel;
+      if (elements && typeof elements === 'object' && Array.isArray(elements.models)) {
+        node.elementModel = { ...elements, ...ownFoliageSource({ models: elements.models }) };
+        internFoliageSource(node.elementModel);
+      }
+
       const terrain = node.terrain;
       if (terrain) {
         for (const f of (terrain.foliage ?? [])) internFoliageSource(f);

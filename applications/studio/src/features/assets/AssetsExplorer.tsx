@@ -39,10 +39,11 @@ import { useCreatorProjectLink } from '../creator/useCreatorLink'
 import { CREATOR_ROOT } from '../creator/creatorPins'
 import { PLACE_INSTANCED_MODEL } from '../instancedModels/placeInstanced'
 import { exportModelAsGlb } from '../export/exportActions'
+import { useIfcImport } from '../elements/useIfcImport'
 import { useProjectName } from '../projects/useProjectName'
 
 /** What the toolbar's Import button takes: models, textures and sounds. */
-const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.bvh,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus'
+const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.bvh,.ifc,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus'
 
 // The bottom bar's single "Assets" tab: one file-manager view over all five asset libraries, with real
 // folders. Folder layout lives in VfsContext, SVAR's store owns what is on screen, useFileManagerBridge
@@ -90,6 +91,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   // In the 2D view an image is asked about (texture, sprite or sheet) on its way in, as a model is.
   const importImages = useImageImport()
   const importAudio = useAudioImport()
+  const importIfc = useIfcImport()
   const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
   const features = useProjectFeatures()
   // The tree's root reads "<project> Files" rather than SVAR's "My files".
@@ -191,6 +193,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
         importImages: viewDimension === '2D' ? importImages : undefined,
         importAudio,
         importAnimations: importAnimationFiles,
+        importIfc,
       })
     } catch (err) {
       Logger.error('Import failed: ' + err, 'Studio')
@@ -198,7 +201,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       importingRef.current = false
       setImporting(false)
     }
-  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio, importAnimationFiles])
+  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio, importAnimationFiles, importIfc])
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : []
