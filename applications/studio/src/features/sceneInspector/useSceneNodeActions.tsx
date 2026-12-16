@@ -35,7 +35,8 @@ import {
 } from '../../utils/templateEdits'
 import type { Template } from '../../utils/templates'
 import { actionTargets, selectSet } from './panelSelection'
-import { DeleteIcon, FrameIcon } from '../topbarIcons'
+import { DeleteIcon, ExportIcon, FrameIcon } from '../topbarIcons'
+import { exportNodesAsGlb } from '../export/exportActions'
 import { ColliderIcon, HiddenIcon, InstancedModelIcon, TemplateIcon, VisibleIcon } from './nodeIcons'
 import { isInstancedModel, mergePlan } from '../instancedModels/instancedModelOps'
 import { breakOutInstances, instancedActionHost, mergeIntoInstancedModel } from '../instancedModels/instancedActions'
@@ -696,6 +697,9 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
           ...templateRows, ...scriptRows, { kind: 'separator' },
           item('Copy node path', <NodePathIcon />, () => copyPath(node), !one ? 'One node at a time' : isRoot ? 'The root has no path' : null,
             { title: 'Its name path from the root, as getChildByName reads it' }),
+          item('Export as glTF…', <ExportIcon />, () => void exportNodesAsGlb(isRoot ? node.children.filter(c => !c.isEditorOwned && !c.name.startsWith('__')) : nodes,
+            nodes.length === 1 ? node.name : 'selection', engine.assetLibs().materials), null,
+            { title: 'Save them and everything under them as a .glb, for another tool to open' }),
         ],
       },
     ]

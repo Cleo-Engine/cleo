@@ -1,11 +1,12 @@
 import { mat4, quat, vec3 } from 'gl-matrix';
-import { GlbBuilder } from './glbContainer';
-import { writeAttributes } from '../motion/rig/skinnedGlb';
-import { partMaterialIds, partMaterials, studioModelParts, type StudioClip, type StudioMaterial } from '@cleo/app-kit/creatorLibrary/studioModels';
+import { GlbBuilder } from './glbBuilder';
+import { writeAttributes } from './glbAttributes';
+import { createGlbMaterials, type GlbTexture } from './glbMaterials';
+import { partMaterialIds, partMaterials, studioModelParts, type StudioClip, type StudioMaterial } from '../creatorLibrary/studioModels';
 
-// A Studio model (its stored node subtree: app-kit creatorLibrary/studioModels.ts) written as one .glb, so it comes
-// into the Motion Creator as a Character exactly as a file would: the review, Rig mode for a static one, the stage,
-// Studio's sync all read it as they read an upload.
+// A Studio model (its stored node subtree: creatorLibrary/studioModels.ts) written as one .glb: what the Motion Creator
+// takes a Studio model in as (a Character, exactly as a file would come: the review, Rig mode for a static one, the
+// stage, Studio's sync all read it as they read an upload), and what Studio exports a model asset as.
 //
 //   - the skeleton: every node its skin names (joints, their ancestors), at the SAME node indices the model was
 //     imported with -- the skeleton's identity in both apps (Studio's rig, the clips' targets) is by index and name;
@@ -18,12 +19,7 @@ import { partMaterialIds, partMaterials, studioModelParts, type StudioClip, type
 //     assets carry instead: `materials` returns each written material's engine form, to make them from;
 //   - the clips Studio holds on this skeleton, as animations on those node indices.
 
-/** A texture's bytes, by the id the materials name it with. */
-export interface GlbTexture {
-  id: string;
-  bytes: Uint8Array;
-  mime: string;
-}
+export type { GlbTexture };
 
 export interface StudioModelGlbInput {
   nodeJson: unknown;
@@ -131,56 +127,13 @@ export function studioModelGlb(input: StudioModelGlbInput): StudioModelGlb {
   };
 
   // Materials, by name; images embedded once each.
-  const byTexture = new Map(input.textures.map(t => [t.id, t]));
   const library = new Map(input.materials.map(m => [m.id, m]));
-  const imageOf = new Map<string, number>();
-  const textureIndex = (id: unknown): number | undefined => {
-    if (typeof id !== 'string' || !id) return undefined;
-    const src = byTexture.get(id);
-    if (!src) return undefined;
-    let tex = imageOf.get(id);
-    if (tex === undefined) {
-      const image = g.image(src.bytes, src.mime, id.split(/[\\/]/).pop());
-      (g.json.textures ??= []).push({ source: image });
-      tex = g.json.textures.length - 1;
-      imageOf.set(id, tex);
-    }
-    return tex;
-  };
+  const glbMaterials = createGlbMaterials(g, input.textures);
   const written: StudioModelGlb['materials'] = [];
-  const materialIndex = new Map<string, number>();
   /** `m` the part's own material (what the file gets), `asset` the library material it links (what the asset gets). */
   const materialFor = (m: Json, name: string, asset: Json): number => {
-    const key = `${name}\u0001${JSON.stringify(m)}`;
-    const have = materialIndex.get(key);
-    if (have !== undefined) return have;
-    const t = (m.textures ?? {}) as Json;
-    const color = (m.baseColor ?? m.color ?? m.diffuse ?? [1, 1, 1]) as number[];
-    const pbr: Json = {
-      baseColorFactor: [color[0] ?? 1, color[1] ?? 1, color[2] ?? 1, typeof m.opacity === 'number' ? m.opacity : 1],
-      metallicFactor: typeof m.metallic === 'number' ? m.metallic : 0,
-      roughnessFactor: typeof m.roughness === 'number' ? m.roughness : 1,
-    };
-    const base = textureIndex(t.baseColorTexture ?? t.texture ?? t.diffuseMap);
-    if (base !== undefined) pbr.baseColorTexture = { index: base };
-    // One map holding both (an ORM or a glTF metal/roughness map): as the file had it. Two maps: left to the asset.
-    if (t.metallicMap && t.metallicMap === t.roughnessMap) { const mr = textureIndex(t.metallicMap); if (mr !== undefined) pbr.metallicRoughnessTexture = { index: mr }; }
-    const out: Json = { name, pbrMetallicRoughness: pbr };
-    const normal = textureIndex(t.normalMap);
-    if (normal !== undefined) out.normalTexture = { index: normal };
-    const ao = textureIndex(t.occlusionMap);
-    if (ao !== undefined) out.occlusionTexture = { index: ao };
-    const emissive = textureIndex(t.emissiveMap);
-    if (emissive !== undefined) out.emissiveTexture = { index: emissive };
-    if (Array.isArray(m.emissiveFactor) && m.emissiveFactor.some((v: number) => v > 0)) out.emissiveFactor = m.emissiveFactor.slice(0, 3);
-    const cfg = (m.config ?? {}) as Json;
-    if (cfg.side === 'double' || cfg.side === 'both') out.doubleSided = true;
-    if (typeof m.alphaCutoff === 'number') { out.alphaMode = 'MASK'; out.alphaCutoff = m.alphaCutoff; }
-    else if (cfg.transparent) out.alphaMode = 'BLEND';
-    (g.json.materials ??= []).push(out);
-    const index = g.json.materials.length - 1;
-    materialIndex.set(key, index);
-    written.push({ name, material: asset });
+    const { index, isNew } = glbMaterials.materialFor(m, name);
+    if (isNew) written.push({ name, material: asset });
     return index;
   };
 

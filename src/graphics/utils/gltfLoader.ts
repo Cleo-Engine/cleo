@@ -384,6 +384,8 @@ interface MeshInstance {
     bone?: { node: number; name?: string; offset: number[] };
     /** The node's own morph weights, which override the mesh's. */
     weights?: number[];
+    /** The node's `extras`: what the file says of it besides its mesh (an asset id, a tag). */
+    extras?: Record<string, unknown>;
 }
 
 export interface GltfGeometryDescriptor {
@@ -415,6 +417,11 @@ export interface GltfMeshDescriptor {
     skinIndex?: number;
     /** The primitive's morphs and their default weights by name; animated mode only. */
     morph?: { targets: MorphTargets; defaults: Record<string, number> };
+    /**
+     * The `extras` of the node drawing it: what a file says of a part besides its mesh (an asset id, a tag, a sensor's
+     * name). Studio keeps its plain values as the part's variables, so a Data Binding can match on them.
+     */
+    extras?: Record<string, unknown>;
 }
 
 /** Everything a glTF yields that needs no GL context. See `GLTFLoader.parseDescriptorsFromFiles`. */
@@ -1160,6 +1167,7 @@ export class GLTFLoader {
                         materialIndex: materialSlot(primitive.material),
                         transform: instance.transform,
                         ...(instance.bone ? { bone: instance.bone } : {}),
+                        ...(instance.extras ? { extras: instance.extras } : {}),
                     };
 
                     if (animated && primitive.attributes.JOINTS_0 !== undefined && primitive.attributes.WEIGHTS_0 !== undefined) {
@@ -1373,6 +1381,7 @@ export class GLTFLoader {
                         } : undefined,
                         ...(mirror ? { mirror: true } : {}),
                         ...(Array.isArray(node.weights) ? { weights: node.weights } : {}),
+                        ...(node.extras && typeof node.extras === 'object' && !Array.isArray(node.extras) ? { extras: node.extras } : {}),
                         skinIndex: node.skin,
                         ...(node.skin === undefined && bone ? {
                             bone: { node: bone.node, name: nodes[bone.node]?.name, offset: Array.from(mat4.multiply(mat4.create(), mat4.invert(mat4.create(), bone.world) ?? mat4.create(), placed)) },

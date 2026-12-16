@@ -1,7 +1,7 @@
 // A glTF 2.0 binary (.glb) put together piece by piece: the JSON is built up as plain objects, the data goes
-// into one buffer (each view padded to four bytes), and `build` writes the two chunks. What the Rigger's export
-// writes a skinned character with (motion/rig/skinnedGlb.ts), and the Motion Creator an animated one
-// (motion/export/animatedGlb.ts).
+// into one buffer (each view padded to four bytes), and `build` writes the two chunks. What the Creator's Rigger and
+// Motion Creator write their characters with (creator motion/rig/skinnedGlb.ts, motion/export/animatedGlb.ts), and
+// what Studio exports a model or a scene with (modelGlb.ts, sceneGlb.ts).
 
 const COMPONENT = { f32: 5126, u32: 5125, u16: 5123, u8: 5121 } as const;
 type Typed = Float32Array | Uint32Array | Uint16Array | Uint8Array;

@@ -82,6 +82,7 @@ import { usePlayTarget, writePlayTarget } from "./playWindow/playTarget";
 import { playBlockedReason } from "./playWindow/playGate";
 import ProjectsModal from "./projects/ProjectsModal";
 import { useProjectName } from "./projects/useProjectName";
+import { exportSceneAsGlb } from './export/exportActions';
 
 // One playback control. Same shape as ModeSelector's Segment / the viewport's gizmo toggle — a 25px
 // segment in a bordered, rounded group.
@@ -644,6 +645,8 @@ export default function MenuBar() {
           disabled: libEdit, onSelect: () => importInput.current?.click() },
         { kind: 'item', label: 'Export Project', icon: <ExportIcon />, title: 'Export the whole project (scenes, assets, textures) to a .zip',
           disabled: libEdit, onSelect: () => void onExport() },
+        { kind: 'item', label: 'Export Scene as glTF…', icon: <ExportIcon />, title: 'Save the open scene as a .glb, for another tool to open',
+          disabled: !editorScene, onSelect: () => { if (editorScene) void exportSceneAsGlb(editorScene, sceneList.find(s => s.id === openSceneId)?.name ?? activeTab.title, materials) } },
         { kind: 'separator' },
         { kind: 'item', label: 'Features…', icon: <FeaturesIcon />, title: "Choose the engine features this project's games ship with: presets for 2D, 3D and more",
           disabled: !stopped, onSelect: () => setShowFeatures(true) },

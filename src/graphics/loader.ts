@@ -304,7 +304,9 @@ export class Loader {
         weldCreaseDeg: number = 0
     ): { name: string, model: Model | AnimatedModel, transform?: ImportTransform, bone?: { node: number; name?: string; offset: number[] };
          /** The source's name for the mesh's material, when it has one. */
-         materialName?: string }[] {
+         materialName?: string;
+         /** The `extras` of the file's node drawing it (see GltfMeshDescriptor.extras). */
+         extras?: Record<string, unknown> }[] {
         const materials = Loader.assembleGltfMaterials(parsed, files, report, recovered);
 
         return parsed.meshes.map(mesh => {
@@ -356,7 +358,7 @@ export class Loader {
             }
 
             const materialName = parsed.materials[mesh.materialIndex]?.name;
-            return { name: mesh.name, model, transform: mesh.transform, ...(mesh.bone ? { bone: mesh.bone } : {}),
+            return { name: mesh.name, model, transform: mesh.transform, ...(mesh.bone ? { bone: mesh.bone } : {}), ...(mesh.extras ? { extras: mesh.extras } : {}),
                      ...(materialName ? { materialName } : {}) };
         });
     }

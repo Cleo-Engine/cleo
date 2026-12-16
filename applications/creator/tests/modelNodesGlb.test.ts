@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { studioModelGlb } from '../src/core/modelNodesGlb';
+import { studioModelGlb } from '@cleo/app-kit/gltf/modelGlb';
 import { parseRiggedDescriptors, riggedSkeleton } from '../src/core/riggedImport';
 import { studioModelStamp, summariseStudioModel } from '@cleo/app-kit/creatorLibrary/studioModels';
 

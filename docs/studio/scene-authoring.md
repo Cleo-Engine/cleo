@@ -96,6 +96,7 @@ Every move keeps where each node stands in the world, and each action is one und
 | **Save as template** | A template from the node, with its children, assets and scripts, as dropping it on the Assets panel makes. |
 | **Create script**, **Edit script**, **Detach script** | The node's behavior script. |
 | **Copy node path** | The node's name path from the root (`Player/Camera Rig/Camera`) to the clipboard, as `getChildByName` reads it. |
+| **Export as glTF…** | The selected nodes and everything under them as one `.glb`, for another tool to open (see [Export as glTF](models-and-materials.md#export-as-gltf)). On the root: the whole scene. |
 
 Duplicate, Copy, Cut, Paste, Group under new node and Swap with parent are in the **Edit** menu too, for the
 selection. Their keys act in the Scene panel and in the viewport, never while you type in a field, and Copy and

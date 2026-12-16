@@ -126,6 +126,22 @@ draw call per material.
 Merging is constrained: submeshes must share a material *type* and transparency setting, which is
 why a model with both opaque and transparent parts cannot fully merge.
 
+## Export as glTF
+
+What Studio made goes back out as glTF binary (`.glb`), the format every 3D package, viewer and engine reads:
+
+- **A model**: the Assets panel's menu on a model ▸ **Export as glTF**. Its parts, its skeleton and skin, its morphs,
+  its materials and the clips on its rig.
+- **Some nodes**: the scene tree's menu ▸ More ▸ **Export as glTF…**. The selected nodes and everything under them.
+- **The scene**: Project ▸ **Export Scene as glTF…**.
+
+A node keeps its place in the hierarchy, its name and its transform. A model is a mesh with its materials (base colour,
+metal and roughness, normal, occlusion and emissive maps, the images embedded); an Instanced Model is its model once,
+drawn at every copy (`EXT_mesh_gpu_instancing`); a light is a punctual light, a camera a glTF camera. A node's
+variables and groups travel in its `extras`: an asset id that ties a part to its live data comes back as a variable
+when the file is imported here again, so a [Data Binding](data.md) can match on it. In a scene export a skinned model
+is written as it stands in its bind pose, without its skeleton: export the model itself to keep it.
+
 ## Animation import and retargeting
 
 Clips are shared assets (`.anim`), stored in their **source rig's space** and retargeted when used.

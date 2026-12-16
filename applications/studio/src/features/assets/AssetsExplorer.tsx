@@ -38,6 +38,7 @@ import CreatorButton from './CreatorButton'
 import { useCreatorProjectLink } from '../creator/useCreatorLink'
 import { CREATOR_ROOT } from '../creator/creatorPins'
 import { PLACE_INSTANCED_MODEL } from '../instancedModels/placeInstanced'
+import { exportModelAsGlb } from '../export/exportActions'
 import { useProjectName } from '../projects/useProjectName'
 
 /** What the toolbar's Import button takes: models, textures and sounds. */
@@ -84,7 +85,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, enterTilesetEditor, importAnimationFiles,
     enterAiBrainEditor, enterParticleSystemEditor, enterSpriteEffectEditor, enterSequenceEditor, enterSurfaceEditor, enterFaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
-    createMaterialInstance, viewDimension,
+    createMaterialInstance, viewDimension, assetLibs,
   } = useCleoEngine()
   // In the 2D view an image is asked about (texture, sprite or sheet) on its way in, as a model is.
   const importImages = useImageImport()
@@ -449,6 +450,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     if (menuTemplateRef.current) extra.push({ id: 'cleo-create-variant', icon: 'wxi-plus', text: 'Create Variant' })
     // A model can go down as an instance: into the selected Instanced Model of it, or a new one (Alt-drop does the same).
     if (menuModelRef.current) extra.push({ id: 'cleo-place-instanced', icon: 'wxi-plus', text: 'Place as Instanced Model' })
+    if (menuModelRef.current) extra.push({ id: 'cleo-export-glb', icon: 'wxi-download', text: 'Export as glTF' })
     // A material offers an instance of itself (in the MaterialInstances folder beside it); an instance, the material
     // it comes from.
     if (menuMaterialRef.current && !menuMaterialRef.current.parentId) extra.push({ id: 'cleo-create-instance', icon: 'wxi-plus', text: 'Create Instance' })
@@ -476,6 +478,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     'cleo-creator-unlink': () => { void creatorLinkRef.current.setLinked(false) },
     'cleo-create-variant': () => { if (menuTemplateRef.current) depsRef.current.createTemplateVariant(menuTemplateRef.current) },
     'cleo-place-instanced': () => { if (menuModelRef.current) eventEmitter.emit(PLACE_INSTANCED_MODEL, menuModelRef.current) },
+    'cleo-export-glb': () => { if (menuModelRef.current) void exportModelAsGlb(menuModelRef.current, assetLibs()) },
     'cleo-create-instance': () => {
       const target = menuMaterialRef.current
       const made = target && !target.parentId ? createMaterialInstance(target.id) : null
@@ -484,7 +487,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     'cleo-open-parent': () => { const parentId = menuMaterialRef.current?.parentId; if (parentId) enterMaterialEditor(parentId) },
     'cleo-download-missing': () => { const groups = menuRepairRef.current; if (groups.length) void repairSource(groups) },
     'cleo-duplicate': () => { if (menuDuplicateRef.current.length) duplicate(menuDuplicateRef.current) },
-  }), [newFolder, depsRef, repairSource, createMaterialInstance, enterMaterialEditor, duplicate, eventEmitter])
+  }), [newFolder, depsRef, repairSource, createMaterialInstance, enterMaterialEditor, duplicate, eventEmitter, assetLibs])
 
   // The explorer's entire chrome is ONE 28px row; every saved pixel goes to the card area below, which at
   // a 30vh bottom bar has only ~130px for a full card row.
