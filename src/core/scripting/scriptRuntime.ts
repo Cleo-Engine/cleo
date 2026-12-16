@@ -89,6 +89,9 @@ export function scriptModulesVersion(): number {
 /** The script decorators' own module (src/decorators.ts, registered by cleoCore.ts). */
 const DECORATORS = 'cleo/decorators';
 
+/** Exports renamed when Cleo stopped naming things after games, and what each is called now (see buildCleoModule). */
+const RENAMED_EXPORTS: readonly (readonly [string, string])[] = [['Game', 'App'], ['PlayerSpawnNode', 'StartPointNode']];
+
 function buildCleoModule(base: ScriptModule): ScriptModule {
     const out: ScriptModule = { ...base };
     for (const api of liveFeatureApis())
@@ -116,6 +119,14 @@ function buildCleoModule(base: ScriptModule): ScriptModule {
         Object.defineProperty(out, name, {
             enumerable: false, configurable: true,
             get() { throw new Error(`'${name}' is imported from 'cleo/decorators' now, not 'cleo': import { ${name} } from 'cleo/decorators'`); },
+        });
+    }
+    // Names the engine gave up, each pointing at the one that replaced it, the same way.
+    for (const [name, now] of RENAMED_EXPORTS) {
+        if (name in out) continue;
+        Object.defineProperty(out, name, {
+            enumerable: false, configurable: true,
+            get() { throw new Error(`'${name}' is called '${now}' now: import { ${now} } from 'cleo'`); },
         });
     }
     return out;
@@ -226,7 +237,7 @@ export function setScriptModuleSources(sources: Record<string, string>): void {
 
 /**
  * Add module sources without disturbing anything already evaluated — what a runtime scene load does, so
- * a module's state survives `Game.loadScene` exactly as it would in a published build.
+ * a module's state survives `App.loadScene` exactly as it would in a published build.
  */
 export function addScriptModuleSources(sources: Record<string, string> | null | undefined): void {
     if (!sources) return;

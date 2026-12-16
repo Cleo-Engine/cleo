@@ -1,7 +1,7 @@
 /**
  * The input facade a user script reaches for: `import { Input } from 'cleo'`.
  *
- * Same shape and same reason as `Game` in core/game.ts — a script author should write `Input.pressed(...)`,
+ * Same shape and same reason as `App` in core/app.ts — a script author should write `Input.pressed(...)`,
  * not `InputSystem.instance.pressed(...)`, and should never have to think about a singleton.
  *
  * Everything here is addressed by ACTION NAME rather than by key code, which is the point of the whole
@@ -179,7 +179,7 @@ export const Input = {
     bindingLabel(action: string, which?: BindingSlot): string {
         const source = InputSystem.instance.bindingFor(action, which);
         if (!source) return '';
-        // The game's strings are the Game UI feature's: asked of it, so the runtime engine does not carry it.
+        // The game's strings are the UI feature's: asked of it, so the runtime engine does not carry it.
         const named = featureFactory<(source: BindingSource) => string>('inputLabel');
         return named ? named(source) : sourceLabel(source);
     },

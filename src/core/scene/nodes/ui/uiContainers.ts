@@ -488,7 +488,7 @@ export class UIListNode extends UIScrollNode {
         sendUIEvent(this, 'Selected', i, this._items[i]);
     }
 
-    /** @internal The Game UI feature's step: the entry holding the focus is the selected one. */
+    /** @internal The UI feature's step: the entry holding the focus is the selected one. */
     public _trackSelection(): void {
         for (let i = 0; i < this._entries.length; i++) {
             const e = this._entries[i];

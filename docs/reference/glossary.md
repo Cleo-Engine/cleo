@@ -53,7 +53,7 @@ Terms used throughout the documentation and in Studio's own labels.
 | **Pawn** | Older name for a controlled *character*. |
 | **Perception** | An agent's senses: a vision cone with a range, a reaction delay and a memory span. |
 | **Player contract** | The version number guarding whether a published player understands a packed game. |
-| **Player Spawn** | A node marking where the player starts: when the scene starts it makes a copy of a template whose Controller a player drives. See [Node types](node-types.md#playerspawnnode--playerspawn). |
+| **Start Point** | A node marking where the player starts: when the scene starts it makes a copy of a template whose Controller a player drives. See [Node types](node-types.md#startpointnode--startpoint). |
 | **Prefab** | Ready-made gameplay from the Prefabs tab: templates packed with the scripts, art and input actions they need, installed in `/Prefabs` and placed with a drop. See [Prefabs](../studio/prefabs.md). |
 | **POM** | Parallax occlusion mapping: faking depth by marching a height map in the fragment shader. Off by default. |
 | **Pose asset** | A `.pose` asset: named static poses of one skeleton, as per-bone changes from rest. A pose can ride on a clip or be held by a state. |

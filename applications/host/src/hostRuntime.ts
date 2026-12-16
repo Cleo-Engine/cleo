@@ -60,7 +60,7 @@ export class HostRuntime {
     public onBeforeTick: ((tick: number) => void) | null = null;
     /** Called after every tick, with the tick number (the NetSync sync layer hooks in here). */
     public onTick: ((tick: number) => void) | null = null;
-    /** Called after each scene has started (the entry scene and every Game.loadScene). */
+    /** Called after each scene has started (the entry scene and every App.loadScene). */
     public onSceneStarted: ((name: string) => void) | null = null;
     /** Where the players are (their characters): animation level of detail and the physics simulation range
      *  measure from them. None: every animation is far, and no body freezes for range. */
@@ -153,7 +153,7 @@ export class HostRuntime {
         return table[id]?.name ?? '';
     }
 
-    /** Switch to the scene named (or with the id) `nameOrId`, as Game.loadScene does: from its authored state. */
+    /** Switch to the scene named (or with the id) `nameOrId`, as App.loadScene does: from its authored state. */
     public async loadScene(nameOrId: string): Promise<void> {
         const id = this._resolve(nameOrId);
         if (!id) throw new Error(`The game has no scene "${nameOrId}".`);

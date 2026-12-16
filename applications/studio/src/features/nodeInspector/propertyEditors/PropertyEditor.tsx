@@ -1,4 +1,4 @@
-import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode, InstancedModelNode, JointNode, DataBindingNode, ElementModelNode, PointCloudNode, SplatNode } from 'cleo'
+import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, StartPointNode, InstancedModelNode, JointNode, DataBindingNode, ElementModelNode, PointCloudNode, SplatNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
 import MorphsSlot from '../../morphs/MorphsSlot'
@@ -37,7 +37,7 @@ import { PointCloudEditor } from '../../scans/PointCloudEditor'
 import { SplatEditor } from '../../scans/SplatEditor'
 import WaterVolumeEditor from './WaterVolumeEditor'
 import OcclusionVolumeEditor from './OcclusionVolumeEditor'
-import PlayerSpawnEditor from './PlayerSpawnEditor'
+import StartPointEditor from './StartPointEditor'
 import InstancedModelEditor from '../../instancedModels/InstancedModelEditor'
 import ExposureVolumeEditor from './ExposureVolumeEditor'
 import ReverbZoneEditor from './ReverbZoneEditor'
@@ -148,7 +148,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'cameraRig' && <CameraRigEditor node={props.node as CameraRigNode} /> }
           { props.node.nodeType === 'character' && <CharacterEditor node={props.node as CharacterNode} /> }
           { props.node.nodeType === 'controller' && <ControllerEditor node={props.node as ControllerNode} /> }
-          { props.node.nodeType === 'playerSpawn' && <PlayerSpawnEditor key={props.node.id} node={props.node as PlayerSpawnNode} /> }
+          { props.node.nodeType === 'startPoint' && <StartPointEditor key={props.node.id} node={props.node as StartPointNode} /> }
           { props.node.nodeType === 'instancedModel' && <InstancedModelEditor key={props.node.id} node={props.node as InstancedModelNode} /> }
           { props.node.nodeType === 'navMesh' && <NavMeshEditor node={props.node as NavMeshNode} /> }
           { props.node.nodeType === 'sound' && <SoundEditor node={props.node as SoundNode} /> }

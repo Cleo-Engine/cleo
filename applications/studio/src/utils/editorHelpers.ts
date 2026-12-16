@@ -39,7 +39,7 @@ import {
   WheelNode,
   VehicleNode,
   JointNode,
-  PlayerSpawnNode,
+  StartPointNode,
   TilemapNode,
   LightOccluder2DNode,
   Shape2DNode,
@@ -61,7 +61,7 @@ import { ensureLiveTriggerOverlay, dropLiveTriggerOverlay, LIVE_TRIGGERS, type L
 import { ensureWindFieldOverlay, dropWindFieldOverlay, windOverlayWanted, WIND_FIELD_OVERLAY } from './windFieldOverlay';
 import { ensureMotionTrails, dropMotionTrails } from './motionTrailsOverlay';
 import { inHullSources, type HullSourceEntry } from './hullSources';
-import { dropPlayerSpawnMarkerNode, ensurePlayerSpawnMarker, playerSpawnMarkerOwner, type MarkerTemplateOf } from './playerSpawnMarker';
+import { dropStartPointMarkerNode, ensureStartPointMarker, startPointMarkerOwner, type MarkerTemplateOf } from './startPointMarker';
 import { iconTextureId, viewportIconKindOf, viewportIconTint, type ViewportIconKind } from './viewportIconKinds';
 import { gizmoWorldScale } from '@cleo/app-kit/gizmo/gizmoMath';
 import { tileCollisionLines } from '../features/tilemap/tileCollisionLines';
@@ -1963,7 +1963,7 @@ export function reconcileEditorHelpers(
      * what Play and Simulate want, where most triggers are made by scripts and switched many times a second.
      */
     liveTriggers?: boolean;
-    /** A template by id, from Studio's library: what a Player Spawn's marker sizes and tests itself by. */
+    /** A template by id, from Studio's library: what a Start Point's marker sizes and tests itself by. */
     playerTemplate?: MarkerTemplateOf;
     /**
      * The root of the template a template tab edits: its parts wear their viewport icons there, while inside a
@@ -1997,7 +1997,7 @@ export function reconcileEditorHelpers(
   migrateConvexShapes(triggers3D);
   // The camera Studio views through must not draw its own frustum; it would stick to the viewport.
   const viewCamera = scene.activeCamera;
-  // A Player Spawn's arrow and disc: while the scene is edited only (Play makes the player; Simulate's scene
+  // A Start Point's arrow and disc: while the scene is edited only (Play makes the player; Simulate's scene
   // runs its spawn rules), with the icons.
   const spawnMarkers = show('icons') && channel === 'editor' && scene.spawnRulesEnabled === false;
 
@@ -2054,8 +2054,8 @@ export function reconcileEditorHelpers(
       const shouldHave = icons && node !== viewCamera;
       if (shouldHave && !existing) ensureCamera2DFrame(node);
       else if (!shouldHave && existing) node.removeChild(existing);
-    } else if (node instanceof PlayerSpawnNode) {
-      if (spawnMarkers && !node.markForRemoval) ensurePlayerSpawnMarker(scene, node, options.playerTemplate);
+    } else if (node instanceof StartPointNode) {
+      if (spawnMarkers && !node.markForRemoval) ensureStartPointMarker(scene, node, options.playerTemplate);
     } else if (node instanceof CameraNode) {
       // Reconcile both ways so a hijacked/active camera's stale gizmo is cleaned up too.
       const existing = node.getChildByName(CAMERA_GIZMO)[0];
@@ -2174,10 +2174,10 @@ export function reconcileEditorHelpers(
 
   for (const node of nodes) {
     const drop = () => { scene.removeNode(node); cache.delete(node.name); };
-    const spawnId = playerSpawnMarkerOwner(node);
+    const spawnId = startPointMarkerOwner(node);
     if (spawnId !== null) {
       const owner = scene.getNodeById(spawnId);
-      if (!spawnMarkers || !(owner instanceof PlayerSpawnNode) || owner.markForRemoval) dropPlayerSpawnMarkerNode(scene, node);
+      if (!spawnMarkers || !(owner instanceof StartPointNode) || owner.markForRemoval) dropStartPointMarkerNode(scene, node);
     } else if (node.name.startsWith(BODY_PREFIX)) {
       const id = node.name.slice(BODY_PREFIX.length);
       const owner = scene.getNodeById(id);

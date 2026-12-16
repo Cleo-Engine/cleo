@@ -1,7 +1,7 @@
 import { InputSystem, hasTouchScreen, layoutVirtualControls } from 'cleo';
 import type { VirtualControl } from 'cleo';
 
-// The published player's on-screen stick and buttons, as plain DOM (no React: a game without Game UI ships none).
+// The published player's on-screen stick and buttons, as plain DOM (no React: a game without UI ships none).
 // Studio's preview of the same controls is features/gameUi/VirtualControlsLayer.tsx; both lay the controls out
 // with `layoutVirtualControls`, as the engine's hit test does.
 //

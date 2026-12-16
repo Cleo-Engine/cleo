@@ -375,7 +375,7 @@ const OTHER_SWITCHABLE: Partial<Record<keyof RenderSettings, boolean>> = { local
 
 /**
  * Accumulate what the game's scripts can switch on: every effect any of whose render settings their source names (a
- * `Game.updateRenderSettings({ dofEnabled: true })` aiming a gun, a `bloomIntensity` raised for a flash). The
+ * `App.updateRenderSettings({ dofEnabled: true })` aiming a gun, a `bloomIntensity` raised for a flash). The
  * published settings are only how the game starts; a program a script turns on later would otherwise be missing
  * from the list and link on the spot, a stall, the first time the effect runs. A name is enough to count: the list
  * errs toward including. A script naming `shadowFilterMode` gets both filters' programs.

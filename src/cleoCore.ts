@@ -69,10 +69,11 @@ export { ColliderNode, ALL_LAYERS } from "./core/scene/nodes/colliderNode";
 export type { ColliderShape } from "./core/scene/nodes/colliderNode";
 export { TriggerNode } from "./core/scene/nodes/triggerNode";
 // Where the player starts: a copy of a template a player drives, made when the scene starts.
-export { PlayerSpawnNode, spawnScenePlayers } from "./core/scene/nodes/playerSpawnNode";
+export { StartPointNode, spawnScenePlayers } from "./core/scene/nodes/startPointNode";
 export { playerControlIn, isPlayerTemplate, playerTemplateProblem } from "./core/scene/playerTemplate";
 export type { PlayerControl, ControllableType } from "./core/scene/playerTemplate";
 export { readControlledId, upgradeControlJson } from "./core/scene/nodes/controlLegacy";
+export { readStartPointPayload, upgradeStartPointJson } from "./core/scene/nodes/startPointLegacy";
 export {
     templateFootprint, spawnClearance, placeFootprint, placeColliderShapes, colliderObstacle, solidHits, solidUnderGround, SPAWN_SKIN,
 } from "./physics/spawnClearance";
@@ -693,7 +694,7 @@ export type {
 export { observableOf } from "./core/scene/nodes/nodeScripting";
 export type { AnimationEventInfo, AnimationStateEventInfo } from "./animation/animator";
 export { lowerScriptDecorators, decoratorSiteAt, type DecoratorSite } from "./core/scripting/scriptDecoratorLowering";
-export { Game, Net, setGameHost, setMovieRender, type MovieRenderInfo } from "./core/game";
+export { App, Net, setGameHost, setMovieRender, type MovieRenderInfo } from "./core/app";
 export { NodeNet } from "./core/net/sceneNet";
 export type { NetCallOptions, NetCallTarget, NetEventTarget, SceneNet } from "./core/net/sceneNet";
 export { TimeDilation, type DilateOptions } from "./core/timeDilation";
@@ -714,7 +715,7 @@ export {
     CLEO_BRAND_FONT_FAMILY,
 } from "./core/screens/cleoLook";
 export type { ResolvedScreenLook, LookStyle } from "./core/screens/cleoLook";
-export type { GameHost, LoadProgressListener, LoadSceneOptions, PreloadSceneOptions, PreparedScene } from "./core/game";
+export type { GameHost, LoadProgressListener, LoadSceneOptions, PreloadSceneOptions, PreparedScene } from "./core/app";
 // Saving and loading game state: `SaveGame` for scripts; the store and runtime-scene parse for hosts.
 export * from "./core/save";
 export type { NodeSaveInfo } from "./core/scene/nodes/node";

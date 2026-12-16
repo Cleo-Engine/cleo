@@ -11,7 +11,7 @@ import {
 } from './projectSettings'
 
 // Options ▸ Project ▸ Published game ▸ Splash and loading: how the game's loading screens look (the start-up splash
-// and Game.loadScene's), the intro cards it plays as it starts, and its startup script. Empty is Cleo's own: Studio's
+// and App.loadScene's), the intro cards it plays as it starts, and its startup script. Empty is Cleo's own: Studio's
 // splash with the game's name and version. The explanations are docs/studio/options.md's rows.
 
 const PlusIcon = () => <Glyph><path d='M12 5v14M5 12h14' /></Glyph>

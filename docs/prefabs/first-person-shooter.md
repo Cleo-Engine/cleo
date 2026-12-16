@@ -2,7 +2,7 @@
 
 [First Person](first-person.md) with guns: a rifle and a pistol in hand, aiming down the sights, recoil, a magazine
 to reload and a HUD. Drag **First Person Shooter** from the [Prefabs](../studio/prefabs.md) tab onto a level. If the
-scene has a Player Spawn already (from First Person, say), Studio asks before pointing it at the shooter.
+scene has a Start Point already (from First Person, say), Studio asks before pointing it at the shooter.
 
 It builds on [First Person](first-person.md) and [Shooter Core](shooter-core.md), which come with it. Its files are
 in `/Prefabs/First Person Shooter`.

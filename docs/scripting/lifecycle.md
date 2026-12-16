@@ -214,8 +214,8 @@ scheduling the moment that thing died. Give it its own node at the scene root.
 
 ## Pausing
 
-`Game.pause()` / `Game.resume()` / `Game.togglePause()` stop `onUpdate`, physics and timers.
-`Game.time` counts **unpaused** milliseconds.
+`App.pause()` / `App.resume()` / `App.togglePause()` stop `onUpdate`, physics and timers.
+`App.time` counts **unpaused** milliseconds.
 
 Some things deliberately keep working while paused so a pause menu can function: UI layout still
 solves, and a UI button still responds. A progress bar's smoothing freezes, because it advances in
@@ -241,7 +241,7 @@ while paused whatever a node's mode. `node.effectiveProcessMode` is the mode it 
 ```ts
 export default class PauseMenuNode extends UIPanelNode {
   onStart() { this.processMode = 'always' }        // or set it in Studio
-  @onAction('Pause') toggle() { Game.togglePause(); this.visible = Game.isPaused }
+  @onAction('Pause') toggle() { App.togglePause(); this.visible = App.isPaused }
 }
 ```
 
@@ -249,21 +249,21 @@ A late update (`this.scene.addLateUpdate`) also runs every frame, paused or not.
 
 ## Time scale and hit-stop
 
-`Game.timeScale` sets how fast game time runs: 1 is real time, 0.5 half speed, 0 stops the
+`App.timeScale` sets how fast game time runs: 1 is real time, 0.5 half speed, 0 stops the
 simulation while scripts keep getting `onUpdate` with a delta of 0. It scales everything that
-simulates: physics, timers, `onUpdate`'s delta, `Game.time`, animators, particles, cloth and AI. It
+simulates: physics, timers, `onUpdate`'s delta, `App.time`, animators, particles, cloth and AI. It
 resets to 1 when a scene loads.
 
-`Game.slowMotion(scale, seconds)` runs at `scale` for `seconds` of **real** time and then eases back.
-`Game.hitStop(seconds = 0.08, scale = 0.2)` is the short version for impacts: when a blow lands, game
+`App.slowMotion(scale, seconds)` runs at `scale` for `seconds` of **real** time and then eases back.
+`App.hitStop(seconds = 0.08, scale = 0.2)` is the short version for impacts: when a blow lands, game
 time drops to a fifth for a moment, so the hit reads as heavy without the stutter of a full freeze.
 A hit-stop always holds at least two frames, so it still shows on a slow machine where 0.08 s is a
-single frame. Overlapping calls keep the slower scale and the later end. `Game.clearSlowMotion()` ends
+single frame. Overlapping calls keep the slower scale and the later end. `App.clearSlowMotion()` ends
 one early.
 
 ```ts
 onHitLanded(heavy: boolean) {
-  Game.hitStop(heavy ? 0.12 : 0.07)
+  App.hitStop(heavy ? 0.12 : 0.07)
 }
 ```
 
@@ -277,8 +277,8 @@ Some things keep real time on purpose, so the game stays responsive through a hi
 | Render effects | Foliage wind, clouds, water ripples and shader `u_time` run on the wall clock. |
 | Audio | Sounds play at normal pitch and speed. |
 
-`Game.effectiveTimeScale` is the scale the last frame ran at (the time scale times any slow motion),
-and `Game.unscaledDelta` its real delta. A late update gets both deltas: `(delta, unscaledDelta)`.
+`App.effectiveTimeScale` is the scale the last frame ran at (the time scale times any slow motion),
+and `App.unscaledDelta` its real delta. A late update gets both deltas: `(delta, unscaledDelta)`.
 
 ## Hot reload
 
@@ -310,4 +310,4 @@ reported in the Console, and its nodes keep running the version they had. A scri
 
 ## See also
 
-[Node API](node-api.md) · [Scene and game](scene-and-game.md) · [Core concepts](../concepts.md#the-frame)
+[Node API](node-api.md) · [Scene and app](scene-and-app.md) · [Core concepts](../concepts.md#the-frame)

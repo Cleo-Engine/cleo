@@ -18,10 +18,10 @@ There are three ways to change it, and they stack:
 - **The start-up splash** covers the page from the moment it opens until the first scene's first frames run
   smoothly. Its progress bar is the whole start-up as one: downloading the game, starting the graphics and
   compiling the shaders, the textures, then building the first scene.
-- **A scene switch's screen** covers the game's view while `Game.loadScene` runs with `loadingScreen` set (see
-  [Scene and game](scene-and-game.md#the-game-facade)). A load's `title` shows under the heading, in place of the
-  game's name. A scene `Game.preloadScene` has ready is entered with no screen. One still being preloaded shows
-  the screen until it is ready (see [Preloading the next scene](scene-and-game.md#preloading-the-next-scene)).
+- **A scene switch's screen** covers the game's view while `App.loadScene` runs with `loadingScreen` set (see
+  [Scene and app](scene-and-app.md#the-app-facade)). A load's `title` shows under the heading, in place of the
+  game's name. A scene `App.preloadScene` has ready is entered with no screen. One still being preloaded shows
+  the screen until it is ready (see [Preloading the next scene](scene-and-app.md#preloading-the-next-scene)).
 
 Both are the same screen, so one style changes both. In Studio, Play in the viewport has no start-up, so it shows
 only the scene switches' screens; **Play in window** starts the way the published game does, splash and cards
@@ -41,7 +41,7 @@ LoadingScreen.style({ title: 'NIGHTFALL', accent: '#c0392b', background: '#0b0b1
 Splash.atStart([{ text: 'Red Lantern Games presents', seconds: 2 }])
 ```
 
-What exists when it runs: `LoadingScreen`, `Splash`, `Game.onLoadProgress`, `Events`, `Logger`, and the modules it
+What exists when it runs: `LoadingScreen`, `Splash`, `App.onLoadProgress`, `Events`, `Logger`, and the modules it
 imports. What does not: the engine's renderer, any scene or node, input, audio. Set things up for later here; do
 the game's own work in its scenes' scripts.
 
@@ -128,17 +128,17 @@ the start-up splash, while loading goes on behind them; the first scene starts o
 
 ```ts
 await Splash.play([{ text: 'Chapter II', seconds: 1.5 }])
-await Game.loadScene('Crypt', { loadingScreen: true })
+await App.loadScene('Crypt', { loadingScreen: true })
 ```
 
 ## What lasts how long
 
 What a script sets (`style`, `use`, `atStart`) lasts as long as its scripts' modules: for the whole game in a
-published build, across every `Game.loadScene`; in Studio, until Play stops. Each Play starts again from the
+published build, across every `App.loadScene`; in Studio, until Play stops. Each Play starts again from the
 settings. A screen opened before a change keeps its look; the next one has it.
 
 ## See also
 
-- [Scene and game](scene-and-game.md): `Game.loadScene` and `Game.onLoadProgress`.
+- [Scene and app](scene-and-app.md): `App.loadScene` and `App.onLoadProgress`.
 - [Options](../studio/options.md#published-game): the Splash and loading settings.
 - [Publishing](../studio/publishing.md): what a published game's page carries.

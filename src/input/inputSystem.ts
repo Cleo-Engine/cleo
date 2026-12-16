@@ -691,7 +691,7 @@ export class InputSystem {
      * Drop every held key, in-flight gesture and action state, keeping the map and the listeners.
      *
      * The distinction from the old `clear()` matters: that also wiped the callbacks and the capture
-     * policy. A `Game.loadScene` calls this between scenes, and un-binding the game there would leave
+     * policy. A `App.loadScene` calls this between scenes, and un-binding the game there would leave
      * the next scene dead.
      *
      * What the game asks about starts over too: the next scene asks for itself, so a title screen after the game

@@ -10,13 +10,14 @@ import { spawnClearance, templateFootprint } from "../../../physics/spawnClearan
 import { spawnWorldOf } from "../spawnWorld";
 import type { Scene } from "../scene";
 import type { CameraNode } from "./cameraNode";
+import { readStartPointPayload } from "./startPointLegacy";
 
 /**
  * Where the player starts: when the scene starts, it makes a copy of its template here, the template's root at
  * this node's position and facing its way (turned about world up only, so the player stands upright). The
  * template is one whose Controller a player drives (see playerTemplate.ts); Studio lists only those.
  *
- * - **Every awake Player Spawn spawns**, so two make two players. One with Spawn on start off waits: it makes its
+ * - **Every awake Start Point spawns**, so two make two players. One with Spawn on start off waits: it makes its
  *   player when it is woken (`spawn()`), which is how a checkpoint or a second player's start is built.
  * - **The copy's ids come from this node's**, so every machine that loads the scene, and every run of it, makes
  *   the same ids: a multiplayer host and its peers agree on it as on a placed node, and a save that kept a Saved
@@ -28,24 +29,24 @@ import type { CameraNode } from "./cameraNode";
  *
  * `spawnPlayer()` makes another copy whenever a script asks (a respawn); `player` is the latest.
  */
-export class PlayerSpawnNode extends Node {
+export class StartPointNode extends Node {
     /** The template the player is made from, by id (a renamed template keeps it); null for none. */
     public templateId: string | null = null;
 
     // Distinctive names: a script may extend this class, and a private field shadows a script method of the same
     // name (scripts compile separately and cannot see the clash).
-    private _playerSpawnCopy: Node | null = null;
-    private _playerSpawnWarned = false;
+    private _startPointCopy: Node | null = null;
+    private _startPointWarned = false;
     private _spawnMarkerRadius = 0.4;
     private _spawnMarkerHeight = 1.8;
 
     constructor(name: string, id: string = uuidv4()) {
-        super(name, 'playerSpawn', id);
+        super(name, 'startPoint', id);
     }
 
     /** The player this spawn made (or adopted from a save) last, while it is still in the scene; else null. */
     public get player(): Node | null {
-        const p = this._playerSpawnCopy;
+        const p = this._startPointCopy;
         return p && p.scene && !p.markForRemoval ? p : null;
     }
 
@@ -83,7 +84,7 @@ export class PlayerSpawnNode extends Node {
 
     /** @internal Node.spawn's hook: a spawn woken in a running scene makes its player, unless it has one. */
     protected override _cleoAfterWake(): void {
-        if (this.player || !playerSpawnsRun(this._scene)) return;
+        if (this.player || !startPointsRun(this._scene)) return;
         this._spawnAtStart();
     }
 
@@ -93,7 +94,7 @@ export class PlayerSpawnNode extends Node {
         if (!scene || !this.templateId) return this._spawnPlayerCopy(true);
         const restored = scene.getNodeById(this._derivedId(rootIdOf(getTemplate(this.templateId)?.node)));
         if (restored && !restored.markForRemoval) {
-            this._playerSpawnCopy = restored;
+            this._startPointCopy = restored;
             this._takeTheView(restored);
             return restored;
         }
@@ -101,6 +102,7 @@ export class PlayerSpawnNode extends Node {
     }
 
     private _derivedId(templateNodeId: string): string {
+        // Still `playerSpawn/`, the name it had when saves and multiplayer sessions began deriving ids from it.
         return stableHexId(`playerSpawn/${this.id}/${templateNodeId}`);
     }
 
@@ -112,9 +114,9 @@ export class PlayerSpawnNode extends Node {
             : !template ? `its template "${this.templateId}" is not in the game`
             : playerTemplateProblem(template.node);
         if (problem) {
-            if (!this._playerSpawnWarned) {
-                this._playerSpawnWarned = true;
-                Logger.warn(`Player Spawn '${this.name}' makes no player: ${problem}.`, 'Scene');
+            if (!this._startPointWarned) {
+                this._startPointWarned = true;
+                Logger.warn(`Start Point '${this.name}' makes no player: ${problem}.`, 'Scene');
             }
             return null;
         }
@@ -132,7 +134,7 @@ export class PlayerSpawnNode extends Node {
         // An instantiate into a scene that has not started attaches without settling which of its nodes start
         // asleep; a dormant child of the template must stay so.
         made.applySpawnRules();
-        this._playerSpawnCopy = made;
+        this._startPointCopy = made;
         this._takeTheView(made);
         return made;
     }
@@ -154,18 +156,18 @@ export class PlayerSpawnNode extends Node {
         const footprint = templateFootprint(templateNode);
         if (!footprint) return;
         const result = spawnClearance(footprint, { position: this.worldPosition, yawDeg: yaw },
-            spawnWorldOf(scene, (n) => n === this || n === this._playerSpawnCopy));
+            spawnWorldOf(scene, (n) => n === this || n === this._startPointCopy));
         if (!result.clear)
-            Logger.warn(`Player Spawn '${this.name}': '${templateName}' starts inside '${result.blockedBy}'; spawned anyway.`, 'Scene');
+            Logger.warn(`Start Point '${this.name}': '${templateName}' starts inside '${result.blockedBy}'; spawned anyway.`, 'Scene');
     }
 
     protected _serializePayload(): any {
-        return { playerSpawn: { templateId: this.templateId } };
+        return { startPoint: { templateId: this.templateId } };
     }
 
     public static parse(parent: Node, json: any) {
-        const node = new PlayerSpawnNode(json.name, json.id);
-        const id = json.playerSpawn?.templateId;
+        const node = new StartPointNode(json.name, json.id);
+        const id = readStartPointPayload(json)?.templateId;
         node.templateId = typeof id === 'string' && id ? id : null;
         Node.finishParse(node, parent, json);
     }
@@ -176,21 +178,21 @@ function rootIdOf(templateNode: any): string {
 }
 
 /** Whether a scene makes players: one that runs (Play, a published game), never one being edited. */
-function playerSpawnsRun(scene: Scene | null | undefined): boolean {
+function startPointsRun(scene: Scene | null | undefined): boolean {
     return !!scene && scene.spawnRulesEnabled !== false && !CleoEngine.authoringMode;
 }
 
 /**
- * The start of a scene's players: every awake Player Spawn makes (or adopts) its player, in tree order. Called by
+ * The start of a scene's players: every awake Start Point makes (or adopts) its player, in tree order. Called by
  * Scene.start after dormant nodes are settled and before any handler runs, so the copies join the construct,
  * spawn and start passes like placed nodes and every script's `@find` sees them.
  */
 export function spawnScenePlayers(scene: Scene): void {
-    if (!playerSpawnsRun(scene)) return;
-    const spawns: PlayerSpawnNode[] = [];
+    if (!startPointsRun(scene)) return;
+    const spawns: StartPointNode[] = [];
     const visit = (n: Node): void => {
         if (!n.spawned) return;
-        if (n instanceof PlayerSpawnNode) spawns.push(n);
+        if (n instanceof StartPointNode) spawns.push(n);
         for (const c of n.children) visit(c);
     };
     visit(scene.root);

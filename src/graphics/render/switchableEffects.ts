@@ -1,6 +1,6 @@
 import type { RenderSettings } from './settingsTypes';
 
-// The effects a game can switch on in play (`Game.updateRenderSettings`), and which of them a project can use.
+// The effects a game can switch on in play (`App.updateRenderSettings`), and which of them a project can use.
 //
 // A scene's shaders are built before it opens (Renderer.prepareShaders), and an effect off in its settings would
 // otherwise compile the first time a script turned it on, a stall in play. So the sweep prepares the switchable

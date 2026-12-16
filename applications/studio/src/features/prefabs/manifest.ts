@@ -36,7 +36,7 @@ export const PREFAB_CATEGORIES: readonly { id: PrefabCategory; label: string }[]
 
 /**
  * How a dropped entry enters the game:
- * - `spawn`: a player. A Player Spawn naming the template is placed where it is dropped (or the scene's Player
+ * - `spawn`: a player. A Start Point naming the template is placed where it is dropped (or the scene's Player
  *   Spawn is re-pointed at it), so the player is made there when the scene starts.
  * - `copy`: a copy of the template, placed where it is dropped, as a template dragged from the Assets explorer.
  * - `autoload`: the template joins the game's autoloads (made once when the game starts, kept across scenes).

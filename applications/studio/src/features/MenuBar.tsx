@@ -360,7 +360,7 @@ export default function MenuBar() {
       try {
         // Multi-scene game data: the open scene from the live editor (unsaved edits included), every other
         // scene loaded + re-resolved against the current libraries, textures embedded once. Scripts can
-        // switch scenes at runtime via Game.loadScene.
+        // switch scenes at runtime via App.loadScene.
         data = await buildMultiSceneGameData({
           mainSceneId, openSceneId, scenes: sceneList,
           liveScene: editorScene, liveScripts: scripts,

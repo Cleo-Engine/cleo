@@ -7,7 +7,7 @@ import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { spawnWorldOf } from '../src/core/scene/spawnWorld';
 import '../src/cleo';
 
-// Whether a template fits where a Player Spawn stands, from node data (an edited scene has no bodies). Standing on
+// Whether a template fits where a Start Point stands, from node data (an edited scene has no bodies). Standing on
 // a floor must read as clear; anything the template would start inside, as blocked, naming it.
 
 const T = { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] };
@@ -152,7 +152,7 @@ describe("a scene's solids", () => {
             collider('Dormant', { spawnOnStart: false }),
             collider('__debug__body_x'),
             { id: 'trig', name: 'Zone', type: 'trigger', ...T, children: [], sensor: { shapes: [{ type: 'box', width: 9, height: 9, depth: 9, offset: [0, 0, 0], rotation: [0, 0, 0] }] } },
-            { id: 'spawn', name: 'Spawn', type: 'playerSpawn', ...T, children: [collider('Own')], playerSpawn: { templateId: null } },
+            { id: 'spawn', name: 'Spawn', type: 'startPoint', ...T, children: [collider('Own')], startPoint: { templateId: null } },
         ]) parseNodeJson(scene.root, json);
         const spawn = scene.findNode('Spawn')!;
         const w = spawnWorldOf(scene, (n) => n === spawn);

@@ -122,7 +122,7 @@ describe('programsFor', () => {
 
 describe('what a script can switch on', () => {
     // The published settings are how a game starts. The Sandbox's player turns depth of field on when it aims
-    // (`Game.updateRenderSettings({ dofEnabled: true })`): published with it off, the game linked DOF's programs the
+    // (`App.updateRenderSettings({ dofEnabled: true })`): published with it off, the game linked DOF's programs the
     // first time a gun was raised.
     const listed = (sources: string[], render: Record<string, unknown> = { dofEnabled: false, ssrEnabled: false }) => {
         const use = createProgramUsage();
@@ -133,7 +133,7 @@ describe('what a script can switch on', () => {
 
     it('ships the programs of an effect a script turns on, though the settings leave it off', () => {
         expect(listed([])).not.toContain('dofGather');
-        const aimed = listed(['Game.updateRenderSettings({ dofEnabled: true, dofFocusDistance: f })']);
+        const aimed = listed(['App.updateRenderSettings({ dofEnabled: true, dofFocusDistance: f })']);
         expect(aimed).toEqual(expect.arrayContaining(['dofCoc', 'dofGather', 'dofComposite']));
         // Only what it names: SSR stays off.
         expect(aimed).not.toContain('ssr');

@@ -5,7 +5,7 @@
 
 /** Every Add-catalog id a scene_edit create takes as `type`, by the catalog's own categories. */
 export const ADD_TYPES = {
-    gameplay: ['empty', 'character', 'controller', 'playerSpawn', 'face', 'sequence', 'navMesh'],
+    gameplay: ['empty', 'character', 'controller', 'startPoint', 'face', 'sequence', 'navMesh'],
     cameras: ['perspectiveCamera', 'orthographicCamera', 'cameraRig'],
     lights: ['directionalLight', 'pointLight', 'spotlight', 'areaLight', 'skyLight'],
     audio: ['spatialSound', 'ambientSound', 'reverbZone', 'footsteps', 'music', 'dialogue'],

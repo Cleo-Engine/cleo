@@ -1,55 +1,55 @@
-# Scene and game
+# Scene and app
 
 Spawning things, moving between scenes, and the session-level facade.
 
-## The `Game` facade
+## The `App` facade
 
 The script-facing surface for anything above a single scene.
 
 ```ts
-import { Game } from 'cleo'
+import { App } from 'cleo'
 
-Game.loadScene(nameOrId: string, options?: { loadingScreen?: boolean | { title?: string } }): Promise<void>
-Game.onLoadProgress((fraction: number, stage: string) => void): () => void   // returns unsubscribe
-Game.preloadScene(nameOrId: string, options?: { onProgress?: (fraction, stage) => void }): Promise<boolean>
-Game.isSceneReady(nameOrId: string): boolean
-Game.releasePreload(nameOrId?: string): void
-Game.maxPreloadedScenes: number            // get and set: 1 by default, 0 turns preloading off
-Game.sceneName: string
-Game.sceneNames(): string[]
+App.loadScene(nameOrId: string, options?: { loadingScreen?: boolean | { title?: string } }): Promise<void>
+App.onLoadProgress((fraction: number, stage: string) => void): () => void   // returns unsubscribe
+App.preloadScene(nameOrId: string, options?: { onProgress?: (fraction, stage) => void }): Promise<boolean>
+App.isSceneReady(nameOrId: string): boolean
+App.releasePreload(nameOrId?: string): void
+App.maxPreloadedScenes: number            // get and set: 1 by default, 0 turns preloading off
+App.sceneName: string
+App.sceneNames(): string[]
 
-Game.isPaused: boolean
-Game.pause() ; Game.resume() ; Game.togglePause()
-Game.time: number                          // milliseconds of UNPAUSED game time (time scale applied)
+App.isPaused: boolean
+App.pause() ; App.resume() ; App.togglePause()
+App.time: number                          // milliseconds of UNPAUSED game time (time scale applied)
 
-Game.timeScale: number                     // get and set: 1 real time, 0.5 half speed, 0 stopped
-Game.slowMotion(scale: number, seconds: number, options?: { easeOut?: number }): void
-Game.hitStop(seconds?: number, scale?: number): void   // defaults 0.08 s at 0.2
-Game.clearSlowMotion(): void
-Game.effectiveTimeScale: number            // the scale the last frame ran at
-Game.unscaledDelta: number                 // the last frame's real delta, seconds
+App.timeScale: number                     // get and set: 1 real time, 0.5 half speed, 0 stopped
+App.slowMotion(scale: number, seconds: number, options?: { easeOut?: number }): void
+App.hitStop(seconds?: number, scale?: number): void   // defaults 0.08 s at 0.2
+App.clearSlowMotion(): void
+App.effectiveTimeScale: number            // the scale the last frame ran at
+App.unscaledDelta: number                 // the last frame's real delta, seconds
 
-Game.gravity: [number, number, number]     // get and set
+App.gravity: [number, number, number]     // get and set
 
-Game.getRenderSettings(): RenderSettings | undefined
-Game.updateRenderSettings(settings: Partial<RenderSettings>): void
+App.getRenderSettings(): RenderSettings | undefined
+App.updateRenderSettings(settings: Partial<RenderSettings>): void
 
-Game.movieRender: { sequenceNodeId, sequenceName, width, height, fps } | null   // the movie being rendered
+App.movieRender: { sequenceNodeId, sequenceName, width, height, fps } | null   // the movie being rendered
 ```
 
 ```ts
 export default class PlayButtonNode extends UIButtonNode {
-  onPress() { Game.loadScene('Level 1') }
+  onPress() { App.loadScene('Level 1') }
 }
 ```
 
-`Game.loadScene` throws, at the call, if no host is installed. That only happens outside Studio
+`App.loadScene` throws, at the call, if no host is installed. That only happens outside Studio
 and the published player, so in practice it always works. The promise resolves once the new scene
 has started.
 
 The scene left behind is taken apart: each of its nodes loses its parent, its children and its scene,
 so anything still holding one keeps that node, not the whole scene. A script that awaits
-`Game.loadScene` resumes on a node of the scene it left. There, `this.scene` is null, finders find
+`App.loadScene` resumes on a node of the scene it left. There, `this.scene` is null, finders find
 nothing and timers do not run. Do the work for the new scene in that scene's own scripts.
 
 The new scene brings its own render settings: what its scene saved, applied before it starts. So a
@@ -67,10 +67,10 @@ new scene's first frames run smoothly. The progress is the host's real stages:
 - building it;
 - starting.
 
-To drive a loading UI of your own, use `Game.onLoadProgress`.
+To drive a loading UI of your own, use `App.onLoadProgress`.
 
 ```ts
-Game.loadScene('Crypt', { loadingScreen: { title: 'The Crypt' } })
+App.loadScene('Crypt', { loadingScreen: { title: 'The Crypt' } })
 ```
 
 > A menu that turned the Gameplay input map off must turn it back on **before** `loadScene`. A scene
@@ -78,13 +78,13 @@ Game.loadScene('Crypt', { loadingScreen: { title: 'The Crypt' } })
 
 ### Preloading the next scene
 
-`Game.preloadScene` builds a scene while the player is still in this one, so that `Game.loadScene` later
+`App.preloadScene` builds a scene while the player is still in this one, so that `App.loadScene` later
 enters it at once, with no loading screen. Call it when the player is heading that way: on entering the room
 before the door, not when the door opens.
 
 ```ts
 // @/Game/Scripts/Preload Zone
-import { Node, TriggerNode, Game, type SceneName } from 'cleo'
+import { Node, TriggerNode, App, type SceneName } from 'cleo'
 import { attribute } from 'cleo/decorators'
 
 /** Builds the scene behind the next door as the player walks into this room. */
@@ -92,7 +92,7 @@ export default class PreloadZoneNode extends TriggerNode {
   @attribute next: SceneName = ''
 
   onTriggerEnter(other: Node) {
-    if (this.next && other.isInGroup('player')) Game.preloadScene(this.next)
+    if (this.next && other.isInGroup('player')) App.preloadScene(this.next)
   }
 }
 ```
@@ -101,8 +101,8 @@ export default class PreloadZoneNode extends TriggerNode {
 // The door: whatever is left of the build happens while it opens.
 async open() {
   this.playOpening()
-  await Game.preloadScene(this.next)
-  Game.loadScene(this.next, { loadingScreen: { title: 'The Crypt' } })
+  await App.preloadScene(this.next)
+  App.loadScene(this.next, { loadingScreen: { title: 'The Crypt' } })
 }
 ```
 
@@ -119,12 +119,12 @@ walks into the room, not at the door.
   another. Pass `loadingScreen: false` to wait without the screen.
 - **Never preloaded:** `loadScene` loads as before.
 
-`Game.preloadScene` resolves `true` once the scene is ready. It resolves `false` for the scene being played,
+`App.preloadScene` resolves `true` once the scene is ready. It resolves `false` for the scene being played,
 for an unknown name, or with preloading off. Asking again for a scene being built joins that build.
 
-One scene is held at a time by default: preloading another lets the first go. Raise `Game.maxPreloadedScenes`
+One scene is held at a time by default: preloading another lets the first go. Raise `App.maxPreloadedScenes`
 for a room with two exits. Each held scene keeps its own meshes and baked data in memory beside the one being
-played. `Game.releasePreload` lets go of a held scene early, for example when the player turns back.
+played. `App.releasePreload` lets go of a held scene early, for example when the player turns back.
 
 What the player leaves in a scene comes back as they left it (see [Saving and loading](save-game.md)). If
 the player leaves that scene, or a save loads, after the scene was preloaded, it is built again when entered,
@@ -335,20 +335,20 @@ after: a music director, the player's inventory, a quest log, a pause menu. The 
 Project ▸ Published game ▸ **Autoloads**; they work the same in Play, in a published game and on a NetSync host.
 
 ```ts
-Game.autoload<T>(name: string): T | undefined   // by its template's name (or id)
-Game.autoloads: Node[]                          // all of them, in the project's order
+App.autoload<T>(name: string): T | undefined   // by its template's name (or id)
+App.autoloads: Node[]                          // all of them, in the project's order
 ```
 
 ```ts
 export default class DoorNode extends Node {
   onTriggerEnter() {
-    Game.autoload<QuestLogNode>('Quest Log')?.complete('Find the door')
-    Game.loadScene('Crypt')   // the quest log comes along, with everything it knows
+    App.autoload<QuestLogNode>('Quest Log')?.complete('Find the door')
+    App.loadScene('Crypt')   // the quest log comes along, with everything it knows
   }
 }
 ```
 
-The first scene makes them (in the order listed), and they start with it. On every `Game.loadScene` the same
+The first scene makes them (in the order listed), and they start with it. On every `App.loadScene` the same
 nodes move into the new scene before the old one is taken apart: their fields, their pending `after`/`every`
 timers and their input handlers come with them, and they neither start nor spawn again. Their ids are derived from
 their template's, so they are the same in every run and on every NetSync peer.
@@ -368,11 +368,11 @@ place rather than before. `scene.pinnedCamera` reads the pin back (null when not
 ## Sequences
 
 A **Sequence** node plays a cinematic: a timeline of tracks that move a camera along a path, cut between
-cameras, animate properties (a UI fade, a script field, a renderer setting, `Game.timeScale`) and call
+cameras, animate properties (a UI fade, a script field, a renderer setting, `App.timeScale`) and call
 methods at given moments. Play one by name, or through the node:
 
 ```ts
-const tour = Game.playSequence('Valley Tour')          // the player, or undefined (with a warning)
+const tour = App.playSequence('Valley Tour')          // the player, or undefined (with a warning)
 await tour?.finished                                    // 'finished' or 'stopped'
 
 const intro = this.findNode('Intro') as SequenceNode
@@ -390,7 +390,7 @@ intro.onEvent((name, key) => { /* every event key it passes */ })
   director, or on the node in a slot. They fire as the playhead passes them, never on a `seek`.
 - **It runs before every `onUpdate`**, in the scene's sequence pass, so a script reads this frame's values
   and a camera the sequence moves renders the frame it moved.
-- **Its clock** is game time (it follows `Game.timeScale`, and stops with `Game.pause()`) unless the
+- **Its clock** is game time (it follows `App.timeScale`, and stops with `App.pause()`) unless the
   sequence says `real`.
 - **Script sections** give a method a stretch of time instead of a moment. It is called with a context as
   the playhead enters the section, every frame inside it, and as it leaves (on `stop()` too), so the
@@ -405,7 +405,7 @@ intro.onEvent((name, key) => { /* every event key it passes */ })
 ### Movies
 
 The Sequencer's **Render** films a sequence offline ([Render Movie](../studio/sequencer.md#render-movie)).
-While it does, `Game.movieRender` names the Sequence node being filmed, from before the scene starts, and it
+While it does, `App.movieRender` names the Sequence node being filmed, from before the scene starts, and it
 is `null` the rest of the time. A game whose cinematic starts from its own UI (a title menu's "Play intro")
 checks it in `onStart` and plays the sequence at once, since nobody is there to press the button; otherwise
 the movie plays the sequence itself. The game's clock is the movie's for the duration: `onUpdate`'s delta is
@@ -414,7 +414,7 @@ exactly a frame (or a sample) of it, and input is ignored.
 ```ts
 onStart() {
   this.openMenu()
-  if (Game.movieRender?.sequenceNodeId === this.intro.id) this.playIntro()
+  if (App.movieRender?.sequenceNodeId === this.intro.id) this.playIntro()
 }
 ```
 

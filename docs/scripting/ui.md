@@ -172,15 +172,15 @@ widget**, with the widget as its first argument, and bubbles up through its ance
 script on a menu's root therefore hears every widget under it:
 
 ```ts
-import { Game, UIRootNode, UISliderNode } from 'cleo'
+import { App, UIRootNode, UISliderNode } from 'cleo'
 import { eventListener } from 'cleo/decorators'
 
 export default class PauseMenuNode extends UIRootNode {
   @eventListener('ui:Pressed', { where: { name: 'Resume' } })
-  resume() { this.visible = false; Game.resume() }
+  resume() { this.visible = false; App.resume() }
 
   @eventListener('ui:Pressed', { where: { name: 'Quit' } })
-  quit() { Game.loadScene('Title') }
+  quit() { App.loadScene('Title') }
 
   @eventListener('ui:ValueChanged', { where: { name: 'Volume' } })
   volume(_slider: UISliderNode, value: number) { /* … */ }
@@ -222,12 +222,12 @@ onSubmit(value: string): void            // UITextInputNode
 ```
 
 ```ts
-import { UIButtonNode, Game } from 'cleo'
+import { UIButtonNode, App } from 'cleo'
 
 export default class PlayButtonNode extends UIButtonNode {
   public targetScene: string = 'Level 1'
 
-  onPress() { Game.loadScene(this.targetScene) }
+  onPress() { App.loadScene(this.targetScene) }
 }
 ```
 
@@ -256,12 +256,12 @@ Tab and Shift+Tab move along the tree, round and round. Left and right move a fo
 value instead of the focus (up and down, for a vertical one).
 
 ```ts
-import { Game, UIRootNode, UIButtonNode } from 'cleo'
+import { App, UIRootNode, UIButtonNode } from 'cleo'
 import { eventListener } from 'cleo/decorators'
 
 export default class PauseMenuNode extends UIRootNode {
   open() {
-    Game.pause()
+    App.pause()
     this.visible = true
     this.getNode<UIButtonNode>('Card/Resume')?.focus()   // the pad and keys now move through this menu
   }
@@ -271,7 +271,7 @@ export default class PauseMenuNode extends UIRootNode {
 
   close() {
     this.visible = false
-    Game.resume()
+    App.resume()
   }
 }
 ```
@@ -414,7 +414,7 @@ behave:
 
 ```ts
 open() {
-  Game.pause()
+  App.pause()
   Input.disableMap('Gameplay')
   Input.releaseMouse()
   this.visible = true
@@ -423,7 +423,7 @@ open() {
 close() {
   this.visible = false
   Input.enableMap('Gameplay')
-  Game.resume()
+  App.resume()
 }
 ```
 
@@ -533,4 +533,4 @@ If you compute your own rectangles: `uiSetRect`, `uiSolveRect`, `uiRootScale`, `
 
 ## See also
 
-[UI (editor)](../studio/ui.md) · [Node types → UI](../reference/node-types.md#ui) · [Scene and game](scene-and-game.md)
+[UI (editor)](../studio/ui.md) · [Node types → UI](../reference/node-types.md#ui) · [Scene and app](scene-and-app.md)

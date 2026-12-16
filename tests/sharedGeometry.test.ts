@@ -13,7 +13,7 @@ import { Node } from '../src/core/scene/nodes/node';
 import { adoptResidentMeshes } from '../src/core/scene/meshResidency';
 
 // A scene that places an asset another live scene has (the one being played, one built ahead with
-// Game.preloadScene), at any transform, takes the same Geometry and the same uploaded mesh: nothing is read or
+// App.preloadScene), at any transform, takes the same Geometry and the same uploaded mesh: nothing is read or
 // uploaded again. Shared by key and counted, so the last model to let go frees it, and never before.
 
 beforeAll(() => {

@@ -75,7 +75,7 @@ export default class Hollow extends EnemyBase { … }
   Module**, or just write one. A module is never attached to a node; the node script picker does
   not list it.
 - **A module runs once and is shared.** Every script importing it gets the same instance, and its
-  top-level state lives for the whole game session, across `Game.loadScene`. A node's own script
+  top-level state lives for the whole game session, across `App.loadScene`. A node's own script
   still runs once per node.
 - **Base classes are inherited for real.** A class script extending another script's class gets its
   methods, getters and field defaults, and its fields appear in the inspector. A derived field's

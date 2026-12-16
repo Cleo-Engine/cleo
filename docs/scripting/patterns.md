@@ -191,7 +191,7 @@ are all cheap to check once.
 ```ts
 export default class PlayButtonNode extends UIButtonNode {
   public targetScene: string = 'Level 1'
-  onPress() { Game.loadScene(this.targetScene) }
+  onPress() { App.loadScene(this.targetScene) }
 }
 ```
 
@@ -199,10 +199,10 @@ export default class PlayButtonNode extends UIButtonNode {
 
 ```ts
 public togglePause(): void {
-  Game.togglePause()
-  if (Game.isPaused) { Input.enableMap('UI');  Input.disableMap('Gameplay') }
+  App.togglePause()
+  if (App.isPaused) { Input.enableMap('UI');  Input.disableMap('Gameplay') }
   else               { Input.enableMap('Gameplay'); Input.disableMap('UI') }
-  this.findNode('PauseMenu')?.[Game.isPaused ? 'spawn' : 'despawn']()
+  this.findNode('PauseMenu')?.[App.isPaused ? 'spawn' : 'despawn']()
 }
 ```
 

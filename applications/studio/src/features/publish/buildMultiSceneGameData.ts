@@ -29,7 +29,7 @@ import { expandStoredScene } from '../../utils/storedScenes'
 import { faceTextureIds, runtimeFaces } from '../../utils/faces'
 
 // game.json v2: a multi-scene published game. The entry (main) scene runs first; scripts call
-// Game.loadScene(name|id) to switch at runtime. Textures are serialized ONCE at the top level (they are
+// App.loadScene(name|id) to switch at runtime. Textures are serialized ONCE at the top level (they are
 // global) and every scene's tree goes through the same buildGameData path as a single-scene publish.
 // Closed scenes are re-resolved against the current asset libraries first (resyncScene). Each scene
 // carries its own render settings, which the player applies as it starts that scene: a dark interior
@@ -132,7 +132,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     scenes[meta.id] = { name: meta.name, scene: gd.scene, ...(data.config?.render ? { render: data.config.render } : {}) }
   }
 
-  // Templates once, like textures: the runtime registry is global and a Game.loadScene switch must not
+  // Templates once, like textures: the runtime registry is global and a App.loadScene switch must not
   // invalidate what a script can still instantiate. Every template ships — a script may name any of them.
   // Baked before the strips below, which apply to templates too.
   const libs = src.libs as any
@@ -140,7 +140,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     libs.animControllers && libs.boneMasks && libs.poseAssets
       ? { controllers: libs.animControllers, boneMasks: libs.boneMasks, poses: libs.poseAssets, animationFields: libs.animationFields ?? [], ...(libs.motionDatabases ? { motionDatabases: libs.motionDatabases } : {}) }
       : undefined)
-  // Script modules ONCE for the whole game, like templates: a module's state lives across Game.loadScene,
+  // Script modules ONCE for the whole game, like templates: a module's state lives across App.loadScene,
   // and two scenes importing the same helper must get the same instance. Every scene and template is
   // stamped with its scripts' paths in place, and the union of their import closures ships here.
   let modules: Record<string, string> | undefined

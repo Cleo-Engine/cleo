@@ -124,7 +124,7 @@ export function useViewportKeys(opts: Options): void {
       live.current.ui?.endNudge()
       buttons = e.buttons
       const v = viewport()
-      // The game UI drawn over the view (UI mode's elements, its grips) is the view too, though it is not inside it.
+      // The UI drawn over the view (UI mode's elements, its grips) is the view too, though it is not inside it.
       lastDownInViewport = !!v && (v.contains(e.target as globalThis.Node) || !!(e.target as Element | null)?.closest?.('[data-ui-editor-layer]'))
       // A press in the view stops a glide toward a bookmark: the user has taken the camera.
       if (lastDownInViewport) cancelViewGlide()

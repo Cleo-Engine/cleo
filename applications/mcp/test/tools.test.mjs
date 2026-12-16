@@ -19,7 +19,7 @@ test('every tool loads up front, and execute_js asks for no per-call approval', 
 
 test('the whole catalog stays within budget', () => {
     const total = defs.reduce((n, d) => n + size(d), 0);
-    // Raised with the game UI tools: game_ui (27,000) and the UI presets and nodes in scene_edit's type list (28,000).
+    // Raised with the UI tools: ui (27,000) and the UI presets and nodes in scene_edit's type list (28,000).
     // scene_edit's own raised again (7,700 -> 8,000) with the 23 primitive and complex geometries in its type list.
     // 0.8 (asset_read/asset_write, project, asset_import, world_edit, folders, batches): 37,500, with scene_edit's
     // type list cut to a brief one so that it shrinks.
@@ -64,8 +64,8 @@ test('play_control takes input and watch, and its timeout covers the input', () 
     assert.equal(runLengthSeconds({ action: 'run' }), 1.5);
 });
 
-test('game_ui reads, presses and navigates, with steps named rather than keys', () => {
-    const ui = schema(tool('game_ui'));
+test('ui reads, presses and navigates, with steps named rather than keys', () => {
+    const ui = schema(tool('ui'));
     assert.ok(ui.safeParse({ action: 'tree', root: '/Pause Menu' }).success);
     assert.ok(ui.safeParse({ action: 'press', node: '/Pause Menu/Volume', value: 0.5 }).success);
     assert.ok(ui.safeParse({ action: 'press', node: 'Name', value: 'Ada', submit: true }).success);

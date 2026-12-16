@@ -7,14 +7,14 @@ scope overlay.
 ## Render settings
 
 ```ts
-Game.getRenderSettings(): RenderSettings | undefined
-Game.updateRenderSettings(settings: Partial<RenderSettings>): void
+App.getRenderSettings(): RenderSettings | undefined
+App.updateRenderSettings(settings: Partial<RenderSettings>): void
 ```
 
 Partial-safe, so you write only what you are changing:
 
 ```ts
-Game.updateRenderSettings({ saturation: 0.4, vignetteStrength: 0.6 })
+App.updateRenderSettings({ saturation: 0.4, vignetteStrength: 0.6 })
 ```
 
 Every field is in [Render settings](../reference/render-settings.md).
@@ -27,7 +27,7 @@ undoes it in Studio.
 ```ts
 onUpdate(delta: number) {
   const t = this.progress                       // 0 at dusk, 1 at dawn
-  Game.updateRenderSettings({
+  App.updateRenderSettings({
     saturation:       lerp(0.7, 1.0, t),
     vignetteStrength: lerp(0.55, 0.15, t),
   })
@@ -41,7 +41,7 @@ Saturation and vignette are cheap and safe to write every frame.
 > `exposureCompensationCurve` (`[ev100, stops]` keys on the metered EV), set once:
 >
 > ```ts
-> Game.updateRenderSettings({ exposureCompensationCurve: [[-2, -2.5], [4, -1.75], [9, -0.5], [12, 0]] })
+> App.updateRenderSettings({ exposureCompensationCurve: [[-2, -2.5], [4, -1.75], [9, -0.5], [12, 0]] })
 > ```
 >
 > With auto-exposure on, the renderer ignores `exposure` entirely. And `exposureMinEV` is a

@@ -38,7 +38,7 @@ icons, the node's card in the inspector, the [Assets](assets.md) panel and the d
 | Mint | Geometry & materials | Models and shapes | Model, Material, Material Instance, Texture, Image |
 | Coral | Effects | Decal, Particle System, Sprite Effect, Force Field | Particle System |
 | Steel | Physics | Collider, Trigger, Cloth, Vehicle, Wheel | — |
-| Green | Logic | Empty, Character, Controller, Player Spawn, Nav Mesh | Script, AI Brain |
+| Green | Logic | Empty, Character, Controller, Start Point, Nav Mesh | Script, AI Brain |
 | Peach | Cameras & cinematics | Camera, Camera Rig, Sequence | Sequence |
 | Gold | Animation | Face | Animation, Animator, Blend Space, Rig, Bone Mask, Pose, Face |
 | Lime | 2D | Sprites, Tilemap, Camera 2D, Room, Parallax Layer, the 2D bodies, Light Occluder 2D | Tileset, Sprite Animation |
@@ -158,7 +158,7 @@ and a 2D scene's in [2D](#2d).
 | **Empty** | A bare node: a transform, children, somewhere to hang a script. |
 | **Character** | The body a controller drives, standing in a [Collider](physics.md#character-setup) that holds its capsule (mass 1, no friction, no tipping). The Character is what gets selected. |
 | **Controller** | The brain that drives a character: the player's input or an AI's decisions. Point it at a Character; see [Controller](node-inspector.md#logic). |
-| **Player Spawn** | Where the player starts: names a template a player drives and makes a copy of it there when the scene starts. Its arrow and disc show green where the template fits, red where it would start inside something. See [Player Spawn](node-inspector.md#player-spawn). |
+| **Start Point** | Where the player starts: names a template a player drives and makes a copy of it there when the scene starts. Its arrow and disc show green where the template fits, red where it would start inside something. See [Start Point](node-inspector.md#start-point). |
 | **Nav Mesh** | The walkable surface AI characters find their way on, baked inside a `20 × 10 × 20` box. See [Navigation meshes](ai-agents.md#navigation-meshes). |
 | **Sequence** | Plays a cinematic: a `.sequence` asset's camera paths, cuts, property animation and script calls, edited in [Sequencer mode](sequencer.md). |
 | **Face** | A character's face: put it under the character's root, and it moves the morphs and face bones of every model under that root as one face, blinks and looks. See [Faces](faces.md#the-face-node). |
@@ -880,7 +880,7 @@ animation and template tabs.
 | Tile collision | off — 2D only: each tilemap as the 2D physics reads it, the outline of its solid regions in red, one-way platforms' tops in amber and slopes' floor lines in cyan; it follows the brush as you paint |
 | Light occluders | on — 2D only: the outline of each [Light Occluder 2D](tilemap-2d.md#light-occluder-2d), in lilac; they draw nothing in the game, so this is how they are seen and picked |
 | Preview particles | on — whether particle effects simulate while you author; editor only, since a running game always simulates them |
-| Game UI | off — always shown in UI mode and in Play |
+| UI | off — always shown in UI mode and in Play |
 | Reference grid | on |
 
 An icon grows as the camera nears it until it is 64 pixels tall, then stays that size, so it is never

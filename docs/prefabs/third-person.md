@@ -2,7 +2,7 @@
 
 Explore a level in third person: an animated mannequin that walks, jogs, sprints, jumps and crouches, with a camera
 that orbits it and pulls in at walls. Drag **Third Person** from the [Prefabs](../studio/prefabs.md) tab onto the
-floor of a level that has colliders. A Player Spawn appears where you dropped it; press **Play** and click the view
+floor of a level that has colliders. A Start Point appears where you dropped it; press **Play** and click the view
 to take the mouse.
 
 It builds on [Gameplay Core](gameplay-core.md), which comes with it. Its files are in `/Prefabs/Third Person`.

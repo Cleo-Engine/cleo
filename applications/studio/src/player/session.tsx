@@ -320,7 +320,7 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
 
 /**
  * The agent's screenshot of this game (Studio's view_capture or play_control capture with `window`): the canvas right
- * after a frame is presented, with the game UI drawn over it, as Studio's own captures are taken.
+ * after a frame is presented, with the UI drawn over it, as Studio's own captures are taken.
  */
 async function answerCapture(reqId: number, maxSize: number, format: 'jpeg' | 'png'): Promise<void> {
   try {

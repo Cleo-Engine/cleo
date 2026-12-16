@@ -34,7 +34,7 @@ function refused(reason: string | null): boolean {
 }
 import { modelLodLevelCount } from '../../utils/models'
 import {
-  collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedTemplateIds, collectPlayerSpawnTemplateIds,
+  collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedTemplateIds, collectStartPointTemplateIds,
   collectReferencedTerrainMaterialIds, collectReferencedTextureIds,
   collectReferencedSoundIds,
   collectReferencedAudioIds, collectReferencedScriptIds,
@@ -144,7 +144,7 @@ export function useFileManagerBridge() {
     switch (entry.kind) {
       case 'material': return collectReferencedMaterialIds(scene, l.models).has(entry.assetId)
       case 'terrainMaterial': return collectReferencedTerrainMaterialIds(scene).has(entry.assetId)
-      case 'template': return collectReferencedTemplateIds(scene).has(entry.assetId) || collectPlayerSpawnTemplateIds(scene).has(entry.assetId)
+      case 'template': return collectReferencedTemplateIds(scene).has(entry.assetId) || collectStartPointTemplateIds(scene).has(entry.assetId)
       case 'model': return collectReferencedModelIds(scene).has(entry.assetId)
       case 'script': return collectReferencedScriptIds(scene).has(entry.assetId)
       case 'animationField': return collectReferencedAnimationFieldIds(scene).has(entry.assetId)

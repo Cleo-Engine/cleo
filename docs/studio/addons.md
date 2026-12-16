@@ -35,7 +35,7 @@ Addons that add to Studio itself: its panels, its tools and where its assets com
   [Asset sources](asset-sources.md).
 - **Cleo Prefabs** — Cleo's ready-made gameplay in a **Prefabs** dock tab: a first-person or third-person player, a
   shooter, and the kits they build on. Drag one onto the viewport and it is installed in `/Prefabs` and placed, a
-  player as a Player Spawn. On for every new project. See [Prefabs](prefabs.md).
+  player as a Start Point. On for every new project. See [Prefabs](prefabs.md).
 - **Poly Haven** *(experimental)* — Poly Haven's free CC0 models, materials and HDRI skies in a **Poly Haven** dock tab.
   Drag one onto the viewport or the Assets explorer and it is downloaded, imported and placed. Off until a project
   turns it on. See [Poly Haven](poly-haven.md) and [Asset sources](asset-sources.md).

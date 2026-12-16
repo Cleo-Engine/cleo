@@ -175,7 +175,7 @@ describe('what the project uses', () => {
     expect(names).toEqual(expect.arrayContaining(['decalSurface', 'decalResolve', 'decalColor', 'tilemap']))
     expect(names).not.toContain('bloom')
     expect(names).not.toContain('dofGather')
-    const scripted = scenePrograms(sceneProgramSource(blob, [{ source: 'Game.updateRenderSettings({ dofEnabled: true })' }, { source: 42 }]))
+    const scripted = scenePrograms(sceneProgramSource(blob, [{ source: 'App.updateRenderSettings({ dofEnabled: true })' }, { source: 42 }]))
     expect(scripted).toEqual(expect.arrayContaining(['dofCoc', 'dofGather', 'dofComposite']))
     expect(scenePrograms(sceneProgramSource(null)).length).toBeGreaterThan(0)
   })

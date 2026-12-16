@@ -138,7 +138,7 @@ music.timeOfPress(press)                  // the audio-clock time it was heard a
 ```
 
 `AudioManager.Instance.clock` is the clock itself (`heardNow()`, `ctxAtPerf(ms)`, `perfAtCtx(t)`, `outputDelay`):
-what maps an input event's time onto the audio clock and back. The music clock does not follow `Game.timeScale`: a
+what maps an input event's time onto the audio clock and back. The music clock does not follow `App.timeScale`: a
 hit-stop or slow motion slows the game, never the music. The tempo map behind every beat is `tempoMap(music)`
 (`secondsAtBeat`, `beatAtSeconds`, `beatAtBar`, `barAt`).
 
@@ -234,7 +234,7 @@ onValueChanged(value: number) {
 ```
 
 Every move is smoothed (a few milliseconds even at `seconds = 0`), so a fader never clicks. A bus marked
-**Pauses with game** pauses its voices while `Game.pause()` holds, and resumes them after.
+**Pauses with game** pauses its voices while `App.pause()` holds, and resumes them after.
 
 ### Snapshots
 
@@ -342,4 +342,4 @@ how loudly a guard could have heard something — to match what the player hears
 
 ## See also
 
-[Audio (editor)](../studio/audio.md) · [Scene and game](scene-and-game.md)
+[Audio (editor)](../studio/audio.md) · [Scene and app](scene-and-app.md)

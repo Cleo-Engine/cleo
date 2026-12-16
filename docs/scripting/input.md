@@ -111,7 +111,7 @@ interface ActionState {
 For a global listener that is not tied to a node:
 
 ```ts
-const stop = Input.onAction('Pause', state => { if (state.started) Game.togglePause() })
+const stop = Input.onAction('Pause', state => { if (state.started) App.togglePause() })
 // '*' matches every action
 stop()      // unsubscribe
 ```
@@ -145,7 +145,7 @@ Input.mouse.nx / .ny                // the same, 0..1
 Input.mouse.deltaX / .deltaY        // movement this frame (the only motion while captured)
 Input.mouse.wheelX / .wheelY        // scroll this frame
 Input.mouse.overCanvas              // the cursor is over the game
-Input.mouse.overUI                  // ...over an interactive Game UI node, or an open menu screen
+Input.mouse.overUI                  // ...over an interactive UI node, or an open menu screen
 
 Input.mouse.down(button?)           // held        — 'left' (default) | 'middle' | 'right' | 'back' | 'forward'
 Input.mouse.pressed(button?)        // went down this frame (a press + release in one frame still reports)
@@ -213,9 +213,9 @@ a click handler or a button press, not from `onStart`.
 
 `releaseMouse` keeps the cursor free. In Play and in a published game a click on the game normally takes
 the mouse, but after `releaseMouse` it does not, until the game calls `captureMouse`, resumes from
-`Game.pause()` or enables an input map again. That is what a menu needs: it opens with
+`App.pause()` or enables an input map again. That is what a menu needs: it opens with
 `releaseMouse()`, and a click on its backdrop cannot hide the cursor under it. Closing it the usual way
-(`Game.resume()`, or `Input.enableMap('Gameplay')`) lets the next click take the mouse again.
+(`App.resume()`, or `Input.enableMap('Gameplay')`) lets the next click take the mouse again.
 
 The default `Look` binding already handles both cases: mouse movement drives it when the pointer is
 locked **or** while the left button is held, and never when the cursor is merely passing over the

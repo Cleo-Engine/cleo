@@ -11,9 +11,9 @@ import { Logger } from '../logger';
 // the published player, a NetSync host) hands each scene it starts to `bringAutoloads`. The first time they are
 // instantiated in it, like any spawned copy, and start with it; after that the very same nodes are carried into the
 // next scene before the one left is taken apart: their state, timers and input routing go with them, and they
-// neither start nor spawn again. A script finds one with `Game.autoload('Music')`.
+// neither start nor spawn again. A script finds one with `App.autoload('Music')`.
 //
-// Their ids come from their template's (as a Player Spawn's do), so every run and every NetSync peer has the same.
+// Their ids come from their template's (as a Start Point's do), so every run and every NetSync peer has the same.
 // Physics is the scene's: a collider in an autoload does not carry across a switch, so keep them to logic and UI.
 
 interface Autoload {

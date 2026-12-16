@@ -35,7 +35,7 @@ import { project } from './project'
 import { worldEdit } from './worldEdit'
 import { assetImport } from './imports'
 import { assetSearch } from './sources'
-import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
+import { startPointStatus } from '../../utils/startPointStatus'
 import { describeLayer } from './tilemapLayers'
 import { effectsBlock } from './effects/effects'
 import { assetUseEffects } from './effects/assetEffects'
@@ -85,9 +85,9 @@ function flagsFor(h: BridgeHost, withs: ReadonlySet<string>) {
     if (typeof matId === 'string') out.push(`material=${materials.find(m => m.id === matId)?.name ?? '?'}`)
     if (n instanceof cleo.SpriteNode && n.tileset) out.push(`tileset=${tilesets.find(t => t.id === n.tileset!.id)?.name ?? n.tileset.id}`)
     if (n instanceof cleo.SequenceNode && n.sequenceId) out.push(`sequence=${sequences.find(q => q.id === n.sequenceId)?.name ?? '?'}`)
-    // A Player Spawn: the template its player is made from, and whether it fits there (its viewport marker's finding).
-    if (n instanceof cleo.PlayerSpawnNode) {
-      const s = playerSpawnStatus.get(n.id)
+    // A Start Point: the template its player is made from, and whether it fits there (its viewport marker's finding).
+    if (n instanceof cleo.StartPointNode) {
+      const s = startPointStatus.get(n.id)
       out.push(`player=${n.templateId ? templates.find(t => t.id === n.templateId)?.name ?? '(missing)' : 'none'}`)
       if (s?.state === 'clear') out.push('fits')
       else if (s?.state === 'blocked') out.push(`blocked by ${s.blockedBy}`)

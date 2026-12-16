@@ -13,8 +13,8 @@ a host — is described in [Options](options.md#netsync).
 
 A joining player gets a character the level placed for a player (a Character driven by a Controller whose control
 is *Player*) while one is free, then a copy of the **Player template** at the **Spawn point**. A
-[Player Spawn](node-inspector.md#player-spawn)'s player counts as placed: every machine makes it as the level
-starts, on the same ids. With no Player template set, a player beyond those gets a copy of a Player Spawn's
+[Start Point](node-inspector.md#start-point)'s player counts as placed: every machine makes it as the level
+starts, on the same ids. With no Player template set, a player beyond those gets a copy of a Start Point's
 template at that spawn, the spawns taken in turn. When the player leaves, the copy goes and a level character
 waits for the next one.
 

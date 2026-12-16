@@ -28,7 +28,7 @@ function socketModelsIn(root: Node, exclude: Node, out: ModelNode[]): void {
  */
 const NEVER_HELD = new Set([
   'navMesh', 'skybox', 'landscape', 'tilemap', 'volumetricClouds', 'skyAtmosphere', 'skyLight', 'wind', 'weather', 'lightProbe', 'exposureVolume', 'reverbZone', 'giVolume', 'volumetricFog', 'occlusionVolume',
-  'decal', 'character', 'controller', 'sequence', 'playerSpawn',
+  'decal', 'character', 'controller', 'sequence', 'startPoint',
 ])
 
 export default function SocketAttachSlot({ node }: { node: Node }) {

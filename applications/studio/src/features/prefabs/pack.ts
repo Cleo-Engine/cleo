@@ -433,7 +433,7 @@ export function buildPrefabPack(project: PackProject, draft: PrefabDraft, opts: 
 
   // --- spawn entries must be players ---------------------------------------------------------------------
   for (const { e, t } of entryRefs) if (t && e.placement === 'spawn' && !isPlayerTemplate(t.nodeJson))
-    errors.push(`"${e.label ?? t.name}" is placed by a Player Spawn but is no player: it needs a Controller with Source Player controlling a Character inside it.`)
+    errors.push(`"${e.label ?? t.name}" is placed by a Start Point but is no player: it needs a Controller with Source Player controlling a Character inside it.`)
 
   // --- input, features, credits ------------------------------------------------------------------------
   const inputMap = (libs.inputMap ?? DEFAULT_INPUT_MAP) as InputMap

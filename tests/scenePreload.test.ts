@@ -6,13 +6,13 @@ vi.mock('../src/core/screens/loadingScreen', async (importOriginal) => {
     return { ...actual, openScreen: vi.fn(() => ({ update: vi.fn(), close: vi.fn(async () => {}) })) };
 });
 
-import { Game, setGameHost, type GameHost, type PreparedScene } from '../src/core/game';
+import { App, setGameHost, type GameHost, type PreparedScene } from '../src/core/app';
 import { openScreen } from '../src/core/screens/loadingScreen';
 import { Scene } from '../src/core/scene/scene';
 import { parseRuntimeScene, resetSaveSession } from '../src/core/save/session';
 
-// Game.preloadScene builds a scene while the player is still somewhere else (a trigger in the room before the
-// door), and Game.loadScene then enters it at once, with no loading screen. One still building shows the screen
+// App.preloadScene builds a scene while the player is still somewhere else (a trigger in the room before the
+// door), and App.loadScene then enters it at once, with no loading screen. One still building shows the screen
 // and is waited for, not built twice; one held is let go when another is asked for (one at a time by default),
 // and one the save session has moved on from since is built again.
 
@@ -66,26 +66,26 @@ function makeHost(options: { preload?: boolean } = {}) {
 beforeEach(() => {
     resetSaveSession();
     vi.mocked(openScreen).mockClear();
-    Game.maxPreloadedScenes = 1;
+    App.maxPreloadedScenes = 1;
 });
 
 afterEach(() => setGameHost(null));
 
-describe('Game.preloadScene', () => {
+describe('App.preloadScene', () => {
     it('builds the scene ahead, and loadScene then enters it at once with no loading screen', async () => {
         const game = makeHost();
         setGameHost(game.host);
         const progress: number[] = [];
-        expect(await Game.preloadScene('Crypt', { onProgress: f => progress.push(f) })).toBe(true);
-        expect(Game.isSceneReady('Crypt')).toBe(true);
+        expect(await App.preloadScene('Crypt', { onProgress: f => progress.push(f) })).toBe(true);
+        expect(App.isSceneReady('Crypt')).toBe(true);
         expect(progress.at(-1)).toBe(1);
 
-        await Game.loadScene('Crypt', { loadingScreen: { title: 'The Crypt' } });
+        await App.loadScene('Crypt', { loadingScreen: { title: 'The Crypt' } });
         expect(game.log.built).toEqual(['b']);
         expect(game.log.entered).toEqual([{ id: 'b', prepared: true }]);
         expect(openScreen).not.toHaveBeenCalled();
         // Entered: it is no longer held.
-        expect(Game.isSceneReady('Crypt')).toBe(false);
+        expect(App.isSceneReady('Crypt')).toBe(false);
         expect(game.log.disposed).toEqual([]);
     });
 
@@ -93,8 +93,8 @@ describe('Game.preloadScene', () => {
         const game = makeHost();
         setGameHost(game.host);
         game.hold();
-        const first = Game.preloadScene('Crypt');
-        const second = Game.preloadScene('b');
+        const first = App.preloadScene('Crypt');
+        const second = App.preloadScene('b');
         game.release();
         expect(await first).toBe(true);
         expect(await second).toBe(true);
@@ -105,10 +105,10 @@ describe('Game.preloadScene', () => {
         const game = makeHost();
         setGameHost(game.host);
         game.hold();
-        void Game.preloadScene('Crypt');
+        void App.preloadScene('Crypt');
         const seen: number[] = [];
-        const off = Game.onLoadProgress(f => seen.push(f));
-        const loading = Game.loadScene('Crypt');
+        const off = App.onLoadProgress(f => seen.push(f));
+        const loading = App.loadScene('Crypt');
         await Promise.resolve();
         expect(openScreen).toHaveBeenCalledTimes(1);
         game.release();
@@ -124,8 +124,8 @@ describe('Game.preloadScene', () => {
         const game = makeHost();
         setGameHost(game.host);
         game.hold();
-        void Game.preloadScene('Crypt');
-        const loading = Game.loadScene('Crypt', { loadingScreen: false });
+        void App.preloadScene('Crypt');
+        const loading = App.loadScene('Crypt', { loadingScreen: false });
         game.release();
         await loading;
         expect(openScreen).not.toHaveBeenCalled();
@@ -135,25 +135,25 @@ describe('Game.preloadScene', () => {
     it('holds one scene at a time by default: asking for another lets the first go', async () => {
         const game = makeHost();
         setGameHost(game.host);
-        await Game.preloadScene('Crypt');
-        await Game.preloadScene('Tower');
+        await App.preloadScene('Crypt');
+        await App.preloadScene('Tower');
         expect(game.log.disposed).toEqual(['b']);
-        expect(Game.isSceneReady('Crypt')).toBe(false);
-        expect(Game.isSceneReady('Tower')).toBe(true);
+        expect(App.isSceneReady('Crypt')).toBe(false);
+        expect(App.isSceneReady('Tower')).toBe(true);
 
-        Game.maxPreloadedScenes = 2;
-        await Game.preloadScene('Crypt');
-        expect(Game.isSceneReady('Crypt') && Game.isSceneReady('Tower')).toBe(true);
-        Game.maxPreloadedScenes = 1;
+        App.maxPreloadedScenes = 2;
+        await App.preloadScene('Crypt');
+        expect(App.isSceneReady('Crypt') && App.isSceneReady('Tower')).toBe(true);
+        App.maxPreloadedScenes = 1;
         expect(game.log.disposed).toEqual(['b', 'c']);
     });
 
     it('builds again a scene the save session moved on from since it was preloaded', async () => {
         const game = makeHost();
         setGameHost(game.host);
-        await Game.preloadScene('Crypt');
+        await App.preloadScene('Crypt');
         resetSaveSession(); // a save loaded, or a new game
-        await Game.loadScene('Crypt');
+        await App.loadScene('Crypt');
         expect(game.log.disposed).toEqual(['b']);
         expect(game.log.entered).toEqual([{ id: 'b', prepared: false }]);
         expect(game.log.built).toEqual(['b', 'b']);
@@ -162,30 +162,30 @@ describe('Game.preloadScene', () => {
     it('does nothing for the scene being played, an unknown one, a host that cannot, or with preloading off', async () => {
         const game = makeHost();
         setGameHost(game.host);
-        expect(await Game.preloadScene('Valley')).toBe(false);
-        expect(await Game.preloadScene('Nowhere')).toBe(false);
-        Game.maxPreloadedScenes = 0;
-        expect(await Game.preloadScene('Crypt')).toBe(false);
+        expect(await App.preloadScene('Valley')).toBe(false);
+        expect(await App.preloadScene('Nowhere')).toBe(false);
+        App.maxPreloadedScenes = 0;
+        expect(await App.preloadScene('Crypt')).toBe(false);
         expect(game.log.built).toEqual([]);
 
         setGameHost(makeHost({ preload: false }).host);
-        Game.maxPreloadedScenes = 1;
-        expect(await Game.preloadScene('Crypt')).toBe(false);
+        App.maxPreloadedScenes = 1;
+        expect(await App.preloadScene('Crypt')).toBe(false);
     });
 
     it('throws at the call when no game is running, as loadScene does', () => {
         setGameHost(null);
-        expect(() => Game.preloadScene('Crypt')).toThrow(/only available while the game is running/);
+        expect(() => App.preloadScene('Crypt')).toThrow(/works only while the application runs/);
     });
 
     it('lets go of what it holds when asked, and when the game stops', async () => {
         const game = makeHost();
         setGameHost(game.host);
-        await Game.preloadScene('Crypt');
-        Game.releasePreload('Crypt');
+        await App.preloadScene('Crypt');
+        App.releasePreload('Crypt');
         expect(game.log.disposed).toEqual(['b']);
 
-        await Game.preloadScene('Tower');
+        await App.preloadScene('Tower');
         setGameHost(null);
         expect(game.log.disposed).toEqual(['b', 'c']);
     });
@@ -194,10 +194,10 @@ describe('Game.preloadScene', () => {
         const game = makeHost();
         setGameHost(game.host);
         game.hold();
-        const pending = Game.preloadScene('Crypt');
-        Game.releasePreload();
+        const pending = App.preloadScene('Crypt');
+        App.releasePreload();
         game.release();
         expect(await pending).toBe(false);
-        expect(Game.isSceneReady('Crypt')).toBe(false);
+        expect(App.isSceneReady('Crypt')).toBe(false);
     });
 });

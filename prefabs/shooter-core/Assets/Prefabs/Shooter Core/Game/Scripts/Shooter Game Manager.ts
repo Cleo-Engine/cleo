@@ -1,8 +1,8 @@
-import { Events, Node, PlayerSpawnNode } from 'cleo'
+import { Events, Node, StartPointNode } from 'cleo'
 import { attribute, onEvent } from 'cleo/decorators'
 
 /**
- * A shooter's rules: a player whose Health runs out is made again at the Player Spawn after a while, and what the
+ * A shooter's rules: a player whose Health runs out is made again at the Start Point after a while, and what the
  * players knock down is counted and announced on the game channel (`shooter:Score`). Drag it into a scene once.
  */
 export default class ShooterGameManagerNode extends Node {
@@ -35,10 +35,10 @@ export default class ShooterGameManagerNode extends Node {
     Events.emit('shooter:Score', this._managerScore)
   }
 
-  /** The Player Spawn that made `player`, else the scene's first. */
-  private spawnOf(player: Node): PlayerSpawnNode | null {
-    const spawns: PlayerSpawnNode[] = []
-    const walk = (n: Node) => { if (n instanceof PlayerSpawnNode) spawns.push(n); for (const c of n.children) walk(c) }
+  /** The Start Point that made `player`, else the scene's first. */
+  private spawnOf(player: Node): StartPointNode | null {
+    const spawns: StartPointNode[] = []
+    const walk = (n: Node) => { if (n instanceof StartPointNode) spawns.push(n); for (const c of n.children) walk(c) }
     if (this.scene) walk(this.scene.root)
     return spawns.find(s => s.player === player) ?? spawns[0] ?? null
   }

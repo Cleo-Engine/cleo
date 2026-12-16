@@ -3,7 +3,7 @@ import { isUINodeType } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import { UI_ELEMENT_SELECTOR, elementsUnderPoint } from './uiPick'
 
-// A right-click on game UI in UI mode lists every element under the cursor, the topmost first, so one under another
+// A right-click on UI in UI mode lists every element under the cursor, the topmost first, so one under another
 // (a label on a button on a panel) is picked by name instead of by clicking through. Elements locked against picking
 // are not listed, as a click would not reach them.
 

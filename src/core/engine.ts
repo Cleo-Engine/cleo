@@ -146,7 +146,7 @@ export class CleoEngine {
   public static get authoringMode(): boolean { return authoring.enabled; }
   public static set authoringMode(value: boolean) { authoring.enabled = value; }
 
-  // The one engine running in this process; how the script-facing Game facade reaches it (game.ts).
+  // The one engine running in this process; how the script-facing App facade reaches it (app.ts).
   private static _instance: CleoEngine | null = null;
   public static get instance(): CleoEngine | null { return CleoEngine._instance; }
 

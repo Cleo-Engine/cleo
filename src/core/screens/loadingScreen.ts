@@ -1,4 +1,4 @@
-// The screen a game shows while it loads: as it starts (its splash) and while `Game.loadScene` switches scenes.
+// The screen a game shows while it loads: as it starts (its splash) and while `App.loadScene` switches scenes.
 // Cleo's look by default (cleoLook.ts): the logo filling with progress, CLEO ENGINE, and the game's name and version.
 // A game restyles it with `LoadingScreen.style()`, or replaces it with a screen of its own (`LoadingScreen.use()`);
 // the project's Splash and loading settings in Studio are the style it starts from.
@@ -42,7 +42,7 @@ export interface LoadingScreenStyle {
 
 /** What a screen is shown for. */
 export interface LoadingScreenInfo {
-    /** `startup`: the game is starting (its splash). `scene`: `Game.loadScene` is switching scenes. */
+    /** `startup`: the game is starting (its splash). `scene`: `App.loadScene` is switching scenes. */
     kind: 'startup' | 'scene';
     /** The load's title: `loadingScreen: { title }`, else 'Loading'. */
     title: string;
@@ -88,7 +88,7 @@ function merged(into: LoadingScreenStyle, style: LoadingScreenStyle | null | und
 /**
  * The loading screen, for scripts: `import { LoadingScreen } from 'cleo'`. Restyle Cleo's screen with `style()`, or
  * hand over one of your own with `use()`. Set it from the startup script (Options ▸ Project ▸ Published game) to
- * change the game's splash too; from any other script, it applies to the next `Game.loadScene`.
+ * change the game's splash too; from any other script, it applies to the next `App.loadScene`.
  */
 export const LoadingScreen = {
     /** Changes the look: the fields given are merged over the current ones. */
@@ -340,7 +340,7 @@ export function openScreen(kind: LoadingScreenInfo['kind'], load: { title?: stri
         }
     }
 
-    // A load's own title (Game.loadScene's `{ title }`) is the line under the heading for this screen, in place of
+    // A load's own title (App.loadScene's `{ title }`) is the line under the heading for this screen, in place of
     // the game's name: the stage line under the logo goes on to name each step.
     const style = merged(baseStyle, options.forceDefault ? {} : scriptStyle);
     if (load.title) style.subtitle = load.title;

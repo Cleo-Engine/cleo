@@ -371,7 +371,7 @@ export class SequenceNode extends Node {
 }
 
 /**
- * Where property tracks with a `target` find their roots. Installed by the engine (the renderer, the Game
+ * Where property tracks with a `target` find their roots. Installed by the engine (the renderer, the App
  * facade), not imported here, because this module sits below both in the import graph.
  */
 export const sequenceGlobals: { renderer?: () => unknown; game?: () => unknown } = {};

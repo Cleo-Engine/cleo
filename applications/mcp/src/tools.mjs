@@ -327,7 +327,7 @@ export function toolDefinitions(bridge, opts = {}) {
             + '[{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (boxes the meshes '
             + 'under it). Collider props: mass (0 = static), friction, layer, mask. 2D: props size/offset.'),
         assets: z.partialRecord(z.enum(/** @type {[string, ...string[]]} */ (LINK_KINDS)), z.string().nullable()).optional()
-            .describe('Link by name (null unlinks): a sprite tileset, an animated sprite spriteAnim, a controller aiBrain, a collider surface, an instancedModel model, a player spawn playerTemplate, a Face node face, a Sprite Effect spriteEffect; any node sequence, particleSystem, music, dialogue.'),
+            .describe('Link by name (null unlinks): a sprite tileset, an animated sprite spriteAnim, a controller aiBrain, a collider surface, an instancedModel model, a start point playerTemplate, a Face node face, a Sprite Effect spriteEffect; any node sequence, particleSystem, music, dialogue.'),
         layers: z.array(z.record(z.string(), z.any())).optional().describe('tilemap: [{layer: id or name, lit, collision, '
             + 'visible, opacity, ySorted, locked, order, zOffset, parallax, tileset, name}], {add: name, ...}, {layer, remove: true}.'),
         replace: z.boolean().optional().describe('makeTemplate: replace the node with an instance of it (default true).'),
@@ -509,7 +509,7 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'base64 {name, data}. source {from, id, kind}: download an asset_search result and import it, under the source\'s own '
             + 'folder as Studio\'s downloads are (`folder` is for files; asset_files move takes it into the game; a source\'s model '
             + 'normalizes to 2 m unless normalize says; sky: an hdri becomes the scene\'s sky; a prefab installs with its kits, and '
-            + 'place puts its entry (or `entry`) in the scene at `at`, "replace" re-pointing the Player Spawn; restricted: a '
+            + 'place puts its entry (or `entry`) in the scene at `at`, "replace" re-pointing the Start Point; restricted: a '
             + 'non-commercial, no-derivatives or editorial licence, only when the user asked). Not an undo step: asset_files delete removes an import.',
         inputSchema: {
             path: z.string().optional(),
@@ -668,8 +668,8 @@ export function toolDefinitions(bridge, opts = {}) {
         annotations: WRITE,
     }, { timeoutMs: (/** @type {any} */ a) => 20000 + runLengthSeconds(a) * 1000 + extraMs(a) });
 
-    relay('game_ui', 'game.ui', {
-        title: 'Game UI',
+    relay('ui', 'game.ui', {
+        title: 'UI',
         description: 'Menus and HUD. tree: each UI element with its text or value, rect @x,y wxh in canvas pixels, and '
             + 'interactive/disabled/focused/hidden; in play also the open screens and the focus. In play: press clicks an element '
             + 'as a player would (a screen covering it takes the click, and is named; value sets a slider or types into a text '

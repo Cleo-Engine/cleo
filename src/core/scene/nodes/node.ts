@@ -861,7 +861,7 @@ export class Node {
    */
   /**
    * @internal What a built-in node does once it is woken in a running scene, after the scripts' onSpawn and
-   * onStart (a Player Spawn makes its player). Not onSpawn, which a script replaces. Named so no script's own
+   * onStart (a Start Point makes its player). Not onSpawn, which a script replaces. Named so no script's own
    * member can shadow it.
    */
   protected _cleoAfterWake(): void {}

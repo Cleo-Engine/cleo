@@ -107,10 +107,10 @@ event dispatched at a node arrives dispatched at each machine's copy of that nod
 it there. Every machine among the `to` hears it once, the sender included. Offline it is simply delivered
 here. See [Events](events.md#over-the-network).
 
-## Random numbers: `Game.random`
+## Random numbers: `App.random`
 
-Roll gameplay dice (loot, spread, AI choices) **on the host** with `Game.random()`, and sync the result: a roll
-made on every machine would come out differently on each. `Game.seedRandom(seed)` restarts the stream, to replay
+Roll gameplay dice (loot, spread, AI choices) **on the host** with `App.random()`, and sync the result: a roll
+made on every machine would come out differently on each. `App.seedRandom(seed)` restarts the stream, to replay
 a run.
 
 ## Gotchas

@@ -2,9 +2,9 @@
 
 Project ▸ Features chooses which of the engine's optional features this project's games ship with. A
 2D game can leave out the landscape and global illumination; a cinematic that plays itself can leave out
-input and game UI. A published game then carries less engine: fewer shaders, no data for what was left out
+input and UI. A published game then carries less engine: fewer shaders, no data for what was left out
 and less code. Global illumination, volumetric fog and clouds, decals, landscape, water, particles, fire and
-smoke, weather, cloth, cinematics, game UI (with the React layer that draws it), AI navigation (with the yuka
+smoke, weather, cloth, cinematics, UI (with the React layer that draws it), AI navigation (with the yuka
 library its navmeshes and brains run on), the 2D world and 2D physics are each a part of the player of their
 own, and a game ships only those it was built with; so do the physics backends. In a game built without 2D
 physics, `scene.physics2D` is null; without weather, nothing falls from `scene.precipitation`; without AI
@@ -27,7 +27,7 @@ reads as *Custom*, and **Save as preset** keeps it on this computer for other pr
 - **2.5D** — a 3D world played on a plane: sprites and 2D physics in 3D, lean lighting.
 - **3D** — landscape, particles, decals, fog and sky, without 2D or the high-end lighting.
 - **High-fidelity 3D** — every 3D feature: global illumination, reflections, clouds, weather and cloth.
-- **Cinematic** — full 3D rendering and sequences, with no input, game UI or AI navigation.
+- **Cinematic** — full 3D rendering and sequences, with no input, UI or AI navigation.
 - **Everything** — every feature. What a project made before features existed has.
 
 ## What turning a feature off does
@@ -91,7 +91,7 @@ fallback) keep their state.
 
 - **Input** — the input map: keyboard, mouse, gamepad and touch controls.
 - **AI navigation** — navmeshes that AI controllers path and patrol on.
-- **Game UI** — UI nodes: menus, HUDs and their widgets.
+- **UI** — UI nodes: menus, HUDs and their widgets.
 
 ## Cinematic
 

@@ -665,7 +665,7 @@ const f32 = Math.fround;
 /** Hoskins' "hash without sine", evaluated in f32 like the GPU does. 0..1. Mirrors `hash12` in the WGSL. */
 /**
  * A 32-hex-digit id from a string: four FNV-1a hashes of it under different seeds. The same key always gives the
- * same id, on every machine; for ids that must agree without being sent (a Player Spawn's copy, a variant's nodes).
+ * same id, on every machine; for ids that must agree without being sent (a Start Point's copy, a variant's nodes).
  */
 export function stableHexId(key: string): string {
     let out = '';

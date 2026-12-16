@@ -43,7 +43,7 @@ function keyOf(code: string): string {
 
 /**
  * Plays a plan into the page as the sampler sees it: keys on the window, the mouse on the render canvas, except a
- * press on game UI, which goes to the element under the cursor as a player's would (uiPointer.ts).
+ * press on UI, which goes to the element under the cursor as a player's would (uiPointer.ts).
  */
 /**
  * The agent's gamepads: standard-mapping pads put in front of `navigator.getGamepads` while a run plays, so the
@@ -140,7 +140,7 @@ export class InputDriver {
         break
       case 'mousedown':
         this.buttons.add(s.button)
-        // Over game UI the element takes the press, and the game does not hear it.
+        // Over UI the element takes the press, and the game does not hear it.
         if (!this.ui.down(at.clientX, at.clientY, s.button))
           this.canvas.dispatchEvent(new MouseEvent('mousedown', { ...at, button: s.button, buttons: 1 << s.button }))
         break

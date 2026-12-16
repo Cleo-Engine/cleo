@@ -2,10 +2,10 @@ import {
   DecalNode, Geometry, Material, Model, ModelNode, Node, markEditorOnly,
   playerTemplateProblem, spawnClearance, spawnWorldOf, spawnWorldSignature, templateFootprint,
 } from 'cleo'
-import type { DecalColor, PlayerSpawnNode, Scene, SpawnFootprint } from 'cleo'
-import { playerSpawnStatus, type PlayerSpawnState, type PlayerSpawnStatus } from './playerSpawnStatus'
+import type { DecalColor, StartPointNode, Scene, SpawnFootprint } from 'cleo'
+import { startPointStatus, type StartPointState, type StartPointStatus } from './startPointStatus'
 
-// A Player Spawn's viewport marker, while the scene is edited: an arrow pointing down at the spot, floating just over
+// A Start Point's viewport marker, while the scene is edited: an arrow pointing down at the spot, floating just over
 // where the template's head will be, and a disc on the ground under it as wide as the template. Both are green when
 // the template fits there and red when it would start inside something solid (spawnClearance, from node data:
 // an edited scene builds no bodies); grey while there is no template a player can be made from, in a 2D scene,
@@ -15,11 +15,11 @@ import { playerSpawnStatus, type PlayerSpawnState, type PlayerSpawnStatus } from
 // whatever the spawn's tilt or scale. Each places itself every frame from its onUpdate; the fit is recomputed
 // only when something it reads changed, at most every RECHECK_MS, and the colours are written only when it flips.
 
-export const PLAYER_SPAWN_ARROW = '__debug__playerspawn_'
-export const PLAYER_SPAWN_DISC = '__debug__playerspawndisc_'
+export const PLAYER_SPAWN_ARROW = '__debug__startpoint_'
+export const PLAYER_SPAWN_DISC = '__debug__startpointdisc_'
 /** The arrow's two parts, under its group. Not under the arrow's prefix, so the sweep never takes them for one. */
-const ARROW_SHAFT = '__debug__playerspawnshaft'
-const ARROW_HEAD = '__debug__playerspawnhead'
+const ARROW_SHAFT = '__debug__startpointshaft'
+const ARROW_HEAD = '__debug__startpointhead'
 
 type Tone = 'clear' | 'blocked' | 'neutral'
 const TONE: Record<Tone, [number, number, number]> = {
@@ -96,7 +96,7 @@ function discStyle(tone: Tone) {
 }
 
 /** The spawn's finding: what the card shows, and the marker's tone. */
-function judge(scene: Scene, spawn: PlayerSpawnNode, template: MarkerTemplate | null, footprint: SpawnFootprint | null): PlayerSpawnStatus {
+function judge(scene: Scene, spawn: StartPointNode, template: MarkerTemplate | null, footprint: SpawnFootprint | null): StartPointStatus {
   const base = { templateName: template?.name ?? null, blockedBy: null, problem: null }
   if (!spawn.templateId) return { ...base, state: 'none' }
   if (!template) return { ...base, state: 'missing' }
@@ -109,10 +109,10 @@ function judge(scene: Scene, spawn: PlayerSpawnNode, template: MarkerTemplate | 
   return result.clear ? { ...base, state: 'clear' } : { ...base, state: 'blocked', blockedBy: result.blockedBy }
 }
 
-const toneOf = (state: PlayerSpawnState): Tone => state === 'clear' ? 'clear' : state === 'blocked' ? 'blocked' : 'neutral'
+const toneOf = (state: StartPointState): Tone => state === 'clear' ? 'clear' : state === 'blocked' ? 'blocked' : 'neutral'
 
 /** Build (once) and bind the marker of `spawn`. Called from reconcileEditorHelpers on every pass. */
-export function ensurePlayerSpawnMarker(scene: Scene, spawn: PlayerSpawnNode, templateOf: MarkerTemplateOf | undefined): void {
+export function ensureStartPointMarker(scene: Scene, spawn: StartPointNode, templateOf: MarkerTemplateOf | undefined): void {
   const arrowName = `${PLAYER_SPAWN_ARROW}${spawn.id}`
   const discName = `${PLAYER_SPAWN_DISC}${spawn.id}`
   let group = scene.getNodesByName(arrowName)[0]
@@ -144,7 +144,7 @@ export function ensurePlayerSpawnMarker(scene: Scene, spawn: PlayerSpawnNode, te
         state.sig = sig
         const footprint = template ? templateFootprint(template.nodeJson) : null
         const status = judge(scene, spawn, template, footprint)
-        playerSpawnStatus.set(spawn.id, status)
+        startPointStatus.set(spawn.id, status)
         state.extent = footprint && status.state !== 'notPlayer'
           ? { radius: Math.max(0.15, footprint.radius), bottom: footprint.bottom, top: Math.max(0.3, footprint.top) }
           : { ...DEFAULT_EXTENT }
@@ -174,16 +174,16 @@ export function ensurePlayerSpawnMarker(scene: Scene, spawn: PlayerSpawnNode, te
 }
 
 /** Whether `node` is one of the markers, and whose (the spawn's id), for the reconciler's sweep. */
-export function playerSpawnMarkerOwner(node: Node): string | null {
+export function startPointMarkerOwner(node: Node): string | null {
   if (node.name.startsWith(PLAYER_SPAWN_DISC)) return node.name.slice(PLAYER_SPAWN_DISC.length)
   if (node.name.startsWith(PLAYER_SPAWN_ARROW)) return node.name.slice(PLAYER_SPAWN_ARROW.length)
   return null
 }
 
 /** Take a marker node away, its geometry with it. */
-export function dropPlayerSpawnMarkerNode(scene: Scene, node: Node): void {
-  const owner = playerSpawnMarkerOwner(node)
+export function dropStartPointMarkerNode(scene: Scene, node: Node): void {
+  const owner = startPointMarkerOwner(node)
   scene.removeNode(node)
   for (const child of node.children) if (child instanceof ModelNode) child.dispose()
-  if (owner && node.name.startsWith(PLAYER_SPAWN_ARROW)) playerSpawnStatus.delete(owner)
+  if (owner && node.name.startsWith(PLAYER_SPAWN_ARROW)) startPointStatus.delete(owner)
 }

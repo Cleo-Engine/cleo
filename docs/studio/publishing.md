@@ -21,7 +21,7 @@ The checks say what the build will do, not only what is wrong:
 
 - **Errors** stop the publish until they are fixed: a project with no scene open.
 - **Warnings** are worth a look first: no start scene (the game starts in the first scene), a script that loads a
-  scene left out by name (`Game.loadScene('Crypt')`), an autoload whose template is gone, a web game on WebGPU with
+  scene left out by name (`App.loadScene('Crypt')`), an autoload whose template is gone, a web game on WebGPU with
   no WebGL 2 fallback, a desktop version that is not one (the game ships as 1.0.0), an icon image that is gone, not
   square or under 256 px, online play naming a player template that is gone, and downloaded assets whose license
   limits the game: not for commercial use, no changed versions (NoDerivatives), or editorial only.
@@ -109,7 +109,7 @@ file's text, for a credits screen of the game's own.
 
 A build starts in the project's main scene, set in
 [Scene settings](scene-authoring.md#scene-settings) or as the **Start scene** of Options ▸ Project ▸
-[Published game](options.md#published-game). Scripts move between scenes with `Game.loadScene(name)`. That page also
+[Published game](options.md#published-game). Scripts move between scenes with `App.loadScene(name)`. That page also
 picks which scenes the build carries.
 
 ## What it runs on
@@ -123,7 +123,7 @@ game on a machine without WebGPU, or a physics backend that could not load, fall
 Before a scene starts, under the loading screen ("Compiling shaders"), the game builds every shader the scene draws
 with and every one what it can spawn needs: a copy of each template is drawn once, its particles emitting, then
 taken away. So a gun's first shot, or the first enemy a spawner makes, does not stall the game while its effects'
-shaders compile. A scene loaded by `Game.loadScene` does the same, for up to 30 s.
+shaders compile. A scene loaded by `App.loadScene` does the same, for up to 30 s.
 
 A common shape is three scenes: a menu, the game, and an end screen — with a two-line button script
 in each.
@@ -245,4 +245,4 @@ patches on the desktop, a version check on the web, and the stores.
 
 ## See also
 
-[Projects](projects.md) · [File formats](../reference/file-formats.md) · [Scene and game (scripting)](../scripting/scene-and-game.md) · [Loading screens (scripting)](../scripting/loading-screens.md) · [Game updates (plan)](../design/game-updates.md)
+[Projects](projects.md) · [File formats](../reference/file-formats.md) · [Scene and app (scripting)](../scripting/scene-and-app.md) · [Loading screens (scripting)](../scripting/loading-screens.md) · [Game updates (plan)](../design/game-updates.md)

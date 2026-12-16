@@ -90,7 +90,7 @@ const rel = (f: string) => path.relative(SRC, f).split(path.sep).join('/');
 function featureRoots(id: string): string[] {
     const dir = path.join(SRC, 'modules', id);
     const shared = new Set(['core/features/registry.ts', 'core/scene/sceneKinds.ts', 'graphics/render/featureSubsystems.ts',
-                            'core/engine.ts', 'core/game.ts']);
+                            'core/engine.ts', 'core/app.ts']);
     const roots = new Set<string>();
     for (const file of ['index.ts', 'api.ts']) {
         const own = path.join(dir, file);

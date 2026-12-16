@@ -56,7 +56,7 @@ Examples are the fastest way to see a working setup. These are documented in dep
 A project holds many scenes. One is the **main scene**, set in
 [Scene settings](scene-authoring.md#scene-settings) — that is where a published game starts.
 
-Scripts move between them with `Game.loadScene(name)`, so a main menu, a level and an end screen are
+Scripts move between them with `App.loadScene(name)`, so a main menu, a level and an end screen are
 three scenes and two calls.
 
 ## Export

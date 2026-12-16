@@ -8,7 +8,7 @@ import { planInput, planEnd, type AgentInput } from './playInput'
 import { UIPointerRouter, UI_ELEMENT, domHitAt, domPointerEmit, type PointerEl } from './uiPointer'
 import { isUINode, uiLine, uiOutline, uiRef, uiStateLines, uiValueText } from './uiOutline'
 
-// game_ui: the game's menus and HUD as an agent meets them. tree reads them (what each element shows, where it is,
+// ui (MCP tool): the game's menus and HUD as an agent meets them. tree reads them (what each element shows, where it is,
 // what can be clicked or focused, which screens are open); press clicks one through the page, as a player's mouse
 // would, so a screen covering it takes the click instead; navigate plays the UI map's keys (Navigate, Submit,
 // Cancel) and says where the focus went. A test of a menu is a few calls, with no pixel guessing.
@@ -31,7 +31,7 @@ function playingScene(getHost: GetHost, what: string): Scene {
 function uiNodeAt(getHost: GetHost, scene: Scene, ref: unknown): UINode {
   if (typeof ref !== 'string' || !ref) throw new Error('Give node: the UI element, e.g. "/Pause Menu/Resume".')
   const node = refIn(getHost(), scene, ref)
-  if (!isUINode(node)) throw new Error(`${nodePath(node, scene.root)} is a ${node.nodeType}, not game UI.`)
+  if (!isUINode(node)) throw new Error(`${nodePath(node, scene.root)} is a ${node.nodeType}, not UI.`)
   return node
 }
 
@@ -72,7 +72,7 @@ function clickPoint(node: UINode, el: HTMLElement, value: unknown): { x: number;
 function describeHit(scene: Scene, hit: PointerEl | null): string {
   const id = (hit?.closest(UI_ELEMENT) as unknown as Element | null)?.getAttribute('data-ui-id')
   const node = id ? scene.getNodeById(id) : null
-  return isUINode(node) ? uiRef(node, scene) : 'something that is not game UI (Studio\'s own panels, or nothing)'
+  return isUINode(node) ? uiRef(node, scene) : 'something that is not UI (Studio\'s own panels, or nothing)'
 }
 
 /** Type into a text input as the page does: the native value, then the input event React listens for. */
@@ -180,12 +180,12 @@ function tree(p: any, getHost: GetHost): CommandResult {
   const { text, shown, total } = uiOutline(scene, { root })
   const view = scene.uiViewport
   const header = [
-    `Game UI of ${h.engine.isPlayMode ? 'the running game' : 'the open scene (editing: no screens open, rects as last laid out)'}; `
+    `UI of ${h.engine.isPlayMode ? 'the running game' : 'the open scene (editing: no screens open, rects as last laid out)'}; `
       + `viewport ${Math.round(view.width)}x${Math.round(view.height)} UI pixels, which are play_control's cursor pixels.`,
     ...(h.engine.isPlayMode ? state(scene) : []),
   ]
   return {
-    text: [...header, text || 'No game UI in this scene.', ...(shown < total ? [`(${total - shown} more; narrow with root)`] : [])].join('\n'),
+    text: [...header, text || 'No UI in this scene.', ...(shown < total ? [`(${total - shown} more; narrow with root)`] : [])].join('\n'),
   }
 }
 

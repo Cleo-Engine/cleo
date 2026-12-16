@@ -36,7 +36,7 @@ An event belongs to a **channel**, and only that channel's listeners hear it. Wr
 | `animation` | What animators fire: clip markers, `StateEnter`, `StateExit`, `ActionFinished`, `ClipFinished`, `TriggerStarted`, `TriggerEnded`. |
 | `animator` | Commands to animators, sent down from a node: `SetTrigger`, `SetParam`, `PlayAction` and the rest (see [Commanding the animator](#commanding-the-animator)). |
 | `engine` | The engine's own traffic: `SCENE_CHANGED`, `LOG`, `NODE_DIRTY` and the rest. `engineEventBus` is this channel. |
-| `ui` | What game UI sends at its widgets and screens: `Pressed`, `ValueChanged`, `Submitted`, `Focused`, `Blurred`, `Cancel`, `ScreenOpened`, `ScreenClosed`, `Selected`, `Rebound` (see [UI → Widget events](ui.md#widget-events)). Delivered while the game is paused too. |
+| `ui` | What UI sends at its widgets and screens: `Pressed`, `ValueChanged`, `Submitted`, `Focused`, `Blurred`, `Cancel`, `ScreenOpened`, `ScreenClosed`, `Selected`, `Rebound` (see [UI → Widget events](ui.md#widget-events)). Delivered while the game is paused too. |
 | `music`, `dialogue` | What the Music and Dialogue nodes fire (see [Music, dialogue and clip events](#music-dialogue-and-clip-events)). Each node can name another channel. |
 | any other name | Made the first time it is used: `'combat:Hit'`, `'quest:Started'`. |
 
@@ -387,7 +387,7 @@ The engine uses the same system for its own traffic. Its listeners are the engin
 Studio's own code, so a listener that throws is not caught on this channel.
 
 - `engineEventBus` (and `CleoEngine.eventEmitter`) is a typed view of the `engine` channel. The
-  events it carries are listed in [Scene and game](scene-and-game.md#the-event-bus).
+  events it carries are listed in [Scene and app](scene-and-app.md#the-event-bus).
 - `node.markDirty(aspect)` is how engine code says that something about a node went stale. The aspect
   is one of `'transform'`, `'bounds'`, `'lists'`, `'geometry'`, `'material'` or `'render'`.
   - It does at once whatever keeps the node itself correct: it dirties the world bounds caches, or has

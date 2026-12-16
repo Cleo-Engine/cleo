@@ -10,7 +10,7 @@ walls (dropping down beyond them when the ground is lower) and climbs onto ledge
 where the camera looks, and turns on the spot with turning steps once the camera is far round.
 
 Drag **Third Person Fine Motion** from the [Prefabs](../studio/prefabs.md) tab onto the floor of a level that has
-colliders. A Player Spawn appears where you dropped it; press **Play** and click the view to take the mouse.
+colliders. A Start Point appears where you dropped it; press **Play** and click the view to take the mouse.
 
 It builds on [Third Person](third-person.md), which comes with it (and with it [Gameplay Core](gameplay-core.md)).
 Its files are in `/Prefabs/Third Person Fine Motion`.

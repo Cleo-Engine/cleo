@@ -167,8 +167,8 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     if (key === 'rigId') { push(out, 'rig', val, key); continue }
     // A template variant's link to the template it is based on.
     if (key === 'baseTemplateId') { push(out, 'template', val, key); continue }
-    // A Player Spawn's link to the template its player is made from.
-    if (key === 'playerSpawn' && val && typeof val === 'object') { push(out, 'template', (val as any).templateId, 'playerSpawn.templateId'); continue }
+    // A Start Point's link to the template its player is made from (`playerSpawn` in a scene saved before the rename).
+    if ((key === 'startPoint' || key === 'playerSpawn') && val && typeof val === 'object') { push(out, 'template', (val as any).templateId, `${key}.templateId`); continue }
     if (key === 'sampleId') { push(out, 'soundSample', val, key); continue }
     if (key === 'audioId') { push(out, 'audioSource', val, key); continue }
     // A model's links to the shared `.anim` assets it plays. Lives here rather than in the `model` arm so
@@ -476,7 +476,7 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.meshIds, 'model', '__meshId')
   each(refs.foliageModelIds, 'model', 'foliageInclude[].modelId')
   each(refs.templateIds, 'template', SCENE_LINK_FIELD.template)
-  each(refs.playerSpawnTemplateIds, 'template', 'playerSpawn.templateId')
+  each(refs.playerSpawnTemplateIds, 'template', 'startPoint.templateId')
   each(refs.terrainMaterialIds, 'terrainMaterial', SCENE_LINK_FIELD.terrainMaterial)
   each(refs.tilesetIds, 'tileset', SCENE_LINK_FIELD.tileset)
   each(refs.aiBrainIds, 'aiBrain', SCENE_LINK_FIELD.aiBrain)

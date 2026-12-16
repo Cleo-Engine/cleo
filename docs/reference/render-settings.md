@@ -7,8 +7,8 @@ project and carried into a published build.
 From script:
 
 ```ts
-Game.getRenderSettings(): RenderSettings | undefined
-Game.updateRenderSettings(settings: Partial<RenderSettings>): void
+App.getRenderSettings(): RenderSettings | undefined
+App.updateRenderSettings(settings: Partial<RenderSettings>): void
 ```
 
 `updateRenderSettings` is partial-safe — omitted keys keep their current value.

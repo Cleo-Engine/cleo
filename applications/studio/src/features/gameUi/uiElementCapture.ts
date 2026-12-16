@@ -1,4 +1,4 @@
-// The game UI in a captured frame (a movie's, an agent's screenshot), drawn by the page itself: a copy of the live UI
+// The UI in a captured frame (a movie's, an agent's screenshot), drawn by the page itself: a copy of the live UI
 // layer is laid out inside a `<canvas layoutsubtree>` and drawn into it with `drawElementImage` (HTML-in-Canvas), so a
 // capture shows exactly what the page shows, every style included, with no second painter to keep in step. Chromium
 // exposes it behind `--enable-blink-features=CanvasDrawElement`, which Studio's desktop app turns on; elsewhere a capture

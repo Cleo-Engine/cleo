@@ -14,7 +14,7 @@ type NodeType =
   | 'particleSystem' | 'spriteEffect' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
   | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
-  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'playerSpawn'
+  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'startPoint'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput';
 ```
@@ -391,13 +391,13 @@ Read-only: `controlled`, `path`, `pathRemaining`, `aimRig`, `sightings`, `lastKn
 Before player contract 58 a controller saved `possessedId` and the aim source `'possessed'`, and a Character
 `driveWhenUnpossessed`: they still load, as `controlledId`, `'controlled'` and `driveWithoutController`.
 
-### PlayerSpawnNode — `'playerSpawn'`
+### StartPointNode — `'startPoint'`
 
 Where the player starts: an Empty that names a template, and makes a copy of it when the scene starts, the
 template's root at the spawn's position and turned its way about world up (never tilted; its scale is not
 applied). The template must be one a player can be made from: a Controller with Source **Player** controlling a
 Character, a Character Body 2D or a Vehicle inside it (`isPlayerTemplate`). Studio lists only those, and
-marks the spot in the viewport (see the [inspector](../studio/node-inspector.md#player-spawn)).
+marks the spot in the viewport (see the [inspector](../studio/node-inspector.md#start-point)).
 
 ```ts
 templateId: string | null        // the template, by id (a rename keeps it)
@@ -406,7 +406,8 @@ spawnPlayer(): Node | null       // another copy now, on fresh ids: a respawn
 get spawnYaw(): number           // its facing about world up, degrees
 ```
 
-Serialized as `"playerSpawn": { "templateId": "<id>" | null }`.
+Serialized as `"startPoint": { "templateId": "<id>" | null }`. A node saved as the Player Spawn it used to be
+(type `'playerSpawn'`, payload `"playerSpawn"`) loads as a Start Point and saves under the new names.
 
 - **When.** `Scene.start` makes every awake spawn's copy after dormant nodes are settled and before any
   `onConstruct`, so the copies run every handler in the same passes as placed nodes, and `@find` sees them.
@@ -417,7 +418,7 @@ Serialized as `"playerSpawn": { "templateId": "<id>" | null }`.
 - **Camera.** The copy's first active Camera becomes the scene's (`setActiveCamera`) unless one is pinned.
 - **Saves.** A Saved copy a load brought back (same root id) is adopted instead of a second one being made.
 - **NetSync.** The host hands the copy to the first peer like a placed player; later peers get the game's
-  Player template, else a copy of a Player Spawn's template at that spawn.
+  Player template, else a copy of a Start Point's template at that spawn.
 - A missing template, or one no player can drive, logs one warning and makes nothing. One that would start
   inside a collider logs a warning and spawns anyway.
 

@@ -24,7 +24,8 @@ import { MusicNode } from "./musicNode";
 import { DialogueNode } from "./dialogueNode";
 import { ColliderNode } from "./colliderNode";
 import { TriggerNode } from "./triggerNode";
-import { PlayerSpawnNode } from "./playerSpawnNode";
+import { StartPointNode } from "./startPointNode";
+import { LEGACY_START_POINT_TYPE } from "./startPointLegacy";
 import { migrateLegacyPhysicsJson } from "./physicsLegacy";
 import { featureNodeParser, isFeatureRestrictedOut } from "../../features/registry";
 import { featureOfNodeType } from "../../../modules/catalog";
@@ -67,7 +68,8 @@ export function parseNodeJson(parent: Node, json: any): void {
     case 'dialogue': DialogueNode.parse(parent, json); break;
     case 'collider': ColliderNode.parse(parent, json); break;
     case 'trigger': TriggerNode.parse(parent, json); break;
-    case 'playerSpawn': PlayerSpawnNode.parse(parent, json); break;
+    case 'startPoint':
+    case LEGACY_START_POINT_TYPE: StartPointNode.parse(parent, json); break;
     default: parseOptionalNode(parent, json);
   }
 }

@@ -1,4 +1,4 @@
-// Where an agent's mouse lands when game UI is under it. The UI layer sits over the render canvas, so a player's
+// Where an agent's mouse lands when UI is under it. The UI layer sits over the render canvas, so a player's
 // press on a button reaches the button, and the game's own mouse actions never hear it: an agent's press must go the
 // same way, or play_control could never click a menu and every click on one would also fire the game's Fire. The
 // router works on what `elementFromPoint` finds, which honours pointer-events, so a screen that blocks what is below

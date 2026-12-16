@@ -292,7 +292,7 @@ export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
     }
   };
 
-  // Every item of this half belongs to a feature the project leaves out (the Game UI feature, for the UI palette).
+  // Every item of this half belongs to a feature the project leaves out (the UI feature, for the UI palette).
   if (categories.length === 0)
     return <div className='text-ui-sm text-muted px-2 py-1'>Nothing to add: the project leaves this feature out (Project ▸ Features).</div>;
 

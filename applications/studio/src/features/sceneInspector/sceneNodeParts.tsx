@@ -5,7 +5,7 @@ import { SkyIcon } from '../nodeInspector/sectionIcons'
 import {
   CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon, NavMeshIcon, ModelIcon, InstancedModelIcon, LightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon, SkyboxIcon, SkyLightIcon, CloudsIcon, WindIcon, WeatherIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, LandscapeIcon, VisibleIcon, HiddenIcon, SoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, FluidVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, WheelIcon, JointIcon, DataBindingIcon, ElementModelIcon, PointCloudIcon, SplatsIcon,
-  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon, TriggerIcon, PlayerSpawnIcon,
+  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon, TriggerIcon, StartPointIcon,
   TemplateIcon, EmptyIcon, GroupIcon, SceneRootIcon,
 } from './nodeIcons'
 import { nodeTypeLabel } from './nodeTypeCatalog'
@@ -39,7 +39,7 @@ const TYPE_ICONS: Record<string, () => JSX.Element> = {
   sequence: SequenceIcon,
   camera2D: Camera2DIcon, room2D: Room2DIcon, parallaxLayer: ParallaxLayerIcon,
   characterBody2D: CharacterBody2DIcon, body2D: Collider2DIcon, lightOccluder2D: LightOccluder2DIcon,
-  collider: ColliderIcon, trigger: TriggerIcon, playerSpawn: PlayerSpawnIcon,
+  collider: ColliderIcon, trigger: TriggerIcon, startPoint: StartPointIcon,
 };
 
 /** The glyph a node type is drawn with, UI elements included; undefined for a type with none. */

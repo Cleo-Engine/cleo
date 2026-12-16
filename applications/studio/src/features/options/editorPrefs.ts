@@ -88,7 +88,7 @@ export interface EditorPrefs {
   /** UI mode draws the frame's safe area (a phone's notch and home bar, a TV's overscan) over it. */
   uiSafeArea: boolean;
   /**
-   * The language game UI is shown in while it is authored, and Play starts in (Options ▸ Project ▸ Text): one of the
+   * The language UI is shown in while it is authored, and Play starts in (Options ▸ Project ▸ Text): one of the
    * project's, `pseudo` to test a layout against longer text, or empty for the default.
    */
   uiLocale: string;

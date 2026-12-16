@@ -258,11 +258,11 @@ Where the game starts, and which of the project's scenes it carries.
 - **Start scene** — the scene the game starts in: the project's main scene, the same setting as General's.
 - **Scenes** — the scenes the published game carries, one switch each. A new scene ships until it is switched
   off; the start scene always ships. A scene left out takes the textures, sounds and lighting bakes only it
-  used with it, so the game is smaller, and a script's `Game.loadScene` does not find it.
+  used with it, so the game is smaller, and a script's `App.loadScene` does not find it.
 - **Autoloads** — templates the game makes once, when it starts (in Play too), and carries alive into every scene
   it loads after: a music director, an inventory, a quest log, a pause menu. They are made in the order listed (the up
-  arrow moves one earlier), keep their state, timers and input across `Game.loadScene`, and a script reaches one with
-  `Game.autoload('Its template')` (see [Autoloads](../scripting/scene-and-game.md#autoloads)). Keep them to logic and
+  arrow moves one earlier), keep their state, timers and input across `App.loadScene`, and a script reaches one with
+  `App.autoload('Its template')` (see [Autoloads](../scripting/scene-and-app.md#autoloads)). Keep them to logic and
   UI: physics belongs to each scene, so a collider in one does not carry over.
 
 **Rendering and physics**
@@ -279,7 +279,7 @@ What the game runs on, whoever plays it: the same on the web and on the desktop.
   graphics card has no WebGPU that it needs it. Always on for a WebGL 2 game.
 - **Only used shaders** — compile just the shaders this game uses at startup, not all of them: a much
   shorter first launch, and a smaller game: of each shader's variants it ships only those. An effect a script
-  switches on in play counts as used when the script names any of its settings (`Game.updateRenderSettings({
+  switches on in play counts as used when the script names any of its settings (`App.updateRenderSettings({
   dofEnabled: true })`, or `bloomIntensity`), though the game starts with it off; the loading screen prepares
   only those effects. Anything missed still runs when first needed, drawn by the shader's general version (a
   parallax material then draws flat).
@@ -356,8 +356,8 @@ The host reads these from the published game; its own flags and environment vari
 - **Players per session** — how many players one session (one host) takes. 16 at most is what NetSync is
   measured for.
 - **Player template** — the template each joining player gets a copy of, once the level's own player
-  characters are taken (a Player Spawn's player is one of those). None: copies of the Player Spawns' templates at
-  the spawns, or, with no Player Spawn, only the level's own.
+  characters are taken (a Start Point's player is one of those). None: copies of the Start Points' templates at
+  the spawns, or, with no Start Point, only the level's own.
 - **Spawn point** — where those copies appear, spread out by player.
 - **Trust** — how far the host trusts what players say: carried props' positions and claimed hits. Co-op
   checks loosely; Versus checks tightly and refuses claims it cannot confirm.
@@ -464,7 +464,7 @@ How much of the frame the 3D sounds may spend.
 
 ### UI theme
 
-The project's styles for its game UI: a style is a look a UI element points at with its **Style** row, so
+The project's styles for its UI: a style is a look a UI element points at with its **Style** row, so
 a button styled once looks the same everywhere, and changing the style changes them all.
 
 - **Styles**: each has a name, a style it **builds on** (its values first, this one's over them), the values

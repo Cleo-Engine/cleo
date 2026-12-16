@@ -199,7 +199,7 @@ export interface SourcePrefabEntry {
   readonly key: string;
   readonly label: string;
   readonly summary?: string;
-  /** What a drop of it does: a Player Spawn naming it, a copy of it, or a game autoload. */
+  /** What a drop of it does: a Start Point naming it, a copy of it, or a game autoload. */
   readonly placement: 'spawn' | 'copy' | 'autoload';
   /** The one a drop of the prefab's card places. */
   readonly primary?: boolean;

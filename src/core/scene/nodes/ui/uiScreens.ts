@@ -6,7 +6,7 @@ import type { UIRootNode } from "./uiRoot";
 /**
  * The screen stack's data: which UI roots are open as screens in a scene, bottom first. Kept here, beside the focus
  * model that reads it (the focus moves inside the top screen), and free of what a push does to the game (pause, input
- * maps, the cursor), which the Game UI feature's `UI.screens` applies (src/modules/gameUi/screens.ts).
+ * maps, the cursor), which the UI feature's `UI.screens` applies (src/modules/gameUi/screens.ts).
  */
 
 /** How a screen behaves while it is open. Each is authored on its root (the Screen stack card), and push can override it. */
@@ -87,7 +87,7 @@ function hitsInteractive(node: UINode, x: number, y: number): boolean {
 }
 
 /**
- * Whether the pointer at (x, y), in the UI viewport's CSS pixels, is over game UI that takes it: an interactive
+ * Whether the pointer at (x, y), in the UI viewport's CSS pixels, is over UI that takes it: an interactive
  * element, or anywhere on an open screen that blocks what is below. What `Input.mouse.overUI` reads, so a
  * click-to-move game does not also walk the player when a button is pressed.
  */

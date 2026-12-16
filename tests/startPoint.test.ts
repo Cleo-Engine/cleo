@@ -5,17 +5,17 @@ import { Node } from '../src/core/scene/nodes/node';
 import { CameraNode } from '../src/core/scene/nodes/cameraNode';
 import { ControllerNode } from '../src/core/scene/nodes/controllerNode';
 import { CharacterNode } from '../src/core/scene/nodes/characterNode';
-import { PlayerSpawnNode } from '../src/core/scene/nodes/playerSpawnNode';
+import { StartPointNode } from '../src/core/scene/nodes/startPointNode';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { CleoEngine } from '../src/core/engine';
-import { setGameHost, Game } from '../src/core/game';
+import { setGameHost, App } from '../src/core/app';
 import { registerTemplates, clearTemplates } from '../src/core/scene/templates';
 import { parseRuntimeScene, resetSaveSession, setSaveStore, createMemorySaveStore } from '../src/core/save';
 import { isPlayerTemplate, playerControlIn, playerTemplateProblem } from '../src/core/scene/playerTemplate';
 import { compileScript } from '../src/core/scripting/scriptRuntime';
 import { attachScriptFactory } from '../src/core/scene/nodes/nodeScripting';
 
-// A Player Spawn makes the player when the scene starts: once, where it stands and facing its way, before any
+// A Start Point makes the player when the scene starts: once, where it stands and facing its way, before any
 // handler runs (so scripts find the player like a placed node), never while the scene is edited, and not twice
 // after a save brought a Saved player back.
 
@@ -36,7 +36,7 @@ const playerTemplate = (extra: any = {}, children: any[] = []): any => ({
 });
 
 const spawnJson = (id: string, extra: any = {}): any => ({
-    id, name: id, type: 'playerSpawn', ...T, children: [], playerSpawn: { templateId: 'tpl-player' }, ...extra,
+    id, name: id, type: 'startPoint', ...T, children: [], startPoint: { templateId: 'tpl-player' }, ...extra,
 });
 
 const root = (children: any[]): any => ({ id: 'root', name: 'root', type: 'node', ...T, children });
@@ -92,7 +92,7 @@ describe('the template a player is made from', () => {
     });
 });
 
-describe('a Player Spawn', () => {
+describe('a Start Point', () => {
     it('makes its player once, at the start, where it stands and facing its way', () => {
         const scene = sceneOf([spawnJson('Start', { position: [4, 1, -2], rotation: [0, 90, 0] })]);
         expect(players(scene)).toHaveLength(0);
@@ -101,7 +101,7 @@ describe('a Player Spawn', () => {
         expect(made).toHaveLength(1);
         const player = made[0];
         expect(Array.from(player.worldPosition).map(v => +v.toFixed(5))).toEqual([4, 1, -2]);
-        const spawn = scene.findNode('Start') as PlayerSpawnNode;
+        const spawn = scene.findNode('Start') as StartPointNode;
         const f = player.worldForward, g = spawn.worldForward;
         expect(f[0]).toBeCloseTo(g[0], 5); expect(f[2]).toBeCloseTo(g[2], 5);
         expect(spawn.player).toBe(player);
@@ -150,7 +150,7 @@ describe('a Player Spawn', () => {
         const scene = sceneOf([spawnJson('Checkpoint', { spawnOnStart: false })]);
         scene.start();
         expect(players(scene)).toHaveLength(0);
-        const spawn = scene.findNode('Checkpoint') as PlayerSpawnNode;
+        const spawn = scene.findNode('Checkpoint') as StartPointNode;
         spawn.spawn();
         expect(players(scene)).toHaveLength(1);
         // Asleep and woken again while its player lives: no second one.
@@ -183,7 +183,7 @@ describe('a Player Spawn', () => {
         expect(new Set(ids(first)).size).toBe(2);
         // spawnPlayer() is a respawn: a third copy, on fresh ids.
         const before = ids(first);
-        const again = (first.findNode('A') as PlayerSpawnNode).spawnPlayer()!;
+        const again = (first.findNode('A') as StartPointNode).spawnPlayer()!;
         expect(players(first)).toHaveLength(3);
         expect(before).not.toContain([again.id, ...again.children.map(c => c.id)].join(','));
         expect(again.id).not.toBe(players(first)[0].id);
@@ -203,10 +203,10 @@ describe('a Player Spawn', () => {
     });
 
     it('says why, once, when its template is missing or not a player', () => {
-        const scene = sceneOf([spawnJson('Start', { playerSpawn: { templateId: 'nope' } })]);
+        const scene = sceneOf([spawnJson('Start', { startPoint: { templateId: 'nope' } })]);
         scene.start();
         expect(players(scene)).toHaveLength(0);
-        expect(warnings.some(w => /Player Spawn 'Start'.*"nope" is not in the game/.test(w))).toBe(true);
+        expect(warnings.some(w => /Start Point 'Start'.*"nope" is not in the game/.test(w))).toBe(true);
         const ai = playerTemplate(); ai.children[1].controlSource = 'ai';
         registerTemplates([{ id: 'tpl-player', name: 'Player', node: ai }]);
         const scene2 = sceneOf([spawnJson('Start')]);
@@ -226,21 +226,21 @@ describe('a Player Spawn', () => {
 
     it('serializes its template and round-trips', async () => {
         const scene = sceneOf([spawnJson('Start')]);
-        const spawn = scene.findNode('Start') as PlayerSpawnNode;
-        expect(spawn).toBeInstanceOf(PlayerSpawnNode);
+        const spawn = scene.findNode('Start') as StartPointNode;
+        expect(spawn).toBeInstanceOf(StartPointNode);
         expect(spawn.templateId).toBe('tpl-player');
         const json = await spawn.serialize();
-        expect(json.type).toBe('playerSpawn');
-        expect(json.playerSpawn).toEqual({ templateId: 'tpl-player' });
+        expect(json.type).toBe('startPoint');
+        expect(json.startPoint).toEqual({ templateId: 'tpl-player' });
         const back = new Scene();
         parseNodeJson(back.root, json);
-        expect((back.findNode('Start') as PlayerSpawnNode).templateId).toBe('tpl-player');
-        const empty = new PlayerSpawnNode('Empty');
-        expect((await empty.serialize()).playerSpawn).toEqual({ templateId: null });
+        expect((back.findNode('Start') as StartPointNode).templateId).toBe('tpl-player');
+        const empty = new StartPointNode('Empty');
+        expect((await empty.serialize()).startPoint).toEqual({ templateId: null });
     });
 });
 
-describe('a Player Spawn and the save game', () => {
+describe('a Start Point and the save game', () => {
     function makeGame(scenes: Record<string, any>) {
         const engine: any = { scene: null, timeSinceStart: 0 };
         (CleoEngine as any)._instance = engine;
@@ -280,13 +280,13 @@ describe('a Player Spawn and the save game', () => {
         expect(players(game.scene)).toHaveLength(1);
         const id = players(game.scene)[0].id;
         players(game.scene)[0].setPosition([7, 0, 3]);
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         const back = players(game.scene);
         expect(back).toHaveLength(1);
         expect(back[0].id).toBe(id);
         expect(Array.from(back[0].position)).toEqual([7, 0, 3]);
-        expect((game.scene.findNode('Start') as PlayerSpawnNode).player).toBe(back[0]);
+        expect((game.scene.findNode('Start') as StartPointNode).player).toBe(back[0]);
         expect(game.scene.activeCamera?.parent).toBe(back[0]);
     });
 
@@ -294,8 +294,8 @@ describe('a Player Spawn and the save game', () => {
         const game = makeGame({ A: root([spawnJson('Start')]), B: root([]) });
         game.enter('A');
         players(game.scene)[0].setPosition([7, 0, 3]);
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         const back = players(game.scene);
         expect(back).toHaveLength(1);
         expect(Array.from(back[0].position)).toEqual([0, 0, 0]);
@@ -303,3 +303,22 @@ describe('a Player Spawn and the save game', () => {
 });
 
 void Node;
+
+describe('a Start Point saved as a Player Spawn', () => {
+    it('loads as a Start Point with its template, and saves under the new names', async () => {
+        const { parseNodeJson } = await import('../src/core/scene/nodes/parseNodeJson');
+        const { upgradeStartPointJson } = await import('../src/core/scene/nodes/startPointLegacy');
+        const root = new Node('root');
+        parseNodeJson(root, { type: 'playerSpawn', name: 'Spawn', id: 'old-spawn', playerSpawn: { templateId: 'tpl-player' }, children: [] });
+        const spawn = root.children[0] as StartPointNode;
+        expect(spawn).toBeInstanceOf(StartPointNode);
+        expect(spawn.nodeType).toBe('startPoint');
+        expect(spawn.templateId).toBe('tpl-player');
+        const json = await spawn.serialize();
+        expect(json.type).toBe('startPoint');
+        expect(json.startPoint).toEqual({ templateId: 'tpl-player' });
+        expect(json.playerSpawn).toBeUndefined();
+        const tree = upgradeStartPointJson({ type: 'node', children: [{ type: 'playerSpawn', playerSpawn: { templateId: 't' }, children: [] }] });
+        expect(tree.children[0]).toEqual({ type: 'startPoint', startPoint: { templateId: 't' }, children: [] });
+    });
+});

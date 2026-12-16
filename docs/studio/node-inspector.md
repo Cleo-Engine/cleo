@@ -954,12 +954,12 @@ Many copies of one model, placed by hand and drawn together (see
 | **Cull distance** | Instances further than this from the camera are not drawn, in metres; 0 draws them at any distance. The node's Draw distance is this. |
 | **Collision** | The one shape every instance stands in: none, or a box, cylinder or sphere shaped with **Edit…**. |
 
-#### Player Spawn
+#### Start Point
 
-Where the player starts. A Player Spawn is an Empty that names a template: when the scene starts (Play, or the
+Where the player starts. A Start Point is an Empty that names a template: when the scene starts (Play, or the
 published game) it makes a copy of that template where it stands, facing its way. Only templates a player can be
 made from are offered: ones holding a Controller with Source **Player** that controls a Character, a Character
-Body 2D or a Vehicle inside the template. Every Player Spawn in a scene spawns, unless its **Spawn on start** is
+Body 2D or a Vehicle inside the template. Every Start Point in a scene spawns, unless its **Spawn on start** is
 off: then it waits until a script wakes it. See
 [Spawning the player](../scripting/characters-and-controllers.md#spawning-the-player).
 
@@ -984,9 +984,9 @@ Near a cylinder's rim or a convex hull's edge it can call a near miss red.
 A Sequence node plays a cinematic: a `.sequence` asset's tracks that move a camera along a path, cut
 between cameras, animate properties of other nodes (a UI fade, the time of day, a light) and call script
 methods at given moments. The node keeps its own copy of the sequence (a published game needs no library),
-refreshed whenever the asset is saved. Play it from a script with `Game.playSequence('Name')` or
+refreshed whenever the asset is saved. Play it from a script with `App.playSequence('Name')` or
 `node.play()`; while it plays it owns what it drives, and `stop()` puts all of it back. See
-[Sequencer](sequencer.md) and [Sequences](../scripting/scene-and-game.md#sequences).
+[Sequencer](sequencer.md) and [Sequences](../scripting/scene-and-app.md#sequences).
 
 | Field | |
 |---|---|

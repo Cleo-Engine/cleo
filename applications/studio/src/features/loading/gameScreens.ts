@@ -11,7 +11,7 @@ import { startupModule } from '../publish/buildMultiSceneGameData'
 // The game's loading screens and startup script as Studio's Play runs them (the engine's src/core/screens): the
 // game's name and version, the project's Splash and loading settings, Cleo's logo from Studio's own brand/, and
 // texture ids read from the project. Play in the viewport has no start-up phase, so it plays no intro cards and
-// shows no start-up splash; Game.loadScene's screens and whatever the startup script sets are as in the game.
+// shows no start-up splash; App.loadScene's screens and whatever the startup script sets are as in the game.
 
 /** Object URLs made for the last session's images, revoked when the next one starts. */
 let imageUrls = new Map<string, string>()

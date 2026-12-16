@@ -3,7 +3,7 @@ import {
   Material,
   Model,
   Node,
-  PlayerSpawnNode,
+  StartPointNode,
   ModelNode,
   LightNode,
   LightProbeNode,
@@ -99,7 +99,7 @@ import {
   SpringIcon, TorusKnotIcon, GearIcon, StarIcon,
 } from './primitiveIcons'
 import {
-  EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
+  EmptyIcon, TriggerIcon, StartPointIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
@@ -327,8 +327,8 @@ export const ADD_ITEMS: AddItem[] = [
   {
     // Where the player starts: an Empty that makes a copy of a template a player drives when the scene starts.
     // Its template is chosen in its card; a drop puts its origin (the player's feet) on what it lands on.
-    id: 'playerSpawn', label: 'Player Spawn', icon: PlayerSpawnIcon, category: 'gameplay',
-    create: async () => new PlayerSpawnNode('player spawn'),
+    id: 'startPoint', label: 'Start Point', icon: StartPointIcon, category: 'gameplay',
+    create: async () => new StartPointNode('start point'),
   },
   {
     // A cinematic: its timeline is edited in the Sequencer panel. Not placeable — a sequence has no place,

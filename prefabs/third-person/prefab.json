@@ -15,7 +15,7 @@
   "order": 3,
   "docsPage": "prefabs/third-person",
   "entries": [
-    { "template": "TP Player", "label": "Third Person Player", "summary": "Dropped as a Player Spawn: you start there.", "placement": "spawn", "primary": true }
+    { "template": "TP Player", "label": "Third Person Player", "summary": "Dropped as a Start Point: you start there.", "placement": "spawn", "primary": true }
   ],
   "companions": [
     { "template": "Note", "placement": "copy", "why": "Something to read: walk up to it and press Interact. Make your own from its Interactable script." }

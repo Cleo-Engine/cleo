@@ -546,7 +546,7 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
           <span>p95 {fmt(d.p95, 1)}</span>
           <span>worst {fmt(d.worst, 1)}</span>
         </div>
-        {/* Slow motion and hit-stops (Game.timeScale, Game.hitStop): the lowest scale since the last refresh,
+        {/* Slow motion and hit-stops (App.timeScale, App.hitStop): the lowest scale since the last refresh,
             so a hit-stop that lasts a few frames still shows. */}
         <Row label='Time scale' value={d.minTimeScale < d.timeScale - 1e-3 ? `×${fmt(d.timeScale)} · dipped to ×${fmt(d.minTimeScale)}` : `×${fmt(d.timeScale)}`}
              hl={d.minTimeScale < 0.999}
@@ -614,7 +614,7 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
         <Row label='· rigs' value={`${fmt(d.rigMs)} ms`} />
         <Row label='· cloth' value={`${fmt(d.clothMs)} ms`} />
         <Row label='· UI' value={`${fmt(d.uiMs)} ms · ${d.uiNodes} nodes`}
-             title="Laying out the game UI's nodes this frame. Drawing them is the browser's, outside this panel." />
+             title="Laying out the UI's nodes this frame. Drawing them is the browser's, outside this panel." />
         {/* Path queries run inside the node loop (Scene), so these are a slice of it, not an addition. */}
         <Row label='· AI paths' value={`${fmt(d.aiPathMs)} ms · ${d.aiQueries} queries · ${d.aiAgents} agents`}
              title='Navmesh path queries this frame. Queries near the agent count per FRAME means a repath policy is not doing its job.' />

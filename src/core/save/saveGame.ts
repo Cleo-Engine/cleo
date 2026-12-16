@@ -1,8 +1,8 @@
 // The facade a script saves and loads through: `import { SaveGame } from 'cleo'`. Same shape and reason as
-// `Game` and `Input`: one object, forwarding to the session (session.ts) and the store the host installed.
+// `App` and `Input`: one object, forwarding to the session (session.ts) and the store the host installed.
 
 import { CleoEngine } from '../engine';
-import { Game, loadSceneInternal, type LoadSceneOptions } from '../game';
+import { App, loadSceneInternal, type LoadSceneOptions } from '../app';
 import { Logger } from '../logger';
 import { SAVE_FORMAT, SAVE_FORMAT_VERSION, isValidSlot, migrateSaveDocument, type SaveDocument, type SaveMigrator, type SaveSlotInfo } from './doc';
 import type { SaveStore } from './stores';
@@ -62,7 +62,7 @@ export interface SaveOptions {
 
 /** Options for {@link SaveGame.load}. */
 export interface LoadOptions {
-    /** Cover the load with a loading screen, as `Game.loadScene` does. */
+    /** Cover the load with a loading screen, as `App.loadScene` does. */
     loadingScreen?: LoadSceneOptions['loadingScreen'];
 }
 
@@ -82,7 +82,7 @@ export const SaveGame = {
      *   SaveGame.set('opened', [...this.opened])
      *
      * Plain data only (numbers, strings, booleans, arrays, plain objects); a copy is stored, so changing the
-     * array afterwards does not change the save. `undefined` removes the key. Survives `Game.loadScene`.
+     * array afterwards does not change the save. `undefined` removes the key. Survives `App.loadScene`.
      */
     set(key: string, value: unknown): void {
         if (typeof key !== 'string' || !key) throw new Error('SaveGame.set: the key must be a non-empty string.');
@@ -125,7 +125,7 @@ export const SaveGame = {
         requireSlot(slot, 'save');
         const target = requireStore();
         const scene = CleoEngine.instance?.scene;
-        const sceneName = Game.sceneName;
+        const sceneName = App.sceneName;
         const key = scene?.saveState.key ?? null;
         if (scene && key) rememberScene(scene, sceneName);
         else Logger.warn('SaveGame.save: this scene was not built by a running game, so only the globals are saved.', 'Save');
@@ -195,7 +195,7 @@ export const SaveGame = {
     /**
      * Start over: clear the globals and every scene's memory (saved slots stay). Load the first scene next:
      *
-     *   SaveGame.newGame(); await Game.loadScene('Level 1')
+     *   SaveGame.newGame(); await App.loadScene('Level 1')
      */
     newGame(): void {
         clearSaveSession();

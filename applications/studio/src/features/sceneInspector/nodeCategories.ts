@@ -12,7 +12,7 @@ import type { AddCategory, AddItem } from './addCatalog'
 /** Every node type's category. A Record over the union, so a new node type cannot be added without one. */
 export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   // Logic (the `gameplay` category)
-  node: 'gameplay', character: 'gameplay', controller: 'gameplay', playerSpawn: 'gameplay', navMesh: 'gameplay',
+  node: 'gameplay', character: 'gameplay', controller: 'gameplay', startPoint: 'gameplay', navMesh: 'gameplay',
   // Cameras & cinematics
   camera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics',
   // Lights

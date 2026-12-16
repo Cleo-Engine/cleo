@@ -15,7 +15,7 @@
   "order": 1,
   "docsPage": "prefabs/first-person",
   "entries": [
-    { "template": "FP Player", "label": "First Person Player", "summary": "Dropped as a Player Spawn: you start there.", "placement": "spawn", "primary": true }
+    { "template": "FP Player", "label": "First Person Player", "summary": "Dropped as a Start Point: you start there.", "placement": "spawn", "primary": true }
   ],
   "companions": [
     { "template": "Note", "placement": "copy", "why": "Something to read: look at it and press Interact. Make your own from its Interactable script." }

@@ -53,13 +53,13 @@ Scenes, templates and sequences saved before the rename still load: `possessedId
 
 ## Spawning the player
 
-A **Player Spawn** node ([node types](../reference/node-types.md#playerspawnnode--playerspawn)) is
+A **Start Point** node ([node types](../reference/node-types.md#startpointnode--startpoint)) is
 where the player starts. It names a template whose Controller a player drives (Source Player, controlling a
 Character, a Character Body 2D or a Vehicle inside the template), and when the scene starts it makes a copy
 of that template there, facing its way:
 
 ```ts
-class PlayerSpawnNode extends Node {
+class StartPointNode extends Node {
   templateId: string | null        // the template, by id
   get player(): Node | null        // the copy it made (or adopted after a load), while it is in the scene
   spawnPlayer(): Node | null       // make another copy now: a respawn
@@ -69,7 +69,7 @@ class PlayerSpawnNode extends Node {
 
 - The copy is made before any script's `onConstruct`, so `@find('Player')` (the template root's name) finds
   it like a placed node, and its handlers run in the same passes as everything else's.
-- **Every awake Player Spawn spawns.** One with **Spawn on start** off waits, and makes its player when it is
+- **Every awake Start Point spawns.** One with **Spawn on start** off waits, and makes its player when it is
   woken (`spawn()`): a checkpoint, or a second player's start.
 - The copy takes the view: its first active Camera becomes the scene's, unless one is claimed already.
 - It turns only about world up, so the player stands upright however the spawn is tilted.
@@ -77,7 +77,7 @@ class PlayerSpawnNode extends Node {
   load brings back is adopted, not doubled. A copy that is not Saved is made fresh each time.
 - **Multiplayer.** The copy is made on the same ids on every machine, so a NetSync host hands it to the first
   player who joins, like a placed player. Players beyond it get the game's **Player template** when one is set,
-  else a copy of a Player Spawn's template at that spawn.
+  else a copy of a Start Point's template at that spawn.
 
 Respawning is `spawn.player?.remove()` followed by `spawn.spawnPlayer()`, or moving the player back to the
 spawn's `worldPosition`.

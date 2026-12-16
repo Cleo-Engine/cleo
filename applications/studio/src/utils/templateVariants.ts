@@ -56,10 +56,13 @@ export interface VariantSource {
 
 export type Materialized = Pick<VariantSource, 'nodeJson' | 'scripts' | 'textureIds'>
 
-// Control fields saved before "possess" became "control" (the engine's controlLegacy.ts, kept here as a copy
-// because this file imports nothing). A base re-saved under the new names and a diff written under the old
-// ones would otherwise disagree on every key, so both sides are brought to the new names before they meet.
-const CONTROL_RENAMES: [string, string][] = [['possessedId', 'controlledId'], ['driveWhenUnpossessed', 'driveWithoutController']]
+// Control fields saved before "possess" became "control", and Start Points saved before "Player Spawn" became "Start
+// Point" (the engine's controlLegacy.ts and startPointLegacy.ts, kept here as a copy because this file imports
+// nothing). A base re-saved under the new names and a diff written under the old ones would otherwise disagree on every
+// key, so both sides are brought to the new names before they meet.
+const CONTROL_RENAMES: [string, string][] = [
+  ['possessedId', 'controlledId'], ['driveWhenUnpossessed', 'driveWithoutController'], ['playerSpawn', 'startPoint'],
+]
 function upgradeControlFields(n: any): void {
   if (!n || typeof n !== 'object') return
   for (const [from, to] of CONTROL_RENAMES) {
@@ -68,6 +71,7 @@ function upgradeControlFields(n: any): void {
     delete n[from]
   }
   if (n.aimSource === 'possessed') n.aimSource = 'controlled'
+  if (n.type === 'playerSpawn') n.type = 'startPoint'
   if (n.characterBody2D && typeof n.characterBody2D === 'object') upgradeControlFields(n.characterBody2D)
 }
 /** A node subtree's JSON on the current control names, in place. */
@@ -79,9 +83,10 @@ export function upgradeControlTree(n: any): any {
 /** A diff on the current control names: its patches' keys and unset paths, and its added subtrees. */
 export function upgradeControlDiff(diff: TemplateDiff): TemplateDiff {
   const oldFields = (n: any): boolean => !!n && typeof n === 'object' &&
-    ('possessedId' in n || 'driveWhenUnpossessed' in n || n.aimSource === 'possessed' || oldFields(n.characterBody2D))
+    ('possessedId' in n || 'driveWhenUnpossessed' in n || n.aimSource === 'possessed' || 'playerSpawn' in n
+      || n.type === 'playerSpawn' || oldFields(n.characterBody2D))
   const oldTree = (n: any): boolean => oldFields(n) || (n?.children ?? []).some(oldTree)
-  const oldKey = (k: string) => k === 'possessedId' || k === 'driveWhenUnpossessed'
+  const oldKey = (k: string) => k === 'possessedId' || k === 'driveWhenUnpossessed' || k === 'playerSpawn'
   if (!Object.values(diff.nodes).some(p => oldFields(p.merge) || (p.unset ?? []).some(keys => keys.some(oldKey)))
       && !diff.added.some(a => oldTree(a.node))) return diff
   const out: TemplateDiff = cloneJson(diff)

@@ -1,6 +1,6 @@
 {
   "id": "cleo.third-person-shooter",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "name": "Third Person Shooter",
   "summary": "Third Person with a gun: aim over the shoulder, shoot where the crosshair is, reload, and a HUD.",
   "category": "player",
@@ -11,11 +11,11 @@
     "attributionRequired": false, "commercialUse": true
   },
   "folder": "Third Person Shooter",
-  "minStudio": "1.2.3",
+  "minStudio": "1.4.0",
   "order": 4,
   "docsPage": "prefabs/third-person-shooter",
   "entries": [
-    { "template": "TPS Player", "label": "Third Person Shooter Player", "summary": "Dropped as a Player Spawn: you start there, armed.", "placement": "spawn", "primary": true }
+    { "template": "TPS Player", "label": "Third Person Shooter Player", "summary": "Dropped as a Start Point: you start there, armed.", "placement": "spawn", "primary": true }
   ],
   "companions": [
     { "template": "Target Dummy", "placement": "copy", "why": "Something to shoot: drag a few into the level. Shot down, one stands up again." },

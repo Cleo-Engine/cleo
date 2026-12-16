@@ -3,7 +3,7 @@
 //
 // Hosts (Studio's play mode, the published player) build every runtime scene through
 // parseRuntimeScene, so a scene the player returns to comes back as they left it, and a loaded save lands in
-// the scene it was made in. Game.loadScene records the scene being left (captureOutgoing).
+// the scene it was made in. App.loadScene records the scene being left (captureOutgoing).
 
 import type { Scene } from '../scene/scene';
 import { CleoEngine } from '../engine';
@@ -89,7 +89,7 @@ export function rememberScene(scene: Scene, name?: string): SceneMemory | null {
 }
 
 /**
- * Record the running scene before it is left (Game.loadScene). Never throws: a capture that fails must not
+ * Record the running scene before it is left (App.loadScene). Never throws: a capture that fails must not
  * stop the player from changing scene.
  */
 export function captureOutgoing(sceneName?: string): void {
@@ -103,7 +103,7 @@ export function captureOutgoing(sceneName?: string): void {
 const builtFrom = new WeakMap<Scene, { session: SaveSession; memory: SceneMemory | null }>();
 
 /**
- * Whether `scene` was built from what the session remembers of it NOW. A scene built ahead of time (Game.preloadScene)
+ * Whether `scene` was built from what the session remembers of it NOW. A scene built ahead of time (App.preloadScene)
  * took its key's memory as it was then: leaving that scene since, loading a save or starting a new game makes it a
  * scene the player would not come back to, and it must be built again. True for a scene not built through the
  * session.
@@ -131,7 +131,7 @@ export function parseRuntimeScene(scene: Scene, json: { scene: any; textures?: a
 
 /**
  * {@link parseRuntimeScene} through Scene.parseSliced: a few milliseconds a frame, for a scene built while another
- * plays (Game.preloadScene). Resolves false, the scene half built (dispose it), when `options.signal` aborts.
+ * plays (App.preloadScene). Resolves false, the scene half built (dispose it), when `options.signal` aborts.
  */
 export async function parseRuntimeSceneSliced(scene: Scene, json: { scene: any; textures?: any }, sceneKey: string | null,
                                               useCache: boolean = false,

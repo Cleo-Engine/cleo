@@ -20,7 +20,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AnimHost, CarryHost, HostSession, LagCompensator, RemoteControl, ScriptHost, SyncHost, WeaponHost, hashContent } from '../../../src/netsync';
-import { PlayerSpawnNode, getTemplate, isPlayerTemplate } from 'cleo';
+import { StartPointNode, getTemplate, isPlayerTemplate } from 'cleo';
 import type { ControllerNode, Node } from 'cleo';
 import type { HostCertificate } from './devCertificate';
 import { HostListener } from './hostListener';
@@ -328,13 +328,13 @@ export class HostApp {
                     root = runtime.scene.instantiate(game.playerTemplate, { position: [x + peer.id * 2, y, z] });
                     made = `"${game.playerTemplate}"`;
                 } else {
-                    const spawns = [...runtime.scene.nodes].filter((n): n is PlayerSpawnNode => n instanceof PlayerSpawnNode
+                    const spawns = [...runtime.scene.nodes].filter((n): n is StartPointNode => n instanceof StartPointNode
                         && !!n.templateId && isPlayerTemplate(getTemplate(n.templateId)?.node));
-                    if (!spawns.length) { log('info', `peer ${peer.id} spectates (no free character, no player template and no Player Spawn)`); return null; }
+                    if (!spawns.length) { log('info', `peer ${peer.id} spectates (no free character, no player template and no Start Point)`); return null; }
                     const at = spawns[(peer.id - 1 + spawns.length) % spawns.length];
                     const p = at.worldPosition;
                     root = runtime.scene.instantiate(at.templateId!, { position: [p[0] + peer.id * 2, p[1], p[2]], rotation: [0, at.spawnYaw, 0] });
-                    made = `"${getTemplate(at.templateId!)?.name ?? at.templateId}" at Player Spawn "${at.name}"`;
+                    made = `"${getTemplate(at.templateId!)?.name ?? at.templateId}" at Start Point "${at.name}"`;
                 }
                 const controller = root ? subtree(root).find((n) => n.nodeType === 'controller') as ControllerNode | undefined : undefined;
                 if (!root || !controller) { log('warn', `player template ${made} has no Controller in it; peer ${peer.id} spectates`); return null; }

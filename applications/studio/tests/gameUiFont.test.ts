@@ -9,7 +9,7 @@ import { GAME_UI_FONT } from '../src/features/gameUi/uiTypes'
 
 const src = (path: string) => readFileSync(resolve(__dirname, '..', path), 'utf8')
 
-describe('game UI default font', () => {
+describe('UI default font', () => {
   it('is a system sans-serif stack at the size a published page gave it', () => {
     expect(GAME_UI_FONT.family).toMatch(/sans-serif$/)
     expect(GAME_UI_FONT.family).not.toMatch(/mono/i)

@@ -78,13 +78,13 @@ export const SCRIPT_HELPERS: readonly ScriptHelper[] = [
     snippet: '@every(${1:1}) ${2:tick}() {\n  $0\n}', imports: { [DECORATORS]: ['every'] },
     docs: { page: 'scripting/decorators', anchor: 'events-and-timers' }, keywords: 'every repeat interval timer method' },
   { id: 'hit-stop', label: 'Freeze the game for a hit (hit-stop)', category: 'Time', where: 'method',
-    snippet: 'Game.hitStop(${1:0.08})$0', imports: { cleo: ['Game'] },
+    snippet: 'App.hitStop(${1:0.08})$0', imports: { cleo: ['App'] },
     docs: { page: 'scripting/lifecycle', anchor: 'time-scale-and-hit-stop' }, keywords: 'hitstop slow motion time scale freeze' },
 
   // Spawning
   { id: 'instantiate', label: 'Spawn a copy of a template', category: 'Spawning', where: 'method',
     snippet: "const ${1:copy} = this.scene?.instantiate('${2:Template}', { position: [${3:0}, ${4:0}, ${5:0}] })$0",
-    docs: { page: 'scripting/scene-and-game', anchor: 'spawning-from-templates' }, keywords: 'instantiate spawn template prefab create' },
+    docs: { page: 'scripting/scene-and-app', anchor: 'spawning-from-templates' }, keywords: 'instantiate spawn template prefab create' },
 
   // Physics
   { id: 'raycast-down', label: 'Cast a ray down from this node', category: 'Physics', where: 'method',
@@ -128,11 +128,11 @@ export const SCRIPT_HELPERS: readonly ScriptHelper[] = [
 
   // Scenes
   { id: 'load-scene', label: 'Load another scene', category: 'Scenes', where: 'method',
-    snippet: "Game.loadScene('${1:Level 2}')$0", imports: { cleo: ['Game'] },
-    docs: { page: 'scripting/scene-and-game', anchor: 'the-game-facade' }, keywords: 'load scene level change' },
+    snippet: "App.loadScene('${1:Level 2}')$0", imports: { cleo: ['App'] },
+    docs: { page: 'scripting/scene-and-app', anchor: 'the-app-facade' }, keywords: 'load scene level change' },
   { id: 'pause', label: 'Pause or resume the game', category: 'Scenes', where: 'method',
-    snippet: 'Game.togglePause()$0', imports: { cleo: ['Game'] },
-    docs: { page: 'scripting/scene-and-game', anchor: 'the-game-facade' }, keywords: 'pause resume menu' },
+    snippet: 'App.togglePause()$0', imports: { cleo: ['App'] },
+    docs: { page: 'scripting/scene-and-app', anchor: 'the-app-facade' }, keywords: 'pause resume menu' },
 ];
 
 /** The helpers that fit where the cursor is: a statement in a method, or a class member. */

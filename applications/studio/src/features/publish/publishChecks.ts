@@ -54,7 +54,7 @@ export const FALLBACK_GAME_VERSION = '1.0.0'
 const isDesktop = (target: PublishTarget) => target !== 'web'
 
 /**
- * The scene names and ids a script loads by a literal: `Game.loadScene('Crypt')`, with any quotes. A name built at
+ * The scene names and ids a script loads by a literal: `App.loadScene('Crypt')`, with any quotes. A name built at
  * runtime is not found, so this is a hint, never a guarantee.
  */
 export function scenesLoadedBy(source: string): string[] {

@@ -100,7 +100,7 @@ async function run(c, port) {
         if (!t || t.width !== 2 || t.height !== 2 || !t.released) why.push(`texture ${JSON.stringify(t)}`);
         if (s.smoke.pendingTextures !== 0) why.push(`${s.smoke.pendingTextures} textures still loading`);
         if (!s.smoke.sound || s.smoke.sound.kept) why.push(`sound ${JSON.stringify(s.smoke.sound)}`);
-        // Game.loadScene to an empty scene, then a collection: the scene left must be gone, or every mesh of a
+        // App.loadScene to an empty scene, then a collection: the scene left must be gone, or every mesh of a
         // level stays in memory after the game moves on from it.
         if (s.smoke.sceneFreed !== true) why.push(`the scene it left is still in memory after ${s.smoke.sceneFreedFrames} frames (${s.smoke.sceneFreed})`);
         if (s.smoke.fogVolumes !== (c.fog ? 1 : 0)) why.push(`${s.smoke.fogVolumes} fog volumes`);

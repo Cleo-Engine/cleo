@@ -418,7 +418,7 @@ own setting is `body.simulationMode` (`'project' | 'always' | 'custom'`) with `b
 wake one frozen for range — an AI steering every frame would otherwise undo the freeze. An impulse or a
 hit wakes either.
 
-`Game.gravity` is the same value, reachable without going through the scene.
+`App.gravity` is the same value, reachable without going through the scene.
 
 ## 2D physics
 

@@ -19,14 +19,14 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [Motion and physics](motion-and-physics.md) | Bodies, velocity, measured motion, grounding, raycasts, collisions, ragdolls |
 | [Reactions](reactions.md) | Hitting, shoving, tripping and bailing a character; its states, sensors and `reaction:*` events |
 | [Input](input.md) | Reading actions |
-| [Characters and controllers](characters-and-controllers.md) | The character/controller split, locomotion, camera rigs, the Player Spawn |
+| [Characters and controllers](characters-and-controllers.md) | The character/controller split, locomotion, camera rigs, the Start Point |
 | [AI](ai.md) | Goals, behaviour machines, fuzzy logic, perception, pathfinding |
 | [Animation](animation.md) | Driving the animator, parameters, layers, actions, events, sockets, blend spaces, IK |
 | [UI](ui.md) | Building and updating interfaces from code |
-| [Scene and game](scene-and-game.md) | Spawning, templates, switching scenes, the event bus |
+| [Scene and app](scene-and-app.md) | Spawning, templates, switching scenes, the event bus |
 | [Loading screens](loading-screens.md) | The start-up splash and scene loading screens, restyled or your own; intro cards; the startup script |
 | [Saving and loading](save-game.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
-| [Multiplayer](multiplayer.md) | `this.net`, `@synced` fields, `@netcall` methods, `Net.emit`, `Game.random`: scripts in an online game |
+| [Multiplayer](multiplayer.md) | `this.net`, `@synced` fields, `@netcall` methods, `Net.emit`, `App.random`: scripts in an online game |
 | [Live data](data.md) | `Data`: the game's data sources, their latest readings, each new one as it arrives |
 | [Embedding](embedding.md) | A web page that embeds the game and drives it: `cleo-embed.js`, the `page` event channel |
 | [Audio](audio.md) | Playing sound |

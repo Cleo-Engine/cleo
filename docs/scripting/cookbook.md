@@ -49,9 +49,9 @@ engine_api   {"doc":"<the docs page the answer names>"}
 workspace    {"action":"openAsset","kind":"template","name":"<its player template>"}
 ```
 
-The search says what each prefab places (a player through a Player Spawn, a copy, an autoload), its controls, the kits
+The search says what each prefab places (a player through a Start Point, a copy, an autoload), its controls, the kits
 it brings and its docs page; the import installs it with those kits under `/Prefabs` and places it as one undo step. A
-scene whose Player Spawn already makes another player keeps it unless the call says `"place":"replace"`. Then change
+scene whose Start Point already makes another player keeps it unless the call says `"place":"replace"`. Then change
 the prefab's own templates (they are the project's files now), or give your kinds of player variants of them, and keep
 new behaviour in scripts of your own beside them.
 
@@ -340,7 +340,7 @@ rest.
 
 ```ts
 // @/Game/Scripts/Exit
-import { Node, TriggerNode, Game, type SceneName } from 'cleo'
+import { Node, TriggerNode, App, type SceneName } from 'cleo'
 import { attribute } from 'cleo/decorators'
 
 /** Takes the player to the next scene. */
@@ -348,14 +348,14 @@ export default class ExitNode extends TriggerNode {
   @attribute next: SceneName = ''
 
   onTriggerEnter(other: Node) {
-    if (this.next && other.isInGroup('player')) Game.loadScene(this.next)
+    if (this.next && other.isInGroup('player')) App.loadScene(this.next)
   }
 }
 ```
 
 To skip the wait, build the next scene before the player reaches the exit: a trigger in the room before it
-calls `Game.preloadScene(this.next)`, and the exit's `Game.loadScene` then enters it at once (see
-[Preloading the next scene](scene-and-game.md#preloading-the-next-scene)).
+calls `App.preloadScene(this.next)`, and the exit's `App.loadScene` then enters it at once (see
+[Preloading the next scene](scene-and-app.md#preloading-the-next-scene)).
 
 ## Timers and simple states
 

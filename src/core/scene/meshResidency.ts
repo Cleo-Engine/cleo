@@ -1,5 +1,5 @@
 // Getting a built scene's models onto the GPU before anyone sees them. A static model uploads its mesh the first
-// frame that draws it (ModelNode.initializeModel); for a scene a host built ahead of time (Game.preloadScene), or one
+// frame that draws it (ModelNode.initializeModel); for a scene a host built ahead of time (App.preloadScene), or one
 // it is about to swap in, that first frame would be the one the player is looking at.
 
 import { Model } from '../../graphics/model';

@@ -108,7 +108,7 @@ behind. A script sets it with `node.sizing = 'content'`.
 ## Editing in the viewport
 
 UI mode draws the real UI over the canvas and lets you manipulate it directly. Other authoring modes
-hide it by default, so a HUD does not cover the scene; **Game UI** in the viewport's eye menu shows it
+hide it by default, so a HUD does not cover the scene; **UI** in the viewport's eye menu shows it
 there too. Play always draws it.
 
 In UI mode:
@@ -445,11 +445,11 @@ A widget's own script can override its handler instead: `onPress()` on a button,
 on a slider, toggle and text input, `onSubmit(value)` on a text input. It runs before the event.
 
 ```ts
-import { UIButtonNode, Game } from 'cleo'
+import { UIButtonNode, App } from 'cleo'
 
 export default class PlayButtonNode extends UIButtonNode {
   public targetScene: string = 'Level 1'
-  onPress() { Game.loadScene(this.targetScene) }
+  onPress() { App.loadScene(this.targetScene) }
 }
 ```
 

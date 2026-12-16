@@ -86,7 +86,7 @@ export type TemplateName = string & { readonly __pick?: "template" };
 export type SpriteClipName = string & { readonly __pick?: "spriteClip" };
 /** The name of a node inside or beside this one (a child, or a sibling such as the next move in a combo). */
 export type NodeName = string & { readonly __pick?: "node" };
-/** The name of a scene in the project, as `Game.loadScene(name)` takes it. */
+/** The name of a scene in the project, as `App.loadScene(name)` takes it. */
 export type SceneName = string & { readonly __pick?: "scene" };
 /** A collision layer's name, as the project's Collision Layers list them ('Character', 'Stair Ramp', …). */
 export type LayerName = string & { readonly __pick?: "layer" };

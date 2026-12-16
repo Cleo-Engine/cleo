@@ -312,14 +312,14 @@ export function collectReferencedTemplateIds(scene: Scene | null | undefined): S
 }
 
 /**
- * Template asset ids the scene's Player Spawns make their players from. NOT placed templates: kept out of
+ * Template asset ids the scene's Start Points make their players from. NOT placed templates: kept out of
  * {@link collectReferencedTemplateIds}, which decides what the shader warm-up skips as already drawn.
  */
-export function collectPlayerSpawnTemplateIds(scene: Scene | null | undefined): Set<string> {
+export function collectStartPointTemplateIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
   if (scene) {
     for (const node of scene.nodes) {
-      const id = node.nodeType === 'playerSpawn' ? (node as unknown as { templateId?: string | null }).templateId : null
+      const id = node.nodeType === 'startPoint' ? (node as unknown as { templateId?: string | null }).templateId : null
       if (id) set.add(id)
     }
   }
@@ -721,7 +721,7 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 3: a weather volume's rain or snow sprite sheet (its texture, and the tileset it was cut from).
 // 4: sequence links (`sequenceIds`).
 // 5: the assets script fields hold (`skin: Material`, `icon: Texture`, `hit: Sound`, `tiles: Tileset`).
-// 6: the templates Player Spawns make (`playerSpawnTemplateIds`).
+// 6: the templates Start Points make (`playerSpawnTemplateIds`).
 // 7: sound surface links (`surfaceIds`).
 // 8: music links (`musicIds`).
 // 9: dialogue links (`dialogueIds`).
@@ -759,7 +759,7 @@ export function buildSceneRefs(
     materialIds: [...collectSceneMaterialIds(scene)],
     modelIds: [...modelIds],
     templateIds: [...collectReferencedTemplateIds(scene)],
-    playerSpawnTemplateIds: [...collectPlayerSpawnTemplateIds(scene)],
+    playerSpawnTemplateIds: [...collectStartPointTemplateIds(scene)],
     terrainMaterialIds: [...collectReferencedTerrainMaterialIds(scene)],
     tilesetIds: [...collectReferencedTilesetIds(scene)],
     aiBrainIds: [...collectReferencedAiBrainIds(scene)],

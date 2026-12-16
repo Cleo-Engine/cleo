@@ -2,7 +2,7 @@
 
 Walk a level in first person: look with the mouse or the right stick, walk, sprint, jump, crouch, and use what
 the level offers. Drag **First Person** from the [Prefabs](../studio/prefabs.md) tab onto the floor of a level
-that has colliders. A Player Spawn appears where you dropped it; press **Play** and click the view to take the
+that has colliders. A Start Point appears where you dropped it; press **Play** and click the view to take the
 mouse.
 
 It builds on [Gameplay Core](gameplay-core.md), which comes with it. Its files are in `/Prefabs/First Person`.
@@ -55,10 +55,10 @@ pane offers Gameplay Core's **Note** to drag in: a sign with a line of text, to 
 
 ## Making it your own
 
-- **Tune it**: select the Player Spawn's template in the Assets explorer (`/Prefabs/First Person/FP Player`) and
+- **Tune it**: select the Start Point's template in the Assets explorer (`/Prefabs/First Person/FP Player`) and
   open it. Its Character, Camera Rig and Controller are yours to change.
 - **Keep updates working**: rather than editing the prefab's files, make a **variant** of FP Player
-  (right-click it ▸ Create Variant) in a folder of your own and point the Player Spawn at it. An update of the
+  (right-click it ▸ Create Variant) in a folder of your own and point the Start Point at it. An update of the
   prefab then reaches your variant, and your changes stay.
 - **Add to it**: a flashlight is a Spot light under the Head; a health bar is a [Health](gameplay-core.md#health)
   child and a UI bar. [First Person Shooter](first-person-shooter.md) is this player with weapons.

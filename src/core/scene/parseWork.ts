@@ -1,6 +1,6 @@
 // Work a node's parse can leave for later in the same scene load: filling a large landscape's chunks, say. Scene.parse
 // runs it once the tree is built, all at once; Scene.parseSliced a few milliseconds a frame, so a scene built while
-// another plays (Game.preloadScene) never holds a frame up for long. Outside a scene's parse (an edit in Studio, a
+// another plays (App.preloadScene) never holds a frame up for long. Outside a scene's parse (an edit in Studio, a
 // node a script instantiates) it runs at once, exactly where it was asked for.
 //
 // A job may only touch what its own node owns, and nothing may read that before the parse is over: a job left for

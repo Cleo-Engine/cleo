@@ -1,6 +1,6 @@
 {
   "id": "cleo.shooter-core",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "name": "Shooter Core",
   "summary": "The kit Cleo's shooters share: a Weapon base class, a rifle and a pistol, effects, a target dummy, a HUD and a game manager.",
   "category": "kit",
@@ -11,7 +11,7 @@
     "attributionRequired": false, "commercialUse": true
   },
   "folder": "Shooter Core",
-  "minStudio": "1.2.3",
+  "minStudio": "1.4.0",
   "order": 51,
   "docsPage": "prefabs/shooter-core",
   "entries": [

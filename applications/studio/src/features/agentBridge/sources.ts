@@ -309,7 +309,7 @@ export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, 
     const templateName = (id: string) => getHost().engine.templates.find(t => t.id === id)?.name
     const lines = prefabImportLines(details, res.prefabId, templateName)
     if (s.place) lines.unshift(...await placeForAgent(getHost, res, { place: s.place, at: s.at }))
-    else if (res.place) lines.unshift(`not placed: source.place: true puts "${res.place.label}" in the scene (${res.place.placement === 'spawn' ? 'a Player Spawn making it' : res.place.placement === 'autoload' ? 'as an autoload' : 'a copy'})`)
+    else if (res.place) lines.unshift(`not placed: source.place: true puts "${res.place.label}" in the scene (${res.place.placement === 'spawn' ? 'a Start Point making it' : res.place.placement === 'autoload' ? 'as an autoload' : 'a copy'})`)
     return { text: `${verb} from ${source.name} (${res.reused ? 'the version the project has' : variant.id}): prefab "${res.name}" under /Prefabs.\n  ${lines.join('\n  ')}\n${licence}` }
   }
   const lines: string[] = []

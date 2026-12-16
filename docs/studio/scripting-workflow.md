@@ -74,10 +74,10 @@ the script, else the one last chosen in the chip's list (choosing one selects it
 in the panel that runs it.
 
 **Dragging an asset in.** A script is imported, a template becomes `this.scene?.instantiate('Bullet')`,
-a scene `Game.loadScene('Level 2')`; any other asset is its name as a string.
+a scene `App.loadScene('Level 2')`; any other asset is its name as a string.
 
 **Names in strings.** Inside the quotes of `findNode('…')`, `getNode('…')`, `@child('…')`,
-`@node('…')`, `Input.pressed('…')`, `Game.loadScene('…')` or a parameter typed with a name kind (a
+`@node('…')`, `Input.pressed('…')`, `App.loadScene('…')` or a parameter typed with a name kind (a
 clip, a sound, a socket), the completion list offers the names that fit: the scene's nodes, the paths
 from the script's node, the project's input actions, scenes and clips. Inside `@onEvent('…')`,
 `@eventListener('…')`, `Events.on('…')`, `this.listen('…')` and the calls that send an event, it offers the events

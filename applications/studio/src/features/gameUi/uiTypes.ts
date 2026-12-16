@@ -22,7 +22,7 @@ interface UINodeTypes {
 }
 
 /**
- * The face, size and line height of game UI text that sets none of its own. Set on the UI layer's root element,
+ * The face, size and line height of UI text that sets none of its own. Set on the UI layer's root element,
  * the one element Studio's viewport, Play, Play in window and the published player share, so a label looks the
  * same in all of them; the page around it differs (Studio's is monospace, a player page sets nothing). The movie
  * painter uses it too. System sans-serif: no font to ship.
@@ -35,7 +35,7 @@ export const GAME_UI_FONT = {
 
 /**
  * Whether `node` is a UI node of `type`, asked by its type rather than with `instanceof`: the published player's
- * `cleo` is the runtime barrel, which leaves the UI classes to the Game UI feature (src/modules/gameUi), so this layer
+ * `cleo` is the runtime barrel, which leaves the UI classes to the UI feature (src/modules/gameUi), so this layer
  * names them as types only.
  */
 export function isUI<K extends keyof UINodeTypes>(node: unknown, type: K): node is UINodeTypes[K] {

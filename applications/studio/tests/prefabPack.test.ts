@@ -86,7 +86,7 @@ describe('prefab pack', () => {
     expect(bundle.manifest.kind).toBe('assetpack')
   })
 
-  it('will not let a Player Spawn place a template that is no player', () => {
+  it('will not let a Start Point place a template that is no player', () => {
     const { errors } = buildPrefabPack(project(), draft({ entries: [{ template: 'Muzzle Flash', placement: 'spawn' }] }))
     expect(errors.some(e => /no player/.test(e))).toBe(true)
   })

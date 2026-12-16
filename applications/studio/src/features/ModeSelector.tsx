@@ -81,7 +81,7 @@ export default function ModeSelector() {
 
   const select = (mode: EditorMode) => { if (mode !== editorMode) setEditorMode(mode); };
 
-  // A feature switched off (Project ▸ Features) while its mode is open leaves that mode: UI mode with the Game UI
+  // A feature switched off (Project ▸ Features) while its mode is open leaves that mode: UI mode with the UI
   // feature off would edit what the project no longer ships, with no segment to leave by.
   const modeFeatureOff = !features.isOn(featureOfMode(editorMode));
   const switchable = activeTab.kind === 'scene' || activeTab.kind === 'template';

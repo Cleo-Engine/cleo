@@ -65,9 +65,10 @@ export interface SceneRefs {
   /** Animated Sprite links (`animationSetId`). Added at SCENE_REFS_VERSION 10. */
   spriteAnimIds?: string[];
   /**
-   * The templates Player Spawns make (`playerSpawn.templateId`). Added at SCENE_REFS_VERSION 6. Apart from
+   * The templates Start Points make (`startPoint.templateId`). Added at SCENE_REFS_VERSION 6. Apart from
    * `templateIds`, which lists PLACED templates: a template only a spawn names is still unplaced, so the shader
-   * warm-up still draws it before the scene opens.
+   * warm-up still draws it before the scene opens. Named for what Start Points were called when it was added: saved
+   * scenes carry this name.
    */
   playerSpawnTemplateIds?: string[];
   /** Models scattered as terrain FOLIAGE, kept apart from `modelIds` so the two reasons stay tellable. */

@@ -16,7 +16,7 @@ A project is exported as a single `.zip` and imported the same way. See
 
 A **scene** is a tree of nodes with a single invisible root. One scene in a project is the **main
 scene**, which is where a published game starts; scripts can switch to any other scene at runtime
-with `Game.loadScene(name)`.
+with `App.loadScene(name)`.
 
 A scene is authored as either **3D** or **2D**. The choice is not cosmetic: it decides whether you
 get the Landscape or the Tilemap editor, and a published build discards the authoring data for the
@@ -131,8 +131,8 @@ and animation share one clock and movement covers the same ground at 20 fps as a
 > **Game time is not wall-clock time.** The per-frame delta is clamped to `0.1s`, so a tab left
 > in the background does not resume with a single enormous step that tunnels every body through the
 > floor. A frame slower than that slows the whole game evenly rather than only the bodies. The two
-> clocks diverge permanently after that; use `Game.time` when you need "how long has this game been
-> running". `Game.timeScale` and hit-stops slow game time further; see
+> clocks diverge permanently after that; use `App.time` when you need "how long has this game been
+> running". `App.timeScale` and hit-stops slow game time further; see
 > [Time scale and hit-stop](scripting/lifecycle.md#time-scale-and-hit-stop).
 
 ## Coordinate and sign conventions

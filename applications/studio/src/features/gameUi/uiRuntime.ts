@@ -3,7 +3,7 @@ import { sourceLabel } from 'cleo'
 import type { BindingSource, RichRun, UIColor, UITheme } from 'cleo'
 
 /**
- * What the UI layer reads of the Game UI feature as it draws: the theme, the string tables' version, the player's text
+ * What the UI layer reads of the UI feature as it draws: the theme, the string tables' version, the player's text
  * size, the locale's direction, rich text. Asked of the feature (its `uiRuntime` factory), never imported: the published
  * player's UI layer sees only the runtime engine, which leaves the feature's own names out.
  */

@@ -18,7 +18,7 @@ export default function DebugVisibilityMenu() {
     // In a skeleton editor the bones are the subject, not a debug aid: they draw whatever this menu says,
     // so their row reads as locked on rather than offering a switch that would do nothing.
     const skeletonLocked = MODE_SKELETON_OWNER[editorMode];
-    // Likewise the game UI in UI mode, where it is what is being edited.
+    // Likewise the UI in UI mode, where it is what is being edited.
     const isLocked = (key: string) => (skeletonLocked && key === 'skeleton') || (editorMode === 'ui' && key === 'gameUi');
 
     // The rows, built each time the menu opens (a function child of the Popover), so they follow the scene

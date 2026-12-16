@@ -3,7 +3,7 @@ import '../src/cleo';   // registers 'cleo' and the script transpiler
 import { Scene } from '../src/core/scene/scene';
 import type { Node } from '../src/core/scene/nodes/node';
 import { CleoEngine } from '../src/core/engine';
-import { setGameHost, Game } from '../src/core/game';
+import { setGameHost, App } from '../src/core/app';
 import { registerTemplates, clearTemplates } from '../src/core/scene/templates';
 import {
     SaveGame, setSaveStore, createMemorySaveStore, createTextSaveStore, parseRuntimeScene, resetSaveSession,
@@ -80,7 +80,7 @@ describe('a game that saves nothing', () => {
         const game = makeGame({ A: authored });
         game.enter('A');
         game.find('Crate').setPosition([9, 9, 9]);
-        await Game.loadScene('A');
+        await App.loadScene('A');
         expect(Array.from(game.find('Crate').position)).toEqual([1, 2, 3]);
     });
 });
@@ -103,8 +103,8 @@ describe('scene memory', () => {
         const crate = game.find('Crate') as Node;
         crate.setPosition([5, 1, -2]);
         crate.setQuaternion([0, Math.SQRT1_2, 0, Math.SQRT1_2] as any);
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         const back = game.find('Crate') as Node;
         expect(Array.from(back.position)).toEqual([5, 1, -2]);
         expect(back.quaternion[1]).toBeCloseTo(Math.SQRT1_2, 6);
@@ -116,8 +116,8 @@ describe('scene memory', () => {
         game.enter('A');
         game.find('Lever').pulled = true;
         game.find('Lever').pulls = 5;   // not @save: authored again
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         const lever = game.find('Lever');
         expect(lever.pulled).toBe(true);
         expect(lever.pulls).toBe(0);
@@ -142,8 +142,8 @@ describe('scene memory', () => {
         game.enter('A');
         game.find('Gauge').level = 5;
         expect(game.find('Gauge').heard).toEqual([5]);
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         const gauge = game.find('Gauge');
         expect(gauge.level).toBe(5);
         expect(gauge.heard, 'a restore before the node listens is not heard').toEqual([]);
@@ -157,14 +157,14 @@ describe('scene memory', () => {
         const coins = game.scene.getNodesByName('Coin');
         coins[0].remove({ immediate: true });
         coins[1].setPosition([7, 0, 0]);
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         let left = game.scene.getNodesByName('Coin');
         expect(left.length).toBe(1);
         expect(left[0].id).toBe('coin2');
         expect(Array.from(left[0].position)).toEqual([7, 0, 0]);
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         left = game.scene.getNodesByName('Coin');
         expect(left.length).toBe(1);
         expect(Array.from(left[0].position)).toEqual([7, 0, 0]);
@@ -185,8 +185,8 @@ describe('scene memory', () => {
             game.enter('A');
             expect(constructs).toBe(1);
             game.find('Pickup').remove({ immediate: true });
-            await Game.loadScene('B');
-            await Game.loadScene('A');
+            await App.loadScene('B');
+            await App.loadScene('A');
             expect(constructs).toBe(1);
             expect(game.find('Pickup')).toBeUndefined();
         } finally { delete (globalThis as any).__constructed; }
@@ -200,8 +200,8 @@ describe('scene memory', () => {
         const game = makeGame(scenes);
         game.enter('A');
         game.find('Group').despawn({ immediate: true });
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         expect(game.find('Group').spawned).toBe(false);
         expect(game.find('Child').spawned).toBe(false);
         game.find('Group').spawn();
@@ -214,8 +214,8 @@ describe('scene memory', () => {
         game.enter('A');
         expect(game.find('Door').spawned).toBe(false);
         game.find('Door').spawn();
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         expect(game.find('Door').spawned).toBe(true);
     });
 
@@ -224,8 +224,8 @@ describe('scene memory', () => {
         const game = makeGame(scenes);
         game.enter('A');
         game.find('Chest').setVariable('gold', 30, 'number');
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         expect(game.find('Chest').getVariable('gold')).toBe(30);
         expect(game.find('Chest').getVariable('__scriptId')).toBe('x');
     });
@@ -235,9 +235,9 @@ describe('scene memory', () => {
         const game = makeGame(scenes);
         game.enter('A');
         game.find('Crate').setPosition([3, 0, 0]);
-        await Game.loadScene('B');
+        await App.loadScene('B');
         scenes.A = node('root', {}, [node('Hall', {}, [node('Crate', { saved: true, id: 'new-id' })])]);
-        await Game.loadScene('A');
+        await App.loadScene('A');
         expect(game.find('Crate').id).toBe('new-id');
         expect(Array.from(game.find('Crate').position)).toEqual([3, 0, 0]);
     });
@@ -257,8 +257,8 @@ describe('scene memory', () => {
         game.enter('A');
         game.find('Pointer').target = game.find('Target');
         game.find('Pointer').list = [1, game.find('Target')];
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         expect(game.find('Pointer').target).toBe(game.find('Target'));
         expect(game.find('Pointer').list[1]).toBe(game.find('Target'));
     });
@@ -277,8 +277,8 @@ describe('scene memory', () => {
         bag.items = ['sword', { kind: 'potion', n: 2 }];
         bag.lookup = new Map([['a', 1]]);
         bag.v = new Float32Array([1, 2, 3]);
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         const back = game.find('Bag');
         expect(back.items).toEqual(['sword', { kind: 'potion', n: 2 }]);
         expect(back.lookup).toBeNull();   // left out: the authored default stands
@@ -307,8 +307,8 @@ describe('scene memory', () => {
         const game = makeGame(scenes);
         game.enter('A');
         game.find('Timer').left = 4;
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         expect(game.find('Timer').got).toEqual({ left: 4 });
     });
 });
@@ -327,8 +327,8 @@ describe('a Saved Collider', () => {
         crate.buildPhysics();
         crate.setPosition([3, 4, 5]);
         crate.ownBody!.velocity.set(1, 2, 3);
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         const back = game.find('Crate') as Node;
         const body = back.ownBody!;
         expect(body).toBeTruthy();
@@ -351,16 +351,16 @@ describe('Saved copies a script instantiated', () => {
         const stain = game.scene.instantiate('Bloodstain', { position: [2, 0, 4] })!;
         (stain.children[0] as any).amount = 250;
         const id = stain.id;
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         const back = game.scene.getNodeById(id)!;
         expect(back).toBeDefined();
         expect(Array.from(back.position)).toEqual([2, 0, 4]);
         expect((back.children[0] as any).amount).toBe(250);
         expect(back.wasRestored).toBe(true);
         // Still a Saved copy: a second round trip keeps it too.
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         expect(game.scene.getNodeById(id)).toBeDefined();
     });
 
@@ -375,8 +375,8 @@ describe('Saved copies a script instantiated', () => {
         game.scene.instantiate('Spark');
         const id = stain.id;
         stain.remove({ immediate: true });
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         expect(game.scene.getNodeById(id)).toBeUndefined();
         expect(game.find('Spark')).toBeUndefined();
     });
@@ -387,10 +387,10 @@ describe('Saved copies a script instantiated', () => {
         game.enter('A');
         const drop = game.scene.instantiate('Drop')!;
         drop.saved = true;
-        await Game.loadScene('B');
-        await Game.loadScene('A');
-        await Game.loadScene('B');
-        await Game.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
+        await App.loadScene('B');
+        await App.loadScene('A');
         expect(game.scene.getNodeById(drop.id)?.saved).toBe(true);
     });
 });
@@ -407,7 +407,7 @@ describe('SaveGame', () => {
         SaveGame.set('bag', bag);
         bag.push('shield');
         expect(SaveGame.get('bag')).toEqual(['sword']);
-        await Game.loadScene('B');
+        await App.loadScene('B');
         expect(SaveGame.get('bag')).toEqual(['sword']);
         expect(SaveGame.get('missing', 7)).toBe(7);
         SaveGame.set('bag', undefined);
@@ -433,18 +433,18 @@ describe('SaveGame', () => {
         game.find('Crate').setPosition([9, 9, 9]);
         game.find('Lever').pulled = false;
         SaveGame.set('souls', 0);
-        await Game.loadScene('B');
+        await App.loadScene('B');
         game.find('Box').setPosition([4, 4, 4]);
 
         await SaveGame.load('slot1');
-        expect(Game.sceneName).toBe('root');
+        expect(App.sceneName).toBe('root');
         expect(Array.from(game.find('Crate').position)).toEqual([1, 1, 1]);
         expect(game.find('Lever').pulled).toBe(true);
         expect(SaveGame.get('souls')).toBe(100);
         expect(SaveGame.loadedFrom).toBe('slot1');
 
         // B was never visited before the save: back in it, it is as authored.
-        await Game.loadScene('B');
+        await App.loadScene('B');
         expect(Array.from(game.find('Box').position)).toEqual([0, 0, 0]);
     });
 
@@ -474,9 +474,9 @@ describe('SaveGame', () => {
         game.enter('A');
         SaveGame.set('souls', 5);
         game.find('Crate').setPosition([3, 3, 3]);
-        await Game.loadScene('B');
+        await App.loadScene('B');
         SaveGame.newGame();
-        await Game.loadScene('A');
+        await App.loadScene('A');
         expect(SaveGame.has('souls')).toBe(false);
         expect(Array.from(game.find('Crate').position)).toEqual([0, 0, 0]);
     });

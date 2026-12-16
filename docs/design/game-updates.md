@@ -80,8 +80,8 @@ before content patches existed.
   - *Static URL*: any HTTPS folder holding the newest installer and its `latest*.yml` (`generic` provider). Most
     hosts, an S3 bucket, a CDN.
 - **Script API**, so the game decides how an update looks rather than a system dialog deciding for it:
-  `Game.updates.state` (`none | checking | available | downloading | ready | error`), `Game.updates.version`,
-  `Game.updates.notes`, `Game.updates.onChange(cb)`, `Game.updates.check()`, `Game.updates.restart()`. A game that
+  `App.updates.state` (`none | checking | available | downloading | ready | error`), `App.updates.version`,
+  `App.updates.notes`, `App.updates.onChange(cb)`, `App.updates.check()`, `App.updates.restart()`. A game that
   ignores it gets the default: download silently, install when the player quits. It reaches the page through the
   game's preload, next to `cleoSaves`.
 - **Release notes**: the Publish step writes a `release-notes.md` (from a Notes field on the publish, or the
@@ -121,7 +121,7 @@ A web game updates when its folder on the host is replaced; a player gets the ne
 is missing is the running page knowing, and caches not serving a stale `game.bin`.
 
 - **`version.json`** beside `index.html`: `{ version, contentHash }`. The page fetches it (no-cache) at start and
-  every few minutes; a different `contentHash` raises `Game.updates` (`available`), and `Game.updates.restart()`
+  every few minutes; a different `contentHash` raises `App.updates` (`available`), and `App.updates.restart()`
   reloads. Same script API as the desktop, so a game's update prompt works on both.
 - **Cache busting:** `index.html` loads `game.bin?h=<contentHash>` and the player chunks by their hashed names
   (they already are). `_headers` gives `index.html` and `version.json` `Cache-Control: no-cache`, and the hashed
@@ -168,9 +168,9 @@ Each is its own build of the same game: one game, several publish targets, each 
 | Phase | What | State |
 |---|---|---|
 | 0 | Identity (version, app id, icon), `game` in the manifest, update files kept beside the installer | done |
-| 1 | Desktop full updates: `identity.updates` feed setting, bundled electron-updater in the game shell, `Game.updates`, release notes at publish, space-free installer names | next |
+| 1 | Desktop full updates: `identity.updates` feed setting, bundled electron-updater in the game shell, `App.updates`, release notes at publish, space-free installer names | next |
 | 2 | Desktop content patches: `content.json`, patch store in userData, `gameProtocol.js` preference with fallback | |
-| 3 | Web: `version.json`, `Game.updates` on the web, cache headers | |
+| 3 | Web: `version.json`, `App.updates` on the web, cache headers | |
 | 4 | itch.io and Steam publish targets (updater off) | |
 | 5 | Chunk-level content patches, staged rollouts, a refused-newer-save message | |
 

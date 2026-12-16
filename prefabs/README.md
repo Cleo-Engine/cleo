@@ -66,7 +66,7 @@ its Examples tab lists the example folders: nothing is downloaded, and nothing h
   error of `prefabs:local`.
 
 Installing from the tab works as it will for users: the kits a prefab builds on come along, and a dropped player
-becomes a Player Spawn. Try a prefab in a scratch project rather than in the prefab's own folder.
+becomes a Start Point. Try a prefab in a scratch project rather than in the prefab's own folder.
 
 ## Packing and publishing
 

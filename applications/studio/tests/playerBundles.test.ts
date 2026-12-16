@@ -193,7 +193,7 @@ describe('choosing the player files a game ships', () => {
       .toEqual(['physics-jolt', 'sequencer']);
     // Without the build to check against, only the backend.
     expect(playerFeaturesFor({ physics: { backend: 'cannon' }, features: ['sequencer'] })).toEqual([]);
-    // Game UI brings the UI layer that draws it.
+    // UI brings the UI layer that draws it.
     const withHost = { ...build, features: { ...build.features, gameUi: { files: ['chunks/gameUi-7.js'], bytes: 0, deps: [] }, 'ui-host': { files: ['chunks/ui-host-8.js'], bytes: 0, deps: [] } } };
     expect(playerFeaturesFor({ physics: { backend: 'cannon' }, features: ['gameUi'] }, withHost)).toEqual(['gameUi', 'ui-host']);
   });

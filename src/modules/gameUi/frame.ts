@@ -1,4 +1,4 @@
-// The Game UI feature's per-frame step, which the scene runs after its layout pass (Scene._stepUIFrame): the screen
+// The UI feature's per-frame step, which the scene runs after its layout pass (Scene._stepUIFrame): the screen
 // stack's upkeep, then the focus and navigation, read from the UI map as the input system resolved it this frame.
 import type { Scene } from "../../core/scene/scene";
 import type { UIActionReader } from "../../core/scene/nodes/ui/uiFocus";

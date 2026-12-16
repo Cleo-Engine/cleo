@@ -8523,7 +8523,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         } else if (activeScene) {
           // withoutDirty as well as suppressReconcileRef: the latter only stops the reconciler re-triggering
           // ITSELF, while the helpers it splices in emit SCENE_CHANGED like any other node edit.
-          // A Player Spawn's marker reads its template from the library: the engine's own template table is
+          // A Start Point's marker reads its template from the library: the engine's own template table is
           // filled only for Play.
           withoutDirty(() => reconcileEditorHelpers(activeScene, vis, 'editor', selectedNodeRef.current, {
             playerTemplate: id => templatesRef.current.find(t => t.id === id) ?? null,
@@ -8914,7 +8914,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   // --- Play lifecycle (builds the play scene) ---------------------------
   // The scene the play session started on (what Reset returns to) and the one currently running, plus
-  // the running scene's UI elements — a runtime Game.loadScene switch updates the latter two.
+  // the running scene's UI elements — a runtime App.loadScene switch updates the latter two.
   const playEntrySceneIdRef = useRef<string>('');
   const currentPlaySceneIdRef = useRef<string>('');
   // The play Scene currently installed on the engine, so it can be released when it is replaced. Without
@@ -8922,7 +8922,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // pool and its permanent SCENE_CHANGED subscription — one full set per Play.
   const playSceneRef = useRef<Scene | null>(null);
   // The open scene's render settings as Play found them. Render settings belong to a scene: a runtime
-  // Game.loadScene switch applies the target's, coming back to the entry scene applies these, and Stop
+  // App.loadScene switch applies the target's, coming back to the entry scene applies these, and Stop
   // puts them back — a script that changed the exposure, or a scene switch, must not leave its look on
   // the scene being edited (whose next save reads the live renderer).
   const playRenderRef = useRef<RenderSettings | null>(null);
@@ -8938,7 +8938,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     try { scene.dispose(); } catch (e) { Logger.error(`Failed to release the play scene: ${e}`, 'Studio'); }
   };
 
-  /** How a play scene built while the game plays (Game.preloadScene) is built: a few milliseconds a frame. */
+  /** How a play scene built while the game plays (App.preloadScene) is built: a few milliseconds a frame. */
   type PlaySceneSlicing = { signal: AbortSignal };
 
   const buildPlayScene = async (): Promise<Scene> => (await buildPlaySceneCore())!;
@@ -8966,7 +8966,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // Static models by their geometry's content: what two live scenes both place is built and uploaded once.
     keyPlayGeometry(json.scene);
     // Templates are global and shared by every scene in the session, so they are registered here rather
-    // than per-parse — a runtime Game.loadScene must not drop what a script can still instantiate.
+    // than per-parse — a runtime App.loadScene must not drop what a script can still instantiate.
     registerTemplates(json.templates);
     // Their scripts compiled now, not on the first spawn (a gun's muzzle flash): compiling runs none of them.
     precompileTemplateScripts((json.templates ?? []).map((t: { node: unknown }) => t.node));
@@ -9046,11 +9046,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return meta?.scenes.find(s => s.id === nameOrId) ?? meta?.scenes.find(s => s.name === nameOrId);
   };
 
-  /** A play scene built ahead of time (Game.preloadScene), with the render settings it is entered with. */
+  /** A play scene built ahead of time (App.preloadScene), with the render settings it is entered with. */
   type PlayPreparedScene = PreparedScene & { render: Partial<RenderSettings> | null };
 
   /**
-   * Build scene `id` without entering it (Game.preloadScene): as a switch would, then its meshes uploaded a few
+   * Build scene `id` without entering it (App.preloadScene): as a switch would, then its meshes uploaded a few
    * milliseconds a frame, while the running scene plays on.
    */
   const preparePlayScene = async (id: string, prep: { onProgress?: LoadProgressListener; signal: AbortSignal }): Promise<PreparedScene | null> => {
@@ -9074,7 +9074,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return prepared;
   };
 
-  // Runtime scene switch (Game.loadScene from a script). Swaps the engine's scene, resetting UI/physics/
+  // Runtime scene switch (App.loadScene from a script). Swaps the engine's scene, resetting UI/physics/
   // input for the new scene — the editor-play counterpart of the player's loadScene. With `ready` (a scene
   // preparePlayScene built ahead), enters that instead of building, and starts it at once.
   const playLoadScene = async (nameOrId: string, onProgress?: LoadProgressListener, ready?: PreparedScene): Promise<void> => {
@@ -9112,7 +9112,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     eventEmitter.current.emit('DEBUG_VISIBILITY_CHANGED');
     // Built ahead: the switch is what the player sees, so it starts now.
     if (ready) { instance.scene.start(); return; }
-    // Resolved once it has STARTED, which is what Game.loadScene promises its caller.
+    // Resolved once it has STARTED, which is what App.loadScene promises its caller.
     await new Promise<void>(resolve => setTimeout(() => { instance.scene.start(); resolve(); }, 50));
   };
 
@@ -9330,7 +9330,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance.isPaused = false;
     installGameHost();
     if (movie) {
-      // The movie starts the scene itself, once Game.movieRender names what it films, and steps every frame:
+      // The movie starts the scene itself, once App.movieRender names what it films, and steps every frame:
       // no timer start, no free-running loop, no runtime debug helpers in the picture.
       instance.detachLoop();
       eventEmitter.current.emit('SET_PLAY_STATE', 'play');

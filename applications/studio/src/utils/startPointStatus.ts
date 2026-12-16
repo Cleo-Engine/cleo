@@ -1,7 +1,7 @@
-// What each Player Spawn's viewport marker last found, for its inspector card: the marker computes it (it is the
+// What each Start Point's viewport marker last found, for its inspector card: the marker computes it (it is the
 // one that knows the template and the scene's solids every frame), the card reads it on a short poll.
 
-export type PlayerSpawnState =
+export type StartPointState =
   /** No template chosen. */
   | 'none'
   /** The template is gone from the library. */
@@ -15,8 +15,8 @@ export type PlayerSpawnState =
   | 'clear'
   | 'blocked'
 
-export interface PlayerSpawnStatus {
-  state: PlayerSpawnState
+export interface StartPointStatus {
+  state: StartPointState
   templateName: string | null
   /** What it would overlap, when blocked. */
   blockedBy: string | null
@@ -24,16 +24,16 @@ export interface PlayerSpawnStatus {
   problem: string | null
 }
 
-const statuses = new Map<string, PlayerSpawnStatus>()
+const statuses = new Map<string, StartPointStatus>()
 
-export const playerSpawnStatus = {
-  get: (id: string): PlayerSpawnStatus | undefined => statuses.get(id),
-  set: (id: string, status: PlayerSpawnStatus): void => { statuses.set(id, status) },
+export const startPointStatus = {
+  get: (id: string): StartPointStatus | undefined => statuses.get(id),
+  set: (id: string, status: StartPointStatus): void => { statuses.set(id, status) },
   delete: (id: string): void => { statuses.delete(id) },
 }
 
 /** The card's line for a status. */
-export function playerSpawnHint(s: PlayerSpawnStatus | undefined): string {
+export function startPointHint(s: StartPointStatus | undefined): string {
   if (!s) return 'Shown in the viewport once the scene is drawn.'
   const name = s.templateName ? `“${s.templateName}”` : 'The template'
   switch (s.state) {

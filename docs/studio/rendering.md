@@ -243,7 +243,7 @@ snow fall through the scene's wind field, its gusts and its veer, so a storm swe
 a rate or a wind that changes thins, fills and slants them where they are. Heavy rain also thickens the air
 round the camera into sheets that drift with the wind, as far as the volumetric fog reaches.
 
-**Follow Time Scale** — runs the render clock at the game's speed (`Game.timeScale`, a hit-stop's slow
+**Follow Time Scale** — runs the render clock at the game's speed (`App.timeScale`, a hit-stop's slow
 motion included): the wind and its gusts, the clouds' drift, fog, flickering lights, water ripples and
 custom materials' `u_time` all go twice as fast at ×2, so a sped-up day reads as a time-lapse rather than
 only the sun moving faster. While the game is paused they keep real time. Off by default, where they keep
@@ -774,7 +774,7 @@ Low, Medium, High (default), Ultra, and Custom. Choosing one moves several setti
 exact table is in [Render settings](../reference/render-settings.md#quality). Touching anything
 afterwards puts you in Custom, which touches nothing.
 
-Presets are the right thing to offer players in an options menu, and `Game.updateRenderSettings`
+Presets are the right thing to offer players in an options menu, and `App.updateRenderSettings`
 applies one at runtime.
 
 ## See also

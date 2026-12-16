@@ -328,7 +328,7 @@ Each strip, top to bottom:
   until clicked.
 
 The strip's menu (right-click, or its dots) renames, recolours, adds a send to an aux, marks the bus to **pause
-with the game** (its sounds pause while `Game.pause()` holds; leave it off for a pause menu's music), or deletes a
+with the game** (its sounds pause while `App.pause()` holds; leave it off for a pause menu's music), or deletes a
 bus the project added (what fed it feeds Master; samples routed to it play on SFX until a bus of its id exists).
 
 The toolbar adds a **bus** or an **aux**, picks and edits **snapshots**, opens the **ducking** rules, turns the

@@ -9,7 +9,7 @@ import { box2DCategory } from '../src/utils/editorHelpers';
 
 // The viewport's eye menu offers the rows that mean something for the scene on screen. A 2D scene drawn by
 // the flat 2D frame has no skeletons, animation cards, foliage or wind; everything else (collision, triggers, icons,
-// bounds, particles, game UI, the grid) is shared. A 3D scene has no tile collision
+// bounds, particles, UI, the grid) is shared. A 3D scene has no tile collision
 // or light occluders (its tilemaps are drawn by the 3D pipeline and collide in 3D; it has no 2D shadows).
 
 const THREE_D_ONLY: DebugCategory[] = ['skeleton', 'animation', 'foliageColliders', 'windField'];

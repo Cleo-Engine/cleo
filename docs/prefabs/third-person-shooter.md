@@ -2,7 +2,7 @@
 
 [Third Person](third-person.md) with a gun: hold **Aim** and the camera moves in over the shoulder, the mannequin
 turns to face where you aim and raises its pistol, and its shots go where the crosshair is. Drag **Third Person
-Shooter** from the [Prefabs](../studio/prefabs.md) tab onto a level. If the scene has a Player Spawn already (from
+Shooter** from the [Prefabs](../studio/prefabs.md) tab onto a level. If the scene has a Start Point already (from
 Third Person, say), Studio asks before pointing it at the shooter.
 
 It builds on [Third Person](third-person.md) and [Shooter Core](shooter-core.md), which come with it. Its files are

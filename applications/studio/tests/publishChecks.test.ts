@@ -46,8 +46,8 @@ describe('publish checks', () => {
   it('find a script that loads a scene left out, by name or id', () => {
     const left = settings(s => ({ ...s, publish: { ...s.publish, excludedScenes: ['crypt', 'menu'] } }))
     const scripts = [
-      { name: 'Door', source: "onPress() { Game.loadScene('Crypt') }" },
-      { name: 'Exit', source: 'Game.loadScene("end"); Game.loadScene(`menu`)' },
+      { name: 'Door', source: "onPress() { App.loadScene('Crypt') }" },
+      { name: 'Exit', source: 'App.loadScene("end"); App.loadScene(`menu`)' },
     ]
     // The start scene always ships, so loading it is fine even while it is listed as left out.
     expect(messages(input({ settings: left, scripts }), 'warning'))
@@ -55,7 +55,7 @@ describe('publish checks', () => {
   })
 
   it('read the scenes a script loads by a literal only', () => {
-    expect(scenesLoadedBy("Game.loadScene('A'); Game.loadScene( \"B\" ); Game.loadScene(`C`); Game.loadScene(name); Game.loadScene(`L${n}`)"))
+    expect(scenesLoadedBy("App.loadScene('A'); App.loadScene( \"B\" ); App.loadScene(`C`); App.loadScene(name); App.loadScene(`L${n}`)"))
       .toEqual(['A', 'B', 'C'])
   })
 

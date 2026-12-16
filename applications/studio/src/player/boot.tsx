@@ -46,7 +46,7 @@ export interface PlayerBootOptions {
    * installed (Play in window), which then restricts itself to the game's features instead.
    */
   loadFeatures?: (ids: readonly string[]) => Promise<void>;
-  /** Called after each scene has started: the entry scene and every Game.loadScene. */
+  /** Called after each scene has started: the entry scene and every App.loadScene. */
   onSceneStarted?: (name: string) => void;
   /** A last edit to every scene's JSON before it is parsed (Play in window: the scripts saved since it started). */
   prepareScene?: (sceneJson: any) => void;
@@ -189,7 +189,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   });
   // Script modules (shared code scripts import), keyed by module id: a published game's precompiled, a pack that
   // kept its sources' (Play in window) registered too. Evaluated lazily on first import and kept for the whole
-  // session, so a module's state survives Game.loadScene. Set here, before anything imports one: the startup script.
+  // session, so a module's state survives App.loadScene. Set here, before anything imports one: the startup script.
   setScriptModuleProvider(id => ((window as any).CLEO_GAME_MODULES ?? {})[id]);
   addScriptModuleSources(data.modules);
   const startupScript = (data as any).startupScript;
@@ -287,11 +287,11 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     if (state.started) InputSystem.instance.releasePointerLock();
   });
 
-  // `getScene` must stay a FUNCTION: Game.loadScene replaces engine.scene wholesale.
+  // `getScene` must stay a FUNCTION: App.loadScene replaces engine.scene wholesale.
   const uiRoot = document.getElementById('ui-root');
   if (uiRoot) {
     // The game's UI nodes, drawn by React: a part of the player of its own, loaded only by a game built with the
-    // Game UI feature (or an older one, which lists no features). This file holds no JSX, or the JSX runtime would
+    // UI feature (or an older one, which lists no features). This file holds no JSX, or the JSX runtime would
     // bring React back into every game.
     if (!features || features.includes('gameUi')) (await import('./uiHost')).mountUILayer(uiRoot, () => engine.scene);
     // The touch controls (plain DOM), on a device with a touch screen.
@@ -357,7 +357,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   const content = { source, header, claimed };
   const permanentBakes = await installGameContent(content);
   let sceneBakes: string[] = [];
-  /** The GI bakes of each scene built ahead of time (Game.preloadScene), kept until it is entered or let go. */
+  /** The GI bakes of each scene built ahead of time (App.preloadScene), kept until it is entered or let go. */
   const preparedBakes = new Map<Scene, string[]>();
   /** Delete those of `candidates` no scene alive uses: the running one, a template, or one built ahead. */
   const dropUnusedBakes = (candidates: Iterable<string>): void => {
@@ -417,7 +417,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // has no synchronous form.
   /**
    * Build scene `id` and start it; with `hold`, leave it unstarted and return what starts it (a NetSync peer's). With
-   * `ready` (Game.preloadScene's, built by prepareScene below), enter that instead of building, and start it at once.
+   * `ready` (App.preloadScene's, built by prepareScene below), enter that instead of building, and start it at once.
    */
   const startScene = async (id: string, onProgress?: LoadProgressListener, prepare?: (json: any) => void, hold?: boolean,
                             ready?: PreparedScene): Promise<(() => void) | void> => {
@@ -448,7 +448,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     const outgoing = engine.scene;
     // The game's autoloads: made in its first scene, carried alive into every one after (before the one left goes).
     bringAutoloads(scene, outgoing ?? null, Array.isArray(data?.config?.autoloads) ? data.config.autoloads : []);
-    // The project's UI theme, before the scene's UI first draws (the Game UI feature's; absent without it).
+    // The project's UI theme, before the scene's UI first draws (the UI feature's; absent without it).
     if (!outgoing && data?.config?.uiTheme) featureFactory<(theme: unknown) => void>('uiTheme')?.(data.config.uiTheme);
     // Its string tables, in the language that best fits the player's own.
     if (!outgoing && data?.config?.strings)
@@ -494,7 +494,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   };
 
   /**
-   * Build scene `id` without entering it (Game.preloadScene): read and parsed as startScene would, then its meshes
+   * Build scene `id` without entering it (App.preloadScene): read and parsed as startScene would, then its meshes
    * uploaded a few milliseconds a frame, all while the running scene plays on.
    */
   const prepareScene = async (id: string, prep: { onProgress?: LoadProgressListener; signal: AbortSignal }): Promise<PreparedScene | null> => {

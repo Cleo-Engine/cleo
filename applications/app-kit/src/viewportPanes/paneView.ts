@@ -1,5 +1,5 @@
 // What the split viewport looks like right now, for the React pieces drawn over it (pane frames and
-// headers, the game UI layer). Written by useViewportPanes once per change, read through
+// headers, the UI layer). Written by useViewportPanes once per change, read through
 // `usePaneView` — an external store rather than context state, because the hook that owns it runs a
 // per-frame loop and must not re-render the viewport to report a rectangle.
 

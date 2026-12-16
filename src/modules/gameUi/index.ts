@@ -1,4 +1,4 @@
-// The Game UI feature (catalog id `gameUi`): UI nodes (menus, HUDs and their widgets) and their layout; the player's
+// The UI feature (catalog id `gameUi`): UI nodes (menus, HUDs and their widgets) and their layout; the player's
 // UI layer that draws them is a part of its own (applications/studio/src/player/uiHost.tsx). Installed by the full engine
 // (src/modules/all.ts); a published game built with it loads it as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";

@@ -81,7 +81,7 @@ describe('the optional features', () => {
         expect([...new ControllerNode('Watcher').sightings]).toEqual([]);
     });
 
-    it('leave a game without Game UI no UI roots to lay out', () => {
+    it('leave a game without UI no UI roots to lay out', () => {
         const json = { type: 'uiRoot', name: 'HUD', id: 'hud-1', children: [{ type: 'uiText', name: 'Score', id: 'score-1' }] };
         const live = new Scene();
         parseNodeJson(live.root, json);

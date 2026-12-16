@@ -11,7 +11,7 @@
 //   game       what scripts send each other (GameEvents, @onEvent, @eventDispatch). The default.
 //   animation  what animators fire: clip markers, state enter/exit, finished actions (at the animator's node).
 //   engine     the engine's own traffic: SCENE_CHANGED, LOG, NODE_DIRTY, … (engineEventBus is a view of it).
-//   ui         what game UI widgets send: Pressed, ValueChanged, Submitted, … (at the widget, bubbling up).
+//   ui         what UI widgets send: Pressed, ValueChanged, Submitted, … (at the widget, bubbling up).
 // Any other name makes a channel on first use.
 //
 // Listening takes a name or a list of them, and `'channel:*'` for every event of a channel:
@@ -33,7 +33,7 @@ export const DEFAULT_CHANNEL = 'game';
 export const ANIMATION_CHANNEL = 'animation';
 /** The engine's own channel. */
 export const ENGINE_CHANNEL = 'engine';
-/** The channel game UI widgets send on. */
+/** The channel UI widgets send on. */
 export const UI_CHANNEL = 'ui';
 
 /**

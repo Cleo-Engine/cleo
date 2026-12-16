@@ -151,7 +151,7 @@ const probe = (wantWorker: boolean) => `function(__cleoImport, __cleoExports) {
         const listed = (await saves.list()).map(s => s.slot);
         smoke.saves = { bridge: !!window.cleoSaves, before, slot: info.slot, size: info.size, listed };
       } catch (e) { smoke.saves = { error: String((e && e.message) || e) }; }
-      window.CLEO_SMOKE_WATCH(new WeakRef(engine.scene), smoke, cleo.Game.loadScene('Second'));
+      window.CLEO_SMOKE_WATCH(new WeakRef(engine.scene), smoke, cleo.App.loadScene('Second'));
     })();
   };
 }`;
@@ -176,7 +176,7 @@ const STARTUP_SCRIPT = `function(__cleoImport, __cleoExports) {
 }`;
 
 /**
- * Watches the scene the probe left: once collected, nothing may still hold it (a closure the game UI made, a
+ * Watches the scene the probe left: once collected, nothing may still hold it (a closure the UI made, a
  * React fiber, an engine list), or every mesh of a level stays in memory after the game moves on. Top-level in
  * game.scripts.js, not inside the probe: a closure made in a node script keeps that script's `cleo` import,
  * which keeps its node (and so the scene) alive. A frame at a time for up to two seconds, since the switch

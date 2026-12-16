@@ -4,7 +4,7 @@ import { UIPointerRouter, UI_ELEMENT, type PointerEl, type PointerInit } from '.
 import { uiLine, uiOutline, uiStateLines } from '../src/features/agentBridge/uiOutline'
 
 // An agent meets the game's UI as a player does: a press over a button reaches the button (not the game), a screen
-// on top takes the click, and game_ui tree says what each element shows and where it is.
+// on top takes the click, and ui tree says what each element shows and where it is.
 
 class FakeEl implements PointerEl {
   constructor(public name: string, public parentElement: FakeEl | null = null, private ui = false) {}
@@ -35,7 +35,7 @@ function page() {
   return { router, seen, events }
 }
 
-describe('an agent pointer over game UI', () => {
+describe('an agent pointer over UI', () => {
   it('presses a button through its element, clicks it, and leaves the game out', () => {
     const { router, seen } = page()
     router.move(25, 10)
@@ -97,7 +97,7 @@ function menu() {
   return { scene, root, resume, volume, name, music, hidden }
 }
 
-describe('game_ui tree', () => {
+describe('ui tree', () => {
   it('says what each element shows, where it is and what a player can do with it', () => {
     const { scene, resume, volume, name } = menu()
     expect(uiLine(resume)).toBe('Resume [uiButton] "Resume" @10,60 200x50 interactive')

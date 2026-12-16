@@ -4044,7 +4044,7 @@ export class Renderer {
         // Unconditional, unlike its neighbours: absent means "a scene from before the setting
         // existed", and it has to resolve to the same curve every time rather than inheriting
         // whatever the previous scene left on the renderer. Safe because every caller
-        // (`Game.setRenderSettings`, the player's boot, `applyGameData`) hands over a whole
+        // (`App.setRenderSettings`, the player's boot, `applyGameData`) hands over a whole
         // `config.render` blob rather than a patch.
         this.toneMapper = s.toneMapper ?? 'agx';
         if (s.pipeline2D !== undefined) this.pipeline2D = s.pipeline2D;

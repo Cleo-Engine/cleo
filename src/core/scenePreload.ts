@@ -1,5 +1,5 @@
-// Scenes built ahead of time (Game.preloadScene): read, unpacked, parsed and uploaded while the player is still
-// somewhere else, then held, inert, until Game.loadScene enters them. An unstarted scene does nothing: its scripts'
+// Scenes built ahead of time (App.preloadScene): read, unpacked, parsed and uploaded while the player is still
+// somewhere else, then held, inert, until App.loadScene enters them. An unstarted scene does nothing: its scripts'
 // listeners bind at spawn, its sounds play from onStart, its bodies join the physics world only once the engine
 // takes it, and the renderer draws only the engine's scene.
 //
@@ -68,7 +68,7 @@ class Entry implements PreloadEntry {
     };
 }
 
-/** The scenes built ahead of time. One per game session, module-level (Game's). */
+/** The scenes built ahead of time. One per game session, module-level (App's). */
 export class ScenePreloads {
     private _max = 1;
     private readonly _entries = new Map<string, Entry>();

@@ -54,7 +54,7 @@ export interface PrefabPlaceSpec {
 
 /**
  * Put an installed prefab's template in the open scene as its placement says, as ONE undo step: a player through a
- * Player Spawn (the scene's own is pointed at it only with place "replace"), anything else a copy at `at`, an autoload
+ * Start Point (the scene's own is pointed at it only with place "replace"), anything else a copy at `at`, an autoload
  * into the game's autoloads. Returns the answer's lines.
  */
 export async function placeForAgent(getHost: GetHost, res: PrefabIngestResult, spec: PrefabPlaceSpec): Promise<string[]> {
@@ -86,14 +86,14 @@ export async function placeForAgent(getHost: GetHost, res: PrefabIngestResult, s
     say: line => { said.push(line) },
   }))
   switch (placed.kind) {
-    case 'spawn': return [`placed: a Player Spawn making "${placed.template}"${spec.at ? ` at [${spec.at.join(', ')}]` : ' at the origin'} (one undo step; move it with scene_edit)`]
-    case 'spawnRepointed': return [`placed: the scene's Player Spawn now makes "${placed.template}" (one undo step)`]
-    case 'spawnHad': return [`placed already: the scene's Player Spawn makes "${placed.template}"`]
+    case 'spawn': return [`placed: a Start Point making "${placed.template}"${spec.at ? ` at [${spec.at.join(', ')}]` : ' at the origin'} (one undo step; move it with scene_edit)`]
+    case 'spawnRepointed': return [`placed: the scene's Start Point now makes "${placed.template}" (one undo step)`]
+    case 'spawnHad': return [`placed already: the scene's Start Point makes "${placed.template}"`]
     case 'copy': return [`placed: a copy of "${placed.template}" (#${placed.nodeId}; one undo step)`]
     case 'autoload': return [placed.added ? `placed: "${placed.template}" is an autoload now (made once when the game starts)` : `"${placed.template}" is an autoload already`]
     default:
       return refused
-        ? [`not placed: the scene's Player Spawn makes another player. place: "replace" points it at this one (only when the user wants it), or keep both and pick per scene.`]
+        ? [`not placed: the scene's Start Point makes another player. place: "replace" points it at this one (only when the user wants it), or keep both and pick per scene.`]
         : [`not placed: ${said[said.length - 1] ?? placed.reason}`]
   }
 }

@@ -1,4 +1,4 @@
-// What a right-click on game UI lists (UIPickList): every element under the point, topmost first, each once. Read from
+// What a right-click on UI lists (UIPickList): every element under the point, topmost first, each once. Read from
 // the page's own hit list (`document.elementsFromPoint`), which already leaves out what a click would pass through: an
 // element locked against picking, a Canvas root. Pure over the elements, for the test.
 

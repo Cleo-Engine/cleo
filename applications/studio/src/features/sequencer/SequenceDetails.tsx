@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { mat4, vec3 } from 'gl-matrix'
-import { CleoEngine, Game, compilePropertyPath, sequencePresetsFor, FOLIAGE_CHANNELS } from 'cleo'
+import { CleoEngine, App, compilePropertyPath, sequencePresetsFor, FOLIAGE_CHANNELS } from 'cleo'
 import type { SequenceNode } from 'cleo'
 import type {
   AnimationSection, AudioSection, FoliageChannel, FoliageSection, FoliageTrack, PathLook, PathSection, ControlSection,
@@ -79,7 +79,7 @@ function viewportPose(scene: Scene): { pos: Vec3; ahead: Vec3 } | null {
 function propertyRoot(node: SequenceNode, track: SequenceTrack): unknown {
   if (track.type !== 'property') return null
   if (track.target === 'renderer') return CleoEngine.instance?.renderer ?? null
-  if (track.target === 'game') return Game
+  if (track.target === 'game') return App
   return track.slot ? node.resolveSlot(track.slot) : null
 }
 

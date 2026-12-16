@@ -4,13 +4,13 @@ import { Node } from '../src/core/scene/nodes/node';
 import { Scene } from '../src/core/scene/scene';
 
 /**
- * Scene.dispose() cuts the scene's node graph apart (Scene._severNodeGraph). A scene left by Game.loadScene is
+ * Scene.dispose() cuts the scene's node graph apart (Scene._severNodeGraph). A scene left by App.loadScene is
  * often still reachable through ONE node — a script callback never removed (every closure a node script makes
  * holds its node), a leftover listener, a cache — and through that node's parent, children and scene links it
  * kept every node and every mesh of the scene alive. Cut, the holder keeps that node and nothing else.
  *
  * The cut must also be silent: no onDespawn, no SCENE_CHANGED per node, which Studio's tree, history and
- * the game UI would all act on for a scene nobody plays any more.
+ * the UI would all act on for a scene nobody plays any more.
  */
 
 /** A small scene: a group holding a leaf, a sibling, a dormant node, and a timer pending on the leaf. */

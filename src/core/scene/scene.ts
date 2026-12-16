@@ -42,7 +42,7 @@ import { parseNodeJson } from "./nodes/parseNodeJson";
 import { migrateLegacyPhysicsJson } from "./nodes/physicsLegacy";
 import { collectParseWork, nextParseFrame, type ParseJob } from "./parseWork";
 import { parseChild } from "./nodes/childParser";
-import { spawnScenePlayers } from "./nodes/playerSpawnNode";
+import { spawnScenePlayers } from "./nodes/startPointNode";
 import { InputSystem } from "../../input/inputSystem";
 import { CharacterNode } from "./nodes/characterNode";
 import { ControllerNode } from "./nodes/controllerNode";
@@ -207,7 +207,7 @@ export interface InstantiateOptions {
     scale?: number[];
     /**
      * @internal Every node's id from its id in the template, instead of fresh ones (`id` still wins for the root):
-     * what a Player Spawn uses, so the copy it makes at start has the same ids on every machine that loads the
+     * what a Start Point uses, so the copy it makes at start has the same ids on every machine that loads the
      * scene and in every run of it, like a placed node.
      */
     idFrom?: (templateNodeId: string) => string;
@@ -561,7 +561,7 @@ export class Scene {
 
     /**
      * Release everything this scene owns, for a scene being thrown away for good — the play scene behind
-     * a Stop, or the one a runtime `Game.loadScene` replaced.
+     * a Stop, or the one a runtime `App.loadScene` replaced.
      *
      * Call it ONLY on a scene the caller is discarding: it frees GPU meshes and physics bodies, so
      * running it on Studio's own scene would gut the viewport. Nothing else does this work — the
@@ -1087,7 +1087,7 @@ export class Scene {
             this._updateAudio(this._hasStarted && paused && !CleoEngine.authoringMode);
 
             this._solveUI();
-            // Game UI's screens and focus, on this frame's layout: the menu being navigated hears the UI map, paused or
+            // UI's screens and focus, on this frame's layout: the menu being navigated hears the UI map, paused or
             // not. Also with no UI left: a scene loaded from inside a menu gets back what the menu took (the screens').
             if (this._hasStarted && !CleoEngine.authoringMode) this._stepUIFrame(unscaledDelta);
 
@@ -1287,7 +1287,7 @@ export class Scene {
         sceneStats.uiMs = performance.now() - uiStart;
     }
 
-    /** The Game UI feature's per-frame step (focus and navigation), looked up again only when the features change. */
+    /** The UI feature's per-frame step (focus and navigation), looked up again only when the features change. */
     private _uiFrameHook: ((scene: Scene, unscaledDelta: number) => void) | null = null;
     private _uiFrameHookVersion = -1;
 
@@ -1298,7 +1298,7 @@ export class Scene {
         }
         if (!this._uiFrameHook) return;
         try { this._uiFrameHook(this, unscaledDelta); }
-        catch (e) { logScriptError(`Error in the game UI's focus`, e, 'Runtime'); }
+        catch (e) { logScriptError(`Error in the UI's focus`, e, 'Runtime'); }
     }
 
     /**
@@ -1710,7 +1710,7 @@ export class Scene {
 
     /**
      * {@link parse}, a few milliseconds at a time (`budgetMs`, 4 by default), yielding a frame between: for a scene
-     * built while another plays (Game.preloadScene), which must never hold a frame up for long.
+     * built while another plays (App.preloadScene), which must never hold a frame up for long.
      *
      * The tree is parsed a subtree at a time, in order. A big plain group (a `node` with many descendants, no physics
      * to migrate) is parsed on its own first and its children after, one by one, so one group of hundreds of props

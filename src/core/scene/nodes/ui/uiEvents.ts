@@ -3,7 +3,7 @@ import type { CleoEvent } from "../../../events/event";
 import type { UINode } from "./uiNode";
 
 /**
- * The events game UI sends, on the `ui` channel. Each is dispatched AT the widget (or screen) it is about, with that
+ * The events UI sends, on the `ui` channel. Each is dispatched AT the widget (or screen) it is about, with that
  * node as the first argument, and bubbles up through its ancestors: one controller script on a menu's root hears
  * every widget under it.
  *

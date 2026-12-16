@@ -1,5 +1,5 @@
 // Geometry that models share by KEY, across every scene alive at once: the one being played, the one a preload built
-// (Game.preloadScene), the one a scene switch is entering. A scene that places an asset the current scene already
+// (App.preloadScene), the one a scene switch is entering. A scene that places an asset the current scene already
 // has, anywhere and at any transform, takes the same Geometry and the same uploaded Mesh: nothing is read, decoded or
 // uploaded again, and the two scenes hold one copy between them.
 //

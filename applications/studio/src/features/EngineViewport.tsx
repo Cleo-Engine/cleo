@@ -808,7 +808,7 @@ export default function EngineViewport() {
             return;
         }
         if (result.kind === 'prefab') {
-            // A player becomes a Player Spawn where it was dropped; anything else a copy (features/prefabs/placePrefab.ts).
+            // A player becomes a Start Point where it was dropped; anything else a copy (features/prefabs/placePrefab.ts).
             void placePrefab(result, {
                 scene, editorMode: live.editorMode, parent: drop.parent, point: drop.point,
                 templates: committedVfs()?.depsRef.current.templates ?? [], materials: live.materials, scripts,

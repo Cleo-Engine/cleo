@@ -96,7 +96,7 @@ import { useWindowPlay } from '../playWindow/windowPlay';
 
 // The wrapper must stay `relative` so UIOverlay/StateGraph/LoadingScreen (absolute inset-0) and the
 // data-cleo-overlay HUD anchor to the viewport, not the dock. Its group is locked and headerless. It is also what
-// Play's fullscreen takes (PLAY_SURFACE_ATTR): the canvas and the game UI painted over it go fullscreen together.
+// Play's fullscreen takes (PLAY_SURFACE_ATTR): the canvas and the UI painted over it go fullscreen together.
 function ViewportPanel(_: IDockviewPanelProps) {
   const { editorMode, inputMap, isPlayMode } = useCleoEngine();
   const previewTouch = useOptionPageShown(INPUT_PAGE_ID) && editorMode === 'options';
@@ -109,7 +109,7 @@ function ViewportPanel(_: IDockviewPanelProps) {
       {(isPlayMode || previewTouch) && (
         <VirtualControlsLayer controls={inputMap.virtualControls} alwaysShow={previewTouch} />
       )}
-      {/* Game UI: real scene nodes, laid out by the engine and painted as DOM over the canvas. Gated on
+      {/* UI: real scene nodes, laid out by the engine and painted as DOM over the canvas. Gated on
           the same predicate as the viewport chrome — a UI node carrying a z-index would otherwise paint
           over the full-panel editors below, which cover the canvas completely. */}
       {MODE_RENDERS_VIEWPORT[editorMode] && <UIEditorLayer />}

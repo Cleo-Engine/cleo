@@ -1,4 +1,4 @@
-// `UI`: the script-facing entry to game UI as a whole, beside the UI node classes: the screen stack and the focus.
+// `UI`: the script-facing entry to UI as a whole, beside the UI node classes: the screen stack and the focus.
 import { CleoEngine } from "../../core/engine";
 import type { UINode } from "../../core/scene/nodes/ui/uiNode";
 import type { UIRootNode } from "../../core/scene/nodes/ui/uiRoot";

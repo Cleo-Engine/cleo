@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { PlayerSpawnNode, Scene } from 'cleo'
+import { StartPointNode, Scene } from 'cleo'
 import { registerAssetSource } from '../src/features/assetSources/registry'
 import type { AssetLicense, AssetSource, SourceItem, SourcePrefabDetails } from '../src/features/assetSources/types'
 import { assetSearch, importFromSource } from '../src/features/agentBridge/sources'
@@ -7,7 +7,7 @@ import type { BridgeHost } from '../src/features/agentBridge/bridgeHost'
 
 // Prefabs, for the agent (agentBridge/prefabs.ts): asset_search tells what a prefab places, its controls, the kits it
 // brings, its docs and whether the project has it; asset_import installs it and places it in the scene in one call,
-// a player through a Player Spawn, never re-pointing the scene's own unless the call says "replace".
+// a player through a Start Point, never re-pointing the scene's own unless the call says "replace".
 
 const deps = vi.hoisted(() => ({ current: { templates: [] as any[] } }))
 vi.mock('../src/features/assets/VfsContext', () => ({
@@ -89,34 +89,34 @@ describe('asset_search for prefabs', () => {
 })
 
 describe('asset_import of a prefab, placed', () => {
-  it('makes a Player Spawn for a player when the scene has none, as one undo step', async () => {
+  it('makes a Start Point for a player when the scene has none, as one undo step', async () => {
     const scene = new Scene()
     const ingest = vi.fn(async () => placeResult())
     const { h, history } = host(scene, ingest)
     const res = await importFromSource(h, () => h, { source: { from: 'kit-src', id: 'a-player', kind: 'prefab', place: true } })
-    const spawn = scene.root.children.find(n => n instanceof PlayerSpawnNode) as PlayerSpawnNode
+    const spawn = scene.root.children.find(n => n instanceof StartPointNode) as StartPointNode
     expect(spawn?.templateId).toBe('t-player')
     expect(history.transaction).toHaveBeenCalledOnce()
-    expect(res.text).toContain('placed: a Player Spawn making "TP Player"')
+    expect(res.text).toContain('placed: a Start Point making "TP Player"')
     expect(res.text).toContain('controls: Move (W A S D), Jump (Space)')
     expect(res.text).toContain('docs: engine_api {doc:"prefabs/a-player.md"}')
     expect(res.text).not.toContain('()')
   })
 
-  it('keeps the scene\'s Player Spawn on its player unless the call says replace', async () => {
+  it('keeps the scene\'s Start Point on its player unless the call says replace', async () => {
     const scene = new Scene()
-    const own = new PlayerSpawnNode('Player Spawn')
+    const own = new StartPointNode('Start Point')
     own.templateId = 't-other'
     scene.root.addChild(own)
     const ingest = vi.fn(async () => placeResult())
     const { h } = host(scene, ingest)
     const kept = await importFromSource(h, () => h, { source: { from: 'kit-src', id: 'a-player', kind: 'prefab', place: true } })
     expect(own.templateId).toBe('t-other')
-    expect(kept.text).toMatch(/not placed: the scene's Player Spawn makes another player\. place: "replace"/)
+    expect(kept.text).toMatch(/not placed: the scene's Start Point makes another player\. place: "replace"/)
 
     const replaced = await importFromSource(h, () => h, { source: { from: 'kit-src', id: 'a-player', kind: 'prefab', place: 'replace' } })
     expect(own.templateId).toBe('t-player')
-    expect(replaced.text).toContain('placed: the scene\'s Player Spawn now makes "TP Player"')
+    expect(replaced.text).toContain('placed: the scene\'s Start Point now makes "TP Player"')
   })
 
   it('adds an autoload as an undo step, and says how to place when the call does not', async () => {
@@ -129,7 +129,7 @@ describe('asset_import of a prefab, placed', () => {
 
     const { h: h2 } = host(new Scene(), vi.fn(async () => placeResult()))
     const unplaced = await importFromSource(h2, () => h2, { source: { from: 'kit-src', id: 'a-player', kind: 'prefab' } })
-    expect(unplaced.text).toContain('not placed: source.place: true puts "TP Player" in the scene (a Player Spawn making it)')
+    expect(unplaced.text).toContain('not placed: source.place: true puts "TP Player" in the scene (a Start Point making it)')
   })
 
   it('passes the entry asked for, and refuses place on what is not a prefab', async () => {

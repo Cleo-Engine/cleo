@@ -40,7 +40,7 @@ A row's icon says what dropping it does:
 
 | Placement | What a drop does |
 |---|---|
-| **Player** | Places a [Player Spawn](../scripting/characters-and-controllers.md#spawning-the-player) where it is dropped, naming the prefab's player template. When the scene starts, the player is made there. If the scene has a Player Spawn already, Studio asks before pointing that spawn at the new player instead, because a scene starts with one player. |
+| **Player** | Places a [Start Point](../scripting/characters-and-controllers.md#spawning-the-player) where it is dropped, naming the prefab's player template. When the scene starts, the player is made there. If the scene has a Start Point already, Studio asks before pointing that spawn at the new player instead, because a scene starts with one player. |
 | **Copy** | Places a copy of the template where it is dropped, as dragging a template from the Assets explorer does. |
 | **Autoload** | Adds the template to the game's autoloads (Options ▸ Project ▸ Published game): the game makes it once when it starts and keeps it in every scene. |
 
@@ -108,7 +108,7 @@ its template, or a script that **extends** its script, in a folder of your own. 
 An AI agent working through the [agent link](ai-agent-link.md#asset-sources) starts a game mode from a prefab when one
 fits: it searches the Prefabs source (it sees what each prefab places, its controls, the kits it brings and its docs
 page, and which ones the project has), installs the one it picks with its kits, and places it as a drop of its card
-does. Placing is one step of Undo. The agent never points the scene's Player Spawn at a new player unless you asked
+does. Placing is one step of Undo. The agent never points the scene's Start Point at a new player unless you asked
 for that; a prefab not made by Cleo still asks you before it installs, because its scripts are code.
 
 ## Prefab files

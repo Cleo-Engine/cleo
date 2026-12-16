@@ -4,7 +4,7 @@
 //
 // Where a name is found, strongest first:
 //   - a heading that names it in code (`### Paths: \`getNode\``) or is the name (`## LightNode`);
-//   - a table row whose first cell names it (`| \`Game\`, \`setGameHost\` | … |`);
+//   - a table row whose first cell names it (`| \`App\`, \`setGameHost\` | … |`);
 //   - a signature line in a code block (`Input.vector(action: string): [number, number]`);
 //   - a mention in code in a paragraph (`this.listen`): only good enough with its class named too.
 // Scripting pages win over reference pages, and those over the rest, at the same strength.
@@ -35,8 +35,8 @@ export interface DocSymbolQuery {
  */
 const HOME: Readonly<Record<string, DocTarget>> = {
   Node: { page: 'scripting/node-api' },
-  Scene: { page: 'scripting/scene-and-game', anchor: 'the-scene' },
-  Game: { page: 'scripting/scene-and-game', anchor: 'the-game-facade' },
+  Scene: { page: 'scripting/scene-and-app', anchor: 'the-scene' },
+  App: { page: 'scripting/scene-and-app', anchor: 'the-app-facade' },
   Input: { page: 'scripting/input', anchor: 'the-facade' },
   SaveGame: { page: 'scripting/save-game', anchor: 'the-savegame-facade' },
   Events: { page: 'scripting/events' },

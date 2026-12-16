@@ -13,7 +13,7 @@ A save is opt-in. Nothing is saved unless you say so, in one of three ways:
 
 A script can also save data of its own with `onSave()` and get it back in `onRestore(data)`.
 
-The same state is also the **scene's memory**. When `Game.loadScene` leaves a scene, its Saved nodes
+The same state is also the **scene's memory**. When `App.loadScene` leaves a scene, its Saved nodes
 and `@save` fields are recorded. When the player comes back, the scene is built with them put back: a
 pulled lever stays pulled, a taken pickup stays gone. A save writes all of that out, for every scene
 visited; a load replaces it and builds the scene the save was made in.
@@ -68,7 +68,7 @@ export default class CheckpointNode extends Node {
 ```
 
 ```ts
-import { UIButtonNode, SaveGame, Game } from 'cleo'
+import { UIButtonNode, SaveGame, App } from 'cleo'
 
 export default class ContinueButtonNode extends UIButtonNode {
   async onStart() { this.visible = await SaveGame.exists('auto') }
@@ -105,8 +105,8 @@ A node made by `scene.instantiate` comes back only when it is **Saved**: flag th
 (a bloodstain, a dropped item), or set `saved = true` on the copy. A copy that is not Saved is the
 spawning script's business: save what it needs to spawn it again (`/** @save */ bossDefeated`).
 
-The player a [Player Spawn](characters-and-controllers.md#spawning-the-player) makes follows the same rule. With
-the player template's root **Saved**, a load (or a return through `Game.loadScene`) brings the player back where
+The player a [Start Point](characters-and-controllers.md#spawning-the-player) makes follows the same rule. With
+the player template's root **Saved**, a load (or a return through `App.loadScene`) brings the player back where
 it was, and the spawn adopts it instead of making a second; otherwise the spawn makes a fresh one each time.
 
 > Nodes made in code with `new Node(...)` and nodes moved to another parent at runtime are not made
@@ -167,5 +167,5 @@ See [Publishing](../studio/publishing.md#saves) for what that means for players.
 
 ## See also
 
-[Lifecycle](lifecycle.md) · [Scene and game](scene-and-game.md) · [Node API](node-api.md) ·
+[Lifecycle](lifecycle.md) · [Scene and app](scene-and-app.md) · [Node API](node-api.md) ·
 [Saves panel](../studio/saves.md) · [File formats](../reference/file-formats.md#save-files--cleosave)

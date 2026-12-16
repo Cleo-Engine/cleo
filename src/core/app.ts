@@ -1,4 +1,4 @@
-// The runtime "game" facade a user script reaches for session control: `import { Game } from 'cleo'`.
+// The runtime facade a user script reaches for session control: `import { App } from 'cleo'`.
 // Scene switching goes through a host Studio's play mode / the player installs; with no host the
 // scene members throw. Everything else forwards straight to CleoEngine.instance.
 
@@ -15,6 +15,7 @@ import { seededRandom } from "./math";
 import type { NetEventTarget, SceneNet } from "./net/sceneNet";
 import { setEventTransportResolver } from "./events/broker";
 import { ScenePreloads, type LoadProgressListener, type PreparedScene } from "./scenePreload";
+import { pageIsFullscreen, requestPageFullscreen } from "./fullscreen";
 
 export type { LoadProgressListener, PreparedScene } from "./scenePreload";
 
@@ -27,7 +28,7 @@ setEventTransportResolver((target) => {
   return send ? (channel, name, args, to, at, down) => send.call(net, channel, name, args, to, at as never, down) : null;
 });
 
-/** Game.random's stream (see Game.seedRandom). Seeded from the clock until a game seeds it. */
+/** App.random's stream (see App.seedRandom). Seeded from the clock until a game seeds it. */
 let randomStream: () => number = seededRandom((Date.now() ^ 0x5bd1e995) >>> 0);
 
 export interface GameHost {
@@ -44,16 +45,16 @@ export interface GameHost {
   /** The id of the scene `nameOrId` names, or null. A host that can preload has it. */
   resolveScene?(nameOrId: string): string | null;
   /**
-   * Build scene `id` without entering it (Game.preloadScene): read, unpacked, parsed and its meshes uploaded, not
+   * Build scene `id` without entering it (App.preloadScene): read, unpacked, parsed and its meshes uploaded, not
    * started and not on the engine. Resolves with it, or null when there is no such scene or `signal` aborted.
-   * Absent: the host cannot build ahead, and Game.preloadScene does nothing.
+   * Absent: the host cannot build ahead, and App.preloadScene does nothing.
    */
   prepareScene?(id: string, options: { onProgress?: LoadProgressListener; signal: AbortSignal }): Promise<PreparedScene | null>;
 }
 
 let host: GameHost | null = null;
 
-/** The scenes built ahead of time (Game.preloadScene). */
+/** The scenes built ahead of time (App.preloadScene). */
 const preloads = new ScenePreloads();
 
 /** Install (or clear, with null) the active game host. Called by Studio play loop / the player. */
@@ -64,13 +65,13 @@ export function setGameHost(h: GameHost | null): void {
 }
 
 function requireHost(): GameHost {
-  if (!host) throw new Error('Game scene control is only available while the game is running (play mode or a published build).');
+  if (!host) throw new Error('App scene control works only while the application runs (Play, or a published build).');
   return host;
 }
 
 const progressListeners = new Set<LoadProgressListener>();
 
-/** What {@link Game.movieRender} reports while Studio renders a sequence to video. */
+/** What {@link App.movieRender} reports while Studio renders a sequence to video. */
 export interface MovieRenderInfo {
   /** The Sequence node being filmed, and its name. */
   sequenceNodeId: string;
@@ -93,21 +94,21 @@ export interface LoadSceneOptions {
    * filling with progress) unless the game restyled it or brought its own (`LoadingScreen`). `true`, or
    * `{ title }` to show under the heading in place of the game's name.
    *
-   * A scene {@link Game.preloadScene} has ready is entered at once, with no screen whatever this says. One still being
+   * A scene {@link App.preloadScene} has ready is entered at once, with no screen whatever this says. One still being
    * preloaded shows the screen until it is ready, unless this is `false`.
    */
   loadingScreen?: boolean | { title?: string };
 }
 
-/** What {@link Game.preloadScene} takes. */
+/** What {@link App.preloadScene} takes. */
 export interface PreloadSceneOptions {
   /** The build's progress: 0..1 and the stage it is in. */
   onProgress?: LoadProgressListener;
 }
 
 /**
- * @internal Game.loadScene, with the choice of recording the scene being left into the save session's memory
- * (Game.loadScene does; SaveGame.load does not: the scene it leaves is the past being undone).
+ * @internal App.loadScene, with the choice of recording the scene being left into the save session's memory
+ * (App.loadScene does; SaveGame.load does not: the scene it leaves is the past being undone).
  */
 export function loadSceneInternal(nameOrId: string, options: LoadSceneOptions, opts: { capture: boolean }): Promise<void> {
   // Checked synchronously: a script that guards the call with try/catch (no host outside play) must see the
@@ -178,7 +179,7 @@ function preloadTarget(h: GameHost, nameOrId: string): string | null {
   if (!h.prepareScene || !h.resolveScene) return null;
   const id = h.resolveScene(nameOrId);
   if (!id) {
-    Logger.warn(`Game.preloadScene: no scene '${nameOrId}'.`, 'Script');
+    Logger.warn(`App.preloadScene: no scene '${nameOrId}'.`, 'Script');
     return null;
   }
   // Coming back into the scene being played rebuilds it from what the player leaves in it, which a copy built now
@@ -187,7 +188,7 @@ function preloadTarget(h: GameHost, nameOrId: string): string | null {
   return id;
 }
 
-export const Game = {
+export const App = {
   /**
    * A random number in [0, 1) from the game's own seeded stream. Gameplay rolls (loot, spread, AI choices) belong
    * on the host in a NetSync game (docs/design/netsync.md §6.9): roll there with this, and send peers the result.
@@ -205,7 +206,7 @@ export const Game = {
    * Load another scene by name or id. Resets scripts, physics, input and UI for the new scene, and
    * resolves once it has started (and, with a loading screen, once its first frames run smoothly).
    *
-   *   await Game.loadScene('Crypt', { loadingScreen: { title: 'The Crypt' } });
+   *   await App.loadScene('Crypt', { loadingScreen: { title: 'The Crypt' } });
    *
    * The loading screen belongs to the host, not to either scene, so it stays up across the swap.
    *
@@ -220,7 +221,7 @@ export const Game = {
    * unpacked, built and put on the GPU; not started, so nothing in it runs, plays or collides until then. Call it
    * when the player is heading that way: on entering the room before the door.
    *
-   *   onTriggerEnter(other: Node) { if (other.isInGroup('player')) Game.preloadScene('Crypt') }
+   *   onTriggerEnter(other: Node) { if (other.isInGroup('player')) App.preloadScene('Crypt') }
    *
    * Resolves true once it is ready, false if it could not be (no such scene, the one being played, preloading off).
    * Asking again for a scene being built or built joins that build. {@link maxPreloadedScenes} (one by default) are
@@ -281,7 +282,7 @@ export const Game = {
    * sequence is being filmed and play it at once: nobody is there to press the button. Otherwise the
    * renderer plays the sequence itself.
    *
-   *   if (Game.movieRender?.sequenceNodeId === this.intro.id) this.playIntro()
+   *   if (App.movieRender?.sequenceNodeId === this.intro.id) this.playIntro()
    */
   get movieRender(): MovieRenderInfo | null {
     return movieRender;
@@ -292,7 +293,7 @@ export const Game = {
    * when the game starts, and carries into every scene after (Options ▸ Project ▸ Published game ▸ Autoloads). Undefined
    * before the game has started, or for a template that is not one.
    *
-   *   const music = Game.autoload<MusicDirectorNode>('Music Director')
+   *   const music = App.autoload<MusicDirectorNode>('Music Director')
    *   music?.play('Combat')
    */
   autoload<T extends Node = Node>(name: string): T | undefined {
@@ -353,7 +354,7 @@ export const Game = {
    * Run game time at `scale` for `seconds` of REAL time, then back to {@link timeScale}, easing back over
    * the last `easeOut` share (default 0.3; 0 snaps). Overlapping calls keep the slower scale and the later end.
    *
-   *   Game.slowMotion(0.3, 1.5);   // a dramatic finisher
+   *   App.slowMotion(0.3, 1.5);   // a dramatic finisher
    */
   slowMotion(scale: number, seconds: number, options?: { easeOut?: number }): void {
     CleoEngine.instance?.dilate(scale, seconds, options);
@@ -362,8 +363,8 @@ export const Game = {
    * A hit-stop: game time drops to `scale` (default 0.2, 80% slower) for `seconds` of real time (default
    * 0.08), so a landed blow reads as heavy. The simulation never stops completely, so motion stays fluid.
    *
-   *   Game.hitStop();              // a light hit
-   *   Game.hitStop(0.14);          // a heavy one
+   *   App.hitStop();              // a light hit
+   *   App.hitStop(0.14);          // a heavy one
    */
   hitStop(seconds: number = 0.08, scale: number = 0.2): void {
     // Two frames at least: on a slow machine 0.08 s is a single frame, which reads as a hitch, not a blow.
@@ -386,7 +387,7 @@ export const Game = {
   /**
    * The running scene's sequence player (a Sequence node) called `name`, or undefined.
    *
-   *   Game.sequence('Intro')?.pause();
+   *   App.sequence('Intro')?.pause();
    */
   sequence(name: string): SequenceNode | undefined {
     const scene = CleoEngine.instance?.scene;
@@ -399,12 +400,12 @@ export const Game = {
    * nodes for this playback. Returns the player, whose `finished` resolves when it ends; undefined (with a
    * warning) when there is no such sequence.
    *
-   *   await Game.playSequence('Intro', { bindings: { Hero: this } })?.finished;
+   *   await App.playSequence('Intro', { bindings: { Hero: this } })?.finished;
    */
   playSequence(name: string, options?: SequencePlayOptions): SequenceNode | undefined {
-    const node = Game.sequence(name);
+    const node = App.sequence(name);
     if (!node) {
-      Logger.warn(`Game.playSequence: no sequence named '${name}' in the running scene.`, 'Script');
+      Logger.warn(`App.playSequence: no sequence named '${name}' in the running scene.`, 'Script');
       return undefined;
     }
     return node.play(options);
@@ -416,7 +417,7 @@ export const Game = {
     // A headless engine (the NetSync host) has no renderer and so no render settings.
     return engine && !engine.headless ? engine.renderer.getRenderSettings() : undefined;
   },
-  /** Patch one or more render settings live — e.g. Game.updateRenderSettings({ exposure: 1.5 }). */
+  /** Patch one or more render settings live — e.g. App.updateRenderSettings({ exposure: 1.5 }). */
   updateRenderSettings(settings: Partial<RenderSettings>): void {
     const engine = CleoEngine.instance;
     if (!engine || engine.headless) return;
@@ -431,6 +432,30 @@ export const Game = {
       exposureCompensationCurve: renderer.exposureCompensationCurve,
       ...settings,
     });
+  },
+
+  /** Whether the application fills the screen (see {@link setFullscreen}). */
+  get isFullscreen(): boolean {
+    return pageIsFullscreen();
+  },
+  /**
+   * Fill the screen with the application, or leave fullscreen. In Studio's Play the view goes fullscreen with its UI;
+   * a published application takes the whole page. A browser allows it only right after a click or a key press, so
+   * call it from an input handler or a button's event (an `onUpdate` that saw the click this frame works too).
+   * Resolves true once it is as asked, false when the browser refused (or a page that embeds the application does
+   * not allow it).
+   *
+   *   @eventListener('ui:Pressed', { where: { name: 'Fullscreen' } })
+   *   full() { void App.toggleFullscreen() }
+   */
+  setFullscreen(on: boolean): Promise<boolean> {
+    const engine = CleoEngine.instance;
+    const canvas = engine && !engine.headless ? engine.renderer.canvas : null;
+    return requestPageFullscreen(on, canvas);
+  },
+  /** {@link setFullscreen} to the other state. */
+  toggleFullscreen(): Promise<boolean> {
+    return this.setFullscreen(!pageIsFullscreen());
   },
 };
 

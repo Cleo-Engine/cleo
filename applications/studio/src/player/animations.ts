@@ -141,7 +141,7 @@ export function attachSharedAnimations(scene: Scene, data: PublishedAnimations):
 
 /**
  * {@link attachSharedAnimations}, one step per model whose clips it retargets: what a scene built while another plays
- * (Game.preloadScene) runs between frames.
+ * (App.preloadScene) runs between frames.
  */
 export function* attachSharedAnimationSteps(scene: Scene, data: PublishedAnimations): Generator<void, void, void> {
   const assets = data.animations;

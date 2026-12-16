@@ -11,8 +11,8 @@ import { gameCamera } from './effects/sceneEffects'
 import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../gameUi/uiElementCapture'
 
 /**
- * The game UI drawn over a capture of the editing pane, as the page shows it (gameUi/uiElementCapture.ts), when the
- * UI is on screen (Play, UI mode, or the eye menu's Game UI). A phrase for the answer: what was done, or why not.
+ * The UI drawn over a capture of the editing pane, as the page shows it (gameUi/uiElementCapture.ts), when the
+ * UI is on screen (Play, UI mode, or the eye menu's UI). A phrase for the answer: what was done, or why not.
  */
 async function withGameUI(frame: HTMLCanvasElement): Promise<string> {
   const layer = document.querySelector(UI_LAYER_SELECTOR)
@@ -20,8 +20,8 @@ async function withGameUI(frame: HTMLCanvasElement): Promise<string> {
   if (!layer || !box) return ''
   const ctx = frame.getContext('2d')
   if (!ctx) return ''
-  if (!elementCaptureSupported()) return ', without the game UI (this browser cannot draw page elements into a canvas)'
-  return await drawUILayerOver(ctx, layer, box.width, box.height) ? ', game UI included' : ''
+  if (!elementCaptureSupported()) return ', without the UI (this browser cannot draw page elements into a canvas)'
+  return await drawUILayerOver(ctx, layer, box.width, box.height) ? ', UI included' : ''
 }
 
 // The agent's screenshots: one view, or up to four angles around a node composited into one image (about
@@ -204,9 +204,9 @@ function lookThroughGameCamera(getHost: GetHost): { path: string; restore(): voi
   const game = gameCamera(scene, '3D') as CameraNode | null
   if (!game) {
     let spawn = false
-    walkUserNodes(scene.root, n => { if (n.nodeType === 'playerSpawn') spawn = true })
+    walkUserNodes(scene.root, n => { if (n.nodeType === 'startPoint') spawn = true })
     throw new Error(spawn
-      ? 'The game\'s camera comes with the Player Spawn\'s template, made when the game starts: play_control {"action":"play","runSeconds":0.5,"capture":true,"stopAfter":true} shows its view.'
+      ? 'The game\'s camera comes with the Start Point\'s template, made when the game starts: play_control {"action":"play","runSeconds":0.5,"capture":true,"stopAfter":true} shows its view.'
       : 'The scene has no camera for the game to look through.')
   }
   scene.root.updateTransforms(null)

@@ -16,7 +16,7 @@ import type { MovieEngine } from './renderMovie';
  *
  * `begin` expects the Sequence node in the scene, and starts the scene through `start` (or finds it started).
  * It plays the node from `from` unless something already started it (a game script reading
- * Game.movieRender, the Valley's menu among them).
+ * App.movieRender, the Valley's menu among them).
  */
 
 export interface MovieEngineOptions {
@@ -116,7 +116,7 @@ export function beginMovieEngine(engine: CleoEngine, node: SequenceNode, options
     const movie: MovieEngine = {
         advance(seconds: number) {
             movieTime += seconds;
-            // The game UI lays out for the movie's frame, whatever Studio's viewport says meanwhile.
+            // The UI lays out for the movie's frame, whatever Studio's viewport says meanwhile.
             engine.scene?.setUIViewport(options.width, options.height, 1);
             engine.stepFrame(seconds, { render: false });
             track();

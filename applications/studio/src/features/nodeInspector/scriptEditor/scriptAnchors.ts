@@ -66,7 +66,7 @@ export function scriptStringChoices(arg: StringArgument, scriptId: string | null
 const CALL_KINDS: Readonly<Record<string, NameKind>> = {
   'Input.vector': 'action', 'Input.value': 'action', 'Input.pressed': 'action', 'Input.started': 'action',
   'Input.released': 'action', 'Input.heldSeconds': 'action', 'Input.phase': 'action', 'Input.state': 'action', 'Input.device': 'action',
-  'Game.loadScene': 'scene',
+  'App.loadScene': 'scene',
   instantiate: 'template',
   playAnimationByName: 'clip',
   '@onAction': 'action', '@onTap': 'action', '@onHold': 'action',

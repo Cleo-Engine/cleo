@@ -165,8 +165,8 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
       const cam = gameCamera(scene, '3D')
       if (!cam) {
         let spawn = false
-        walkUserNodes(scene.root, c => { if (c.nodeType === 'playerSpawn') spawn = true })
-        if (!spawn) out.push(warn('The scene has no camera and no Player Spawn: Play has nothing to look through. Add a Camera (or a Player Spawn whose template holds one).'))
+        walkUserNodes(scene.root, c => { if (c.nodeType === 'startPoint') spawn = true })
+        if (!spawn) out.push(warn('The scene has no camera and no Start Point: Play has nothing to look through. Add a Camera (or a Start Point whose template holds one).'))
       } else {
         const unseen = input.touched.filter(t => visual.includes(t) || walkSome(t, c => visual.includes(c)))
           .filter(t => { const b = subtreeBounds(t); return !!b && outOfView(cam as any, b) })

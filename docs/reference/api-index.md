@@ -16,7 +16,7 @@ the same API your scripts are.
 |---|---|
 | `VERSION` | The product version string. |
 | `CleoEngine` | The engine host: initialize, run, set the viewport and scene, pause. |
-| `Scene` | A node tree plus its systems. See [Scene and game](../scripting/scene-and-game.md). |
+| `Scene` | A node tree plus its systems. See [Scene and app](../scripting/scene-and-app.md). |
 | `InstantiateOptions` *(type)* | `{ parent?, name?, position?, rotation?, scale? }` for `scene.instantiate`. |
 | `Game`, `setGameHost`, `GameHost` *(type)* | The script-facing session facade: load or preload a scene, pause, read time and gravity, read and update render settings. |
 | `Camera` | The projection/view pair a `CameraNode` owns. |

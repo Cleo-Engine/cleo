@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NETCALL_ORIGINAL, applyScriptDecorators, netcall, scriptMembersOf, synced } from '../src/core/scripting/decorators';
-import { Game } from '../src/core/game';
+import { App } from '../src/core/app';
 import type { SceneNet } from '../src/core/net/sceneNet';
 
 describe('NetSync script decorators', () => {
@@ -43,12 +43,12 @@ describe('NetSync script decorators', () => {
     });
 });
 
-describe('Game.random', () => {
+describe('App.random', () => {
     it('replays the same numbers from the same seed', () => {
-        Game.seedRandom(42);
-        const first = [Game.random(), Game.random(), Game.random()];
-        Game.seedRandom(42);
-        expect([Game.random(), Game.random(), Game.random()]).toEqual(first);
+        App.seedRandom(42);
+        const first = [App.random(), App.random(), App.random()];
+        App.seedRandom(42);
+        expect([App.random(), App.random(), App.random()]).toEqual(first);
         for (const v of first) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(1); }
     });
 });

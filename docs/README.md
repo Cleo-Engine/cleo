@@ -77,18 +77,18 @@ After that the two halves are independent, and you can read either first:
 | [Motion and physics](scripting/motion-and-physics.md) | Bodies, velocity, measured motion, raycasts, collisions |
 | [Reactions](scripting/reactions.md) | Hitting, shoving, tripping and bailing a character; its states and `reaction:*` events |
 | [Input](scripting/input.md) | Reading actions |
-| [Characters and controllers](scripting/characters-and-controllers.md) | The character/controller split, locomotion, camera rigs, the Player Spawn |
+| [Characters and controllers](scripting/characters-and-controllers.md) | The character/controller split, locomotion, camera rigs, the Start Point |
 | [AI](scripting/ai.md) | Goals, behaviour machines, fuzzy logic, perception, pathfinding |
 | [Animation](scripting/animation.md) | Driving the animator from code: parameters, layers, actions, sockets |
 | [UI](scripting/ui.md) | Building and updating interfaces |
-| [Scene and game](scripting/scene-and-game.md) | Spawning, templates, switching scenes, the event bus |
+| [Scene and app](scripting/scene-and-app.md) | Spawning, templates, switching scenes, the event bus |
 | [Saving and loading](scripting/save-game.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
 | [Audio](scripting/audio.md) | Playing sound |
 | [Rendering](scripting/rendering.md) | Materials, lights, cameras, post-processing from code |
 | [Terrain and tilemaps](scripting/terrain-tilemap.md) | Querying and editing at runtime |
 | [Math and utilities](scripting/math-and-utils.md) | Vectors, easing, raycasting, logging |
 | [Patterns](scripting/patterns.md) | Common recipes, and a consolidated list of gotchas |
-| [Multiplayer](scripting/multiplayer.md) | `this.net`, `@synced`, `@netcall`, `Net.emit`, `Game.random` |
+| [Multiplayer](scripting/multiplayer.md) | `this.net`, `@synced`, `@netcall`, `Net.emit`, `App.random` |
 | [Live data](scripting/data.md) | `Data`: data sources, latest readings, new ones as they arrive |
 | [Embedding](scripting/embedding.md) | A web page that embeds the game and drives it: `cleo-embed.js`, the `page` event channel |
 

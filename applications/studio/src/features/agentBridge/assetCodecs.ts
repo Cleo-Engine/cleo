@@ -804,8 +804,8 @@ export const LINKS: Record<string, AssetLink> = {
     },
   },
   playerTemplate: {
-    takes: 'a Player Spawn',
-    fits: n => n instanceof cleo.PlayerSpawnNode,
+    takes: 'a Start Point',
+    fits: n => n instanceof cleo.StartPointNode,
     list: e => e.templates,
     check: (e, asset) => {
       const t = e.templates.find(x => x.id === asset.id)
@@ -814,7 +814,7 @@ export const LINKS: Record<string, AssetLink> = {
       const fit = e.templates.filter(x => cleo.isPlayerTemplate(x.nodeJson)).map(x => x.name)
       return `Template "${asset.name}" cannot be a player: ${problem}. Templates a player can be made from: ${fit.join(', ') || 'none (make one from a Character and a player Controller)'}.`
     },
-    apply: (_e, node, asset) => { (node as cleo.PlayerSpawnNode).templateId = asset?.id ?? null; return `playerTemplate=${asset?.name ?? 'none'}` },
+    apply: (_e, node, asset) => { (node as cleo.StartPointNode).templateId = asset?.id ?? null; return `playerTemplate=${asset?.name ?? 'none'}` },
   },
 }
 

@@ -21,7 +21,7 @@ export interface GameContentSource {
 }
 
 /**
- * Templates once, globally: the registry backs scene.instantiate and must survive a Game.loadScene switch.
+ * Templates once, globally: the registry backs scene.instantiate and must survive a App.loadScene switch.
  * Geometry is inflated eagerly — a script may instantiate one at any moment — and the game's shared clips are
  * baked into each subtree BEFORE it is registered: the registry entry is the master `Scene.instantiate`
  * deep-copies, and nothing revisits it after a spawn. Also registers the script module sources a pack that kept
@@ -95,7 +95,7 @@ export async function buildGameScene(
     signal?: AbortSignal;
     /**
      * Build it a few milliseconds a frame (Scene.parseSliced), for a scene built while another plays
-     * (Game.preloadScene): `budgetMs` a slice, 4 by default.
+     * (App.preloadScene): `budgetMs` a slice, 4 by default.
      */
     sliced?: boolean | { budgetMs?: number };
   } = {},

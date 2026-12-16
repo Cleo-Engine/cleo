@@ -7,7 +7,7 @@ import { clearCompositeCaptures } from './uiComposite';
 import { changeTouchesUI } from './uiChanges';
 
 /**
- * The game UI, rendered as DOM over the WebGL canvas.
+ * The UI, rendered as DOM over the WebGL canvas.
  *
  * Shared verbatim between the Studio viewport and the published player, so it must take everything as
  * props and read no React context: the player bundle has no `EngineContext`, and
@@ -19,7 +19,7 @@ import { changeTouchesUI } from './uiChanges';
 
 export interface UILayerProps {
     /**
-     * The scene to render UI from. A function, not a `Scene`: `Game.loadScene` replaces `engine.scene`
+     * The scene to render UI from. A function, not a `Scene`: `App.loadScene` replaces `engine.scene`
      * wholesale, so a captured reference would paint a scene that is no longer running.
      */
     getScene: () => Scene | null;
@@ -243,7 +243,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
 /**
  * A number per scene, for keys and effect dependencies that must change when the scene does. Not the scene:
  * React keeps a render's hook dependencies, its effect closures and its previous fiber (the alternate) after
- * the render, so a Scene held in any of them outlives a `Game.loadScene` — and with it every mesh array of
+ * the render, so a Scene held in any of them outlives a `App.loadScene` — and with it every mesh array of
  * the scene that was left. A WeakMap holds no scene.
  */
 const sceneSerials = new WeakMap<Scene, number>();

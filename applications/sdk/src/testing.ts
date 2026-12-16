@@ -296,7 +296,7 @@ export interface TestGame {
   step(seconds?: number, each?: () => void): void
   /** A node of the scene playing now, by its name. */
   find<T extends Node = Node>(name: string): (T & Record<string, any>) | undefined
-  /** Switch to another scene of the project, by name or id, as Game.loadScene does. */
+  /** Switch to another scene of the project, by name or id, as App.loadScene does. */
   loadScene(nameOrId: string): Promise<void>
   dispose(): void
 }

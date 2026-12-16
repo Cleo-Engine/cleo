@@ -642,4 +642,13 @@ describe("the 'cleo/decorators' module", () => {
             export default class A extends Node { @save kills = 0 }`)))
             .toThrow(`'save' is imported from 'cleo/decorators' now, not 'cleo': import { save } from 'cleo/decorators'`);
     });
+
+    it('fails a script reading a renamed export, naming the new one', () => {
+        const cleo = resolveScriptModule('cleo') as Record<string, unknown>;
+        for (const [old, now] of [['Game', 'App'], ['PlayerSpawnNode', 'StartPointNode']]) {
+            expect(Object.keys(cleo)).not.toContain(old);
+            expect(() => cleo[old]).toThrow(`'${old}' is called '${now}' now: import { ${now} } from 'cleo'`);
+            expect(cleo[now]).toBeDefined();
+        }
+    });
 });

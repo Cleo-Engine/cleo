@@ -4,7 +4,7 @@
 import type { FeatureModule } from "../../core/features/registry";
 import { SequenceNode, sequenceGlobals } from "../../core/scene/nodes/sequenceNode";
 import { CleoEngine } from "../../core/engine";
-import { Game } from "../../core/game";
+import { App } from "../../core/app";
 import * as api from "./api";
 
 export * from "./api";
@@ -16,7 +16,7 @@ const sequencer: FeatureModule = {
         reg.nodeType('sequence', SequenceNode.parse.bind(SequenceNode));
         // Property tracks aimed at 'renderer' or 'game' resolve here: the node module sits below both in the import graph.
         sequenceGlobals.renderer = () => { const e = CleoEngine.instance; return e && !e.headless ? e.renderer : null; };
-        sequenceGlobals.game = () => Game;
+        sequenceGlobals.game = () => App;
     },
 };
 

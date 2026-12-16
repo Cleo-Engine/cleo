@@ -67,7 +67,7 @@ export default function UIEditorLayer() {
     }, [selectedNode, editorScene, isPlayMode]);
 
     // Must read the engine's current scene through a function, not `editorScene`: entering Play and
-    // `Game.loadScene` both swap the scene out from under us.
+    // `App.loadScene` both swap the scene out from under us.
     const getScene = useMemo(() => () => instance?.scene ?? null, [instance]);
 
     const authoring = !isPlayMode;
@@ -204,12 +204,12 @@ export default function UIEditorLayer() {
         for (const type of DRAG_OVER_EVENTS) window.addEventListener(type, on, true);
         return () => { for (const type of DRAG_OVER_EVENTS) window.removeEventListener(type, on, true); setDragOver(false); };
     }, [picking]);
-    // Shown always in UI mode and in Play; elsewhere while authoring, only when the eye menu's Game UI
+    // Shown always in UI mode and in Play; elsewhere while authoring, only when the eye menu's UI
     // switch is on (off by default, so a HUD does not cover the scene being edited). The overlay box stays
     // mounted either way, so the UI viewport keeps being measured.
     const showUi = isPlayMode || editorMode === 'ui' || visibility.gameUi.editor;
 
-    // In a split viewport the game UI lays out over the editing pane, the view its camera draws: the box
+    // In a split viewport the UI lays out over the editing pane, the view its camera draws: the box
     // measured above is then the pane's, which is what `setUIViewport` must be told.
     const panes = usePaneView();
     const pane = panes.active ? panes.boxes[panes.focused] : undefined;

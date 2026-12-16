@@ -9,7 +9,7 @@ import { LandscapeNode } from '../src/core/scene/nodes/landscapeNode';
 import { Terrain } from '../src/terrain/terrain';
 import { deferParseWork, collectParseWork } from '../src/core/scene/parseWork';
 
-// Scene.parseSliced builds a scene a few milliseconds a frame (Game.preloadScene's builds run while another scene
+// Scene.parseSliced builds a scene a few milliseconds a frame (App.preloadScene's builds run while another scene
 // plays), and must build exactly the scene Scene.parse builds: the same nodes in the same order, a landscape's chunks
 // filled from its heights, nothing left half done.
 

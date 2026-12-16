@@ -155,7 +155,7 @@ Scripts do not run while you edit, so a property track on a script field changes
 the script makes of it shows only in Play. Key the nodes themselves instead: the Valley's day keys the Sun's
 rotation, colour and lux, the Sky Light, the sky's mist and god rays and the fog volumes, so scrubbing moves
 the sun and light probes set to **Follow the sun** relight as it turns. UI the sequence animates (a
-letterbox, a fade) shows in the viewport with the **Game UI** overlay on.
+letterbox, a fade) shows in the viewport with the **UI** overlay on.
 
 For the same reason a script track calls nothing while you preview, and a spawn track spawns nothing (the
 scene being edited is not a game's): both are authored here and do their work in Play. Studio also keeps
@@ -313,14 +313,14 @@ stutters, whatever the machine.
   (lower is better). Every frame is encoded to the same quality, not the same size.
 
 Before the first frame the light is settled (GI, light probes and the sky converged, the exposure metered),
-and before every frame each program it needs is built and each texture loaded: nothing pops in. The game UI
+and before every frame each program it needs is built and each texture loaded: nothing pops in. The UI
 is drawn into the frames at the movie's resolution by the page itself, exactly as it shows, every style and
 world-space panel included. The desktop Studio can do this; Studio in a browser that cannot draw page elements
 into a canvas films the scene without its UI, and says so in the console. While the render runs Studio is busy: the dialog shows the latest frame, how far it has got and
 how long is left. **Cancel** keeps the frames rendered so far as a shorter, valid movie.
 
-A game that starts its cinematic from a menu of its own can see what is being filmed in `Game.movieRender`
-([Sequences in scripts](../scripting/scene-and-game.md#movies)). A sequence that plays by itself (**Autoplay**, as the
+A game that starts its cinematic from a menu of its own can see what is being filmed in `App.movieRender`
+([Sequences in scripts](../scripting/scene-and-app.md#movies)). A sequence that plays by itself (**Autoplay**, as the
 Valley's tour does) is filmed from where the render starts.
 
 It takes as long as it takes: samples x frames renders. The Valley's tour at 1080p, 30 fps and 16 samples
@@ -335,6 +335,6 @@ diff each time it is exported again.
 
 ## See also
 
-- [Sequences in scripts](../scripting/scene-and-game.md#sequences): `Game.playSequence`, `play()`, `stop()`,
+- [Sequences in scripts](../scripting/scene-and-app.md#sequences): `App.playSequence`, `play()`, `stop()`,
   events and the director.
 - [Node inspector: Sequence](node-inspector.md#sequence).

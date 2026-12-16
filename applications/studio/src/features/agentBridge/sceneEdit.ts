@@ -224,7 +224,7 @@ type AssetLinks = Record<string, string | null>
 /**
  * Check every link a node is given before anything changes, and return the step that makes them: each is the call
  * Studio's own slot makes when that asset is dropped on it (the node gets its copy, and the link that keeps it
- * current). A template made earlier in this call can be a Player Spawn's player.
+ * current). A template made earlier in this call can be a Start Point's player.
  */
 function opAssets(ctx: EditCtx, node: Node, links: AssetLinks): () => string[] {
   const e = ctx.h.engine

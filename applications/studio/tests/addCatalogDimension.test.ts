@@ -41,7 +41,7 @@ describe('the Add catalog by dimension', () => {
   it('marks the meshes, skies and 3D bodies 3D-only, and shares lights, sound and gameplay', () => {
     for (const id of ['cube', 'stairs', 'skybox', 'landscape', 'collider', 'character', 'areaLight', 'perspectiveCamera'])
       expect(findAddItem(id)!.dimension).toBe('3D')
-    for (const id of ['empty', 'controller', 'playerSpawn', 'pointLight', 'spotlight', 'directionalLight', 'spatialSound', 'music', 'particleSystem'])
+    for (const id of ['empty', 'controller', 'startPoint', 'pointLight', 'spotlight', 'directionalLight', 'spatialSound', 'music', 'particleSystem'])
       expect(findAddItem(id)!.dimension).toBeUndefined()
   })
 })

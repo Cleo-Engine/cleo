@@ -88,7 +88,7 @@ export const mouse = {
     get overCanvas(): boolean { return snapshot().pointerOverCanvas; },
 
     /**
-     * The cursor is over Game UI that takes the pointer: an interactive node (a button, slider, toggle or text input,
+     * The cursor is over UI that takes the pointer: an interactive node (a button, slider, toggle or text input,
      * or any UI node marked interactive) that is drawn and on screen, or anywhere on an open menu screen that blocks
      * what is below it. A click-to-move game checks this so pressing a button does not also move the player.
      */
@@ -96,7 +96,7 @@ export const mouse = {
         const scene = CleoEngine.instance?.scene;
         if (!scene || scene.uiRoots.size === 0) return false;
         const { px, py } = snapshot().pointer;
-        // The Game UI feature answers; a game built without it has no UI to be over.
+        // The UI feature answers; a game built without it has no UI to be over.
         return featureFactory<(scene: Scene, x: number, y: number) => boolean>('uiHitTest')?.(scene, px, py) ?? false;
     },
 

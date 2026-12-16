@@ -38,7 +38,7 @@ export const ICON_CATEGORY_HEX: Record<IconCategory, string> = {
   animation: '#e8c14f',
   /** Sprites, tilemaps, the 2D bodies and cameras, tilesets. */
   twoD: '#b4dc6a',
-  /** Game UI elements: the cyan the scene tree has always given them. */
+  /** UI elements: the cyan the scene tree has always given them. */
   ui: '#6ed6eb',
   /** Scenes, templates and the template instances placed from them. */
   template: '#b49cf2',

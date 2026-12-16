@@ -27,7 +27,7 @@ The Sandbox is a gray-box course with a mannequin animated by motion capture. It
   shot or run over, and gets up again (see [The NPCs](#the-npcs)).
 
 The body every character has is one **Sandbox Character** template; the player is its **Player** variant, which
-the scene does not place: its **Player Spawn** makes a copy of it where the spawn stands when the scene starts. The
+the scene does not place: its **Start Point** makes a copy of it where the spawn stands when the scene starts. The
 people are its **Civilian** and **Enemy** variants. The setting (the sun, the sky, the clouds, the ocean and the GI
 Volume) is the **Environment** template, the course the **Course** template, and the car the **Car** template.
 
