@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { Camera, CameraNode, Game, Node, Scene, setGameHost, type CleoEngine } from 'cleo'
+import { Camera, CameraNode, App, Node, Scene, setGameHost, type CleoEngine } from 'cleo'
 import { EmbedError, createEmbedCommands, selectNodes, type EmbedHost } from '../src/player/embed/commands'
 import { DEFAULT_EMBED_CONFIG, type EmbedPermission, type EmbedRequest } from '../src/player/embed/protocol'
 
@@ -150,7 +150,7 @@ describe('scenes, events and the rest', () => {
     await run({ type: 'scene.load', name: 'Site' })
     expect(loaded).toEqual(['Site'])
     await expect(run({ type: 'scene.load', name: 'Nowhere' })).rejects.toThrow(/no scene 'Nowhere'/)
-    expect(Game.sceneNames()).toEqual(['Plant', 'Site'])
+    expect(App.sceneNames()).toEqual(['Plant', 'Site'])
   })
 
   it('passes an event on, and refuses a name that is none', async () => {

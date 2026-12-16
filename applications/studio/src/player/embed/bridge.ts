@@ -8,7 +8,7 @@
 // - A player part of its own (vite.player.config.ts PLAYER_FEATURES `embed`): a game without embedding ships none
 //   of it.
 
-import { Events, Game, InputSystem, dataHubAccess } from 'cleo';
+import { Events, App, InputSystem, dataHubAccess } from 'cleo';
 import { encode, grabFrame } from '../../features/agentBridge/capture';
 import { PLAYER_CONTRACT } from '../../features/publish/pack';
 import type { PlayerHandle } from '../boot';
@@ -129,7 +129,7 @@ export function startEmbedBridge(handle: PlayerHandle, rawConfig: unknown, optio
       hostOrigin = event.origin;
       send({
         cleo: EMBED_PROTOCOL, type: 'ready', protocol: EMBED_PROTOCOL, contract: PLAYER_CONTRACT,
-        scenes: Game.sceneNames(), scene: handle.currentSceneName(), permissions: config.permissions,
+        scenes: App.sceneNames(), scene: handle.currentSceneName(), permissions: config.permissions,
       });
       return;
     }

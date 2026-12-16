@@ -6,7 +6,7 @@
 // the capture, the event channel — through EmbedHost, and the tests a headless one.
 
 import {
-  CameraNode, Game, MathUtils, Raycaster, aimFromDirection, compilePropertyPath, isTransformPath, liveNodeAtPath, livePathOf,
+  CameraNode, App, MathUtils, Raycaster, aimFromDirection, compilePropertyPath, isTransformPath, liveNodeAtPath, livePathOf,
   type CleoEngine, type Node, type Scene,
 } from 'cleo';
 import { quat, vec3 } from 'gl-matrix';
@@ -229,15 +229,15 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
       throw new EmbedError(`This game does not let the page ${PERMISSION_TEXT[needs]} (Options ▸ Project ▸ Embedding).`);
 
     switch (request.type) {
-      case 'scene.list': return Game.sceneNames();
+      case 'scene.list': return App.sceneNames();
       case 'scene.current': return host.currentSceneName();
       case 'scene.load':
       case 'scene.preload': {
         const name = String(request.name ?? '');
-        if (!Game.sceneNames().includes(name)) throw new EmbedError(`The game has no scene '${name}'.`);
-        if (request.type === 'scene.preload') return Game.preloadScene(name);
+        if (!App.sceneNames().includes(name)) throw new EmbedError(`The game has no scene '${name}'.`);
+        if (request.type === 'scene.preload') return App.preloadScene(name);
         stopFlight?.();
-        await Game.loadScene(name, request.loadingScreen === undefined ? {} : { loadingScreen: !!request.loadingScreen });
+        await App.loadScene(name, request.loadingScreen === undefined ? {} : { loadingScreen: !!request.loadingScreen });
         return host.currentSceneName();
       }
 
@@ -301,13 +301,13 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
         return true;
       }
 
-      case 'game.pause': Game.pause(); return true;
-      case 'game.resume': Game.resume(); return true;
+      case 'game.pause': App.pause(); return true;
+      case 'game.resume': App.resume(); return true;
       case 'game.timeScale': {
         const value = Number(request.value);
         if (!Number.isFinite(value) || value < 0) throw new EmbedError('The time scale is a number of 0 or more.');
-        Game.timeScale = value;
-        return Game.timeScale;
+        App.timeScale = value;
+        return App.timeScale;
       }
 
       case 'capture': {
