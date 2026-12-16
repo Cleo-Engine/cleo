@@ -193,7 +193,7 @@ export default function ScanImportReview() {
             )}
             <p className={cn(hintClass, 'mt-1')}>
               About {formatBytes(stored)} stored{splats
-                ? ', and as much again in graphics memory while it shows.'
+                ? `, and a quarter more for its detail levels; a node draws up to ${formatCount(2_000_000)} splats at a time, the finest where the camera is closer.`
                 : `; a node draws up to ${formatCount(2_000_000)} ${noun} at a time, more of them where the camera is closer.`}
             </p>
           </div>

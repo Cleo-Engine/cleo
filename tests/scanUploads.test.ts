@@ -32,6 +32,7 @@ const flush = async () => { for (let i = 0; i < 4; i++) await new Promise(r => s
 const SPLATS: SplatsHeader = {
     version: SPLATS_VERSION, count: 3, shDegree: 0, bounds: { min: [-1, -1, -1], max: [1, 1, 1] }, origin: [0, 0, 0],
     partCounts: [3], shRanges: [], shBasis: IDENTITY_BASIS,
+    nodes: { parent: [-1], cell: [0], bounds: [-1, -1, -1, 1, 1, 2] },
 } as unknown as SplatsHeader;
 
 const CLOUD: PointCloudHeader = {

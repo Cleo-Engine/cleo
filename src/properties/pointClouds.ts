@@ -48,6 +48,10 @@ declareProperties(SplatNode, 'Gaussian Splats', [
         { key: 'shDegree', label: 'View-dependent colour', type: Number, min: 0, max: 3, step: 1, readout: v => v.toFixed(0) },
         { key: 'minOpacity', label: 'Least opacity', type: Number, min: 0, max: 1, step: 0.01 },
     ] },
+    { title: 'Detail', props: [
+        { key: 'splatBudget', label: 'Splat budget', type: Number, min: 10_000, max: 20_000_000, step: 100_000, readout: points },
+        { key: 'detail', label: 'Detail', type: Number, min: 0.05, max: 8, step: 0.05 },
+    ] },
     { title: 'Crop', props: [
         { key: 'cropEnabled', label: 'Crop', type: Boolean },
         { key: 'cropMin', label: 'Crop from', type: Vec3, step: 0.1, when: n => n.cropEnabled },

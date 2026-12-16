@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mat4, quat, vec3 } from 'gl-matrix';
-import { applyVolumeDrag } from '../src/features/gizmo/boxVolumeGizmoMath';
+import { applyOffsetVolumeDrag, applyVolumeDrag } from '../src/features/gizmo/boxVolumeGizmoMath';
+import { cropBoxTarget } from '../src/features/gizmo/BoxVolumeGizmo';
+import { PointCloudNode } from 'cleo';
 import type { CollisionHandle } from '../src/features/gizmo/collisionGizmoMath';
 
 const PLUS_X: CollisionHandle = { axis: 0, side: 1, dimension: 'width' };
@@ -53,5 +55,43 @@ describe('applyVolumeDrag', () => {
     expect(r.size[0]).toBeCloseTo(0.01, 6);
     // The -X face was at -1; the box is now 0.01 wide against it.
     expect(r.position[0] - r.size[0] / 2).toBeCloseTo(-1, 3);
+  });
+});
+
+describe('a box off its node\'s centre (a scan\'s crop box)', () => {
+  it('moves one face and the box\'s own centre, keeping the opposite face', () => {
+    const r = applyOffsetVolumeDrag([10, 4, 6], [5, 0, -2], [1, 1, 1], PLUS_X, 2);
+    expect(r.size).toEqual([12, 4, 6]);
+    // The -X face stays at 0, the +X one goes from 10 to 12.
+    expect(r.centre).toEqual([6, 0, -2]);
+  });
+
+  it('counts a scaled node\'s drag in its own units', () => {
+    const r = applyOffsetVolumeDrag([10, 4, 6], [0, 0, 0], [2, 2, 2], MINUS_Y, 2);
+    expect(r.size[1]).toBeCloseTo(5, 6);
+    expect(r.centre[1]).toBeCloseTo(-0.5, 6);
+  });
+
+  it('grows both faces about the centre with Alt, and holds the minimum', () => {
+    expect(applyOffsetVolumeDrag([10, 4, 6], [1, 1, 1], [1, 1, 1], PLUS_X, 1, { symmetric: true }))
+      .toEqual({ size: [12, 4, 6], centre: [1, 1, 1] });
+    const thin = applyOffsetVolumeDrag([2, 4, 6], [3, 0, 0], [1, 1, 1], PLUS_X, -5, { minSize: 0.01 });
+    expect(thin.size[0]).toBeCloseTo(0.01, 6);
+    expect(thin.centre[0] - thin.size[0] / 2).toBeCloseTo(2, 3);
+  });
+
+  it('writes a Point Cloud\'s crop corners', () => {
+    const node = new PointCloudNode('Site');
+    node.cropMin = [0, 0, 0];
+    node.cropMax = [4, 2, 6];
+    const target = cropBoxTarget(node);
+    expect(target.size()).toEqual([4, 2, 6]);
+    expect(target.centre!()).toEqual([2, 1, 3]);
+    target.setSize([2, 2, 6]);
+    expect(node.cropMin).toEqual([1, 0, 0]);
+    expect(node.cropMax).toEqual([3, 2, 6]);
+    target.setCentre!([0, 0, 0]);
+    expect(node.cropMin).toEqual([-1, -1, -3]);
+    expect(node.cropMax).toEqual([1, 1, 3]);
   });
 });

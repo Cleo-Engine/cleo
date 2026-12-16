@@ -16,9 +16,12 @@ import { applyCollisionDrag, type CollisionDragOptions, type CollisionHandle } f
  * opposite face where it was.
  */
 
-/** A box volume as the collision handle maths sees it: a box collider with no offset or rotation. */
-export function volumeAsBoxShape(size: ReadonlyVec3): ShapeDescription {
-  return { type: 'box', width: size[0], height: size[1], depth: size[2], offset: [0, 0, 0], rotation: [0, 0, 0] };
+/**
+ * A box volume as the collision handle maths sees it: a box collider with no rotation, and no offset unless the box
+ * sits off the node's centre (`centre`, in the node's own frame, pre-scale: a scan's crop box).
+ */
+export function volumeAsBoxShape(size: ReadonlyVec3, centre: ReadonlyVec3 = [0, 0, 0]): ShapeDescription {
+  return { type: 'box', width: size[0], height: size[1], depth: size[2], offset: [centre[0], centre[1], centre[2]], rotation: [0, 0, 0] };
 }
 
 export interface VolumeDragResult {
@@ -63,6 +66,38 @@ export function applyVolumeDrag(
     if (inverse) vec3.transformMat4(centre, centre, inverse);
   }
   return { size: next, position: [tidy(centre[0]), tidy(centre[1]), tidy(centre[2])] };
+}
+
+export interface OffsetVolumeDragResult {
+  size: [number, number, number];
+  /** The box's new centre, in the node's own frame. */
+  centre: [number, number, number];
+}
+
+/**
+ * Move one face of a box that sits off its node's centre (a scan's crop box) by `delta` world metres along its
+ * outward direction. The node stays where it is: the box's own centre moves instead, keeping the opposite face put.
+ * `worldScale` is the node's world scale at grab.
+ */
+export function applyOffsetVolumeDrag(
+  size: ReadonlyVec3,
+  centre: ReadonlyVec3,
+  worldScale: ReadonlyVec3,
+  handle: CollisionHandle,
+  delta: number,
+  options: CollisionDragOptions & { minSize?: number } = {},
+): OffsetVolumeDragResult {
+  const shape = applyCollisionDrag(volumeAsBoxShape(size, centre), handle, delta, worldScale, options);
+  if (shape.type !== 'box') throw new Error('unreachable');
+  const min = options.minSize ?? 0;
+  const next: [number, number, number] = [Math.max(min, shape.width), Math.max(min, shape.height), Math.max(min, shape.depth)];
+  // As applyVolumeDrag: a face held by the minimum moves the centre only as far as the size really changed.
+  const axis = handle.axis;
+  const wanted = shape[(['width', 'height', 'depth'] as const)[axis]] - size[axis];
+  const kept = next[axis] - size[axis];
+  const ratio = wanted !== 0 ? kept / wanted : 1;
+  const moved = [0, 1, 2].map(a => tidy(centre[a] + (shape.offset[a] - centre[a]) * ratio));
+  return { size: next, centre: [moved[0], moved[1], moved[2]] };
 }
 
 /** A dragged position, to a tenth of a millimetre, so the inspector and the scene file stay readable. */

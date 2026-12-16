@@ -6,8 +6,8 @@ vegetation). A **Point Cloud** node draws one in the scene, unlit, as it was mea
 
 A cloud is never in memory whole. Studio builds it into an **octree** at import: the whole site thinned out at the top,
 more detail in each smaller box below. The node reads only the boxes its view needs, nearest and largest on screen
-first, up to its **Point budget**, and lets go of the ones it has not drawn for a while. A published game reads them
-from its game file the same way, a box at a time, while the scene runs.
+first, up to its **Point budget**, and lets go of the ones it has not drawn for a while. A published application reads
+them from its game.bin the same way, a box at a time, while the scene runs.
 
 It is the **Point clouds** feature (Project ▸ Features ▸ Data).
 
@@ -62,7 +62,7 @@ What a Point Cloud node shows, and how it draws it.
 | **Eye-dome radius (px)** | How far around each point it looks. |
 | **Point budget** | The most points drawn at once. More is more detail and more work for the graphics card. |
 | **Detail** | How fine to go: above 1, more points come in while they are already close on screen; below 1, fewer. |
-| **Crop** | Draw only what is inside a box. |
+| **Crop** | Draw only what is inside a box. Switched on, the box starts round the whole cloud, with handles on its six faces in the viewport: drag one to move that face. **Fit to the cloud**, under the crop rows, puts it round the whole cloud again. |
 | **Crop from** | The box's lower corner, in the cloud's own metres. |
 | **Crop to** | Its upper corner. |
 | **Gradient** | The colours of the Height and Intensity modes, low to high. |
@@ -72,8 +72,8 @@ Eye-dome lighting needs the deferred renderer: in the forward one, points are dr
 
 ## Picking and scripts
 
-A click on a cloud in the viewport selects its node; a raycast in a script or a pick from a page that embeds the game
-hits the nearest point drawn. `node.pointInfo(hit.instance)` tells what that point is: its position in the world, its
+A click on a cloud in the viewport selects its node; a raycast in a script or a pick from a page that embeds the
+application hits the nearest point drawn. `node.pointInfo(hit.instance)` tells what that point is: its position in the world, its
 colour, its intensity and its class.
 
 `PointCloudNode` has every setting of the card as a property (`colorMode`, `pointBudget`, `edlStrength`,

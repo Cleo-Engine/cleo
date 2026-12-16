@@ -22,11 +22,12 @@ struct GBuffer {
 @fragment
 fn fs_main(in: PointVaryings) -> GBuffer {
     if (u_pointFrag.u_shape.x > 0.5 && dot(in.corner, in.corner) > 1.0) { discard; }
+    // No extras (slot 0), and the eye-dome strength and radius for pointCloudEdl.wgsl in g and b.
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0, u_pointFrag.u_shape.y, u_pointFrag.u_shape.z, 0.0);
     out.gAlbedoMetallic = vec4<f32>(0.0);
     // (0, 0) is +Z octahedrally; unlit, so the normal is never read. Reflectance 0: no specular at all.
     out.gNormalRoughness = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     out.gEmissiveAO = vec4<f32>(in.color, 1.0);
-    out.gExtras = vec4<f32>(0.0, u_pointFrag.u_shape.y, u_pointFrag.u_shape.z, 0.0);
     return out;
 }

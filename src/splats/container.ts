@@ -1,5 +1,11 @@
-// A Gaussian splat asset's payload: its splats in parts of SPLATS_PER_PART, each part laid out the way the GPU
+// A Gaussian splat asset's payload: a tree of detail levels, one part a node, each part laid out the way the GPU
 // textures hold them, so a part uploads as it is read (src/core/assets/payloadContainer.ts holds the file around it).
+//
+// The tree. The capture's own splats are in the LEAVES, a compact region each (at most SPLAT_LEAF splats). Every node
+// above holds its children's splats MERGED: those that fall in one cell of a SPLAT_MERGE_GRID grid over the node's cube
+// become one splat with the same weight, centre, spread and colour, and a splat larger than a cell is kept as it is.
+// So a node stands for its whole subtree at a coarser detail, and a view far from a region draws one node where a
+// close one draws its leaves (lod.ts): the levels replace each other, they never add up.
 //
 // Part layout for n splats, section after section (each a multiple of 4 bytes):
 //   centres     f32 x4 per splat: x, y, z (local metres, Y up), opacity 0..1
@@ -15,17 +21,37 @@
 
 /** The container magic of a splat payload. */
 export const SPLATS_MAGIC = 'CLEOSPL1';
-/** The payload's format version. */
-export const SPLATS_VERSION = 1;
-/** Splats a part (the last part may hold fewer). A multiple of every texture width the renderer uses. */
-export const SPLATS_PER_PART = 65536;
+/** The payload's format version: 2, the tree of detail levels (1 held the splats in flat parts, and is not read). */
+export const SPLATS_VERSION = 2;
+/** The most splats a leaf of the tree holds. */
+export const SPLAT_LEAF = 16384;
+/** Cells a side of the grid a node's splats are merged on: a merged splat stands for a cell of its node's cube. */
+export const SPLAT_MERGE_GRID = 32;
+/**
+ * Splats a page of the renderer's pool (render/splats.ts): one row of the data textures, which a node's splats fill
+ * a page at a time.
+ */
+export const SPLAT_PAGE = 4096;
 /** The highest harmonic degree a splat keeps. */
 export const MAX_SH_DEGREE = 3;
+
+/** The tree of a splat payload, one entry a node (and a part: node i is part i). */
+export interface SplatNodeTable {
+    /** Each node's parent, -1 for the root. A parent always comes before its children. */
+    parent: number[];
+    /**
+     * How coarse a node's splats are: the side of a merged splat's cell, local metres. 0 for a leaf, which holds the
+     * capture's own splats.
+     */
+    cell: number[];
+    /** What each node's splats cover (their centres, three standard deviations out): x y z min, then max, six numbers a node. */
+    bounds: number[];
+}
 
 /** The header of a splat payload. */
 export interface SplatsHeader {
     version: number;
-    /** Splats in all. */
+    /** The capture's own splats: the leaves' (the merged ones above them are not counted). */
     count: number;
     /** The highest spherical harmonic degree the splats carry (0: colour only). */
     shDegree: number;
@@ -37,8 +63,28 @@ export interface SplatsHeader {
     bounds: { min: [number, number, number]; max: [number, number, number] };
     /** What was subtracted from every centre (the file's coordinates of the local origin). */
     origin: [number, number, number];
-    /** Splats per part, for every part (the parts table's lengths follow from these). */
+    /** Splats per part, for every part: node i's (the parts table's lengths follow from these). */
     partCounts: number[];
+    /** The tree the parts make. */
+    nodes: SplatNodeTable;
+}
+
+/** A splat payload's tree, the other way round: each node's children, and the roots. */
+export interface SplatTree {
+    children: number[][];
+    roots: number[];
+}
+
+/** Each node's children, from the parents the header lists. */
+export function splatTree(header: Pick<SplatsHeader, 'nodes'>): SplatTree {
+    const parent = header.nodes.parent;
+    const children: number[][] = parent.map(() => []);
+    const roots: number[] = [];
+    for (let i = 0; i < parent.length; i++) {
+        if (parent[i] < 0) roots.push(i);
+        else children[parent[i]].push(i);
+    }
+    return { children, roots };
 }
 
 /** Higher harmonic coefficients a channel of degree `d` has (3 at 1, 8 at 2, 15 at 3). */
@@ -77,7 +123,17 @@ export function isSplatsHeader(header: unknown): header is SplatsHeader {
     const h = header as SplatsHeader | null;
     return !!h && typeof h === 'object' && h.version === SPLATS_VERSION && typeof h.count === 'number'
         && typeof h.shDegree === 'number' && h.shDegree >= 0 && h.shDegree <= MAX_SH_DEGREE
-        && Array.isArray(h.partCounts) && Array.isArray(h.shRanges) && Array.isArray(h.shBasis) && h.shBasis.length === 9;
+        && Array.isArray(h.partCounts) && Array.isArray(h.shRanges) && Array.isArray(h.shBasis) && h.shBasis.length === 9
+        && !!h.nodes && Array.isArray(h.nodes.parent) && h.nodes.parent.length === h.partCounts.length
+        && Array.isArray(h.nodes.cell) && h.nodes.cell.length === h.partCounts.length
+        && Array.isArray(h.nodes.bounds) && h.nodes.bounds.length === h.partCounts.length * 6
+        && h.nodes.parent.every((p, i) => p < i);
+}
+
+/** A header from before the tree (version 1): read no further, the capture has to be imported again. */
+export function isOldSplatsHeader(header: unknown): boolean {
+    const h = header as SplatsHeader | null;
+    return !!h && typeof h === 'object' && typeof h.version === 'number' && h.version < SPLATS_VERSION;
 }
 
 // --- Half floats ---------------------------------------------------------------------------------------------

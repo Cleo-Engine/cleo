@@ -92,7 +92,8 @@ describe('the fluid volume pass', () => {
         const at = RENDERER.indexOf('private _runTransparents(');
         const run = RENDERER.slice(at, RENDERER.indexOf('\n    }\n', at));
         expect(run).toContain('planTransparentSteps(');
-        expect(run).toContain('this._fluids.renderFluidVolumes(scene, step.volumes.map(i => volumes[i]))');
+        // Runs of volumes among the plan's extras (splat captures are the other kind of extra).
+        expect(run).toContain('this._fluids.renderFluidVolumes(scene, run.map(i => extras[i].volume!))');
     });
 
     it('is skipped for thumbnails, whose depth snapshot is never taken', () => {

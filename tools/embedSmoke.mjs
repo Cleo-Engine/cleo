@@ -139,7 +139,7 @@ if (report.error) { console.error(`FAIL ${report.error}`); console.error(JSON.st
 // 4. Check each step.
 const s = report.steps;
 const checks = [
-  ['handshake', s.ready?.scene === 'Main' && s.ready?.scenes?.join() === 'Main,Site' && s.ready?.contract >= 95, s.ready],
+  ['handshake', s.ready?.scene === 'Main' && s.ready?.scenes?.join() === 'Main,Site' && s.ready?.contract >= 97, s.ready],
   ['find by group', s.find?.length === 1 && s.find[0].path === 'Box', s.find],
   ['set then get', JSON.stringify(s.get?.position) === '[0,0.5,0]' && s.get?.name === 'Box', s.get],
   ['camera', s.camera?.node?.name === 'Camera' && s.camera.position?.join() === '0,1.5,5', s.camera],

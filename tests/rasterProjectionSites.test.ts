@@ -92,6 +92,9 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             // Every decal box: the DBuffer and emissive passes (before the resolve, jittered) AND the
             // Studio overlay (after it, not) — the `beginModel` situation, decided by the flag.
             '_setDecalUniforms',
+            // Point clouds (PointCloudPasses), into the G-buffer and the forward-opaque queue: TAA input like the
+            // meshes they stand among.
+            '_drawAll',
             // Water surfaces (WaterPasses.renderWater): drawn into the scene before the fog and the
             // resolve, so the glints and shorelines are TAA input like the ground they meet.
             'renderWater',
@@ -120,6 +123,8 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             // Smoke-and-fire volumes, ray-marched over the resolved image (`FluidVolumePasses.renderFluidVolumes`).
             'renderFluidVolumes',
             'renderSelectionMask',
+            // Gaussian splat captures (SplatPasses.drawNodes), among the transparents, after the resolve.
+            'drawNodes',
             // The batched sprite pass's raster projection, taken once per draw list (scene sprites and
             // Studio's icons, both after the resolve): every batch draws through it, and the batch planner
             // compares screen rectangles projected through it, so they match what the GPU rasterizes.

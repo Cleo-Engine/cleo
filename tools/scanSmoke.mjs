@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Looks at point clouds and Gaussian splats at full size: makes a synthetic survey and a synthetic capture, takes them
-// through the import's own steps into a published game (tools/scanSmoke/pack.ts), opens the game in Electron, and for
+// through the import's own steps into a published application (tools/scanSmoke/pack.ts), opens it in Electron, and for
 // each view saves a picture and reports the frame time, what streamed in, and how much of game.bin was read.
 //
 //   node tools/scanSmoke.mjs [points, millions = 8] [splats, thousands = 400] [outDir]     (run `npm run build:player` first)
 //   SMOKE_BACKEND=webgl2|webgpu   the graphics API to run on (default: the engine's)
+//   SMOKE_SPLAT_SORT=worker       sort the splats in the worker even where the GPU could (to compare the two)
 //
 // Exits 1 if a scan did not load, drew nothing, went over its point budget, or the whole of game.bin was read.
 import { spawn, spawnSync } from 'node:child_process';
@@ -60,8 +61,18 @@ const VIEWS = [
   { name: 'room-front', position: [0, 400.4, 4], target: [0, 400, 0] },
   { name: 'room-side', position: [3.6, 401, 1.6], target: [0, 400, 0] },
   { name: 'room-back', position: [-3.6, 401, -1.6], target: [0, 400, 0] },
+  // Some way off: the coarser levels where they are small on screen, and the same with every leaf, to compare.
+  { name: 'room-mid', position: [0, 403, 16], target: [0, 400, 0], room: { detail: 1 } },
+  { name: 'room-mid-full', position: [0, 403, 16], target: [0, 400, 0], room: { detail: 8 } },
+  // Up close at a low Detail: a coarse level large on screen, where its flaws would show.
+  { name: 'room-front-coarse', position: [0, 400.4, 4], target: [0, 400, 0], room: { detail: 0.1 } },
+  // Far enough that the capture is a few dozen pixels: its coarse levels, not its leaves.
+  { name: 'room-far', position: [0, 420, 90], target: [0, 400, 0], room: { detail: 1 } },
 ];
-const shots = path.join(out, `shots-${backend || 'default'}`);
+const sort = process.env.SMOKE_SPLAT_SORT ?? '';
+// SMOKE_VIEWS=a,b: only those views (for looking at one closely).
+if (process.env.SMOKE_VIEWS) { const only = process.env.SMOKE_VIEWS.split(','); for (let i = VIEWS.length - 1; i >= 0; i--) if (!only.includes(VIEWS[i].name)) VIEWS.splice(i, 1); }
+const shots = path.join(out, `shots-${backend || 'default'}${sort ? '-' + sort : ''}`);
 mkdirSync(shots, { recursive: true });
 const shell = path.join(out, 'shell');
 mkdirSync(shell, { recursive: true });
@@ -84,6 +95,7 @@ app.whenReady().then(async () => {
   });
   win.webContents.on('render-process-gone', (e, d) => { report.log.push('renderer gone: ' + JSON.stringify(d)); done(); });
   await win.loadURL('http://127.0.0.1:${server.address().port}/');
+  await run('window.SCAN_SORT = ' + ${JSON.stringify(JSON.stringify(sort))} + '; void 0');
   const t0 = Date.now();
   while (Date.now() - t0 < 180000) {
     const s = JSON.parse(await run('JSON.stringify({ stats: window.SCAN_STATS ?? null, error: document.getElementById("cleo-error")?.textContent ?? null })'));
@@ -119,16 +131,18 @@ await new Promise(r => child.on('exit', r));
 server.close();
 
 const report = JSON.parse(readFileSync(path.join(out, 'report.json'), 'utf8'));
-if (!report || report.error || report.views.length < VIEWS.length) { console.error('FAIL', report?.error ?? (report ? `the game stopped after ${report.views.length} of ${VIEWS.length} views` : 'no report'), '\n' + (report?.log ?? []).join('\n')); process.exit(1); }
+if (!report || report.error || report.views.length < VIEWS.length) { console.error('FAIL', report?.error ?? (report ? `the application stopped after ${report.views.length} of ${VIEWS.length} views` : 'no report'), '\n' + (report?.log ?? []).join('\n')); process.exit(1); }
 for (const v of report.views)
-  console.log(`${v.name.padEnd(12)} ${String(v.frameMs).padStart(5)} ms (worst ${v.worstMs})  points ${v.drawn} in ${v.nodes} nodes, ${v.loaded} read, settled in ${v.streamS.toFixed(1)} s  splats ${v.splats}  game.bin ${(v.read.bytesRead / 1e6).toFixed(0)} of ${(v.read.size / 1e6).toFixed(0)} MB`);
+  console.log(`${v.name.padEnd(12)} ${String(v.frameMs).padStart(5)} ms (worst ${v.worstMs})  points ${v.drawn} in ${v.nodes} nodes, ${v.loaded} read, settled in ${v.streamS.toFixed(1)} s  splats ${v.splats} in ${v.splatNodes} nodes (${v.splatsLoaded} read, sorted by the ${v.sortedBy}; ${v.reads} reads, ${v.evictions} let go, held ${v.held} of ${v.capacity}, want ${v.want}, keep ${v.keep})  game.bin ${(v.read.bytesRead / 1e6).toFixed(0)} of ${(v.read.size / 1e6).toFixed(0)} MB`);
 if (report.log.length) console.log('log:\n' + report.log.join('\n'));
 const site = report.views.filter(v => v.name.startsWith('site')), last = report.views.at(-1);
+const room = report.views.filter(v => v.name.startsWith('room')), roomNear = room.find(v => v.name === 'room-front'), roomFar = room.find(v => v.name === 'room-far');
 const checks = [
   ['both scans loaded', last.status[0] === 'ready' && last.status[1] === 'ready', last.status],
   ['every view drew points, within the budget', site.every(v => v.drawn > 0 && v.drawn <= 2_000_000), site.map(v => v.drawn)],
   ['closer views drew finer nodes', new Set(site.map(v => v.nodes)).size > 1, site.map(v => v.nodes)],
-  ['every splat arrived and was sorted', last.splats > 0 && last.sorted, [last.splats, last.sorted]],
+  ['every capture view drew splats', room.every(v => v.splats > 0), room.map(v => v.splats)],
+  ['the far view drew a coarser level', Number(splats) < 40 || roomFar.splats < roomNear.splats, [roomNear.splats, roomFar.splats]],
   ['only part of game.bin was read', Number(points) < 4 || last.read.bytesRead < last.read.size * 0.95, last.read],
 ];
 let failed = 0;

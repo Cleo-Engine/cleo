@@ -7,6 +7,7 @@ import { useAssetLibrary } from '../AssetLibraryContext'
 import { PointCloudIcon } from '../sceneInspector/nodeIcons'
 import DeclaredSections from '../properties/DeclaredSections'
 import { formatBytes, formatCount, type ScanAsset } from '../../utils/scanAssets'
+import { cropIsDefault, fitCropToScan } from '../../utils/scanNodes'
 
 // The Point Cloud's card (docs/studio/point-clouds.md): the asset it shows and what that holds, its look and detail
 // rows, the colour mode's gradient, and the classes its points carry, each with its colour and an eye to hide it.
@@ -63,7 +64,17 @@ export function PointCloudEditor({ node }: { node: PointCloudNode }) {
             </p>
           )}
 
-          <DeclaredSections node={node} onChange={() => bump(x => x + 1)} />
+          <DeclaredSections node={node} onChange={() => {
+            // Crop switched on for the first time: the box starts round the whole cloud, to be dragged in from there.
+            if (node.cropEnabled && cropIsDefault(node) && fitCropToScan(node)) changed()
+            bump(x => x + 1)
+          }} />
+          {node.cropEnabled && (
+            <div className='mt-1 flex justify-end'>
+              <Button size='sm' variant='ghost' title='Set the crop box round every point of the cloud'
+                onClick={() => { if (fitCropToScan(node)) changed() }}>Fit to the cloud</Button>
+            </div>
+          )}
 
           {(node.colorMode === 'elevation' || node.colorMode === 'intensity') && (
             <div className='mt-2'>

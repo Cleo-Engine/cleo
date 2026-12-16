@@ -32,3 +32,23 @@ export function scanNodeFor(kind: ScanKind, id: string, name: string): Node {
   node.splatsId = id
   return node
 }
+
+/** The crop box a new scan node starts with, before it is fitted to what it shows. */
+const DEFAULT_CROP_MIN = [-10, -10, -10], DEFAULT_CROP_MAX = [10, 10, 10]
+
+/** Whether `node`'s crop box is still the one it was made with. */
+export function cropIsDefault(node: PointCloudNode | SplatNode): boolean {
+  return node.cropMin.every((v, a) => v === DEFAULT_CROP_MIN[a]) && node.cropMax.every((v, a) => v === DEFAULT_CROP_MAX[a])
+}
+
+/**
+ * Fit `node`'s crop box to everything it shows (its asset's bounds, once its header is read). False when the bounds
+ * are not known yet.
+ */
+export function fitCropToScan(node: PointCloudNode | SplatNode): boolean {
+  const bounds = node.stream.header?.bounds
+  if (!bounds) return false
+  node.cropMin = [bounds.min[0], bounds.min[1], bounds.min[2]]
+  node.cropMax = [bounds.max[0], bounds.max[1], bounds.max[2]]
+  return true
+}

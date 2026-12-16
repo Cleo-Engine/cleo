@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { SplatNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { DocScope, Hint, Select, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
+import { Button, DocScope, Hint, Select, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { SplatsIcon } from '../sceneInspector/nodeIcons'
 import DeclaredSections from '../properties/DeclaredSections'
 import { formatBytes, formatCount, type ScanAsset } from '../../utils/scanAssets'
+import { cropIsDefault, fitCropToScan } from '../../utils/scanNodes'
 
-// The Gaussian Splats card (docs/studio/splats.md): the capture it shows and how much of it has arrived, then its
-// look and crop rows.
+// The Gaussian Splats card (docs/studio/splats.md): the capture it shows, how much of it the view draws and how much
+// is read, then its look, detail and crop rows.
 
 export function SplatEditor({ node }: { node: SplatNode }) {
   const { eventEmitter } = useCleoEngine()
@@ -19,8 +20,8 @@ export function SplatEditor({ node }: { node: SplatNode }) {
   const assets = library.splatAssets ?? []
   const asset = assets.find(a => a.id === node.splatsId)
   const stream = node.stream
-  const loading = stream.status === 'loading'
-  // The count of splats read moves while a capture arrives.
+  const loading = stream.status === 'loading' || stream.pending > 0 || node.pendingNodes > 0
+  // The counts move while the view's detail levels arrive.
   useEffect(() => {
     if (!loading) return
     const t = setInterval(() => bump(x => x + 1), 500)
@@ -45,10 +46,21 @@ export function SplatEditor({ node }: { node: SplatNode }) {
           {asset && (
             <p className='text-ui-sm text-muted mb-2 tabular-nums'>
               {formatCount(asset.summary.count)} splats, harmonics to degree {asset.summary.shDegree ?? 0}, {formatBytes(asset.bytes)}.
-              {loading ? ` ${formatCount(node.loadedSplats)} read.` : ''}
+              {' '}Drawing {formatCount(node.drawnSplats)}, {formatCount(node.loadedSplats)} read
+              {node.pendingNodes > 0 ? `, ${node.pendingNodes} levels to read` : ''}.
             </p>
           )}
-          <DeclaredSections node={node} onChange={() => bump(x => x + 1)} />
+          <DeclaredSections node={node} onChange={() => {
+            // Crop switched on for the first time: the box starts round the whole capture, to be dragged in from there.
+            if (node.cropEnabled && cropIsDefault(node) && fitCropToScan(node)) changed()
+            bump(x => x + 1)
+          }} />
+          {node.cropEnabled && (
+            <div className='mt-1 flex justify-end'>
+              <Button size='sm' variant='ghost' title='Set the crop box round every splat of the capture'
+                onClick={() => { if (fitCropToScan(node)) changed() }}>Fit to the capture</Button>
+            </div>
+          )}
         </div>
       </Collapsable>
     </DocScope>

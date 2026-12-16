@@ -140,7 +140,7 @@ export async function runScanImport(files: File[], library: () => ScanLibrary,
       }
       if (splats) library().addSplatAsset(asset); else library().addPointCloud(asset)
       placeAssetsIn(landingFolder(), choice.kind, [id])
-      Logger.info(`Imported ${item.file.name}: ${formatCount(asset.summary.count)} ${splats ? 'splats' : 'points'}, ${asset.summary.parts} ${splats ? 'parts' : 'octree nodes'}`, 'Import')
+      Logger.info(`Imported ${item.file.name}: ${formatCount(asset.summary.count)} ${splats ? 'splats' : 'points'}, ${asset.summary.parts} ${splats ? 'detail-level nodes' : 'octree nodes'}`, 'Import')
       return id
     }
 }

@@ -106,10 +106,10 @@ describe('the game in game.bin', () => {
     // 85 a music section's loop bars; 86 Instanced Models and the Foliage & instancing feature chunk; 87 Joint nodes
     // (the Joints feature chunk) and physical vehicle wheels; 88 morphs; 89 faces and lip sync; 90 face poses, corrective
     // shapes, in-between shapes and wrinkle maps; 91 motion matching, animator styles and a rig's postures; 92 a page that
-    // embeds the game (config.embed and the embed part); 93 live data (config.data and Data Binding nodes); 94 Element
-    // Models (a building imported from IFC); 95 point clouds and Gaussian splats; 96 the Player Spawn saved as the Start
-    // Point (`startPoint`). The game's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(96);
+    // embeds the application (config.embed and the embed part); 93 live data (config.data and Data Binding nodes); 94
+    // Element Models (a building imported from IFC); 95 point clouds and Gaussian splats; 96 the Player Spawn saved as
+    // the Start Point (`startPoint`); 97 a splat capture's detail levels. The application's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(97);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

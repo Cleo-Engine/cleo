@@ -80,7 +80,9 @@ function splatScan() {
     return {
         kind: 'splats', id: 'blue-splats',
         header: { version: SPLATS_VERSION, count: n, shDegree: 0, shRanges: [], shBasis: [...IDENTITY_BASIS],
-                  bounds: { min: [-0.4, -0.4, 0], max: [0.4, 0.4, 0] }, origin: [0, 0, 0], partCounts: [n] },
+                  bounds: { min: [-0.4, -0.4, 0], max: [0.4, 0.4, 0] }, origin: [0, 0, 0], partCounts: [n],
+                  // One leaf: the whole capture, drawn as it is.
+                  nodes: { parent: [-1], cell: [0], bounds: [-0.55, -0.55, -0.03, 0.55, 0.55, 0.03] } },
         parts: [part],
     };
 }

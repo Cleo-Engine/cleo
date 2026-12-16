@@ -143,6 +143,8 @@ const node = (extra: any) => ({ position: [0, 0, 0], rotation: [0, 0, 0], scale:
 const DRIVER = `function(__cleoImport, __cleoExports) {
   const cleo = __cleoImport('cleo');
   this.onUpdate = function () {
+    // SMOKE_SPLAT_SORT=worker: the splats sorted in the worker even where the GPU could, to compare the two.
+    cleo.SplatSorter.gpu = window.SCAN_SORT !== 'worker';
     const scene = this.scene, view = window.SCAN_VIEW, cam = scene.getNodeById('camera');
     const site = scene.getNodeById('site'), room = scene.getNodeById('room');
     if (view && view !== this.seen) {
@@ -153,8 +155,10 @@ const DRIVER = `function(__cleoImport, __cleoExports) {
       Object.assign(site, view.site || {});
       Object.assign(room, view.room || {});
     }
-    window.SCAN_STATS = { drawn: site.drawnPoints, loaded: site.loadedPoints, pending: site.pendingNodes, nodes: site.drawn.length,
-      splats: room.loadedSplats, sorted: !!room.sorter.order, status: [site.stream.status, room.stream.status, site.stream.message, room.stream.message] };
+    window.SCAN_STATS = { drawn: site.drawnPoints, loaded: site.loadedPoints, pending: site.pendingNodes + room.pendingNodes + room.stream.pending,
+      nodes: site.drawn.length, splats: room.drawnSplats, splatNodes: room.drawnNodes.length, splatsLoaded: room.loadedSplats,
+      sortedBy: room.sorter.order ? 'worker' : 'gpu', reads: room.stream.reads, evictions: room.stream.evictions,
+      held: room.stream._held, capacity: room.stream.capacity, want: room.stream.selection.want.length, keep: room.stream.selection.keep.length, status: [site.stream.status, room.stream.status, site.stream.message, room.stream.message] };
   };
 }`;
 
