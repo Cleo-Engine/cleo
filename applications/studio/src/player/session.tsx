@@ -256,7 +256,7 @@ function stop(): void {
     const note = document.createElement('pre');
     note.id = 'cleo-error';
     note.style.color = '#9a968e';
-    note.textContent = 'The game was stopped from Studio. You can close this window.';
+    note.textContent = 'The application was stopped from Studio. You can close this window.';
     document.body.appendChild(note);
   }, 300);
 }
@@ -324,7 +324,7 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
  */
 async function answerCapture(reqId: number, maxSize: number, format: 'jpeg' | 'png'): Promise<void> {
   try {
-    if (!handle) throw new Error('The game has not started yet.');
+    if (!handle) throw new Error('The application has not started yet.');
     const frame = await grabFrame(handle.engine.renderer, { maxSize: Math.max(64, Math.min(2048, maxSize)), skipFrames: 1 });
     const ctx = frame.getContext('2d');
     const layer = document.querySelector(UI_LAYER_SELECTOR);
@@ -353,13 +353,13 @@ if (!/\bElectron\//.test(navigator.userAgent)) {
 }
 
 function announce(): void {
-  setLoadingText('Building the game in Studio…');
+  setLoadingText('Building the application in Studio…');
   send({ type: 'hello', state });
   void tryBoot();
 }
 
 if (!session || !channel) {
-  showError('This page runs a game started from Studio: Play ▸ Play in window.');
+  showError('This page runs an application started from Studio: Play ▸ Play in window.');
 } else if (navigator.locks) {
   // A lock granted while this page is held by a debugger (VS Code's attach holds a fresh page with
   // Page.waitForDebugger until its breakpoints are in) cannot call back: the request rejects with "the

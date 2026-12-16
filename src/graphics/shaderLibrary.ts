@@ -61,9 +61,9 @@ export function shaderIsShipped(program: unknown): boolean {
 const handleIds = new WeakSet<object>();
 
 function entryOf(id: string): ShaderLibraryEntry {
-    if (!installed) throw new Error(`Shader ${id}: no shader library is installed (the game's game.bin carries it)`);
+    if (!installed) throw new Error(`Shader ${id}: no shader library is installed (the application's game.bin carries it)`);
     const entry = installed[id];
-    if (!entry) throw new Error(`Shader ${id} was not shipped with this game: its feature is off for the project (Project ▸ Features)`);
+    if (!entry) throw new Error(`Shader ${id} was not shipped with this application: its feature is off for the project (Project ▸ Features)`);
     return entry;
 }
 
@@ -103,7 +103,7 @@ export function shaderModuleHandle(id: string, tags: readonly string[]): Record<
                 if (!v) {
                     v = handleOnto(id, () => {
                         const data = entryOf(id).variants?.[tag];
-                        if (!data) throw new Error(`Shader ${id}~${tag} was not shipped with this game`);
+                        if (!data) throw new Error(`Shader ${id}~${tag} was not shipped with this application`);
                         return data;
                     });
                     variantHandles.set(tag, v);

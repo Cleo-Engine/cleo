@@ -336,7 +336,7 @@ export function openScreen(kind: LoadingScreenInfo['kind'], load: { title?: stri
             });
         } catch (e) {
             container.remove();
-            Logger.error(`LoadingScreen.use: the game's loading screen failed, so Cleo's is shown (${e instanceof Error ? e.message : String(e)})`, 'Script');
+            Logger.error(`LoadingScreen.use: the application's loading screen failed, so Cleo's is shown (${e instanceof Error ? e.message : String(e)})`, 'Script');
         }
     }
 

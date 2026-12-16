@@ -85,7 +85,7 @@ function browserEnv(): WindowPlayEnv {
       const off = desktop?.onEvent(event => {
         switch (event.type) {
           case 'process':
-            Logger.info(`The game window runs in renderer process ${event.pid} (Studio's is ${event.editorPid})`, 'Play');
+            Logger.info(`The application window runs in renderer process ${event.pid} (Studio's is ${event.editorPid})`, 'Play');
             break;
           case 'closed': cb(event.sessionId, 'closed'); break;
           case 'crashed': cb(event.sessionId, 'crashed', event.reason); break;

@@ -206,7 +206,7 @@ describe('a Start Point', () => {
         const scene = sceneOf([spawnJson('Start', { startPoint: { templateId: 'nope' } })]);
         scene.start();
         expect(players(scene)).toHaveLength(0);
-        expect(warnings.some(w => /Start Point 'Start'.*"nope" is not in the game/.test(w))).toBe(true);
+        expect(warnings.some(w => /Start Point 'Start'.*"nope" is not in the application/.test(w))).toBe(true);
         const ai = playerTemplate(); ai.children[1].controlSource = 'ai';
         registerTemplates([{ id: 'tpl-player', name: 'Player', node: ai }]);
         const scene2 = sceneOf([spawnJson('Start')]);

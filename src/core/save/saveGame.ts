@@ -46,7 +46,7 @@ export function getSaveStore(): SaveStore | null {
 }
 
 function requireStore(): SaveStore {
-    if (!store) throw new Error('Saving is only available while the game runs (Play, or a published build).');
+    if (!store) throw new Error('Saving is only available while the application runs (Play, or a published build).');
     return store;
 }
 
@@ -128,7 +128,7 @@ export const SaveGame = {
         const sceneName = App.sceneName;
         const key = scene?.saveState.key ?? null;
         if (scene && key) rememberScene(scene, sceneName);
-        else Logger.warn('SaveGame.save: this scene was not built by a running game, so only the globals are saved.', 'Save');
+        else Logger.warn('SaveGame.save: this scene was not built by a running application, so only the globals are saved.', 'Save');
         const s = saveSession();
         const doc: SaveDocument = {
             format: SAVE_FORMAT,

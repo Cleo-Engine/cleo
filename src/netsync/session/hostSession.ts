@@ -184,7 +184,7 @@ export class HostSession extends TypedEmitter<HostSessionEvents> {
             return;
         }
         if (hello.contentHash !== this.contentHash) {
-            this._refuse(link, 'content', 'peer and host run different game content');
+            this._refuse(link, 'content', 'peer and host run different application content');
             return;
         }
         const denied = this._authorize?.(hello) ?? null;

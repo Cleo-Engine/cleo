@@ -606,7 +606,7 @@ export default function SequencerPanel({ active }: { active: boolean }) {
               <MenuItem title="Calls a method of the Sequence node's own script over each section" onClick={() => { close(); void addTrack({ type: 'script', sections: [] } as any, 'Add director script track') }}>Director script</MenuItem>
               <MenuItem title='Spawns a template over each section (in Play only)' onClick={() => { close(); void addTrack({ type: 'spawn', sections: [] } as any, 'Add spawn track') }}>Spawn</MenuItem>
               <MenuItem onClick={() => { close(); void addPropertyTrack(null, 'renderer') }}>Renderer property…</MenuItem>
-              <MenuItem onClick={() => { close(); void addPropertyTrack(null, 'game') }}>Game property…</MenuItem>
+              <MenuItem onClick={() => { close(); void addPropertyTrack(null, 'game') }}>Application property…</MenuItem>
               {seq.slots.map(slot => (
                 <div key={slot.id} className='mt-1 border-t border-border-subtle pt-1'>
                   <div className='px-2 text-ui-xs text-dim'>{slot.name}</div>

@@ -115,12 +115,12 @@ function LiveNodeCards({ detail }: { detail: LiveNodeDetail }) {
 export default function LiveNodeInspector() {
   const { detail, gone } = useLiveGame();
   return (
-    <DocScope page='studio/debugging' section='game-tree'>
+    <DocScope page='studio/debugging' section='application-tree'>
       <div className='shrink-0 bg-primary/15 px-2 py-1 text-ui-sm text-fg'
-           title='Changes here go to the game running in its window, and are gone on Restart. The scene is not changed.'>
-        In the running game
+           title='Changes here go to the application running in its window, and are gone on Restart. The scene is not changed.'>
+        In the running application
       </div>
-      {gone ? <div className='px-3 py-2 text-ui-sm text-muted'>This node is gone from the game.</div>
+      {gone ? <div className='px-3 py-2 text-ui-sm text-muted'>This node is gone from the application.</div>
         : detail ? <LiveNodeCards detail={detail} />
         : <div className='px-3 py-2 text-ui-sm text-muted'>Reading the node…</div>}
     </DocScope>

@@ -125,7 +125,7 @@ function Shell() {
         </AnimationFieldProvider>
       </StateMachineProvider>
       </div>
-      {/* The bottom bar: errors and warnings, the game running, the selection, the agents, the save, the progress
+      {/* The bottom bar: errors and warnings, the application running, the selection, the agents, the save, the progress
           cards minimized into it and the notices raised lately. Up in every mode and in Play. */}
       <StudioStatusBar />
       {/* Global mesh-import review modal — overlays all of Studio while an import awaits the user. */}

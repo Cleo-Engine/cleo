@@ -33,7 +33,7 @@ export async function decodeChunk(stored: Uint8Array, ref: ChunkRef): Promise<Ui
   const out = new Uint8Array(length);
   if (ref.c === 'mi') MeshoptDecoder.decodeIndexSequence(out, length / size, size, inflated);
   else if (ref.c === 'mv') MeshoptDecoder.decodeVertexBuffer(out, length / size, size, inflated);
-  else throw new Error(`game.bin chunk ${ref.o}:${ref.l} uses an unknown codec "${ref.c}": publish the game again`);
+  else throw new Error(`game.bin chunk ${ref.o}:${ref.l} uses an unknown codec "${ref.c}": publish the application again`);
   return out;
 }
 

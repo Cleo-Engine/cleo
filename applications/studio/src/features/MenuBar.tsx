@@ -648,18 +648,18 @@ export default function MenuBar() {
         { kind: 'item', label: 'Export Scene as glTF…', icon: <ExportIcon />, title: 'Save the open scene as a .glb, for another tool to open',
           disabled: !editorScene, onSelect: () => { if (editorScene) void exportSceneAsGlb(editorScene, sceneList.find(s => s.id === openSceneId)?.name ?? activeTab.title, materials) } },
         { kind: 'separator' },
-        { kind: 'item', label: 'Features…', icon: <FeaturesIcon />, title: "Choose the engine features this project's games ship with: presets for 2D, 3D and more",
+        { kind: 'item', label: 'Features…', icon: <FeaturesIcon />, title: "Choose the engine features this project's applications ship with: presets for 2D, 3D and more",
           disabled: !stopped, onSelect: () => setShowFeatures(true) },
         { kind: 'item', label: 'Addons…', icon: <AddonsIcon />, title: 'Turn editor addons on or off for this project, such as the AI agents of the Agent window',
           disabled: !stopped, onSelect: () => setShowAddons(true) },
         { kind: 'separator' },
-        { kind: 'submenu', label: 'Publish', icon: <PublishIcon />, title: 'Publish an optimized build of your game',
+        { kind: 'submenu', label: 'Publish', icon: <PublishIcon />, title: 'Publish an optimized build of your application',
           disabled: !!publishing || libEdit, items: [
             { kind: 'item', label: 'Web (HTML)', icon: <WebIcon />,
-              title: desktop ? 'Write index.html + game.js + game.bin to a folder' : 'Download a .zip of the game',
+              title: desktop ? 'Write index.html + game.js + game.bin to a folder' : 'Download a .zip of the application',
               onSelect: () => void onPublishWeb() },
             { kind: 'item', label: 'Desktop (Electron)', icon: <DesktopIcon />, disabled: !desktop,
-              title: desktop ? 'Runnable Electron game folder' : 'Only available in the desktop app',
+              title: desktop ? 'Runnable Electron application folder' : 'Only available in the desktop app',
               onSelect: () => void onPublishDesktop(false) },
             ...(desktop ? [{ kind: 'item' as const, label: 'Desktop installer', icon: <InstallerIcon />,
               title: 'Package a native installer (electron-builder)', onSelect: () => void onPublishDesktop(true) }] : []),
@@ -816,22 +816,22 @@ export default function MenuBar() {
       </div>
       <div className='relative flex items-center h-full gap-1.5' ref={targetsRef}>
         <div className='flex items-center rounded-md overflow-hidden border border-fg/10 my-[2px]'>
-          {/* Never gated by the active tab. Play runs the game scene from anywhere: startPlay switches to
+          {/* Never gated by the active tab. Play runs the application scene from anywhere: startPlay switches to
               the scene tab itself, and Stop returns to the tab you pressed it from. Play in window builds
               from the scene tab's scene whichever tab is in front, and never leaves it. */}
           {/* Play and where it runs share one segment, [ Play ▾ | … ]: the chevron sits against the play
               mark, with no divider. They are still two buttons, so the mark plays and the chevron opens the
-              menu. The frame carries Play's fill and dimming for both, so a running game lights the whole
+              menu. The frame carries Play's fill and dimming for both, so a running application lights the whole
               segment; a chevron that is fixed while Play is not dims only its own mark. */}
           <div className={cn('flex border-r border-fg/10', playLit ? 'bg-success' : 'bg-control', playDisabled && 'opacity-40')}>
             <Transport
               paired className='w-[22px] justify-end'
               title={startBlocked ? openingReason!
-                : debugStopped ? 'Continue — the game is stopped in the script debugger (F8)'
-                : vscodeStopped ? 'Continue — the game is stopped in VS Code'
+                : debugStopped ? 'Continue — the application is stopped in the script debugger (F8)'
+                : vscodeStopped ? 'Continue — the application is stopped in VS Code'
                 : windowActive
-                ? (windowSession.status === 'paused' ? 'Resume the game in its window' : 'Bring the game window forward')
-                : playTarget === 'window' && playState === 'stopped' ? 'Play in window — the game runs in a window and a process of its own' : 'Play'}
+                ? (windowSession.status === 'paused' ? 'Resume the application in its window' : 'Bring the application window forward')
+                : playTarget === 'window' && playState === 'stopped' ? 'Play in window — the application runs in a window and a process of its own' : 'Play'}
               disabled={playDisabled}
               active={playLit}
               activeClass='bg-success hover:bg-success text-fg'
@@ -839,7 +839,7 @@ export default function MenuBar() {
             >
               {windowActive || (playTarget === 'window' && playState === 'stopped') ? <PlayWindowIcon /> : <PlayGlyph />}
             </Transport>
-            {/* Where Play runs. Fixed while a game runs, either way. */}
+            {/* Where Play runs. Fixed while an application runs, either way. */}
             <Transport
               paired className={cn('w-[14px] justify-end [&>svg]:-ml-[2px]', !playDisabled && 'disabled:text-dim')}
               title='Where Play runs: in Studio, or in a window of its own'
@@ -870,18 +870,18 @@ export default function MenuBar() {
             <PauseGlyph />
           </Transport>
           <Transport
-            title={windowActive ? 'Stop — close the game window' : 'Stop'}
+            title={windowActive ? 'Stop — close the application window' : 'Stop'}
             disabled={!windowActive && windowSession.status !== 'failed' && playState === 'stopped'}
             active={false} activeClass=''
             accent='hover:text-danger' onClick={() => onStop()}
           >
             <StopGlyph />
           </Transport>
-          {/* Play in window only: rebuild from what Studio holds now, and reload the window. The game
+          {/* Play in window only: rebuild from what Studio holds now, and reload the window. The application
               that is running keeps going until the new one is ready. */}
           {windowActive && (
             <Transport
-              title={openingReason ?? 'Restart — rebuild the game from Studio and reload its window'}
+              title={openingReason ?? 'Restart — rebuild the application from Studio and reload its window'}
               disabled={windowBusy || !!openingReason}
               active={false} activeClass=''
               accent='hover:text-success' onClick={() => onRestart()}
@@ -898,10 +898,10 @@ export default function MenuBar() {
                 : debugStopped || vscodeStopped ? 'text-warning hover:bg-control'
                 : 'text-muted hover:text-fg hover:bg-control')}
             title={windowSession.status === 'failed'
-              ? `${windowSession.error ?? 'The game window failed.'} Click to dismiss.`
-              : debugStopped ? 'The game is stopped in the script debugger. Click to show the line.'
-              : vscodeStopped ? 'The game is stopped at a breakpoint in VS Code. Continue it there, or with Play.'
-              : 'The game is running in its own window. Click to bring it forward.'}
+              ? `${windowSession.error ?? 'The application window failed.'} Click to dismiss.`
+              : debugStopped ? 'The application is stopped in the script debugger. Click to show the line.'
+              : vscodeStopped ? 'The application is stopped at a breakpoint in VS Code. Continue it there, or with Play.'
+              : 'The application is running in its own window. Click to bring it forward.'}
             onClick={() => {
               if (windowSession.status === 'failed') windowPlay().stop();
               else if (debugStopped) scriptDebugger().selectFrame(debugSession.selectedFrame);

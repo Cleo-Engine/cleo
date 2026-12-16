@@ -188,7 +188,7 @@ export function useFileManagerBridge() {
    */
   const referrerSuffix = useCallback((entry: VfsEntry, batch?: ReadonlySet<string>): string => {
     const names: string[] = []
-    if (heldBySettings(entry)) names.push(identityRef.current.icon === entry.assetId ? 'the game icon' : 'the project cover')
+    if (heldBySettings(entry)) names.push(identityRef.current.icon === entry.assetId ? 'the application icon' : 'the project cover')
     for (const edge of assetGraph.incoming(assetKey(entry.kind, entry.assetId))) {
       if (batch?.has(edge.from)) continue // going away with it; not something the user is breaking
       const from = assetGraph.refOf(edge.from)

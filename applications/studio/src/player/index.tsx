@@ -39,7 +39,7 @@ function createSplatSortWorker(): Worker {
 async function loadFeatures(ids: readonly string[]): Promise<void> {
   const modules = await Promise.all(ids.filter(id => FEATURE_LOADERS[id]).map(async id => {
     try { return (await FEATURE_LOADERS[id]()).default; }
-    catch (e) { throw new Error(`The game's ${id} feature could not be loaded (${(e as any)?.message || e}). Publish it again.`); }
+    catch (e) { throw new Error(`The application's ${id} feature could not be loaded (${(e as any)?.message || e}). Publish it again.`); }
   }));
   installFeatures(modules);
 }
@@ -48,7 +48,7 @@ async function boot(): Promise<void> {
   // A host that ignores Range sends the whole file at once: the only wait worth a percentage.
   setBootProgress('download', 0, 'Loading');
   const { source, prefix } = await openGameUrl('./game.bin', (done, total) =>
-    setBootProgress('download', (done / total) * 0.8, `Downloading game data ${Math.floor((done / total) * 100)} %`));
+    setBootProgress('download', (done / total) * 0.8, `Downloading application data ${Math.floor((done / total) * 100)} %`));
   const header = await readGameHeader(source, prefix);
   if (header.manifest.shaders) installShaderLibrary(header.manifest.shaders);
   setBootProgress('download', 0.85, 'Loading the engine');

@@ -128,7 +128,7 @@ export function launchConfiguration(port: number = DEFAULT_DEBUG_PORT, preLaunch
 export function launchJson(port: number = DEFAULT_DEBUG_PORT): string {
   return [
     '// Written by the Cleo Studio, once.',
-    '// "Debug Cleo game" (F5) plays the game in Cleo with VS Code\'s debugger on (npm run debug), then attaches.',
+    '// "Debug Cleo game" (F5) plays the application in Cleo with VS Code\'s debugger on (npm run debug), then attaches.',
     '// "Attach to the Cleo game" only attaches: choose VS Code in Cleo\'s Options ▸ Studio ▸ Scripts and Play in window.',
     JSON.stringify({ version: '0.2.0', configurations: [launchConfiguration(port, true), launchConfiguration(port)] }, null, 2),
     '',
@@ -206,7 +206,7 @@ machine before cloning or committing.
 npm install         # once: TypeScript and Vitest
 npm run typecheck   # check every script
 npm run watch       # ... continuously
-npm run play        # play the game in Cleo (opens the project if it is not open)
+npm run play        # play the application in Cleo (opens the project if it is not open)
 npm run debug       # the same, with VS Code's debugger: press F5 ("Debug Cleo game") in VS Code
 npm test            # script unit tests in tests/
 \`\`\`

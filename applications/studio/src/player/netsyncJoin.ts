@@ -60,9 +60,9 @@ export async function netsyncFromAllocator(config: any, search: string = locatio
   const res = await fetchImpl(new URL('join', allocator.endsWith('/') ? allocator : `${allocator}/`).toString(), {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ ...(mode ? { mode } : {}), ...(name ? { name } : {}), ...(q.get('session') ? { session: q.get('session') } : {}) }),
-  }).catch((e) => { throw new Error(`Could not reach the game's server (${(e as Error)?.message ?? e}).`); });
+  }).catch((e) => { throw new Error(`Could not reach the application's server (${(e as Error)?.message ?? e}).`); });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`The game's server could not find a game to join: ${body?.error ?? `HTTP ${res.status}`}.`);
+  if (!res.ok) throw new Error(`The application's server could not find an application to join: ${body?.error ?? `HTTP ${res.status}`}.`);
   const net: PlayerNetSync = { endpoint: body.endpoint, token: body.token, name: body.name };
   const transport = q.get('transport');
   if (transport === 'websocket' || transport === 'webtransport') net.connectOptions = { only: transport };

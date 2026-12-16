@@ -50,17 +50,17 @@ function StatusLine({ snapshot }: { snapshot: DebugSnapshot }) {
       return target === 'editor'
         ? (
           <span className='flex items-center gap-2 text-dim'>
-            Breakpoints stop the game only when it plays in a window.
+            Breakpoints stop the application only when it plays in a window.
             <Button size='sm' variant='subtle' className='h-[20px]' onClick={() => writePlayTarget('window')}>Play in window</Button>
           </span>
         )
-        : <span className='text-dim'>Press Play: the game plays in a window and stops at your breakpoints.</span>;
+        : <span className='text-dim'>Press Play: the application plays in a window and stops at your breakpoints.</span>;
     case 'attaching':
-      return <span className='text-dim'>Attaching to the game window…</span>;
+      return <span className='text-dim'>Attaching to the application window…</span>;
     case 'detached':
       return (
         <span className='flex items-center gap-2 text-warning'>
-          The debugger lost the game window{snapshot.detachReason ? ` (${snapshot.detachReason})` : ''}.
+          The debugger lost the application window{snapshot.detachReason ? ` (${snapshot.detachReason})` : ''}.
           <Button size='sm' variant='subtle' className='h-[20px]' onClick={() => void scriptDebugger().reattach()}>Reattach</Button>
         </span>
       );
@@ -237,7 +237,7 @@ function CleoDebugger() {
         <span className='min-w-0 flex-1 truncate text-ui'><StatusLine snapshot={snapshot} /></span>
         <Toggle label='Stop on exceptions' checked={prefs.pauseOnExceptions} onChange={on => setDebugPrefs({ pauseOnExceptions: on })} />
         <TransportButton
-          title={prefs.breakpointsActive ? 'Breakpoints on: click to let the game run past them' : 'Breakpoints off: click to stop at them again'}
+          title={prefs.breakpointsActive ? 'Breakpoints on: click to let the application run past them' : 'Breakpoints off: click to stop at them again'}
           onClick={() => setDebugPrefs({ breakpointsActive: !prefs.breakpointsActive })}
         >
           {prefs.breakpointsActive ? <BreakpointIcon /> : <BreakpointsOffIcon />}

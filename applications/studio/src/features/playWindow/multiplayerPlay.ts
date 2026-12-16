@@ -272,7 +272,7 @@ export class MultiplayerPlay {
     if (bytes) {
       void putPlaySession(next.sessionId, bytes).then(() => {
         if (this._snap.status === 'running') this._post({ to: 'game', session: next.sessionId, type: 'data-ready' });
-      }).catch((e) => this._update(next.sessionId, { failed: `Could not hand the game to the window: ${(e as Error)?.message ?? e}` }));
+      }).catch((e) => this._update(next.sessionId, { failed: `Could not hand the application to the window: ${(e as Error)?.message ?? e}` }));
     }
   }
 
@@ -326,14 +326,14 @@ export class MultiplayerPlay {
       await playPackJob(data, packId);
       const blob = await getPlaySession(packId);
       void deletePlaySession(packId).catch(() => {});
-      if (!blob) throw new Error('The packed game went missing from the play-session store.');
+      if (!blob) throw new Error('The packed application went missing from the play-session store.');
       if (this._snap.status !== 'starting') return; // stopped meanwhile
       const bytes = blob instanceof Blob ? blob : new Blob([blob]);
       this._bytes = bytes;
       await Promise.all(this._snap.windows.map((w) => putPlaySession(w.sessionId, bytes)));
       const res = await fetch(`${this._snap.devHost}/dev/play`, { method: 'POST', body: bytes });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(`The dev host could not run the game: ${body?.error ?? `HTTP ${res.status}`}`);
+      if (!res.ok) throw new Error(`The dev host could not run the application: ${body?.error ?? `HTTP ${res.status}`}`);
       if (this._snap.status !== 'starting') return; // stopped meanwhile
       this._set({ status: 'running', host: body.status });
       for (const w of this._snap.windows) this._post({ to: 'game', session: w.sessionId, type: 'data-ready' });

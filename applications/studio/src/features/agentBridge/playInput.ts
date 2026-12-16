@@ -184,7 +184,7 @@ const fmtValue = (v: unknown) => (Array.isArray(v) ? fmtVec(v as number[]) : typ
  * left the ground) and one row per sample. Rows that change nothing from the one before are folded.
  */
 export function formatTrace(path: string, samples: readonly WatchSample[]): string {
-  if (!samples.length) return `${path}: no samples (the node was not in the running game).`
+  if (!samples.length) return `${path}: no samples (the node was not in the running application).`
   const first = samples[0], last = samples[samples.length - 1]
   const moved = Math.hypot(...last.pos.map((x, i) => x - first.pos[i]))
   const speeds = samples.map(s => s.vel ? Math.hypot(...s.vel) : 0)

@@ -151,7 +151,7 @@ function gamePackageJson(name, electronVersion, version = '1.0.0') {
     name: npmPackageName(name),
     productName: name || 'Cleo Game',
     version: isGameVersion(version) ? version : '1.0.0',
-    description: 'A game built with the Cleo engine',
+    description: 'An application built with the Cleo engine',
     main: 'main.js',
     scripts: { start: 'electron .' },
     devDependencies: { electron: '^' + (electronVersion || '45.5.0') }
@@ -162,7 +162,7 @@ function gameReadme(name) {
   return [
     '# ' + (name || 'Cleo Game'),
     '',
-    'A desktop game built with the Cleo engine.',
+    'A desktop application built with the Cleo engine.',
     '',
     '## Run it',
     '',
@@ -173,7 +173,7 @@ function gameReadme(name) {
     '',
     'It needs Node.js 22.12 or later. The first `npm start` downloads the Electron runtime (over 100 MB).',
     '',
-    'This opens the game in an Electron window. All game data — scenes, meshes and textures —',
+    'This opens the application in an Electron window. All application data — scenes, meshes and textures —',
     'is packed into `game.bin`, which `game.js` reads over the `game://` scheme `main.js` serves.',
     '',
     'Saves are kept outside this folder, in the player\'s app data (`saves/` under the folder',

@@ -7,7 +7,7 @@ import type { AssetLicense, ItemLicense } from './types'
 /** The sentences saying what `license` asks of whoever uses the asset. */
 export function licenseLimits(license: ItemLicense | AssetLicense): string[] {
   const out = [license.attributionRequired ? 'Credit the authors where you use it.' : 'No credit required.']
-  if (license.editorialOnly) out.push('Only for news and events of public interest: not for a game.')
+  if (license.editorialOnly) out.push('Only for news and events of public interest: not for an application.')
   else out.push(license.commercialUse ? 'Commercial use allowed.' : 'Not for commercial use.')
   if (license.noDerivatives) out.push('A changed version may not be shared.')
   if (license.shareAlike) out.push('A changed version must be shared under the same license.')

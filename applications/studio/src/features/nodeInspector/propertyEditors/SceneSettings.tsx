@@ -91,9 +91,9 @@ export default function SceneSettings() {
 
           <div className='mt-2'>
             {isMain
-              ? <div className='text-ui text-muted px-1' title='The main scene is the one a published game starts in.'>This is the main scene.</div>
+              ? <div className='text-ui text-muted px-1' title='The main scene is the one a published application starts in.'>This is the main scene.</div>
               : <Button variant='subtle' size='sm' className='w-full'
-                  title='Make this the scene a published game starts in'
+                  title='Make this the scene a published application starts in'
                   onClick={() => setMainScene(meta.id)}>
                   Set as main scene
                 </Button>}

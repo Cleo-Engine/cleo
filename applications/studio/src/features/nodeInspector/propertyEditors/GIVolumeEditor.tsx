@@ -160,7 +160,7 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
           : 'No saved bake: captured each time the scene opens.'}</Hint>
         <div className='flex gap-2'>
           <Button size='sm' disabled={!status?.complete || saving}
-            title='Save the capture with the project, so it loads instead of capturing again (and ships with a published game)'
+            title='Save the capture with the project, so it loads instead of capturing again (and ships with a published application)'
             onClick={() => { void saveBake() }}>
             {saving ? 'Saving…' : 'Save bake'}
           </Button>

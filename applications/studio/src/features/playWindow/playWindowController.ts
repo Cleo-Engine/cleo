@@ -146,7 +146,7 @@ export class WindowPlayController {
     this.offWindowEvents = env.onWindowEvent((sessionId, event, detail) => {
       if (this.session?.id !== sessionId) return;
       if (event === 'closed') this.end();
-      else this.fail(`The game window's process stopped (${detail ?? 'crashed'}).`);
+      else this.fail(`The application window's process stopped (${detail ?? 'crashed'}).`);
     });
   }
 
@@ -188,14 +188,14 @@ export class WindowPlayController {
     // Before the window exists, so the owner lock is first in the queue the game page joins.
     session.releaseOwner = this.env.holdOwnerLock(id);
     if (!this.env.openWindow(id, size)) {
-      this.fail('The game window could not be opened.');
+      this.fail('The application window could not be opened.');
       return;
     }
     this.env.debug?.started(id);
     if (this.env.popupsCanBeBlocked) {
       session.helloTimer = this.env.setTimeout(() => {
         if (this.session === session && !session.heard)
-          this.fail('The browser blocked the game window. Allow pop-ups for this site, then press Play again.');
+          this.fail('The browser blocked the application window. Allow pop-ups for this site, then press Play again.');
       }, HELLO_TIMEOUT_MS);
     }
     this.snapshot = { status: 'building', active: true, sessionId: id, rebuilding: false };
@@ -245,16 +245,16 @@ export class WindowPlayController {
    * window, or it does not answer in time (a game stopped at a breakpoint renders nothing).
    */
   capture(maxSize: number, format: 'jpeg' | 'png'): Promise<{ data: string; mimeType: string; width: number; height: number }> {
-    if (!this.session) return Promise.reject(new Error('No game is running in a window.'))
+    if (!this.session) return Promise.reject(new Error('No application is running in a window.'))
     const reqId = this.nextCapture++
     return new Promise((resolve, reject) => {
       const timer = this.env.setTimeout(() => {
         this.captures.delete(reqId)
-        reject(new Error('The game window did not answer within 10 s (a game paused at a breakpoint, or a minimised window, draws nothing).'))
+        reject(new Error('The application window did not answer within 10 s (an application paused at a breakpoint, or a minimised window, draws nothing).'))
       }, 10_000)
       this.captures.set(reqId, event => {
         this.env.clearTimeout(timer)
-        if (event.error || !event.data) reject(new Error(event.error ?? 'The game window sent no image.'))
+        if (event.error || !event.data) reject(new Error(event.error ?? 'The application window sent no image.'))
         else resolve({ data: event.data, mimeType: event.mimeType ?? 'image/jpeg', width: event.width ?? 0, height: event.height ?? 0 })
       })
       this.send({ type: 'capture', reqId, maxSize, format })
@@ -304,7 +304,7 @@ export class WindowPlayController {
         const bytes = await this.env.pack(data, session.id);
         if (this.session !== session) return;
         // Where a slow start goes: the build (every scene, the textures they use) or the pack.
-        this.env.log(`Built the game in ${Math.round(t1 - t0)} ms, packed ${(bytes / 1048576).toFixed(1)} MB in ${Math.round(this.env.now() - t1)} ms`);
+        this.env.log(`Built the application in ${Math.round(t1 - t0)} ms, packed ${(bytes / 1048576).toFixed(1)} MB in ${Math.round(this.env.now() - t1)} ms`);
       } while (session.rebuildAgain);
       // A first boot waits for the debugger to be in, so a breakpoint in onStart is there when it runs.
       if (!restart && this.env.debug) {
@@ -321,8 +321,8 @@ export class WindowPlayController {
       }
     } catch (e: any) {
       if (this.session !== session) return;
-      const message = `The game could not be built: ${e?.message ?? e}`;
-      // A failed Restart keeps the game that was running; a failed first build has nothing to keep.
+      const message = `The application could not be built: ${e?.message ?? e}`;
+      // A failed Restart keeps the application that was running; a failed first build has nothing to keep.
       if (restart) { this.set({ rebuilding: false }); this.env.notify('error', message); }
       else this.fail(message);
     } finally {
@@ -360,7 +360,7 @@ export class WindowPlayController {
         }
         break;
       case 'failed':
-        this.fail(`The game failed to start: ${message.message}`);
+        this.fail(`The application failed to start: ${message.message}`);
         break;
       case 'live-tree':
       case 'live-node':

@@ -230,7 +230,7 @@ export default function UIThemeOptions() {
       </Section>
 
       <Section title='Fonts'>
-        <Hint>Font files the game loads, by the family a style or a Text names. Kept in the project, published with the game.</Hint>
+        <Hint>Font files the application loads, by the family a style or a Text names. Kept in the project, published with the application.</Hint>
         {(theme.fonts ?? []).map((f, i) => (
           <div key={i} className='flex items-center gap-2 py-0.5'>
             <TextInput className='w-48' value={f.family} onChange={family => write({ ...theme, fonts: (theme.fonts ?? []).map((g, k) => k === i ? { ...g, family } : g) })} />

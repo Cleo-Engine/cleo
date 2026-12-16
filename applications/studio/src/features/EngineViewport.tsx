@@ -868,7 +868,7 @@ export default function EngineViewport() {
     // view, and a material onto the selected model (every one of its submeshes) rather than the one under a cursor.
     const placeRequestRef = useRef<(payload: SourceDragPayload) => void>(() => {});
     placeRequestRef.current = (payload: SourceDragPayload) => {
-        if (!editorScene || isPlayMode || editorMode === 'sequence') { Logger.warn('Stop the game to place assets', 'Studio'); return; }
+        if (!editorScene || isPlayMode || editorMode === 'sequence') { Logger.warn('Stop the application to place assets', 'Studio'); return; }
         if (payload.kind === 'hdri' && editorMode !== 'scene') { Logger.warn('A sky can only be set on a scene: open a scene tab', 'Studio'); return; }
         const dropParent = currentDropParent();
         if (dropParent.isEditorOwned) { Logger.warn('LOD previews are read-only: switch to LOD 0 to add to this model', 'Studio'); return; }
@@ -1204,7 +1204,7 @@ export default function EngineViewport() {
                 Skeletons debug toggle is on (self-gates off in animation mode, where AnimationSkeletonTool
                 owns the overlay). Renders nothing itself. */}
             <DebugSkeletonOverlay />
-            {/* A card over each model that plays an animation, while the game runs and the eye menu's
+            {/* A card over each model that plays an animation, while the application runs and the eye menu's
                 Animation cards Runtime switch is on. Self-gates. */}
             <AnimationCardsOverlay />
             {/* The pointer resting on a node in the scene or a template outlines it and opens a card on it
@@ -1220,7 +1220,7 @@ export default function EngineViewport() {
                 {(editorMode === 'material' || editorMode === 'terrainMaterial') && !isPlayMode && (
                     <PreviewShapeSwitch kind={editorMode} />
                 )}
-                {/* Play in fullscreen, where the game takes every key (Ctrl+W included). Web only. */}
+                {/* Play in fullscreen, where the application takes every key (Ctrl+W included). Web only. */}
                 {isPlayMode && !isSimulating && canPlayFullscreen() && <PlayFullscreenButton target={viewportRef} />}
                 {/* The debug menu stays available during play so Runtime toggles can be flipped live. */}
                 {editorMode !== 'options' && editorMode !== 'material' && editorMode !== 'terrainMaterial' && (

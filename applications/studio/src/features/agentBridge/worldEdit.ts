@@ -193,7 +193,7 @@ async function bake(h: BridgeHost, getHost: GetHost, scene: Scene, node: Node, w
       await saveGiBake(id, bytes as any, node.bakeId)
       node.bakeId = id
       getHost().engine.eventEmitter.emit('SCENE_CHANGED', { kind: 'environment', node })
-      return `GI bake saved for ${node.name} (${((bytes as any).byteLength / 1048576).toFixed(1)} MB): the scene and a published game load it instead of capturing`
+      return `GI bake saved for ${node.name} (${((bytes as any).byteLength / 1048576).toFixed(1)} MB): the scene and a published application load it instead of capturing`
     }
     default:
       throw new Error(`bake is ${['navmesh', 'probes', 'gi'].join(', ')} (lightmaps and occlusion maps are baked from a GI Volume's inspector).`)

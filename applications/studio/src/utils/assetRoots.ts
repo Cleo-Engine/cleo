@@ -47,7 +47,7 @@ function holds(root: string): string {
 
 /** Why nothing can be put into `root`, naming the way that does work. */
 const closedRoot = (verb: string, root: string): string =>
-  `Nothing can be ${verb} into ${rootName(root)}: ${holds(root)}. Move assets out of it into the game's folders instead.`
+  `Nothing can be ${verb} into ${rootName(root)}: ${holds(root)}. Move assets out of it into the application's folders instead.`
 
 /**
  * Why `from` cannot move to `to` (the folder it goes into, or its new path), or null. Refused: a root itself, and
@@ -68,7 +68,7 @@ export function copyRefusal(target: string, roots: readonly string[]): string | 
 /** Why no folder can be made in `parent`, or null. */
 export function createRefusal(parent: string, roots: readonly string[]): string | null {
   const into = externalRootOf(parent, roots)
-  return into ? `Folders cannot be made in ${rootName(into)}: ${holds(into)}. Make it among the game's folders.` : null
+  return into ? `Folders cannot be made in ${rootName(into)}: ${holds(into)}. Make it among the application's folders.` : null
 }
 
 /**

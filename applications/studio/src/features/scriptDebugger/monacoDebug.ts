@@ -34,7 +34,7 @@ function glyphHover(b: ScriptBreakpoint, state: BreakpointState | undefined): st
   const what = b.logMessage ? `Logpoint: ${b.logMessage}` : b.condition ? `Breakpoint when: ${b.condition}` : 'Breakpoint';
   const why = !b.enabled ? ' (disabled)'
     : state === 'inactive' ? ' (breakpoints are off)'
-    : state === 'stale' ? ' — this script changed since the game was built: save and Restart to use it'
+    : state === 'stale' ? ' — this script changed since the application was built: save and Restart to use it'
     : state === 'pending' ? ' (not on a line that has run yet)'
     : '';
   return `${what}${why}. Click to remove; right-click for more.`;
@@ -184,7 +184,7 @@ function explainWhereBreakpointsWork(): void {
   if (explained) return;
   if (!canDebugScripts()) {
     explained = true;
-    toast.info('Breakpoints stop the game in the Cleo desktop app. In the browser: Play in window, press F12 in the game window, and set breakpoints under Sources ▸ cleo-script://.');
+    toast.info('Breakpoints stop the application in the Cleo desktop app. In the browser: Play in window, press F12 in the application window, and set breakpoints under Sources ▸ cleo-script://.');
   } else if (getEditorPrefs().scriptDebugWith === 'vscode') {
     explained = true;
     toast.info("Debugging with VS Code (Options ▸ Studio ▸ Scripts): set breakpoints in VS Code. These are for Cleo's own debugger.");

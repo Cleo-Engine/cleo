@@ -104,8 +104,8 @@ function isLutShaped(width: number, height: number): boolean {
 }
 
 const NEEDS_WEBGPU =
-  'This game needs WebGPU, which this browser or graphics card does not provide.\n\n' +
-  'Try a current Chrome or Edge, or update the graphics driver. (The game was published without its\n' +
+  'This application needs WebGPU, which this browser or graphics card does not provide.\n\n' +
+  'Try a current Chrome or Edge, or update the graphics driver. (The application was published without its\n' +
   'WebGL 2 shaders: Options ▸ Project ▸ WebGL 2 fallback.)';
 
 /** Throw the reason a WebGPU-only game cannot run here, if it cannot: no WebGPU, or no adapter for it. */
@@ -142,7 +142,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // carries no `contract` field at all. A throw, not Logger: Logger is off by now in a shipped game.
   if (typeof data.contract === 'number' && data.contract > PLAYER_CONTRACT)
     throw new Error(
-      `This game was published for game format v${data.contract}, but this player only understands ` +
+      `This application was published for application format v${data.contract}, but this player only understands ` +
       `v${PLAYER_CONTRACT}. Rebuild the player ("npm run build:player") and publish again.`
     );
 
@@ -195,12 +195,12 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   const startupScript = (data as any).startupScript;
   if (typeof startupScript === 'string' && startupScript) {
     try { resolveScriptModule(startupScript); }
-    catch (e) { console.error(`The startup script ${startupScript} failed, so the game starts without it:`, e); }
+    catch (e) { console.error(`The startup script ${startupScript} failed, so the application starts without it:`, e); }
   }
   setStartupView(openScreen('startup', {}, document.body, { adopt: document.getElementById('cleo-loading') }));
-  // The game's intro cards play over the start-up screen while loading goes on behind them; the first scene starts
-  // once they have ended.
-  const introCards = Splash.play(startCards()).catch(() => { /* cards never hold the game back */ });
+  // The application's intro cards play over the start-up screen while loading goes on behind them; the first scene
+  // starts once they have ended.
+  const introCards = Splash.play(startCards()).catch(() => { /* cards never hold the application back */ });
 
   // Startup shader profile: every program's build time is recorded (shaderStats) and readable from
   // devtools as CLEO_SHADER_STATS. `?shaderProfile` (the desktop build: launch with --shader-profile)
@@ -558,7 +558,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     beginSaveSessionFrom(startDoc);
     const from = resolve(startDoc.scene.id) ?? resolve(startDoc.scene.name);
     if (from) currentId = from;
-    else Logger.warn(`Play from save: the save's scene "${startDoc.scene.name || startDoc.scene.id}" is not in this game; starting at the entry scene.`, 'Player');
+    else Logger.warn(`Play from save: the save's scene "${startDoc.scene.name || startDoc.scene.id}" is not in this application; starting at the entry scene.`, 'Player');
   }
 
   // The entry scene is read while the textures are; the game starts once both are in, so it opens with every

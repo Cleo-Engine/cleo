@@ -152,7 +152,7 @@ describe('App.preloadScene', () => {
         const game = makeHost();
         setGameHost(game.host);
         await App.preloadScene('Crypt');
-        resetSaveSession(); // a save loaded, or a new game
+        resetSaveSession(); // a save loaded, or a new application
         await App.loadScene('Crypt');
         expect(game.log.disposed).toEqual(['b']);
         expect(game.log.entered).toEqual([{ id: 'b', prepared: false }]);
@@ -173,7 +173,7 @@ describe('App.preloadScene', () => {
         expect(await App.preloadScene('Crypt')).toBe(false);
     });
 
-    it('throws at the call when no game is running, as loadScene does', () => {
+    it('throws at the call when no application is running, as loadScene does', () => {
         setGameHost(null);
         expect(() => App.preloadScene('Crypt')).toThrow(/works only while the application runs/);
     });

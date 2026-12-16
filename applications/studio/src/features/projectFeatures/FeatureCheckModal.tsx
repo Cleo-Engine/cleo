@@ -20,10 +20,10 @@ export default function FeatureCheckModal({ uses, onAnswer }: FeatureCheckProps)
   return (
     <Modal onClose={() => onAnswer(null)} className='w-[560px]'>
       <DocScope page='studio/project-features'>
-        <ModalHeader title='Features left out of this game' doc='studio/project-features#publishing' />
+        <ModalHeader title='Features left out of this application' doc='studio/project-features#publishing' />
         <div className='px-4 py-3 text-ui flex flex-col gap-3 max-h-[55vh] overflow-y-auto'>
           <p className='text-fg'>
-            The project leaves {ids.length === 1 ? 'this feature' : 'these features'} out of its games, and the game
+            The project leaves {ids.length === 1 ? 'this feature' : 'these features'} out of its applications, and the application
             still uses {ids.length === 1 ? 'it' : 'them'}. Without {ids.length === 1 ? 'it' : 'them'}, the build drops
             what uses {ids.length === 1 ? 'it' : 'them'}: nodes are removed, settings turned off.
           </p>

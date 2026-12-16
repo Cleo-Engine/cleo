@@ -100,7 +100,7 @@ export default function UIStringsOptions() {
   return (
     <OptionsPageBody>
       <Section title='Languages'>
-        <Hint>The languages the game has text in, written as tags (en, fr, pt-BR). The first is the default; a published game starts in the one closest to the player's own.</Hint>
+        <Hint>The languages the application has text in, written as tags (en, fr, pt-BR). The first is the default; a published application starts in the one closest to the player's own.</Hint>
         <div className='flex flex-col gap-1 py-1'>
           {locales.map((l, i) => (
             <div key={l} className='flex items-center gap-2'>

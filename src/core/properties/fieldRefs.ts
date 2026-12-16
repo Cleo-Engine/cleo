@@ -112,7 +112,7 @@ function tableAsset(kind: TableKind, id: string): object | null {
         tableParsed[kind].set(id, made);
         return made;
     } catch (e) {
-        Logger.error(`The ${kind} '${id}' in the game's asset table could not be read: ${(e as Error)?.message ?? e}`, 'Script');
+        Logger.error(`The ${kind} '${id}' in the application's asset table could not be read: ${(e as Error)?.message ?? e}`, 'Script');
         return null;
     }
 }
@@ -217,7 +217,7 @@ export function resolveAssetFields(node: Node): void {
             if (!isAssetRef(v)) return v;
             const found = resolveAsset(v.$asset, v.id);
             if (!found) reportOnce(`asset:${node.name}:${field}:${v.$asset}:${v.id}`,
-                `'${node.name}': '${field}' names the ${v.$asset} '${v.id}', which this game does not have, so it stays empty.`);
+                `'${node.name}': '${field}' names the ${v.$asset} '${v.id}', which this application does not have, so it stays empty.`);
             return found;
         };
         const value = Array.isArray(entry.stored) ? entry.stored.map(one) : one(entry.stored);

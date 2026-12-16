@@ -89,7 +89,7 @@ export default function DialogueTabView() {
           })}
         </div>
 
-        {/* The selected line's voice and caption segments, and the caption as the game shows it. */}
+        {/* The selected line's voice and caption segments, and the caption as the application shows it. */}
         {line && <LineVoice line={line} setLine={setLine} />}
       </div>
     </DocScope>
@@ -220,7 +220,7 @@ function LineVoice({ line, setLine }: { line: DialogueLine; setLine: (id: string
           regionTitle={r => `${r.start.toFixed(2)}–${r.end.toFixed(2)} s: ${r.label}. Ctrl + click to pick several, drag one of them to move them all.`} />
         <div ref={headRef} className='pointer-events-none absolute top-0 bottom-0 left-0 w-px bg-highlight' style={{ display: 'none' }} />
       </div>
-      {/* The caption as the game shows it. */}
+      {/* The caption as the application shows it. */}
       <div className='flex justify-center px-2 pb-2'>
         <div className='rounded bg-black/60 px-3 py-1 text-ui text-white'>
           {caption || <><span style={{ color: sp?.color }} className='font-bold'>{sp ? `${sp.name}: ` : ''}</span>{captionAt(line, 0) || <span className='text-dim'>(no caption)</span>}</>}

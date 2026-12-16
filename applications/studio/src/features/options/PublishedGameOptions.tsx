@@ -68,7 +68,7 @@ export default function PublishedGameOptions() {
 
   return (
     <OptionsPageBody>
-      {/* The explanations live in docs/studio/options.md › Project › Published game: each Field label's card is its line there. */}
+      {/* The explanations live in docs/studio/options.md › Project › Published application: each Field label's card is its line there. */}
       <Section title='Start'>
         <Field label='Start scene' labelClassName={OPTION_LABEL}>
           <Select className='flex-1' value={mainSceneId} onChange={e => setMainScene(e.target.value)}
@@ -85,7 +85,7 @@ export default function PublishedGameOptions() {
             const start = s.id === startId
             return (
               <div key={s.id} className={cn('flex items-center gap-2 text-ui-sm', start && 'opacity-70')}
-                title={start ? 'The start scene always ships' : excluded.has(s.id) ? 'Left out of the published game' : 'Ships in the published game'}>
+                title={start ? 'The start scene always ships' : excluded.has(s.id) ? 'Left out of the published application' : 'Ships in the published application'}>
                 <span className={cn('flex', start && 'pointer-events-none')}>
                   <Toggle checked={start || !excluded.has(s.id)} onChange={v => include(s.id, v)} />
                 </span>
@@ -95,7 +95,7 @@ export default function PublishedGameOptions() {
             )
           })}
         </div>
-        {leftOut > 0 && <Hint>A script that loads a scene left out (App.loadScene) does not find it in the published game.</Hint>}
+        {leftOut > 0 && <Hint>A script that loads a scene left out (App.loadScene) does not find it in the published application.</Hint>}
         <Field label='Autoloads' labelClassName={OPTION_LABEL}>
           <Select className='flex-1' value='' onChange={e => { if (e.target.value) setAutoloads([...autoloads, e.target.value]) }}
             disabled={!templates.some(t => !autoloads.includes(t.id))}>
@@ -108,7 +108,7 @@ export default function PublishedGameOptions() {
             const template = templates.find(t => t.id === id)
             return (
               <div key={id} className='flex items-center gap-2 text-ui-sm'
-                title={template ? `Made once when the game starts, and carried into every scene: App.autoload('${template.name}')` : 'Its template is gone: the game skips it'}>
+                title={template ? `Made once when the application starts, and carried into every scene: App.autoload('${template.name}')` : 'Its template is gone: the application skips it'}>
                 <span className='text-ui-xs text-dim w-4 text-right'>{i + 1}</span>
                 <span className={cn('truncate flex-1', !template && 'text-warning')}>{template?.name ?? 'Missing template'}</span>
                 <Button variant='ghost' size='icon' title='Earlier: made before the ones after it' disabled={i === 0}

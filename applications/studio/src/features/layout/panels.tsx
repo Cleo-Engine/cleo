@@ -128,7 +128,7 @@ function ViewportPanel(_: IDockviewPanelProps) {
       {editorMode === 'music' && <MusicTabView />}
       {editorMode === 'dialogue' && <DialogueTabView />}
       {editorMode === 'spriteAnim' && <SpriteAnimTabView />}
-      {/* The game's captions, while it plays. */}
+      {/* The application's captions, while it plays. */}
       {isPlayMode && <CaptionsLayer />}
       {/* Loading splash covers only the viewport; the rest of Studio stays visible */}
       {/* Loads that cover only the viewport (opening a scene). The startup splash is full-window, in app.tsx. */}

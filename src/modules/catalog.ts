@@ -392,7 +392,7 @@ export const FEATURE_PRESETS: readonly FeaturePreset[] = [
     },
     {
         id: '3d', label: '3D', dimension: '3D',
-        description: 'A 3D game: landscape, particles, decals, fog and sky. No 2D or high-end lighting.',
+        description: 'A 3D application: landscape, particles, decals, fog and sky. No 2D or high-end lighting.',
         disabled: ['world2d', 'physics2d', ...HIGH_END_3D, ...SHADING_MODELS],
     },
     {

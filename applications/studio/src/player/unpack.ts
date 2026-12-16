@@ -79,7 +79,7 @@ export function readHeaderPrefix(bytes: Uint8Array): { manifestLength: number; v
   if (magic !== PACK_MAGIC) throw new Error(`Not a Cleo game pack (magic "${magic}")`);
 
   const version = view.getUint32(8, true);
-  if (version !== PACK_VERSION && version !== PACK_VERSION_COMPRESSED) throw new Error(`Unsupported game pack version ${version}`);
+  if (version !== PACK_VERSION && version !== PACK_VERSION_COMPRESSED) throw new Error(`Unsupported application pack version ${version}`);
 
   return { manifestLength: view.getUint32(12, true), version };
 }

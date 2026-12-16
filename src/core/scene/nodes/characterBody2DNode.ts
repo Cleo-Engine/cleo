@@ -139,7 +139,7 @@ export class CharacterBody2DNode extends Node {
             if (!CharacterBody2DNode._warnedLegacyController) {
                 CharacterBody2DNode._warnedLegacyController = true;
                 Logger.warn(`'${this._name}': a 2D body no longer has a built-in controller ('${value}'). ` +
-                    `A Controller node drives it; a dash or a double jump is the game's script (onMove2D).`, 'Scene');
+                    `A Controller node drives it; a dash or a double jump is the application's script (onMove2D).`, 'Scene');
             }
             return;
         }

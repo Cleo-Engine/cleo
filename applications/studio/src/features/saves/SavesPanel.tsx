@@ -123,7 +123,7 @@ export default function SavesPanel() {
 
   const deleteAll = async () => {
     if (!rows.length) return
-    if (!await confirmDialog({ title: `Delete all ${rows.length} Play saves?`, message: 'Every save this project\'s games wrote while playing in Studio is removed. Saves in published games are not touched.', confirmLabel: 'Delete all', tone: 'danger' })) return
+    if (!await confirmDialog({ title: `Delete all ${rows.length} Play saves?`, message: 'Every save this project\'s applications wrote while playing in Studio is removed. Saves in published applications are not touched.', confirmLabel: 'Delete all', tone: 'danger' })) return
     for (const row of rows) await store.delete(row.slot)
     await refresh()
   }
@@ -151,7 +151,7 @@ export default function SavesPanel() {
       </div>
 
       {rows.length === 0
-        ? <div className='p-3 text-ui-sm text-dim'>No saves yet. A game saves with <code>SaveGame.save()</code> while it plays, and its saves appear here.</div>
+        ? <div className='p-3 text-ui-sm text-dim'>No saves yet. An application saves with <code>SaveGame.save()</code> while it plays, and its saves appear here.</div>
         : <div className={cn('flex min-h-0 flex-1', stacked && 'flex-col')}>
             <div className='min-h-0 min-w-0 flex-1 overflow-auto'>
               <table className='w-full border-collapse text-ui'>

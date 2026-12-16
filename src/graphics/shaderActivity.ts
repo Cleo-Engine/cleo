@@ -47,7 +47,7 @@ export const shaderActivity = {
     /** A background build started. Returns the id `end` takes. */
     begin(build: { program: string; builtFor?: string | null; kind: ShaderBuild['kind'] }): number {
         const id = nextId++;
-        const started = performance.now(); // wall-clock: how long the driver has been compiling, not game time
+        const started = performance.now(); // wall-clock: how long the driver has been compiling, not application time
         builds.set(id, { id, program: build.program, builtFor: build.builtFor ?? null, kind: build.kind, started });
         begun++;
         publish();

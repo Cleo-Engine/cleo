@@ -77,7 +77,7 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
   const startId = publishedStartScene(scenes.map(s => s.id), input.mainSceneId)
   if (scenes.length > 0 && !scenes.some(s => s.id === input.mainSceneId)) {
     const first = scenes.find(s => s.id === startId)
-    warning(`No start scene is set: the game starts in "${first?.name ?? 'the first scene'}".`)
+    warning(`No start scene is set: the application starts in "${first?.name ?? 'the first scene'}".`)
   }
 
   // Scenes left out that a script still loads by name or id.
@@ -87,7 +87,7 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
     for (const script of input.scripts) {
       for (const wanted of scenesLoadedBy(script.source)) {
         const scene = leftOut.find(s => s.name === wanted || s.id === wanted)
-        if (scene) warning(`The script "${script.name}" loads "${scene.name}", which is left out of the published game.`)
+        if (scene) warning(`The script "${script.name}" loads "${scene.name}", which is left out of the published application.`)
       }
     }
   }
@@ -95,21 +95,21 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
   // Autoloads whose template is gone: the game skips them.
   const missingAutoloads = (settings.autoloads ?? []).filter(id => !input.templates.some(t => t.id === id)).length
   if (missingAutoloads > 0)
-    warning(missingAutoloads === 1 ? 'An autoload\'s template is gone: the game skips it.' : `${missingAutoloads} autoloads' templates are gone: the game skips them.`)
+    warning(missingAutoloads === 1 ? 'An autoload\'s template is gone: the application skips it.' : `${missingAutoloads} autoloads' templates are gone: the application skips them.`)
 
   // What it runs on.
   const chosen = publishGraphicsOf(settings.publish)
   const runsOn = chosen === 'editor' ? input.editorBackend : chosen
   if (target === 'web' && runsOn === 'webgpu' && settings.publish.webgl2Fallback === false)
-    warning('The game runs on WebGPU with no WebGL 2 fallback: a player whose browser or graphics card has no WebGPU cannot run it.')
+    warning('The application runs on WebGPU with no WebGL 2 fallback: a player whose browser or graphics card has no WebGPU cannot run it.')
 
   // Who it is.
   if (isDesktop(target) && !cleanGameVersion(settings.identity.version))
-    warning(`"${settings.identity.version}" is not a version: the game ships as ${FALLBACK_GAME_VERSION}.`)
+    warning(`"${settings.identity.version}" is not a version: the application ships as ${FALLBACK_GAME_VERSION}.`)
   const icon = input.icon
-  if (icon.state === 'missing') warning('The icon image has no data in this project: the game keeps the default icon.')
+  if (icon.state === 'missing') warning('The icon image has no data in this project: the application keeps the default icon.')
   else if (icon.state === 'ready') for (const message of iconWarnings(icon.width, icon.height)) warning(message)
-  else if (icon.state === 'none' && isDesktop(target)) info('No icon is set: the game uses the default icon.')
+  else if (icon.state === 'none' && isDesktop(target)) info('No icon is set: the application uses the default icon.')
 
   // Online play.
   const net = settings.netsync
@@ -123,7 +123,7 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
 
   // Notes on what a publish fills in.
   const name = resolveGameName(settings, input.projectName)
-  if (!settings.publish.title.trim()) info(`No title is set: the game is called "${name || 'Cleo Game'}".`)
+  if (!settings.publish.title.trim()) info(`No title is set: the application is called "${name || 'Cleo Game'}".`)
   if (isDesktop(target) && !settings.identity.appId.trim())
     info(`No app id is set: this publish fixes it as ${resolveAppId(settings, input.projectName)}.`)
 

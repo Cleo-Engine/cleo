@@ -166,7 +166,7 @@ export default function FeaturePicker({ value, onChange, usage, sizes, physicsBa
       {estimate !== null && (
         <div className='text-ui-sm text-muted'>
           Engine download about <span className='text-fg font-semibold'>{formatBytes(estimate)}</span>, before the
-          game's own scenes, meshes and textures.
+          application's own scenes, meshes and textures.
         </div>
       )}
     </div>

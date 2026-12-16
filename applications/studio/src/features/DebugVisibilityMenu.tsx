@@ -37,7 +37,7 @@ export default function DebugVisibilityMenu() {
                         const locked = isLocked(cat.key);
                         const can = switchesFor(cat);
                         const title = locked ? 'Always shown in this Studio'
-                            : cat.whileRunning ? 'Animations play only while the game runs: the cards show in Play' : undefined;
+                            : cat.whileRunning ? 'Animations play only while the application runs: the cards show in Play' : undefined;
                         return (
                         <div key={cat.key} className='contents'>
                             <div className='text-ui text-fg px-1 py-0.5' title={title}>

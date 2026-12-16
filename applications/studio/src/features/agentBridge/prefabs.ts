@@ -90,7 +90,7 @@ export async function placeForAgent(getHost: GetHost, res: PrefabIngestResult, s
     case 'spawnRepointed': return [`placed: the scene's Start Point now makes "${placed.template}" (one undo step)`]
     case 'spawnHad': return [`placed already: the scene's Start Point makes "${placed.template}"`]
     case 'copy': return [`placed: a copy of "${placed.template}" (#${placed.nodeId}; one undo step)`]
-    case 'autoload': return [placed.added ? `placed: "${placed.template}" is an autoload now (made once when the game starts)` : `"${placed.template}" is an autoload already`]
+    case 'autoload': return [placed.added ? `placed: "${placed.template}" is an autoload now (made once when the application starts)` : `"${placed.template}" is an autoload already`]
     default:
       return refused
         ? [`not placed: the scene's Start Point makes another player. place: "replace" points it at this one (only when the user wants it), or keep both and pick per scene.`]

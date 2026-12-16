@@ -134,7 +134,7 @@ export function rangeSource(url: string, size: number, etag: string | null): Gam
     if (res.status !== 206 || !range || range.start !== start || range.end !== end - 1 || range.size !== size ||
         encoded(res) || (etag && tag && tag !== etag)) {
       void res.body?.cancel().catch(() => {});
-      throw new Error(`game.bin changed while the game was running (HTTP ${res.status}). Reload the page.`);
+      throw new Error(`game.bin changed while the application was running (HTTP ${res.status}). Reload the page.`);
     }
     return res;
   };
@@ -198,7 +198,7 @@ async function fetchGame(url: string, init?: RequestInit): Promise<Response> {
         'Run one of these inside this folder, then open the URL it prints:\n' +
         '    npx http-server .\n' +
         '    python -m http.server\n\n' +
-        'Tip: to get a double-click game instead, use Publish → Desktop in Studio.'
+        'Tip: to get a double-click application instead, use Publish → Desktop in Studio.'
       );
     }
     throw new Error(`Could not load game.bin (${(e as any)?.message || e}).`);

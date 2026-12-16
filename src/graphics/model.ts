@@ -38,7 +38,7 @@ export function setModelFileImporter(importer: ModelFileImporter | null): void {
 
 function requireModelFileImporter(): ModelFileImporter {
     if (!modelFileImporter)
-        throw new Error('Model: this build reads no model files (import them in Studio; a published game loads its models packed)');
+        throw new Error('Model: this build reads no model files (import them in Studio; a published application loads its models packed)');
     return modelFileImporter;
 }
 

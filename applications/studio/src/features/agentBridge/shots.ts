@@ -79,7 +79,7 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
   const maxSize = spec.maxSize ?? opts.defaultMax
   const settle = (opts.settle ?? 0) + (panes.split && spec.pane !== 'editing' && spec.pane !== undefined ? 3 : 0)
   const format = spec.format ?? 'jpeg'
-  const windowNote = isWindowPlayActive() ? ' (A game is running in its own window: window:true captures it.)' : ''
+  const windowNote = isWindowPlayActive() ? ' (An application is running in its own window: window:true captures it.)' : ''
   let note = ''
 
   if (spec.views && !spec.focus) throw new Error('views need focus: the node to look at from those angles.')
@@ -88,7 +88,7 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
     return eachPane(getHost, renderer, maxSize, settle, format)
   }
   if (spec.camera === 'game') {
-    if (spec.focus || spec.views) throw new Error('camera:"game" looks from where the game\'s camera stands: leave focus and views out.')
+    if (spec.focus || spec.views) throw new Error('camera:"game" looks from where the application\'s camera stands: leave focus and views out.')
     if (h.engine.isPlayMode && !h.engine.isSimulating) spec = { ...spec, camera: 'editor' }
     else {
       const look = lookThroughGameCamera(getHost)
@@ -96,7 +96,7 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
       try { frame = await grabFrame(renderer, { maxSize, skipFrames: 12 + settle, crop }) } finally { look.restore() }
       const ui = await withGameUI(frame)
       const shot = encode(frame, format)
-      return { text: `Capture through the game camera (${look.path}), as the game starts, ${shot.width}x${shot.height}${ui}; Studio's icons and grid hidden.`, images: [shot] }
+      return { text: `Capture through the application camera (${look.path}), as the application starts, ${shot.width}x${shot.height}${ui}; Studio's icons and grid hidden.`, images: [shot] }
     }
   }
   if (!spec.focus) {
@@ -104,7 +104,7 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
     // The UI lays out over the editing pane: over every pane of a split view it would sit in the wrong place.
     const ui = panes.split && !crop ? '' : await withGameUI(frame)
     const shot = encode(frame, format)
-    const playNote = spec.camera === 'game' ? ' Play already looks through the game\'s camera.' : ''
+    const playNote = spec.camera === 'game' ? ' Play already looks through the application\'s camera.' : ''
     return { text: `Capture of ${what(getHost)}, ${shot.width}x${shot.height}${ui}${panes.split ? ` (${panes.text}${crop ? '' : ', every pane'})` : ''}.${playNote}${windowNote}`, images: [shot] }
   }
 
@@ -148,9 +148,9 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
 
 /** A game playing in its own window, as its page draws it (playWindow/protocol.ts `capture`). */
 async function windowShot(spec: CaptureSpec, defaultMax: number): Promise<Shot> {
-  if (!isWindowPlayActive()) throw new Error('No game is running in its own window (Play in window): capture without window.')
+  if (!isWindowPlayActive()) throw new Error('No application is running in its own window (Play in window): capture without window.')
   const shot = await windowPlay().capture(spec.maxSize ?? defaultMax, spec.format ?? 'jpeg')
-  return { text: `Capture of the game in its own window, ${shot.width}x${shot.height}, its UI included.`, images: [shot] }
+  return { text: `Capture of the application in its own window, ${shot.width}x${shot.height}, its UI included.`, images: [shot] }
 }
 
 /** Every pane of a split viewport, each its own image, cut from one frame. */
@@ -199,15 +199,15 @@ function lookThroughGameCamera(getHost: GetHost): { path: string; restore(): voi
   const cam = engine.scene.activeCamera
   if (!cam || !cam.isEditorOwned) throw new Error('The Studio camera is not available in this tab.')
   if (h.engine.sceneDimension === '2D') {
-    throw new Error('A 2D game camera follows its target as the game runs: play_control {"action":"play","runSeconds":0.5,"capture":true,"stopAfter":true} shows its view.')
+    throw new Error('A 2D camera follows its target as the application runs: play_control {"action":"play","runSeconds":0.5,"capture":true,"stopAfter":true} shows its view.')
   }
   const game = gameCamera(scene, '3D') as CameraNode | null
   if (!game) {
     let spawn = false
     walkUserNodes(scene.root, n => { if (n.nodeType === 'startPoint') spawn = true })
     throw new Error(spawn
-      ? 'The game\'s camera comes with the Start Point\'s template, made when the game starts: play_control {"action":"play","runSeconds":0.5,"capture":true,"stopAfter":true} shows its view.'
-      : 'The scene has no camera for the game to look through.')
+      ? 'The application\'s camera comes with the Start Point\'s template, made when the application starts: play_control {"action":"play","runSeconds":0.5,"capture":true,"stopAfter":true} shows its view.'
+      : 'The scene has no camera for the application to look through.')
   }
   scene.root.updateTransforms(null)
   const save = { pos: Array.from(cam.position), euler: Array.from(cam.rotation), fov: cam.camera.fov, up: Array.from(cam.camera.up) }
@@ -280,7 +280,7 @@ export async function captureBefore(getHost: GetHost, capture: unknown, aliases?
     if (spec.camera === 'game' && !(h.engine.isPlayMode && !h.engine.isSimulating)) {
       const look = lookThroughGameCamera(getHost)
       try { frame = await grabFrame(renderer, { maxSize, skipFrames: 12, crop }) } finally { look.restore() }
-      note += ` Through the game camera (${look.path}).`
+      note += ` Through the application camera (${look.path}).`
     } else {
       frame = await grabFrame(renderer, { maxSize, skipFrames: skip, crop })
     }
@@ -325,7 +325,7 @@ function label(frame: HTMLCanvasElement, text: string): void {
 
 function what(getHost: GetHost): string {
   const e = getHost().engine
-  return e.isPlayMode ? (e.isSimulating ? 'the simulation' : 'the running game') : `the ${e.activeTab?.title ?? 'scene'} viewport`
+  return e.isPlayMode ? (e.isSimulating ? 'the simulation' : 'the running application') : `the ${e.activeTab?.title ?? 'scene'} viewport`
 }
 
 /**

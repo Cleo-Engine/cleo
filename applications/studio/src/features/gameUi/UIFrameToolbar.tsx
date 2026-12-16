@@ -66,11 +66,11 @@ export default function UIFrameToolbar({ frame }: { frame: UIFramePreset | null 
         <option value='pseudo'>Pseudo</option>
       </Select>
       <ToolbarIconButton active={authoring.preview}
-        title='Preview the pointer: buttons light up and press as in the game, and a click selects nothing (no script runs)'
+        title='Preview the pointer: buttons light up and press as in the application, and a click selects nothing (no script runs)'
         onClick={() => uiAuthoring.setPreview(!authoring.preview)}><PreviewInteractIcon /></ToolbarIconButton>
       {authoring.hidden.size > 0 && (
         <button type='button' className='rounded border border-warning px-1.5 py-0.5 text-ui-xs text-warning hover:bg-warning/10'
-          title='Elements hidden in the editor only (H): the game still shows them. Click, or Alt+H, to show them again.'
+          title='Elements hidden in the editor only (H): the application still shows them. Click, or Alt+H, to show them again.'
           onClick={() => uiAuthoring.showAll()}>{authoring.hidden.size} hidden</button>
       )}
       {targets.length > 0 && !authoring.preview && <>

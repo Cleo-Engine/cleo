@@ -253,7 +253,7 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
           <PropertyRow label='Children' divider={props.node.name !== 'root'}><span className='text-muted'>{childCount}</span></PropertyRow>
           {props.node.name !== 'root' &&
             <PropertyRow label='Spawn on start' divider={false}
-              hint={`Off, the node stays dormant when the game starts — no rendering, updates, animation or physics — until a script calls spawn() on it. It is still findable: this.findNode('${props.node.name}').spawn(). Only onConstruct runs while dormant, so a node can spawn itself from there.`}>
+              hint={`Off, the node stays dormant when the application starts — no rendering, updates, animation or physics — until a script calls spawn() on it. It is still findable: this.findNode('${props.node.name}').spawn(). Only onConstruct runs while dormant, so a node can spawn itself from there.`}>
               <Toggle checked={spawnOnStart} disabled={props.readOnly} onChange={handleSpawnOnStartChange} />
             </PropertyRow>
           }
@@ -266,7 +266,7 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
           }
           {props.node.name !== 'root' &&
             <PropertyRow label='While paused' divider={hasGeometry}
-              hint='Whether this node runs (its script, actions, timers and AI) while the game is paused. Stops: the default for the game. Only runs while paused: a pause menu. Keeps running: a menu that also opens it, a clock, music. Never runs: switched off. As its parent: whatever the node above it does. Physics and despawn fades always stop while paused.'>
+              hint='Whether this node runs (its script, actions, timers and AI) while the application is paused. Stops: the default for the application. Only runs while paused: a pause menu. Keeps running: a menu that also opens it, a clock, music. Never runs: switched off. As its parent: whatever the node above it does. Physics and despawn fades always stop while paused.'>
               <Select className='w-full' value={processMode} disabled={props.readOnly}
                 onChange={(e) => handleProcessModeChange(e.target.value as ProcessMode)}>
                 {PROCESS_MODE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}

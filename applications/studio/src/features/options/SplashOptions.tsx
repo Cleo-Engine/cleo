@@ -95,7 +95,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
       </Field>
       <Field label='Intro cards' labelClassName={OPTION_LABEL} as='div'>
         <div className='flex flex-1 items-center gap-2'>
-          <span className='flex-1 text-ui-xs text-muted'>{sp.cards.length ? `${sp.cards.length} played as the game starts` : 'None'}</span>
+          <span className='flex-1 text-ui-xs text-muted'>{sp.cards.length ? `${sp.cards.length} played as the application starts` : 'None'}</span>
           <Button variant='ghost' size='icon' title='Add a card' disabled={sp.cards.length >= MAX_CARDS}
             onClick={() => set({ cards: [...sp.cards, { image: '', text: '', seconds: 2.5 }] })}>
             <span className='block w-4 h-4'><PlusIcon /></span>
@@ -132,7 +132,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
       </Field>
       <div className='flex items-center gap-2'>
         <Button size='sm' variant='subtle' disabled={previewing || isPlayMode}
-          title={isPlayMode ? 'Stop the game to preview its splash' : 'Show the start-up screen with made-up progress, then the intro cards'}
+          title={isPlayMode ? 'Stop the application to preview its splash' : 'Show the start-up screen with made-up progress, then the intro cards'}
           onClick={() => void preview()}>
           <span className='block w-3.5 h-3.5'><PlayIcon /></span>Preview
         </Button>
@@ -141,7 +141,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
           Reset splash
         </Button>
       </div>
-      {sp.startupScript && <Hint>The startup script runs before anything of the game has loaded: it can restyle or replace the loading screens (LoadingScreen) and choose the intro cards (Splash.atStart).</Hint>}
+      {sp.startupScript && <Hint>The startup script runs before anything of the application has loaded: it can restyle or replace the loading screens (LoadingScreen) and choose the intro cards (Splash.atStart).</Hint>}
     </Section>
   )
 }

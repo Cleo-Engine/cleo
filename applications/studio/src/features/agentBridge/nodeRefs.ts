@@ -55,7 +55,7 @@ export function resolveNodeRef(scene: Scene, ref: string, aliases?: ReadonlyMap<
     if (!selectedId) throw new NodeRefError('Nothing is selected in Studio. Ask the user to select a node, or name one by path.')
     const node = scene.getNodeById(selectedId)
     if (!node || isHiddenNode(node))
-      throw new NodeRefError('The selected node is not in this scene. During Play the running game has its own nodes: stop first, or name one by path.')
+      throw new NodeRefError('The selected node is not in this scene. During Play the running application has its own nodes: stop first, or name one by path.')
     return node
   }
 

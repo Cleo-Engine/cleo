@@ -743,7 +743,7 @@ export default function SceneInspector() {
             variant='ghost' size='icon'
             active={liveView} aria-pressed={liveView}
             onClick={() => liveGame.setViewing(!liveView)}
-            title={liveView ? 'Back to the scene' : "Game tree: the nodes of the game running in its window, live"}
+            title={liveView ? 'Back to the scene' : "Application tree: the nodes of the application running in its window, live"}
             className='shrink-0 w-[24px] h-[24px] p-[4px] rounded-md'>
             <GameTreeIcon />
           </Button>

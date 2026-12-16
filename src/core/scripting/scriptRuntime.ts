@@ -40,7 +40,7 @@ export function setScriptTranspiler(next: ScriptTranspiler | null): void {
  */
 function stripTypes(source: string): string {
     if (!transpiler)
-        throw new Error('Scripts: this build compiles no script source (a published game runs its scripts precompiled)');
+        throw new Error('Scripts: this build compiles no script source (a published application runs its scripts precompiled)');
     return transpiler(lowerScriptDecorators(source));
 }
 
@@ -107,7 +107,7 @@ function buildCleoModule(base: ScriptModule): ScriptModule {
         delete out[name];
         Object.defineProperty(out, name, {
             enumerable: false, configurable: true,
-            get() { throw new Error(`'${name}' belongs to the ${label} feature, which this game was published without (Project ▸ Features).`); },
+            get() { throw new Error(`'${name}' belongs to the ${label} feature, which this application was published without (Project ▸ Features).`); },
         });
     }
     // The script decorators left the barrel for 'cleo/decorators'. A script still importing one from 'cleo'

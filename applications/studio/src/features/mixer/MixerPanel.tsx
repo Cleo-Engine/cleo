@@ -58,7 +58,7 @@ export default function MixerPanel() {
             <span className='block h-3.5 w-3.5'><MeterIcon /></span>
           </Button>
           <Button size='icon' variant='ghost' active={pinMixerInPlay} aria-pressed={pinMixerInPlay}
-            title={pinMixerInPlay ? 'Shown in Play: the Mixer stays under the viewport while the game plays. Click to unlock.' : 'Keep the Mixer under the viewport in Play'}
+            title={pinMixerInPlay ? 'Shown in Play: the Mixer stays under the viewport while the application plays. Click to unlock.' : 'Keep the Mixer under the viewport in Play'}
             onClick={() => editorPrefsStore.set({ pinMixerInPlay: !pinMixerInPlay })}>
             <span className='block h-3.5 w-3.5'>{pinMixerInPlay ? <LockIcon /> : <UnlockIcon />}</span>
           </Button>

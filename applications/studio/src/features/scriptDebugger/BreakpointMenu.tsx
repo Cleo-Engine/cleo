@@ -47,7 +47,7 @@ export function BreakpointMenu({ target, onClose }: { target: BreakpointMenuTarg
           <span className='text-ui-sm text-dim'>
             {editing === 'condition'
               ? `Stop at line ${line} only when this is true:`
-              : `Log at line ${line} (put an expression in {braces}); the game does not stop:`}
+              : `Log at line ${line} (put an expression in {braces}); the application does not stop:`}
           </span>
           <TextInput
             ref={inputRef}

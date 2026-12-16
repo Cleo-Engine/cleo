@@ -52,7 +52,7 @@ export function primaryPaneCamera(scene: Scene): CameraNode | null {
 export function coverCaptureBlocked(opts: { engine: CleoEngine | null; scene: Scene | null; isPlayMode: boolean }): string | null {
   const { engine, scene, isPlayMode } = opts
   if (!engine || !scene) return 'The scene is still loading'
-  if (isPlayMode) return 'Stop the game first'
+  if (isPlayMode) return 'Stop the application first'
   if (engine.scene !== scene) return 'Switch to the scene tab: the open tab shows something else'
   if (engine.renderer.movieActive) return 'A movie is rendering'
   if (!primaryPaneCamera(scene)) return 'The scene has no editor camera'

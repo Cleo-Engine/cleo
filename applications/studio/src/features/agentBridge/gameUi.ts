@@ -23,8 +23,8 @@ const STEP_EVERY = 0.2
 
 function playingScene(getHost: GetHost, what: string): Scene {
   const h = ready(getHost)
-  if (!h.engine.isPlayMode) throw new Error(`Nothing is running: ${what} needs the game in play. Start it with play_control {"action":"play"}.`)
-  if (h.engine.isSimulating) throw new Error(`Simulate controls no player and its game input is off: ${what} needs play_control {"action":"play"}.`)
+  if (!h.engine.isPlayMode) throw new Error(`Nothing is running: ${what} needs the application in play. Start it with play_control {"action":"play"}.`)
+  if (h.engine.isSimulating) throw new Error(`Simulate controls no player and its application input is off: ${what} needs play_control {"action":"play"}.`)
   return h.engine.instance!.scene
 }
 
@@ -180,7 +180,7 @@ function tree(p: any, getHost: GetHost): CommandResult {
   const { text, shown, total } = uiOutline(scene, { root })
   const view = scene.uiViewport
   const header = [
-    `UI of ${h.engine.isPlayMode ? 'the running game' : 'the open scene (editing: no screens open, rects as last laid out)'}; `
+    `UI of ${h.engine.isPlayMode ? 'the running application' : 'the open scene (editing: no screens open, rects as last laid out)'}; `
       + `viewport ${Math.round(view.width)}x${Math.round(view.height)} UI pixels, which are play_control's cursor pixels.`,
     ...(h.engine.isPlayMode ? state(scene) : []),
   ]

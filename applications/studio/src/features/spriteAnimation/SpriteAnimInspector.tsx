@@ -298,7 +298,7 @@ function ParametersCard() {
         {params.map(p => (
           <div key={p.name} className='flex items-center gap-1 min-h-[24px]'>
             <span className={cn('w-[96px] shrink-0 truncate text-ui-sm', body.has(p.name) ? 'text-muted' : 'text-fg')}
-              title={body.has(p.name) ? `${p.name}: set by the body (${p.type})` : `${p.name}: the game’s own (${p.type})`}>{p.name}</span>
+              title={body.has(p.name) ? `${p.name}: set by the body (${p.type})` : `${p.name}: the application’s own (${p.type})`}>{p.name}</span>
             <div className='min-w-0 flex-1'>
               {p.type === 'float' && (
                 <Slider min={-10} max={10} step={0.1} value={Number(values.get(p.name) ?? 0)} readoutClassName='w-[52px]'

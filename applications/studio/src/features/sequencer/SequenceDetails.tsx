@@ -234,7 +234,7 @@ export default function SequenceDetails({ node, seq, sel, setSel, commit, live, 
           <PropertyRow label='Loop'><Toggle checked={seq.loop} onChange={v => void commit('Loop', E.patchSequence(seq, { loop: v }))} /></PropertyRow>
           <PropertyRow label='Clock' divider={false}>
             <Select value={seq.clock} onChange={e => void commit('Clock', E.patchSequence(seq, { clock: e.target.value as 'game' | 'real' }))}>
-              <option value='game'>Game time (follows time scale)</option>
+              <option value='game'>Application time (follows time scale)</option>
               <option value='real'>Real time</option>
             </Select>
           </PropertyRow>

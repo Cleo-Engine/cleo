@@ -223,7 +223,7 @@ const commands: Record<string, Command> = {
       root, depth: p.depth ?? 4, limit: p.limit ?? 300, type: p.type, name: p.name, flags: flagsFor(h, withs), ids: withs.has('id'),
     })
     // The header answers what editor_status would, for the questions a look at the tree comes with.
-    const where = e.isPlayMode ? `the running game (${e.isSimulating ? 'simulate' : 'play'})` : `"${e.activeTab?.title ?? 'scene'}"`
+    const where = e.isPlayMode ? `the running application (${e.isSimulating ? 'simulate' : 'play'})` : `"${e.activeTab?.title ?? 'scene'}"`
     const selected = e.selectedNode ? scene.getNodeById(e.selectedNode) : null
     const head = [`Scene tree of ${where}`, `${e.sceneDimension} scene`, `selected: ${selected ? nodePath(selected, scene.root) : 'nothing'}`]
     if (!e.isPlayMode && e.dirtyTabs[e.activeTabId]) head.push('unsaved changes')
@@ -347,7 +347,7 @@ const commands: Record<string, Command> = {
   async history(p, getHost) {
     // Undo acts on the edited scene, which the running game is a copy of: Ctrl+Z is off during Play too.
     if (p.action !== 'status' && getHost().engine.isPlayMode)
-      throw new Error('The game is running: undo and redo act on the edited scene, so stop first (play_control {"action":"stop"}).')
+      throw new Error('The application is running: undo and redo act on the edited scene, so stop first (play_control {"action":"stop"}).')
     const steps = p.steps ?? 1
     const done: string[] = []
     for (let i = 0; i < (p.action === 'status' ? 0 : steps); i++) {
@@ -367,7 +367,7 @@ const commands: Record<string, Command> = {
 
   async 'scene.save'(_p, getHost) {
     const h = ready(getHost)
-    if (h.engine.isPlayMode) throw new Error('Stop the game before saving.')
+    if (h.engine.isPlayMode) throw new Error('Stop the application before saving.')
     const ok = await h.engine.saveActiveTab()
     return { text: ok ? `Saved "${getHost().engine.activeTab?.title}".` : 'Nothing was saved (no changes, or the save was cancelled).' }
   },

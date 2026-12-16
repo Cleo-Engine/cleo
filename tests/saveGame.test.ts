@@ -466,7 +466,7 @@ describe('SaveGame', () => {
         await expect(SaveGame.save('../escape')).rejects.toThrow(/cannot name a slot/);
         setSaveStore(null);
         expect(SaveGame.available).toBe(false);
-        await expect(SaveGame.save()).rejects.toThrow(/only available while the game runs/);
+        await expect(SaveGame.save()).rejects.toThrow(/only available while the application runs/);
     });
 
     it('starts over with newGame', async () => {

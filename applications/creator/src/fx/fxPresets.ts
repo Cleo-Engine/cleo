@@ -71,7 +71,7 @@ export const WIND_PRESETS: SectionPreset<SceneValues>[] = [
 export const GROUND_PRESETS: SectionPreset<SceneValues>[] = [
   { id: 'grid', label: 'Grid only', description: 'The Studio grid, no floor.', values: { scene: { grid: true, groundPlane: false } } },
   { id: 'plane', label: 'Ground plane', description: 'A matte floor and the grid.', values: { scene: { grid: true, groundPlane: true } } },
-  { id: 'bare', label: 'Bare floor', description: 'The floor without the grid, as in a game.', values: { scene: { grid: false, groundPlane: true } } },
+  { id: 'bare', label: 'Bare floor', description: 'The floor without the grid, as in an application.', values: { scene: { grid: false, groundPlane: true } } },
 ];
 
 /** Section presets for Bodies ADD to what is there. */
@@ -280,7 +280,7 @@ export const EFFECT_SECTION_PRESETS: Record<string, SectionPreset<Partial<FxPara
       values: { fireOpacity: 0.6, absorptionColor: [1, 1, 1, 1], fireSootMask: 0, glowThreshold: 0, blueCore: 0, smoothSampling: false, sharpen: 0 } },
   ],
   Flipbook: [
-    { id: 'game', label: 'Game-ready', description: '64 frames of 128 px (an 8 × 8 atlas, 1024 px), looping.', values: { frames: 64, tileSize: 128, loopBlend: 12, warmup: 36 } },
+    { id: 'game', label: 'Real-time ready', description: '64 frames of 128 px (an 8 × 8 atlas, 1024 px), looping.', values: { frames: 64, tileSize: 128, loopBlend: 12, warmup: 36 } },
     { id: 'hero', label: 'Hero', description: '64 frames of 256 px (a 2048 px atlas), looping: close-up effects.', values: { frames: 64, tileSize: 256, loopBlend: 12, warmup: 36 } },
     { id: 'mobile', label: 'Mobile', description: '16 frames of 64 px (a 4 × 4 atlas, 256 px), looping.', values: { frames: 16, tileSize: 64, loopBlend: 4, warmup: 36 } },
     { id: 'one-shot', label: 'One-shot', description: '48 frames from the very first moment, no loop: explosions and bursts.', values: { frames: 48, loopBlend: 0, warmup: 0 } },
@@ -289,14 +289,14 @@ export const EFFECT_SECTION_PRESETS: Record<string, SectionPreset<Partial<FxPara
     { id: 'colour', label: 'Colour only', description: 'Just the lit flipbook.', values: { bakeSixWay: false, bakeMotion: false, bakeEmission: false, bakeDecal: false } },
     { id: 'decal', label: 'Floor decal', description: 'A liquid also bakes the pool it leaves, as an animated decal (16 frames of 256 px).',
       values: { bakeDecal: true, decalTileSize: 256, decalFrames: 16, decalSettle: 1.2, decalNormalStrength: 1 } },
-    { id: 'relightable', label: 'Relightable', description: 'Six-way lightmaps and motion vectors: lit by the game, smoothly blended.', values: { bakeSixWay: true, bakeMotion: true, bakeEmission: false } },
+    { id: 'relightable', label: 'Relightable', description: 'Six-way lightmaps and motion vectors: lit by the application, smoothly blended.', values: { bakeSixWay: true, bakeMotion: true, bakeEmission: false } },
     { id: 'everything', label: 'Everything', description: 'Six-way, motion vectors and a separate emission atlas.', values: { bakeSixWay: true, bakeMotion: true, bakeEmission: true } },
   ],
 };
 
 /** Whole-tab presets for the Bake tab: Flipbook and Outputs together. */
 export const BAKE_PRESETS: SectionPreset<Partial<FxParams>>[] = [
-  { id: 'game', label: 'Game-ready', description: '8 × 8 frames of 128 px, looping, with motion vectors.', values: { frames: 64, tileSize: 128, loopBlend: 12, warmup: 36, bakeSixWay: false, bakeMotion: true, bakeEmission: false } },
+  { id: 'game', label: 'Real-time ready', description: '8 × 8 frames of 128 px, looping, with motion vectors.', values: { frames: 64, tileSize: 128, loopBlend: 12, warmup: 36, bakeSixWay: false, bakeMotion: true, bakeEmission: false } },
   { id: 'hero', label: 'Hero', description: '8 × 8 frames of 256 px, looping, relightable (six-way) with motion vectors.', values: { frames: 64, tileSize: 256, loopBlend: 12, warmup: 36, bakeSixWay: true, bakeMotion: true, bakeEmission: false } },
   { id: 'mobile', label: 'Mobile', description: '4 × 4 frames of 64 px, looping, colour only.', values: { frames: 16, tileSize: 64, loopBlend: 4, warmup: 36, bakeSixWay: false, bakeMotion: false, bakeEmission: false } },
   { id: 'explosion', label: 'Explosion one-shot', description: '48 frames of 256 px from ignition, no loop, with a separate emission atlas.', values: { frames: 48, tileSize: 256, loopBlend: 0, warmup: 0, bakeSixWay: false, bakeMotion: true, bakeEmission: true } },

@@ -194,7 +194,7 @@ export default function PoseLibrary({ rigId, rigName, targetId, layered }: PoseL
             // Back to the layers: the character plays on (showing a pose alone pauses it on one frame).
             onChange={v => { poseEditStore.view(v); if (v === 'layered') target?.animator.play() }}
             options={[
-              { value: 'layered', label: 'Layered', title: 'The character plays on with every layer: the pose as the game shows it (turn on Preview, simulate)' },
+              { value: 'layered', label: 'Layered', title: 'The character plays on with every layer: the pose as the application shows it (turn on Preview, simulate)' },
               { value: 'alone', label: 'Pose alone', title: 'Only the pose, pinned on the character' },
             ]} />
         </div>

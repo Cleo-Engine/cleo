@@ -155,7 +155,7 @@ describe("a left-out feature's names in scripts", () => {
     it('throw a clear error instead of reading undefined, for node scripts and shared modules alike', () => {
         restrictFeatures(['sequencer']);
         const cleo = resolveScriptModule('cleo');
-        expect(() => cleo.DecalNode).toThrow(/'DecalNode' belongs to the Decals feature, which this game was published without/);
+        expect(() => cleo.DecalNode).toThrow(/'DecalNode' belongs to the Decals feature, which this application was published without/);
         expect(Object.keys(cleo)).not.toContain('DecalNode');
         // A shared script module's 'cleo' inherits from the same module, getters included.
         const shared = createModuleImporter()('cleo');

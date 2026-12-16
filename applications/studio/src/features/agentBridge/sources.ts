@@ -303,7 +303,7 @@ export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, 
   if (!res) throw new Error('The download was cancelled in Studio, or made nothing (logs_read says why).')
 
   const by = details.authors.map(a => a.name).join(', ') || source.name
-  const licence = `Licence: ${licenceText(details.license) || 'see its page'} by ${by}${details.pageUrl ? ` (${details.pageUrl})` : ''}; credited in the published game's CREDITS.txt.`
+  const licence = `Licence: ${licenceText(details.license) || 'see its page'} by ${by}${details.pageUrl ? ` (${details.pageUrl})` : ''}; credited in the published application's CREDITS.txt.`
   const verb = res.reused ? 'Already in the project' : 'Imported'
   if (res.kind === 'prefab') {
     const templateName = (id: string) => getHost().engine.templates.find(t => t.id === id)?.name
@@ -326,7 +326,7 @@ export async function importFromSource(h: BridgeHost, getHost: GetHost, p: any, 
     if (s.sky) lines.push(await makeSky(getHost, res.name, res.faces))
     else lines.push('source.sky: true makes it the scene\'s sky')
   }
-  if (p.folder) lines.push(`left in ${source.name}'s own folder, as downloads are (folder is for imported files): asset_files {action:"move"} moves it into a game folder when the game needs it there`)
+  if (p.folder) lines.push(`left in ${source.name}'s own folder, as downloads are (folder is for imported files): asset_files {action:"move"} moves it into an application folder when the application needs it there`)
   return { text: `${verb} from ${source.name} (${variant.id}):\n  ${lines.join('\n  ')}\n${licence}` }
 }
 

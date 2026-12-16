@@ -39,7 +39,7 @@ let shown = 0;
 export function showError(err: unknown): void {
   const pre = document.createElement('pre');
   pre.id = 'cleo-error';
-  pre.textContent = 'Failed to start game:\n\n' + ((err as any)?.stack || String(err));
+  pre.textContent = 'Failed to start application:\n\n' + ((err as any)?.stack || String(err));
   document.body.appendChild(pre);
   void view?.close();
   view = null;

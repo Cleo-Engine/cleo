@@ -106,7 +106,7 @@ function fromGamePage(event) {
 function register(ipcMain, dir) {
   const files = createSaveFiles(dir);
   const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => {
-    if (!fromGamePage(event)) throw new Error('Saves are only for the game page');
+    if (!fromGamePage(event)) throw new Error('Saves are only for the application page');
     return fn(...args);
   });
   handle('cleo-saves:list', () => files.list());

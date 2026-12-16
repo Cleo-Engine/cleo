@@ -87,7 +87,7 @@ export function usePrefabIngest(): (source: AssetSource, payload: SourceDragPayl
     if (!(details.official && source.id === OFFICIAL_SOURCE_ID)) {
       const ok = await confirmDialog({
         title: `Install ${payload.name}?`,
-        message: `${source.name} did not get it from Cleo. Its scripts are code, and they run when the game does. Read them before you install it if you do not know who made it.`,
+        message: `${source.name} did not get it from Cleo. Its scripts are code, and they run when the application does. Read them before you install it if you do not know who made it.`,
         details: details.scripts.map(s => `${s.path}${s.lines ? ` (${s.lines} lines)` : ''}`),
         confirmLabel: 'Install',
         tone: 'warning',

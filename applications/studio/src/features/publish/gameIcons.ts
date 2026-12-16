@@ -143,7 +143,7 @@ export async function gameIconFiles(
 ): Promise<{ files: GameIconFiles | null; warnings: string[] }> {
   if (!textureId) return { files: null, warnings: [] }
   const blob = await textureSourceBlob(textureId, textures)
-  if (!blob) return { files: null, warnings: ['The icon image has no data in this project: the game keeps the default icon.'] }
+  if (!blob) return { files: null, warnings: ['The icon image has no data in this project: the application keeps the default icon.'] }
   return buildGameIcons(blob)
 }
 

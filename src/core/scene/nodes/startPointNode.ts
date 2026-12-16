@@ -111,7 +111,7 @@ export class StartPointNode extends Node {
         if (!scene) return null;
         const template = this.templateId ? getTemplate(this.templateId) : undefined;
         const problem = !this.templateId ? 'it has no template'
-            : !template ? `its template "${this.templateId}" is not in the game`
+            : !template ? `its template "${this.templateId}" is not in the application`
             : playerTemplateProblem(template.node);
         if (problem) {
             if (!this._startPointWarned) {

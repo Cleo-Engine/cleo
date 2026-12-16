@@ -22,7 +22,7 @@ describe("the bottom bar's save item", () => {
 })
 
 describe("the bottom bar's play item", () => {
-  it('says nothing while no game runs', () => {
+  it('says nothing while no application runs', () => {
     expect(playLabel({ phase: 'stopped' })).toBeNull()
     expect(playLabel({ phase: 'stopped', window: { status: 'idle' } })).toBeNull()
   })
@@ -37,11 +37,11 @@ describe("the bottom bar's play item", () => {
     expect(timeScaleText(1 / 3)).toBe('×0.33')
   })
 
-  it('follows a game in its own window, a breakpoint first', () => {
+  it('follows an application in its own window, a breakpoint first', () => {
     expect(playLabel({ phase: 'stopped', window: { status: 'running', scene: 'Dungeon' } })?.text).toBe('In window · Dungeon')
     expect(playLabel({ phase: 'stopped', window: { status: 'paused' } })?.text).toBe('Paused in window')
     expect(playLabel({ phase: 'stopped', window: { status: 'running', rebuilding: true } })).toMatchObject({ tone: 'busy' })
-    expect(playLabel({ phase: 'stopped', window: { status: 'starting' } })?.text).toBe('Starting the game…')
+    expect(playLabel({ phase: 'stopped', window: { status: 'starting' } })?.text).toBe('Starting the application…')
     expect(playLabel({ phase: 'stopped', window: { status: 'failed' } })).toMatchObject({ tone: 'bad' })
     expect(playLabel({ phase: 'stopped', window: { status: 'running' }, stoppedInDebugger: true })?.text).toBe('Stopped at a breakpoint')
   })

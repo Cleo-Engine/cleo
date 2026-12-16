@@ -129,8 +129,8 @@ function WorkspaceSection({ desktop }: { desktop: boolean }) {
   )
 }
 
-const DEBUG_DESKTOP_ONLY = 'Both debuggers drive a game playing in a window from the Cleo desktop app. '
-  + 'In the browser, press F12 in the game window instead.'
+const DEBUG_DESKTOP_ONLY = 'Both debuggers drive an application playing in a window from the Cleo desktop app. '
+  + 'In the browser, press F12 in the application window instead.'
 
 /**
  * Which debugger stops a game playing in a window: Cleo's own (the Debugger panel, breakpoints in the
@@ -167,7 +167,7 @@ function DebuggingSection({ desktop }: { desktop: boolean }) {
           onChange={v => editorPrefsStore.set({ scriptDebugWith: v })}
           options={[
             { value: 'cleo', label: 'Cleo', disabled: !desktop, title: desktop ? 'Breakpoints in the script editor, the Debugger panel' : DEBUG_DESKTOP_ONLY },
-            { value: 'vscode', label: 'VS Code', disabled: !desktop, title: desktop ? 'VS Code attaches to the game window (F5, "Attach to the Cleo game")' : DEBUG_DESKTOP_ONLY },
+            { value: 'vscode', label: 'VS Code', disabled: !desktop, title: desktop ? 'VS Code attaches to the application window (F5, "Attach to the Cleo game")' : DEBUG_DESKTOP_ONLY },
           ]}
         />
       </Field>
@@ -191,7 +191,7 @@ function DebuggingSection({ desktop }: { desktop: boolean }) {
           <Hint className='mb-1 ml-[158px]'>
             Cleo's own debugger is off. In the script workspace, press F5 ("Attach to the Cleo game"), then Play in
             window. The workspace gets that launch configuration when it is set up and has none; the port only
-            reaches game windows, and only from this computer.
+            reaches application windows, and only from this computer.
           </Hint>
           <div className='ml-[158px] mb-1'>
             <Button size='sm' onClick={copyLaunch} title='The launch.json configuration, for a workspace that already has its own launch.json'>
@@ -227,7 +227,7 @@ function ReleaseMouseKeyField() {
   return (
     <Field label='Release mouse' labelClassName={OPTION_LABEL}>
       <div className='flex items-center gap-1 min-w-0'
-        title='The key that lets the mouse go in Play. Outside fullscreen the browser lets it go on Esc as well; in fullscreen Play the game holds every key, so this one alone does.'>
+        title='The key that lets the mouse go in Play. Outside fullscreen the browser lets it go on Esc as well; in fullscreen Play the application holds every key, so this one alone does.'>
         <Select className='flex-1 min-w-0' value={code} onChange={e => editorPrefsStore.set({ releaseMouseKey: e.target.value })}>
           {!(KEY_CODES as readonly string[]).includes(code) && <option value={code}>{code}</option>}
           {KEY_CODES.map(k => <option key={k} value={k}>{sourceLabel({ device: 'key', code: k })}</option>)}

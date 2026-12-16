@@ -77,7 +77,7 @@ export const SCRIPT_HELPERS: readonly ScriptHelper[] = [
   { id: 'every-method', label: 'A method run every few seconds', category: 'Time', where: 'class',
     snippet: '@every(${1:1}) ${2:tick}() {\n  $0\n}', imports: { [DECORATORS]: ['every'] },
     docs: { page: 'scripting/decorators', anchor: 'events-and-timers' }, keywords: 'every repeat interval timer method' },
-  { id: 'hit-stop', label: 'Freeze the game for a hit (hit-stop)', category: 'Time', where: 'method',
+  { id: 'hit-stop', label: 'Freeze the application for a hit (hit-stop)', category: 'Time', where: 'method',
     snippet: 'App.hitStop(${1:0.08})$0', imports: { cleo: ['App'] },
     docs: { page: 'scripting/lifecycle', anchor: 'time-scale-and-hit-stop' }, keywords: 'hitstop slow motion time scale freeze' },
 
@@ -100,13 +100,13 @@ export const SCRIPT_HELPERS: readonly ScriptHelper[] = [
     docs: { page: 'scripting/audio', anchor: 'playing-a-sound' }, keywords: 'sound play audio sfx' },
 
   // Events
-  { id: 'emit', label: 'Send a game event', category: 'Events', where: 'method',
+  { id: 'emit', label: 'Send an application event', category: 'Events', where: 'method',
     snippet: "Events.emit('${1:door:opened}', ${2:this})$0", imports: { cleo: ['Events'] },
     docs: { page: 'scripting/events', anchor: 'without-decorators' }, keywords: 'emit event send publish signal' },
-  { id: 'listen', label: 'Listen for a game event while this node lives', category: 'Events', where: 'method',
+  { id: 'listen', label: 'Listen for an application event while this node lives', category: 'Events', where: 'method',
     snippet: "this.listen('${1:door:opened}', (${2:door}) => {\n  $0\n})", docs: { page: 'scripting/events', anchor: 'without-decorators' },
     keywords: 'listen event on subscribe signal' },
-  { id: 'on-event', label: 'A method run on a game event', category: 'Events', where: 'class',
+  { id: 'on-event', label: 'A method run on an application event', category: 'Events', where: 'class',
     snippet: "@onEvent('${1:door:opened}') ${2:doorOpened}() {\n  $0\n}", imports: { [DECORATORS]: ['onEvent'] },
     docs: { page: 'scripting/events', anchor: 'the-decorators' }, keywords: 'onEvent event listener handler' },
 
@@ -130,7 +130,7 @@ export const SCRIPT_HELPERS: readonly ScriptHelper[] = [
   { id: 'load-scene', label: 'Load another scene', category: 'Scenes', where: 'method',
     snippet: "App.loadScene('${1:Level 2}')$0", imports: { cleo: ['App'] },
     docs: { page: 'scripting/scene-and-app', anchor: 'the-app-facade' }, keywords: 'load scene level change' },
-  { id: 'pause', label: 'Pause or resume the game', category: 'Scenes', where: 'method',
+  { id: 'pause', label: 'Pause or resume the application', category: 'Scenes', where: 'method',
     snippet: 'App.togglePause()$0', imports: { cleo: ['App'] },
     docs: { page: 'scripting/scene-and-app', anchor: 'the-app-facade' }, keywords: 'pause resume menu' },
 ];

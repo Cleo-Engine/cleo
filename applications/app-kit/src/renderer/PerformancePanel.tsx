@@ -550,7 +550,7 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
             so a hit-stop that lasts a few frames still shows. */}
         <Row label='Time scale' value={d.minTimeScale < d.timeScale - 1e-3 ? `×${fmt(d.timeScale)} · dipped to ×${fmt(d.minTimeScale)}` : `×${fmt(d.timeScale)}`}
              hl={d.minTimeScale < 0.999}
-             title='How fast game time runs: 1 is real time. A hit-stop or slow motion shows as a dip.' />
+             title='How fast application time runs: 1 is real time. A hit-stop or slow motion shows as a dip.' />
         <div className='mt-2' title={`Target line on the graph — ${fmt(budgetMs, 2)} ms per frame.`}>
           <SegmentedControl value={budgetHz} options={BUDGETS} onChange={v => setBudgetHz(v as number)} />
         </div>
@@ -619,7 +619,7 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
         <Row label='· AI paths' value={`${fmt(d.aiPathMs)} ms · ${d.aiQueries} queries · ${d.aiAgents} agents`}
              title='Navmesh path queries this frame. Queries near the agent count per FRAME means a repath policy is not doing its job.' />
         {/* The one AI cost that lands in a single frame. A scene prewarms its meshes at start, so a build
-            mid-game (navBuilds climbing while playing) is the hitch this row exists to catch. */}
+            mid-application (navBuilds climbing while playing) is the hitch this row exists to catch. */}
         <Row label='· navmesh build' value={`${fmt(d.navBuildMs, 1)} ms last · ${d.navBuilds} built · ${d.navReused} reused`}
              hl={d.navBuildMs > 50}
              title='Time the last navmesh build took. Built when a running scene starts, and shared by content across Play sessions.' />

@@ -54,23 +54,23 @@ export function playLabel(input: PlayLabelInput): StatusLabel | null {
   const w = input.window
   if (w && w.status !== 'idle') {
     const where = w.scene ? ` · ${w.scene}` : ''
-    if (input.stoppedInDebugger) return { text: 'Stopped at a breakpoint', title: 'The game in its window is stopped in the script debugger. Click to show the line.', tone: 'paused' }
-    if (w.status === 'failed') return { text: 'Game window failed', title: 'The game window failed: the top bar says why.', tone: 'bad' }
-    if (w.rebuilding || w.status === 'building') return { text: 'Building the game…', title: 'Building the game for its window', tone: 'busy' }
-    if (w.status === 'starting') return { text: 'Starting the game…', title: 'Opening the game window', tone: 'busy' }
-    if (w.status === 'paused') return { text: `Paused in window${where}`, title: 'The game in its own window is paused.', tone: 'paused' }
-    return { text: `In window${where}`, title: 'The game runs in a window of its own.', tone: 'good' }
+    if (input.stoppedInDebugger) return { text: 'Stopped at a breakpoint', title: 'The application in its window is stopped in the script debugger. Click to show the line.', tone: 'paused' }
+    if (w.status === 'failed') return { text: 'Application window failed', title: 'The application window failed: the top bar says why.', tone: 'bad' }
+    if (w.rebuilding || w.status === 'building') return { text: 'Building the application…', title: 'Building the application for its window', tone: 'busy' }
+    if (w.status === 'starting') return { text: 'Starting the application…', title: 'Opening the application window', tone: 'busy' }
+    if (w.status === 'paused') return { text: `Paused in window${where}`, title: 'The application in its own window is paused.', tone: 'paused' }
+    return { text: `In window${where}`, title: 'The application runs in a window of its own.', tone: 'good' }
   }
   if (input.phase === 'stopped') return null
   const scale = scaled(input.timeScale) ? ` ${timeScaleText(input.timeScale)}` : ''
   const scaleNote = scale ? ` Time runs at ${timeScaleText(input.timeScale!)}.` : ''
   if (input.phase === 'paused') {
-    return { text: `Paused${scale}`, title: `${input.simulating ? 'Simulate' : 'The game'} is paused: Play resumes it.${scaleNote}`, tone: 'paused' }
+    return { text: `Paused${scale}`, title: `${input.simulating ? 'Simulate' : 'The application'} is paused: Play resumes it.${scaleNote}`, tone: 'paused' }
   }
   if (input.phase === 'simulating') {
     return { text: `Simulating${scale}`, title: `Physics, AI and scripts run, seen through the Studio camera. Stop puts the scene back.${scaleNote}`, tone: 'good' }
   }
-  return { text: `Playing${scale}`, title: `The game is playing in the viewport.${scaleNote}`, tone: 'good' }
+  return { text: `Playing${scale}`, title: `The application is playing in the viewport.${scaleNote}`, tone: 'good' }
 }
 
 // --- Selection -----------------------------------------------------------------------------------------

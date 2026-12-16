@@ -29,7 +29,7 @@ export async function cleoLogoFiles(base: string = import.meta.env.BASE_URL): Pr
   }
   await Promise.all(Object.entries(sources).map(async ([path, source]) => {
     const res = await fetch(`${base}${source}`).catch(() => null)
-    if (!res?.ok) throw new Error(`Cleo's ${source} cannot be read from Studio, so the game's splash would go without it.`)
+    if (!res?.ok) throw new Error(`Cleo's ${source} cannot be read from Studio, so the application's splash would go without it.`)
     files[path] = await res.arrayBuffer()
   }))
   return files
@@ -51,7 +51,7 @@ export async function splashFiles(
     const blob = await textureSourceBlob(id, textures)
     const name = textures.find(t => t.id === id)?.name ?? id
     const ext = blob ? IMAGE_EXTENSIONS[blob.type] : undefined
-    if (!blob) { warnings.push(`The splash image "${name}" has no data in this project: the game's splash goes without it.`); continue }
+    if (!blob) { warnings.push(`The splash image "${name}" has no data in this project: the application's splash goes without it.`); continue }
     if (!ext) { warnings.push(`The splash image "${name}" is a ${blob.type || 'file'} a browser cannot show: use a PNG, JPEG, WebP or GIF.`); continue }
     const path = `splash/${id}.${ext}`
     images[path] = await blob.arrayBuffer()

@@ -630,15 +630,15 @@ ipcMain.handle('publish:web', async (event, files, options) => {
     await fsp.writeFile(
       path.join(dir, 'README.txt'),
       'Cleo web build. Serve this folder over HTTP (e.g. `npx http-server`) and open index.html.\n\n' +
-      'The game runs smoother where the host sends two headers with every file, which give the page\n' +
+      'The application runs smoother where the host sends two headers with every file, which give the page\n' +
       'SharedArrayBuffer (the physics worker then hands its results back through shared memory):\n' +
       '  Cross-Origin-Opener-Policy: same-origin\n' +
       '  Cross-Origin-Embedder-Policy: credentialless\n' +
       'Netlify and Cloudflare Pages read them from the _headers file in this folder. Without them the\n' +
-      'game runs all the same.\n' +
+      'application runs all the same.\n' +
       (creditsText(files.credits)
-        ? '\nCREDITS.txt names who made the downloaded assets the game uses and their licenses. Keep it with\n' +
-          'the game wherever it is hosted: those licenses ask that players can read it.\n'
+        ? '\nCREDITS.txt names who made the downloaded assets the application uses and their licenses. Keep it with\n' +
+          'the application wherever it is hosted: those licenses ask that players can read it.\n'
         : ''),
       'utf-8',
     );

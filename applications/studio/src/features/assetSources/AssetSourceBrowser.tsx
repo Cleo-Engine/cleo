@@ -50,7 +50,7 @@ const PLACE_TITLE: Record<SourceAssetKind, string> = {
 const PLACEMENT_TITLE: Record<SourcePrefabEntry['placement'], string> = {
   spawn: 'Dropped as a Start Point: the player starts there',
   copy: 'Dropped as a copy of the template',
-  autoload: "Added to the game's autoloads: made once when the game starts",
+  autoload: "Added to the application's autoloads: made once when the application starts",
 }
 /** The orders a source that names none of its own offers (sources.sorts), the first being the default. */
 const DEFAULT_SORTS: readonly SourceOption<SourceSort>[] = [
@@ -517,7 +517,7 @@ function PrefabBlocks({ prefab, onDragEntry }: { prefab: SourcePrefabDetails; on
       {prefab.scripts.length > 0 && (
         <div className='flex flex-col gap-1'>
           <button type='button' className='flex items-center gap-1 text-left text-ui-sm text-muted hover:text-fg'
-            title='Scripts are code: they run when the game does' onClick={() => setScriptsOpen(o => !o)}>
+            title='Scripts are code: they run when the application does' onClick={() => setScriptsOpen(o => !o)}>
             <span className={cn('w-3 h-3 transition-transform', scriptsOpen && 'rotate-90')}><ChevronRightIcon /></span>
             {prefab.scripts.length === 1 ? 'Contains 1 script' : `Contains ${prefab.scripts.length} scripts`}
           </button>

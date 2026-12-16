@@ -663,7 +663,7 @@ function SelectedState() {
               <div className='flex items-center gap-1 text-ui-xs'>
                 <span className='text-muted w-[64px] shrink-0'
                   title={'Stop motion: show this state’s clip (every clip of a blend space, together) as this many held poses a '
-                    + 'second of game time, whatever its speed. Empty plays smooth. Only the poses step: the clip’s events, exit '
+                    + 'second of application time, whatever its speed. Empty plays smooth. Only the poses step: the clip’s events, exit '
                     + 'time and root motion, cross-fades, blend weights, layers and foot placement stay smooth, so the character '
                     + 'still travels smoothly.'}>Frames</span>
                 <OptionalNumberInput className={cn(tight, 'w-[56px]')} step='1' min='1' max='60' placeholder='smooth'

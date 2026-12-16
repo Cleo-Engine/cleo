@@ -96,7 +96,7 @@ describe('the IPC bridge', () => {
         expect([...ipc.handlers.keys()].sort()).toEqual(['cleo-saves:list', 'cleo-saves:read', 'cleo-saves:remove', 'cleo-saves:write']);
         await ipc.handlers.get('cleo-saves:write')!(fromGame, 'auto', '{}');
         expect(await ipc.handlers.get('cleo-saves:list')!(fromGame)).toEqual(['auto']);
-        expect(() => ipc.handlers.get('cleo-saves:read')!(fromElsewhere, 'auto')).toThrow(/only for the game page/);
+        expect(() => ipc.handlers.get('cleo-saves:read')!(fromElsewhere, 'auto')).toThrow(/only for the application page/);
     });
 
     it('is what the preload calls, and the preload needs nothing but electron', () => {

@@ -33,7 +33,7 @@ export default function ProjectOptionsPanel({ active = true }: { active?: boolea
   return (
     <OptionsDock panel='project' visible={active} sections={[
       { value: 'general', label: 'General', doc: 'studio/options#general', render: () => <GeneralOptions /> },
-      { value: 'publish', label: 'Published game', doc: 'studio/options#published-game', render: () => <PublishedGameOptions /> },
+      { value: 'publish', label: 'Published application', doc: 'studio/options#published-application', render: () => <PublishedGameOptions /> },
       { value: 'credits', label: 'Credits', doc: 'studio/options#credits', render: () => <CreditsOptions /> },
       { value: 'netsync', label: 'NetSync', doc: 'studio/options#netsync', render: () => <NetSyncOptions /> },
       { value: 'embed', label: 'Embedding', doc: 'studio/options#embedding', render: () => <EmbedOptions /> },
@@ -214,7 +214,7 @@ function NetSyncOptions() {
           </Field>
         </div>
       </Section>
-      <Section title='Published game'>
+      <Section title='Published application'>
         <div className={cn('flex flex-col gap-1', off && 'pointer-events-none opacity-60')}>
           <Field label='Allocator' labelClassName={OPTION_LABEL}>
             <TextInput value={n.allocator} placeholder='https://play.example.com' maxLength={500} onChange={v => set({ allocator: v })} />

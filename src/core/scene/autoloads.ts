@@ -59,7 +59,7 @@ export function bringAutoloads(scene: Scene, from: Scene | null, list: readonly 
     for (const key of list) {
         const template = getTemplate(key);
         if (!template) {
-            Logger.warn(`Autoload "${key}": no such template in this game; it is skipped.`, 'Scene');
+            Logger.warn(`Autoload "${key}": no such template in this application; it is skipped.`, 'Scene');
             continue;
         }
         if (live.some(a => a.templateId === template.id)) continue;

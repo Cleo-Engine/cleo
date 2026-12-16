@@ -110,7 +110,7 @@ function NetSyncReadings() {
             {h.state} · {h.scene || '—'} · tick {h.tick?.meanMs ?? 0} ms mean, {h.tick?.p95Ms ?? 0} p95 (budget {h.tick?.rate ? Math.round(1000 / h.tick.rate) : '—'}),
             {' '}{h.tick?.skipped ?? 0} skipped · {h.synced ?? 0} synced nodes · {h.peers?.length ?? 0} players · peak {h.peakBytesPerTick ?? 0} B/tick
           </span>
-        ) : <span className='text-muted'>{mp.status === 'starting' ? 'building and starting the game…' : '—'}</span>}
+        ) : <span className='text-muted'>{mp.status === 'starting' ? 'building and starting the application…' : '—'}</span>}
       </div>
       <table className='w-full text-ui-sm'>
         <thead className='text-dim'>

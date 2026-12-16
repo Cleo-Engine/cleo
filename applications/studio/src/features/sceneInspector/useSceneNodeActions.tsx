@@ -123,7 +123,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   const ctx = useMemo((): OpContext | null => (treeRoot ? { treeRoot, sceneMode: !templateRootId } : null), [treeRoot, templateRootId])
   const maps = useMemo(() => ({ scripts }), [scripts])
 
-  const lockedWhy = isPlayMode ? 'Not while the game runs'
+  const lockedWhy = isPlayMode ? 'Not while the application runs'
     : editorMode === 'sequence' ? 'The Sequencer keys nodes; restructure them from the scene tab'
     : 'Only in a scene or a template'
 
@@ -584,7 +584,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     }
 
     const view: MenuEntry[] = [
-      item('Frame in viewport', <FrameIcon />, () => frameSelected(), isPlayMode ? 'Not while the game runs' : null, { shortcut: chordLabel('frame') }),
+      item('Frame in viewport', <FrameIcon />, () => frameSelected(), isPlayMode ? 'Not while the application runs' : null, { shortcut: chordLabel('frame') }),
       item(visible ? 'Hide' : 'Show', visible ? <HiddenIcon /> : <VisibleIcon />, () => setVisible(nodes, !visible), isRoot ? 'The root is always shown' : null,
         { shortcut: chordLabel('hide') }),
     ]

@@ -164,9 +164,9 @@ function createDebugPort({ targets, emit, broadcast, product = 'Cleo', log = () 
   function attach(client, targetId, implicit) {
     const target = find(targetId);
     if (!target) throw new Error(`No target with given id found: ${targetId}`);
-    if (target.heldByCleo) throw new Error("The game is being debugged in Cleo. Choose VS Code in Options ▸ Studio ▸ Scripts and press Play again.");
+    if (target.heldByCleo) throw new Error("The application is being debugged in Cleo. Choose VS Code in Options ▸ Studio ▸ Scripts and press Play again.");
     const held = attached.get(targetId);
-    if (held && held.client !== client) throw new Error('Another debugger is attached to this game window');
+    if (held && held.client !== client) throw new Error('Another debugger is attached to this application window');
     if (held) return held.sessionId;
     const dbg = target.contents.debugger;
     if (!dbg.isAttached()) dbg.attach('1.3');

@@ -57,7 +57,7 @@ export function runStartupScript(
   if (!assetId) return false
   const startup = startupModule(assetId, scriptAssets, scriptPaths)
   if (!startup) {
-    Logger.warn('The startup script (Options ▸ Project ▸ Published game ▸ Splash and loading) is not in the project any more: the game starts without it.', 'Script')
+    Logger.warn('The startup script (Options ▸ Project ▸ Published application ▸ Splash and loading) is not in the project any more: the application starts without it.', 'Script')
     return false
   }
   addScriptModuleSources(startup.modules)
@@ -65,7 +65,7 @@ export function runStartupScript(
     resolveScriptModule(startup.id)
     return true
   } catch (e) {
-    Logger.error(`The startup script ${startup.id} failed, so the game starts without it: ${e instanceof Error ? e.message : String(e)}`, 'Script')
+    Logger.error(`The startup script ${startup.id} failed, so the application starts without it: ${e instanceof Error ? e.message : String(e)}`, 'Script')
     return false
   }
 }

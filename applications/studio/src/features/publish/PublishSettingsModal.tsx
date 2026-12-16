@@ -18,7 +18,7 @@ import {
 
 const TITLES: Record<PublishTarget, string> = {
   web: 'Publish for the web',
-  desktop: 'Publish a desktop game',
+  desktop: 'Publish a desktop application',
   installer: 'Build a desktop installer',
 }
 
@@ -101,7 +101,7 @@ export default function PublishSettingsModal({ target, onAnswer }: PublishSettin
           </ul>
         )}
         <div className='min-h-0 max-h-[62vh] overflow-y-auto'>
-          <DocScope page='studio/options' section='published-game'>
+          <DocScope page='studio/options' section='published-application'>
             <PublishedGameOptions />
           </DocScope>
         </div>

@@ -60,7 +60,7 @@ export async function placePrefab(result: PrefabIngestResult, ctx: PlacePrefabCo
 
   if (place.placement === 'autoload') {
     const added = ctx.addAutoload(template.id)
-    say(added ? `${template.name} is now an autoload: the game makes it once when it starts and keeps it in every scene.`
+    say(added ? `${template.name} is now an autoload: the application makes it once when it starts and keeps it in every scene.`
       : `${template.name} is an autoload already.`, 'info')
     return { kind: 'autoload', added, template: template.name }
   }

@@ -30,7 +30,7 @@ function playState(getHost: GetHost): string {
   const e = getHost().engine
   if (e.isPlayMode) return `${e.isSimulating ? 'simulate' : 'play'}${e.instance?.isPaused ? ' (paused)' : ''}`
   const win = windowSession()
-  return win ? `editing; a game is running in its own window (${win.status}${win.scene ? `, scene "${win.scene}"` : ''})` : 'editing'
+  return win ? `editing; an application is running in its own window (${win.status}${win.scene ? `, scene "${win.scene}"` : ''})` : 'editing'
 }
 
 /** The `key` a KeyboardEvent carries for a code, for scripts that read it: "KeyW" -> "w", "Digit1" -> "1". */
@@ -308,7 +308,7 @@ async function run(getHost: GetHost, p: any, steps: InputStep[], cursor: number,
   if (p.stopAfter || cancelled) {
     if (getHost().engine.isPlayMode) {
       getHost().engine.stopPlay()
-      await until(() => !getHost().engine.isPlayMode, 20000, 'the game to stop')
+      await until(() => !getHost().engine.isPlayMode, 20000, 'the application to stop')
     }
     result = { ...result, text: `${result.text}\nStopped; back to editing.` }
   }
@@ -322,11 +322,11 @@ export async function playControl(p: any, getHost: GetHost, signal?: AbortSignal
     case 'status':
       return {
         text: `State: ${playState(getHost)}. Play target: ${readPlayTarget()} (play_control always plays in Studio). `
-          + `${win ? 'The window game\'s logs arrive scoped "Game/<scope>"; play_control stop or pause reach it. ' : ''}Log cursor: ${logCursor()}.`,
+          + `${win ? 'The application window\'s logs arrive scoped "Game/<scope>"; play_control stop or pause reach it. ' : ''}Log cursor: ${logCursor()}.`,
       }
     case 'play':
     case 'simulate': {
-      if (win) throw new Error(`A game is running in its own window (${win.status}): stop it first with play_control {"action":"stop"}.`)
+      if (win) throw new Error(`An application is running in its own window (${win.status}): stop it first with play_control {"action":"stop"}.`)
       if (h.engine.isPlayMode) return { text: `Already running (${playState(getHost)}). Use run to keep it going, or stop first to restart.` }
       if (p.input?.length && p.action === 'simulate')
         throw new Error('input drives the player, and Simulate controls none (its Gameplay input is off): use play.')
@@ -334,7 +334,7 @@ export async function playControl(p: any, getHost: GetHost, signal?: AbortSignal
       const steps = planInput(p.input ?? [], h.engine.inputMap)
       const cursor = logCursor()
       if (p.action === 'play') h.engine.startPlay(); else h.engine.startSimulate()
-      await until(() => getHost().engine.isPlayMode, 20000, 'the game to start', signal)
+      await until(() => getHost().engine.isPlayMode, 20000, 'the application to start', signal)
       return run(getHost, p, steps, cursor, signal)
     }
     case 'run': {
@@ -359,12 +359,12 @@ export async function playControl(p: any, getHost: GetHost, signal?: AbortSignal
     case 'stop':
       if (win) {
         windowPlay().stop()
-        await until(() => !isWindowPlayActive(), 15000, 'the game window to close', signal)
-        return { text: 'Stopped the game running in its own window.' }
+        await until(() => !isWindowPlayActive(), 15000, 'the application window to close', signal)
+        return { text: 'Stopped the application running in its own window.' }
       }
       if (!h.engine.isPlayMode) return { text: 'Already editing.' }
       h.engine.stopPlay()
-      await until(() => !getHost().engine.isPlayMode, 20000, 'the game to stop', signal)
+      await until(() => !getHost().engine.isPlayMode, 20000, 'the application to stop', signal)
       return { text: 'Stopped; back to editing. Anything changed during play was discarded.' }
     default:
       throw new Error(`Unknown action ${JSON.stringify(p.action)}.`)

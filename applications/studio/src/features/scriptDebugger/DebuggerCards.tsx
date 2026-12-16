@@ -38,13 +38,13 @@ export function BrowserDebugging() {
     <Card title='Debugging scripts in the browser'>
       <ol className='mt-3 list-decimal space-y-2 pl-5 leading-5'>
         <li>
-          Play the game in a window: <b>Play ▸ Play in window</b>.
+          Play the application in a window: <b>Play ▸ Play in window</b>.
           {target === 'editor' && (
             <Button size='sm' variant='primary' className='ml-2 h-[20px]' onClick={() => writePlayTarget('window')}>Play in window</Button>
           )}
         </li>
         <li>
-          In the game window, press <Kbd>F12</Kbd> (<Kbd>Cmd</Kbd>+<Kbd>Option</Kbd>+<Kbd>I</Kbd> on a Mac) to open the
+          In the application window, press <Kbd>F12</Kbd> (<Kbd>Cmd</Kbd>+<Kbd>Option</Kbd>+<Kbd>I</Kbd> on a Mac) to open the
           browser's developer tools.
         </li>
         <li>
@@ -70,7 +70,7 @@ export function VsCodeDebugging() {
   const stopped = !!session.sessionId && status.stopped.includes(session.sessionId);
   const state = status.error ? `The debug port could not open: ${status.error}`
     : !status.listening ? 'Opening the debug port…'
-    : stopped ? 'The game is stopped in VS Code'
+    : stopped ? 'The application is stopped in VS Code'
     : status.clients > 0 ? `VS Code is attached on port ${status.port}`
     : `Waiting for VS Code on port ${status.port}`;
   const dot = status.error ? 'bg-warning' : stopped ? 'bg-warning' : status.clients > 0 ? 'bg-success' : 'bg-muted animate-pulse';
@@ -95,10 +95,10 @@ export function VsCodeDebugging() {
           In VS Code, set breakpoints in your scripts and press <Kbd>F5</Kbd>: <b>Debug Cleo game</b> plays it for you,
           <b> Attach to the Cleo game</b> waits for Play.
         </li>
-        <li>Press Play: the game plays in a window and stops at VS Code's breakpoints.</li>
+        <li>Press Play: the application plays in a window and stops at VS Code's breakpoints.</li>
       </ol>
       <p className='mt-3 text-ui-sm text-muted'>
-        Cleo's own debugger is off while VS Code is chosen: a game window takes one debugger. To stop at script
+        Cleo's own debugger is off while VS Code is chosen: an application window takes one debugger. To stop at script
         errors, tick <b>Caught Exceptions</b> in VS Code's Breakpoints view (the engine catches every script's
         errors, so they are never "uncaught"). A workspace that already had a launch.json keeps it: add this
         configuration to it.

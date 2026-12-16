@@ -23,9 +23,9 @@ export interface PublishFiles {
   indexHtml: string;
   /** The player+engine modules (static), by their path in the game's folder: game.js, chunks/x-1a2b.js... */
   playerFiles: Record<string, string>;
-  gameBin: ArrayBuffer; // all game data, binary-packed
-  scriptsJs: string;   // per-game scripts as real functions (game.scripts.js)
-  /** The game's icon (features/publish/gameIcons.ts), when the project has one: icon.png and icon.ico. */
+  gameBin: ArrayBuffer; // all application data, binary-packed
+  scriptsJs: string;   // per-application scripts as real functions (game.scripts.js)
+  /** The application's icon (features/publish/gameIcons.ts), when the project has one: icon.png and icon.ico. */
   icons?: { png: ArrayBuffer; ico: ArrayBuffer };
   /**
    * What the page's splash shows (features/publish/splashFiles.ts), by its path beside index.html: Cleo's logo

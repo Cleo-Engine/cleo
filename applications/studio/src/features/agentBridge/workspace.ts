@@ -53,7 +53,7 @@ async function withUnsaved<T>(getHost: GetHost, dirty: boolean, what: string, un
 
 async function openSceneById(getHost: GetHost, id: string, unsaved: 'save' | 'discard' | undefined, signal?: AbortSignal): Promise<void> {
   const e = getHost().engine
-  if (e.isPlayMode) throw new Error('The game is running: play_control {"action":"stop"} first.')
+  if (e.isPlayMode) throw new Error('The application is running: play_control {"action":"stop"} first.')
   if (e.openSceneId === id) { e.setActiveTab(SCENE_TAB_ID); return }
   const current = e.sceneList.find(s => s.id === e.openSceneId)
   const ok = await withUnsaved(getHost, !!e.dirtyTabs[SCENE_TAB_ID], `The open scene "${current?.name ?? '?'}"`, unsaved, () => e.openScene(id))
@@ -102,7 +102,7 @@ export async function workspace(p: any, getHost: GetHost, signal?: AbortSignal):
       const target = sceneOf(getHost, p.scene)
       e.setMainScene(target.id)
       await until(() => getHost().engine.mainSceneId === target.id, 5000, 'the main scene to change', signal)
-      return afterChange(getHost, `"${target.name}" is the main scene: Play from the project and published games start there.`)
+      return afterChange(getHost, `"${target.name}" is the main scene: Play from the project and published applications start there.`)
     }
     case 'duplicateScene': {
       const target = sceneOf(getHost, p.scene)
@@ -134,7 +134,7 @@ export async function workspace(p: any, getHost: GetHost, signal?: AbortSignal):
       const kind = p.kind
       if (!kind || !LIBRARIES[kind]) throw new Error(`openAsset needs kind: ${Object.keys(LIBRARIES).join(', ')}.`)
       if (!p.name) throw new Error('openAsset needs name.')
-      if (e.isPlayMode) throw new Error('The game is running: play_control {"action":"stop"} first.')
+      if (e.isPlayMode) throw new Error('The application is running: play_control {"action":"stop"} first.')
       const items = LIBRARIES[kind](e)
       const asset = byName(items, p.name)
       if (!asset) throw new Error(`No ${kind} named "${p.name}". ${items.length ? `Available: ${items.slice(0, 30).map(i => `"${i.name}"`).join(', ')}.` : 'The project has none.'}`)

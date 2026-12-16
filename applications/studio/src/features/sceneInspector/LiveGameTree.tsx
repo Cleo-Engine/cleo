@@ -21,14 +21,14 @@ export default function LiveGameTree({ filter }: { filter: string }) {
   const rows = useMemo(() => tree ? liveRows(tree.nodes, opened, filter) : [], [tree, opened, filter]);
   const filtering = filter.trim() !== '';
 
-  if (!tree) return <div className='flex-1 min-h-0 px-3 py-2 text-ui-sm text-muted'>Waiting for the game…</div>;
+  if (!tree) return <div className='flex-1 min-h-0 px-3 py-2 text-ui-sm text-muted'>Waiting for the application…</div>;
 
   const toggle = (id: string, open: boolean) => setOpened(prev => new Map(prev).set(id, !open));
   const shown = rows.slice(0, MAX_ROWS);
   const unlisted = tree.total - tree.nodes.length;
 
   return (
-    <div ref={listRef} tabIndex={-1} className='flex-1 min-h-0 overflow-auto px-[5px] pb-1 outline-none' role='tree' aria-label='Game tree'>
+    <div ref={listRef} tabIndex={-1} className='flex-1 min-h-0 overflow-auto px-[5px] pb-1 outline-none' role='tree' aria-label='Application tree'>
       {shown.map(({ node, open }) => {
         const selected = node.id === selectedId;
         const asleep = node.hidden || node.dormant;
@@ -58,7 +58,7 @@ export default function LiveGameTree({ filter }: { filter: string }) {
       })}
       {(rows.length > shown.length || unlisted > 0) && (
         <div className='px-2 py-1 text-ui-sm text-dim'>
-          {unlisted > 0 ? `The game has ${tree.total} nodes; the first ${tree.nodes.length} are listed.` : `${rows.length - shown.length} more match.`}
+          {unlisted > 0 ? `The application has ${tree.total} nodes; the first ${tree.nodes.length} are listed.` : `${rows.length - shown.length} more match.`}
         </div>
       )}
     </div>

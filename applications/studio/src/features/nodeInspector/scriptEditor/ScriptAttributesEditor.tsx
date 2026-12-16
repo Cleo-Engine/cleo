@@ -129,7 +129,7 @@ export default function ScriptAttributesEditor(props: {
         )}
         {v.save && (
           <span className='inline-flex items-center shrink-0 text-dim'
-            title='Saved: the game keeps this field in its saves (@save in the script)'>
+            title='Saved: the application keeps this field in its saves (@save in the script)'>
             <SaveIcon />
           </span>
         )}

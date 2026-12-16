@@ -228,7 +228,7 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
   // playDebugger.js. Answers { ok, result } or { ok: false, error } -- never a rejection across IPC.
   ipcMain.handle('play:debug', async (event, sessionId, method, params) => {
     const entry = windows.get(String(sessionId));
-    if (!entry || entry.ownerId !== event.sender.id) return { ok: false, error: 'No such game window' };
+    if (!entry || entry.ownerId !== event.sender.id) return { ok: false, error: 'No such application window' };
     if (!entry.debug || !entry.debug.attached) return { ok: false, error: 'The debugger is not attached' };
     try {
       return { ok: true, result: await entry.debug.send(String(method), params && typeof params === 'object' ? params : {}) };
@@ -240,9 +240,9 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
   // Attach again after the session was lost. Takes Studio's current exception toggle.
   ipcMain.handle('play:debug-attach', (event, sessionId, options) => {
     const entry = windows.get(String(sessionId));
-    if (!entry || entry.ownerId !== event.sender.id || entry.win.isDestroyed()) return { ok: false, error: 'No such game window' };
+    if (!entry || entry.ownerId !== event.sender.id || entry.win.isDestroyed()) return { ok: false, error: 'No such application window' };
     if (entry.debug && entry.debug.attached) return { ok: true };
-    if (debugPort && debugPort.holds(String(sessionId))) return { ok: false, error: 'VS Code is attached to this game window' };
+    if (debugPort && debugPort.holds(String(sessionId))) return { ok: false, error: 'VS Code is attached to this application window' };
     const owner = event.sender;
     entry.debugOptions = { pauseOnExceptions: !!(options && options.pauseOnExceptions) };
     entry.debug = attachDebugger(entry.win.webContents, payload => send(owner, { sessionId: String(sessionId), ...payload }), entry.debugOptions);

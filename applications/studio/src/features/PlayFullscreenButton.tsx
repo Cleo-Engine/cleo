@@ -46,7 +46,7 @@ export default function PlayFullscreenButton({ target }: { target: RefObject<HTM
   }
   return (
     <button type='button' data-cleo-overlay className={EYE_TRIGGER_CLASS} onClick={toggle}
-      title={full ? 'Leave fullscreen (or hold Esc)' : 'Fullscreen: the game takes every key, browser shortcuts included'}>
+      title={full ? 'Leave fullscreen (or hold Esc)' : 'Fullscreen: the application takes every key, browser shortcuts included'}>
       {full ? <ExitIcon /> : <EnterIcon />}
     </button>
   )

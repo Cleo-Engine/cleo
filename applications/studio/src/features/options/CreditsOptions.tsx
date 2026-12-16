@@ -32,7 +32,7 @@ export default function CreditsOptions() {
     <OptionsPageBody>
       <Section title='Credits' right={
         <button type='button' className='w-5 h-5 text-dim hover:text-fg disabled:opacity-40 disabled:pointer-events-none'
-          title='Copy the credits the published game carries (CREDITS.txt)' aria-label='Copy the credits' disabled={!text}
+          title='Copy the credits the published application carries (CREDITS.txt)' aria-label='Copy the credits' disabled={!text}
           onClick={copy}>
           <CopyIcon />
         </button>
@@ -43,7 +43,7 @@ export default function CreditsOptions() {
           <div className='flex flex-col gap-2'>
             <div className='text-ui-xs text-dim'>
               {shipped.length} of {credits.length} downloaded asset{credits.length === 1 ? '' : 's'} {shipped.length === 1 ? 'ships' : 'ship'} with
-              the game.
+              the application.
             </div>
             {credits.map(c => <CreditRow key={c.key} credit={c} />)}
           </div>
@@ -59,7 +59,7 @@ function CreditRow({ credit }: { credit: SourceCredit }) {
   return (
     <div className={cn('flex items-start gap-2 text-ui-sm', !credit.ships && 'opacity-60')}>
       <span className={cn('mt-px w-3.5 h-3.5 shrink-0', credit.ships ? 'text-success' : 'text-transparent')}
-        title={credit.ships ? 'The published game ships it' : undefined}>
+        title={credit.ships ? 'The published application ships it' : undefined}>
         <CheckCircleIcon />
       </span>
       <div className='flex-1 min-w-0'>

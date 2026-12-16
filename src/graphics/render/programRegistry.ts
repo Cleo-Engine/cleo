@@ -262,7 +262,7 @@ export class ProgramRegistry implements PipelineCacheHost {
         if (!split || !base || !shaderIsShipped(base)) return undefined;
         if (!this._unshippedWarned.has(physical)) {
             this._unshippedWarned.add(physical);
-            Logger.warn(`[shaders] '${physical}' was not shipped with this game; '${split[0]}' draws in its place`, 'Renderer');
+            Logger.warn(`[shaders] '${physical}' was not shipped with this application; '${split[0]}' draws in its place`, 'Renderer');
         }
         let program = this._builtByDescriptor.get(base);
         if (!program) {

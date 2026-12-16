@@ -67,7 +67,7 @@ export function installScanSources(at: GameContentSource, data: PackManifest): v
         header: scan.header,
         read: async (part: number) => {
           const ref = scan.parts[part];
-          if (!ref) throw new Error(`The game has no part ${part} of scan ${id}`);
+          if (!ref) throw new Error(`The application has no part ${part} of scan ${id}`);
           return decodeChunk(await at.source.read(at.header.blobStart + ref.o, ref.l), ref);
         },
       };

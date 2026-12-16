@@ -98,15 +98,15 @@ export const SECTIONS: Record<string, Section> = {
   uiTheme: settingsKey('uiTheme', 'the UI theme: named styles UI elements point at, tokens, fonts'),
   strings: settingsKey('strings', 'string tables: languages and each key\'s text (UI text names keys)'),
   autoloads: {
-    about: 'templates the game makes once at start and carries into every scene (a game manager, a HUD), by name',
+    about: 'templates the application makes once at start and carries into every scene (a game manager, a HUD), by name',
     get: h => (h.engine.projectSettings.autoloads ?? []).map(id => h.engine.templates.find(t => t.id === id)?.name ?? id),
     parse: (h, input) => templatesNamed(h.engine, input),
     put: (h, value) => h.engine.setProjectSettings(prev => ({ ...prev, autoloads: value as string[] })),
   },
   twoD: settingsKey('twoD', 'how the project\'s 2D art is made: pixels per unit, pixel art, sprite order'),
-  splash: settingsKey('splash', 'the published game\'s splash, loading screens and intro cards'),
-  identity: settingsKey('identity', 'the game\'s version, app id, icon and cover'),
-  publish: settingsKey('publish', 'the published game\'s title, window, graphics and left-out scenes; reading it runs the Publish window\'s checks'),
+  splash: settingsKey('splash', 'the published application\'s splash, loading screens and intro cards'),
+  identity: settingsKey('identity', 'the application\'s version, app id, icon and cover'),
+  publish: settingsKey('publish', 'the published application\'s title, window, graphics and left-out scenes; reading it runs the Publish window\'s checks'),
 }
 
 /** The icon's state for the publish checks, as the Publish window measures it. */

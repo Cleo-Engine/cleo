@@ -30,7 +30,7 @@ describe('Play and the browser’s keys', () => {
     expect(read('player', 'session.tsx')).toContain('handle.engine.input.releaseKey = editorReleaseKey();')
   })
 
-  it('asks before a tab closes while a game plays in the browser', () => {
+  it('asks before a tab closes while an application plays in the browser', () => {
     const ctx = read('features', 'EngineContext.tsx')
     expect(ctx).toContain('const playingInBrowser = isPlayMode && !isSimulating && !getShellBridge();')
     expect(ctx).toContain('const blocksUnload = hasUnsavedWork || playingInBrowser;')
@@ -61,7 +61,7 @@ describe('Play and the browser’s keys', () => {
     const viewport = read('features', 'EngineViewport.tsx')
     expect(viewport).toContain('{isPlayMode && !isSimulating && canPlayFullscreen() && <PlayFullscreenButton target={viewportRef} />}')
     const button = read('features', 'PlayFullscreenButton.tsx')
-    expect(button).toContain("title={full ? 'Leave fullscreen (or hold Esc)' : 'Fullscreen: the game takes every key, browser shortcuts included'}")
+    expect(button).toContain("title={full ? 'Leave fullscreen (or hold Esc)' : 'Fullscreen: the application takes every key, browser shortcuts included'}")
     expect(button).toContain('!!document.fullscreenEnabled && !getShellBridge()')
     expect(button).toContain('<svg')
   })

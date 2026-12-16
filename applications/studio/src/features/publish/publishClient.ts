@@ -98,8 +98,8 @@ async function loadPlayerTemplates(config: any): Promise<PlayerTemplates & { bui
   }
   if (build?.contract !== PLAYER_CONTRACT || !Array.isArray(build.core))
     throw new Error(
-      `Player bundle is out of date: it was built for game format v${build?.contract ?? 1}, but this Studio ` +
-      `produces v${PLAYER_CONTRACT}. Publishing now would ship a game missing features the packer ` +
+      `Player bundle is out of date: it was built for application format v${build?.contract ?? 1}, but this Studio ` +
+      `produces v${PLAYER_CONTRACT}. Publishing now would ship an application missing features the packer ` +
       `emits (terrain shape, animation fields). ${STALE_PLAYER_HINT}`
     );
 

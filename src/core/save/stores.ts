@@ -157,7 +157,7 @@ export function createIndexedDbSaveStore(options: IndexedDbSaveStoreOptions): Sa
     const factory = options.indexedDB ?? (globalThis as any).indexedDB as IDBFactory | undefined;
     let opening: Promise<IDBDatabase> | null = null;
     const open = (): Promise<IDBDatabase> => {
-        if (!factory) return Promise.reject(new Error('This browser has no IndexedDB, so the game cannot save.'));
+        if (!factory) return Promise.reject(new Error('This browser has no IndexedDB, so the application cannot save.'));
         opening ??= new Promise<IDBDatabase>((resolve, reject) => {
             const req = factory.open(dbName, 1);
             req.onupgradeneeded = () => {

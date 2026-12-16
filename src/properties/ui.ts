@@ -139,8 +139,8 @@ declareProperties(UIRootNode, 'Canvas', [
     ] },
     // Its own card in the inspector: how it behaves opened as a screen (UI.screens.push).
     { title: 'Screen stack', when: screen, props: [
-        { key: 'pausesGame', label: 'Pauses game', type: Boolean },
-        { key: 'blocksGameInput', label: 'Blocks game input', type: Boolean },
+        { key: 'pausesGame', label: 'Pauses application', type: Boolean },
+        { key: 'blocksGameInput', label: 'Blocks application input', type: Boolean },
         { key: 'freesCursor', label: 'Frees cursor', type: Boolean },
         { key: 'blocksBelow', label: 'Blocks below', type: Boolean },
         { key: 'closeOnCancel', label: 'Close on Cancel', type: Boolean },

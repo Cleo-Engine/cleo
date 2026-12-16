@@ -10,8 +10,8 @@ export default function NotShippedNotice({ node }: { node: Node | null | undefin
   if (!off) return null
   return (
     <div className='text-ui-sm text-warning bg-warning/15 px-2 py-1'>
-      Not shipped: this project leaves the {off.label} feature out of its games (Project ▸ Features). The node stays
-      in the scene; a published game drops it.
+      Not shipped: this project leaves the {off.label} feature out of its applications (Project ▸ Features). The node stays
+      in the scene; a published application drops it.
     </div>
   )
 }

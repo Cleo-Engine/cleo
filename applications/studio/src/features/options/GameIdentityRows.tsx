@@ -48,7 +48,7 @@ export default function GameIdentityRows({ projectName }: { projectName: string 
     // Emptied: back to the one its installers had (frozen again at the next publish).
     if (!typed) setIdentity({ appId: '' })
     else if (clean) setIdentity({ appId: clean })
-    else toast.warning(`"${typed}" is not an app id: use reverse-DNS, like com.studio.game.`)
+    else toast.warning(`"${typed}" is not an app id: use reverse-DNS, like com.studio.application.`)
     setAppId(null)
   }
 

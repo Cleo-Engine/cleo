@@ -257,7 +257,7 @@ const EngineContext = createContext<{
    * it is the running play scene: edits to it are live and die on Stop.
    */
   inspectedScene: Scene;
-  mainScene: Scene; // the game scene (editorScene may be a template/material preview scene)
+  mainScene: Scene; // the application scene (editorScene may be a template/material preview scene)
   eventEmitter: EventEmitter;
   selectedNode: string | null;
   isGizmoDragging: boolean;
@@ -9217,7 +9217,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   };
   const startMovieSession = () => new Promise<Scene | null>(resolve => { void startSession(false, resolve); });
   const startPlayFromSave = async (slot: string) => {
-    if (startedRef.current || isWindowPlayActive()) { Logger.warn('Stop the game first, then play from a save', 'Studio'); return; }
+    if (startedRef.current || isWindowPlayActive()) { Logger.warn('Stop the application first, then play from a save', 'Studio'); return; }
     let doc: SaveDocument | null = null;
     try { doc = await playSaveStore(activeProjectId()).read(slot); }
     catch (e) { Logger.error(`Play from save: "${slot}" cannot be read: ${(e as Error)?.message ?? e}`, 'Studio'); return; }
@@ -9299,7 +9299,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // shaders are built now, before the game starts, instead of on its first spawn.
     const fresh = unplacedTemplates(templatesRef.current, editorSceneRef.current).filter(t => !preparedTemplatesRef.current.has(t));
     if (fresh.length) {
-      const load = beginLoad('Starting the game', [{ id: 'shaders', label: 'Compiling shaders', weight: 1 }], 'overlay', { showAfterMs: 150 });
+      const load = beginLoad('Starting the application', [{ id: 'shaders', label: 'Compiling shaders', weight: 1 }], 'overlay', { showAfterMs: 150 });
       try {
         await prepareSceneShaders(instance.renderer, editorSceneRef.current, load.step('shaders'), shaderPrepAbortRef.current.signal,
                                   undefined, spawnablesOf(editorSceneRef.current, fresh), scriptEffects);

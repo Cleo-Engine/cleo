@@ -161,7 +161,7 @@ export function creditsText(credits: readonly SourceCredit[], game: { name: stri
   const out = [
     `Credits: ${game.name}`,
     '',
-    'Assets made by others that this game uses, who made them, and the licenses they are used under.',
+    'Assets made by others that this application uses, who made them, and the licenses they are used under.',
   ]
   for (const [sourceName, list] of groups) {
     const heading = list.find(c => c.provenance.sourceCredit)?.provenance.sourceCredit ?? `From ${sourceName}`
@@ -187,9 +187,9 @@ export function licenseChecks(credits: readonly SourceCredit[]): { severity: 'wa
   const noDerivatives = shipped.filter(c => l(c).noDerivatives)
   const shareAlike = shipped.filter(c => l(c).shareAlike)
   if (editorial.length)
-    out.push({ severity: 'warning', message: `${names(editorial)} ${editorial.length === 1 ? 'has' : 'have'} an editorial license: only for news and events of public interest, not for a game.` })
+    out.push({ severity: 'warning', message: `${names(editorial)} ${editorial.length === 1 ? 'has' : 'have'} an editorial license: only for news and events of public interest, not for an application.` })
   if (nonCommercial.length)
-    out.push({ severity: 'warning', message: `${names(nonCommercial)} ${nonCommercial.length === 1 ? 'is' : 'are'} not for commercial use: the game may not be sold or earn money while it ships ${nonCommercial.length === 1 ? 'it' : 'them'}.` })
+    out.push({ severity: 'warning', message: `${names(nonCommercial)} ${nonCommercial.length === 1 ? 'is' : 'are'} not for commercial use: the application may not be sold or earn money while it ships ${nonCommercial.length === 1 ? 'it' : 'them'}.` })
   if (noDerivatives.length)
     out.push({ severity: 'warning', message: `${names(noDerivatives)} may not be shared changed (NoDerivatives): ship ${noDerivatives.length === 1 ? 'it' : 'them'} as downloaded, at the original texture size.` })
   if (shareAlike.length)
@@ -197,7 +197,7 @@ export function licenseChecks(credits: readonly SourceCredit[]): { severity: 'wa
   const credited = shipped.filter(c => l(c).attributionRequired).length
   out.push({
     severity: 'info',
-    message: `CREDITS.txt, beside the game, names the ${shipped.length} downloaded asset${shipped.length === 1 ? '' : 's'} it ships${credited ? ` (${credited} of them must be credited)` : ''}. Keep it with the game.`,
+    message: `CREDITS.txt, beside the application, names the ${shipped.length} downloaded asset${shipped.length === 1 ? '' : 's'} it ships${credited ? ` (${credited} of them must be credited)` : ''}. Keep it with the application.`,
   })
   return out
 }

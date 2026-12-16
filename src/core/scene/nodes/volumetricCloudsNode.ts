@@ -61,7 +61,7 @@ export interface VolumetricCloudsOptions {
     enabled?: boolean;
     opacity?: number;         // 0..1 — final composite opacity
     // Sky bake
-    bakeIntoSky?: boolean;    // play mode / published games draw the clouds baked into the sky cubemap
+    bakeIntoSky?: boolean;    // play mode / published applications draw the clouds baked into the sky cubemap
     previewBake?: boolean;    // Studio shows the baked sky instead of the live raymarch
     bakeResolution?: number;  // cubemap face size of the bake (256 / 512 / 1024)
     autoRebake?: boolean;     // during play, re-bake (a face per frame) once the sun has moved ~2 degrees

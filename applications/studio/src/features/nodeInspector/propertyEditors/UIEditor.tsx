@@ -118,7 +118,7 @@ function PreviewState({ node }: { node: UINode }) {
     const looks = node.nodeType === 'uiButton' ? LOOKS : LOOKS.filter(l => l.value === 'none' || l.value === 'focused');
     const value = authoring.forced.get(node.id) ?? 'none';
     return (
-        <div className='flex items-center gap-2 px-1 pt-2' title='How it is shown in UI mode only: what the game shows is unchanged'>
+        <div className='flex items-center gap-2 px-1 pt-2' title='How it is shown in UI mode only: what the application shows is unchanged'>
             <span className='w-24 shrink-0 text-ui-sm text-muted'>Preview state</span>
             <SegmentedControl<UIForcedState | 'none'> size='sm' value={value} options={looks}
                 onChange={v => uiAuthoring.setForced(node.id, v === 'none' ? null : v)} />

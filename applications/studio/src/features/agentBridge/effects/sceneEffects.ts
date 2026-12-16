@@ -144,7 +144,7 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
           supports ??= supportsOf(scene)
           const under = supportBelow(supports, b, s => s === n || isUnder(s, n))
           if (!under) out.push(warn(`${path(n)} (mass ${any.mass}) falls: no static collider, landscape or tilemap under its footprint.`))
-          else if (under.gap > 0.5) out.push(note(`${path(n)} (mass ${any.mass}) drops ${under.gap.toFixed(1)} m onto ${path(under.node)} when the game starts.`))
+          else if (under.gap > 0.5) out.push(note(`${path(n)} (mass ${any.mass}) drops ${under.gap.toFixed(1)} m onto ${path(under.node)} when the application starts.`))
         }
       }
     }
@@ -153,7 +153,7 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
       out.push(warn(`${path(n)}: a Character not under a Collider has no body: it neither moves nor collides. Put it under a Collider holding its capsule.`))
     }
     // Seen or not.
-    if (n.visible === false && inside.has(n) && input.touched.includes(n)) out.push(note(`${path(n)} is hidden (visible: false): the game does not show it.`))
+    if (n.visible === false && inside.has(n) && input.touched.includes(n)) out.push(note(`${path(n)} is hidden (visible: false): the application does not show it.`))
     const sc = n.scale
     if (sc && (sc[0] === 0 || sc[1] === 0 || sc[2] === 0)) out.push(warn(`${path(n)} has a scale of 0: it is invisible and its shapes are flat.`))
   }
@@ -171,7 +171,7 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
         const unseen = input.touched.filter(t => visual.includes(t) || walkSome(t, c => visual.includes(c)))
           .filter(t => { const b = subtreeBounds(t); return !!b && outOfView(cam as any, b) })
         if (unseen.length) {
-          out.push(note(`The game camera (${path(cam)}) does not see ${unseen.slice(0, 3).map(path).join(', ')}${unseen.length > 3 ? ` and ${unseen.length - 3} more` : ''} where it starts. capture {"camera":"game"} shows its view.`))
+          out.push(note(`The application camera (${path(cam)}) does not see ${unseen.slice(0, 3).map(path).join(', ')}${unseen.length > 3 ? ` and ${unseen.length - 3} more` : ''} where it starts. capture {"camera":"game"} shows its view.`))
         }
       }
       // Lighting: meshes and nothing to light them but the environment.

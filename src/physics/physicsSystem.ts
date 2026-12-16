@@ -1828,7 +1828,7 @@ export class PhysicsSystem {
     if (!this.reactionsSupported) {
       if (!this._saidNoReactions && this._world) {
         this._saidNoReactions = true;
-        Logger.info(`Reactions run only on the Jolt physics backend; this game runs on ${this.backend}, so its characters do not react to hits with their bodies.`, 'Physics');
+        Logger.info(`Reactions run only on the Jolt physics backend; this application runs on ${this.backend}, so its characters do not react to hits with their bodies.`, 'Physics');
       }
       return null;
     }
