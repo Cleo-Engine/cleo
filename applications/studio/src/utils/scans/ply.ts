@@ -1,6 +1,7 @@
 // PLY: a text header naming elements and their properties, then the elements' records one after another, as text
 // or as little- or big-endian binary. A scan is its `vertex` element; a PLY with faces is a mesh (not a scan), and
-// a vertex element carrying f_dc_0, scale_0, rot_0 and opacity is a Gaussian splat capture (splatFormats.ts reads
+// a vertex element carrying f_dc_0, scale_0, rot_0 and an opacity (`opacity`, or `opacity_linear`) is a Gaussian splat
+// capture (splatFormats.ts reads
 // those; here they can also be read as points, each centre with its base colour).
 //
 // Records are streamed: a window of the file at a time, decoded into the values of the properties asked for.
@@ -146,7 +147,8 @@ export function plyKind(header: PlyHeader): 'pointCloud' | 'splats' | 'mesh' {
   const vertex = plyElement(header, 'vertex')
   if (!vertex) throw new Error('The PLY file has no vertex element')
   const names = new Set(vertex.properties.map(p => p.name))
-  if (names.has('f_dc_0') && names.has('scale_0') && names.has('rot_0') && names.has('opacity')) return 'splats'
+  const opacity = names.has('opacity') || names.has('opacity_linear')
+  if (names.has('f_dc_0') && names.has('scale_0') && names.has('rot_0') && opacity) return 'splats'
   return 'pointCloud'
 }
 

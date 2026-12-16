@@ -247,6 +247,7 @@ export async function buildSplats(file: Blob, probe: ScanProbe, decision: ScanBu
       origin: [frame.origin[0], frame.origin[1], frame.origin[2]],
       partCounts,
       nodes: { parent, cell: cells, bounds: nodeBounds },
+      ...(source.antialiased ? { antialiased: true } : {}),
     }
     const blob = new Blob([containerHead(SPLATS_MAGIC, header, lengths) as Uint8Array<ArrayBuffer>, ...parts])
     report(1, 'Built')

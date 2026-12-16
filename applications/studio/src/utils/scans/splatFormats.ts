@@ -20,9 +20,10 @@ export function degreeOfRestCount(rest: number): number {
 }
 
 /**
- * A splat PLY's splats. The file stores opacity as a logit, scales as logarithms and the rotation as rot_0..3 =
- * w, x, y, z; its f_rest_* are channel-major (f_rest_{c*M+k}, M per channel), turned here into coefficient k
- * channel c at k*3+c.
+ * A splat PLY's splats. The file stores opacity as a logit (`opacity`; some writers store it as it is, 0..1, as
+ * `opacity_linear`), scales as logarithms and the rotation as rot_0..3 = w, x, y, z; its f_rest_* are channel-major
+ * (f_rest_{c*M+k}, M per channel), turned here into coefficient k channel c at k*3+c. A `SplatRenderMode: mip` comment
+ * says the capture is drawn antialiased.
  */
 export function openPlySplats(win: FileWindow, header: PlyHeader): SplatSource {
   if (plyKind(header) !== 'splats') throw new Error('This PLY file holds no Gaussian splats')
@@ -31,7 +32,10 @@ export function openPlySplats(win: FileWindow, header: PlyHeader): SplatSource {
   const degree = degreeOfRestCount(restCount)
   const perChannel = Math.floor(restCount / 3)
   const K = shCoefficients(degree)
-  const wanted = ['x', 'y', 'z', 'f_dc_0', 'f_dc_1', 'f_dc_2', 'opacity', 'scale_0', 'scale_1', 'scale_2', 'rot_0', 'rot_1', 'rot_2', 'rot_3']
+  // A logit when the file has one, else the opacity itself.
+  const linearOpacity = !vertex.properties.some(p => p.name === 'opacity')
+  const wanted = ['x', 'y', 'z', 'f_dc_0', 'f_dc_1', 'f_dc_2', linearOpacity ? 'opacity_linear' : 'opacity',
+    'scale_0', 'scale_1', 'scale_2', 'rot_0', 'rot_1', 'rot_2', 'rot_3']
   const REST = wanted.length
   for (let k = 0; k < K; k++) for (let c = 0; c < 3; c++) wanted.push(`f_rest_${c * perChannel + k}`)
   const W = wanted.length
@@ -41,6 +45,7 @@ export function openPlySplats(win: FileWindow, header: PlyHeader): SplatSource {
     declaredCount: vertex.count,
     shDegree: degree,
     defaultUp: '-y',
+    antialiased: header.comments.some(c => /^SplatRenderMode\s*:\s*mip\b/i.test(c)),
     async stream(onBatch, onProgress) {
       const out = new SplatBatchWriter(onBatch, degree)
       const S = out.shStride
@@ -54,7 +59,7 @@ export function openPlySplats(win: FileWindow, header: PlyHeader): SplatSource {
           b.color[j * 3] = 0.5 + SH_C0 * values[row + 3]
           b.color[j * 3 + 1] = 0.5 + SH_C0 * values[row + 4]
           b.color[j * 3 + 2] = 0.5 + SH_C0 * values[row + 5]
-          b.opacity[j] = sigmoid(values[row + 6])
+          b.opacity[j] = linearOpacity ? Math.min(1, Math.max(0, values[row + 6])) : sigmoid(values[row + 6])
           b.scales[j * 3] = Math.exp(values[row + 7])
           b.scales[j * 3 + 1] = Math.exp(values[row + 8])
           b.scales[j * 3 + 2] = Math.exp(values[row + 9])

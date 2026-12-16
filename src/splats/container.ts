@@ -67,6 +67,11 @@ export interface SplatsHeader {
     partCounts: number[];
     /** The tree the parts make. */
     nodes: SplatNodeTable;
+    /**
+     * Drawn antialiased: a splat smaller than a pixel keeps what it covers, its opacity spread over the pixel it is
+     * widened to, as the capture was made to be seen. Absent: widened at full opacity, the usual way.
+     */
+    antialiased?: boolean;
 }
 
 /** A splat payload's tree, the other way round: each node's children, and the roots. */

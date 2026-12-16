@@ -16,6 +16,7 @@ struct SplatVertexUniforms {
     u_params: vec4<f32>,         // least opacity drawn, brightness, the view's tan(fov/2) x, y
     u_cropMin: vec4<f32>,        // xyz (local), w = 1 when the crop is on
     u_cropMax: vec4<f32>,
+    u_mode: vec4<f32>,           // x = 1: antialiased (a splat's opacity spread over the pixel it is widened to); 0, 0, 0
 };
 @group(1) @binding(0) var<uniform> u_splat: SplatVertexUniforms;
 
@@ -95,9 +96,17 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32, @location(0) index: u32) -> 
             vec3<f32>(fx * x / (z * z), fy * y / (z * z), 0.0));
     }
     let screen = j * viewSigma * transpose(j);
-    let a = screen[0][0] + 0.3;
+    // Nothing thinner than a third of a pixel. An antialiased capture keeps what the splat covers instead: widened,
+    // its opacity falls by as much as its area grew.
+    let a0 = screen[0][0];
+    let d0 = screen[1][1];
     let b = screen[1][0];
-    let d = screen[1][1] + 0.3;
+    let a = a0 + 0.3;
+    let d = d0 + 0.3;
+    var opacity = centre.w;
+    if (u_splat.u_mode.x > 0.5) {
+        opacity = opacity * sqrt(max(a0 * d0 - b * b, 0.0) / max(a * d - b * b, 1e-12));
+    }
 
     // The ellipse's axes: the 2x2 covariance's eigenvectors, as long as three standard deviations.
     let mid = 0.5 * (a + d);
@@ -121,7 +130,7 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32, @location(0) index: u32) -> 
     var out: SplatVaryings;
     out.position = vec4<f32>(clip.xy + offsetPx * 2.0 / u_splat.u_viewport.xy * clip.w, clip.z, clip.w);
     out.local = corner * 3.0;
-    out.opacity = centre.w;
+    out.opacity = opacity;
     let colour = textureLoad(u_colour_texture, splatTexel(index), 0).rgb;
     out.color = splatSrgbToLinear(max(colour, vec3<f32>(0.0))) * u_splat.u_params.y;
     return out;

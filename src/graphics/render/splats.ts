@@ -265,6 +265,7 @@ export class SplatPasses {
                                             1 / Math.max(1e-6, projection[0]), 1 / Math.max(1e-6, projection[5])]);
             shaders.setUniform('u_cropMin', [node.cropMin[0], node.cropMin[1], node.cropMin[2], node.cropEnabled ? 1 : 0]);
             shaders.setUniform('u_cropMax', [node.cropMax[0], node.cropMax[1], node.cropMax[2], 0]);
+            shaders.setUniform('u_mode', [node.stream.header?.antialiased ? 1 : 0, 0, 0, 0]);
             shaders.setUniform('u_splatFrag', [this._view.preExposure, 0, 0, 0]);
             pass.setVertexBuffer(0, gpu.order);
             if (gpu.sortedOnGpu && gpu.gpuSort) {

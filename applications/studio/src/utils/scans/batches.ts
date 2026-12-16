@@ -36,6 +36,11 @@ export interface SplatSource {
   declaredCount: number
   shDegree: number
   defaultUp: ScanUp
+  /**
+   * The capture was made to be drawn antialiased: a splat smaller than a pixel keeps its size on screen and spreads its
+   * opacity over it, rather than growing to a pixel at full opacity (a PLY that says `SplatRenderMode: mip`).
+   */
+  antialiased?: boolean
   /** Read every splat, in file order. Can be called more than once. Resolves with how many were read. */
   stream(onBatch: SplatSink, onProgress?: ReadProgress): Promise<number>
   close(): void

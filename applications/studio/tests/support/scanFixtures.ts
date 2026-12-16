@@ -164,18 +164,22 @@ export function plyPoints(points: TestPoint[], opts: PlyPointOptions): Uint8Arra
 }
 
 /** A splat PLY of `degree`, stored as the format does: logit opacity, log scales, channel-major f_rest. */
-export function splatPly(splats: TestSplat[], degree: number, format: PlyFormat = 'binary_little_endian'): Uint8Array {
+export function splatPly(splats: TestSplat[], degree: number, format: PlyFormat = 'binary_little_endian',
+                         options: { linearOpacity?: boolean; comments?: string[] } = {}): Uint8Array {
   const K = shCoefficients(degree)
   const props: PlyProp[] = ['x', 'y', 'z', 'nx', 'ny', 'nz', 'f_dc_0', 'f_dc_1', 'f_dc_2'].map(name => ({ name, type: 'float' }))
   for (let i = 0; i < K * 3; i++) props.push({ name: `f_rest_${i}`, type: 'float' })
-  for (const name of ['opacity', 'scale_0', 'scale_1', 'scale_2', 'rot_0', 'rot_1', 'rot_2', 'rot_3']) props.push({ name, type: 'float' })
+  // Opacity as a logit, or (`linearOpacity`, as some writers store it) as it is, under `opacity_linear`.
+  for (const name of [options.linearOpacity ? 'opacity_linear' : 'opacity', 'scale_0', 'scale_1', 'scale_2', 'rot_0', 'rot_1', 'rot_2', 'rot_3']) {
+    props.push({ name, type: 'float' })
+  }
   const rows = splats.map(s => {
     const row: number[] = [...s.position, 0, 0, 0, ...s.color.map(c => (c - 0.5) / SH_C0)]
     for (let c = 0; c < 3; c++) for (let k = 0; k < K; k++) row.push(s.sh[k * 3 + c])
-    row.push(Math.log(s.opacity / (1 - s.opacity)), ...s.scale.map(Math.log), ...s.rotation)
+    row.push(options.linearOpacity ? s.opacity : Math.log(s.opacity / (1 - s.opacity)), ...s.scale.map(Math.log), ...s.rotation)
     return row
   })
-  return plyFile(format, [{ name: 'vertex', props, rows }])
+  return plyFile(format, [{ name: 'vertex', props, rows }], options.comments ?? [])
 }
 
 /**

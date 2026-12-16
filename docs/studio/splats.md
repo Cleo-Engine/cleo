@@ -16,6 +16,10 @@ thousand. The node draws each region at the level its view needs, finest where t
 
 It is the **Gaussian splats** feature (Project ▸ Features ▸ Data).
 
+A splat PLY can store each splat's opacity as a logit (`opacity`) or as it is (`opacity_linear`); Studio reads either.
+A capture made to be drawn antialiased (its PLY says `SplatRenderMode: mip`) is drawn that way, so its small splats
+fade as they shrink on screen instead of shimmering.
+
 1. **Import the capture**: drop a `.ply`, `.splat` or `.spz` file on the Assets panel, or Import. The import modal
    checks it with you (below), then Studio builds it into a splat asset (`.splats`) in the folder you are in.
 2. **Drag the asset into the scene**, or add a Gaussian Splats node from the Add palette (Data) and pick its asset.

@@ -134,6 +134,23 @@ describe('the splat encoder', () => {
     }, 60_000)
   }
 
+  it('reads a PLY that stores opacity as it is (opacity_linear), and one made to be drawn antialiased', async () => {
+    const originals = testSplats(500, 1, 21)
+    const file = blobOf(splatPly(originals, 1, 'binary_little_endian', { linearOpacity: true, comments: ['SplatRenderMode: mip'] }))
+    const probe = await probeScan(file)
+    expect(probe).toMatchObject({ kind: 'splats', canBeSplats: true, count: 500 })
+    const built = await buildSplats(file, probe, { kind: 'splats', up: 'y', units: 'm', centre: false, maxPoints: null, minOpacity: 0 })
+    expect(built.header.antialiased).toBe(true)
+    const { splats } = await readParts(built.blob)
+    const want = [...originals.map(o => o.opacity)].sort((x, y) => x - y)
+    const got = splats.map(s => s.opacity).sort((x, y) => x - y)
+    got.forEach((v, i) => expect(Math.abs(v - want[i])).toBeLessThan(1e-6))
+    // A file that says nothing of its render mode draws the usual way.
+    const plain = blobOf(splatPly(originals, 1))
+    const usual = await buildSplats(plain, await probeScan(plain), { kind: 'splats', up: 'y', units: 'm', centre: false, maxPoints: null, minOpacity: 0 })
+    expect(usual.header.antialiased).toBeUndefined()
+  })
+
   it('drops splats under the opacity floor and keeps a deterministic subsample', async () => {
     const originals = testSplats(4000, 1, 5)
     const file = blobOf(splatPly(originals, 1))
