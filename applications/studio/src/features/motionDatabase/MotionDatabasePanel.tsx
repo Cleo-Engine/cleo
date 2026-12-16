@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  extrapolatePath, humanoidSlotOf, motionSettings, motionTableFor, searchMotion,
-  type AnimatedModel, type Animator, type MotionDatabase, type MotionDatabaseEntry, type ModelNode, type PredictedPath,
+  entrySpans, extrapolatePath, humanoidSlotOf, measureClipSlope, motionSettings, motionTableFor, searchMotion,
+  type AnimatedModel, type Animator, type MotionAttribute, type MotionDatabase, type MotionDatabaseEntry, type ModelNode, type PredictedPath,
 } from 'cleo'
-import { Button, CloseIcon, Collapsable, ComboPanel, DocScope, Field, Hint, NumberInput, Popover, Select, TextInput, cn, type ComboChoice } from '@cleo/app-kit/ui'
+import { Button, CloseIcon, Collapsable, ComboPanel, DocScope, Field, Hint, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, NumberInput, OptionalNumberInput, Popover, Select, TextInput, cn, type ComboChoice } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { firstSkinnedModelNode } from '../../utils/animationFields'
@@ -12,7 +12,8 @@ import { machinesInNodeJson } from '../../utils/projectTriggers'
 import { useMotionDatabaseSession } from './MotionDatabaseContext'
 import TagChips from './TagChips'
 import { tagUse, tagUseText, unusedTagReason, type NamedMachine, type TagUse } from './tagUse'
-import { AddAllIcon, AddIcon, MirrorIcon, SaveDiskIcon, SteerIcon } from './motionDatabaseIcons'
+import { AddAllIcon, AddIcon, AttributeIcon, JumpIcon, MeasureIcon, MirrorIcon, ObstacleIcon, SaveDiskIcon, SlopeIcon, SteerIcon } from './motionDatabaseIcons'
+import { withWholeValue } from './spans'
 
 // The motion database tab's Properties: the clips it plays (picked here, played in the viewport and their stretches
 // marked on the Timeline below it), with what tags and mirrored or not; how it matches (the weight of each thing it
@@ -21,6 +22,7 @@ import { AddAllIcon, AddIcon, MirrorIcon, SaveDiskIcon, SteerIcon } from './moti
 
 const card = 'w-full p-2 flex flex-col gap-1'
 const icon = 'block h-3.5 w-3.5'
+const joinedItem = 'flex h-6 w-7 items-center justify-center text-muted hover:bg-control-hover hover:text-fg disabled:opacity-40'
 
 /** A tag list with its key dropped when it is empty. */
 const withTags = (entry: MotionDatabaseEntry, tags: string[]): MotionDatabaseEntry =>
@@ -32,8 +34,87 @@ function stretchText(entry: MotionDatabaseEntry): string {
   return [r ? `${r} range${r === 1 ? '' : 's'}` : 'whole clip', x ? `${x} cut` : ''].filter(Boolean).join(' · ')
 }
 
-function EntryRow({ entry, index, selected, clips, use, suggestions, onSelect, onChange, onRemove }: {
+/** The selected row's attribute values, and its vault or climb and its jump: what the Timeline's lanes and marks hold too. */
+function EntryDetails({ entry, attributes, measure, onChange }: {
+  entry: MotionDatabaseEntry; attributes: readonly { name: string; default: number }[]
+  /** The slope its clip climbs over each stretch the search uses, or null when the clip is not here to measure. */
+  measure: () => [number, number, number][] | null
+  onChange: (e: MotionDatabaseEntry, label: string) => void
+}) {
+  const t = entry.traverse, j = entry.jump
+  return (
+    <div className='flex flex-col gap-1 border-t border-border-subtle pt-1'>
+      {attributes.map(a => {
+        const v = entry.values?.[a.name]
+        const slope = /slope/i.test(a.name)
+        return (
+          <div key={a.name} className='flex items-center gap-1 text-ui-sm'>
+            <span className='w-[72px] shrink-0 truncate text-muted' title={`This clip's ${a.name}: one value for all of it, or stretches on the Timeline's ${a.name} lane`}>{a.name}</span>
+            {Array.isArray(v) ? (
+              <span className='min-w-0 flex-1 truncate text-dim' title='Set by stretch on the Timeline'>{v.length} stretch{v.length === 1 ? '' : 'es'} on the Timeline</span>
+            ) : (
+              <OptionalNumberInput className='min-w-0 flex-1' value={typeof v === 'number' ? v : undefined} placeholder={String(a.default)}
+                title={`The whole clip's ${a.name}; empty is the database's default`}
+                onChange={x => onChange(withWholeValue(entry, a.name, x === undefined ? null : x), `Set ${a.name}`)} />
+            )}
+            {slope && (
+              <Button size='icon' variant='ghost' title={`Measure the ${a.name} the capture walks on, stretch by stretch, from its feet`}
+                onClick={() => { const spans = measure(); if (spans?.length) onChange({ ...entry, values: { ...(entry.values ?? {}), [a.name]: spans } }, `Measure ${a.name}`) }}>
+                <span className={icon}><MeasureIcon /></span>
+              </Button>
+            )}
+            {v !== undefined && (
+              <Button size='icon' variant='ghost' title={`Take the clip's ${a.name} off (the default again)`}
+                onClick={() => onChange(withWholeValue(entry, a.name, null), `Clear ${a.name}`)}>
+                <span className={icon}><CloseIcon /></span>
+              </Button>
+            )}
+          </div>
+        )
+      })}
+      {t ? (
+        <div className='flex flex-wrap items-center gap-1 text-ui-sm' title='A vault or climb: where its hands meet the obstacle (a mark on the Timeline), how high it is, how deep'>
+          <span className='w-[72px] shrink-0 text-muted'>Obstacle</span>
+          <label className='flex items-center gap-1'>at<NumberInput className='w-16' value={t.contact} step={1 / 30} min={0} onChange={c => onChange({ ...entry, traverse: { ...t, contact: c } }, 'Contact')} /></label>
+          <label className='flex items-center gap-1'>high<NumberInput className='w-14' value={t.height} step={0.05} min={0} onChange={h => onChange({ ...entry, traverse: { ...t, height: h } }, 'Obstacle height')} /></label>
+          <label className='flex items-center gap-1'>deep<OptionalNumberInput className='w-14' value={t.depth} step={0.05} min={0} placeholder='–' onChange={d => onChange({ ...entry, traverse: { contact: t.contact, height: t.height, ...(d !== undefined ? { depth: d } : {}) } }, 'Obstacle depth')} /></label>
+          <Button size='icon' variant='ghost' title='Not a vault or climb' onClick={() => onChange((({ traverse: _t, ...r }) => r)(entry), 'Not a traversal')}>
+            <span className={icon}><CloseIcon /></span>
+          </Button>
+        </div>
+      ) : null}
+      {j ? (
+        <div className='flex flex-wrap items-center gap-1 text-ui-sm' title='A jump: when the last foot leaves the ground and the first touches it again (marks on the Timeline)'>
+          <span className='w-[72px] shrink-0 text-muted'>Jump</span>
+          <label className='flex items-center gap-1'>off<NumberInput className='w-16' value={j.takeoff} step={1 / 30} min={0} onChange={v => onChange({ ...entry, jump: { ...j, takeoff: Math.min(v, j.land) } }, 'Take-off')} /></label>
+          <label className='flex items-center gap-1'>lands<NumberInput className='w-16' value={j.land} step={1 / 30} min={0} onChange={v => onChange({ ...entry, jump: { ...j, land: Math.max(v, j.takeoff) } }, 'Landing')} /></label>
+          <Button size='icon' variant='ghost' title='Not a jump' onClick={() => onChange((({ jump: _j, ...r }) => r)(entry), 'Not a jump')}>
+            <span className={icon}><CloseIcon /></span>
+          </Button>
+        </div>
+      ) : null}
+      {!t && !j && (
+        <div className='flex items-center gap-1 text-ui-sm'>
+          <span className='w-[72px] shrink-0 text-muted' title='Mark this clip as a vault or climb, or as a jump, for a state that moves Over or in the Air'>Marks</span>
+          <div className={JOINED_GROUP_CLASS}>
+            <button type='button' className={joinedItem} title='Mark it a vault or climb: where its hands meet the obstacle, how high and deep it is'
+              onClick={() => { const at = entry.ranges?.[0] ? (entry.ranges[0][0] + entry.ranges[0][1]) / 2 : 1; onChange({ ...entry, traverse: { contact: +at.toFixed(3), height: 0.8 } }, 'A traversal') }}>
+              <span className={icon}><ObstacleIcon /></span>
+            </button>
+            <button type='button' className={cn(joinedItem, JOINED_DIVIDER_CLASS)} title='Mark it a jump: when it leaves the ground and lands'
+              onClick={() => { const at = entry.ranges?.[0]?.[0] ?? 0; onChange({ ...entry, jump: { takeoff: +(at + 0.5).toFixed(3), land: +(at + 1).toFixed(3) } }, 'A jump') }}>
+              <span className={icon}><JumpIcon /></span>
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function EntryRow({ entry, index, selected, clips, use, suggestions, attributes, measure, onSelect, onChange, onRemove }: {
   entry: MotionDatabaseEntry; index: number; selected: boolean; clips: string[]; use: TagUse; suggestions: readonly ComboChoice[]
+  attributes: readonly { name: string; default: number }[]; measure: () => [number, number, number][] | null
   onSelect: () => void; onChange: (e: MotionDatabaseEntry, label: string) => void; onRemove: () => void
 }) {
   const missing = !clips.includes(entry.clip)
@@ -70,7 +151,49 @@ function EntryRow({ entry, index, selected, clips, use, suggestions, onSelect, o
       <TagChips tags={entry.tags ?? []} suggestions={suggestions} what='these frames'
         warning={t => unusedTagReason(t, use)} describe={t => tagUseText(t, use)}
         onChange={tags => onChange(withTags(entry, tags), 'Tags')} />
+      {selected && <EntryDetails entry={entry} attributes={attributes} measure={measure} onChange={onChange} />}
     </div>
+  )
+}
+
+/** The database's attributes: numbers the frames carry, each matched by a motion state against one of its parameters. */
+function AttributesSection({ attributes, onChange }: {
+  attributes: readonly MotionAttribute[]; onChange: (next: MotionAttribute[], label: string, key?: string) => void
+}) {
+  const set = (i: number, patch: Partial<MotionAttribute>, label: string, key?: string) =>
+    onChange(attributes.map((a, j) => (j === i ? { ...a, ...patch } : a)), label, key)
+  const free = (base: string) => { let n = base, k = 2; while (attributes.some(a => a.name === n)) n = `${base} ${k++}`; return n }
+  return (
+    <Collapsable title='Attributes' persistKey='motionDatabase.attributes' defaultOpen={false}>
+      <div className={card}>
+        {attributes.map((a, i) => (
+          <div key={i} className='flex flex-col gap-1 rounded border border-control p-1.5'>
+            <div className='flex items-center gap-1'>
+              <TextInput className='min-w-0 flex-1' value={a.name} title='The attribute’s name: what a motion state matches and the Timeline’s lane shows'
+                onChange={name => set(i, { name }, 'Rename attribute', `mdb.attr.${i}.name`)} />
+              <Button size='icon' variant='ghost' title='Take this attribute out (the clips’ values for it go too)' onClick={() => onChange(attributes.filter((_, j) => j !== i), 'Remove attribute')}>
+                <span className={icon}><CloseIcon /></span>
+              </Button>
+            </div>
+            <Field label='Weight'><NumberInput value={a.weight ?? 1} step={0.1} min={0} onChange={v => set(i, { weight: Math.max(0, v) }, 'Attribute weight', `mdb.attr.${i}.w`)} /></Field>
+            <Field label='Scale'><NumberInput value={a.scale ?? 1} step={0.5} min={0.001} onChange={v => set(i, { scale: Math.max(0.001, v) }, 'Attribute scale', `mdb.attr.${i}.s`)} /></Field>
+            <Field label='Default'><NumberInput value={a.default ?? 0} step={0.5} onChange={v => set(i, { default: v }, 'Attribute default', `mdb.attr.${i}.d`)} /></Field>
+          </div>
+        ))}
+        {!attributes.length && <Hint>A number each frame carries, such as the slope it walks on, that a motion state matches against one of its parameters: the Character's groundSlope picks the uphill captures going uphill.</Hint>}
+        <div className={cn(JOINED_GROUP_CLASS, 'self-start')}>
+          <button type='button' className={joinedItem} title='Add a slope attribute: the slope the frames walk on, in degrees (+ uphill), matched against the Character’s groundSlope'
+            disabled={attributes.some(a => a.name === 'slope')}
+            onClick={() => onChange([...attributes, { name: 'slope', weight: 1, scale: 10, default: 0 }], 'Add slope')}>
+            <span className={icon}><SlopeIcon /></span>
+          </button>
+          <button type='button' className={cn(joinedItem, JOINED_DIVIDER_CLASS)} title='Add an attribute of your own'
+            onClick={() => onChange([...attributes, { name: free('attribute'), weight: 1, scale: 1, default: 0 }], 'Add attribute')}>
+            <span className={icon}><AttributeIcon /></span>
+          </button>
+        </div>
+      </div>
+    </Collapsable>
   )
 }
 
@@ -178,7 +301,7 @@ function useDrive(database: MotionDatabase | null, tags: string[], speeds: { wal
 export default function MotionDatabasePanel() {
   const { asset, database, name, commit, rename, save, dirty, selected, select } = useMotionDatabaseSession()
   const { rigs, animations, animControllers, templates } = useAssetLibrary()
-  const { linkAnimationToRig } = useCleoEngine()
+  const { linkAnimationToRig, instance } = useCleoEngine()
   const [testTags, setTestTags] = useState<string[]>([])
   const [walk, setWalk] = useState(1.2)
   const [run, setRun] = useState(3)
@@ -251,6 +374,18 @@ export default function MotionDatabasePanel() {
   const setTrajectory = (key: 'position' | 'direction', v: number) =>
     commit({ ...database, trajectory: { ...database.trajectory, [key]: Math.max(0, v) } }, `Path ${key}`, `mdb.traj.${key}`)
   const unusedTags = tags.filter(t => unusedTagReason(t, use))
+  // The slope an entry's clip walks on, over each stretch the search uses, measured on the tab's character.
+  const measureSlope = (e: MotionDatabaseEntry): [number, number, number][] | null => {
+    const node = instance?.scene ? firstSkinnedModelNode(instance.scene.root) as ModelNode | null : null
+    const model = node?.model as AnimatedModel | undefined
+    const clip = model?.animations.find(a => a.name === e.clip)
+    if (!model?.skin || !clip) return null
+    const duration = Math.max(0, ...clip.samplers.map(sm => { const inp = sm.input as ArrayLike<number>; return inp.length ? inp[inp.length - 1] : 0 }))
+    return entrySpans(e, duration, 0.5).flatMap(([a, b]) => {
+      const deg = measureClipSlope(clip, model.skin!, a, b)
+      return deg === null ? [] : [[a, b, Math.round(deg * 10) / 10] as [number, number, number]]
+    })
+  }
 
   return (
     <DocScope page='studio/motion-matching'>
@@ -277,15 +412,16 @@ export default function MotionDatabasePanel() {
           <div className={card}>
             {database.entries.map((e, i) => (
               <EntryRow key={i} entry={e} index={i} selected={selected === i} clips={clips} use={use} suggestions={suggestions}
+                attributes={s.attributes} measure={() => measureSlope(e)}
                 onSelect={() => select(i)}
                 onChange={(next, label) => setEntries(database.entries.map((x, j) => (j === i ? next : x)), label)}
                 onRemove={() => { setEntries(database.entries.filter((_, j) => j !== i), 'Remove clip'); if (selected === i) select(null) }} />
             ))}
             {!database.entries.length && <Hint>Add the long captures this character moves by: walking, running, setting off, stopping, turning.</Hint>}
-            <div className='flex items-center gap-1'>
+            <div className={cn(JOINED_GROUP_CLASS, 'self-start')}>
               <Popover
-                trigger={<><span className={icon}><AddIcon /></span><span>Add a clip</span></>}
-                triggerClassName='inline-flex h-6 items-center gap-1 rounded bg-control px-2 text-ui-sm hover:bg-control-hover'
+                trigger={<span className={icon}><AddIcon /></span>}
+                triggerClassName={joinedItem}
                 title='Add a clip of this skeleton, or of another one (its animation is linked to this skeleton and retargeted)'
                 className='p-0' disabled={!addChoices.length}>
                 {close => (
@@ -293,13 +429,29 @@ export default function MotionDatabasePanel() {
                     onPick={v => { add(v); close() }} />
                 )}
               </Popover>
-              <Button size='icon' variant='ghost' disabled={!unused.length} title='Add every clip of the skeleton not in yet'
+              <button type='button' className={cn(joinedItem, JOINED_DIVIDER_CLASS)} disabled={!unused.length} title='Add every clip of the skeleton not in yet'
                 onClick={() => setEntries([...database.entries, ...unused.map(clip => ({ clip }))], 'Add all clips')}>
                 <span className={icon}><AddAllIcon /></span>
-              </Button>
+              </button>
             </div>
           </div>
         </Collapsable>
+        <AttributesSection attributes={database.attributes ?? []}
+          onChange={(next, label, key) => {
+            // A renamed or removed attribute's values go with it: the clips keep only values the database names.
+            const names = new Set(next.map(a => a.name))
+            const before = database.attributes ?? []
+            const renamed = new Map(before.map((a, i) => [a.name, next[i]?.name]).filter(([a, b]) => b && a !== b && next.length === before.length) as [string, string][])
+            const entries = database.entries.map(en => {
+              if (!en.values) return en
+              const values: NonNullable<MotionDatabaseEntry['values']> = {}
+              for (const [k, v] of Object.entries(en.values)) { const to = renamed.get(k) ?? k; if (names.has(to)) values[to] = v }
+              const { values: _v, ...rest } = en
+              return Object.keys(values).length ? { ...rest, values } : rest
+            })
+            commit({ ...database, entries, ...(next.length ? { attributes: next } : { attributes: undefined }) }, label, key)
+          }} />
+
         <Collapsable title='Matching' persistKey='motionDatabase.matching' defaultOpen={false}>
           <div className={card}>
             <Field label='Feet position'><NumberInput value={feet.position ?? 0} step={0.05} min={0} onChange={v => setFeet('position', v)} /></Field>
@@ -310,6 +462,7 @@ export default function MotionDatabasePanel() {
             <Field label='Frames per second'><NumberInput value={s.sampleRate} step={5} min={5} max={120} onChange={v => setTop('sampleRate', v, 'Frames per second')} /></Field>
             <Field label='Search interval'><NumberInput value={s.searchInterval} step={0.01} min={0.02} max={2} onChange={v => setTop('searchInterval', v, 'Search interval')} /></Field>
             <Field label='Blend half-life'><NumberInput value={s.blendHalfLife} step={0.01} min={0} max={1} onChange={v => setTop('blendHalfLife', v, 'Blend half-life')} /></Field>
+            <Field label='Keep playing'><NumberInput value={s.continuingBias} step={0.05} onChange={v => commit({ ...database, continuingBias: v || undefined }, 'Keep playing', 'mdb.continuingBias')} /></Field>
           </div>
         </Collapsable>
 

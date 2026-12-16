@@ -1,10 +1,20 @@
 import type { MotionDatabaseEntry } from 'cleo'
 
 // The stretches of a database entry as the Timeline edits them: its `ranges` (what is searched; none is the whole
-// clip) and `exclude` (cut out of them). Pure, so the unit tests drive it with plain entries.
+// clip), `exclude` (cut out of them), `noEntry` (never switched to) and `playThrough` (never left early), and the
+// stretches that carry a number: `bias` (a cost) and each attribute's values (`value:<name>`). Pure, so the unit
+// tests drive it with plain entries.
 
 export type Span = [number, number]
-export type SpanLane = 'ranges' | 'exclude'
+export type SpanLane = 'ranges' | 'exclude' | 'noEntry' | 'playThrough'
+/** A lane whose stretches carry a number: the bias's cost, or an attribute's value. */
+export type ValueLane = 'bias' | `value:${string}`
+export type Lane = SpanLane | ValueLane
+export type ValueSpan = [number, number, number]
+
+export const isValueLane = (lane: Lane): lane is ValueLane => lane === 'bias' || lane.startsWith('value:')
+/** The attribute a value lane holds, or null for the bias. */
+export const laneAttribute = (lane: ValueLane): string | null => (lane === 'bias' ? null : lane.slice('value:'.length))
 
 /** Frames the Timeline snaps to: the rate the captures are sampled at. */
 export const SPAN_FPS = 30
@@ -67,3 +77,125 @@ export function removeSpan(entry: MotionDatabaseEntry, lane: SpanLane, index: nu
 
 /** Seconds in all of `spans`. */
 export const spansLength = (spans: readonly Span[]): number => spans.reduce((n, [a, b]) => n + Math.max(0, b - a), 0)
+
+// ---- every lane, the numbered ones too ----------------------------------------------------------------------------
+
+/** A lane's stretches, copied: `[start, end]`, or `[start, end, value]` for a value lane (none for a whole-clip value). */
+export function laneSpans(entry: MotionDatabaseEntry, lane: Lane): number[][] {
+  if (lane === 'bias') return (entry.bias ?? []).map(s => [...s])
+  if (isValueLane(lane)) { const v = entry.values?.[laneAttribute(lane)!]; return Array.isArray(v) ? v.map(s => [...s]) : [] }
+  return (entry[lane] ?? []).map(s => [...s])
+}
+
+/** The entry with `lane` set to `spans`; an empty lane is taken off it (an attribute keeps a whole-clip value it has). */
+export function withLane(entry: MotionDatabaseEntry, lane: Lane, spans: readonly number[][]): MotionDatabaseEntry {
+  if (!isValueLane(lane)) return withSpans(entry, lane, spans.map(s => [s[0], s[1]] as Span))
+  const triples = spans.map(s => [s[0], s[1], s[2] ?? 0] as ValueSpan)
+  if (lane === 'bias') {
+    const { bias: _b, ...rest } = entry
+    return triples.length ? { ...rest, bias: triples } : rest
+  }
+  const name = laneAttribute(lane)!
+  const values = { ...(entry.values ?? {}) }
+  if (triples.length) values[name] = triples
+  else if (Array.isArray(values[name])) delete values[name]
+  const { values: _v, ...rest } = entry
+  return Object.keys(values).length ? { ...rest, values } : rest
+}
+
+/**
+ * A stretch added to `lane`: a plain lane merges it with what it overlaps; a value lane keeps it apart, carrying
+ * `value`. On an attribute's lane a stretch takes the place of a whole-clip value.
+ */
+export function addToLane(entry: MotionDatabaseEntry, lane: Lane, span: Span, duration: number, value = 0): MotionDatabaseEntry {
+  if (!isValueLane(lane)) return addSpan(entry, lane, span, duration)
+  const c = clampSpan(span, duration)
+  if (!c) return entry
+  const spans = [...laneSpans(entry, lane), [c[0], c[1], value]].sort((a, b) => a[0] - b[0])
+  return withLane(entry, lane, spans)
+}
+
+/** The lane's stretch at `index` moved or resized (its value kept); a plain lane merges on release (see moveSpan). */
+export function moveInLane(entry: MotionDatabaseEntry, lane: Lane, index: number, span: Span, duration: number, final: boolean): MotionDatabaseEntry {
+  if (!isValueLane(lane)) return moveSpan(entry, lane, index, span, duration, final)
+  const spans = laneSpans(entry, lane)
+  if (index < 0 || index >= spans.length) return entry
+  const c = clampSpan(span, duration)
+  if (!c) return entry
+  spans[index] = [c[0], c[1], spans[index][2]]
+  return withLane(entry, lane, final ? spans.sort((a, b) => a[0] - b[0]) : spans)
+}
+
+/** The lane without its stretches at `indices`. */
+export function removeFromLane(entry: MotionDatabaseEntry, lane: Lane, indices: readonly number[]): MotionDatabaseEntry {
+  const drop = new Set(indices)
+  return withLane(entry, lane, laneSpans(entry, lane).filter((_, i) => !drop.has(i)))
+}
+
+/** A value lane's stretch at `index` given `value`. */
+export function setLaneValue(entry: MotionDatabaseEntry, lane: ValueLane, index: number, value: number): MotionDatabaseEntry {
+  const spans = laneSpans(entry, lane)
+  if (index < 0 || index >= spans.length || !Number.isFinite(value)) return entry
+  spans[index] = [spans[index][0], spans[index][1], value]
+  return withLane(entry, lane, spans)
+}
+
+/** An attribute's whole-clip value set (a number), or taken off (null); its stretches, if any, give way to it. */
+export function withWholeValue(entry: MotionDatabaseEntry, name: string, value: number | null): MotionDatabaseEntry {
+  const values = { ...(entry.values ?? {}) }
+  if (value === null || !Number.isFinite(value)) delete values[name]
+  else values[name] = value
+  const { values: _v, ...rest } = entry
+  return Object.keys(values).length ? { ...rest, values } : rest
+}
+
+// ---- several stretches at once (Ctrl + click) ------------------------------------------------------------------------
+
+/** A stretch picked on the Timeline: its lane, and its index there. */
+export type Picked = { lane: Lane; index: number }
+
+/**
+ * Every picked stretch moved by `dt` seconds together, held so that none leaves the clip (the group stops at the
+ * clip's ends as one). `followed(after)` finds each moved stretch again in `after` (the entry once its lanes are
+ * settled), by where it starts, so the picks stay on them.
+ */
+export function shiftPicked(entry: MotionDatabaseEntry, picks: readonly Picked[], dt: number, duration: number): { entry: MotionDatabaseEntry; followed: (after: MotionDatabaseEntry) => Picked[] } {
+  const spansOf = new Map<Lane, number[][]>()
+  for (const p of picks) if (!spansOf.has(p.lane)) spansOf.set(p.lane, laneSpans(entry, p.lane))
+  let lo = -Infinity, hi = Infinity
+  for (const p of picks) {
+    const s = spansOf.get(p.lane)![p.index]
+    if (!s) continue
+    lo = Math.max(lo, -s[0])
+    hi = Math.min(hi, duration - s[1])
+  }
+  const d = Math.max(lo, Math.min(hi, dt))
+  const starts: { lane: Lane; start: number }[] = []
+  let next = entry
+  for (const [lane, spans] of spansOf) {
+    const moved = spans.map((s, i) => {
+      if (!picks.some(p => p.lane === lane && p.index === i)) return s
+      const out = [s[0] + d, s[1] + d, ...s.slice(2)]
+      starts.push({ lane, start: out[0] })
+      return out
+    })
+    next = withLane(next, lane, moved)
+  }
+  return {
+    entry: next,
+    followed: after => starts.flatMap(({ lane, start }) => {
+      const index = laneSpans(after, lane).findIndex(s => s[0] <= start + 1e-3 && s[1] >= start - 1e-3)
+      return index >= 0 ? [{ lane, index }] : []
+    }).filter((p, i, all) => all.findIndex(q => q.lane === p.lane && q.index === p.index) === i),
+  }
+}
+
+/** The lanes named put in order once a drag ends: a plain lane's overlaps merged, a value lane's stretches sorted. */
+export function settleLanes(entry: MotionDatabaseEntry, lanes: readonly Lane[], duration = Infinity): MotionDatabaseEntry {
+  let next = entry
+  for (const lane of new Set(lanes)) {
+    const spans = laneSpans(next, lane)
+    next = withLane(next, lane, isValueLane(lane) ? spans.sort((a, b) => a[0] - b[0]) : normalizeSpans(spans.map(s => [s[0], s[1]] as Span), duration))
+  }
+  return next
+}

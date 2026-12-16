@@ -5,8 +5,8 @@ import {
 } from 'cleo'
 import { Button, cn, useContextMenu } from '@cleo/app-kit/ui'
 import {
-  MarkerLane, RegionLane, TimeRuler, TransportBar, clampZoom, startPointerDrag, zoomStep,
-  type LaneMarker, type LaneRegion,
+  MarkerLane, RegionLane, TimeRuler, TransportBar, clampZoom, isAdditive, pressSelection, startPointerDrag, useTimelineNavigation,
+  zoomStep, type LaneMarker, type LaneRegion,
 } from '@cleo/app-kit/timeline'
 import { useCleoEngine } from '../EngineContext'
 import { firstSkinnedModelNode } from '../../utils/animationFields'
@@ -15,18 +15,35 @@ import { FrameCharacterIcon } from '../animation/groupIcons'
 import { rememberPreviewHome, returnPreviewHome } from '../clip/previewHome'
 import { framePreviewCamera, previewBounds } from '../demoScene/createAnimationEditorScene'
 import { useMotionDatabaseSession } from './MotionDatabaseContext'
-import { addSpan, moveSpan, removeSpan, snapToFrame, spansLength, type Span, type SpanLane } from './spans'
+import {
+  addToLane, isValueLane, laneSpans, moveInLane, removeFromLane, setLaneValue, settleLanes, shiftPicked, snapToFrame, spansLength,
+  type Lane, type Picked, type ValueLane,
+} from './spans'
 import { FitSpanIcon, MirrorIcon, ZoomIcon } from './motionDatabaseIcons'
 
 // The motion database tab's Timeline, in the bottom strip where the Clip Player's is: the entry picked in the Clips
 // list plays in the viewport, the camera holding on its hips wherever the capture walks, and its stretches are drawn
-// on lanes under a ruler. Ranges (what is searched; none is the whole clip) and Exclude (cut out of them) are made by
-// dragging across a lane, moved and resized by dragging, and taken off with Delete or a right-click. The Searched
-// strip shows what the search will actually use. Documented in docs/studio/motion-matching.md (Timeline).
+// on lanes under a ruler: Ranges (what is searched; none is the whole clip), Exclude (cut out of them), Bias (a cost),
+// No entry (never switched to), Play through (never left early) and one lane per attribute the database has, its
+// stretches carrying their values. A stretch is made by dragging across a lane, moved and resized by dragging, its
+// value edited with a double-click, and taken off with Delete or a right-click; Ctrl + click picks several, which
+// move and go together. The wheel zooms, a right-drag pans. The Searched strip shows what the search will actually
+// use, the Marks lane where a vault's hands meet its obstacle and a jump leaves and lands (dragged to set them).
+// Documented in docs/studio/motion-matching.md (Timeline).
 
-const LABEL_W = 76
+const LABEL_W = 84
+const LANE_H = 20
 const RANGE_COLOR = 'rgb(var(--success))'
 const EXCLUDE_COLOR = 'rgb(var(--danger))'
+const BIAS_COLOR = 'rgb(var(--warning))'
+const NO_ENTRY_COLOR = 'rgb(var(--text-muted))'
+const HOLD_COLOR = 'rgb(var(--primary))'
+const VALUE_COLOR = 'rgb(var(--accent))'
+
+/** A lane of the Timeline: its stretches, how it is drawn, and what its tooltips say. */
+interface LaneSpec { lane: Lane; label: string; color: string; title: string; noun: string }
+
+const samePick = (a: Picked, b: Picked) => a.lane === b.lane && a.index === b.index
 
 const laneLabel = 'flex shrink-0 items-center px-2 text-ui-xs text-muted border-b border-border-subtle bg-surface-raised'
 
@@ -84,7 +101,9 @@ export default function MotionDatabaseTimeline() {
   const [px, setPx] = useState(0)
   const [viewStart, setViewStart] = useState(0)
   const [width, setWidth] = useState(0)
-  const [chosen, setChosen] = useState<{ lane: SpanLane; index: number } | null>(null)
+  // The stretches picked, lane by lane (Ctrl + click picks several).
+  const [picked, setPicked] = useState<Picked[]>([])
+  const [renameReq, setRenameReq] = useState<{ lane: Lane; id: string } | null>(null)
 
   const rigRef = useRef<Rig | null>(null)
   // The hips now, the character's size at rest, and the camera's offset from the hips when the last clip stopped.
@@ -97,9 +116,12 @@ export default function MotionDatabaseTimeline() {
   const rateRef = useRef(rate)
   rateRef.current = rate
   const scrubRef = useRef(false)
-  const areaRef = useRef<HTMLDivElement>(null)
   const playheadRef = useRef<HTMLDivElement>(null)
   const dragKey = useRef<string | null>(null)
+  // A drag's start: the entry as it was, which every move of the drag is laid on afresh.
+  const dragFrom = useRef<MotionDatabaseEntry | null>(null)
+  const rulerRef = useRef<HTMLDivElement>(null)
+  const rowsRef = useRef<HTMLDivElement>(null)
   const menu = useContextMenu('Stretch')
 
   // ---- The player: the entry's clip on the tab's character, the camera on its hips --------------------------------
@@ -204,7 +226,7 @@ export default function MotionDatabaseTimeline() {
   }, [clipKey, scene])
 
   // A new entry starts at its first stretch.
-  useEffect(() => { timeRef.current = 0; setChosen(null) }, [selected])
+  useEffect(() => { timeRef.current = 0; setPicked([]) }, [selected])
   useEffect(() => { const a = rigRef.current?.node.animator; if (a) a.speed = rate }, [rate])
 
   const seek = useCallback((t: number) => {
@@ -234,13 +256,13 @@ export default function MotionDatabaseTimeline() {
   // ---- The view: zoom and scroll ----------------------------------------------------------------------------------
 
   useEffect(() => {
-    const el = areaRef.current
+    const el = rulerRef.current
     if (!el) return
     const ro = new ResizeObserver(() => setWidth(el.clientWidth))
     ro.observe(el)
     setWidth(el.clientWidth)
     return () => ro.disconnect()
-  }, [entry !== null])
+  }, [entry !== null, missing, driving])
   useEffect(() => { setPx(0); setViewStart(0) }, [selected])
 
   const fitPx = width > 0 && duration > 0 ? width / duration : 100
@@ -249,7 +271,7 @@ export default function MotionDatabaseTimeline() {
   const start = Math.min(Math.max(0, viewStart), Math.max(0, duration - visible))
   const gutter = -start * scale
   const timeAt = (clientX: number) => {
-    const r = areaRef.current?.getBoundingClientRect()
+    const r = rulerRef.current?.getBoundingClientRect()
     return Math.min(duration, Math.max(0, start + (clientX - (r?.left ?? 0)) / scale))
   }
   const zoomAround = (deltaY: number, at: number) => {
@@ -257,11 +279,11 @@ export default function MotionDatabaseTimeline() {
     setPx(next)
     setViewStart(at - (at - start) * scale / next)
   }
-  const onWheel = (e: React.WheelEvent) => {
-    if (e.ctrlKey || e.metaKey) { zoomAround(e.deltaY, timeAt(e.clientX)); return }
-    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
-    setViewStart(start + d / scale)
-  }
+  // The wheel zooms about the pointer, a right-drag pans: every timeline's navigation (app-kit timelineNavigation).
+  useTimelineNavigation(rowsRef, {
+    zoom: (deltaY, clientX) => zoomAround(deltaY, timeAt(clientX)),
+    pan: dx => setViewStart(start + dx / scale),
+  }, !!entry && !driving && !missing)
 
   // The playhead, every frame, without re-rendering.
   useEffect(() => {
@@ -281,26 +303,81 @@ export default function MotionDatabaseTimeline() {
     if (!database || selected === null) return
     commit({ ...database, entries: database.entries.map((e, i) => (i === selected ? next : e)) }, label, key)
   }
-  const laneName = (lane: SpanLane) => (lane === 'ranges' ? 'range' : 'exclusion')
-  const onCreate = (lane: SpanLane) => (r: { start: number; end: number }) => {
+  const attributes = database ? motionSettings(database).attributes : []
+  const lanes: LaneSpec[] = [
+    { lane: 'ranges', label: 'Ranges', color: RANGE_COLOR, noun: 'range', title: 'Drag across the lane to mark a stretch the search uses. None: the whole clip.' },
+    { lane: 'exclude', label: 'Exclude', color: EXCLUDE_COLOR, noun: 'exclusion', title: 'Drag across the lane to cut a stretch out of the ranges: a stumble, a pose, a seam.' },
+    { lane: 'bias', label: 'Bias', color: BIAS_COLOR, noun: 'bias', title: 'Stretches made less likely (a positive cost) or more (negative): double-click one to set its cost.' },
+    { lane: 'noEntry', label: 'No entry', color: NO_ENTRY_COLOR, noun: 'no-entry stretch', title: 'Stretches never switched to: they play on from before them, but no switch starts in them.' },
+    { lane: 'playThrough', label: 'Play through', color: HOLD_COLOR, noun: 'play-through stretch', title: 'Stretches played to their end once in them: a plant-and-turn, a stop, finished as captured.' },
+    ...attributes.map(a => ({
+      lane: `value:${a.name}` as Lane, label: a.name, color: VALUE_COLOR, noun: `${a.name} value`,
+      title: `Stretches where the frames' ${a.name} is other than the clip's (${a.default} elsewhere): double-click one to set it.`,
+    })),
+  ]
+  const specOf = (lane: Lane) => lanes.find(l => l.lane === lane)!
+  const valueText = (lane: Lane, v: number) => (lane === 'bias' ? `${v > 0 ? '+' : ''}${+v.toFixed(2)}` : `${+v.toFixed(2)}`)
+  const newValue = (lane: Lane) => (lane === 'bias' ? 0.5 : attributes.find(a => `value:${a.name}` === lane)?.default ?? 0)
+
+  const onCreate = (spec: LaneSpec) => (r: { start: number; end: number }) => {
     if (!entry) return
-    setEntry(addSpan(entry, lane, [r.start, r.end], duration), `Add ${laneName(lane)}`)
+    setEntry(addToLane(entry, spec.lane, [r.start, r.end], duration, newValue(spec.lane)), `Add ${spec.noun}`)
+    setPicked([])
   }
-  const onChange = (lane: SpanLane) => (id: string, r: { start: number; end: number }, final: boolean) => {
+  // A drag: the stretch alone, or (a move of one picked among several) every picked stretch by the same time, laid on
+  // the entry as the drag found it; on release the lanes are put in order and the picks follow their stretches.
+  const onChange = (spec: LaneSpec) => (id: string, r: { start: number; end: number }, final: boolean, part?: string) => {
     if (!entry) return
+    const index = Number(id)
     dragKey.current ??= `mdb.span.${performance.now()}`
-    setEntry(moveSpan(entry, lane, Number(id), [r.start, r.end], duration, final), `Move ${laneName(lane)}`, dragKey.current)
-    if (final) dragKey.current = null
+    dragFrom.current ??= entry
+    const from = dragFrom.current
+    const orig = laneSpans(from, spec.lane)[index]
+    if (!orig) return
+    const moving = part ? part === 'move' : Math.abs((r.end - r.start) - (orig[1] - orig[0])) < 1e-6
+    const group = moving && picked.length > 1 && picked.some(p => samePick(p, { lane: spec.lane, index }))
+    let next: MotionDatabaseEntry
+    let picks: Picked[] = picked
+    if (group) {
+      const shifted = shiftPicked(from, picked, r.start - orig[0], duration)
+      next = final ? settleLanes(shifted.entry, picked.map(p => p.lane)) : shifted.entry
+      if (final) picks = shifted.followed(next)
+    } else {
+      next = moveInLane(from, spec.lane, index, [r.start, r.end], duration, final)
+      if (final) {
+        const at = laneSpans(next, spec.lane).findIndex(s => Math.abs(s[0] - Math.max(0, Math.min(r.start, r.end))) < 1e-3)
+        picks = at >= 0 ? [{ lane: spec.lane, index: at }] : []
+      }
+    }
+    setEntry(next, `Move ${group ? 'stretches' : spec.noun}`, dragKey.current)
+    if (final) { dragKey.current = null; dragFrom.current = null; setPicked(picks) }
   }
-  const remove = (lane: SpanLane, index: number) => {
+  const removePicked = (also?: Picked) => {
     if (!entry) return
-    setEntry(removeSpan(entry, lane, index), `Delete ${laneName(lane)}`)
-    setChosen(null)
+    const all = also && !picked.some(p => samePick(p, also)) ? [also] : picked
+    if (!all.length) return
+    let next = entry
+    for (const lane of new Set(all.map(p => p.lane))) next = removeFromLane(next, lane, all.filter(p => p.lane === lane).map(p => p.index))
+    setEntry(next, all.length > 1 ? `Delete ${all.length} stretches` : `Delete ${specOf(all[0].lane)?.noun ?? 'stretch'}`)
+    setPicked([])
+  }
+  const onRename = (spec: LaneSpec) => (id: string, label: string) => {
+    if (!entry || !isValueLane(spec.lane)) return
+    const v = Number(label.replace(/[^\d.+-eE]/g, ''))
+    if (!Number.isFinite(v)) return
+    setEntry(setLaneValue(entry, spec.lane as ValueLane, Number(id), v), `Set ${spec.noun}`)
+  }
+  const onMarker = (id: string, t: number) => {
+    if (!entry) return
+    const at = snapToFrame(t, duration)
+    if (id === 'contact' && entry.traverse) setEntry({ ...entry, traverse: { ...entry.traverse, contact: at } }, 'Move contact')
+    else if (id === 'takeoff' && entry.jump) setEntry({ ...entry, jump: { ...entry.jump, takeoff: Math.min(at, entry.jump.land) } }, 'Move take-off')
+    else if (id === 'land' && entry.jump) setEntry({ ...entry, jump: { ...entry.jump, land: Math.max(at, entry.jump.takeoff) } }, 'Move landing')
   }
   const onKeyDown = (e: React.KeyboardEvent) => {
     if ((e.target as HTMLElement).closest('input, textarea, select')) return
-    if ((e.key === 'Delete' || e.key === 'Backspace') && chosen) { e.preventDefault(); remove(chosen.lane, chosen.index) }
-    else if (e.key === 'Escape') setChosen(null)
+    if ((e.key === 'Delete' || e.key === 'Backspace') && picked.length) { e.preventDefault(); removePicked() }
+    else if (e.key === 'Escape') setPicked([])
   }
 
   if (!database) return <div className='p-3 text-ui text-muted'>Open a motion database to edit it.</div>
@@ -311,26 +388,30 @@ export default function MotionDatabaseTimeline() {
   const rateFps = motionSettings(database).sampleRate
   const searched = duration > 0 ? entrySpans(entry, duration, 2 / rateFps) : []
   const limits = { min: 0, max: duration, minLength: 1 / 30, snap: (t: number) => snapToFrame(t, duration) }
-  const regions = (lane: SpanLane, color: string): LaneRegion[] => (entry[lane] ?? []).map(([a, b], i) => ({
-    id: String(i), start: a, end: b, label: `${a.toFixed(2)}–${b.toFixed(2)}`, color,
-    selected: chosen?.lane === lane && chosen.index === i,
+  const regionsOf = (spec: LaneSpec): LaneRegion[] => laneSpans(entry, spec.lane).map((sp, i) => ({
+    id: String(i), start: sp[0], end: sp[1], color: spec.color,
+    label: isValueLane(spec.lane) ? valueText(spec.lane, sp[2]) : `${sp[0].toFixed(2)}–${sp[1].toFixed(2)}`,
+    selected: picked.some(p => samePick(p, { lane: spec.lane, index: i })),
   }))
   const markers: LaneMarker[] = [
-    ...(entry.traverse ? [{ id: 'contact', t: entry.traverse.contact, label: `contact · ${entry.traverse.height.toFixed(2)} m`, locked: true, title: 'Where the hands meet the obstacle' }] : []),
+    ...(entry.traverse ? [{ id: 'contact', t: entry.traverse.contact, label: `contact · ${entry.traverse.height.toFixed(2)} m`, title: 'Where the hands meet the obstacle: drag to move it' }] : []),
     ...(entry.jump ? [
-      { id: 'takeoff', t: entry.jump.takeoff, label: 'take-off', locked: true, title: 'The last foot leaves the ground' },
-      { id: 'land', t: entry.jump.land, label: 'landing', locked: true, title: 'The first foot touches the ground again' },
+      { id: 'takeoff', t: entry.jump.takeoff, label: 'take-off', title: 'The last foot leaves the ground: drag to move it' },
+      { id: 'land', t: entry.jump.land, label: 'landing', title: 'The first foot touches the ground again: drag to move it' },
     ] : []),
   ]
   const laneProps = { pxPerSec: scale, gutter, limits }
-  const regionTitle = (lane: SpanLane) => (r: LaneRegion) =>
-    `${lane === 'ranges' ? 'Searched' : 'Cut out'}: ${r.start.toFixed(2)} to ${r.end.toFixed(2)} s. Drag to move, its edges to resize; Delete or right-click to take it off.`
-  const spanMenu = (lane: SpanLane) => (id: string, e: React.MouseEvent) => {
-    const i = Number(id), span = entry[lane]?.[i]
+  const regionTitle = (spec: LaneSpec) => (r: LaneRegion) =>
+    `${spec.label}: ${r.start.toFixed(2)} to ${r.end.toFixed(2)} s${isValueLane(spec.lane) ? `, ${r.label}` : ''}. Drag to move, its edges to resize${isValueLane(spec.lane) ? ', double-click to set its value' : ''}; Ctrl + click picks several; Delete or right-click to take it off.`
+  const spanMenu = (spec: LaneSpec) => (id: string, e: React.MouseEvent) => {
+    const i = Number(id), span = laneSpans(entry, spec.lane)[i]
+    const here = { lane: spec.lane, index: i }
+    const many = picked.length > 1 && picked.some(p => samePick(p, here))
     menu.open(e, [
       { kind: 'item', label: 'Play from its start', onSelect: () => { if (span) seek(span[0]) } },
+      ...(isValueLane(spec.lane) ? [{ kind: 'item' as const, label: spec.lane === 'bias' ? 'Set its cost' : 'Set its value', onSelect: () => setRenameReq({ lane: spec.lane, id }) }] : []),
       { kind: 'separator' },
-      { kind: 'item', label: 'Delete', danger: true, onSelect: () => remove(lane, i) },
+      { kind: 'item', label: many ? `Delete the ${picked.length} picked` : 'Delete', danger: true, onSelect: () => removePicked(here) },
     ])
   }
   const scrubFrom = (e: React.PointerEvent) => {
@@ -338,6 +419,12 @@ export default function MotionDatabaseTimeline() {
     seek(timeAt(e.clientX))
     startPointerDrag(e, { threshold: 0, onMove: dx => seek(timeAt(e.clientX + dx)) })
   }
+  const row = (label: React.ReactNode, title: string, height: number, body: React.ReactNode, key?: string) => (
+    <div key={key} className='flex shrink-0' style={{ height }}>
+      <div className={cn(laneLabel, 'truncate')} style={{ width: LABEL_W }} title={title}>{label}</div>
+      <div className='relative min-w-0 flex-1 overflow-hidden'>{body}</div>
+    </div>
+  )
 
   return (
     <div className='flex h-full w-full flex-col outline-none' tabIndex={0} onKeyDown={onKeyDown}>
@@ -355,42 +442,41 @@ export default function MotionDatabaseTimeline() {
             <span className='block h-3.5 w-3.5'><FrameCharacterIcon /></span>
           </Button>
         </TransportBar>
-        <Button size='icon' variant='ghost' title='Zoom out (Ctrl + wheel)' onClick={() => zoomAround(1, start + visible / 2)}><span className='block h-3.5 w-3.5'><ZoomIcon out /></span></Button>
-        <Button size='icon' variant='ghost' title='Zoom in (Ctrl + wheel)' onClick={() => zoomAround(-1, start + visible / 2)}><span className='block h-3.5 w-3.5'><ZoomIcon /></span></Button>
+        <Button size='icon' variant='ghost' title='Zoom out (wheel)' onClick={() => zoomAround(1, start + visible / 2)}><span className='block h-3.5 w-3.5'><ZoomIcon out /></span></Button>
+        <Button size='icon' variant='ghost' title='Zoom in (wheel)' onClick={() => zoomAround(-1, start + visible / 2)}><span className='block h-3.5 w-3.5'><ZoomIcon /></span></Button>
         <Button size='icon' variant='ghost' title='Fit the whole clip' onClick={() => { setPx(0); setViewStart(0) }}><span className='block h-3.5 w-3.5'><FitSpanIcon /></span></Button>
       </div>
 
-      <div className='flex min-h-0 flex-1'>
-        <div className='flex shrink-0 flex-col' style={{ width: LABEL_W }}>
-          <div className={cn(laneLabel, 'h-[22px]')} />
-          <div className={cn(laneLabel, 'h-[14px]')} title='What the search uses: the ranges (or the whole clip) with the exclusions cut out'>Searched</div>
-          <div className={cn(laneLabel, 'h-[24px]')} title='Drag across the lane to mark a stretch the search uses. None: the whole clip.'>Ranges</div>
-          <div className={cn(laneLabel, 'h-[24px]')} title='Drag across the lane to cut a stretch out of the ranges: a stumble, a pose, a seam.'>Exclude</div>
-          {markers.length > 0 && <div className={cn(laneLabel, 'h-[22px]')}>Marks</div>}
-        </div>
-        <div ref={areaRef} className='relative min-w-0 flex-1 overflow-hidden' onWheel={onWheel}>
-          <div className='relative h-[22px] cursor-pointer overflow-hidden' onPointerDown={scrubFrom}>
+      <div ref={rowsRef} className='relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden'>
+        {row(null, '', 22,
+          <div ref={rulerRef} className='h-full cursor-pointer' onPointerDown={scrubFrom}>
             <TimeRuler from={start} to={start + visible} pxPerSec={scale} gutter={gutter} grid={{ mode: 'seconds' }} />
-          </div>
-          <div className='relative h-[14px] cursor-pointer overflow-hidden border-b border-border-subtle bg-surface-sunken' onPointerDown={scrubFrom}>
+          </div>)}
+        {row('Searched', 'What the search uses: the ranges (or the whole clip) with the exclusions cut out', 14,
+          <div className='h-full cursor-pointer border-b border-border-subtle bg-surface-sunken' onPointerDown={scrubFrom}>
             {searched.map(([a, b], i) => (
               <div key={i} className='pointer-events-none absolute inset-y-[3px] rounded-sm'
                 style={{ left: gutter + a * scale, width: Math.max(1, (b - a) * scale), background: `color-mix(in srgb, ${RANGE_COLOR} 55%, transparent)` }} />
             ))}
-          </div>
-          <RegionLane regions={regions('ranges', RANGE_COLOR)} height={24} {...laneProps}
-            onSelect={id => setChosen(id === null ? null : { lane: 'ranges', index: Number(id) })}
-            onCreate={onCreate('ranges')} onChange={onChange('ranges')} onContextMenu={spanMenu('ranges')}
-            onBackgroundClick={t => seek(t)} regionTitle={regionTitle('ranges')} />
-          <RegionLane regions={regions('exclude', EXCLUDE_COLOR)} height={24} {...laneProps}
-            onSelect={id => setChosen(id === null ? null : { lane: 'exclude', index: Number(id) })}
-            onCreate={onCreate('exclude')} onChange={onChange('exclude')} onContextMenu={spanMenu('exclude')}
-            onBackgroundClick={t => seek(t)} regionTitle={regionTitle('exclude')} />
-          {markers.length > 0 && <MarkerLane markers={markers} pxPerSec={scale} gutter={gutter} height={22} />}
-          {!entry.ranges?.length && (
-            <span className='pointer-events-none absolute left-2 top-[40px] text-ui-2xs text-dim'>No ranges: the whole clip is searched. Drag across Ranges to keep only some of it.</span>
-          )}
-          <div ref={playheadRef} className='pointer-events-none absolute inset-y-0 left-0 w-px bg-fg' />
+          </div>)}
+        {lanes.map(spec => row(spec.label, spec.title, LANE_H,
+          <>
+            <RegionLane regions={regionsOf(spec)} height={LANE_H} {...laneProps}
+              onSelect={(id, e) => setPicked(id === null ? (isAdditive(e) ? picked : []) : pressSelection(picked, { lane: spec.lane, index: Number(id) }, isAdditive(e), samePick))}
+              onRegionClick={(id, e) => { if (!isAdditive(e)) setPicked([{ lane: spec.lane, index: Number(id) }]) }}
+              onCreate={onCreate(spec)} onChange={onChange(spec)} onContextMenu={spanMenu(spec)}
+              onRename={isValueLane(spec.lane) ? onRename(spec) : undefined}
+              renameRequest={renameReq?.lane === spec.lane ? { id: renameReq.id } : null}
+              onBackgroundClick={t => seek(t)} regionTitle={regionTitle(spec)} />
+            {spec.lane === 'ranges' && !entry.ranges?.length && (
+              <span className='pointer-events-none absolute left-2 top-[3px] text-ui-2xs text-dim'>No ranges: the whole clip is searched. Drag across to keep only some of it.</span>
+            )}
+          </>, spec.lane))}
+        {markers.length > 0 && row('Marks', 'Where a vault’s or climb’s hands meet its obstacle, and where a jump leaves the ground and lands: drag one to move it', 22,
+          <MarkerLane markers={markers} pxPerSec={scale} gutter={gutter} height={22}
+            snap={(_id, t) => snapToFrame(t, duration)} onMove={onMarker} />)}
+        <div className='pointer-events-none absolute inset-y-0 overflow-hidden' style={{ left: LABEL_W, right: 0 }}>
+          <div ref={playheadRef} className='absolute inset-y-0 left-0 w-px bg-fg' />
         </div>
       </div>
       {menu.element}

@@ -40,6 +40,10 @@ export function parseMotionDatabaseAsset(raw: unknown): MotionDatabaseAsset | nu
       ...(e.mirror ? { mirror: true } : {}),
       ...(isTraverse(e.traverse) ? { traverse: { contact: e.traverse.contact, height: e.traverse.height, ...(Number.isFinite(e.traverse.depth) ? { depth: e.traverse.depth } : {}) } } : {}),
       ...(isJump(e.jump) ? { jump: { takeoff: e.jump.takeoff, land: e.jump.land } } : {}),
+      ...(Array.isArray(e.bias) ? { bias: e.bias.filter(isTriple) } : {}),
+      ...(Array.isArray(e.noEntry) ? { noEntry: e.noEntry.filter(isSpan) } : {}),
+      ...(Array.isArray(e.playThrough) ? { playThrough: e.playThrough.filter(isSpan) } : {}),
+      ...(e.values && typeof e.values === 'object' ? { values: valuesOf(e.values) } : {}),
     }))
     : []
   return {
@@ -56,6 +60,18 @@ const isJump = (j: any): j is { takeoff: number; land: number } =>
 
 const isSpan = (s: unknown): s is [number, number] =>
   Array.isArray(s) && s.length === 2 && s.every(v => typeof v === 'number' && Number.isFinite(v))
+const isTriple = (s: unknown): s is [number, number, number] =>
+  Array.isArray(s) && s.length === 3 && s.every(v => typeof v === 'number' && Number.isFinite(v))
+
+/** An entry's attribute values, each a number or a list of `[start, end, value]`; anything else left out. */
+function valuesOf(raw: Record<string, unknown>): Record<string, number | [number, number, number][]> {
+  const out: Record<string, number | [number, number, number][]> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v
+    else if (Array.isArray(v)) out[k] = v.filter(isTriple)
+  }
+  return out
+}
 
 /** The engine-facing copy a state embeds: the database, detached from the asset. */
 export function toRuntimeMotionDatabase(asset: MotionDatabaseAsset): MotionDatabase {

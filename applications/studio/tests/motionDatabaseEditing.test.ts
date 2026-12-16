@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { AnimationStateMachine, MotionDatabaseEntry } from 'cleo'
-import { addSpan, clampSpan, moveSpan, normalizeSpans, removeSpan, snapToFrame, spansLength, withSpans } from '../src/features/motionDatabase/spans'
+import { addSpan, addToLane, clampSpan, laneSpans, moveInLane, moveSpan, normalizeSpans, removeFromLane, removeSpan, setLaneValue, settleLanes, shiftPicked, snapToFrame, spansLength, withSpans, withWholeValue } from '../src/features/motionDatabase/spans'
+import { parseMotionDatabaseAsset } from '../src/utils/motionDatabases'
 import { tagUse, tagUseText, unusedTagReason } from '../src/features/motionDatabase/tagUse'
 
 // The motion database tab's Timeline edits an entry's stretches, and its Clips list marks tags nothing searches:
@@ -83,5 +84,56 @@ describe('the Timeline in the dock', () => {
     expect(DOCK).toMatch(/if \(mode === 'motionDatabase'\) hidden\.delete\('clipTimeline'\)/)
     expect(Number(/const LAYOUT_VERSION = (\d+)/.exec(DOCK)?.[1])).toBeGreaterThanOrEqual(41)
     expect(DOCK).toMatch(/version < 41\) delete saved\.layouts\.motionDatabase/)
+  })
+})
+
+describe('the lanes that carry numbers, and several stretches at once', () => {
+  it('keeps a bias or a value with its stretch, unmerged, and edits it', () => {
+    let e = addToLane(entry(), 'bias', [2, 3], 10, 0.5)
+    e = addToLane(e, 'bias', [1, 2.5], 10, -0.2)
+    expect(e.bias).toEqual([[1, 2.5, -0.2], [2, 3, 0.5]])
+    e = setLaneValue(e, 'bias', 1, 1)
+    expect(e.bias![1]).toEqual([2, 3, 1])
+    e = moveInLane(e, 'bias', 0, [5, 6.5], 10, true)
+    expect(e.bias).toEqual([[2, 3, 1], [5, 6.5, -0.2]])
+    expect('bias' in removeFromLane(e, 'bias', [0, 1])).toBe(false)
+  })
+
+  it('gives an attribute stretches, which take the place of a whole-clip value', () => {
+    let e = withWholeValue(entry(), 'slope', 8)
+    expect(e.values).toEqual({ slope: 8 })
+    expect(laneSpans(e, 'value:slope')).toEqual([])
+    e = addToLane(e, 'value:slope', [1, 2], 10, 12)
+    expect(e.values).toEqual({ slope: [[1, 2, 12]] })
+    expect(withWholeValue(e, 'slope', null)).toEqual({ clip: 'Walk' })
+  })
+
+  it('merges a no-entry or play-through lane like the ranges', () => {
+    const e = addToLane(addToLane(entry(), 'playThrough', [1, 2], 10), 'playThrough', [1.5, 3], 10)
+    expect(e.playThrough).toEqual([[1, 3]])
+    expect(addToLane(entry(), 'noEntry', [4, 5], 10).noEntry).toEqual([[4, 5]])
+  })
+
+  it('moves picked stretches together, held inside the clip, and follows them once settled', () => {
+    const e = entry({ ranges: [[1, 2], [4, 5]], bias: [[3, 3.5, 1]] })
+    const picks = [{ lane: 'ranges' as const, index: 1 }, { lane: 'bias' as const, index: 0 }]
+    // Asked 9 s on, the group stops where its last stretch meets the clip's end (10).
+    const moved = shiftPicked(e, picks, 9, 10)
+    expect(moved.entry.ranges).toEqual([[1, 2], [9, 10]])
+    expect(moved.entry.bias).toEqual([[8, 8.5, 1]])
+    // A group moved onto the first range merges with it once settled, and the picks follow.
+    const onto = shiftPicked(e, picks, -2.5, 10)
+    const settled = settleLanes(onto.entry, ['ranges', 'bias'], 10)
+    expect(settled.ranges).toEqual([[1, 2.5]])
+    expect(onto.followed(settled)).toEqual([{ lane: 'ranges', index: 0 }, { lane: 'bias', index: 0 }])
+  })
+
+  it('keeps what an entry carries when the database is read back', () => {
+    const a = parseMotionDatabaseAsset({ id: 'db', name: 'Db', rigId: 'r', database: {
+      attributes: [{ name: 'slope', scale: 10 }],
+      entries: [{ clip: 'Walk', bias: [[0, 1, 0.5], [1, 2]], noEntry: [[0, 1]], playThrough: [[2, 3]], values: { slope: [[0, 1, 5]], stairs: 1, bad: 'x' } }],
+    } })!
+    expect(a.database.entries[0]).toEqual({ clip: 'Walk', bias: [[0, 1, 0.5]], noEntry: [[0, 1]], playThrough: [[2, 3]], values: { slope: [[0, 1, 5]], stairs: 1 } })
+    expect(a.database.attributes).toEqual([{ name: 'slope', scale: 10 }])
   })
 })

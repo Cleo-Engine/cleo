@@ -309,8 +309,19 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
   const rigId = d.rig !== undefined && d.rig !== null ? rigRef(e, d.rig) : a.rigId
   if (!rigId) throw new Error('A motion database plays one rig\'s clips: give rig, the rig\'s name (asset_list {kind:"rig"}).')
   const rawEntries = d.entries ?? a.database.entries
-  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, mirror?, traverse?: {contact, height, depth?}, jump?: {takeoff, land}}].')
+  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, mirror?, traverse?: {contact, height, depth?}, jump?: {takeoff, land}, bias?: [[start, end, cost]], noEntry?, playThrough?, values?: {attribute: number | [[start, end, value]]}}].')
   const clips = rigClipNames(e, rigId)
+  // The attributes the entries' values may name: the ones given now, else the database's.
+  let attributes: cleo.MotionAttribute[] | undefined
+  if (d.attributes !== undefined && d.attributes !== null) {
+    if (!Array.isArray(d.attributes)) throw new Error('attributes is a list: [{name, weight?, scale?, default?}], each a number the frames carry (slope in degrees, stairs) that a motion state matches against a parameter.')
+    attributes = d.attributes.map((x: unknown, i: number) => {
+      const o = obj(x), name = String(o.name ?? '').trim()
+      if (!name) throw new Error(`attributes.${i}.name is the attribute's name, such as "slope".`)
+      return { name, ...(o.weight !== undefined ? { weight: finite(o.weight, `attributes.${i}.weight`) } : {}), ...(o.scale !== undefined ? { scale: finite(o.scale, `attributes.${i}.scale`) } : {}), ...(o.default !== undefined ? { default: finite(o.default, `attributes.${i}.default`) } : {}) }
+    })
+  }
+  const attributeNames = new Set((attributes ?? a.database.attributes ?? []).map(x => x.name))
   const span = (v: unknown, at: string): [number, number][] | undefined => {
     if (v === undefined || v === null) return undefined
     if (!Array.isArray(v)) throw new Error(`${at} is a list of [start, end] seconds.`)
@@ -338,10 +349,33 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
       const j = obj(en.jump)
       jump = { takeoff: finite(j.takeoff, `${at}.jump.takeoff`), land: finite(j.land, `${at}.jump.land`) }
     }
-    return { clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(en.mirror ? { mirror: true } : {}), ...(traverse ? { traverse } : {}), ...(jump ? { jump } : {}) }
+    const triples = (v: unknown, where: string, what: string): [number, number, number][] | undefined => {
+      if (v === undefined || v === null) return undefined
+      if (!Array.isArray(v)) throw new Error(`${where} is a list of [start, end, ${what}].`)
+      return v.map((p, k) => {
+        if (!Array.isArray(p) || p.length !== 3) throw new Error(`${where}.${k} is [start, end, ${what}].`)
+        const s0 = finite(p[0], `${where}.${k}.0`), s1 = finite(p[1], `${where}.${k}.1`)
+        if (!(s1 > s0)) throw new Error(`${where}.${k}: the end comes after the start.`)
+        return [s0, s1, finite(p[2], `${where}.${k}.2`)] as [number, number, number]
+      })
+    }
+    const bias = triples(en.bias, `${at}.bias`, 'cost')
+    const noEntry = span(en.noEntry, `${at}.noEntry`), playThrough = span(en.playThrough, `${at}.playThrough`)
+    let values: Record<string, number | [number, number, number][]> | undefined
+    if (en.values !== undefined && en.values !== null) {
+      values = {}
+      for (const [k, v] of Object.entries(obj(en.values))) {
+        if (!attributeNames.has(k)) throw new Error(`${at}.values.${k}: the database has no attribute "${k}". Its attributes: ${[...attributeNames].join(', ') || 'none (give attributes: [{name, weight?, scale?, default?}])'}.`)
+        values[k] = typeof v === 'number' ? finite(v, `${at}.values.${k}`) : triples(v, `${at}.values.${k}`, 'value')!
+      }
+    }
+    return {
+      clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(en.mirror ? { mirror: true } : {}), ...(traverse ? { traverse } : {}), ...(jump ? { jump } : {}),
+      ...(bias?.length ? { bias } : {}), ...(noEntry?.length ? { noEntry } : {}), ...(playThrough?.length ? { playThrough } : {}), ...(values && Object.keys(values).length ? { values } : {}),
+    }
   })
-  const database: cleo.MotionDatabase = { ...a.database, entries }
-  for (const key of ['hipsVelocity', 'sampleRate', 'searchInterval', 'blendHalfLife'] as const)
+  const database: cleo.MotionDatabase = { ...a.database, entries, ...(attributes ? { attributes } : {}) }
+  for (const key of ['hipsVelocity', 'sampleRate', 'searchInterval', 'blendHalfLife', 'continuingBias'] as const)
     if (d[key] !== undefined) database[key] = finite(d[key], key)
   if (d.trajectory !== undefined) database.trajectory = obj(d.trajectory) as cleo.MotionDatabase['trajectory']
   if (d.bones !== undefined) {

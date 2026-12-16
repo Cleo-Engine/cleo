@@ -54,7 +54,20 @@ another). Click a row to select it: its clip plays in the viewport, and its stre
   while one does, no tag is unused.
 - **Remove** (the ×) — takes the row out.
 
-**Add a clip** (the +) lists the skeleton's clips not in yet, then the clips of the project's other human
+The selected row also shows what the clip carries besides its stretches:
+
+- one field per [attribute](#attributes): the whole clip's value (empty is the attribute's default), or, once the
+  Timeline gives it stretches, how many it has. A slope attribute has **Measure** (the ruler): the slope the capture
+  walks on is read from its feet, stretch by stretch of what the search uses, and set on the Timeline's lane.
+- **Obstacle** — a vault or climb: **at** (where the hands meet the edge, in the clip's seconds), how **high** the
+  obstacle is over the floor the stretch starts on, how **deep**. The block with an arc over it marks a clip one.
+- **Jump** — when it leaves the ground (**off**) and lands (**lands**), in the clip's seconds. The arc marks a clip
+  one.
+
+Both are marks on the Timeline too, dragged there. See [Vaulting and climbing](#vaulting-and-climbing) and
+[Jumping and falling](#jumping-and-falling).
+
+**Add a clip** (the + under the rows) lists the skeleton's clips not in yet, then the clips of the project's other human
 skeletons, by skeleton. Picking one of another skeleton's links its animation to this one, so it is retargeted onto
 the character (as linking it in the Skeleton does), and adds it. A clip whose name the skeleton already plays is not
 offered: clips are found by name. **Add all** (the + beside the rows) adds every clip of the skeleton not in yet.
@@ -72,18 +85,50 @@ The Timeline, in the bottom strip, plays the selected row's clip on the tab's ch
   scrolls, and the zoom buttons and **Fit** (the arrows) set the zoom.
 - **Searched** — what the search uses of the clip: the ranges (or the whole clip) with the exclusions cut out, and
   no stretch shorter than two frames. The heading says how many seconds of the clip that is.
+- **Navigation** — the wheel zooms about the pointer, a right-drag pans (a right-click that does not move still
+  opens the stretch's menu), and Shift + wheel or a sideways swipe pans too.
 - **Ranges** (green) — the stretches used. Drag across the lane to mark one; drag one to move it, or its edges to
   resize it. Edges snap to the clip's frames, and overlapping ranges merge when you let go. With none, the whole
   clip is used.
 - **Exclude** (red) — stretches never used, cut out of the ranges: a capture's calibration pose at its start and
   end, a stumble, a pose held between takes. Made and moved the same way.
+- **Bias** (amber) — stretches made less likely or more: each carries a cost added to its frames' (+0.5 when made;
+  double-click it, or **Set its cost** in its menu, to change it). A positive cost is picked less, a negative one
+  more. Prefer the cleanest takes, and keep an odd stretch for when nothing else fits, without cutting it out.
+- **No entry** (grey) — stretches never switched to: they play on from before them, but no switch starts in them.
+  The middle of a gesture, the recovery from a stumble.
+- **Play through** (blue) — stretches played to their end once in them: no search switches away inside them, so a
+  plant-and-turn or a stop finishes as it was captured. A change of state still searches.
+- **One lane per [attribute](#attributes)** (violet) — stretches whose frames carry another value than the clip's
+  (the default elsewhere); double-click one to set its value. Stretches on the lane take the place of a whole-clip
+  value.
 - **Marks** — where a vault's or climb's hands meet the obstacle, and where a jump leaves the ground and lands, on a
-  row that has them.
+  row that has them. Drag a mark to move it; it snaps to the clip's frames.
 
-Click a stretch to select it; **Delete** takes it off, as does **Delete** in its right-click menu, where **Play from
-its start** puts the clip there. Every change is one step of **Undo**; a drag is one step, however far it went.
+Click a stretch to select it; **Ctrl** + click adds another or takes one out. **Delete** takes every selected
+stretch off, as does **Delete** in a right-click menu, where **Play from its start** puts the clip there; dragging a
+selected stretch moves every selected one by as much. Every change is one step of **Undo**; a drag is one step,
+however far it went.
 
 Drive and the Timeline share the character: while Drive steers it, the Timeline waits.
+
+## Attributes
+
+Numbers each frame carries besides its pose and path, which a motion state matches against one of its animator's
+parameters: the slope a capture walks on, stairs, a load carried. The search adds, for each attribute a state
+matches, **Weight** × ((the frame's value − the parameter) ÷ **Scale**)² to a frame's cost, so the frames nearest the
+parameter win when their pose and path fit as well.
+
+- **Name** — what a state matches and the Timeline's lane shows. Renaming it renames the clips' values; removing it
+  takes them off.
+- **Weight** — how much a difference counts against everything else compared.
+- **Scale** — the difference that counts as one: 10 for a slope in degrees makes 10° as much as a weight's worth.
+- **Default** — the value of the frames no clip gives one (the flat captures, for a slope).
+
+The slope (the slope figure) adds `slope` in degrees, scale 10: give your uphill and downhill captures their slope
+(**Measure** reads it from the capture) and match it against the Character's `groundSlope` (see
+[The state](#the-state)). The other button adds an attribute of your own. Attributes only pay off with captures that
+differ in them: on a database of flat captures a slope changes nothing.
 
 ## Matching
 
@@ -101,6 +146,8 @@ locomotion.
   change in what the character is asked to do (the stick flicked another way, a stop, the camera swung round) is
   searched for at once, whatever the interval.
 - **Blend half-life** — seconds for a switch's difference in pose to halve. Shorter is snappier, longer smoother.
+- **Keep playing** — a cost added to carrying on with the frames playing: negative keeps a stretch playing longer
+  (fewer switches), positive switches sooner. 0 by default.
 
 ## Drive
 
@@ -167,6 +214,9 @@ In the Animator, select a state on the base layer and set **Plays** to **Motion*
   **Air**: a jump or a fall (see [Jumping and falling](#jumping-and-falling)). For both, **Done** is the trigger it
   fires when it has played through, for the way back to walking;
 - **Search** and **Ease** — this state's search interval and blend half-life; empty uses the database's.
+- one row per [attribute](#attributes) of its database — the parameter it is matched against, or none. Bind a
+  parameter to the Character's `groundSlope` (a **Linked** parameter) and match `slope` against it: going uphill
+  it picks the captures that went uphill.
 
 The path it matches comes from the Character the model is under: its locomotion run forward from now, so the path
 is the one the body will take. Anything else (a body moved by a script, an agent) has its measured motion carried

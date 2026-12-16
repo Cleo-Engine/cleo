@@ -259,12 +259,16 @@ function PoseSection() {
 
 // ---- Motion matching state rows -------------------------------------------------------------------
 /** A motion state's database, the tags it plays, what moves the character, and how fast it searches and eases. */
-function MotionRows({ state, databases, triggers, onChange }: {
-  state: AnimationState; databases: MotionDatabaseAsset[]; triggers: string[]; onChange: (patch: Partial<AnimationState>) => void
+function MotionRows({ state, databases, triggers, values, onChange }: {
+  state: AnimationState; databases: MotionDatabaseAsset[]; triggers: string[]
+  /** The parameters an attribute can be matched against: every one but the triggers. */
+  values: string[]
+  onChange: (patch: Partial<AnimationState>) => void
 }) {
   const motion = state.motion ?? {}
   const db = databases.find(d => d.id === motion.databaseId)
   const tags = db ? databaseTags(db.database) : []
+  const attributes = (db?.database.attributes ?? []).map(a => a.name).filter(Boolean)
   const set = (patch: Partial<NonNullable<AnimationState['motion']>>) => onChange({ motion: { ...motion, ...patch } })
   if (!databases.length) return <p className='text-ui-xs text-warning'>No motion databases yet: create one from <b>Motion Matching</b> in the bar at the top.</p>
   return (
@@ -285,6 +289,25 @@ function MotionRows({ state, databases, triggers, onChange }: {
           })}
         </div>
       )}
+      {attributes.map(name => {
+        const param = motion.attributes?.[name] ?? ''
+        return (
+          <div key={name} className='flex items-center gap-1'
+            title={`Match the database's ${name} attribute against a parameter: the frames whose ${name} is nearest its value are picked. None leaves it out.`}>
+            <span className='text-ui-xs text-muted w-[42px] shrink-0 truncate'>{name}</span>
+            <Select className={cn(tight, 'flex-1 min-w-0')} value={param}
+              onChange={e => {
+                const next = { ...(motion.attributes ?? {}) }
+                if (e.target.value) next[name] = e.target.value; else delete next[name]
+                set({ attributes: Object.keys(next).length ? next : undefined })
+              }}>
+              <option value=''>(not matched)</option>
+              {param && !values.includes(param) && <option value={param}>{param}: missing</option>}
+              {values.map(v => <option key={v} value={v}>{v}</option>)}
+            </Select>
+          </div>
+        )
+      })}
       <div className='flex items-center gap-1'>
         <span className='text-ui-xs text-muted w-[42px] shrink-0'>Moves</span>
         <SegmentedControl<'character' | 'animation' | 'blend' | 'traverse' | 'air'> size='sm' value={motion.drive ?? 'character'}
@@ -487,7 +510,8 @@ function SelectedState() {
           ]} />
       </AssetDropRow>
 
-      {playsMotion && <MotionRows state={s} databases={motionDatabases} triggers={(sm.parameters ?? []).filter(p => p.type === 'trigger').map(p => p.name)} onChange={patch => setState(i, patch)} />}
+      {playsMotion && <MotionRows state={s} databases={motionDatabases} triggers={(sm.parameters ?? []).filter(p => p.type === 'trigger').map(p => p.name)}
+        values={(sm.parameters ?? []).filter(p => p.type !== 'trigger').map(p => p.name)} onChange={patch => setState(i, patch)} />}
       {playsRagdoll && <RagdollRows state={s} clips={clips} onChange={patch => setState(i, patch)} />}
       {playsGetUp && <GetUpRows state={s} clips={clips} rigClips={rigGetUpClips(target)} onChange={patch => setState(i, patch)} />}
       {reactionKind && <ReactionStateLints state={s} />}
