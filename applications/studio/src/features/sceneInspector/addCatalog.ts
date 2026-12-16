@@ -120,7 +120,9 @@ export type AddCategory = 'gameplay' | 'cameras' | 'lights' | 'audio' | 'sprites
 // `doc` is the category's heading in the Add catalog docs, which is what its hover card shows. Literal
 // keys, so the docs coverage test can check each one resolves.
 export const ADD_CATEGORIES: { value: AddCategory, label: string, doc: string }[] = [
-  { value: 'gameplay', label: 'Gameplay', doc: 'studio/scene-authoring#gameplay' },
+  // 'gameplay' is the Logic category: its value is kept, as 'sprites' is below, because the stored
+  // cleo.addnew.category preference holds it.
+  { value: 'gameplay', label: 'Logic', doc: 'studio/scene-authoring#logic' },
   { value: 'cameras', label: 'Cameras', doc: 'studio/scene-authoring#cameras' },
   { value: 'lights', label: 'Lights', doc: 'studio/scene-authoring#lights' },
   { value: 'audio', label: 'Audio', doc: 'studio/scene-authoring#audio' },

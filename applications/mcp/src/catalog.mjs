@@ -74,7 +74,9 @@ export function addTypesBrief() {
     const SHORT = { primitives: 6, complex: 6 };
     return Object.entries(ADD_TYPES).map(([cat, ids]) => {
         const n = /** @type {Record<string, number>} */ (SHORT)[cat];
-        return n && ids.length > n ? `${cat}: ${ids.slice(0, n).join(', ')}… (${ids.length})` : `${cat}: ${ids.join(', ')}`;
+        // Studio's "Logic" category: its value is still `gameplay`.
+        const name = cat === 'gameplay' ? 'logic' : cat;
+        return n && ids.length > n ? `${name}: ${ids.slice(0, n).join(', ')}… (${ids.length})` : `${name}: ${ids.join(', ')}`;
     }).join('; ') + `. Experimental: ${EXPERIMENTAL_TYPES.join(', ')}.`;
 }
 

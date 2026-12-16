@@ -79,7 +79,7 @@ export const CameraRigIcon = () => (
   <S><rect x="11" y="4" width="10.5" height="8" rx="1.8" /><path d="M11 8H6.5a3 3 0 0 0-3 3v3" /><circle cx="3.5" cy="18" r="2.8" /></S>
 );
 
-// --- Gameplay --------------------------------------------------------------------------------------
+// --- Logic -----------------------------------------------------------------------------------------
 
 /** A walking figure: the character, as opposed to the brain driving it. */
 export const CharacterAddIcon = () => (

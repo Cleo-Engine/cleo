@@ -919,7 +919,7 @@ time per cloth each frame; the Performance panel lists it under **Scene** as **c
 | **Wind Response** | How hard the scene's wind pushes it; 0 ignores it. |
 | **Collide With Character** | Keep it outside the limbs of the character it hangs from, using its ragdoll's capsules. |
 
-### Gameplay
+### Logic
 
 **Character** — the body a controller drives. It turns a control intent into velocity and facing and never asks where
 the intent came from, so the same character walks under a player, an AI or a script; control it with

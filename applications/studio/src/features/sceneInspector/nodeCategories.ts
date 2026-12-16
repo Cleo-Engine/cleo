@@ -11,7 +11,7 @@ import type { AddCategory, AddItem } from './addCatalog'
 
 /** Every node type's category. A Record over the union, so a new node type cannot be added without one. */
 export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
-  // Gameplay & logic
+  // Logic (the `gameplay` category)
   node: 'gameplay', character: 'gameplay', controller: 'gameplay', playerSpawn: 'gameplay', navMesh: 'gameplay',
   // Cameras & cinematics
   camera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics',
@@ -42,7 +42,7 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   uiScroll: 'ui', uiList: 'ui', uiProgressBar: 'ui', uiSlider: 'ui', uiToggle: 'ui', uiTextInput: 'ui', uiKeyCapture: 'ui',
 }
 
-/** A node type's category; a type this build does not know (an old save, a feature's) reads as gameplay. */
+/** A node type's category; a type this build does not know (an old save, a feature's) reads as Logic. */
 export const nodeCategoryOf = (type: string): IconCategory =>
   NODE_CATEGORY[type as NodeType] ?? 'gameplay'
 

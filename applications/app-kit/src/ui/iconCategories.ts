@@ -74,7 +74,8 @@ export const ICON_CATEGORY_LABEL: Record<IconCategory, string> = {
   geometry: 'Geometry & materials',
   effects: 'Effects',
   physics: 'Physics',
-  gameplay: 'Gameplay & logic',
+  /** The `gameplay` id (and the `--cat-gameplay` token) names the Logic category. */
+  gameplay: 'Logic',
   cinematics: 'Cameras & cinematics',
   animation: 'Animation',
   twoD: '2D',

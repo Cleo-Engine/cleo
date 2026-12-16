@@ -26,7 +26,8 @@ export type PrefabCategory = 'player' | 'gameplay' | 'ui' | 'ai' | 'fx' | 'kit'
 
 export const PREFAB_CATEGORIES: readonly { id: PrefabCategory; label: string }[] = [
   { id: 'player', label: 'Players' },
-  { id: 'gameplay', label: 'Gameplay' },
+  // Logic: the id stays 'gameplay', since published prefab manifests carry it.
+  { id: 'gameplay', label: 'Logic' },
   { id: 'ai', label: 'AI' },
   { id: 'ui', label: 'UI' },
   { id: 'fx', label: 'Effects' },

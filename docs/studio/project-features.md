@@ -87,7 +87,7 @@ fallback) keep their state.
 
 - **Cloth** — simulated capes, banners and flags. *Experimental.*
 
-## Gameplay
+## Logic
 
 - **Input** — the input map: keyboard, mouse, gamepad and touch controls.
 - **AI navigation** — navmeshes that AI controllers path and patrol on.

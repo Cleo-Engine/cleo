@@ -21,7 +21,7 @@ A typical first hour:
 
 The tab is the asset-source browser (see [The browser](asset-sources.md#the-browser)), with prefabs as its cards.
 
-- **Category** — Players, Gameplay, AI, UI, Effects, and Kits (what other prefabs build on).
+- **Category** — Players, Logic, AI, UI, Effects, and Kits (what other prefabs build on).
 - **Order** — Featured (Cleo's own order), by name, or newest first.
 - A card with a tick is in the project. A card with a download arrow is in the project at an older version: dropping it
   updates the project's copy (see [Updating](#updating)).

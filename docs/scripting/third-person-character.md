@@ -25,12 +25,12 @@ file under `Assets/` instead.
 ## Hierarchy
 
 ```
-Playable            ← a CHARACTER node (Add ▸ Gameplay ▸ Character). RigidBody; must sit at the scene root.
+Playable            ← a CHARACTER node (Add ▸ Logic ▸ Character). RigidBody; must sit at the scene root.
 ├── Model           ← the animated mesh; no script. Its Animator reads `moveDir` / `turnRequest` from its parent
 └── Camera Pivot    ← ThirdPersonCameraPivot.ts on a Camera Rig node (Add ▸ Cameras ▸ Camera Rig).
     └── Camera         Raise the rig to head height — the camera orbits that point.
 
-Player Controller   ← a CONTROLLER node (Add ▸ Gameplay ▸ Controller), controlling Playable.
+Player Controller   ← a CONTROLLER node (Add ▸ Logic ▸ Controller), controlling Playable.
 ```
 
 The Controller finds the Camera Rig by walking the character's subtree, so the pivot can be called anything.

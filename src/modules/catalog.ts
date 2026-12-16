@@ -24,7 +24,8 @@ export const FEATURE_GROUPS: readonly { id: FeatureGroup; label: string }[] = [
     { id: 'effects', label: 'Effects' },
     { id: '2d', label: '2D' },
     { id: 'simulation', label: 'Simulation' },
-    { id: 'gameplay', label: 'Gameplay' },
+    // Logic: the id stays 'gameplay', since FeatureGroup is part of the engine's API.
+    { id: 'gameplay', label: 'Logic' },
     { id: 'cinematic', label: 'Cinematic' },
     { id: 'data', label: 'Data' },
     { id: 'platform', label: 'Platform' },
@@ -244,7 +245,7 @@ export const FEATURES: readonly FeatureDef[] = [
         apiNames: ['JointNode'],
     },
 
-    // --- Gameplay --------------------------------------------------------------------------------------------
+    // --- Logic -----------------------------------------------------------------------------------------------
     {
         id: 'input', label: 'Input', group: 'gameplay',
         description: 'The input map: keyboard, mouse, gamepad and touch controls.',

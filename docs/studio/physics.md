@@ -290,7 +290,7 @@ Player Collider      Collider: capsule, mass 1, friction 0, angular constraints 
    └─ Controller
 ```
 
-A Character that is not in a Collider cannot move, and the Console says so. **Add ▸ Gameplay ▸ Character**
+A Character that is not in a Collider cannot move, and the Console says so. **Add ▸ Logic ▸ Character**
 makes both, set up as below.
 
 From a script, `teleport(position, yaw)` moves a character's whole body (its Collider). A character
@@ -343,7 +343,7 @@ as the character, static and kinematic bodies, the ground and walls are unaffect
 deflects a capsule up, as its round bottom meets it.
 
 The rule compares masses, so give the character's Collider its real mass. A character of 1 kg (the
-recommendation above, and what **Add ▸ Gameplay ▸ Character** makes) is lighter than any prop, and every
+recommendation above, and what **Add ▸ Logic ▸ Character** makes) is lighter than any prop, and every
 prop can still push it. The Sandbox's character is 75 kg.
 
 One limit: a light body that is itself carried up by something heavier (a crate on a lift) does not lift a

@@ -38,7 +38,7 @@ icons, the node's card in the inspector, the [Assets](assets.md) panel and the d
 | Mint | Geometry & materials | Models and shapes | Model, Material, Material Instance, Texture, Image |
 | Coral | Effects | Decal, Particle System, Sprite Effect, Force Field | Particle System |
 | Steel | Physics | Collider, Trigger, Cloth, Vehicle, Wheel | — |
-| Green | Gameplay & logic | Empty, Character, Controller, Player Spawn, Nav Mesh | Script, AI Brain |
+| Green | Logic | Empty, Character, Controller, Player Spawn, Nav Mesh | Script, AI Brain |
 | Peach | Cameras & cinematics | Camera, Camera Rig, Sequence | Sequence |
 | Gold | Animation | Face | Animation, Animator, Blend Space, Rig, Bone Mask, Pose, Face |
 | Lime | 2D | Sprites, Tilemap, Camera 2D, Room, Parallax Layer, the 2D bodies, Light Occluder 2D | Tileset, Sprite Animation |
@@ -147,17 +147,17 @@ and nothing that only a 3D scene uses (meshes, skies, 3D colliders, the sun), an
 sprite lies flat in the plane, a Camera 2D takes the project's pixels per unit. In the 3D view the 2D-only nodes
 are left out. Each view remembers where its list was.
 
-### Gameplay
+### Logic
 
-The nodes a game's logic hangs on: empty holders, the character, driver and navigation mesh that AI and
+The nodes a scene's logic hangs on: empty holders, the character, driver and navigation mesh that AI and
 player characters are built from, and where the player starts. Colliders and triggers are in [Simulation](#simulation),
-and a 2D game's in [2D](#2d).
+and a 2D scene's in [2D](#2d).
 
 | Entry | What you get |
 |---|---|
 | **Empty** | A bare node: a transform, children, somewhere to hang a script. |
 | **Character** | The body a controller drives, standing in a [Collider](physics.md#character-setup) that holds its capsule (mass 1, no friction, no tipping). The Character is what gets selected. |
-| **Controller** | The brain that drives a character: the player's input or an AI's decisions. Point it at a Character; see [Controller](node-inspector.md#gameplay). |
+| **Controller** | The brain that drives a character: the player's input or an AI's decisions. Point it at a Character; see [Controller](node-inspector.md#logic). |
 | **Player Spawn** | Where the player starts: names a template a player drives and makes a copy of it there when the scene starts. Its arrow and disc show green where the template fits, red where it would start inside something. See [Player Spawn](node-inspector.md#player-spawn). |
 | **Nav Mesh** | The walkable surface AI characters find their way on, baked inside a `20 × 10 × 20` box. See [Navigation meshes](ai-agents.md#navigation-meshes). |
 | **Sequence** | Plays a cinematic: a `.sequence` asset's camera paths, cuts, property animation and script calls, edited in [Sequencer mode](sequencer.md). |

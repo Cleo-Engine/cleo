@@ -119,7 +119,7 @@ for Control.
   **Key current value** adds a key at the playhead holding what the target shows now. A preset section
   picks the preset it blends to and where it starts from; a foliage section keys each channel (**Key**
   adds one at the playhead), and the Foliage track's details pick its layers. Script, animation, audio,
-  spawn and control sections are described under [Gameplay tracks](#gameplay-tracks).
+  spawn and control sections are described under [Logic tracks](#logic-tracks).
 
 Every edit is one undo step; a drag records once, when you let go.
 
@@ -161,7 +161,7 @@ For the same reason a script track calls nothing while you preview, and a spawn 
 scene being edited is not a game's): both are authored here and do their work in Play. Studio also keeps
 the scene's sounds quiet, so an audio track is heard in Play only.
 
-## Gameplay tracks
+## Logic tracks
 
 ### Script tracks
 

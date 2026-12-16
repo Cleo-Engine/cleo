@@ -284,7 +284,7 @@ layer but See Through and No Camera) / `seeThroughLayers` (See through, default 
 
 ---
 
-## Gameplay
+## Logic
 
 ### CharacterNode — `'character'`
 
