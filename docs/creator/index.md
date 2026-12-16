@@ -52,6 +52,8 @@ in the [Studio](../studio/interface.md#menu-bar).
 | **F** | Frame the asset, in every tool |
 | **Space** | FX: play or pause the simulation. Motion: play or pause the clip |
 | **,** / **.** or **←** / **→** | Motion: a frame back or on |
+| **Wheel** over a timeline | Motion: zoom it about the pointer; a right-drag (or **Shift** + wheel) pans it |
+| **Ctrl**+click a key | Motion: add it to the picked keys, or take it out; dragging one moves them all, **Delete** deletes them all |
 | **P** | Motion: pin the picked hand or foot, or let it go |
 | **Alt** + drag | Motion: turn only the bone above the joint dragged (with **Rotate** on, pull the joint instead) |
 | **Ctrl+Z** / **Ctrl+Shift+Z** or **Ctrl+Y** | World and Motion: undo / redo |

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isTextEntryEvent } from 'cleo'
 import type { SequenceData, SequenceSlot, SequenceTrack } from 'cleo'
 import {
   Button, ContextMenu, MenuItem, Popover, FilmIcon, PauseIcon, PilotIcon, SnapIcon, cn,
 } from '@cleo/app-kit/ui'
-import { TimeRuler, TransportBar, fitZoom, formatTimecode, snapTime, startPointerDrag, timeToX, xToTime, zoomStep } from '@cleo/app-kit/timeline'
+import {
+  TimeRuler, TransportBar, fitZoom, formatTimecode, isAdditive, pressSelection, snapTime, startPointerDrag, timeToX, useTimelineNavigation,
+  xToTime, zoomStep,
+} from '@cleo/app-kit/timeline'
 import { promptDialog } from '@cleo/app-kit/feedback/dialogStore'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { useCleoEngine } from '../EngineContext'
@@ -26,7 +29,9 @@ import { openRenderMovie } from './movie/movieDialogStore'
 //             + Track, export and import, and Render (movie/RenderMovieDialog.tsx)
 //   outliner  one group per slot (its tracks under it) and one for the sequence's own tracks
 //   lanes     sections as blocks (drag to move, edges to trim, top corners to ease), keys as diamonds,
-//             markers on the ruler; the ruler scrubs
+//             markers on the ruler; the ruler scrubs. Ctrl + click picks several sections, keys, events and
+//             markers, which then move together and Delete together. The wheel zooms about the pointer, a
+//             right-drag (or Shift + wheel) pans; the wheel over the outliner scrolls the tracks.
 //   details   whatever is selected, editable
 //
 // Every edit goes through `commit`: a new SequenceData made the tab's working copy and pushed onto its undo
@@ -107,7 +112,17 @@ export default function SequencerPanel({ active }: { active: boolean }) {
   const ed = useSequenceEditor()
   const [, setVersion] = useState(0)
   const bump = useCallback(() => setVersion(v => v + 1), [])
-  const [sel, setSel] = useState<Selection>(null)
+  // What Details shows (`sel`), and every thing picked with it: Ctrl + click picks several timeline items.
+  const [sel, setSelState] = useState<Selection>(null)
+  const [picked, setPicked] = useState<NonNullable<Selection>[]>([])
+  /** Select one thing alone, or nothing. */
+  const setSel = useCallback((s: Selection) => { setSelState(s); setPicked(s ? [s] : []) }, [])
+  /** Select several, Details showing `primary` (the last of them when it is not among them). */
+  const choose = (items: NonNullable<Selection>[], primary: NonNullable<Selection> | null) => {
+    setSelState(primary && items.some(x => E.sameItem(x, primary)) ? primary : items[items.length - 1] ?? null)
+    setPicked(items)
+  }
+  const isPicked = (item: NonNullable<Selection>) => picked.some(x => E.sameItem(x, item))
   const [snap, setSnap] = useState(true)
   const [pxPerSec, setPxPerSec] = useState(() => Number(localStorage.getItem(ZOOM_KEY)) || 40)
   const [menu, setMenu] = useState<{ x: number; y: number; items: { label: string; danger?: boolean; run: () => void }[] } | null>(null)
@@ -135,7 +150,7 @@ export default function SequencerPanel({ active }: { active: boolean }) {
     return () => { eventEmitter.off('SCENE_CHANGED', on) }
   }, [eventEmitter, bump])
   // A new tab, a new timeline: nothing of the old one stays selected.
-  useEffect(() => { setSel(null) }, [targetId])
+  useEffect(() => { setSel(null) }, [targetId, setSel])
 
   // ---- rows ---------------------------------------------------------------------------------------------
 
@@ -201,30 +216,41 @@ export default function SequencerPanel({ active }: { active: boolean }) {
   }
   useEffect(() => { onLanesScroll() }, [pxPerSec, targetId])
 
-  // Ctrl+wheel zooms about the pointer. A native listener: React's wheel handler is passive and cannot stop
-  // the page zooming.
-  useEffect(() => {
-    const el = lanesRef.current
-    if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) return
-      e.preventDefault()
-      const t = xToTime(e.clientX, el.getBoundingClientRect().left, el.scrollLeft, pxPerSec, GUTTER)
-      const next = zoomStep(pxPerSec, e.deltaY, 1.15, MIN_ZOOM)
+  // The wheel over the lanes or the ruler zooms about the pointer, a right-drag (or Shift + wheel) pans: the time under
+  // the pointer stays where it is, once the lanes are laid out at the new zoom. The wheel over the outliner still
+  // scrolls the tracks up and down.
+  const zoomRef = useRef(pxPerSec)
+  zoomRef.current = pxPerSec
+  const zoomAnchor = useRef<{ t: number; x: number } | null>(null)
+  const nav = {
+    zoom: (deltaY: number, clientX: number) => {
+      const el = lanesRef.current
+      if (!el) return
+      const left = el.getBoundingClientRect().left
+      // Several wheel events can come before the render: the time under the pointer is the first one's.
+      const t = zoomAnchor.current?.t ?? xToTime(clientX, left, el.scrollLeft, zoomRef.current, GUTTER)
+      const next = zoomStep(zoomRef.current, deltaY, 1.15, MIN_ZOOM)
+      if (next === zoomRef.current) return
+      zoomRef.current = next
+      zoomAnchor.current = { t, x: clientX - left }
       setPxPerSec(next)
-      // Keep the time under the pointer where it is.
-      requestAnimationFrame(() => { el.scrollLeft = Math.max(0, timeToX(t, next, GUTTER) - (e.clientX - el.getBoundingClientRect().left)) })
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [pxPerSec, targetId])
+    },
+    pan: (dx: number) => { if (lanesRef.current) lanesRef.current.scrollLeft += dx },
+  }
+  useTimelineNavigation(lanesRef, nav, !!(node && seq))
+  useTimelineNavigation(rulerRef, nav, !!(node && seq))
+  useLayoutEffect(() => {
+    const el = lanesRef.current, a = zoomAnchor.current
+    zoomAnchor.current = null
+    if (el && a) el.scrollLeft = Math.max(0, timeToX(a.t, pxPerSec, GUTTER) - a.x)
+  }, [pxPerSec])
 
   const fit = () => { const el = lanesRef.current; if (el) setPxPerSec(fitZoom(el.clientWidth, duration, GUTTER, 40, MIN_ZOOM)) }
 
   // ---- pointer interactions ---------------------------------------------------------------------------
 
   const scrubFrom = (e: React.PointerEvent) => {
-    if (!seq) return
+    if (!seq || e.button !== 0) return
     e.preventDefault()
     // A field still being typed in keys at the time it was started, not where the ruler is about to go.
     ed.settleEdits()
@@ -250,7 +276,9 @@ export default function SequencerPanel({ active }: { active: boolean }) {
     const mode: 'move' | 'start' | 'end' | 'easeIn' | 'easeOut' =
       fromTop < 7 && local < 14 ? 'easeIn' : fromTop < 7 && r.width - local < 14 ? 'easeOut'
         : local < EDGE_PX ? 'start' : r.width - local < EDGE_PX ? 'end' : 'move'
-    setSel({ kind: 'section', ...ref })
+    const group = pressItem(e, { kind: 'section', ...ref })
+    if (!group) return
+    if (mode === 'move' && group.length > 1) { dragItems(e, { kind: 'section', ...ref }, group, s.start, ref); return }
     const before = seq
     let last: SequenceData | null = null
     startPointerDrag(e, {
@@ -267,8 +295,9 @@ export default function SequencerPanel({ active }: { active: boolean }) {
         last = next
         live(next)
       },
-      onEnd: (moved) => {
-        if (!moved || !last) return
+      onEnd: (moved, ev) => {
+        if (!moved) { narrowTo(ev, { kind: 'section', ...ref }, group); return }
+        if (!last) return
         const label = mode === 'move' ? 'Move section' : mode === 'start' || mode === 'end' ? 'Trim section' : 'Ease section'
         void commit(label, last, before)
       },
@@ -283,7 +312,9 @@ export default function SequencerPanel({ active }: { active: boolean }) {
     const s = E.findSection(seq, ref)
     const key = s?.curve?.keys[index]
     if (!s || !key) return
-    setSel({ kind: 'key', ...ref, index })
+    const group = pressItem(e, { kind: 'key', ...ref, index })
+    if (!group) return
+    if (group.length > 1) { dragItems(e, { kind: 'key', ...ref, index }, group, s.start + key.t); return }
     const before = seq
     let last: SequenceData | null = null, lastIndex = index
     startPointerDrag(e, {
@@ -295,8 +326,9 @@ export default function SequencerPanel({ active }: { active: boolean }) {
         last = next
         live(next)
       },
-      onEnd: (moved) => {
-        if (!moved || !last) return
+      onEnd: (moved, ev) => {
+        if (!moved) { narrowTo(ev, { kind: 'key', ...ref, index }, group); return }
+        if (!last) return
         if (lastIndex >= 0) setSel({ kind: 'key', ...ref, index: lastIndex })
         void commit('Move key', last, before)
       },
@@ -307,24 +339,75 @@ export default function SequencerPanel({ active }: { active: boolean }) {
     if (!seq || e.button !== 0 || track.type !== 'event') return
     e.stopPropagation()
     const key = track.keys[index]
-    setSel({ kind: 'event', trackId: track.id, index })
+    const item = { kind: 'event' as const, trackId: track.id, index }
+    const group = pressItem(e, item)
+    if (!group) return
+    if (group.length > 1) { dragItems(e, item, group, key.t); return }
     const before = seq
     let last: SequenceData | null = null
     startPointerDrag(e, {
       onMove: (dx) => { last = E.patchEventKey(before, track.id, index, { t: snapped(key.t + dx / pxPerSec) }); live(last) },
-      onEnd: (moved) => { if (moved && last) void commit('Move event', last, before) },
+      onEnd: (moved, ev) => {
+        if (!moved) { narrowTo(ev, item, group); return }
+        if (last) void commit('Move event', last, before)
+      },
     })
   }
 
   const pressMarker = (index: number, e: React.PointerEvent) => {
-    if (!seq) return
+    if (!seq || e.button !== 0) return
     const m = seq.markers[index]
-    setSel({ kind: 'marker', index })
+    const item = { kind: 'marker' as const, index }
+    const group = pressItem(e, item)
+    if (!group) return
+    if (group.length > 1) { dragItems(e, item, group, m.t); return }
     const before = seq
     let last: SequenceData | null = null
     startPointerDrag(e, {
       onMove: (dx) => { last = E.patchMarker(before, index, { t: snapped(m.t + dx / pxPerSec) }); live(last) },
-      onEnd: (moved) => { if (moved && last) void commit('Move marker', last, before) },
+      onEnd: (moved, ev) => {
+        if (!moved) { narrowTo(ev, item, group); return }
+        if (last) void commit('Move marker', last, before)
+      },
+    })
+  }
+
+  /**
+   * A press on a timeline item, by the rule every timeline shares: it alone, or with Ctrl the picked items with it
+   * added (or taken out); a press on a picked one keeps them all, to drag together. Returns the timeline items a drag
+   * from it moves, or null when Ctrl took it out (no drag then).
+   */
+  const pressItem = (e: React.PointerEvent, item: E.TimedItem): E.TimedItem[] | null => {
+    const additive = isAdditive(e)
+    const base = picked.filter(E.isTimedItem)
+    const was = base.some(x => E.sameItem(x, item))
+    const next = pressSelection(base, item, additive, E.sameItem)
+    choose(next, item)
+    return additive && was ? null : next
+  }
+
+  /** A click (no drag) on one of several picked: it alone. */
+  const narrowTo = (ev: PointerEvent, item: E.TimedItem, group: readonly E.TimedItem[]) => {
+    if (!isAdditive(ev) && group.length > 1) setSel(item)
+  }
+
+  /**
+   * Drag the picked items by the same time: the pressed one's (`t0`, snapped as it would be alone; `except` its
+   * section, so it does not snap to itself). Shown live, recorded once on release, the selection following them.
+   */
+  const dragItems = (e: React.PointerEvent, item: E.TimedItem, group: E.TimedItem[], t0: number, except?: E.SectionRef) => {
+    if (!seq) return
+    const before = seq
+    const at = group.findIndex(x => E.sameItem(x, item))
+    let last: { seq: SequenceData; items: E.TimedItem[] } | null = null
+    startPointerDrag(e, {
+      onMove: (dx) => { last = E.moveItems(before, group, snapped(t0 + dx / pxPerSec, except) - t0); live(last.seq) },
+      onEnd: (moved, ev) => {
+        if (!moved) { narrowTo(ev, item, group); return }
+        if (!last) return
+        choose(last.items, last.items[at] ?? null)
+        void commit(`Move ${group.length} items`, last.seq, before)
+      },
     })
   }
 
@@ -377,6 +460,8 @@ export default function SequencerPanel({ active }: { active: boolean }) {
 
   const removeSelection = () => {
     if (!seq || !sel) return
+    const items = picked.filter(E.isTimedItem)
+    if (items.length > 1) { void commit(`Delete ${items.length} items`, E.deleteItems(seq, items)); setSel(null); return }
     if (sel.kind === 'section') void commit('Delete section', E.deleteSection(seq, sel))
     else if (sel.kind === 'key') void commit('Delete key', E.deleteSectionKey(seq, sel, sel.index))
     else if (sel.kind === 'event') void commit('Delete event', E.deleteEventKey(seq, sel.trackId, sel.index))
@@ -510,8 +595,8 @@ export default function SequencerPanel({ active }: { active: boolean }) {
         <div className='flex-1' />
         {transportButton('Pilot: look through the shot camera', <PilotIcon />, () => preview.setPilot(!preview.pilot), preview.pilot)}
         {transportButton('Snap to frames, edges, keys and markers', <SnapIcon />, () => setSnap(!snap), snap)}
-        <Button size='sm' variant='ghost' title='Zoom out' onClick={() => setPxPerSec(p => zoomStep(p, 1, 1.4, MIN_ZOOM))}>−</Button>
-        <Button size='sm' variant='ghost' title='Zoom in (Ctrl+wheel)' onClick={() => setPxPerSec(p => zoomStep(p, -1, 1.4, MIN_ZOOM))}>+</Button>
+        <Button size='sm' variant='ghost' title='Zoom out (or the wheel)' onClick={() => setPxPerSec(p => zoomStep(p, 1, 1.4, MIN_ZOOM))}>−</Button>
+        <Button size='sm' variant='ghost' title='Zoom in (or the wheel)' onClick={() => setPxPerSec(p => zoomStep(p, -1, 1.4, MIN_ZOOM))}>+</Button>
         <Button size='sm' variant='ghost' title='Fit the whole sequence' onClick={fit}>Fit</Button>
         <Popover trigger={<span>+ Track</span>} align='right' title='Add a track'>
           {close => (
@@ -557,7 +642,7 @@ export default function SequencerPanel({ active }: { active: boolean }) {
               <div className='relative h-full' style={{ width: contentW }}>
                 <TimeRuler from={from} to={to} pxPerSec={pxPerSec} gutter={GUTTER} height={RULER_H}
                   onPointerDown={scrubFrom}
-                  markers={seq.markers.map((m, i) => ({ ...m, selected: sel?.kind === 'marker' && sel.index === i }))}
+                  markers={seq.markers.map((m, i) => ({ ...m, selected: isPicked({ kind: 'marker', index: i }) }))}
                   onMarkerPointerDown={pressMarker} />
                 <div className='absolute bottom-0 top-0 bg-scrim/40' style={{ left: x(duration), right: 0 }} />
                 <div ref={playheadHeadRef} className='pointer-events-none absolute top-0 h-full w-px bg-danger' />
@@ -618,7 +703,7 @@ export default function SequencerPanel({ active }: { active: boolean }) {
 
             {/* Lanes */}
             <div ref={lanesRef} className='relative min-w-0 flex-1 overflow-auto' onScroll={onLanesScroll}
-              onPointerDown={e => { if (e.target === e.currentTarget) setSel(null) }}>
+              onPointerDown={e => { if (e.target === e.currentTarget && e.button === 0 && !isAdditive(e)) setSel(null) }}>
               <div className='relative' style={{ width: contentW, height: rowTop.height + 40 }}>
                 <div className='absolute bottom-0 top-0 bg-scrim/30' style={{ left: x(duration), right: 0 }} />
                 {rows.map((r, i) => r.kind === 'group' ? (
@@ -627,22 +712,22 @@ export default function SequencerPanel({ active }: { active: boolean }) {
                   <div key={r.key} className={cn('absolute inset-x-0 border-b border-border/30', selectedTrack(r.track) && 'bg-selected/10', r.track.muted && 'opacity-50')}
                     style={{ top: rowTop.tops[i], height: ROW_H }}
                     onDoubleClick={e => { if (e.target === e.currentTarget) addAt(r.track, e.clientX) }}
-                    onPointerDown={e => { if (e.target === e.currentTarget) setSel({ kind: 'track', trackId: r.track.id }) }}>
+                    onPointerDown={e => { if (e.target === e.currentTarget && e.button === 0) setSel({ kind: 'track', trackId: r.track.id }) }}>
                     {r.track.type === 'event' ? r.track.keys.map((k, ki) => (
                       <div key={ki} title={`${k.name ?? k.method ?? 'event'} at ${k.t.toFixed(2)} s${k.method ? ` · calls ${k.method}()` : ''}`}
                         className={cn('absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 cursor-grab items-center gap-1')}
                         style={{ left: x(k.t) }} onPointerDown={e => pressEvent(e, r.track, ki)}>
                         <span className={cn('block h-2.5 w-2.5 rotate-45 border', TRACK_COLORS.event,
-                          sel?.kind === 'event' && sel.trackId === r.track.id && sel.index === ki && 'ring-2 ring-fg')} />
+                          isPicked({ kind: 'event', trackId: r.track.id, index: ki }) && 'ring-2 ring-fg')} />
                         <span className='whitespace-nowrap text-ui-xs text-dim'>{k.name ?? k.method}</span>
                       </div>
                     )) : (r.track.sections as any[]).map(s => {
-                      const isSel = sel?.kind === 'section' && sel.trackId === r.track.id && sel.sectionId === s.id
+                      const isSel = isPicked({ kind: 'section', trackId: r.track.id, sectionId: s.id })
                       const w = Math.max(4, (s.end - s.start) * pxPerSec)
                       const ein = Math.min(w, (s.easeIn ?? 0) * pxPerSec), eout = Math.min(w, (s.easeOut ?? 0) * pxPerSec)
                       const text = sectionText(seq, r.track, s)
                       return (
-                        <div key={s.id} title={`${text || trackLabel(r.track)}: ${s.start.toFixed(2)}–${s.end.toFixed(2)} s${s.hold ? ', then holds until resumed' : ''} · drag to move, edges to trim, top corners to ease`}
+                        <div key={s.id} title={`${text || trackLabel(r.track)}: ${s.start.toFixed(2)}–${s.end.toFixed(2)} s${s.hold ? ', then holds until resumed' : ''} · drag to move, edges to trim, top corners to ease, Ctrl + click to pick several`}
                           className={cn('absolute top-[3px] overflow-hidden rounded-sm border text-ui-xs text-fg', TRACK_COLORS[r.track.type],
                             isSel && 'ring-2 ring-fg', 'cursor-grab')}
                           style={{ left: x(s.start), width: w, height: ROW_H - 6 }}
@@ -650,12 +735,16 @@ export default function SequencerPanel({ active }: { active: boolean }) {
                           onContextMenu={e => {
                             e.preventDefault()
                             const ref = { trackId: r.track.id, sectionId: s.id }
-                            setSel({ kind: 'section', ...ref })
+                            // A section of several picked keeps them, and Delete takes them all.
+                            const several = isPicked({ kind: 'section', ...ref }) ? picked.filter(E.isTimedItem) : []
+                            if (several.length < 2) setSel({ kind: 'section', ...ref })
                             setMenu({ x: e.clientX, y: e.clientY, items: [
                               { label: 'Split at the playhead (S)', run: () => { const res = E.splitSection(seq, ref, preview.timeRef.current); if (res) void commit('Split section', res.seq) } },
                               { label: 'Duplicate (Ctrl+D)', run: () => { const res = E.duplicateSection(seq, ref); if (res) void commit('Duplicate section', res.seq) } },
                               { label: s.whenFinished === 'restore' ? 'When finished: keep' : 'When finished: restore', run: () => void commit('When finished', E.patchSection(seq, ref, { whenFinished: s.whenFinished === 'restore' ? 'keep' : 'restore' })) },
-                              { label: 'Delete', danger: true, run: () => void commit('Delete section', E.deleteSection(seq, ref)) },
+                              several.length > 1
+                                ? { label: `Delete (${several.length})`, danger: true, run: () => { void commit(`Delete ${several.length} items`, E.deleteItems(seq, several)); setSel(null) } }
+                                : { label: 'Delete', danger: true, run: () => void commit('Delete section', E.deleteSection(seq, ref)) },
                             ] })
                           }}>
                           {/* Ease ramps, and the corner grips that set them. */}
@@ -671,7 +760,7 @@ export default function SequencerPanel({ active }: { active: boolean }) {
                           {r.track.type === 'property' && s.curve?.keys.map((k: any, ki: number) => (
                             <span key={ki} title={`Key at ${(s.start + k.t).toFixed(2)} s: ${JSON.stringify(k.v)}`}
                               className={cn('absolute top-1/2 block h-2 w-2 -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-grab border border-white/80 bg-white/60',
-                                sel?.kind === 'key' && sel.sectionId === s.id && sel.index === ki && 'bg-highlight ring-1 ring-fg')}
+                                isPicked({ kind: 'key', trackId: r.track.id, sectionId: s.id, index: ki }) && 'bg-highlight ring-1 ring-fg')}
                               style={{ left: k.t * pxPerSec }} onPointerDown={e => pressKey(e, r.track, s.id, ki)} />
                           ))}
                         </div>

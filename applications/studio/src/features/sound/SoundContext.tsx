@@ -59,9 +59,13 @@ type SoundContextValue = {
   play: () => void
   /** Play one slice of the sample by its name (its own start and end), as a Sound node playing it would. */
   playSlice: (name: string) => void
-  /** The slice chosen in the panel and on the timeline (a click on either picks it), by name. */
+  /** The slice chosen in the panel and on the timeline (a click on either picks it), by name: the last one chosen. */
   chosenSlice: string | null
+  /** Choose one slice alone, or none. */
   chooseSlice: (name: string | null) => void
+  /** Every slice chosen (Ctrl + click on the timeline chooses several), by name; the last is `chosenSlice`. */
+  chosenSlices: readonly string[]
+  chooseSlices: (names: readonly string[]) => void
   stop: () => void
   pause: () => void
   /** Where play starts, seconds. */
@@ -233,10 +237,13 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
 
   const [playing, setPlaying] = useState(false)
   const [position, setPosition] = useState(0)
-  const [chosenSlice, chooseSlice] = useState<string | null>(null)
+  const [chosenSlices, setChosenSlices] = useState<readonly string[]>([])
+  const chosenSlice = chosenSlices[chosenSlices.length - 1] ?? null
+  const chooseSlice = useCallback((name: string | null) => setChosenSlices(name ? [name] : []), [])
+  const chooseSlices = useCallback((names: readonly string[]) => setChosenSlices([...new Set(names)]), [])
   const [cursor, setCursorState] = useState(0)
   const [selection, setSelection] = useState<TimeRange | null>(null)
-  useEffect(() => { chooseSlice(null); setCursorState(0); setSelection(null) }, [sampleId])
+  useEffect(() => { setChosenSlices([]); setCursorState(0); setSelection(null) }, [sampleId])
   const voiceRef = useRef<number | null>(null)
   const stopTimer = useRef<number | null>(null)
 
@@ -337,10 +344,11 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<SoundContextValue>(() => ({
     asset, source, peaks, patch, rename, setSource, replaceFile, save,
     dirty: !!(tabId && dirtyTabs[tabId]),
-    playing, position, readPosition, duration, play, playSlice, stop, pause, chosenSlice, chooseSlice,
+    playing, position, readPosition, duration, play, playSlice, stop, pause, chosenSlice, chooseSlice, chosenSlices, chooseSlices,
     cursor, setCursor, selection, setSelection,
   }), [asset, source, peaks, patch, rename, setSource, replaceFile, save, tabId, dirtyTabs,
-       playing, position, readPosition, duration, play, playSlice, stop, pause, chosenSlice, cursor, setCursor, selection])
+       playing, position, readPosition, duration, play, playSlice, stop, pause, chosenSlice, chooseSlice, chosenSlices, chooseSlices,
+       cursor, setCursor, selection])
 
   return <SoundContext.Provider value={value}>{children}</SoundContext.Provider>
 }

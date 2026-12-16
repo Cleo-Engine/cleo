@@ -15,9 +15,21 @@ caption, ✕ removes it, **+** adds one. ▶ in the toolbar plays from the selec
 
 Under the list is the selected line's voice, with its **caption segments** on a lane under the waveform: the caption in
 parts, each shown over its stretch of the voice. Drag across the lane to make a part, its edges to retime it,
-double-click it to change its words. ✂ cuts the caption at its sentences and times the parts by how much each says;
+double-click it to change its words; Ctrl + click (Cmd on a Mac) picks several, and dragging one of them moves them
+all. The wheel zooms the voice about the pointer, a right-drag (or Shift + wheel) pans it, and the fit button beside
+its length shows the whole line again. ✂ cuts the caption at its sentences and times the parts by how much each says;
 ⤚ makes it one caption again. Below that, the caption as the game shows it. Every change is an undo step, and
 **Ctrl+S** saves the dialogue into every Dialogue node that plays it.
+
+#### Voice lane keys
+
+**Help ▸ Keyboard Shortcuts** lists them while a dialogue tab is open.
+
+| Key | Does |
+|---|---|
+| **Wheel** | Zoom the voice about the pointer |
+| **Right-drag** | Pan along the voice (so do a sideways swipe and **Shift**+wheel) |
+| **Ctrl+click** | Add a caption part to the picked ones, or take it out |
 
 ### Dialogue
 

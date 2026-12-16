@@ -543,3 +543,128 @@ export function snapTargets(seq: SequenceData, except?: SectionRef): number[] {
   for (const m of seq.markers) out.push(m.t)
   return out
 }
+
+// ---- a selection of several ---------------------------------------------------------------------------
+
+/**
+ * What a selection of several can hold (Ctrl + click on the timeline): sections, keys of a property section's curve,
+ * event keys and markers. Keys, events and markers are known by their place in their list.
+ */
+export type TimedItem =
+  | { kind: 'section'; trackId: string; sectionId: string }
+  | { kind: 'key'; trackId: string; sectionId: string; index: number }
+  | { kind: 'event'; trackId: string; index: number }
+  | { kind: 'marker'; index: number }
+
+export function isTimedItem(s: { kind: string } | null | undefined): s is TimedItem {
+  return !!s && (s.kind === 'section' || s.kind === 'key' || s.kind === 'event' || s.kind === 'marker')
+}
+
+/** Whether two selected things are the same one. */
+export function sameItem(a: { kind: string }, b: { kind: string }): boolean {
+  const x = a as Partial<Record<string, unknown>>, y = b as Partial<Record<string, unknown>>
+  return a.kind === b.kind && x.trackId === y.trackId && x.sectionId === y.sectionId && x.index === y.index && x.slotId === y.slotId
+}
+
+/** Where an item is on the timeline (a key at its section's start plus its own time), or undefined when it is gone. */
+export function itemTime(seq: SequenceData, item: TimedItem): number | undefined {
+  if (item.kind === 'section') return findSection(seq, item)?.start
+  if (item.kind === 'key') {
+    const s = findSection(seq, item)
+    const k = s?.curve?.keys[item.index]
+    return s && k ? s.start + k.t : undefined
+  }
+  if (item.kind === 'event') {
+    const t = findTrack(seq, item.trackId)
+    return t?.type === 'event' ? t.keys[item.index]?.t : undefined
+  }
+  return seq.markers[item.index]?.t
+}
+
+type EventTrack = Extract<SequenceTrack, { type: 'event' }>
+type Found =
+  | { item: Extract<TimedItem, { kind: 'section' }>; section: AnySection }
+  | { item: Extract<TimedItem, { kind: 'key' }>; section: AnySection; key: SequenceKey }
+  | { item: Extract<TimedItem, { kind: 'event' }>; track: EventTrack; key: EventKey }
+  | { item: Extract<TimedItem, { kind: 'marker' }>; marker: SequenceData['markers'][number] }
+
+/** The objects of a draft the items name, looked up before anything in it moves (their places are the old ones). */
+function findItems(d: SequenceData, items: readonly TimedItem[]): Found[] {
+  const out: Found[] = []
+  for (const item of items) {
+    if (item.kind === 'section') { const section = findSection(d, item); if (section) out.push({ item, section }) }
+    else if (item.kind === 'key') {
+      const section = findSection(d, item), key = section?.curve?.keys[item.index]
+      if (section && key) out.push({ item, section, key })
+    } else if (item.kind === 'event') {
+      const track = findTrack(d, item.trackId), key = track?.type === 'event' ? track.keys[item.index] : undefined
+      if (track?.type === 'event' && key) out.push({ item, track, key })
+    } else { const marker = d.markers[item.index]; if (marker) out.push({ item, marker }) }
+  }
+  return out
+}
+
+/** The items again, by their places in the draft now. */
+function placesNow(d: SequenceData, found: readonly Found[]): TimedItem[] {
+  return found.map(f => {
+    if ('marker' in f) return { ...f.item, index: d.markers.indexOf(f.marker) }
+    if ('track' in f) return { ...f.item, index: f.track.keys.indexOf(f.key) }
+    if ('key' in f) return { ...f.item, index: f.section.curve?.keys.indexOf(f.key) ?? -1 }
+    return f.item
+  }).filter(i => !('index' in i) || i.index >= 0)
+}
+
+/**
+ * Every item moved by `dt` seconds, as one edit: sections with their keys, keys inside their sections (a key whose
+ * section moves too goes with it, once), event keys and markers. `dt` is held so that none of them goes before 0, and
+ * a key stays inside its section. Returns the sequence and the items as they are found after the move: a key, an
+ * event or a marker can change places in its list.
+ */
+export function moveItems(seq: SequenceData, items: readonly TimedItem[], dt: number): { seq: SequenceData; items: TimedItem[] } {
+  const times = items.filter(i => i.kind !== 'key').map(i => itemTime(seq, i)).filter((t): t is number => t !== undefined)
+  const shift = times.length ? Math.max(dt, -Math.min(...times)) : dt
+  let after: TimedItem[] = []
+  const next = editSequence(seq, d => {
+    const found = findItems(d, items)
+    const moving = new Set(found.flatMap(f => (f.item.kind === 'section' && 'section' in f ? [f.section] : [])))
+    for (const f of found) {
+      if ('marker' in f) f.marker.t = Math.max(0, f.marker.t + shift)
+      else if ('track' in f) { f.key.t = Math.max(0, f.key.t + shift); cover(d, f.key.t) }
+      else if ('key' in f) { if (!moving.has(f.section)) f.key.t = Math.max(0, Math.min(f.section.end - f.section.start, f.key.t + shift)) }
+      else {
+        const span = f.section.end - f.section.start
+        f.section.start = Math.max(0, f.section.start + shift)
+        f.section.end = f.section.start + span
+        cover(d, f.section.end)
+      }
+    }
+    for (const t of d.tracks) {
+      if (t.type === 'event') t.keys.sort((a, b) => a.t - b.t)
+      else { sortSections(t); for (const s of sectionsOf(t) ?? []) s.curve?.keys.sort((a, b) => a.t - b.t) }
+    }
+    d.markers.sort((a, b) => a.t - b.t)
+    after = placesNow(d, found)
+  })
+  return { seq: next, items: after }
+}
+
+/** Every item deleted, as one edit. A property curve keeps a key, as {@link deleteSectionKey} keeps its last. */
+export function deleteItems(seq: SequenceData, items: readonly TimedItem[]): SequenceData {
+  return editSequence(seq, d => {
+    const found = findItems(d, items)
+    const gone = new Set<object>(found.map(f => ('marker' in f ? f.marker : 'key' in f ? f.key : f.section)))
+    for (const t of d.tracks) {
+      if (t.type === 'event') { t.keys = t.keys.filter(k => !gone.has(k)); continue }
+      const list = sectionsOf(t)
+      if (!list) continue
+      for (const s of list) {
+        if (!s.curve) continue
+        const left = s.curve.keys.filter(k => !gone.has(k))
+        s.curve.keys = left.length ? left : s.curve.keys.slice(0, 1)
+      }
+      const kept = list.filter(s => !gone.has(s))
+      list.splice(0, list.length, ...kept)
+    }
+    d.markers = d.markers.filter(m => !gone.has(m))
+  })
+}

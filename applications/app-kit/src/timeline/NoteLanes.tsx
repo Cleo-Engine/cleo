@@ -24,7 +24,7 @@ export interface NoteLanesProps {
   onResize?: (id: string, length: number) => void;
   /** A hold's start edge dragged and let go: its new start and length (s), its end kept. */
   onTrimStart?: (id: string, t: number, length: number) => void;
-  /** What is selected: a click picks one (Shift adds or removes it), a Shift-drag across empty space boxes several. */
+  /** What is selected: a click picks one (Ctrl / Cmd or Shift adds or removes it), a Shift-drag across empty space boxes several. */
   onSelect?: (ids: readonly string[]) => void;
   /** Right-click on a note (when there is no `onNoteMenu`), or Delete with notes selected. */
   onDelete?: (ids: readonly string[]) => void;
@@ -44,8 +44,8 @@ const DEFAULT_COLORS = ['#7c6cf0', '#3fa7a0', '#d0884a', '#c25b8e', '#5b8fd0', '
 
 /**
  * Rows of notes along a timeline: taps as short bars, holds as bars with a tail to stretch. Click an empty spot for a
- * tap, drag along a lane for a hold, drag notes to move them (in time and across lanes, snapped), Shift-click or
- * Shift-drag to select several, right-click or Delete to remove. A drag is shown as it goes and handed over once, on
+ * tap, drag along a lane for a hold, drag notes to move them (in time and across lanes, snapped), Ctrl-click (or
+ * Shift-click) or Shift-drag to select several, right-click or Delete to remove. A drag is shown as it goes and handed over once, on
  * release. Times are seconds; the caller turns them into its own units (beats) and back.
  */
 export function NoteLanes(props: NoteLanesProps) {
@@ -99,7 +99,8 @@ export function NoteLanes(props: NoteLanesProps) {
         });
         return;
       }
-      if (e.shiftKey) {
+      // Ctrl / Cmd (as every timeline) or Shift adds the note to the selection or takes it out.
+      if (e.shiftKey || e.ctrlKey || e.metaKey) {
         props.onSelect?.(selected.includes(note.id) ? selected.filter(id => id !== note.id) : [...selected, note.id]);
         return;
       }
@@ -111,7 +112,8 @@ export function NoteLanes(props: NoteLanesProps) {
         onMove: (dx, dy) => setMoving({ ids, ...delta(dx, dy) }),
         onEnd: (moved, ev) => {
           setMoving(null);
-          if (!moved) return;
+          // A click (no drag) on one of several selected picks it alone.
+          if (!moved) { if (ids.length > 1) props.onSelect?.([note.id]); return; }
           const d = delta(ev.clientX - e.clientX, ev.clientY - e.clientY);
           if (d.dt !== 0 || d.dLane !== 0) props.onMove?.(ids, d.dt, d.dLane);
         },

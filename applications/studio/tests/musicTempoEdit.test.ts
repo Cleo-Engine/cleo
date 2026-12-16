@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { parseMusic, tempoMap, type MusicData } from 'cleo'
 import {
-  addMeterChange, addTempoChange, mapWithoutMeter, mapWithoutTempo, moveMeterChange, moveTempoChange, nearestBar,
+  addMeterChange, addTempoChange, mapWithoutMeter, mapWithoutTempo, moveChanges, moveMeterChange, moveTempoChange, nearestBar,
   removeMeterChange, removeTempoChange, setMeterAt, setTempoAt,
 } from '../src/features/music/tempoEdit'
 
@@ -54,5 +54,17 @@ describe('meter changes', () => {
     expect(nearestBar(m, 5.1)).toBe(4)
     expect(nearestBar(m, 0)).toBe(1)
     expect(m.beatAtBar(6)).toBe(20)                       // the bars past bar 5 stay 4 beats long without the 3/4
+  })
+})
+
+describe('several changes at once', () => {
+  it('moves them all, none giving way to another that is moving too', () => {
+    const m = addTempoChange(piece(), 8, 90)
+    // One after the other, the change moved to beat 16 would take the place of the one there before it moved on.
+    const both = parseMusic(moveChanges(m, [{ from: 8, to: 16 }, { from: 16, to: 24 }], [{ from: 5, to: 6 }]))
+    expect(both.tempoChanges).toEqual([{ beat: 16, bpm: 90 }, { beat: 24, bpm: 60 }])
+    expect(both.meterChanges).toEqual([{ bar: 6, beatsPerBar: 3 }])
+    // One that is not there moves nothing.
+    expect(parseMusic(moveChanges(piece(), [{ from: 4, to: 8 }], [])).tempoChanges).toEqual([{ beat: 16, bpm: 60 }])
   })
 })

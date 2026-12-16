@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { dialoguePartId, splitBySentence, captionAt, captionStore, captionText } from 'cleo'
 import type { DialogueData, DialogueLine } from 'cleo'
-import { DocScope, cn, PlayIcon, StopIcon, CloseIcon, JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS } from '@cleo/app-kit/ui'
-import { RegionLane, TimeRuler } from '@cleo/app-kit/timeline'
+import { DocScope, cn, PlayIcon, StopIcon, CloseIcon, FitWidthIcon, JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS } from '@cleo/app-kit/ui'
+import {
+  RegionLane, TimeRuler, WAVE_MAX_PX_PER_SEC, clampZoom, isAdditive, pressSelection, useTimelineNavigation, zoomStep, type RegionPart,
+} from '@cleo/app-kit/timeline'
 import { WaveformView } from '@cleo/app-kit/audio'
 import { useCleoEngine } from '../EngineContext'
 import { useSamplePeaks } from '../sound/samplePeaks'
@@ -10,7 +12,9 @@ import { useDialogue } from './DialogueEditorContext'
 
 // The dialogue tab, in the viewport's place: the lines in order (speaker, caption, voice; drag to reorder), the selected
 // line's voice with its caption segments on a lane under it (drag across to make one, edges to retime, double-click to
-// edit its words; ✂ cuts the caption at its sentences), and the caption as the game shows it. Settings in Properties.
+// edit its words, Ctrl + click to pick several and drag them together; ✂ cuts the caption at its sentences), and the
+// caption as the game shows it. The wheel zooms the voice about the pointer, a right-drag (or Shift + wheel) pans it,
+// and Fit shows the whole line again. Settings in Properties.
 
 export default function DialogueTabView() {
   const { editorMode, soundSamples } = useCleoEngine()
@@ -109,7 +113,35 @@ function LineVoice({ line, setLine }: { line: DialogueLine; setLine: (id: string
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const pxPerSec = width / Math.max(0.5, length)
+  // The view, as the Sound tab's: fitted to the line (zoom 0) or zoomed in, from `viewStart` seconds into it.
+  const [zoom, setZoom] = useState(0)
+  const [viewStart, setViewStart] = useState(0)
+  const [chosen, setChosen] = useState<readonly string[]>([])
+  useEffect(() => { setZoom(0); setViewStart(0); setChosen([]) }, [line.id])
+  const fitPx = width / Math.max(0.5, length)
+  const pxPerSec = zoom > fitPx ? zoom : fitPx
+  const start = Math.min(Math.max(0, viewStart), Math.max(0, length - width / pxPerSec))
+  const gutter = -start * pxPerSec
+  // The view as last set, ahead of its render: a wheel or a drag sends several events a frame.
+  const view = useRef({ px: pxPerSec, start })
+  view.current = { px: pxPerSec, start }
+  useTimelineNavigation(boxRef, {
+    zoom: (deltaY, clientX) => {
+      const { px, start: s } = view.current
+      const anchor = s + (clientX - (boxRef.current?.getBoundingClientRect().left ?? 0)) / px
+      const next = clampZoom(zoomStep(px, deltaY, 1.25, fitPx, WAVE_MAX_PX_PER_SEC), fitPx, WAVE_MAX_PX_PER_SEC)
+      const nextStart = anchor - (anchor - s) * px / next
+      view.current = { px: next, start: nextStart }
+      setZoom(next <= fitPx * 1.0001 ? 0 : next)
+      setViewStart(nextStart)
+    },
+    pan: dx => {
+      const { px, start: s } = view.current
+      const next = Math.min(Math.max(0, s + dx / px), Math.max(0, length - width / px))
+      view.current = { px, start: next }
+      setViewStart(next)
+    },
+  })
   // The playhead and the caption follow the preview.
   const [caption, setCaption] = useState('')
   useEffect(() => {
@@ -118,7 +150,7 @@ function LineVoice({ line, setLine }: { line: DialogueLine; setLine: (id: string
       const t = preview.lineId() === line.id ? preview.lineTime() : null
       if (headRef.current) {
         headRef.current.style.display = t === null ? 'none' : 'block'
-        if (t !== null) headRef.current.style.transform = `translateX(${t * pxPerSec}px)`
+        if (t !== null) headRef.current.style.transform = `translateX(${(t - start) * pxPerSec}px)`
       }
       const shown = captionStore.visible()[0]
       setCaption(shown ? captionText(shown, true) : '')
@@ -126,10 +158,32 @@ function LineVoice({ line, setLine }: { line: DialogueLine; setLine: (id: string
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [preview, line.id, pxPerSec])
+  }, [preview, line.id, pxPerSec, start])
   const sp = dialogue?.speakers.find(s => s.id === line.speaker)
-  const regions = line.segments.map((s, i) => ({ id: String(i), label: s.text, start: s.start, end: s.end }))
+  const regions = line.segments.map((s, i) => ({ id: String(i), label: s.text, start: s.start, end: s.end, selected: chosen.includes(String(i)) }))
   const segs = (next: DialogueLine['segments'], label: string, coalesce?: string) => setLine(line.id, { segments: next }, label, coalesce)
+  // A press on a segment: Ctrl + press adds it to the picked ones (or takes it out), a press on a picked one keeps them
+  // all, to drag together. Kept here, as the lane's handlers are the ones of the render before the press.
+  const dragged = useRef<{ ids: readonly string[]; from: DialogueLine['segments'] }>({ ids: [], from: [] })
+  const pressSegment = (id: string | null, e: React.PointerEvent) => {
+    if (!id) { if (!isAdditive(e)) setChosen([]); return }
+    const ids = pressSelection(chosen, id, isAdditive(e))
+    dragged.current = { ids, from: line.segments }
+    setChosen(ids)
+  }
+  /** A segment dragged: moved alone or retimed, or (a moved one of several picked) all of them by the same time. */
+  const dragSegment = (id: string, r: { start: number; end: number }, final: boolean, part: RegionPart) => {
+    const { ids, from } = dragged.current
+    const was = from[Number(id)]
+    if (part !== 'move' || ids.length < 2 || !ids.includes(id) || !was) {
+      segs(line.segments.map((s, i) => (String(i) === id ? { ...s, start: r.start, end: r.end } : s)), 'Retime caption', final ? undefined : `seg:${line.id}:${id}`)
+      return
+    }
+    // Kept on the voice, every one of them.
+    const moving = from.filter((_, i) => ids.includes(String(i)))
+    const dt = Math.min(Math.max(r.start - was.start, -Math.min(...moving.map(s => s.start))), length - Math.max(...moving.map(s => s.end)))
+    segs(from.map((s, i) => (ids.includes(String(i)) ? { ...s, start: s.start + dt, end: s.end + dt } : s)), 'Retime caption', final ? undefined : `seg:${line.id}:picked`)
+  }
 
   return (
     <div className='shrink-0 border-t border-border'>
@@ -140,21 +194,30 @@ function LineVoice({ line, setLine }: { line: DialogueLine; setLine: (id: string
         <button type='button' className='rounded border border-border px-1.5 py-0.5 hover:text-fg' title='One caption for the whole line'
           onClick={() => segs([], 'Join caption')}>⤚</button>
         <span className='ml-auto tabular-nums'>{length.toFixed(2)} s</span>
+        <button type='button' className={cn('rounded border border-border px-1.5 py-0.5', zoom ? 'hover:text-fg' : 'opacity-50')} disabled={!zoom}
+          title='Fit the whole line (the wheel zooms about the pointer, a right-drag pans)' onClick={() => { setZoom(0); setViewStart(0) }}>
+          <span className='block h-3 w-3'><FitWidthIcon /></span></button>
       </div>
-      <div ref={boxRef} className='relative mx-2 mb-1'>
+      <div ref={boxRef} className='relative mx-2 mb-1 overflow-hidden'>
         <div className='relative' style={{ height: 22 }}>
-          <TimeRuler from={0} to={length} pxPerSec={pxPerSec} height={22} />
+          <TimeRuler from={start} to={start + width / pxPerSec} pxPerSec={pxPerSec} gutter={gutter} height={22} />
         </div>
         <div className='bg-surface'>
           {peaks
-            ? <WaveformView pyramid={peaks.pyramid} viewStart={cut?.start ?? 0} pxPerSec={pxPerSec} height={52} colorToken='--accent' />
+            ? <WaveformView pyramid={peaks.pyramid} viewStart={(cut?.start ?? 0) + start} pxPerSec={pxPerSec} height={52} colorToken='--accent' />
             : <div className='flex h-[52px] items-center px-2 text-ui-xs text-dim'>{line.sampleId ? 'Decoding…' : 'No voice: the caption shows for the line’s hold (Properties ▸ Line).'}</div>}
         </div>
-        <RegionLane regions={regions} pxPerSec={pxPerSec} height={24} limits={{ min: 0, max: length, minLength: 0.1 }}
-          onChange={(id, r, final) => segs(line.segments.map((s, i) => (String(i) === id ? { ...s, start: r.start, end: r.end } : s)), 'Retime caption', final ? undefined : `seg:${line.id}:${id}`)}
-          onCreate={r => segs([...line.segments, { start: r.start, end: r.end, text: captionAt(line, r.start) || '…' }].sort((a, b) => a.start - b.start), 'Add caption part')}
+        <RegionLane regions={regions} pxPerSec={pxPerSec} gutter={gutter} height={24} limits={{ min: 0, max: length, minLength: 0.1 }}
+          onSelect={pressSegment}
+          onRegionClick={(id, e) => { if (!isAdditive(e)) setChosen([id]) }}
+          onChange={dragSegment}
+          onCreate={r => {
+            segs([...line.segments, { start: r.start, end: r.end, text: captionAt(line, r.start) || '…' }].sort((a, b) => a.start - b.start), 'Add caption part')
+            // The parts are known by their place, which the new one shifts.
+            setChosen([])
+          }}
           onRename={(id, text) => segs(line.segments.map((s, i) => (String(i) === id ? { ...s, text } : s)), 'Caption text')}
-          regionTitle={r => `${r.start.toFixed(2)}–${r.end.toFixed(2)} s: ${r.label}`} />
+          regionTitle={r => `${r.start.toFixed(2)}–${r.end.toFixed(2)} s: ${r.label}. Ctrl + click to pick several, drag one of them to move them all.`} />
         <div ref={headRef} className='pointer-events-none absolute top-0 bottom-0 left-0 w-px bg-highlight' style={{ display: 'none' }} />
       </div>
       {/* The caption as the game shows it. */}

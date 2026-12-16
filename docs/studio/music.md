@@ -40,12 +40,15 @@ the music's [transitions](#transitions) say, just as a game would, or to play fr
 stinger to lay it over the music. **Intensity** previews which stems an intensity brings in. With **Follow** on, the
 view scrolls to keep the playhead in sight.
 
-**Zooming.** The mouse wheel over the arrangement zooms about the pointer (Shift+wheel scrolls sideways); − and +
-zoom about the middle, and the fit button shows the whole music.
+**Zooming.** The mouse wheel over the arrangement zooms about the pointer; a right-drag pans it (so do a sideways
+swipe and Shift+wheel); − and + zoom about the middle, and the fit button shows the whole music.
+
+**Picking several.** Ctrl + click (Cmd on a Mac) adds a section, an event, or a tempo or meter change to the selection,
+or takes it out. Dragging one of them moves them all, and **Delete** deletes them all.
 
 **Events.** In the event track lanes: click an empty spot for an event (named as the track's last one), drag along a lane
-for one that lasts, drag events to move them in time and across lanes (to another track), Shift-click or Shift-drag to
-select several. Drag an event's right edge to make it last (a moment becomes one that lasts), and a lasting event's left
+for one that lasts, drag events to move them in time and across lanes (to another track), Ctrl-click (or Shift-click)
+or Shift-drag to select several. Drag an event's right edge to make it last (a moment becomes one that lasts), and a lasting event's left
 edge to move its start, its end kept. With **Snap** on, all of it lands on the grid; off, anywhere.
 
 **Menus.** Right-click a part of the arrangement for what can be done to it:
@@ -79,7 +82,7 @@ is open.
 | **Home** / **End** | The cursor to the start / the end of the last section |
 | **,** / **.** | The cursor back / forward a beat |
 | **Esc** | Select nothing |
-| **Delete** | Delete the selected events, the selected section, or the selected tempo or meter change |
+| **Delete** | Delete the selected events, the selected sections, or the selected tempo and meter changes |
 | **Ctrl+D** | Duplicate the selected events, or the selected section |
 | **Ctrl+A** | Select every event |
 | **←** / **→** | Nudge the selected events a grid step (a sixteenth of a beat with Snap off; **Shift**: a bar) |
@@ -88,7 +91,9 @@ is open.
 | **M** | Metronome on / off |
 | **F** | Follow on / off |
 | **+** / **−** / **0** | Zoom in / out / to fit |
-| **Wheel** | Zoom about the pointer (**Shift**+wheel scrolls sideways) |
+| **Wheel** | Zoom about the pointer |
+| **Right-drag** | Pan along the music (so do a sideways swipe and **Shift**+wheel) |
+| **Ctrl+click** | Add a section, an event, or a tempo or meter change to the selection, or take it out |
 
 ### Clock
 

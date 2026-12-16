@@ -108,6 +108,10 @@ for Control.
     either to retime it;
   - double-click an empty lane to add a section (or an event);
   - right-click a section to split, duplicate or delete it;
+  - Ctrl + click (Cmd on a Mac) picks several sections, keys, events and markers, or takes one out:
+    dragging one of them moves them all by the same time, and **Delete** deletes them all;
+  - the wheel zooms about the pointer, and a right-drag (or Shift + wheel) pans; the wheel over the
+    outliner scrolls the tracks;
   - a script section that holds shows a pause sign at its end;
   - the ruler scrubs, and its flags are markers.
 - **Details:** what is selected, editable. A path section lists its points: **Add from viewport** appends
@@ -133,7 +137,9 @@ While the timeline has focus. **Help ▸ Keyboard Shortcuts** lists them in Sequ
 | **M** | Add a marker at the playhead. |
 | **Delete** | Delete what is selected. |
 | **Ctrl+D** | Duplicate the selected section after itself. |
-| **Ctrl+wheel** | Zoom about the pointer. |
+| **Wheel** | Zoom about the pointer (over the outliner: scroll the tracks). |
+| **Right-drag** | Pan along the timeline (so do a sideways swipe and **Shift**+wheel). |
+| **Ctrl+click** | Add a section, key, event or marker to the selection, or take it out. |
 
 ## Previewing
 

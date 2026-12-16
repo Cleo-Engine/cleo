@@ -43,19 +43,39 @@ as that node's sound, without the window.
 ### The timeline
 
 - **Overview** — the whole file, with a box over the part shown below: click or drag it to move there.
-- **Ruler** and **waveform** — zoom down to single samples (Ctrl + wheel, or the zoom icons; **F** fits the
-  file) and scroll with the wheel. Click to put the **cursor** (where play starts); drag to **select** a span
-  (Shift extends it), which then plays on its own, and becomes a slice (**S**) or the loop region (**L**).
+- **Ruler** and **waveform** — the wheel zooms about the pointer, down to single samples (or the zoom icons;
+  **F** fits the file); a right-drag, a sideways swipe or Shift + wheel scrolls. Click to put the **cursor** (where
+  play starts); drag to **select** a span (Shift extends it), which then plays on its own, and becomes a slice
+  (**S**) or the loop region (**L**).
 - **Fades** — the ramps at each end, with a handle each: drag to set the fade's length.
 - **Loop** lane — the loop region: drag across the lane to make one, drag it or its edges to move it. Outside
   it the waveform is dimmed.
 - **Slices** lane — the [slices](#slices): drag across to make one, drag one or its edges, double-click to
-  rename, right-click to play it, make it the loop region or delete it.
+  rename, right-click to play it, make it the loop region or delete it. Ctrl + click (Cmd on a Mac) adds a slice to
+  the chosen ones, or takes it out: dragging one of them moves them all, and **Delete** removes them all.
 - **Transport** — to the start, nudge the cursor, play or pause (Space), to the end, stop, loop.
 
 Snapping (the magnet) pulls edges, selections and the cursor to the other edges, the loop points and the
 cursor. **Enter** goes back to the start, **Home** and **End** move the cursor, **Delete** removes the chosen
-slice, **Esc** clears the selection.
+slices, **Esc** clears the selection.
+
+#### Timeline keys
+
+While the timeline has focus. **Help ▸ Keyboard Shortcuts** lists them while a Sound tab is open.
+
+| Key | Does |
+|---|---|
+| **Space** | Play, or pause |
+| **Enter** | Stop, and the cursor back to the start |
+| **Home** / **End** | The cursor to the start / the end |
+| **S** | A slice of the selection |
+| **L** | The selection as the loop region |
+| **Delete** | Delete the chosen slices |
+| **F** | Fit the whole file |
+| **Esc** | Clear the selection |
+| **Wheel** | Zoom about the pointer |
+| **Right-drag** | Scroll along the file (so do a sideways swipe and **Shift**+wheel) |
+| **Ctrl+click** | Add a slice to the chosen ones, or take it out |
 
 ### Sample
 

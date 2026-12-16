@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isTextEntryEvent, musicBarSeconds, musicLoopRange, musicPartId, sectionStart, sectionLength, tempoMap } from 'cleo'
-import type { MusicData, TempoMap } from 'cleo'
+import type { MusicData, MusicSection, TempoMap } from 'cleo'
 import {
   DocScope, Select, Slider, cn, PlayIcon, StingerIcon, MetronomeIcon, OnsetIcon, SnapIcon, FollowIcon,
   FitWidthIcon, JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS, useContextMenu, type MenuEntry,
 } from '@cleo/app-kit/ui'
-import { MarkerLane, NoteLanes, RegionLane, TimeRuler, TransportBar, type LaneMarker } from '@cleo/app-kit/timeline'
+import {
+  MarkerLane, NoteLanes, RegionLane, TimeRuler, TransportBar, isAdditive, pressSelection, useTimelineNavigation, type LaneMarker,
+  type RegionPart,
+} from '@cleo/app-kit/timeline'
 import { WaveformView } from '@cleo/app-kit/audio'
 import { useCleoEngine } from '../EngineContext'
 import { useSamplePeaks } from '../sound/samplePeaks'
@@ -17,8 +20,8 @@ import {
 } from './eventEdit'
 import { barAfterSections, duplicateSection, loopBarsOf, removeSection, setSectionLoop, setSectionLoopBars, setStartSection } from './sectionEdit'
 import {
-  addMeterChange, addTempoChange, FIRST_TEMPO_BEAT, mapWithoutMeter, mapWithoutTempo, moveMeterChange, moveTempoChange, nearestBar,
-  removeMeterChange, removeTempoChange, setMeterAt, setTempoAt,
+  addMeterChange, addTempoChange, FIRST_TEMPO_BEAT, mapWithoutMeter, mapWithoutTempo, moveChanges, moveMeterChange, moveTempoChange,
+  nearestBar, removeMeterChange, removeTempoChange, setMeterAt, setTempoAt,
 } from './tempoEdit'
 
 // The music tab's arrangement, in the viewport's place: the music along bars — its sections (drag to move and resize,
@@ -26,8 +29,9 @@ import {
 // its events named on it: click for an event, drag for one that lasts, drag events to move them, either edge to stretch
 // them), a lane per stem with its waveform placed on the music's clock (and, on demand, where each sound in it starts)
 // — with the preview's transport (play, pause, a cursor to play from), its sections and stingers to play, the snap, its
-// metronome, and its intensity. The wheel zooms; the keys are in the keyboard button's tooltip. Its settings are in
-// Properties. Every bar and beat follows the music's tempo map.
+// metronome, and its intensity. The wheel zooms about the pointer, a right-drag (or Shift + wheel) pans; Ctrl + click
+// picks several sections, events, or tempo and meter changes, which then move and delete together. The keys are listed
+// in Help ▸ Keyboard Shortcuts. Its settings are in Properties. Every bar and beat follows the music's tempo map.
 
 const HEADER = 150
 const RULER = 22
@@ -70,13 +74,15 @@ export default function MusicTabView() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
   const menu = useContextMenu('Music')
+  /** What a drag of a section moves, and the sections as they were when it was pressed. */
+  const sectionDrag = useRef<{ ids: readonly string[]; from: readonly MusicSection[] }>({ ids: [], from: [] })
   const map = useMemo(() => (music ? tempoMap(music) : null), [music])
   const barSec = music ? musicBarSeconds(music) : 1
   const pxPerSec = pxPerBar / barSec
   // A zoom keeps the time under the pointer where it was: the scroll is set once the new width is laid out.
   const anchor = useRef<{ t: number; x: number } | null>(null)
-  const zoomRef = useRef({ pxPerSec, setPxPerBar })
-  zoomRef.current = { pxPerSec, setPxPerBar }
+  const zoomRef = useRef({ pxPerSec, pxPerBar, setPxPerBar })
+  zoomRef.current = { pxPerSec, pxPerBar, setPxPerBar }
 
   // The playhead follows the preview's clock (or holds where a pause or the cursor is), without re-rendering the
   // arrangement; with Follow on, the arrangement scrolls to keep it in view while it plays.
@@ -100,23 +106,21 @@ export default function MusicTabView() {
     return () => cancelAnimationFrame(raf)
   }, [preview, music, pxPerBar, follow])
 
-  // The wheel zooms about the pointer; Shift+wheel scrolls sideways (the browser's own). A native listener: React's
-  // wheel handler is passive and could not stop the page scrolling.
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      if (e.shiftKey || e.deltaY === 0) return
-      e.preventDefault()
-      const { pxPerSec: pps, setPxPerBar: set } = zoomRef.current
-      const r = el.getBoundingClientRect()
-      const x = e.clientX - r.left
-      anchor.current = { t: (x + el.scrollLeft) / pps, x }
-      set(p => Math.min(MAX_PX_PER_BAR, Math.max(MIN_PX_PER_BAR, e.deltaY < 0 ? p * 1.15 : p / 1.15)))
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [editorMode, asset?.id])
+  // The navigation every timeline shares: the wheel zooms about the pointer, a right-drag, a sideways wheel or Shift +
+  // wheel pans. Several wheel events can come before the render: the time under the pointer is the first one's.
+  useTimelineNavigation(scrollRef, {
+    zoom: (deltaY, clientX) => {
+      const el = scrollRef.current
+      if (!el) return
+      const { pxPerSec: pps, pxPerBar: ppb, setPxPerBar: set } = zoomRef.current
+      // Already as far as it goes: no zoom, so no anchor left waiting for one.
+      if (deltaY < 0 ? ppb >= MAX_PX_PER_BAR : ppb <= MIN_PX_PER_BAR) return
+      const x = clientX - el.getBoundingClientRect().left
+      anchor.current = { t: anchor.current?.t ?? (x + el.scrollLeft) / pps, x }
+      set(p => Math.min(MAX_PX_PER_BAR, Math.max(MIN_PX_PER_BAR, deltaY < 0 ? p * 1.15 : p / 1.15)))
+    },
+    pan: dx => { if (scrollRef.current) scrollRef.current.scrollLeft += dx },
+  }, editorMode === 'music' && !!asset && !!music)
   useLayoutEffect(() => {
     const el = scrollRef.current, a = anchor.current
     if (!el || !a) return
@@ -145,15 +149,45 @@ export default function MusicTabView() {
     return Math.max(0, map.secondsAtBeat(Math.round(map.beatAtSeconds(t)) + n))
   }
 
+  // The sections picked: one, or with Ctrl + click several (a drag of one moves them all, Delete takes them all).
+  const pickedSections = selection?.kind === 'section' ? selection.ids ?? [selection.id] : []
+  const selectSections = (ids: readonly string[], primary: string) => {
+    if (!ids.length) { select(null); return }
+    select({ kind: 'section', id: ids.includes(primary) ? primary : ids[ids.length - 1], ...(ids.length > 1 ? { ids: [...ids] } : {}) })
+  }
   const regions = music.sections.map((s, i) => ({
     id: s.id, label: s.name,
     start: sectionStart(music, s), end: sectionStart(music, s) + sectionLength(music, s),
     color: SECTION_COLORS[i % SECTION_COLORS.length],
-    selected: selection?.kind === 'section' && selection.id === s.id,
+    selected: pickedSections.includes(s.id),
   }))
   const setSection = (id: string, startBar: number, bars: number, final: boolean) => edit(
     (m: MusicData) => ({ ...m, sections: m.sections.map(s => (s.id === id ? { ...s, startBar, bars } : s)) }),
     { label: 'Move section', ...(final ? {} : { coalesce: `section:${id}` }) })
+  // A press on a section: what a drag from it moves, and from where, kept here (the lane's handlers are the ones of the
+  // render before the press).
+  const pressSection = (id: string | null, e: React.PointerEvent) => {
+    if (!id) { if (!isAdditive(e)) select(null); return }
+    const ids = pressSelection(pickedSections, id, isAdditive(e))
+    sectionDrag.current = { ids, from: music.sections }
+    selectSections(ids, id)
+  }
+  /** A section dragged: moved alone or resized, or (a moved one of several picked) all of them by the same bars. */
+  const dragSection = (id: string, r: { start: number; end: number }, final: boolean, part: RegionPart) => {
+    const startBar = Math.max(1, Math.round(barAtSeconds(r.start)))
+    const { ids, from } = sectionDrag.current
+    const was = from.find(s => s.id === id)
+    if (part !== 'move' || ids.length < 2 || !ids.includes(id) || !was) {
+      setSection(id, startBar, Math.max(1, Math.round(barAtSeconds(r.end)) - startBar), final)
+      return
+    }
+    // None before bar 1.
+    const moving = from.filter(s => ids.includes(s.id))
+    const by = Math.max(startBar - was.startBar, 1 - Math.min(...moving.map(s => s.startBar)))
+    const bars = new Map(moving.map(s => [s.id, s.startBar + by]))
+    edit(m => ({ ...m, sections: m.sections.map(s => (bars.has(s.id) ? { ...s, startBar: bars.get(s.id)! } : s)) }),
+      { label: 'Move sections', ...(final ? {} : { coalesce: `sections:${ids.join(',')}` }) })
+  }
   // Under each looping section, the bars that go round: drag its edges (or it) to loop part of the section.
   const loops = music.sections.flatMap((s, i) => {
     if (!s.loop) return []
@@ -162,7 +196,7 @@ export default function MusicTabView() {
       id: s.id, label: from === 1 && to === s.bars ? '↻' : `↻ ${from}–${to}`,
       start: at + range.start, end: at + range.end,
       color: SECTION_COLORS[i % SECTION_COLORS.length],
-      selected: selection?.kind === 'section' && selection.id === s.id,
+      selected: pickedSections.includes(s.id),
     }]
   })
   const loopText = (id: string) => {
@@ -227,10 +261,11 @@ export default function MusicTabView() {
     edit(m => { const r = duplicateSection(m, id); made = r.id; return r.music }, { label: 'Duplicate section' })
     if (made) select({ kind: 'section', id: made })
   }
-  const deleteSection = (id: string) => {
-    const next = removeSection(music, id)
-    if (!next) return
-    edit(() => next, { label: 'Delete section' })
+  /** The sections deleted, as one step: not the last one left (the music needs one). */
+  const deleteSections = (ids: readonly string[]) => {
+    const next = ids.reduce((m, id) => removeSection(m, id) ?? m, music)
+    if (next === music) return
+    edit(() => next, { label: ids.length > 1 ? 'Delete sections' : 'Delete section' })
     select(null)
   }
   const zoomBy = (f: number) => {
@@ -249,7 +284,10 @@ export default function MusicTabView() {
   const sectionMenu = (id: string, e: React.MouseEvent) => {
     const s = music.sections.find(x => x.id === id)
     if (!s) return
-    select({ kind: 'section', id })
+    // One of several picked keeps them, and its Delete takes them all.
+    const these = pickedSections.includes(id) && pickedSections.length > 1 ? pickedSections : [id]
+    if (these.length === 1) select({ kind: 'section', id })
+    const several = these.length > 1 ? ` (${these.length})` : ''
     const only = music.sections.length <= 1
     menu.open(e, [
       { kind: 'item', label: 'Play from here', icon: <PlayIcon />, onSelect: () => preview.play(id) },
@@ -262,7 +300,7 @@ export default function MusicTabView() {
       { kind: 'separator' },
       { kind: 'item', label: 'Rename', shortcut: 'Double-click', onSelect: () => setRenameRequest({ id }) },
       { kind: 'item', label: 'Duplicate', shortcut: 'Ctrl+D', title: 'A copy after the last section', onSelect: () => duplicateSectionOf(id) },
-      { kind: 'item', label: 'Delete', shortcut: 'Delete', danger: true, disabled: only, title: only ? 'Music needs one section' : undefined, onSelect: () => deleteSection(id) },
+      { kind: 'item', label: `Delete${several}`, shortcut: 'Delete', danger: true, disabled: only, title: only ? 'Music needs one section' : undefined, onSelect: () => deleteSections(these) },
     ])
   }
   const eventMenu = (ids: readonly string[], e: React.MouseEvent) => {
@@ -316,10 +354,33 @@ export default function MusicTabView() {
   /** Select a tempo or meter change: the Clock card in Properties edits the one selected. */
   const selectMarker = (kind: 'tempo' | 'meter', at: number) => select(kind === 'tempo' ? { kind: 'tempo', beat: at } : { kind: 'meter', bar: at })
   const selectedMarker = selection?.kind === 'tempo' ? `tempo:${selection.beat}` : selection?.kind === 'meter' ? `meter:${selection.bar}` : null
-  const deleteMarker = (kind: 'tempo' | 'meter', at: number) => {
-    if (kind === 'tempo' ? at <= 0 : at <= 1) return
-    edit(m => (kind === 'tempo' ? removeTempoChange(m, at) : removeMeterChange(m, at)), { label: kind === 'tempo' ? 'Delete tempo change' : 'Delete meter change' })
+  // The changes picked: one, or with Ctrl + click several (dragged together, deleted together); the Clock card shows one.
+  const pickedMarkers = (selection?.kind === 'tempo' || selection?.kind === 'meter') ? selection.ids ?? [selectedMarker!] : []
+  const selectMarkers = (ids: readonly string[], primary: string) => {
+    if (!ids.length) { select(null); return }
+    const { kind, at } = markerOf(ids.includes(primary) ? primary : ids[ids.length - 1])
+    const many = ids.length > 1 ? { ids: [...ids] } : {}
+    select(kind === 'tempo' ? { kind: 'tempo', beat: at, ...many } : { kind: 'meter', bar: at, ...many })
+  }
+  /** The changes deleted, as one step: not the opening tempo or meter. */
+  const deleteMarkers = (ids: readonly string[]) => {
+    const gone = ids.map(markerOf).filter(({ kind, at }) => (kind === 'tempo' ? at > 0 : at > 1))
+    if (!gone.length) return
+    const label = gone.length > 1 ? 'Delete tempo and meter changes' : gone[0].kind === 'tempo' ? 'Delete tempo change' : 'Delete meter change'
+    edit(m => gone.reduce((acc, { kind, at }) => (kind === 'tempo' ? removeTempoChange(acc, at) : removeMeterChange(acc, at)), m), { label })
     select(null)
+  }
+  /** Several changes let go together, each where its drag put it: one step, the selection following them. */
+  const moveMarkers = (moves: readonly { id: string; t: number }[]) => {
+    const tempo: { from: number; to: number }[] = [], meter: { from: number; to: number }[] = []
+    const ids = moves.map(({ id, t }) => {
+      const { kind, at } = markerOf(id), to = markerTarget(id, t).at
+      if (to !== at) (kind === 'tempo' ? tempo : meter).push({ from: at, to })
+      return `${kind}:${to}`
+    })
+    if (!tempo.length && !meter.length) return
+    edit(m => moveChanges(m, tempo, meter), { label: 'Move tempo and meter changes' })
+    selectMarkers([...pickedMarkers.filter(id => !moves.some(v => v.id === id)), ...ids], ids[0])
   }
   /** Where a change dragged to `t` lands: a beat on the grid (a tempo change) or a whole bar (a meter change). */
   const markerTarget = (id: string, t: number) => {
@@ -361,8 +422,9 @@ export default function MusicTabView() {
       { kind: 'item', label: 'Play from here', icon: <PlayIcon />, onSelect: () => preview.playFrom(tempoMarkers.find(m => m.id === id)?.t ?? 0) },
       ...(opening ? [] : [
         { kind: 'separator' } as MenuEntry,
-        { kind: 'item', label: 'Delete', shortcut: 'Delete', danger: true, title: kind === 'tempo' ? 'The tempo before it runs on' : 'The meter before it runs on',
-          onSelect: () => deleteMarker(kind, at) } as MenuEntry,
+        { kind: 'item', label: pickedMarkers.length > 1 && pickedMarkers.includes(id) ? `Delete (${pickedMarkers.length})` : 'Delete', shortcut: 'Delete', danger: true,
+          title: kind === 'tempo' ? 'The tempo before it runs on' : 'The meter before it runs on',
+          onSelect: () => deleteMarkers(pickedMarkers.length > 1 && pickedMarkers.includes(id) ? pickedMarkers : [id]) } as MenuEntry,
       ]),
     ])
   }
@@ -402,9 +464,8 @@ export default function MusicTabView() {
       case 'Delete': case 'Backspace':
         e.preventDefault()
         if (keys.length) deleteEvents(keys)
-        else if (selection?.kind === 'section') deleteSection(selection.id)
-        else if (selection?.kind === 'tempo') deleteMarker('tempo', selection.beat)
-        else if (selection?.kind === 'meter') deleteMarker('meter', selection.bar)
+        else if (pickedSections.length) deleteSections(pickedSections)
+        else if (pickedMarkers.length) deleteMarkers(pickedMarkers)
         break
       case 'ArrowLeft': case 'ArrowRight':
         if (keys.length) { e.preventDefault(); nudgeEvents(keys, k === 'ArrowLeft' ? -step : step, 0) }
@@ -542,16 +603,16 @@ export default function MusicTabView() {
                   edit(m => (kind === 'tempo' ? moveTempoChange(m, at, to) : moveMeterChange(m, at, to)), { label: kind === 'tempo' ? 'Move tempo change' : 'Move meter change' })
                   selectMarker(kind, to)
                 }}
-                selectedId={selectedMarker} onSelect={id => { const { kind, at } = markerOf(id); selectMarker(kind, at) }}
+                onMoveMany={moveMarkers} selectedIds={pickedMarkers}
+                onMarkerClick={(id, e) => { if (!isAdditive(e)) { const { kind, at } = markerOf(id); selectMarker(kind, at) } }}
+                selectedId={selectedMarker} onSelect={(id, e) => selectMarkers(pressSelection(pickedMarkers, id, isAdditive(e)), id)}
                 onAdd={(t, row) => (row === 0 ? addTempoAt(t) : addMeterAt(t))}
                 onEdit={setMarkerValue} onMarkerMenu={tempoMarkerMenu} onLaneMenu={tempoLaneMenu} editRequest={markerEdit} />
               <RegionLane regions={regions} pxPerSec={pxPerSec} height={LANE}
                 limits={{ min: 0, minLength: secondsAtBar(2) - secondsAtBar(1), snap: snapBar }}
-                onSelect={id => select(id ? { kind: 'section', id } : null)}
-                onChange={(id, r, final) => {
-                  const startBar = Math.max(1, Math.round(barAtSeconds(r.start)))
-                  setSection(id, startBar, Math.max(1, Math.round(barAtSeconds(r.end)) - startBar), final)
-                }}
+                onSelect={pressSection}
+                onRegionClick={(id, e) => { if (!isAdditive(e)) select({ kind: 'section', id }) }}
+                onChange={dragSection}
                 onCreate={r => {
                   const id = musicPartId('section')
                   const startBar = Math.max(1, Math.round(barAtSeconds(r.start)))
@@ -627,7 +688,7 @@ function StemLane(props: { sampleId: string; offset: number; pxPerSec: number; w
   const onsets = useMemo(() => (props.onsets && peaks ? detectOnsets(peaks.rms, peaks.rmsWindow) : []), [props.onsets, peaks])
   return (
     <div className={cn('relative border-t border-border', props.selected && 'bg-primary/10')} style={{ height: STEM, width: props.width }}
-      onPointerDown={props.onSelect} onContextMenu={props.onMenu}>
+      onPointerDown={e => { if (e.button === 0) props.onSelect() }} onContextMenu={props.onMenu}>
       <WaveformView pyramid={peaks?.pyramid ?? null} viewStart={0} pxPerSec={props.pxPerSec} offset={props.offset} height={STEM - 2}
         colorToken={props.selected ? '--highlight' : '--accent'} />
       {onsets.map(t => (

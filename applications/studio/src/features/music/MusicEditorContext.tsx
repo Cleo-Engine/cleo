@@ -21,16 +21,20 @@ import { draftMap } from '../recovery/sessionDrafts'
 /** What a working copy is compared by: its name and its music. */
 const contentOf = (a: MusicAsset): string => JSON.stringify([a.name, a.music])
 
-/** What is selected in the arrangement, for the Properties cards. Event-track events by their keys (eventEdit.ts). */
+/**
+ * What is selected in the arrangement, for the Properties cards. Event-track events by their keys (eventEdit.ts). Ctrl +
+ * click picks several sections, or several tempo and meter changes: `ids` lists them all (the one the cards show among
+ * them), and is absent while there is one.
+ */
 export type MusicSelection =
-  | { kind: 'section'; id: string }
+  | { kind: 'section'; id: string; ids?: string[] }
   | { kind: 'stem'; id: string }
   | { kind: 'stinger'; id: string }
   | { kind: 'event'; keys: string[] }
-  /** A tempo change in the tempo lane, by its beat (0: the opening tempo). */
-  | { kind: 'tempo'; beat: number }
+  /** A tempo change in the tempo lane, by its beat (0: the opening tempo); `ids` the lane's markers (`tempo:<beat>`, `meter:<bar>`). */
+  | { kind: 'tempo'; beat: number; ids?: string[] }
   /** A meter change in the tempo lane, by its bar (1: the opening meter). */
-  | { kind: 'meter'; bar: number }
+  | { kind: 'meter'; bar: number; ids?: string[] }
   | null
 
 /** The divisions of a beat events snap to: whole beats to eighths of a beat (32nd notes in 4/4), triplets too. */

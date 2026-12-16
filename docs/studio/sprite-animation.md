@@ -40,8 +40,25 @@ The strip underneath shows the frames along time, each as wide as it stays on sc
 preview (Ctrl adds it to the selection, Shift selects the run to it); drag one to move it; drag its right edge for how
 long it shows, in whole frames of the clip's rate (Ctrl: any time). The ruler scrubs. With the strip focused:
 **Delete** removes the selected frames, **Ctrl+D** duplicates them, **Ctrl+A** selects all, the arrows step through the
-frames and **Alt+arrow** moves the selected ones. Ctrl+wheel zooms the strip. A frame's corner shows its own time in
-milliseconds when it has one; dots mark its events, its hitboxes and its own pivot.
+frames and **Alt+arrow** moves the selected ones. The wheel zooms the strip about the pointer, and a right-drag (or
+Shift + wheel) pans it. A frame's corner shows its own time in milliseconds when it has one; dots mark its events, its
+hitboxes and its own pivot.
+
+#### Strip keys
+
+While the strip has focus. **Help ▸ Keyboard Shortcuts** lists them while a sprite animation tab is open.
+
+| Key | Does |
+|---|---|
+| **Delete** | Remove the selected frames |
+| **Ctrl+D** | Duplicate the selected frames after the last of them |
+| **Ctrl+A** | Select every frame |
+| **←** / **→** | The frame before / after (**Shift**: add it to the selection) |
+| **Alt+←** / **Alt+→** | Move the selected frames a place |
+| **Esc** | Select nothing |
+| **Wheel** | Zoom about the pointer |
+| **Right-drag** | Pan along the clip (so do a sideways swipe and **Shift**+wheel) |
+| **Ctrl+click** | Add a frame to the selection, or take it out (**Shift**+click: the run to it) |
 
 ### States
 

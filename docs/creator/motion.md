@@ -132,10 +132,12 @@ playhead is the frame the figure shows, and the frame a drag poses.
 | **Pose a frame** | Go to it and drag the figure. On a key the key changes; between keys a key is made there, holding the figure as the motion had it. |
 | **Go to a key** | Click it. The figure shows its pose, ready to change. |
 | **Retime** | Drag a key. Keys snap to frames (a reference video's own frames, when it has them); the first key stays at 0. |
+| **Pick several keys** | **Ctrl** + click (**Cmd** on a Mac) adds a key to the picked ones, or takes it out. Dragging one of them retimes them all by the same time; **Delete** deletes them all. |
 | **Key this frame** | Makes a key at the playhead, holding the figure as it is there. Double-click the track does the same where you click. |
 | **Use a library pose** | Drag it from the [Library](#library) onto the track. |
 | **Delete a key** | **Delete**, or **Delete** beside it. The last key cannot go. |
-| **Zoom** | **Ctrl + wheel**, **−** / **+**, or **Fit**. |
+| **Zoom** | The wheel, about the pointer; **−** / **+**, or **Fit**. |
+| **Pan** | A right-drag along the timeline, a sideways swipe or **Shift** + wheel. |
 
 The timeline always runs a second past the last key (two seconds at least), so there is room to go on, and
 to the end of the reference video when that is later. Between keys the figure shows the plain blend of the

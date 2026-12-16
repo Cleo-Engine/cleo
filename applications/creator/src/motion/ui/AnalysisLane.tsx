@@ -64,7 +64,7 @@ export function AnalysisLane({ reference, times, view, contacts = [], turns = []
       ))}
       <path d={path} fill='none' className='stroke-current text-primary' strokeWidth={1.25} />
       {turns.map((t, k) => (
-        <g key={`t${k}`} className='cursor-pointer' onPointerDown={e => { e.stopPropagation(); onSeek(t.t); }}>
+        <g key={`t${k}`} className='cursor-pointer' onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); onSeek(t.t); }}>
           <title>{`${t.label} turns here · click to go there`}</title>
           <circle cx={x(t.t)} cy={4} r={3} fill={t.color} />
         </g>
@@ -77,7 +77,7 @@ export function AnalysisLane({ reference, times, view, contacts = [], turns = []
       {view && view.candidates.filter(c => inside(times[c.frame])).map(c => {
         const cx = at(c.frame), cy = scale(view.curve[c.frame]);
         return (
-          <g key={`k${c.frame}`} className='cursor-pointer' onPointerDown={e => { e.stopPropagation(); onSeek(timelineTimeOf(reference, times[c.frame])); }}>
+          <g key={`k${c.frame}`} className='cursor-pointer' onPointerDown={e => { if (e.button !== 0) return; e.stopPropagation(); onSeek(timelineTimeOf(reference, times[c.frame])); }}>
             <title>{`A key pose? Frame ${c.frame + 1}: the motion dips here (${Math.round(c.prominence * 100)}%) · click to go there`}</title>
             <path d={`M${cx} ${cy + 1}l-5 -8h10z`} className='fill-current text-warning' />
             <rect x={cx - 6} y={0} width={12} height={H} fill='transparent' />

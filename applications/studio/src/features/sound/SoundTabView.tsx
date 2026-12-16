@@ -3,8 +3,9 @@ import type { SoundSlice } from 'cleo'
 import { Button, SnapIcon, TextInput, cn, useContextMenu } from '@cleo/app-kit/ui'
 import { WaveformView, formatSeconds } from '@cleo/app-kit/audio'
 import {
-  RegionLane, TimeRuler, TransportBar, WAVE_MAX_PX_PER_SEC, WAVE_MIN_PX_PER_SEC, clampZoom, formatTimeMs, rangeBetween,
-  regionEdges, snapTime, startPointerDrag, timeToX, zoomStep, type LaneRegion,
+  RegionLane, TimeRuler, TransportBar, WAVE_MAX_PX_PER_SEC, WAVE_MIN_PX_PER_SEC, clampZoom, formatTimeMs, isAdditive,
+  pressSelection, rangeBetween, regionEdges, snapTime, startPointerDrag, useTimelineNavigation, zoomStep, type LaneRegion,
+  type RegionPart,
 } from '@cleo/app-kit/timeline'
 import { useSound } from './SoundContext'
 import { nextSliceName } from './sliceDetect'
@@ -14,8 +15,10 @@ import { nextSliceName } from './sliceDetect'
 // for the loop region and one for the slices, and the transport.
 //
 // Click to put the cursor (where play starts), drag to select; Space plays and pauses, Enter goes back to the start,
-// S makes a slice of the selection, L makes it the loop region, Delete removes the chosen slice, F fits the file,
-// Home and End move the cursor, Esc clears the selection. The wheel scrolls; Ctrl + wheel zooms.
+// S makes a slice of the selection, L makes it the loop region, Delete removes the chosen slices, F fits the file,
+// Home and End move the cursor, Esc clears the selection. The wheel zooms about the pointer; a right-drag, a sideways
+// wheel or Shift + wheel scrolls. Ctrl + click on a slice adds it to the chosen ones (or takes it out), and dragging
+// one of them moves them all.
 
 const ZoomGlyph = ({ out }: { out?: boolean }) => (
   <svg viewBox='0 0 24 24' className='h-3.5 w-3.5' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' aria-hidden>
@@ -37,11 +40,13 @@ const chip = 'rounded bg-surface px-1.5 py-0.5 text-ui-xs tabular-nums text-mute
 
 export default function SoundTabView() {
   const {
-    asset, source, peaks, rename, save, dirty, patch, duration, playing, play, stop, pause, playSlice, chosenSlice,
-    chooseSlice, cursor, setCursor, selection, setSelection, readPosition,
+    asset, source, peaks, rename, save, dirty, patch, duration, playing, play, stop, pause, playSlice, chosenSlices,
+    chooseSlice, chooseSlices, cursor, setCursor, selection, setSelection, readPosition,
   } = useSound()
   const menu = useContextMenu('Slice')
   const areaRef = useRef<HTMLDivElement>(null)
+  /** The ruler, the waveform and the lanes: where the wheel zooms and a right-drag pans. */
+  const timelineRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const playheadRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -86,14 +91,35 @@ export default function SoundTabView() {
   const snapT = useCallback((t: number, except: number[] = []) => (snap
     ? snapTime(t, snapTargets.filter(x => !except.includes(x)), px, 6) : t), [snap, snapTargets, px])
 
+  // The view as last set, ahead of the render it brings: a wheel or a drag sends several events a frame, and each must
+  // go on from where the one before left the view.
+  const view = useRef({ px, start })
+  view.current = { px, start }
+
   const zoomAround = useCallback((factorDeltaY: number, anchorT: number) => {
-    const next = clampZoom(zoomStep(px, factorDeltaY, 1.25, minPx, WAVE_MAX_PX_PER_SEC), minPx, WAVE_MAX_PX_PER_SEC)
-    const anchorX = (anchorT - start) * px
+    const { px: p, start: s } = view.current
+    const next = clampZoom(zoomStep(p, factorDeltaY, 1.25, minPx, WAVE_MAX_PX_PER_SEC), minPx, WAVE_MAX_PX_PER_SEC)
+    const nextStart = anchorT - (anchorT - s) * p / next
+    view.current = { px: next, start: nextStart }
     setPxPerSec(next)
-    setViewStart(anchorT - anchorX / next)
-  }, [px, start, minPx])
+    setViewStart(nextStart)
+  }, [minPx])
 
   const fit = useCallback(() => { setPxPerSec(0); setViewStart(0) }, [])
+
+  useTimelineNavigation(timelineRef, {
+    zoom: (deltaY, clientX) => {
+      const rect = areaRef.current?.getBoundingClientRect()
+      const { px: p, start: s } = view.current
+      zoomAround(deltaY, Math.min(duration, Math.max(0, s + (clientX - (rect?.left ?? 0)) / p)))
+    },
+    pan: dx => {
+      const { px: p, start: s } = view.current
+      const next = Math.min(Math.max(0, s + dx / p), Math.max(0, duration - width / p))
+      view.current = { px: p, start: next }
+      setViewStart(next)
+    },
+  }, !!asset && !(asset.source.kind === 'audio' && !source))
 
   // The playhead, every frame, from the voice itself.
   useEffect(() => {
@@ -125,16 +151,40 @@ export default function SoundTabView() {
     chooseSlice(name)
   }, [settings, selection, cursor, duration, slices, writeSlices, chooseSlice])
 
+  // A press on a slice: Ctrl + press adds it to the chosen slices (or takes it out), a press on a chosen one keeps them
+  // all, to drag together. What the drag moves, and from where, is kept here: the lane's handlers are the ones of the
+  // render before the press.
+  const dragged = useRef<{ names: readonly string[]; from: readonly SoundSlice[] }>({ names: [], from: [] })
+  const pressSlice = (name: string | null, e: React.PointerEvent) => {
+    if (!name) { if (!isAdditive(e)) chooseSlices([]); return }
+    const names = pressSelection(chosenSlices, name, isAdditive(e))
+    dragged.current = { names, from: slices }
+    chooseSlices(names)
+  }
+  /** A slice dragged: moved alone or resized, or (a moved one of several chosen) all of them by the same time. */
+  const dragSlice = (name: string, range: { start: number; end: number }, final: boolean, part: RegionPart) => {
+    const { names, from } = dragged.current
+    const was = from.find(s => s.name === name)
+    if (part !== 'move' || names.length < 2 || !names.includes(name) || !was) {
+      writeSlices(slices.map(s => (s.name === name ? { ...s, start: round(range.start), end: round(range.end) } : s)), 'Move slice', !final)
+      return
+    }
+    // Kept inside the file, every one of them.
+    const moving = from.filter(s => names.includes(s.name))
+    const dt = Math.min(Math.max(range.start - was.start, -Math.min(...moving.map(s => s.start))), duration - Math.max(...moving.map(s => s.end)))
+    writeSlices(from.map(s => (names.includes(s.name) ? { ...s, start: round(s.start + dt), end: round(s.end + dt) } : s)), 'Move slices', !final)
+  }
+
   const loopFromRange = useCallback((range: { start: number; end: number } | null) => {
     if (!range || range.end - range.start < 0.001) return
     patch({ loop: true, loopStart: round(range.start), loopEnd: round(range.end) }, { label: 'Loop region' })
   }, [patch])
 
-  const deleteSlice = useCallback((name: string | null) => {
-    if (!name) return
-    writeSlices(slices.filter(s => s.name !== name), 'Delete slice')
-    chooseSlice(null)
-  }, [slices, writeSlices, chooseSlice])
+  const deleteSlices = useCallback((names: readonly string[]) => {
+    if (!names.length) return
+    writeSlices(slices.filter(s => !names.includes(s.name)), names.length > 1 ? 'Delete slices' : 'Delete slice')
+    chooseSlices([])
+  }, [slices, writeSlices, chooseSlices])
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if ((e.target as HTMLElement).closest('input, textarea, select')) return
@@ -143,17 +193,11 @@ export default function SoundTabView() {
     else if (key === 'Enter') { e.preventDefault(); stop(); setCursor(0) }
     else if (key === 's' || key === 'S') { e.preventDefault(); sliceFromSelection() }
     else if (key === 'l' || key === 'L') { e.preventDefault(); loopFromRange(selection) }
-    else if (key === 'Delete' || key === 'Backspace') { e.preventDefault(); deleteSlice(chosenSlice) }
+    else if (key === 'Delete' || key === 'Backspace') { e.preventDefault(); deleteSlices(chosenSlices) }
     else if (key === 'f' || key === 'F') { e.preventDefault(); fit() }
     else if (key === 'Home') { e.preventDefault(); setCursor(0); setViewStart(0) }
     else if (key === 'End') { e.preventDefault(); setCursor(duration); setViewStart(duration) }
     else if (key === 'Escape') setSelection(null)
-  }
-
-  const onWheel = (e: React.WheelEvent) => {
-    if (e.ctrlKey || e.metaKey) { zoomAround(e.deltaY, timeAt(e.clientX)); return }
-    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
-    setViewStart(start + delta / px)
   }
 
   // A press on the waveform: click puts the cursor (and plays on from there if playing), drag selects.
@@ -175,7 +219,8 @@ export default function SoundTabView() {
 
   // A fade handle dragged: the fade's length follows the pointer.
   const dragFade = (which: 'in' | 'out') => (e: React.PointerEvent) => {
-    if (!settings) return
+    // The left button: a right-drag pans the timeline.
+    if (!settings || e.button !== 0) return
     e.stopPropagation()
     e.preventDefault()
     const base = which === 'in' ? settings.fadeIn : settings.fadeOut
@@ -192,7 +237,7 @@ export default function SoundTabView() {
   const missing = asset.source.kind === 'audio' && !source
   const xOf = (t: number) => (t - start) * px
   const sliceRegions: LaneRegion[] = slices.map((s, i) => ({
-    id: s.name, start: s.start, end: s.end, label: s.name, selected: s.name === chosenSlice,
+    id: s.name, start: s.start, end: s.end, label: s.name, selected: chosenSlices.includes(s.name),
     color: i % 2 ? 'rgb(var(--primary))' : 'rgb(var(--accent))',
   }))
   const loopRegions: LaneRegion[] = loopRegion ? [{ id: 'loop', start: loopRegion.start, end: loopRegion.end, label: 'Loop', color: 'rgb(var(--highlight))' }] : []
@@ -212,8 +257,8 @@ export default function SoundTabView() {
         <div className='flex-1' />
         <Button size='icon' variant='ghost' active={snap} aria-pressed={snap} title={snap ? 'Snapping to edges, the cursor and the loop points' : 'Snap to edges, the cursor and the loop points'}
           onClick={() => setSnap(v => !v)}><span className='block h-3.5 w-3.5'><SnapIcon /></span></Button>
-        <Button size='icon' variant='ghost' title='Zoom out (Ctrl + wheel)' onClick={() => zoomAround(1, start + visible / 2)}><ZoomGlyph out /></Button>
-        <Button size='icon' variant='ghost' title='Zoom in (Ctrl + wheel)' onClick={() => zoomAround(-1, start + visible / 2)}><ZoomGlyph /></Button>
+        <Button size='icon' variant='ghost' title='Zoom out (or the wheel)' onClick={() => zoomAround(1, start + visible / 2)}><ZoomGlyph out /></Button>
+        <Button size='icon' variant='ghost' title='Zoom in (or the wheel)' onClick={() => zoomAround(-1, start + visible / 2)}><ZoomGlyph /></Button>
         <Button size='icon' variant='ghost' title='Fit the whole file (F)' onClick={fit}><FitGlyph /></Button>
         <Button size='icon' variant='ghost' title={dirty ? 'Save this sound (Ctrl+S)' : 'Saved'} disabled={!dirty} onClick={save}
           className='relative'><SaveGlyph />{dirty && <span className='absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-warning' />}</Button>
@@ -228,12 +273,13 @@ export default function SoundTabView() {
           {/* Overview: the whole file, and the window being looked at. */}
           <Overview peaks={peaks} duration={duration} start={start} visible={visible} onScroll={setViewStart} />
 
+          <div ref={timelineRef} className='flex min-h-0 flex-1 flex-col'>
           <div className='relative h-[22px] shrink-0 overflow-hidden'
-            onPointerDown={e => { setCursor(snapT(timeAt(e.clientX))); setSelection(null) }}>
+            onPointerDown={e => { if (e.button !== 0) return; setCursor(snapT(timeAt(e.clientX))); setSelection(null) }}>
             <TimeRuler from={start} to={start + visible} pxPerSec={px} gutter={gutter} grid={{ mode: 'seconds', fine: true }} />
           </div>
 
-          <div ref={areaRef} className='relative min-h-0 flex-1 cursor-text overflow-hidden' onWheel={onWheel}
+          <div ref={areaRef} className='relative min-h-0 flex-1 cursor-text overflow-hidden'
             onPointerDown={onWavePointerDown}
             onPointerMove={e => setHover(timeAt(e.clientX))} onPointerLeave={() => setHover(null)}>
             <WaveformView pyramid={peaks?.pyramid ?? null} channels={peaks?.data} viewStart={start} pxPerSec={px}
@@ -273,8 +319,9 @@ export default function SoundTabView() {
           </div>
           <div className='relative shrink-0 overflow-hidden bg-surface'>
             <RegionLane regions={sliceRegions} height={22} {...lanes}
-              onSelect={id => chooseSlice(id)}
-              onChange={(id, range, final) => writeSlices(slices.map(s => (s.name === id ? { ...s, start: round(range.start), end: round(range.end) } : s)), 'Move slice', !final)}
+              onSelect={pressSlice}
+              onRegionClick={(id, e) => { if (!isAdditive(e)) chooseSlices([id]) }}
+              onChange={dragSlice}
               onCreate={range => {
                 const name = nextSliceName(slices, 'Slice')
                 writeSlices([...slices, { name, start: round(range.start), end: round(range.end) }].sort((a, b) => a.start - b.start), 'Add slice')
@@ -283,16 +330,21 @@ export default function SoundTabView() {
               onRename={(id, label) => {
                 if (slices.some(s => s.name === label)) return
                 writeSlices(slices.map(s => (s.name === id ? { ...s, name: label } : s)), 'Rename slice')
-                if (chosenSlice === id) chooseSlice(label)
+                if (chosenSlices.includes(id)) chooseSlices(chosenSlices.map(n => (n === id ? label : n)))
               }}
-              onContextMenu={(id, e) => menu.open(e, [
-                { kind: 'item', label: 'Play', onSelect: () => playSlice(id) },
-                { kind: 'item', label: 'Use as the loop region', onSelect: () => loopFromRange(slices.find(s => s.name === id) ?? null) },
-                { kind: 'separator' },
-                { kind: 'item', label: 'Delete', danger: true, onSelect: () => deleteSlice(id) },
-              ])}
-              regionTitle={r => `${r.label}: ${formatSeconds(r.end - r.start)}. Drag to move, edges to resize, double-click to rename.`} />
+              onContextMenu={(id, e) => {
+                // Delete takes the chosen slices when the one right-clicked is among them.
+                const these = chosenSlices.includes(id) ? chosenSlices : [id]
+                menu.open(e, [
+                  { kind: 'item', label: 'Play', onSelect: () => playSlice(id) },
+                  { kind: 'item', label: 'Use as the loop region', onSelect: () => loopFromRange(slices.find(s => s.name === id) ?? null) },
+                  { kind: 'separator' },
+                  { kind: 'item', label: these.length > 1 ? `Delete (${these.length})` : 'Delete', danger: true, onSelect: () => deleteSlices(these) },
+                ])
+              }}
+              regionTitle={r => `${r.label}: ${formatSeconds(r.end - r.start)}. Drag to move, edges to resize, double-click to rename, Ctrl + click to choose several.`} />
             {sliceRegions.length === 0 && <LaneLabel text='Slices' />}
+          </div>
           </div>
         </>
       )}
