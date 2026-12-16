@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { ContentAuth, ContentSourceFields, ContentSourceKind, UrlLoadState } from 'cleo'
+import type { ContentAuth, ContentSourceFields, ContentSourceKind, UrlLoadState, UrlUp } from 'cleo'
 import { Hint, PropertyRow, PropertyTable, Select, Toggle, controlClass, cn } from '@cleo/app-kit/ui'
 import { formatBytes } from '../../utils/scanAssets'
 
@@ -57,12 +57,16 @@ export function describeLoad(node: ContentNode, p: ContentProgress): string | nu
   return text
 }
 
-/** The Source, URL, Sign-in and Show while streaming rows; `asset` is the asset picker shown when the source is an asset. */
-export function ContentSourceRows({ node, asset, progress, onChange }: {
+/**
+ * The Source, URL, Sign-in and Show while streaming rows; `asset` is the asset picker shown when the source is an asset.
+ * `captures`: the node also reads capture files (a scan), so it offers how they are built.
+ */
+export function ContentSourceRows({ node, asset, progress, onChange, captures = false }: {
   node: ContentNode
   asset: React.ReactNode
   progress: ContentProgress
   onChange: () => void
+  captures?: boolean
 }) {
   const [, tick] = useState(0)
   const loading = progress.status === 'loading' || progress.pending || (progress.load !== null && progress.load.phase !== 'ready' && progress.load.phase !== 'failed')
@@ -100,6 +104,22 @@ export function ContentSourceRows({ node, asset, progress, onChange }: {
                 <option value='cookies'>The page's cookies</option>
               </Select>
             </PropertyRow>
+            {captures && (
+              <>
+                <PropertyRow label='Up axis'>
+                  <Select value={node.contentUp} className='w-full'
+                    onChange={e => set({ contentUp: e.target.value as UrlUp })}>
+                    <option value='auto'>The file's own</option>
+                    <option value='y'>Y up</option>
+                    <option value='z'>Z up</option>
+                    <option value='-y'>Y down</option>
+                  </Select>
+                </PropertyRow>
+                <PropertyRow label='Centre on the origin'>
+                  <Toggle checked={node.contentCentre} onChange={v => set({ contentCentre: v })} />
+                </PropertyRow>
+              </>
+            )}
           </>
         )}
         <PropertyRow label='Show while streaming'>
@@ -107,7 +127,9 @@ export function ContentSourceRows({ node, asset, progress, onChange }: {
         </PropertyRow>
       </PropertyTable>
       {node.contentSource === 'url' && !node.contentUrl.trim() && (
-        <Hint className='mt-1 mb-2'>Type the address of a Cleo-built file (Export scan file in the Assets panel writes one).</Hint>
+        <Hint className='mt-1 mb-2'>{captures
+          ? 'Type the address of a Cleo-built file (Export scan file in the Assets panel writes one), or of a capture file.'
+          : 'Type the address of the file.'}</Hint>
       )}
       {failure && <Hint className='mt-1 mb-2'>{failure}</Hint>}
       {status && <p className='text-ui-sm text-muted mt-1 mb-2 tabular-nums'>{status}</p>}

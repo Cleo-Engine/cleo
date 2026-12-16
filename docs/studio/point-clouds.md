@@ -49,9 +49,11 @@ application runs ([Point clouds from a URL](#point-clouds-from-a-url)).
 |---|---|
 | **Source** | **Asset**: a point cloud asset of the project, packed into the application when it is published. **URL**: a file read from a server while the application runs. |
 | **Asset** | The point cloud asset it shows. The line under it says how many points the asset holds, how many are drawn now and how many have been read. |
-| **URL** | The address of the file it reads: a Cleo-built point cloud file (**Export scan file**). Typing is committed on Enter or on leaving the field. |
+| **URL** | The address of the file it reads: a Cleo-built point cloud file (**Export scan file**), or a scan file (`.ply`, `.las`, `.laz`, or a splat file's centres). Typing is committed on Enter or on leaving the field. |
 | **Sign-in** | **None**: the request carries nothing. **The page's cookies**: it carries the page's cookies for that server, for a file only signed-in people may read. |
-| **Show while streaming** | Off (the default): nothing is drawn until every node the view needs is read and uploaded, then the cloud appears at once. On: what has arrived is drawn from the start, coarse first. |
+| **Up axis** | For a scan file: which way is up in it. **The file's own** is the one its format implies (Z for LAS and LAZ), as the import offers first; **Y up**, **Z up** or **Y down** otherwise. |
+| **Centre on the origin** | For a scan file: move its centre to the node's origin (on by default, as at import). Off, it keeps the file's own coordinates. |
+| **Show while streaming** | Off (the default): nothing is drawn until every node the view needs is read and uploaded, then the cloud appears at once. On: what has arrived is drawn from the start, coarse first, and a scan file shows a thinned preview while it downloads. |
 
 **Look** — how the points are coloured, sized and shaded.
 
@@ -90,6 +92,11 @@ application's own files.
 2. **Put the file on a server** the application's page may read: the same rules as for
    [splats from a URL](splats.md#splats-from-a-url).
 3. **Set the node's Source to URL**, and type the file's address in **URL**.
+
+A URL may also name a scan file as it came from the scanner (`.ply`, `.las`, `.laz`): the application downloads it
+and builds its octree itself, in a worker, and keeps the build in the browser's cache. With **Show while streaming** on,
+a thinned preview of the points read so far appears while a `.ply` or `.las` downloads (a `.laz` is compressed, so it
+shows only its progress), and the built cloud replaces it at the end.
 
 The node reads the octree's header first, then only the nodes its view needs, a range of the file at a time. With
 **Show while streaming** off (the default), the cloud appears once every node its first view needs is read and

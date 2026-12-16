@@ -57,9 +57,11 @@ application runs ([Splats from a URL](#splats-from-a-url)).
 |---|---|
 | **Source** | **Asset**: a splat asset of the project, packed into the application when it is published. **URL**: a file read from a server while the application runs. |
 | **Asset** | The splat asset it shows. The line under it says how many splats it holds, how many the view draws, and how many are read. |
-| **URL** | The address of the file it reads: a Cleo-built splat file (**Export scan file**). Typing is committed on Enter or on leaving the field. |
+| **URL** | The address of the file it reads: a Cleo-built splat file (**Export scan file**), or a capture file (`.ply`, `.splat`, `.spz`). Typing is committed on Enter or on leaving the field. |
 | **Sign-in** | **None**: the request carries nothing. **The page's cookies**: it carries the page's cookies for that server, for a file only signed-in people may read. |
-| **Show while streaming** | Off (the default): nothing is drawn until every splat the view needs is read, then the capture appears at once. On: what has arrived is drawn from the start, coarse levels first. |
+| **Up axis** | For a capture file: which way is up in it. **The file's own** is the one its format implies, as the import offers first; **Y up**, **Z up** or **Y down** otherwise. |
+| **Centre on the origin** | For a capture file: move its centre to the node's origin (on by default, as at import). Off, it keeps the file's own coordinates. |
+| **Show while streaming** | Off (the default): nothing is drawn until every splat the view needs is read, then the capture appears at once. On: what has arrived is drawn from the start, coarse levels first, and a capture file shows a thinned preview while it downloads. |
 
 **Look** — how bright, how large and how faithful to the view the splats are drawn.
 
@@ -113,6 +115,14 @@ file can be read by range. With **Sign-in** on **The page's cookies**, it must a
 card and the Logger say so.
 
 A publish packs nothing for a node set to a URL: the application reads the address when it runs.
+
+**Capture files** — a URL may also name a capture file as it came from the capture (`.ply`, `.splat`, `.spz`). The
+application downloads it whole and builds its detail levels itself, in a worker, as the import does: the card shows the
+download, then the build. With **Show while streaming** on, a thinned preview of the splats drawn so far appears while a
+`.ply` or `.splat` downloads (an `.spz` is compressed as a whole, so it shows only its progress), and the built
+capture replaces it at the end. Building a large capture takes a while and memory, so a Cleo-built file is the better
+choice for an application that ships; the build is kept in the browser's cache, so loading the page again reads it from
+there while the file on the server is unchanged.
 
 **Content events** — fired at the node on the `content` channel, so a script on it or above it hears them, as does
 `Events.on('content:ContentLoaded', …)`. Each carries `node`, `from` (the address, or the asset's id) and `progress`

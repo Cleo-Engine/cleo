@@ -6,7 +6,8 @@ import { SplatStream } from "../../../splats/stream";
 import { SplatSorter } from "../../../splats/sorter";
 import type { SplatSelection } from "../../../splats/lod";
 import type { ContentAuth } from "../../assets/httpRanges";
-import { ContentReveal, contentKeyOf, contentLoadState, readContentSource, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import { ContentReveal, contentKeyOf, contentLoadState, readContentSource, streamKeyOf, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import type { UrlUp } from "../../assets/remotePayloads";
 
 /** Picking: how wide a ray is, as an angle (radians). */
 const PICK_ANGLE = 0.004;
@@ -44,6 +45,9 @@ export class SplatNode extends Node implements ContentSourceFields {
     public contentSource: ContentSourceKind = 'asset';
     public contentUrl: string = '';
     public contentAuth: ContentAuth = 'none';
+    /** A capture file read from the URL: built with this up axis ('auto': its format's), centred on the node or not. */
+    public contentUp: UrlUp = 'auto';
+    public contentCentre: boolean = true;
     /** Draw splats as they arrive (true), or only once the view's are all read (false). */
     public showWhileStreaming: boolean = false;
     /** A multiplier on the colours. */
@@ -140,7 +144,10 @@ export class SplatNode extends Node implements ContentSourceFields {
         const stream = this.stream;
         const key = this.contentKey;
         this.contentReveal.follow(key);
-        if (stream.assetId !== key) stream.setAsset(key);
+        // While a capture file builds, a node that shows while streaming draws the preview of what has arrived.
+        const streamKey = streamKeyOf(this, 'splats', key);
+        const onPreview = streamKey !== key;
+        if (stream.assetId !== streamKey) stream.setAsset(streamKey);
         else stream.checkSources();
         if (stream.status === 'error' || stream.status === 'missing') this.contentReveal.fail(this, stream.message ?? 'The splats could not be read');
         const header = stream.header;
@@ -177,7 +184,7 @@ export class SplatNode extends Node implements ContentSourceFields {
         }, frame);
         const selection = this._splatSelection;
         // Complete: nothing left to read for this view, or nothing more that fits (no read went out).
-        this._cutComplete = selection.draw.length > 0 && (selection.want.length === 0 || stream.pending === 0);
+        this._cutComplete = !onPreview && selection.draw.length > 0 && (selection.want.length === 0 || stream.pending === 0);
         if (!this.contentReveal.revealed) {
             const wanted = stream.reads + selection.want.length;
             const base = this.contentSource === 'url' ? 0.5 : 0;

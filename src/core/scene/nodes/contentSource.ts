@@ -9,7 +9,7 @@
 
 import type { Node } from './node';
 import { CONTENT_AUTHS, type ContentAuth } from '../../assets/httpRanges';
-import { parseUrlKey, urlContentKey, urlLoadState, type UrlLoadState } from '../../assets/remotePayloads';
+import { parseUrlKey, urlContentKey, urlLoadState, URL_UPS, type UrlLoadState, type UrlUp } from '../../assets/remotePayloads';
 import { hasScriptListeners, resolveEvent } from '../../events/hub';
 
 export type ContentSourceKind = 'asset' | 'url';
@@ -28,6 +28,10 @@ export interface ContentSourceFields {
     contentAuth: ContentAuth;
     /** Draw content as it arrives (true), or only once it is complete (false, the default). */
     showWhileStreaming: boolean;
+    /** A capture file read from the address: the up axis it is built with ('auto': the one its format implies). */
+    contentUp: UrlUp;
+    /** A capture file read from the address: move its centre to the node's origin. */
+    contentCentre: boolean;
 }
 
 /** What a content event carries. */
@@ -45,7 +49,9 @@ export interface ContentEventInfo {
 
 /** The id a node's stream asks for: its asset's, or its address's (empty: nothing to show). */
 export function contentKeyOf(fields: ContentSourceFields, assetId: string): string {
-    return fields.contentSource === 'url' ? urlContentKey(fields.contentUrl, fields.contentAuth) : assetId;
+    return fields.contentSource === 'url'
+        ? urlContentKey(fields.contentUrl, fields.contentAuth, { up: fields.contentUp, centre: fields.contentCentre })
+        : assetId;
 }
 
 /** The fields as saved (only what differs from the defaults, so older players read nothing new). */
@@ -55,6 +61,8 @@ export function writeContentSource(fields: ContentSourceFields): Record<string, 
     if (fields.contentUrl) out.contentUrl = fields.contentUrl;
     if (fields.contentAuth !== 'none') out.contentAuth = fields.contentAuth;
     if (fields.showWhileStreaming) out.showWhileStreaming = true;
+    if (fields.contentUp !== 'auto') out.contentUp = fields.contentUp;
+    if (!fields.contentCentre) out.contentCentre = false;
     return out;
 }
 
@@ -63,6 +71,18 @@ export function readContentSource(fields: ContentSourceFields, json: any): void 
     if (typeof json?.contentUrl === 'string') fields.contentUrl = json.contentUrl;
     if (CONTENT_AUTHS.includes(json?.contentAuth)) fields.contentAuth = json.contentAuth;
     if (typeof json?.showWhileStreaming === 'boolean') fields.showWhileStreaming = json.showWhileStreaming;
+    if (URL_UPS.includes(json?.contentUp)) fields.contentUp = json.contentUp;
+    if (typeof json?.contentCentre === 'boolean') fields.contentCentre = json.contentCentre;
+}
+
+/**
+ * The id a node's stream reads this frame: its content's, or, while a capture file is still being built and the
+ * node shows while streaming, the preview of what has arrived so far.
+ */
+export function streamKeyOf(fields: ContentSourceFields, kind: string, key: string): string {
+    if (fields.contentSource !== 'url' || !fields.showWhileStreaming || !key) return key;
+    const load = urlLoadState(kind, key);
+    return load && load.phase !== 'ready' && load.preview ? load.preview : key;
 }
 
 /** The download or build state of a node's address (null for an asset, or before it started). */

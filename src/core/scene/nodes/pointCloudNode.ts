@@ -7,7 +7,8 @@ import { levelSpacing, readPoint, POINT_STRIDE, type OctreeNode, type PointRecor
 import { selectNodes, type LodSelection } from "../../../pointClouds/lod";
 import { PointCloudStream } from "../../../pointClouds/streamer";
 import type { ContentAuth } from "../../assets/httpRanges";
-import { ContentReveal, contentKeyOf, contentLoadState, readContentSource, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import { ContentReveal, contentKeyOf, contentLoadState, readContentSource, streamKeyOf, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import type { UrlUp } from "../../assets/remotePayloads";
 
 /** What a point is coloured by. */
 export type PointColorMode = 'rgb' | 'intensity' | 'elevation' | 'classification';
@@ -62,6 +63,9 @@ export class PointCloudNode extends Node implements ContentSourceFields {
     public contentSource: ContentSourceKind = 'asset';
     public contentUrl: string = '';
     public contentAuth: ContentAuth = 'none';
+    /** A capture file read from the URL: built with this up axis ('auto': its format's), centred on the node or not. */
+    public contentUp: UrlUp = 'auto';
+    public contentCentre: boolean = true;
     /** Draw points as they arrive (true), or only once the view's are all read and uploaded (false). */
     public showWhileStreaming: boolean = false;
     public colorMode: PointColorMode = 'rgb';
@@ -167,7 +171,10 @@ export class PointCloudNode extends Node implements ContentSourceFields {
         const stream = this.stream;
         const key = this.contentKey;
         this.contentReveal.follow(key);
-        if (stream.assetId !== key) stream.setAsset(key);
+        // While a capture file builds, a node that shows while streaming draws the preview of what has arrived.
+        const streamKey = streamKeyOf(this, 'pointCloud', key);
+        const onPreview = streamKey !== key;
+        if (stream.assetId !== streamKey) stream.setAsset(streamKey);
         else stream.checkSources();
         if (stream.status === 'error' || stream.status === 'missing') this.contentReveal.fail(this, stream.message ?? 'The point cloud could not be read');
         const header = stream.header;
@@ -202,7 +209,7 @@ export class PointCloudNode extends Node implements ContentSourceFields {
         this._pcSelection = selection;
         stream.request(selection.want, selection.draw, frame);
         // Complete: nothing left to read for this view, or nothing more that can be (no read is out).
-        this._cutComplete = selection.draw.length > 0 && (selection.want.length === 0 || stream.pending === 0);
+        this._cutComplete = !onPreview && selection.draw.length > 0 && (selection.want.length === 0 || stream.pending === 0);
         if (!this.contentReveal.revealed) {
             const wanted = stream.reads + selection.want.length;
             const base = this.contentSource === 'url' ? 0.5 : 0;

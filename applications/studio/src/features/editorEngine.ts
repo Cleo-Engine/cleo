@@ -3,6 +3,7 @@ import type { RenderSettings } from 'cleo';
 import NullImage from '../images/null.png';
 import { installPhysicsWorker } from '../workers/physicsWorkerHost';
 import { installSplatSortWorker } from '../workers/splatSortWorkerHost';
+import { installRemoteContent } from './remoteContent/remoteContentHost';
 import { installScanResolvers } from '../utils/scanStore';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { registerViewportIcons, viewportIconStackTextures } from './viewportIcons';
@@ -68,6 +69,8 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
   // Point Cloud and Gaussian Splats nodes read their scans out of the scan store, a range at a time. Once for the
   // session: the resolvers ask the store of whichever project is open at each read.
   installScanResolvers();
+  // A node may read its content from a URL: capture files are built in a worker of their own.
+  installRemoteContent();
   pristineRenderSettings = next.renderer.getRenderSettings();
   registerEditorTextures();
   // The "+n" badge viewport icons crowded on one spot collapse into (features/viewportIcons.ts).

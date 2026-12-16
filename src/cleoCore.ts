@@ -681,12 +681,13 @@ export {
     type ContentAuth, type ByteProgress, type OpenedUrl,
 } from "./core/assets/httpRanges";
 export {
-    urlContentKey, parseUrlKey, urlLoadState, registerUrlPayloadKind, setRawPayloadBuilder,
-    type UrlLoadPhase, type UrlLoadState, type RawPayloadBuilder,
+    urlContentKey, parseUrlKey, urlLoadState, registerUrlPayloadKind, setRawPayloadBuilder, URL_UPS,
+    type UrlLoadPhase, type UrlLoadState, type RawPayloadBuilder, type RawPayloadJob, type RawPayloadReport, type UrlUp,
+    type UrlContentOptions,
 } from "./core/assets/remotePayloads";
 export { setUrlPayloadOpener, URL_PAYLOAD_PREFIX } from "./core/assets/payloadSources";
 export {
-    CONTENT_SOURCES, CONTENT_CHANNEL, ContentReveal, contentKeyOf, readContentSource, writeContentSource, contentLoadState,
+    CONTENT_SOURCES, CONTENT_CHANNEL, ContentReveal, contentKeyOf, readContentSource, writeContentSource, contentLoadState, streamKeyOf,
     type ContentSourceKind, type ContentSourceFields, type ContentEventInfo,
 } from "./core/scene/nodes/contentSource";
 // How the host makes the engine's helper workers (the splat sort): set once at startup by Studio and the player.

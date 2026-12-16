@@ -7,7 +7,9 @@ import { PointCloudNode } from '../src/core/scene/nodes/pointCloudNode';
 import { setPayloadResolver, resetPayloadSources, memoryPayloadSource, payloadSource, type PayloadSource } from '../src/core/assets/payloadSources';
 import { encodeContainer } from '../src/core/assets/payloadContainer';
 import { openUrl, parseContentRange, PROBE_BYTES } from '../src/core/assets/httpRanges';
-import { parseUrlKey, registerUrlPayloadKind, urlContentKey, urlLoadState } from '../src/core/assets/remotePayloads';
+import { parseUrlKey, registerUrlPayloadKind, setRawPayloadBuilder, urlContentKey, urlLoadState } from '../src/core/assets/remotePayloads';
+import { memoryPayloadSource as memorySource } from '../src/core/assets/payloadSources';
+import { streamKeyOf } from '../src/core/scene/nodes/contentSource';
 import { partLayout, IDENTITY_BASIS, SPLATS_VERSION, SPLATS_MAGIC, type SplatsHeader } from '../src/splats/container';
 import { SPLATS_PAYLOAD } from '../src/splats/stream';
 import { POINT_CLOUD_PAYLOAD } from '../src/pointClouds/streamer';
@@ -122,7 +124,7 @@ describe('payloads at an address', () => {
     it('names an address with its sign-in, and reads it back', () => {
         const key = urlContentKey(' https://data.test/room.cgspl ', 'cookies');
         expect(key).toBe('url:cookies:https://data.test/room.cgspl');
-        expect(parseUrlKey(key)).toEqual({ auth: 'cookies', url: 'https://data.test/room.cgspl' });
+        expect(parseUrlKey(key)).toEqual({ auth: 'cookies', url: 'https://data.test/room.cgspl', options: {} });
         expect(urlContentKey('  ')).toBe('');
         expect(parseUrlKey('room')).toBeNull();
     });
@@ -137,6 +139,46 @@ describe('payloads at an address', () => {
         expect([...await source.read(0)]).toEqual([...part]);
         expect(requests.every(r => r.range !== null)).toBe(true);
         expect(urlLoadState(SPLATS_PAYLOAD, key)?.phase).toBe('ready');
+    });
+
+    it('names how a capture file is built in its id, only when not the defaults', () => {
+        const key = urlContentKey('https://data.test/site.las', 'none', { up: 'z', centre: false });
+        expect(key).toBe('url:none;up=z;centre=0:https://data.test/site.las');
+        expect(parseUrlKey(key)).toEqual({ auth: 'none', url: 'https://data.test/site.las', options: { up: 'z', centre: false } });
+        expect(urlContentKey('https://data.test/site.las', 'none', { up: 'auto', centre: true })).toBe('url:none:https://data.test/site.las');
+    });
+
+    it('hands a capture file to the raw builder, shows its previews meanwhile, then the build', async () => {
+        const ply = new TextEncoder().encode('ply\nformat binary_little_endian 1.0\nelement vertex 3\nend_header\n');
+        serve({ 'https://data.test/room.ply': ply });
+        let finish!: () => void;
+        const done = new Promise<void>(r => { finish = r; });
+        const seen: unknown[] = [];
+        setRawPayloadBuilder(SPLATS_PAYLOAD, async (job, report) => {
+            seen.push({ url: job.url, options: job.options, ranged: job.opened.ranged });
+            report.progress('downloading', 10, 100);
+            report.preview(memorySource({ ...SPLATS, count: 1 }, [splatPart()]));
+            await done;
+            return memorySource(SPLATS, [splatPart()]);
+        });
+        try {
+            const key = urlContentKey('https://data.test/room.ply', 'none', { up: '-y' });
+            const pending = payloadSource(SPLATS_PAYLOAD, key);
+            await flush();
+            const load = urlLoadState(SPLATS_PAYLOAD, key)!;
+            expect(load.phase).toBe('downloading');
+            expect(load.preview).toMatch(/^url:~\d+:/);
+            const fields = { contentSource: 'url' as const, contentUrl: '', contentAuth: 'none' as const, showWhileStreaming: true, contentUp: '-y' as const, contentCentre: true };
+            expect(streamKeyOf(fields, SPLATS_PAYLOAD, key)).toBe(load.preview);
+            expect(streamKeyOf({ ...fields, showWhileStreaming: false }, SPLATS_PAYLOAD, key)).toBe(key);
+            const preview = await payloadSource(SPLATS_PAYLOAD, load.preview!) as PayloadSource;
+            expect((preview.header as SplatsHeader).count).toBe(1);
+            finish();
+            const built = await pending as PayloadSource;
+            expect((built.header as SplatsHeader).count).toBe(3);
+            expect(urlLoadState(SPLATS_PAYLOAD, key)).toMatchObject({ phase: 'ready', preview: null });
+            expect(seen).toEqual([{ url: 'https://data.test/room.ply', options: { up: '-y' }, ranged: false }]);
+        } finally { setRawPayloadBuilder(SPLATS_PAYLOAD, null); }
     });
 
     it('refuses a file that is not a Cleo file when no raw builder is set, and says why', async () => {

@@ -112,6 +112,8 @@ export interface OpenedUrl {
     ranged: boolean;
     /** The first bytes of the file (at least the probe's, or all of it). */
     prefix: Uint8Array;
+    /** The file's version as the server named it (its ETag), when it did. */
+    etag: string | null;
 }
 
 /**
@@ -128,11 +130,12 @@ export async function openUrl(url: string, options: { auth?: ContentAuth; onProg
         if (range && range.start === 0 && !encoded(res)) {
             const prefix = new Uint8Array(await res.arrayBuffer());
             const size = range.size;
+            const etag = res.headers.get('etag');
             if (range.end + 1 >= size) {
                 options.onProgress?.(prefix.byteLength, size);
-                return { read: bytesReader(prefix, url), size, ranged: false, prefix };
+                return { read: bytesReader(prefix, url), size, ranged: false, prefix, etag };
             }
-            return { read: rangeReader(url, auth, size, res.headers.get('etag')), size, ranged: true, prefix };
+            return { read: rangeReader(url, auth, size, etag), size, ranged: true, prefix, etag };
         }
         // A range we cannot use (an encoded body, an unknown size): read the file whole instead.
         void res.body?.cancel().catch(() => {});
@@ -144,7 +147,7 @@ export async function openUrl(url: string, options: { auth?: ContentAuth; onProg
 async function wholeOf(res: Response, url: string, options: { onProgress?: ByteProgress; signal?: AbortSignal }): Promise<OpenedUrl> {
     if (!res.ok) throw new Error(`Could not read ${url} (HTTP ${res.status})`);
     const bytes = await readBody(res, options.onProgress, options.signal);
-    return { read: bytesReader(bytes, url), size: bytes.byteLength, ranged: false, prefix: bytes };
+    return { read: bytesReader(bytes, url), size: bytes.byteLength, ranged: false, prefix: bytes, etag: res.headers.get('etag') };
 }
 
 function bytesReader(bytes: Uint8Array, url: string): RangeReader {

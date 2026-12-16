@@ -35,6 +35,15 @@ function createSplatSortWorker(): Worker {
   return new Worker(url, { type: 'module', name: 'cleo-splat-sort' });
 }
 
+/**
+ * The remote content worker: remote-content-worker.js, the player build's fourth entry (src/player/remote/
+ * remoteContentWorker.ts), which builds capture files a node reads from a URL. Written like the physics worker's.
+ */
+function createRemoteContentWorker(): Worker {
+  const url = new URL(/* @vite-ignore */ './remote-content-worker.js', import.meta.url);
+  return new Worker(url, { type: 'module', name: 'cleo-remote-content' });
+}
+
 /** Load the optional features the application was built with, each a chunk beside this one, and install them. */
 async function loadFeatures(ids: readonly string[]): Promise<void> {
   const modules = await Promise.all(ids.filter(id => FEATURE_LOADERS[id]).map(async id => {
@@ -65,6 +74,7 @@ async function boot(): Promise<void> {
     logging: false,
     physicsWorkerFactory: createPhysicsWorker,
     splatSortWorkerFactory: createSplatSortWorker,
+    remoteContentWorkerFactory: createRemoteContentWorker,
     // Online when the address says which host to join (netsyncJoin.ts).
     netsync: netsyncFromUrl() ?? await netsyncFromAllocator(header.manifest.config) ?? undefined,
     onSceneStarted: name => embed?.sceneStarted(name),

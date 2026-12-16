@@ -48,7 +48,7 @@ export function PointCloudEditor({ node }: { node: PointCloudNode }) {
     <DocScope page='studio/point-clouds'>
       <Collapsable title='Point Cloud' icon={<PointCloudIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='node.pointCloud' defaultOpen>
         <div className='w-full p-2'>
-          <ContentSourceRows node={node} onChange={changed}
+          <ContentSourceRows node={node} onChange={changed} captures
             progress={{ load: node.contentLoad, status: stream.status, message: stream.message, pending: stream.pending > 0 || node.pendingNodes > 0 }}
             asset={
               <Select value={node.pointCloudId} className='w-full'

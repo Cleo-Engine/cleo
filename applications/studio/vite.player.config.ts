@@ -246,13 +246,19 @@ function withoutInlineShaders<T extends { plugins?: unknown[] }>(config: T): T {
  * engine installs the importer and the compiler from src/cleo.ts rather than importing them, which is what
  * keeps them out of here; this keeps it that way.
  */
-const EDITOR_ONLY: { test: RegExp; what: string }[] = [
+/**
+ * `onlyIn`: allowed in the chunks of that entry alone (the remote content worker reads glTF and LAZ files a node loads
+ * from a URL); anywhere else, the same failure.
+ */
+const EDITOR_ONLY: { test: RegExp; what: string; onlyIn?: string }[] = [
   { test: /[\\/]src[\\/]cleo\.ts$/, what: 'the full engine barrel (the player runs on src/cleoCore.ts)' },
   { test: /[\\/]src[\\/]graphics[\\/]loader\.ts$/, what: 'the model file loader' },
-  { test: /[\\/]src[\\/]graphics[\\/]utils[\\/](assimp|gltfLoader|fbxEmbedded)/, what: 'a model importer' },
+  { test: /[\\/]src[\\/]graphics[\\/]utils[\\/](assimp|fbxEmbedded)/, what: 'a model importer' },
+  { test: /[\\/]src[\\/]graphics[\\/]utils[\\/]gltfLoader/, what: 'the glTF reader', onlyIn: 'remote-content-worker' },
   { test: /[\\/]src[\\/]sequencer[\\/]movie[\\/]/, what: 'the movie renderer' },
   { test: /[\\/]src[\\/]core[\\/]scripting[\\/]sucraseTranspiler\.ts$/, what: 'the script compiler' },
-  { test: /[\\/]node_modules[\\/](sucrase|monaco-editor|web-ifc|laz-perf)[\\/]/, what: 'an editor-only library' },
+  { test: /[\\/]node_modules[\\/](sucrase|monaco-editor|web-ifc)[\\/]/, what: 'an editor-only library' },
+  { test: /[\\/]node_modules[\\/]laz-perf[\\/]/, what: 'the LAZ decompressor', onlyIn: 'remote-content-worker' },
   // meshoptimizer's decoder is the player's (a published game.bin's meshes, player/chunkDecode.ts); the rest of it
   // (the encoder, the simplifier) is Studio's.
   { test: /[\\/]node_modules[\\/]meshoptimizer[\\/](?!meshopt_decoder\.)/, what: 'an editor-only part of meshoptimizer' },
@@ -281,9 +287,29 @@ function playerGraphGuard(): Plugin {
     },
     moduleParsed(info) {
       const hit = EDITOR_ONLY.find(e => e.test.test(info.id))
-      if (!hit) return
+      if (!hit || hit.onlyIn) return
       const by = info.importers.map(i => path.relative(ENGINE_ROOT, i)).join(', ') || '?'
       this.error(`The player bundle must not carry ${hit.what}: ${path.relative(ENGINE_ROOT, info.id)}, imported by ${by}.`)
+    },
+    // What one entry alone may carry: no chunk another entry reaches (statically or lazily) may hold it.
+    generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).filter((o): o is OutputChunk => o.type === 'chunk')
+      const byFile = new Map(chunks.map(c => [c.fileName, c]))
+      for (const rule of EDITOR_ONLY.filter(e => e.onlyIn)) {
+        const reached = new Set<string>()
+        const stack = chunks.filter(c => c.isEntry && c.name !== rule.onlyIn).map(c => c.fileName)
+        while (stack.length) {
+          const file = stack.pop()!
+          if (reached.has(file)) continue
+          reached.add(file)
+          const chunk = byFile.get(file)
+          if (chunk) stack.push(...chunk.imports, ...chunk.dynamicImports)
+        }
+        for (const file of reached) {
+          const id = Object.keys(byFile.get(file)?.modules ?? {}).find(m => rule.test.test(m))
+          if (id) this.error(`The player bundle must not carry ${rule.what} outside the ${rule.onlyIn} entry: ${path.relative(ENGINE_ROOT, id)} is in ${file}.`)
+        }
+      }
     },
   }
 }
@@ -333,6 +359,9 @@ export default defineConfig(() => withoutInlineShaders(mergeConfig(engineConfig,
         'physics-worker': path.resolve(__dirname, 'src/workers/physicsWorkerEntry.ts'),
         // The splat sort (src/splats/sorter.ts): a few kilobytes, started only by an application with Gaussian Splats.
         'splat-sort-worker': path.resolve(__dirname, 'src/workers/splatSortWorkerEntry.ts'),
+        // Content a node reads from a URL (src/player/remote/): capture files built, glTF files read. Started only
+        // by an application with such a node; the LAZ decompressor and the glTF reader are allowed in it alone.
+        'remote-content-worker': path.resolve(__dirname, 'src/player/remote/remoteContentWorker.ts'),
       },
       output: {
         format: 'es',

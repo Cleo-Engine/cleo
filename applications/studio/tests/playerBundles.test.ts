@@ -91,7 +91,11 @@ describe.skipIf(!built)('the published player build', () => {
   });
 
   it('carries none of Studio tools: the full engine barrel, the model importers, the script compiler', () => {
-    const all = Object.values(report).flatMap(c => c.modules);
+    // The remote content worker reads the glTF files a Model node loads from a URL: the glTF reader is in it, and only
+    // there (vite.player.config.ts lets that entry alone carry it).
+    const worker = report['remote-content-worker.js']?.modules ?? [];
+    expect(worker.some(m => m.includes('src/graphics/utils/gltfLoader.ts'))).toBe(true);
+    const all = Object.entries(report).filter(([file]) => file !== 'remote-content-worker.js').flatMap(([, c]) => c.modules);
     for (const tool of [
       'src/cleo.ts', 'src/graphics/loader.ts', 'src/graphics/utils/assimpjs.js', 'src/graphics/utils/gltfLoader.ts',
       'src/sequencer/movie/', 'src/core/scripting/sucraseTranspiler.ts', 'node_modules/sucrase/',
@@ -118,9 +122,13 @@ describe.skipIf(!built)('the published player build', () => {
       for (const sample of samples) expect(code.includes(JSON.stringify(sample).slice(1, -1)), `${f} carries shader text`).toBe(false);
     }
     // All the engine's code, with no shader text: the boot chunk alone was 19 MB with it. The ceiling is about shader
-    // text, not a budget the code grows against: 4 MB was crossed by the animator's motion matching (2026-12-14).
-    const codeBytes = Object.values(report).reduce((sum, c) => sum + c.bytes, 0) - build.features['physics-rapier'].bytes - build.features['physics-jolt'].bytes;
-    expect(codeBytes).toBeLessThan(4.25e6);
+    // text, not a budget the code grows against: 4 MB was crossed by the animator's motion matching (2026-12-14), 4.25 MB
+    // by content read from a URL (2026-12-16).
+    // Nor the remote content worker, started only by a node that reads a capture or model file from a URL: it carries
+    // the scan builders and the LAZ decompressor's WebAssembly inline.
+    const remoteWorker = report['remote-content-worker.js']?.bytes ?? 0;
+    const codeBytes = Object.values(report).reduce((sum, c) => sum + c.bytes, 0) - build.features['physics-rapier'].bytes - build.features['physics-jolt'].bytes - remoteWorker;
+    expect(codeBytes).toBeLessThan(4.5e6);
     expect(Object.keys(library).length).toBeGreaterThan(100);
     expect(Object.keys(build.shaders!.modules).sort()).toEqual(Object.keys(library).sort());
     expect(library['wgsl/pbr.wgsl'].variants.pcf.wgsl).toMatch(/@fragment/);

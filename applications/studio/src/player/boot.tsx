@@ -1,4 +1,5 @@
 import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef, adoptResidentMeshes, uploadSceneMeshes, setDataSourceConfig, setWorkerFactory } from 'cleo';
+import { REMOTE_CONTENT_WORKER, installRawScanBuilders } from './remote/rawScans';
 import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard, FaceDef, PreparedScene } from 'cleo';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
@@ -40,6 +41,8 @@ export interface PlayerBootOptions {
   physicsWorkerFactory: () => Worker;
   /** Makes the worker Gaussian Splats nodes sort their splats in (engine src/splats/sorter.ts); absent: they sort here. */
   splatSortWorkerFactory?: () => Worker;
+  /** Makes the worker capture files read from a URL are built in (./remote/remoteContentWorker.ts); absent: they are refused. */
+  remoteContentWorkerFactory?: () => Worker;
   /**
    * Loads and installs the engine's optional features the application was built with (`config.features`): the published
    * player's, each a chunk of its own (src/modules/loaders.ts). Absent where the whole engine is already
@@ -212,6 +215,10 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // cannot start, the step stays on the main thread.
   PhysicsSystem.workerFactory = options.physicsWorkerFactory;
   if (options.splatSortWorkerFactory) setWorkerFactory('splatSort', options.splatSortWorkerFactory);
+  if (options.remoteContentWorkerFactory) {
+    setWorkerFactory(REMOTE_CONTENT_WORKER, options.remoteContentWorkerFactory);
+    installRawScanBuilders();
+  }
   const graphics = data?.config?.graphics ?? { clearColor: [0, 0, 0, 1] };
   // The graphics API: the one the page asks for (Play in window: Studio's), else the one the application was published
   // to run on (Options ▸ Project ▸ Published application). A WebGPU-only application asks for WebGPU whatever the page

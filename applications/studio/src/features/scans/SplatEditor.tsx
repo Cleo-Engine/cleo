@@ -34,7 +34,7 @@ export function SplatEditor({ node }: { node: SplatNode }) {
     <DocScope page='studio/splats'>
       <Collapsable title='Gaussian Splats' icon={<SplatsIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='node.splats' defaultOpen>
         <div className='w-full p-2'>
-          <ContentSourceRows node={node} onChange={changed}
+          <ContentSourceRows node={node} onChange={changed} captures
             progress={{ load: node.contentLoad, status: stream.status, message: stream.message, pending: stream.pending > 0 || node.pendingNodes > 0 }}
             asset={
               <Select value={node.splatsId} className='w-full'
