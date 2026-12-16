@@ -24,6 +24,15 @@ circle.
 A node picked in the viewport is shown in the tree (its parents opened, the list scrolled to it) and in the Graph view.
 Each document tab keeps its own selection: going back to a tab selects what was selected there.
 
+In a long tree the selected node's parents stay in reach:
+
+- **Pinned parents**: once a parent's own row has scrolled up out of view, it is pinned at the top of the tree, above
+  the rows, outermost first (the root never is). Click one to select it.
+- **The parent arrow**: the selected row shows an up arrow in its parent's guide line. Click it to select that parent.
+
+A name too long for the panel ends in "…", so a row's buttons (the eye, the template pen, the script and lock
+glyphs) always stay in view.
+
 ### Icon colours
 
 A node's icon is coloured by what the node is, and an asset's icon by the same rule, so a Sound node and the sound it

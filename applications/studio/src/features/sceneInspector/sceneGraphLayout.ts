@@ -214,3 +214,31 @@ export function nearestInDirection(cards: readonly GraphCard[], fromId: string, 
   };
   return pick(true) ?? pick(false);
 }
+
+// --- The tree's pinned parents ------------------------------------------------------------------------
+
+/**
+ * How many of a selected node's parents are pinned at the top of the scene tree, as sticky headers: parent `k` (its
+ * row index in `rows`, outermost first) pins once its own row has gone under the `k` pinned above it. The pinned ones
+ * are always the first of the chain, since a deeper parent's row lies lower.
+ */
+export function pinnedParentCount(rows: readonly number[], scrollTop: number, rowHeight: number): number {
+  let count = 0
+  while (count < rows.length && rows[count] >= 0 && rows[count] * rowHeight < scrollTop + count * rowHeight) count++
+  return count
+}
+
+/**
+ * The scroll position that shows row `row` below its pinned parents (`parentRows`, as for pinnedParentCount): `scrollTop`
+ * when it already is, else scrolled up just far enough. Fewer parents pin as the list scrolls up, so it settles in a
+ * pass or two.
+ */
+export function scrollClearOfPins(row: number, parentRows: readonly number[], scrollTop: number, rowHeight: number): number {
+  let top = scrollTop
+  for (let pass = 0; pass <= parentRows.length; pass++) {
+    const pinned = pinnedParentCount(parentRows, top, rowHeight)
+    if (row * rowHeight >= top + pinned * rowHeight) return top
+    top = Math.max(0, (row - pinned) * rowHeight)
+  }
+  return top
+}

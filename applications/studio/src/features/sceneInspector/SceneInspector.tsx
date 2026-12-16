@@ -1,6 +1,6 @@
 import { useProjectFeatures, experimentalTitle } from '../projectFeatures/featureUi';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { NodeRendererProps, Tree, TreeApi } from 'react-arborist'
+import { NodeRendererProps, Tree, TreeApi, type NodeApi, type RowRendererProps } from 'react-arborist'
 import { experimentalFeatureOfNodeType } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import { CleoEngine, Logger, Node, isEditorOwnedName, isUINodeType } from 'cleo';
@@ -18,7 +18,8 @@ import { useElementSize } from '@cleo/app-kit/utils/useElementSize';
 import { useScopedDndManager } from '../../utils/treeDnd';
 import { useTreeFocusGuard } from '../../utils/treeFocusGuard';
 import { Button, TextInput, useContextMenu } from '@cleo/app-kit/ui';
-import { filterSceneTree, nameMatches, type NodeDescription } from './sceneGraphLayout';
+import { filterSceneTree, nameMatches, pinnedParentCount, scrollClearOfPins, type NodeDescription } from './sceneGraphLayout';
+import { ParentArrowIcon } from './menuIcons';
 import { Chevron, GameTreeIcon, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField, plainNodeRole } from './sceneNodeParts';
 import { LightTintsProvider, useLightTints } from './lightTints';
 import LiveGameTree from './LiveGameTree';
@@ -65,16 +66,80 @@ const isAncestorOf = (maybeAncestor: Node, node: Node): boolean => {
 /**
  * The faint vertical rules tying a child to its parent: one per level, absolutely positioned and centred
  * on that level's ancestor chevron. Drawn inside the row rather than as padding, so hover and selection
- * fills still sweep the full width.
+ * fills still sweep the full width. `upTo` leaves the parent's own rule out (the selected row draws its arrow there).
  */
-const IndentGuides = ({ level }: { level: number }) => (
+const IndentGuides = ({ level, upTo = level }: { level: number; upTo?: number }) => (
   <>
-    {Array.from({ length: level }, (_, i) => (
+    {Array.from({ length: upTo }, (_, i) => (
       <span key={i} aria-hidden className='absolute inset-y-0 w-px bg-fg/[0.08] pointer-events-none'
             style={{ left: GUTTER + i * INDENT + CHEVRON / 2 }} />
     ))}
   </>
 );
+
+/**
+ * The tree's row element: react-arborist's own, but no wider than the list. Arborist gives every row
+ * `min-width: max-content`, so a long name widened its row past the panel, the name never truncated, and the row's
+ * buttons (the eye, the edit-template pen) scrolled out of sight.
+ */
+function SceneTreeRow({ node, attrs, innerRef, children }: RowRendererProps<NodeDescription>) {
+  return (
+    <div {...attrs} style={{ ...attrs.style, minWidth: 0 }} ref={innerRef}
+         onFocus={(e) => e.stopPropagation()} onClick={node.handleClick}>
+      {children}
+    </div>
+  );
+}
+
+/** A row's text colour and fill: selected, a drop target, or plain (a UI element's tinted). */
+function rowTone(data: NodeDescription, selected: boolean, dropTarget = false): string {
+  // UI elements are tinted so a HUD subtree is distinguishable from world geometry. A SELECTED row drops
+  // the tint for the standard indigo fill and white text: selection must never be ambiguous.
+  return selected ? 'bg-primary/40 text-fg cursor-default'
+    : dropTarget ? 'bg-primary/20 cursor-pointer'
+      : `${isUINodeType(data.type) ? 'text-node-ui ' : 'text-fg '}hover:bg-fg/[0.06] cursor-pointer`;
+}
+
+/**
+ * What a row shows after its indent: the disclosure chevron, the type glyph and name (dimmed while dormant or
+ * off-feature), and the row's buttons. The tree's rows and the pinned parents above them both draw it, so the two
+ * cannot drift apart. `name` replaces the name (the rename field).
+ */
+function SceneRowBody({ data, level, open, onToggle, name }: {
+  data: NodeDescription; level: number; open: boolean; onToggle?: () => void; name?: React.ReactNode;
+}) {
+  // A node of a feature the project leaves out (Project ▸ Features) stays in the scene, but a published application
+  // drops it: the row says so.
+  const offFeature = useProjectFeatures().offFeatureOfNodeType(data.type);
+  const experimental = experimentalFeatureOfNodeType(data.type);
+  return (
+    <>
+      {/* Always occupied, so names line up whether or not a row can be opened. */}
+      <span className='flex items-center justify-center w-[16px] shrink-0 text-muted hover:text-fg z-[1]'
+            onClick={(e) => { e.stopPropagation(); if (data.children.length) onToggle?.(); }}>
+        { data.children.length > 0 && <Chevron open={open} /> }
+      </span>
+      {/* Dormant nodes (spawnOnStart off) read as "present but asleep": the row is dimmed, but stays fully
+          interactive — it is still authored here, and the only way to select it. */}
+      <div className={`flex items-center min-w-0 flex-1 ${data.spawnOnStart === false || offFeature ? 'opacity-50' : ''}`}
+           title={[offFeature ? `Not shipped: the ${offFeature.label} feature is off for this project (Project ▸ Features)`
+             : data.spawnOnStart === false ? 'Dormant until a script spawns it' : '',
+             data.fromTemplate ? 'From its template: it keeps its name and place in the copy' : '',
+             experimental ? experimentalTitle(experimental) : ''].filter(Boolean).join(String.fromCharCode(10)) || undefined}>
+        <NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} role={plainNodeRole(level === 0, data.children.length)}
+                       className='align-middle shrink-0' />
+        { name ?? <span className={`truncate ${offFeature ? 'line-through' : ''} ${data.fromTemplate ? 'italic text-muted' : ''}`}>{data.name}</span> }
+      </div>
+      <NodeControls data={data} />
+    </>
+  );
+}
+
+/** Select `id` in the tree as a click on its row would (Studio's selection follows), and bring its row into view. */
+function selectInTree(tree: TreeApi<NodeDescription>, id: string): void {
+  tree.select(id);
+  void tree.scrollTo(id)?.catch(() => undefined);
+}
 
 /** The tree's rename field: arborist's own submit/reset. */
 function RenameInput({ node }: { node: NodeRendererProps<NodeDescription>['node'] }) {
@@ -82,20 +147,16 @@ function RenameInput({ node }: { node: NodeRendererProps<NodeDescription>['node'
 }
 
 /**
- * One row: type icon, script/template shortcuts, visibility toggle, dormant dimming and UI tint.
+ * One row: type icon, script/template shortcuts, visibility toggle, dormant dimming and UI tint. The selected row
+ * shows an arrow in its parent's guide column that selects the parent.
  * react-arborist's `style` (its indent, as padding) is re-derived below instead of applied, so the row can
  * add its own gutter and paint the guides behind a fill that runs the full width.
  */
 function SceneNodeRow({ node, dragHandle }: NodeRendererProps<NodeDescription>) {
   const data = node.data;
   const selected = node.isSelected;
-  // UI elements are tinted so a HUD subtree is distinguishable from world geometry. A SELECTED row drops
-  // the tint for the standard indigo fill and white text: selection must never be ambiguous.
-  const isUI = isUINodeType(data.type);
-  // A node of a feature the project leaves out (Project ▸ Features) stays in the scene, but a published application
-  // drops it: the row says so.
-  const offFeature = useProjectFeatures().offFeatureOfNodeType(data.type);
-  const experimental = experimentalFeatureOfNodeType(data.type);
+  // The parent this row's arrow selects: any row but the top one has one.
+  const parent = selected && node.level > 0 && node.parent && !node.parent.isRoot ? node.parent : null;
 
   const handleDragStart = (event: React.DragEvent<HTMLDivElement>) => {
     // react-dnd carries moves within the tree; these are for targets outside it (the Assets explorer,
@@ -113,26 +174,39 @@ function SceneNodeRow({ node, dragHandle }: NodeRendererProps<NodeDescription>) 
       style={{ paddingLeft: GUTTER + node.level * INDENT }}
       // The full row height, no margin: the indent guides run unbroken from row to row.
       className={`scene-item group relative flex items-center h-full pr-[6px] rounded-md overflow-hidden whitespace-nowrap ${
-        selected ? 'bg-primary/40 text-fg cursor-default'
-          : node.willReceiveDrop ? 'bg-primary/20 cursor-pointer'
-            : `${isUI ? 'text-node-ui ' : 'text-fg '}hover:bg-fg/[0.06] cursor-pointer`}`}>
-      <IndentGuides level={node.level} />
-      {/* Always occupied, so names line up whether or not a row can be opened. */}
-      <span className='flex items-center justify-center w-[16px] shrink-0 text-muted hover:text-fg z-[1]'
-            onClick={(e) => { e.stopPropagation(); if (data.children.length) node.toggle(); }}>
-        { data.children.length > 0 && <Chevron open={node.isOpen} /> }
-      </span>
-      {/* Dormant nodes (spawnOnStart off) read as "present but asleep": the row is dimmed, but stays fully
-          interactive — it is still authored here, and the only way to select it. */}
-      <div className={`flex items-center min-w-0 flex-1 ${data.spawnOnStart === false || offFeature ? 'opacity-50' : ''}`}
-           title={[offFeature ? `Not shipped: the ${offFeature.label} feature is off for this project (Project ▸ Features)`
-             : data.spawnOnStart === false ? 'Dormant until a script spawns it' : '',
-             data.fromTemplate ? 'From its template: it keeps its name and place in the copy' : '',
-             experimental ? experimentalTitle(experimental) : ''].filter(Boolean).join(String.fromCharCode(10)) || undefined}>
-        <NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} role={plainNodeRole(node.level === 0, data.children.length)} />
-        { node.isEditing ? <RenameInput node={node} /> : <span className={`truncate ${offFeature ? 'line-through' : ''} ${data.fromTemplate ? 'italic text-muted' : ''}`}>{data.name}</span> }
-      </div>
-      <NodeControls data={data} />
+        rowTone(data, selected, node.willReceiveDrop)}`}>
+      <IndentGuides level={node.level} upTo={parent ? node.level - 1 : node.level} />
+      { parent && (
+        <button type='button' title='Select its parent' aria-label='Select its parent'
+                onClick={(e) => { e.stopPropagation(); selectInTree(node.tree, parent.id); }}
+                onDoubleClick={(e) => e.stopPropagation()}
+                className='absolute inset-y-0 z-[1] flex items-center justify-center w-[12px] text-muted hover:text-highlight'
+                style={{ left: GUTTER + (node.level - 1) * INDENT + CHEVRON / 2 - 6 }}>
+          <span className='w-[10px] h-[10px]'><ParentArrowIcon /></span>
+        </button>
+      ) }
+      <SceneRowBody data={data} level={node.level} open={node.isOpen} onToggle={() => node.toggle()}
+                    name={node.isEditing ? <RenameInput node={node} /> : undefined} />
+    </div>
+  );
+}
+
+/**
+ * The selected node's parents pinned at the top of the tree, as sticky headers: each once its own row has scrolled
+ * up out of view (pinnedParentCount), the root never. A click selects that parent and scrolls to its row.
+ */
+function PinnedParents({ parents, width, onSelect }: { parents: readonly NodeApi<NodeDescription>[]; width: number; onSelect: (id: string) => void }) {
+  if (!parents.length) return null;
+  return (
+    <div className='absolute left-0 top-0 z-[2] bg-surface-raised border-b border-fg/10 shadow-sm' style={{ width }}>
+      {parents.map(p => (
+        <div key={p.id} onClick={() => onSelect(p.id)} title={`${p.data.name}: one of the selected node's parents`}
+             style={{ height: ROW_HEIGHT, paddingLeft: GUTTER + p.level * INDENT }}
+             className={`scene-item relative flex items-center pr-[6px] rounded-md overflow-hidden whitespace-nowrap ${rowTone(p.data, false)}`}>
+          <IndentGuides level={p.level} />
+          <SceneRowBody data={p.data} level={p.level} open />
+        </div>
+      ))}
     </div>
   );
 }
@@ -173,6 +247,8 @@ export default function SceneInspector() {
   // drag-and-drop backend, which would otherwise disable every native drop in Studio (see treeDnd).
   const { ref: viewportRef, element: viewportEl, size } = useElementSize<HTMLDivElement>();
   const dndManager = useScopedDndManager(viewportEl);
+  // How far the tree is scrolled: which of the selected node's parents are pinned above it follows from it.
+  const [ scrollTop, setScrollTop ] = useState(0);
   // Abandoning a rename by clicking into another field must not have the row take the keyboard back.
   useTreeFocusGuard(viewportEl, treeRef);
 
@@ -296,7 +372,8 @@ export default function SceneInspector() {
     // tree already holds it selected (a viewport click's set reaches the tree before the primary does).
     if (revealedRef.current !== selectedNode) {
       revealedRef.current = selectedNode;
-      void tree.scrollTo(selectedNode)?.catch(() => undefined);
+      const id = selectedNode;
+      void tree.scrollTo(id)?.then(() => keepClearOfPins(id)).catch(() => undefined);
     }
     if (tree.selectedIds.has(selectedNode)) return;
     // The row may sit inside a collapsed subtree: scrollTo opens its parents and waits for it to exist,
@@ -310,6 +387,39 @@ export default function SceneInspector() {
     // dndManager/height are in here because the tree renders one pass after this panel does: without them
     // a selection made before it mounted would never reach it.
   }, [selectedNode, nodes, dndManager, size.height]);
+
+  // --- the pinned parents --------------------------------------------------------------------------
+
+  /** `id`'s parents in the tree, outermost first, the top row (the scene's or the template's root) left out. */
+  const parentRowsOf = (tree: TreeApi<NodeDescription>, id: string): NodeApi<NodeDescription>[] => {
+    const chain: NodeApi<NodeDescription>[] = [];
+    for (let p = tree.get(id)?.parent; p && !p.isRoot && p.level > 0; p = p.parent) chain.unshift(p);
+    return chain;
+  };
+
+  /** The selected node's parents pinned above the list now (none in the Graph view, under a rename, or with no selection). */
+  const pinnedParents = (): NodeApi<NodeDescription>[] => {
+    const tree = treeRef.current;
+    if (!tree || !selectedNode || tree.isEditing) return [];
+    const chain = parentRowsOf(tree, selectedNode);
+    return chain.slice(0, pinnedParentCount(chain.map(p => p.rowIndex ?? -1), scrollTop, ROW_HEIGHT));
+  };
+
+  /** Scroll `id`'s row out from under its pinned parents, when a reveal left it there. */
+  const keepClearOfPins = (id: string) => {
+    const tree = treeRef.current;
+    const list = tree?.listEl.current;
+    const row = tree?.get(id)?.rowIndex;
+    if (!tree || !list || row == null) return;
+    const top = scrollClearOfPins(row, parentRowsOf(tree, id).map(p => p.rowIndex ?? -1), list.scrollTop, ROW_HEIGHT);
+    if (top !== list.scrollTop) list.scrollTop = top;
+  };
+
+  /** A pinned parent clicked: selected as its row would be, and its row brought into view. */
+  const selectPinned = (id: string) => {
+    const tree = treeRef.current;
+    if (tree) selectInTree(tree, id);
+  };
 
   // The Graph view's selection. Held here, not in the view, so Delete, F2 and Edit ▸ Delete reach it.
   const [ graphSelected, setGraphSelected ] = useState<ReadonlySet<string>>(() => new Set(selectedNode ? [selectedNode] : []));
@@ -780,7 +890,10 @@ export default function SceneInspector() {
               onMove={handleGraphMove}
               canAddToTemplate={(dragIds, copyId) => !actionsRef.current?.addToTemplateWhy(dragIds, copyId)} />
           </div>
-        : <div ref={viewportRef} className='flex-1 min-h-0'>
+        : <div ref={viewportRef} className='relative flex-1 min-h-0'>
+            {/* Above the list, not in it: the rows scroll under the strip, as under sticky headers. */}
+            <PinnedParents parents={pinnedParents()} width={treeRef.current?.listEl.current?.clientWidth ?? size.width}
+                           onSelect={selectPinned} />
             { dndManager && size.height > 0 &&
               <Tree<NodeDescription>
                 ref={setTreeApi}
@@ -793,6 +906,8 @@ export default function SceneInspector() {
                 openByDefault
                 initialOpenState={treeOpenState}
                 onToggle={handleTreeToggle}
+                onScroll={({ scrollOffset }) => setScrollTop(scrollOffset)}
+                renderRow={SceneTreeRow}
                 selectionFollowsFocus
                 searchTerm={filter}
                 searchMatch={(node, term) => nameMatches(node.data.name, term)}
