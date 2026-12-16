@@ -12,7 +12,7 @@ import { folderSegment } from '../assetSources/ingestFolders'
 import { AUDIO_USES, BATCH, audioImportOpen, defaultAudioChoice, type AudioImportChoice, type AudioUse } from '../sound/audioImport'
 import { importAudioFiles } from '../sound/importAudio'
 import { extractPeaks } from '../sound/waveform'
-import { isScanFile } from '../assets/uploadRouter'
+import { scanFilesOf } from '../assets/uploadRouter'
 import { runScanImport, type ScanLibrary } from '../scans/useScanImport'
 import { defaultScanChoice, scanImportOpen } from '../scans/scanImport'
 
@@ -166,9 +166,10 @@ export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal
   const files: InFile[] = p.files ?? []
   if (!files.length) throw new Error('asset_import needs path, url, base64 or source.')
   const all = files.map(toFile)
-  const models = all.filter(isModelFile)
+  // A PLY with faces is a model; any other is a scan.
+  const scans = await scanFilesOf(all)
+  const models = all.filter(f => isModelFile(f) && !scans.includes(f))
   const lines: string[] = []
-  const scans = all.filter(isScanFile)
   if (scans.length) {
     lines.push(...await importScans(h, scans, p))
   } else if (models.length) {

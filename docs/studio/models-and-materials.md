@@ -4,8 +4,10 @@ Getting geometry in, and making it look right.
 
 ## Importing a model
 
-Accepted: `.gltf`, `.glb`, `.fbx`, `.obj` (with `.mtl`). Drop files on the Assets panel, or use
-**+ Add ▸ Import Files…**.
+Accepted: `.gltf`, `.glb`, `.fbx`, `.obj` (with `.mtl`), and a `.ply` that has faces (a scanned object, often with
+the image its `TextureFile` comment names). Drop files on the Assets panel, or use **+ Add ▸ Import Files…**. A `.ply`
+of points or Gaussian splats imports as a [point cloud](point-clouds.md) or [splats](splats.md) instead: Studio reads
+which one a file is from its header.
 
 A multi-file model — a `.gltf` beside its `.bin` and a `textures/` folder — must be dropped
 **together**, and is grouped by relative path. Dropping a folder works.

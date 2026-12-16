@@ -2,8 +2,10 @@
 // several independent models — each with its own buffers/textures — can be imported in a single action.
 // Each bundle has exactly one model file, which keeps the engine's single-model loader path valid.
 
-// Formats the engine can actually load into a Model (GLTF via GLTFLoader, the rest via Assimp).
-export const MODEL_EXTS = ['.gltf', '.glb', '.obj', '.fbx']
+// Formats the engine can actually load into a Model (GLTF via GLTFLoader, the rest via Assimp). A .ply is a model only
+// when it has faces: a point cloud or a splat capture is a scan, which the upload router and the agent's import take
+// out of the batch before it is grouped (assets/uploadRouter.ts scanFilesOf).
+export const MODEL_EXTS = ['.gltf', '.glb', '.obj', '.fbx', '.ply']
 // Motion files: a skeleton and its animation in one self-contained file, with no mesh. Each is a bundle of its own
 // that claims nothing else, and it goes to the animation import, never the model import.
 export const MOTION_EXTS = ['.bvh']
@@ -31,7 +33,7 @@ export function isMotionFile(file: File): boolean {
 }
 
 /**
- * Group a flat file list into per-model bundles. Each model file (.gltf/.glb/.obj/.fbx) seeds a bundle
+ * Group a flat file list into per-model bundles. Each model file (.gltf/.glb/.obj/.fbx/.ply) seeds a bundle
  * and collects the aux files (buffers/textures/mtl) that belong to it. When several models share a
  * folder, companion files (.mtl/.bin) are matched to the model of the same basename; shared textures
  * still attach to every model. Loose (folderless) selections attach all aux.

@@ -59,6 +59,12 @@ export async function runScanImport(files: File[], library: () => ScanLibrary,
       task.setStep(index, { status: s.status, progress, detail: detail ?? (s.status === 'running' || s.status === 'paused' ? s.label : undefined), error })
     }
     const made: string[] = []
+    // A file that could not be imported: said on its row, in a toast, and in the log (where an agent reads it too).
+    const fail = (row: number, file: File, what: string, message: string) => {
+      setStage(row, 'failed', undefined, message)
+      toast.error(`Could not ${what} ${file.name}: ${message}`)
+      Logger.error(`Could not ${what} ${file.name}: ${message}`, 'Import')
+    }
     try {
       // 1. Read each file once: what it is, and how it looks from three sides.
       const items: ScanImportItem[] = []
@@ -69,16 +75,14 @@ export async function runScanImport(files: File[], library: () => ScanLibrary,
         setStage(i, 'reading')
         try {
           const probe = await probeScanFile(file, (fraction, stage) => task.setStep(i, { status: 'running', detail: stage, progress: 0.05 + 0.2 * fraction }))
-          if (probe.kind === 'mesh') { setStage(i, 'failed', undefined, 'A PLY mesh: import it as a model instead'); continue }
-          if (probe.count === 0) { setStage(i, 'failed', undefined, 'It holds no points'); continue }
+          if (probe.kind === 'mesh') { fail(i, file, 'import', 'it is a PLY mesh, which imports as a model, not as a scan'); continue }
+          if (probe.count === 0) { fail(i, file, 'import', 'it holds no points'); continue }
           items.push({ file, probe, previews: { x: rasterToDataUrl(probe.previews.x), y: rasterToDataUrl(probe.previews.y), z: rasterToDataUrl(probe.previews.z) } })
           rows.push(i)
           setStage(i, 'review')
         } catch (err) {
           if (err instanceof ImportCancelled) { setStage(i, 'skipped', 'Cancelled'); continue }
-          const message = err instanceof Error ? err.message : String(err)
-          setStage(i, 'failed', undefined, message)
-          toast.error(`Could not read ${file.name}: ${message}`)
+          fail(i, file, 'read', err instanceof Error ? err.message : String(err))
         }
       }
       if (!items.length || task.cancelled) return made
@@ -101,9 +105,7 @@ export async function runScanImport(files: File[], library: () => ScanLibrary,
           setStage(row, 'done', `${choice.kind === 'splats' ? 'Gaussian splats' : 'Point cloud'} "${choice.name}"`)
         } catch (err) {
           if (err instanceof ImportCancelled) { setStage(row, 'skipped', 'Cancelled'); continue }
-          const message = err instanceof Error ? err.message : String(err)
-          setStage(row, 'failed', undefined, message)
-          toast.error(`Could not import ${item.file.name}: ${message}`)
+          fail(row, item.file, 'import', err instanceof Error ? err.message : String(err))
         }
       }
       return made

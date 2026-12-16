@@ -122,6 +122,18 @@ export async function readPlyHeader(win: FileWindow): Promise<PlyHeader> {
   throw new Error('The PLY header has no end_header')
 }
 
+/**
+ * Whether a PLY file is a mesh (it has faces): a model, imported as one, not a scan. Only its header is read. A file
+ * whose header cannot be read is not a mesh here: the scan import reads it, and says what is wrong with it.
+ */
+export async function plyHoldsMesh(file: Blob): Promise<boolean> {
+  try {
+    return plyKind(await readPlyHeader(new FileWindow(file))) === 'mesh'
+  } catch {
+    return false
+  }
+}
+
 /** The element called `name`, if the file has one. */
 export function plyElement(header: PlyHeader, name: string): PlyElement | undefined {
   return header.elements.find(e => e.name === name)

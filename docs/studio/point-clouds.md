@@ -13,7 +13,7 @@ It is the **Point clouds** feature (Project ▸ Features ▸ Data).
 
 1. **Import the file**: drop a `.ply`, `.las` or `.laz` file on the Assets panel, or Import. The import modal
    checks it with you (below), then Studio builds it in the background into a point cloud asset (`.pointcloud`) in
-   the folder you are in.
+   the folder you are in. A `.ply` with faces is a mesh, and [imports as a model](models-and-materials.md#importing-a-model).
 2. **Drag the asset into the scene**, or add a Point Cloud from the Add palette (Data) and pick its asset.
 
 Lengths are in metres, Y up. The cloud is moved to the origin at import, so a site kilometres from its file's zero stays

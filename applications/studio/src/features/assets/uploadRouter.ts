@@ -1,6 +1,7 @@
 import { TextureManager, AudioManager } from 'cleo'
 import { groupImportFiles, isModelFile, isMotionFile } from '../../utils/importGrouping'
 import { AUDIO_EXTS } from '../../utils/vfs'
+import { plyHoldsMesh } from '../../utils/scans/ply'
 
 // Routes a batch of OS files dropped on (or picked from) the asset explorer to the right ingestion path.
 // SVAR's built-in <Uploader> is not used: it never records a dropped file's relative path, and
@@ -24,13 +25,28 @@ export function isIfcFile(file: File): boolean {
 
 /**
  * A scan: a point cloud (PLY, LAS, LAZ) or a Gaussian splat capture (PLY, .splat, .spz), imported through the scan
- * review (scans/useScanImport.ts). A PLY is always routed here: the review reads which of the two it is (and says so
- * for a PLY mesh, which is not imported as a scan).
+ * review (scans/useScanImport.ts), which reads which of the two a PLY is. A PLY with faces is a mesh, and a model:
+ * {@link scanFilesOf} leaves it to the model import.
  */
 export const SCAN_EXTS = ['.ply', '.las', '.laz', '.splat', '.spz'] as const
 
+/** Whether `file` may be a scan, by its extension alone (a PLY may also be a mesh: see {@link scanFilesOf}). */
 export function isScanFile(file: File): boolean {
   return (SCAN_EXTS as readonly string[]).includes(extOf(file.name))
+}
+
+/**
+ * The scans among `files`: every LAS, LAZ, SPLAT and SPZ file, and every PLY that is not a mesh. A PLY's header says
+ * which it is; a PLY mesh (a scanned object with its faces, often textured) goes to the model import instead.
+ */
+export async function scanFilesOf(files: readonly File[]): Promise<File[]> {
+  const scans: File[] = []
+  for (const file of files) {
+    if (!isScanFile(file)) continue
+    if (extOf(file.name) === '.ply' && await plyHoldsMesh(file)) continue
+    scans.push(file)
+  }
+  return scans
 }
 
 export function isAudioFile(file: File): boolean {
@@ -122,11 +138,12 @@ export async function runUpload(files: File[], deps: UploadDeps): Promise<void> 
     if (!files.length) return
   }
 
-  // Scans, the same: a file of their own each, claimed by nothing else.
-  const scans = files.filter(isScanFile)
+  // Scans, the same: a file of their own each, claimed by nothing else. A PLY mesh stays in the batch, for the
+  // model import below.
+  const scans = await scanFilesOf(files)
   if (scans.length) {
     if (deps.importScans) await deps.importScans(scans)
-    files = files.filter(f => !isScanFile(f))
+    files = files.filter(f => !scans.includes(f))
     if (!files.length) return
   }
 

@@ -6,6 +6,7 @@ import { blobSource, bufferSource } from '../src/player/gameSource'
 import { readGameHeader } from '../src/player/unpack'
 import { installScanSources } from '../src/player/gameContent'
 import { runUpload } from '../src/features/assets/uploadRouter'
+import { groupImportFiles } from '../src/utils/importGrouping'
 import { defaultScanChoice, viewOf, type ScanImportItem } from '../src/features/scans/scanImport'
 
 // Scans on their way through the app: from a dropped file to the review, and from the scan store into game.bin, where
@@ -67,6 +68,20 @@ describe('dropping scan files', () => {
     })
     expect(seen.scans).toEqual(['site.LAZ', 'room.ply', 'hall.spz', 'sit.splat'])
     expect(seen.models).toEqual(['crate.glb'])
+  })
+
+  it('sends a PLY with faces to the model import, with its texture, and a PLY of points or splats to the review', async () => {
+    const ply = (name: string, elements: string) => new File([`ply\nformat binary_little_endian 1.0\ncomment TextureFile statue.jpg\n${elements}end_header\n`], name)
+    const mesh = ply('statue.ply', 'element vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\n')
+    const points = ply('site.ply', 'element vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 0\nproperty list uchar int vertex_indices\n')
+    const splats = ply('room.ply', 'element vertex 1\nproperty float x\nproperty float y\nproperty float z\nproperty float f_dc_0\nproperty float opacity\nproperty float scale_0\nproperty float rot_0\n')
+    const seen: Record<string, string[]> = {}
+    const note = (k: string) => async (files: File[]) => { seen[k] = files.map(f => f.name) }
+    await runUpload([mesh, points, splats], { importModelFiles: note('models'), importScans: note('scans'), emit: () => {} })
+    expect(seen.scans).toEqual(['site.ply', 'room.ply'])
+    expect(seen.models).toEqual(['statue.ply'])
+    // The mesh is a model bundle like any other, and takes the image beside it for its texture.
+    expect(groupImportFiles([mesh, file('statue.jpg')]).map(b => b.files.map(f => f.name))).toEqual([['statue.ply', 'statue.jpg']])
   })
 
   const item = (probe: Partial<ScanImportItem['probe']>, name = 'Quarry.las'): ScanImportItem => ({
