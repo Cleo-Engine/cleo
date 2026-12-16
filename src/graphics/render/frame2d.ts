@@ -155,12 +155,13 @@ export class Frame2DPasses {
         // Editor chrome, into the overlay layer the post chain never sees.
         this._overlays.renderEditorOverlay(scene, helpers, gizmos);
 
-        // The selection silhouette: the selected sprites (a 2D scene's models are not drawn, so neither is
-        // their outline).
+        // The selection silhouette: the selected sprites, and the hovered ones Studio outlines thin (a 2D scene's
+        // models are not drawn, so neither is their outline).
         const selection = this._overlays.selectionToDraw(scene);
         this._passes.scope('outlineMask');
         this._overlays.renderSelectionMask({ models: [], sprites: selection.primary.sprites },
-                                           { models: [], sprites: selection.others.sprites });
+                                           { models: [], sprites: selection.others.sprites },
+                                           { models: [], sprites: selection.hover.sprites });
     }
 
     /** The world rectangle this frame's camera sees (min x, min y, max x, max y), from its view-projection. */

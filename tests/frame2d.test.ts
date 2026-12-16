@@ -92,6 +92,8 @@ describe('the flat 2D frame', () => {
         expect(scene).toContain('render2DPass(scene)');
         expect(scene).toContain('renderEditorOverlay(scene, helpers, gizmos)');
         expect(scene).toContain('renderSelectionMask({ models: [], sprites: selection.primary.sprites }');
+        // The sprite Studio's hover card is open on is outlined thin, as in 3D.
+        expect(scene).toContain('{ models: [], sprites: selection.hover.sprites }');
         // The background is cleared with its depth: nothing copied a G-buffer's into it.
         expect(scene).toMatch(/beginFullscreenPass\(this\._targets\.scene\.renderTarget, '2d\.clear', true, bg, true\)/);
     });

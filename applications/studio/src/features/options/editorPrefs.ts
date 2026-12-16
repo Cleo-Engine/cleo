@@ -49,6 +49,13 @@ export interface EditorPrefs {
   /** 2D view: a moved node lands on whole art pixels (the scene's pixels per unit) when it is not snapping to cells. */
   pixelSnap2D: boolean;
   /**
+   * Options ▸ Studio ▸ Viewport ▸ Hover cards: the pointer resting on a node in the scene or template viewport outlines
+   * it and opens a card on it (viewport/NodeHoverCard.tsx). On by default.
+   */
+  hoverCards: boolean;
+  /** How long the pointer rests still before the hover card opens, in seconds. */
+  hoverCardDelay: number;
+  /**
    * Options ▸ Studio ▸ Keyboard: the user's own chords for Studio's shortcuts (keymap/studioKeymap.ts), by action id;
    * an empty string unbinds one. Only what differs from the defaults is kept.
    */
@@ -107,6 +114,8 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   surfaceSnap: false,
   gridSnap2D: false,
   pixelSnap2D: true,
+  hoverCards: true,
+  hoverCardDelay: 2,
   keyBindings: {},
   pinPerformanceInPlay: false,
   pinMixerInPlay: false,
@@ -120,6 +129,10 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   uiLocale: '',
   recoverUnsavedWork: true,
 };
+
+/** The hover card's delay, in seconds: from a quick look to a long rest. */
+export const HOVER_CARD_DELAY_MIN = 0.5;
+export const HOVER_CARD_DELAY_MAX = 5;
 
 const KEY = 'cleo_studio_prefs_v1';
 const COMMAND = /^[\w.+-]+$/;   // the desktop side's SAFE_COMMAND
@@ -159,6 +172,8 @@ export function parseEditorPrefs(raw: unknown): EditorPrefs {
     surfaceSnap: o.surfaceSnap === true,
     gridSnap2D: o.gridSnap2D === true,
     pixelSnap2D: o.pixelSnap2D !== false,
+    hoverCards: o.hoverCards !== false,
+    hoverCardDelay: pos(o.hoverCardDelay, d.hoverCardDelay, HOVER_CARD_DELAY_MIN, HOVER_CARD_DELAY_MAX),
     keyBindings: parseKeyBindings(o.keyBindings),
     pinPerformanceInPlay: o.pinPerformanceInPlay === true,
     pinMixerInPlay: o.pinMixerInPlay === true,

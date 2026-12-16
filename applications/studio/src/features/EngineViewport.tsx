@@ -10,6 +10,7 @@ import { uiAuthoring } from "./gameUi/uiAuthoring";
 import FoliageRulePopover, { type PlantTarget } from "./terrainMaterials/FoliageRulePopover";
 import { stackMaterials } from "../utils/terrainAccess";
 import { pickedByIcon } from "../utils/viewportPick";
+import { pickNodeAt } from "./viewport/pickNodeAt";
 import TransformGizmo from "./gizmo/TransformGizmo";
 import CollisionGizmo from "./gizmo/CollisionGizmo";
 import CollisionShapeMenu from "./gizmo/CollisionShapeMenu";
@@ -42,6 +43,7 @@ import PlayFullscreenButton, { canPlayFullscreen } from "./PlayFullscreenButton"
 import PreviewShapeSwitch from './PreviewShapeSwitch';
 import DebugSkeletonOverlay from "./DebugSkeletonOverlay";
 import AnimationCardsOverlay from "./AnimationCardsOverlay";
+import NodeHoverCard from "./viewport/NodeHoverCard";
 
 import { Select, useContextMenu } from "@cleo/app-kit/ui";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
@@ -97,7 +99,6 @@ const IsolateIcon = () => (
     </svg>
 );
 import { boxSelectIds, type BoxCandidate } from "../utils/boxSelect";
-import { spriteDrawnAt } from "../utils/spriteAlphaPick";
 import { awaitTextureImage } from "../utils/textureReady";
 import type { TilesetAsset } from "../utils/tilesets";
 import { isImageFile } from "./assets/uploadRouter";
@@ -255,73 +256,17 @@ export default function EngineViewport() {
         const inOverlay = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('[data-cleo-overlay]');
 
         /**
-         * The landscape or tilemap under a ray, or null — the click-selection fallback for the two node
-         * types the generic raycaster skips. A tilemap only counts when the cell under the cursor holds a
-         * tile: its plane is infinite, so any plane hit would make deselecting impossible in a 2D scene.
-         */
-        const pickGroundNode = (ray: { origin: Vec.vec3; direction: Vec.vec3 }): Node | null => {
-            let best: Node | null = null;
-            let bestDistance = Infinity;
-
-            for (const landscape of Array.from(inspectedScene.landscapes) as any[]) {
-                if (!landscape.visible || isLocked(landscape)) continue;
-                const point = landscape.terrain?.raycast(ray.origin, ray.direction);
-                if (!point) continue;
-                const distance = Vec.vec3.distance(ray.origin as Vec.vec3, point);
-                if (distance < bestDistance) { bestDistance = distance; best = landscape; }
-            }
-
-            for (const node of Array.from(inspectedScene.tilemaps) as any[]) {
-                if (!node.visible || isLocked(node)) continue;
-                const dz = ray.direction[2];
-                if (Math.abs(dz) < 1e-6) continue;
-                const t = (node.worldPosition[2] - ray.origin[2]) / dz;
-                if (t <= 0 || t >= bestDistance) continue;
-                const x = ray.origin[0] + ray.direction[0] * t;
-                const y = ray.origin[1] + ray.direction[1] * t;
-                node.tilemap.setOrigin(node.worldPosition);
-                const [col, row] = node.tilemap.worldToCell(x, y);
-                const painted = node.tilemap.layers.some((_: unknown, i: number) =>
-                    node.tilemap.getTile(i, col, row) !== null);
-                if (painted) { bestDistance = t; best = node; }
-            }
-
-            return best;
-        };
-
-        /**
          * The node a click at the pointer selects, null for empty space, undefined when there is no camera to
-         * pick through. In scene mode a placed template instance behaves as one object: a hit on any of its
-         * children is its root.
+         * pick through (viewport/pickNodeAt.ts, which the hover card shares). In scene mode a placed template
+         * instance behaves as one object: a hit on any of its children is its root.
          */
         const pickAt = (event: MouseEvent): Node | null | undefined => {
             if (!instance.scene || !instance.scene.activeCamera) return undefined;
             // The view the active camera draws into: the editing pane of a split viewport.
             const rect = viewRectOf(instance, viewportRef.current)!;
-            const camera = instance.scene.activeCamera.camera;
-            const x = event.clientX - rect.left, y = event.clientY - rect.top;
-            // In scene mode a placed template instance behaves as one object: a hit on any of its children is its root,
-            // unless the copy's Editable Children is on (copyEditing.ts).
-            const asPicked = (node: Node) => (editorMode === 'scene' ? pickTarget(node) : node);
-            // A viewport icon first: icons draw over the scene, so the one under the pointer is what was clicked. It is
-            // how a volume, the sky, a light or a sound is picked (utils/viewportPick.ts). A crowd's "+n" badge picks
-            // nothing and keeps the selection: it fans out under the pointer, and its icons are clicked then.
-            const icon = instance.renderer.editorIconAt(x, y, camera);
-            // A locked node (utils/nodeLock.ts) is never picked here: the click goes through to what is behind it.
-            if (icon && !(icon.owner && isLocked(icon.owner))) return icon.owner ? asPicked(icon.owner) : undefined;
-            const ray = Raycaster.screenToRay(x, y, rect.width, rect.height, camera);
-            // Exclude gizmo nodes so a stray ray can never select the transform gizmo itself (the gizmo has its
-            // own grab raycast in PositionGizmo), and the nodes picked only through their icons.
-            const allNodes = Array.from(inspectedScene.nodes).filter(n => !(n as any).isGizmo && !pickedByIcon(n) && !isLocked(n));
-            // A sprite is hit only where its image is drawn (utils/spriteAlphaPick.ts): its empty corners click through.
-            const hit = Raycaster.raycast(ray, allNodes)
-                .find(h => !(h.node instanceof SpriteNode) || spriteDrawnAt(h.node, ray.origin, ray.direction, camera));
-            pickedInstanceRef.current = hit && hit.instance !== undefined ? { nodeId: hit.node.id, index: hit.instance } : null;
-            if (hit) return asPicked(hit.node);
-            // Nothing ordinary was hit. Terrain and tilemaps are deliberately skipped by Raycaster.raycast (a
-            // terrain has its own analytic picker; a tilemap's box spans everything it has ever painted), so they
-            // get their own pass here.
-            return pickGroundNode(ray);
+            const picked = pickNodeAt(instance, inspectedScene, editorMode, event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height);
+            pickedInstanceRef.current = picked?.instance ?? null;
+            return picked?.node;
         };
 
         /**
@@ -1247,6 +1192,10 @@ export default function EngineViewport() {
             {/* A card over each model that plays an animation, while the game runs and the eye menu's
                 Animation cards Runtime switch is on. Self-gates. */}
             <AnimationCardsOverlay />
+            {/* The pointer resting on a node in the scene or a template outlines it and opens a card on it
+                (Options ▸ Studio ▸ Viewport ▸ Hover cards). */}
+            {overRender && !isPlayMode && (editorMode === 'scene' || editorMode === 'template') && prefs.hoverCards
+                && <NodeHoverCard viewportRef={viewportRef} />}
             {/* Floating top-right overlays: the debug-visibility menu + gizmo-mode toggle sit to the
                 left of the 2D/3D switch. Hidden during play; options mode holds the perf HUD instead.
                 The container is gated on `overRender`, so a mode that owns the whole panel shows none of

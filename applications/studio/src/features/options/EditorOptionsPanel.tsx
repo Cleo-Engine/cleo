@@ -5,7 +5,7 @@ import { useRebindCapture } from '../input/useRebindCapture'
 import { isDesktop } from '../publish/publishClient'
 import { useScriptWorkspace } from '../scriptWorkspace/ScriptWorkspaceContext'
 import { codeThemeStore, useCodeTheme, type CodeThemeName } from '@cleo/app-kit/code/codeThemeStore'
-import { DEFAULT_EDITOR_PREFS, editorPrefsStore, useEditorPrefs, type ScriptDebugger, type ScriptOpener } from './editorPrefs'
+import { DEFAULT_EDITOR_PREFS, HOVER_CARD_DELAY_MAX, HOVER_CARD_DELAY_MIN, editorPrefsStore, useEditorPrefs, type ScriptDebugger, type ScriptOpener } from './editorPrefs'
 import { desktopDebugPort } from '../playWindow/desktopPlay'
 import { useVsCodeDebug } from '../scriptDebugger/vscodeAttach'
 import { launchConfiguration } from '../projectFolder/scaffold'
@@ -291,6 +291,19 @@ function ViewportOptions() {
           readout={multiplier} />
       </Section>
 
+      <Section title='Hover cards'>
+        <Field label='Show cards' labelClassName={OPTION_LABEL}>
+          <span className='flex flex-1'
+            title='The pointer resting still on a node in the scene or a template outlines it and opens a card on it: its name and type, the template it is a copy of, its script, its parent and how many children it has.'>
+            <Toggle checked={prefs.hoverCards} onChange={v => editorPrefsStore.set({ hoverCards: v })} />
+          </span>
+        </Field>
+        <Slider label='Delay' labelClassName={OPTION_LABEL} min={HOVER_CARD_DELAY_MIN} max={HOVER_CARD_DELAY_MAX} step={0.25}
+          title='How long the pointer rests still before the card opens.'
+          value={prefs.hoverCardDelay} onChange={v => editorPrefsStore.set({ hoverCardDelay: v })}
+          readout={v => `${v.toFixed(2)} s`} />
+      </Section>
+
       <Section title='Play'>
         <ReleaseMouseKeyField />
       </Section>
@@ -300,6 +313,7 @@ function ViewportOptions() {
         cameraCursorZoom: d.cameraCursorZoom,
         snapTranslate: d.snapTranslate, snapRotateDeg: d.snapRotateDeg, snapScale: d.snapScale,
         gizmoFineFactor: d.gizmoFineFactor,
+        hoverCards: d.hoverCards, hoverCardDelay: d.hoverCardDelay,
         releaseMouseKey: d.releaseMouseKey,
       })}>
         Reset viewport options

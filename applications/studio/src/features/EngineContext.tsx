@@ -105,6 +105,7 @@ import { removeModelParts } from "../utils/modelParts";
 import { buildPartIndex } from "./models/partIndex";
 import { defaultPartName, extractRefusal, hoverToShow, nodeSelectionFor, partLabel, perPartPlan, pruneParts, rendererParts, reselectAfterRebuild, resolveExternalSelect, savePlan } from "./models/partSelection";
 import { adoptParts, getPartState, isApplyingParts, prunePartStates, setPartHover, subscribePartState } from "./models/partStore";
+import { getViewportHover, subscribeViewportHover } from "./viewport/hoverStore";
 import { importLayout, SHARED_FOLDER, TEXTURES_FOLDER, type ImportLayout } from "../utils/importLayout";
 import { baseOf, joinPath } from "../utils/vfs";
 import { folderSegment } from "./assetSources/ingestFolders";
@@ -8771,12 +8772,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       return buildPartIndex(scene.getNodeById(session.levelIds[0]), materialsRef.current);
     };
 
-    // The part under the pointer in a model tab (the viewport's or the Parts panel's), outlined thin.
+    // The part under the pointer in a model tab (the viewport's or the Parts panel's), outlined thin; anywhere else the
+    // node a viewport hover card is open on (viewport/NodeHoverCard.tsx), whole.
     const pushPartHover = () => {
       const renderer = instanceRef.current?.renderer;
       if (!renderer) return;
-      const state = activeTabKindRef.current === 'model' ? getPartState(activeTabIdRef.current) : null;
-      renderer.setHoveredPart(state?.hover ? hoverToShow(openModelPartIndex(), state.hover, state.sel) : null);
+      if (activeTabKindRef.current !== 'model') {
+        const id = getViewportHover();
+        renderer.setHoveredPart(id ? { nodeId: id } : null);
+        return;
+      }
+      const state = getPartState(activeTabIdRef.current);
+      renderer.setHoveredPart(state.hover ? hoverToShow(openModelPartIndex(), state.hover, state.sel) : null);
     };
 
     eventEmitter.current.on('SELECT_NODE', (node: string | null) => {
@@ -8821,6 +8828,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const unsubscribeSelection = subscribePanelSelection(() => pushSelectionOutline());
     // So does every change of a model tab's parts: two sub-meshes of one mesh are the same selected node.
     const unsubscribeParts = subscribePartState(() => { if (activeTabKindRef.current === 'model') pushSelectionOutline(); else pushPartHover(); });
+    // And the hover card's node, outlined while its card is open.
+    const unsubscribeViewportHover = subscribeViewportHover(pushPartHover);
 
     eventEmitter.current.on('GIZMO_DRAG_START', () => {
       setIsGizmoDragging(true);
@@ -8845,6 +8854,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       eventEmitter.current.removeAllListeners();
       unsubscribeSelection();
       unsubscribeParts();
+      unsubscribeViewportHover();
     }
   }, [eventEmitter]);
 

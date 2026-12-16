@@ -20,6 +20,7 @@ import {
 import GizmoDragOverlay, { type GizmoOverlayHandle } from './GizmoDragOverlay';
 import { FineCursor, FineGate, beginAltGuard, endAltGuard, isDuplicate, isSnap } from './gizmoKeys';
 import { viewRectOf } from '../engine/viewRect';
+import { setGizmoHandleHovered } from './gizmoHover';
 
 /** What the gizmo announces drags on: `GIZMO_DRAG_START` / `GIZMO_DRAG_END`. */
 export interface GizmoBus { emit(event: string, ...args: any[]): unknown }
@@ -376,17 +377,22 @@ export default function TransformGizmoView({
             solveAt(cursor, delta, isSnap(event));
         };
 
+        // The handle under the pointer, told to gizmoHover.ts too (Studio's hover card stays off a handle).
+        const setHover = (id: HandleId | null) => {
+            hoverRef.current = id;
+            setGizmoHandleHovered(id !== null);
+        };
         const onHoverMove = (event: MouseEvent) => {
             if (dragRef.current || playRef.current) return;
-            if (inOverlay(event.target)) { hoverRef.current = null; return; }
+            if (inOverlay(event.target)) { setHover(null); return; }
 
             const node = selectedNode();
             const frame = node ? computeFrame(node) : null;
-            if (!frame) { hoverRef.current = null; return; }
+            if (!frame) { setHover(null); return; }
 
             const ray = rayAt(cursorFromEvent(event));
             const hit = ray ? pickHandle(ray.origin, ray.direction, buildPickShapes(modeRef.current, frame, planarRef.current)) : null;
-            hoverRef.current = hit?.id ?? null;
+            setHover(hit?.id ?? null);
             viewport.style.cursor = hit ? 'pointer' : '';
         };
 
@@ -454,6 +460,7 @@ export default function TransformGizmoView({
             document.removeEventListener('keyup', onSnapKey);
             window.removeEventListener('blur', onBlur);
             viewport.style.cursor = '';
+            setGizmoHandleHovered(false);
             // Unmounting mid-drag must still release the pointer and re-enable the Studio camera.
             endDrag();
         };

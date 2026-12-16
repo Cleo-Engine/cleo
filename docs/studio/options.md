@@ -106,7 +106,7 @@ How the built-in code editor looks.
 
 ### Viewport
 
-How the Studio camera moves, how gizmos snap and how Play lets the mouse go.
+How the Studio camera moves, how gizmos snap, when hover cards open and how Play lets the mouse go.
 
 **Studio camera**
 
@@ -131,6 +131,14 @@ The move, rotate and scale steps a gizmo drag snaps to while Alt is held.
 How finely a gizmo moves while Ctrl is held, for small adjustments.
 
 - **Speed** — the share of the pointer's motion a Ctrl-held drag uses: 0.1× by default (ten times finer).
+
+**Hover cards**
+
+A card on the node the pointer rests on, in the scene and a template (see [Hover cards](scene-authoring.md#selecting-and-moving)).
+
+- **Show cards** — the pointer resting still on a node outlines it and opens a card beside the cursor: its name
+  and type, the template it is a copy of, its script, its parent and how many children it has. On by default.
+- **Delay** — how long the pointer rests still before the card opens: 2 s by default, from 0.5 to 5 s.
 
 **Play**
 

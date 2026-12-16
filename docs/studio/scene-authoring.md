@@ -405,6 +405,20 @@ a template made of two models is outlined as one shape. Terrain and tilemaps use
 tilemap only registers a hit where a tile is actually painted — and a sprite is picked only where its image
 is drawn, so a click on its empty corners goes through to what is behind it.
 
+**Hover cards:** rest the pointer still on something in the scene or a template for 2 s, and what a click there would
+select is outlined thin, with a card beside the cursor. The card shows:
+
+- its name, with its type in the colour of its icon;
+- for a placed template copy, the template it is a copy of (and the template that one is a variant of), how many of
+  its nodes the copy changed, whether its Editable children is on, and the values of the properties its template
+  exposes;
+- for a node inside a copy, which copy it is in;
+- its script, when it has one;
+- its parent (unless it hangs from the top of the tree) and how many children it has.
+
+Moving the pointer, a click, the wheel or a key closes it. Options ▸ Studio ▸ Viewport ▸ Hover cards turns the cards
+off or changes how long the pointer rests first.
+
 **Several nodes:** **Ctrl+click** (⌘ on a Mac) adds a node to the selection or takes it out, and **Shift+click**
 adds it, in the viewport as in the Scene tree and graph; with either held, a click on empty space leaves the
 selection alone. **Ctrl+drag** draws a box: everything inside it (by the middle of what it draws, or by its icon)
