@@ -257,6 +257,7 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
         case 'decal': add('decalSurface'); add('decalResolve'); add('decalColor'); break;
         case 'pointCloud': add('pointCloud'); add('pointCloudForward'); add('pointCloudEdl'); break;
         case 'splats': add('splatDraw'); add('splatColor'); break;
+        case 'volumeScan': add('volumeScan'); break;
         case 'waterVolume': add('water'); add('waterUnderwater'); add('waterWaveField'); add('waterWaveAdvect'); add('waterWaveStep');
             for (const p of ['Ground', 'Shift', 'Advect', 'Limit', 'Depth', 'Accelerate', 'Waves', 'Surface']) add(`waterFlow${p}`);
             // The spray its running water throws (water/spray/): its three particle systems.

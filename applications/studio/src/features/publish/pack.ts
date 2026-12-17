@@ -188,9 +188,13 @@ export interface PackManifest {
   payloads?: ChunkRef;
 }
 
+/** The scan kinds game.bin carries, and each one's container magic (engine pointClouds/, splats/, volumeScans/ container.ts). */
+export type ScanPayloadKind = 'pointCloud' | 'splats' | 'volumeScan';
+const SCAN_PAYLOAD_MAGIC: Readonly<Record<ScanPayloadKind, string>> = { pointCloud: 'CLEOPTS1', splats: 'CLEOSPL1', volumeScan: 'CLEOVOL1' };
+
 /** A scan in game.bin: its payload's header (engine pointClouds/container.ts, splats/container.ts) and its parts. */
 export interface PackedScan {
-  kind: 'pointCloud' | 'splats';
+  kind: ScanPayloadKind;
   id: string;
   header: unknown;
   parts: ChunkRef[];
@@ -198,7 +202,7 @@ export interface PackedScan {
 
 /** A scan as the application data hands it to the packer: the stored payload, still a Blob (utils/scanStore.ts). */
 export interface ScanPayloadSource {
-  kind: 'pointCloud' | 'splats';
+  kind: ScanPayloadKind;
   id: string;
   blob: Blob;
 }
@@ -225,8 +229,8 @@ async function readScanParts(data: any): Promise<void> {
   const sources: ScanPayloadSource[] = Array.isArray(data?.scans) ? data.scans : [];
   const out: { kind: ScanPayloadSource['kind']; id: string; header: unknown; parts: Uint8Array[] }[] = [];
   for (const s of sources) {
-    if (!s?.blob || (s.kind !== 'pointCloud' && s.kind !== 'splats')) continue;
-    const { header, partsStart } = await readScanHeader(s.blob, s.kind === 'pointCloud' ? 'CLEOPTS1' : 'CLEOSPL1');
+    if (!s?.blob || !Object.hasOwn(SCAN_PAYLOAD_MAGIC, s.kind)) continue;
+    const { header, partsStart } = await readScanHeader(s.blob, SCAN_PAYLOAD_MAGIC[s.kind]);
     const { parts: table, ...rest } = header;
     const parts: Uint8Array[] = [];
     for (let i = 0; i < table.o.length; i++) {

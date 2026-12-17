@@ -45,6 +45,7 @@ export const LIBRARIES: Record<string, (e: Engine) => LibraryItem[]> = {
   }),
   pointCloud: e => e.pointClouds.map(a => ({ id: a.id, name: a.name, note: scanNote(a, 'points') })),
   splats: e => e.splatAssets.map(a => ({ id: a.id, name: a.name, note: scanNote(a, 'splats') })),
+  volumeScan: e => e.volumeScanAssets.map(a => ({ id: a.id, name: a.name, note: `${a.summary.volume?.dims.join(' x ') ?? formatCount(a.summary.count)} voxels${a.summary.volume?.labels ? `, ${a.summary.volume.labels} labels` : ''}, ${formatBytes(a.bytes)}` })),
   spriteAnim: e => e.spriteAnimAssets.map(a => ({ id: a.id, name: a.name, note: `${a.set.clips.length} clip${a.set.clips.length === 1 ? '' : 's'}${a.set.machine ? `, ${a.set.machine.states.length} states` : ''}` })),
 }
 
@@ -74,4 +75,5 @@ export const OPENERS: Record<string, (e: Engine, id: string) => void> = {
   face: (e, id) => { e.enterFaceEditor(id) },
   pointCloud: noTab('point cloud', 'pointCloud', 'pointCloudId'),
   splats: noTab('Gaussian splats asset', 'splats', 'splatsId'),
+  volumeScan: noTab('volume scan', 'volumeScan', 'volumeId'),
 }

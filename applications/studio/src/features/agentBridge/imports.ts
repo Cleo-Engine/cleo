@@ -15,6 +15,9 @@ import { extractPeaks } from '../sound/waveform'
 import { scanFilesOf } from '../assets/uploadRouter'
 import { runScanImport, type ScanLibrary } from '../scans/useScanImport'
 import { defaultScanChoice, scanImportOpen } from '../scans/scanImport'
+import { volumeFilesOf } from '../assets/uploadRouter'
+import { runVolumeImport, type VolumeLibrary } from '../volumeScans/useVolumeImport'
+import { defaultVolumeChoice, volumeImportOpen } from '../volumeScans/volumeImportRequest'
 
 // asset_import: content from outside the project. Files the MCP server read for the agent (a path on this machine,
 // a URL, or bytes it was handed: applications/mcp/src/importFiles.mjs) arrive here as base64 and go through Studio's
@@ -160,12 +163,40 @@ async function importScans(h: BridgeHost, files: File[], p: any): Promise<string
   return ids.map(id => `scan asset ${id} (scene_edit create {type:"pointCloud", pointCloudId} or {type:"splats", splatsId} places it)`)
 }
 
+/**
+ * Volume scans (NIfTI, NRRD, DICOM series, their labels), with no review: each built as the review would start it
+ * (16-bit, its labels kept, made smaller only when it would not fit), changed by `p.volume` (`{ precision, shrink, labels }`).
+ */
+async function importVolumes(h: BridgeHost, files: File[], p: any): Promise<string[]> {
+  if (volumeImportOpen()) throw new Error('A volume scan import is waiting for its review in Studio: the user finishes or cancels it first.')
+  const o = p.volume ?? {}
+  const ids = await runVolumeImport(files, () => h.engine as unknown as VolumeLibrary, undefined, async (items, limits) => items.map(item => {
+    const base = defaultVolumeChoice(item, limits)
+    const shrink = typeof o.shrink === 'number' ? Math.max(1, Math.min(16, Math.round(o.shrink))) : null
+    return {
+      ...base,
+      ...(o.precision === 8 || o.precision === 16 ? { precision: o.precision } : {}),
+      ...(shrink ? { shrink: [shrink, shrink, shrink] as [number, number, number] } : {}),
+      ...(typeof o.labels === 'boolean' ? { labels: o.labels && item.probe.labels.length > 0 } : {}),
+      ...(items.length === 1 && p.name ? { name: String(p.name) } : {}),
+    }
+  }))
+  if (!ids.length) throw new Error('The volume scan import made nothing (logs_read {scope:"Import"} says why).')
+  return ids.map(id => `volume scan asset ${id} (scene_edit create {type:"volumeScan", volumeId} places it)`)
+}
+
 export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal, progress?: ProgressReporter): Promise<CommandResult> {
   const h = ready(getHost)
   if (p.source) return importFromSource(h, getHost, p, signal, progress)
   const files: InFile[] = p.files ?? []
   if (!files.length) throw new Error('asset_import needs path, url, base64 or source.')
   const all = files.map(toFile)
+  // Volume scans: their files go together (a series' slices, a scan and its labels).
+  const volumes = await volumeFilesOf(all)
+  if (volumes.length) {
+    const lines = await importVolumes(h, volumes, p)
+    return { text: `Imported:\n  ${lines.join('\n  ')}\nNot an undo step (as in Studio): asset_files delete removes an import.` }
+  }
   // A PLY with faces is a model; any other is a scan.
   const scans = await scanFilesOf(all)
   const models = all.filter(f => isModelFile(f) && !scans.includes(f))

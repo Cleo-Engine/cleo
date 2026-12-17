@@ -24,8 +24,9 @@ import data from "./data/index";
 import elements from "./elements/index";
 import pointClouds from "./pointClouds/index";
 import splats from "./splats/index";
+import volumeScans from "./volumeScans/index";
 
 /** The feature modules, in a stable order (installFeatures puts dependencies first). */
-export const ALL_FEATURE_MODULES = [sequencer, water, cloth, decals, fluids, volumetricClouds, gi, volumetricFog, world2d, physics2d, particles, weather, instancing, landscape, gameUi, ai, vehicles, joints, data, elements, pointClouds, splats];
+export const ALL_FEATURE_MODULES = [sequencer, water, cloth, decals, fluids, volumetricClouds, gi, volumetricFog, world2d, physics2d, particles, weather, instancing, landscape, gameUi, ai, vehicles, joints, data, elements, pointClouds, splats, volumeScans];
 
 installFeatures(ALL_FEATURE_MODULES);

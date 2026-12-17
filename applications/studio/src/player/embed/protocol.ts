@@ -101,6 +101,8 @@ export interface PickHit {
   element?: ElementInfo;
   /** What the point of a Point Cloud that was hit is: its scan colour (0..255), intensity and class. */
   scanPoint?: { color: number[]; intensity: number; classification: number };
+  /** What a Volume Scan holds where it was hit: its value, the value's unit, and the label there (0 and '' for none). */
+  volumePoint?: { value: number; unit: string; label: number; labelName: string };
 }
 
 /** Elements of an Element Model, by GlobalId (or name) or by index. */

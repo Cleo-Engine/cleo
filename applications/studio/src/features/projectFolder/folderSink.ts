@@ -304,7 +304,7 @@ class FolderSink {
       if (s.state.has(rel)) first.deletes!.push({ rel, expect: s.state.get(rel)!.sha })
     }
     // A deleted scan's file, under whichever kind's name it has (the store's delete says only the id).
-    const scanRelsOf = (id: string) => [scanRel(id, 'pointCloud'), scanRel(id, 'splats')]
+    const scanRelsOf = (id: string) => [scanRel(id, 'pointCloud'), scanRel(id, 'splats'), scanRel(id, 'volumeScan')]
     for (const id of this.scanDeletes) {
       for (const rel of scanRelsOf(id)) if (s.state.has(rel)) first.deletes!.push({ rel, expect: s.state.get(rel)!.sha })
     }

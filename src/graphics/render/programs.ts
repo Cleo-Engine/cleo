@@ -130,6 +130,7 @@ import PointCloudForwardProgram from '../shaders/wgsl/pointCloudForward.wgsl';
 import PointCloudEdlProgram from '../shaders/wgsl/pointCloudEdl.wgsl';
 import SplatDrawProgram from '../shaders/wgsl/splatDraw.wgsl';
 import SplatColorProgram from '../shaders/wgsl/splatColor.wgsl';
+import VolumeScanProgram from '../shaders/wgsl/volumeScan.wgsl';
 import GeometryBasicProgram from '../shaders/wgsl/geometryBasic.wgsl';
 import GeometryBasicSkinnedProgram from '../shaders/wgsl/geometryBasicSkinned.wgsl';
 import DeferredLightingProgram from '../shaders/wgsl/deferredLighting.wgsl';
@@ -437,6 +438,8 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         // Gaussian Splats: the draw and the view-dependent colours (render/splats.ts). APPENDED.
         ['splatDraw',                    SplatDrawProgram],
         ['splatColor',                   SplatColorProgram],
+        // Volume Scans: the march (render/volumeScans.ts). APPENDED.
+        ['volumeScan',                   VolumeScanProgram],
     ];
 }
 

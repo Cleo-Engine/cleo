@@ -136,7 +136,7 @@ export default function EngineViewport() {
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode, spriteEffects, linkSpriteEffectToNode,
             mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings, tilesets, addTileset,
-            terrainMaterials, landscapeGeometries, setProjectSettings, rigs, pointClouds, splatAssets } = useCleoEngine();
+            terrainMaterials, landscapeGeometries, setProjectSettings, rigs, pointClouds, splatAssets, volumeScanAssets } = useCleoEngine();
     // Images dropped on the 2D view are asked about (texture, sprite, sheet) on their way in, as in Assets.
     const importImages = useImageImport();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
@@ -1077,7 +1077,7 @@ export default function EngineViewport() {
         const scan = scanOfDrop(e.dataTransfer);
         if (scan) {
             e.preventDefault();
-            const asset = (scan.kind === 'pointCloud' ? pointClouds : splatAssets).find(a => a.id === scan.id);
+            const asset = (scan.kind === 'pointCloud' ? pointClouds : scan.kind === 'volumeScan' ? volumeScanAssets : splatAssets).find(a => a.id === scan.id);
             if (!asset) return;
             const node = scanNodeFor(scan.kind, asset.id, asset.name);
             dropParent.addChild(node);

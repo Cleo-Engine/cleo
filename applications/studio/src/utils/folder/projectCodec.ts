@@ -83,7 +83,7 @@ export const LIB_OF_KIND = {
   script: 'scripts', animationField: 'animationFields', animation: 'animations', rig: 'rigs', tileset: 'tilesets',
   aiBrain: 'aiBrains', animController: 'animControllers', boneMask: 'boneMasks', pose: 'poseAssets',
   particleSystem: 'particleSystems', spriteEffect: 'spriteEffects', motionDatabase: 'motionDatabases', sequence: 'sequences', surface: 'surfaces', face: 'faces', music: 'musicAssets', dialogue: 'dialogueAssets', spriteAnim: 'spriteAnimAssets', landscapeGeometry: 'landscapeGeometries', audioSource: 'audioSources', soundSample: 'soundSamples',
-  image: 'images', texture: 'textures', pointCloud: 'pointClouds', splats: 'splatAssets',
+  image: 'images', texture: 'textures', pointCloud: 'pointClouds', splats: 'splatAssets', volumeScan: 'volumeScanAssets',
 } as const satisfies Record<Exclude<AssetKind, 'scene'>, keyof FolderLibraries>
 
 /** Every library a folder carries: the bundle's, plus the image and texture records. */
@@ -150,7 +150,7 @@ function libSnapshotOf(lib: FolderLibraries, scenes: SceneMeta[]): LibSnapshot {
     scripts: lib.scripts, animationFields: lib.animationFields, animations: lib.animations, rigs: lib.rigs,
     tilesets: lib.tilesets, aiBrains: lib.aiBrains, animControllers: lib.animControllers, boneMasks: lib.boneMasks,
     poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, spriteEffects: lib.spriteEffects, motionDatabases: lib.motionDatabases, sequences: lib.sequences, surfaces: lib.surfaces, faces: lib.faces, musicAssets: lib.musicAssets, dialogueAssets: lib.dialogueAssets, spriteAnimAssets: lib.spriteAnimAssets, landscapeGeometries: lib.landscapeGeometries,
-    pointClouds: lib.pointClouds, splatAssets: lib.splatAssets,
+    pointClouds: lib.pointClouds, splatAssets: lib.splatAssets, volumeScanAssets: lib.volumeScanAssets,
     scenes: scenes.map(s => ({ id: s.id, name: s.name, updatedAt: s.updatedAt })),
     // LOD twins never have an explorer entry: they go to Derived/.
     images: lib.images.filter(i => !isLodTextureId(i.id)),

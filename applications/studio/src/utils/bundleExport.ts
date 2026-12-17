@@ -104,7 +104,7 @@ export async function exportBundle(opts: {
   // Scans: the payload of every scan record the libraries carry, a project's or an asset pack's alike (a scan is an
   // asset, not a scene's). Handed over as the store's Blobs: the worker reads each one where it packs it.
   const scans: BundleScan[] = []
-  for (const record of [...(libraries.pointClouds ?? []), ...(libraries.splatAssets ?? [])]) {
+  for (const record of [...(libraries.pointClouds ?? []), ...(libraries.splatAssets ?? []), ...(libraries.volumeScanAssets ?? [])]) {
     const stored = await getScan(record.id)
     if (stored) scans.push({ id: stored.id, kind: stored.kind, bytes: stored.blob })
   }

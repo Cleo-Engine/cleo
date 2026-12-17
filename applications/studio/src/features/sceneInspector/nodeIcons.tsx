@@ -283,6 +283,14 @@ export const PointCloudIcon = () => (
     <circle cx="10" cy="5.5" r="1" opacity="0.55" /><circle cx="14" cy="5.5" r="1" opacity="0.55" />
   </S>
 );
+/** Volume Scan: a stack of slices, the scan they build up between them. */
+export const VolumeScanIcon = () => (
+  <S>
+    <path d="M3.5 16.5 12 20.5l8.5-4L12 12.5z" fill="currentColor" fillOpacity="0.45" />
+    <path d="M3.5 12 12 16l8.5-4L12 8z" fill="currentColor" fillOpacity="0.3" opacity="0.85" />
+    <path d="M3.5 7.5 12 11.5l8.5-4L12 3.5z" fill="currentColor" fillOpacity="0.18" opacity="0.7" />
+  </S>
+);
 /** Gaussian Splats: soft ellipses overlapping, each a blob of colour, together the captured thing. */
 export const SplatsIcon = () => (
   <S>

@@ -408,6 +408,13 @@ export function collectReferencedSplatIds(scene: Scene | null | undefined): Set<
   return set
 }
 
+/** VOLUME SCAN asset ids a scene's Volume Scan nodes show (linked by id, like a point cloud). */
+export function collectReferencedVolumeScanIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.volumeScanNodes ?? []) if (node.volumeId && !node.isEditorOwned) set.add(node.volumeId)
+  return set
+}
+
 /** DIALOGUE asset ids a scene's Dialogue nodes link (each embeds a copy; this is about the links). */
 export function collectReferencedDialogueIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -730,7 +737,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 12: face links (`faceIds`): placed models' faces and Face nodes' assets.
 // 13: sprite effect links (`spriteEffectIds`).
 // 14: scan links (`pointCloudIds`, `splatIds`): what Point Cloud and Gaussian Splats nodes show.
-export const SCENE_REFS_VERSION = 14
+// 15: volume scan links (`volumeScanIds`).
+export const SCENE_REFS_VERSION = 15
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -774,6 +782,7 @@ export function buildSceneRefs(
     landscapeGeometryIds: [...collectReferencedLandscapeGeometryIds(scene)],
     pointCloudIds: [...collectReferencedPointCloudIds(scene)],
     splatIds: [...collectReferencedSplatIds(scene)],
+    volumeScanIds: [...collectReferencedVolumeScanIds(scene)],
     scriptIds: [...collectReferencedScriptIds(scene)],
     animationFieldIds: [...collectReferencedAnimationFieldIds(scene)],
     animControllerIds: [...collectReferencedAnimControllerIds(scene)],
@@ -817,6 +826,8 @@ export type SceneRefsShape = {
   /** Absent in refs from before scans (version < 14). */
   pointCloudIds?: string[]
   splatIds?: string[]
+  /** Absent in refs from before volume scans (version < 15). */
+  volumeScanIds?: string[]
   textureIds: string[]
   scriptIds: string[]
   animationFieldIds: string[]

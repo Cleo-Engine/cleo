@@ -3,6 +3,7 @@
 
 import { runImportJob, ImportJob, ImportJobResult, ProgressSink } from './importJobs';
 import type { ScanBuildOptions, ScanProbe } from '../utils/scans/types';
+import type { VolumeChoice } from '../utils/scans/volume/volumeTypes';
 import { Logger } from 'cleo';
 
 interface Response {
@@ -207,6 +208,28 @@ export async function buildPointCloudFile(file: File, probe: ScanProbe, decision
   const result = await dispatch({ kind: 'buildPointCloud', file, probe, decision }, onProgress)
   if (result.kind !== 'buildPointCloud') throw new Error('Unexpected import job result')
   return { blob: result.blob, header: result.header }
+}
+
+/**
+ * Read volume scan files (NIfTI, NRRD, DICOM series, their labels) into the scans they hold, for the review; the worker
+ * holds each scan until it is built or let go of. Rejects with `ImportCancelled` when cancelled.
+ */
+export async function probeVolumeFiles(files: File[], onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'probeVolumes', files }, onProgress)
+  if (result.kind !== 'probeVolumes') throw new Error('Unexpected import job result')
+  return { probes: result.probes, skipped: result.skipped }
+}
+
+/** Build a held volume scan into its asset's container (a Blob) and its header. */
+export async function buildVolumeFile(token: string, choice: VolumeChoice, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'buildVolume', token, choice }, onProgress)
+  if (result.kind !== 'buildVolume') throw new Error('Unexpected import job result')
+  return { blob: result.blob, header: result.header }
+}
+
+/** Let go of held volume scans (their import was cancelled at the review). */
+export function releaseVolumeScans(tokens: string[]): void {
+  if (tokens.length) void dispatch({ kind: 'releaseVolumes', tokens }).catch(() => {})
 }
 
 /** Build a probed splat capture into a splat asset's container (a Blob) and its header. */

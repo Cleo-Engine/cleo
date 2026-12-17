@@ -133,6 +133,7 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // A Point Cloud's and a Gaussian Splats node's scan, by id: nothing of it is copied onto the node.
     if (key === 'pointCloudId') { push(out, 'pointCloud', val, key); continue }
     if (key === 'splatsId') { push(out, 'splats', val, key); continue }
+    if (key === 'volumeId') { push(out, 'volumeScan', val, key); continue }
     // What a collider, water, a landscape surface or a Footsteps node is made of: a sound surface, by id. Only a
     // string: a water column's `surface` is its height.
     if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {
@@ -383,6 +384,7 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
     // A scan is its own points or splats: it names no other asset.
     case 'pointCloud':
     case 'splats':
+    case 'volumeScan':
       break
     case 'terrainMaterial':
       walkRefs(asset.material, out)
@@ -491,6 +493,7 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.landscapeGeometryIds, 'landscapeGeometry', SCENE_LINK_FIELD.landscapeGeometry)
   each(refs.pointCloudIds, 'pointCloud', SCENE_LINK_FIELD.pointCloud)
   each(refs.splatIds, 'splats', SCENE_LINK_FIELD.splats)
+  each(refs.volumeScanIds, 'volumeScan', SCENE_LINK_FIELD.volumeScan)
   each(refs.textureIds, 'texture', SCENE_LINK_FIELD.texture)
   each(refs.scriptIds, 'script', SCENE_LINK_FIELD.script)
   each(refs.animationFieldIds, 'animationField', SCENE_LINK_FIELD.animationField)
@@ -535,6 +538,7 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   landscapeGeometry: 'terrain.link.landscapeGeometryId',
   pointCloud: 'pointCloudId',
   splats: 'splatsId',
+  volumeScan: 'volumeId',
   animationField: 'state.fieldId',
   motionDatabase: 'state.motion.databaseId',
   animController: 'stateMachine.controllerId',

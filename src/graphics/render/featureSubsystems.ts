@@ -15,6 +15,7 @@ import type { FoliagePasses } from './foliage';
 import type { WaterPasses } from './water';
 import type { PointCloudPasses } from './pointClouds';
 import type { SplatPasses } from './splats';
+import type { VolumeScanPasses } from './volumeScans';
 import { TemporalHistory } from './temporalHistory';
 
 /** A screen-sized target matched to the render resolution, made on first use. */
@@ -36,6 +37,7 @@ export const RENDER_FACTORY = {
     water: 'render.water',
     pointClouds: 'render.pointClouds',
     splats: 'render.splats',
+    volumeScans: 'render.volumeScans',
 } as const;
 
 // --- Decals (feature `decals`) ------------------------------------------------------------------------------------
@@ -80,6 +82,15 @@ export type SplatSubsystem = Pick<SplatPasses, 'prepare' | 'visibleNodes' | 'dra
 
 export function createNullSplats(): SplatSubsystem {
     return { prepare() {}, visibleNodes: () => [], drawNodes() {}, pendingPipelines: 0, releaseAll() {} };
+}
+
+// --- Volume scans (feature `volumeScans`) --------------------------------------------------------------------------
+
+/** What the renderer, the transparents and the post graph use of the volume passes (render/volumeScans.ts). */
+export type VolumeScanSubsystem = Pick<VolumeScanPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'compositeExact' | 'exactDrawn' | 'pendingPipelines' | 'releaseAll'>;
+
+export function createNullVolumeScans(): VolumeScanSubsystem {
+    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, compositeExact() {}, exactDrawn: false, pendingPipelines: 0, releaseAll() {} };
 }
 
 // --- Water surfaces (feature `water`) ------------------------------------------------------------------------------

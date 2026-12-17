@@ -88,6 +88,7 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
     ['boneMasks', libs.boneMasks ?? []], ['poseAssets', libs.poseAssets ?? []],
     ['audioSources', libs.audioSources ?? []], ['soundSamples', libs.soundSamples ?? []],
     ['pointClouds', libs.pointClouds ?? []], ['splatAssets', libs.splatAssets ?? []],
+    ['volumeScanAssets', libs.volumeScanAssets ?? []],
   ]
   const libStep = load.step('libraries').start()
   for (let i = 0; i < libraryWrites.length; i++) {
@@ -197,7 +198,7 @@ export async function applyBundleAsNewProject(
 
 /** Read the local state a merge needs to detect id/path/name collisions. */
 async function readLocalState(): Promise<LocalState> {
-  const [materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, animControllers, boneMasks, poseAssets, vfs, meta, storedTex, audioSources, soundSamples, storedAudio, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, faces, spriteEffects, motionDatabases, pointClouds, splatAssets] = await Promise.all([
+  const [materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, animControllers, boneMasks, poseAssets, vfs, meta, storedTex, audioSources, soundSamples, storedAudio, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, faces, spriteEffects, motionDatabases, pointClouds, splatAssets, volumeScanAssets] = await Promise.all([
     idbGet<any[]>(libKey('materials')),
     idbGet<any[]>(libKey('terrainMaterials')),
     idbGet<any[]>(libKey('templates')),
@@ -229,6 +230,7 @@ async function readLocalState(): Promise<LocalState> {
     idbGet<any[]>(libKey('motionDatabases')),
     idbGet<any[]>(libKey('pointClouds')),
     idbGet<any[]>(libKey('splatAssets')),
+    idbGet<any[]>(libKey('volumeScanAssets')),
   ])
   const textures = new Map<string, { size: number; mime: string }>()
   for (const t of storedTex) textures.set(t.id, { size: t.blob.size, mime: t.mime })
@@ -257,6 +259,7 @@ async function readLocalState(): Promise<LocalState> {
     landscapeGeometryIds: new Set((landscapeGeometries ?? []).map(g => g.id)),
     pointCloudIds: new Set((pointClouds ?? []).map(p => p.id)),
     splatIds: new Set((splatAssets ?? []).map(s => s.id)),
+    volumeScanIds: new Set((volumeScanAssets ?? []).map(v => v.id)),
     animControllerIds: new Set((animControllers ?? []).map(c => c.id)),
     boneMaskIds: new Set((boneMasks ?? []).map(m => m.id)),
     poseAssetIds: new Set((poseAssets ?? []).map(p => p.id)),
@@ -302,6 +305,7 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
     ['boneMasks', plan.boneMasks], ['poseAssets', plan.poseAssets],
     ['audioSources', plan.audioSources], ['soundSamples', plan.soundSamples],
     ['pointClouds', plan.pointClouds], ['splatAssets', plan.splatAssets],
+    ['volumeScanAssets', plan.volumeScanAssets],
   ]
   const libStep = load.step('libraries').start()
   for (let i = 0; i < appends.length; i++) {

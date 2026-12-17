@@ -14,6 +14,7 @@ import type { LandscapeNode } from "./nodes/landscapeNode";
 import type { InstancedModelNode } from "./nodes/instancedModelNode";
 import type { PointCloudNode } from "./nodes/pointCloudNode";
 import type { SplatNode } from "./nodes/splatNode";
+import type { VolumeScanNode } from "./nodes/volumeScanNode";
 import type { TilemapNode } from "./nodes/tilemapNode";
 import { LightNode } from "./nodes/lightNode";
 import { LightProbeNode } from "./nodes/lightProbeNode";
@@ -296,6 +297,7 @@ export class Scene {
     private _instancedModels: Set<InstancedModelNode> = new Set();
     private _pointClouds: Set<PointCloudNode> = new Set();
     private _splatNodes: Set<SplatNode> = new Set();
+    private _volumeScanNodes: Set<VolumeScanNode> = new Set();
     private _tilemaps: Set<TilemapNode> = new Set();
     private _lodGroups: Set<LodGroupNode> = new Set();
     private _drawDistanceNodes: Set<Node> = new Set();
@@ -1502,6 +1504,7 @@ export class Scene {
         this._instancedModels = new Set();
         this._pointClouds = new Set();
         this._splatNodes = new Set();
+        this._volumeScanNodes = new Set();
         this._tilemaps = new Set();
         this._lodGroups = new Set();
         this._drawDistanceNodes = new Set();
@@ -1561,6 +1564,7 @@ export class Scene {
             // Scans: no kind bit of their own (all are taken), filed by type like the Instanced Model.
             if (kinds === 0 && node.nodeType === 'pointCloud') this._pointClouds.add(node as PointCloudNode);
             if (kinds === 0 && node.nodeType === 'splats') this._splatNodes.add(node as SplatNode);
+            if (kinds === 0 && node.nodeType === 'volumeScan') this._volumeScanNodes.add(node as VolumeScanNode);
             if (kinds === 0 && !node.socketAttachment && !(node.drawDistance > 0)) continue;
             if (kinds & K.LIGHT)
                 this._lights.add(node as LightNode);
@@ -2039,6 +2043,13 @@ export class Scene {
         if (this._dirty)
             this._breadthFirstTraversal();
         return this._splatNodes;
+    }
+
+    /** Every Volume Scan ({@link VolumeScanNode}) in the scene. */
+    public get volumeScanNodes(): Set<VolumeScanNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._volumeScanNodes;
     }
 
     /** Every {@link SequenceNode} in the scene. */

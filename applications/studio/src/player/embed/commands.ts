@@ -132,6 +132,10 @@ export function pickAt(scene: Scene, x: number, y: number, size: { width: number
   const pointOf = (hit.node as { pointInfo?: (i: number) => { color: number[]; intensity: number; classification: number } | null }).pointInfo;
   const scanPoint = pointOf && hit.instance !== undefined ? pointOf.call(hit.node, hit.instance) : null;
   const model = hit.node.name.startsWith(CONTENT_PART) && hit.node.parent ? hit.node.parent : null;
+  // A Volume Scan names the value there, its unit and the label (duck-typed, as the point cloud).
+  type VolumeSampleOf = (o: ArrayLike<number>, d: ArrayLike<number>, maxT: number) => { sample: { value: number; unit: string; label: number; labelName: string } } | null;
+  const sampleOf = (hit.node as { pickSample?: VolumeSampleOf }).pickSample;
+  const volumePoint = sampleOf ? sampleOf.call(hit.node, ray.origin, ray.direction, Infinity)?.sample ?? null : null;
   return {
     node: nodeInfo(scene, owner ?? model ?? hit.node),
     point: v3(hit.point),
@@ -139,6 +143,7 @@ export function pickAt(scene: Scene, x: number, y: number, size: { width: number
     ...(hit.instance !== undefined ? { instance: hit.instance } : {}),
     ...(element ? { element } : {}),
     ...(scanPoint ? { scanPoint: { color: [...scanPoint.color], intensity: scanPoint.intensity, classification: scanPoint.classification } } : {}),
+    ...(volumePoint ? { volumePoint: { value: volumePoint.value, unit: volumePoint.unit, label: volumePoint.label, labelName: volumePoint.labelName } } : {}),
   };
 }
 

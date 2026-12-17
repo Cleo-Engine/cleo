@@ -1,4 +1,5 @@
 import { ExposureVolumeNode, GIVolumeNode, LightProbeNode, MIN_EXPOSURE_VOLUME_SIZE, MIN_FOG_VOLUME_SIZE, MIN_REVERB_ZONE_SIZE, MIN_SOUND_AREA_SIZE, MIN_WEATHER_VOLUME_SIZE, OcclusionVolumeNode, PointCloudNode, ReverbZoneNode, SoundNode, SplatNode, VolumetricFogNode, WeatherNode, type Node } from 'cleo';
+import { VolumeScanNode } from 'cleo';
 import BoxVolumeGizmoView, { type VolumeTarget } from '@cleo/app-kit/gizmo/BoxVolumeGizmo';
 import { useCleoEngine } from '../EngineContext';
 import { usePlayback } from '../PlaybackContext';
@@ -21,7 +22,7 @@ const MIN_CROP_SIZE = 0.01;
  * A scan's crop box as the handles edit it: its size and centre in the node's own frame, written back as the two
  * corners the node keeps (`cropMin`, `cropMax`).
  */
-export function cropBoxTarget(node: PointCloudNode | SplatNode): VolumeTarget {
+export function cropBoxTarget(node: PointCloudNode | SplatNode | VolumeScanNode): VolumeTarget {
   const size = (): [number, number, number] => [0, 1, 2].map(a => node.cropMax[a] - node.cropMin[a]) as [number, number, number];
   const centre = (): [number, number, number] => [0, 1, 2].map(a => (node.cropMax[a] + node.cropMin[a]) / 2) as [number, number, number];
   const set = (s: readonly number[], c: readonly number[]) => {
@@ -39,6 +40,7 @@ export function cropBoxTarget(node: PointCloudNode | SplatNode): VolumeTarget {
 export function boxVolumeTarget(node: Node | null | undefined): VolumeTarget | null {
   // A scan cropped to a box: the box, not the node, is what the handles move.
   if ((node instanceof PointCloudNode || node instanceof SplatNode) && node.cropEnabled) return cropBoxTarget(node);
+  if (node instanceof VolumeScanNode && node.cropEnabled) return cropBoxTarget(node);
   if (node instanceof ExposureVolumeNode) {
     return { size: () => [...node.size] as [number, number, number], setSize: s => { node.size = s; }, minSize: MIN_EXPOSURE_VOLUME_SIZE };
   }

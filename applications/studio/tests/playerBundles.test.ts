@@ -46,6 +46,7 @@ const FEATURE_ROOTS: Record<string, string[]> = {
   // The sort itself (src/splats/sort.ts) is the splat sort worker's entry, so it ships with every application: a few
   // hundred bytes.
   splats: ['src/core/scene/nodes/splatNode.ts', 'src/graphics/render/splats.ts', 'src/splats/stream.ts', 'src/splats/sorter.ts'],
+  volumeScans: ['src/core/scene/nodes/volumeScanNode.ts', 'src/graphics/render/volumeScans.ts', 'src/volumeScans/stream.ts', 'src/volumeScans/pick.ts'],
 };
 
 describe.skipIf(!built)('the published player build', () => {

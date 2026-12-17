@@ -62,6 +62,8 @@ export interface SceneRefs {
   pointCloudIds?: string[];
   /** Gaussian Splats node links (`splatsId`). Added at SCENE_REFS_VERSION 14. */
   splatIds?: string[];
+  /** Volume Scan node links (`volumeId`). Added at SCENE_REFS_VERSION 15. */
+  volumeScanIds?: string[];
   /** Animated Sprite links (`animationSetId`). Added at SCENE_REFS_VERSION 10. */
   spriteAnimIds?: string[];
   /**

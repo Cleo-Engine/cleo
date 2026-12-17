@@ -2,6 +2,7 @@ import { TextureManager, AudioManager } from 'cleo'
 import { groupImportFiles, isModelFile, isMotionFile } from '../../utils/importGrouping'
 import { AUDIO_EXTS } from '../../utils/vfs'
 import { plyHoldsMesh } from '../../utils/scans/ply'
+import { sniffDicom, volumeFileKind } from '../../utils/scans/volume/volumeImport'
 
 // Routes a batch of OS files dropped on (or picked from) the asset explorer to the right ingestion path.
 // SVAR's built-in <Uploader> is not used: it never records a dropped file's relative path, and
@@ -47,6 +48,31 @@ export async function scanFilesOf(files: readonly File[]): Promise<File[]> {
     scans.push(file)
   }
   return scans
+}
+
+/**
+ * The volume scan files among `files` (scans/../volumeScans/useVolumeImport.ts): NIfTI, NRRD (with the data file a
+ * detached header names), DICOM (by extension, or sniffed when a file has none: a series' slices often have no
+ * extension), and a dataset.json naming labels when a NIfTI comes with it.
+ */
+export async function volumeFilesOf(files: readonly File[]): Promise<File[]> {
+  const out: File[] = []
+  const byName = new Map(files.map(f => [f.name.toLowerCase(), f]))
+  let nifti = false
+  for (const file of files) {
+    const kind = volumeFileKind(file.name)
+    if (kind === 'nifti') nifti = true
+    if (kind === 'nifti' || kind === 'nrrd' || kind === 'dicom') out.push(file)
+    else if (kind === 'maybeDicom' && await sniffDicom(file)) out.push(file)
+    else if (kind === 'nhdr') {
+      out.push(file)
+      const named = /^data ?file:\s*(.+)$/im.exec(await file.slice(0, 8192).text())?.[1]?.trim()
+      const data = named ? byName.get(named.replace(/^.*[\\/]/, '').toLowerCase()) : undefined
+      if (data) out.push(data)
+    }
+  }
+  if (nifti) for (const file of files) if (volumeFileKind(file.name) === 'dataset') out.push(file)
+  return out
 }
 
 export function isAudioFile(file: File): boolean {
@@ -108,6 +134,8 @@ export type UploadDeps = {
   importIfc?: (files: File[]) => Promise<unknown>
   /** Where scans go (point clouds, splat captures): the scan review (features/scans/useScanImport.ts). Unset, ignored. */
   importScans?: (files: File[]) => Promise<unknown>
+  /** Where volume scans go (NIfTI, NRRD, DICOM series): their review (features/volumeScans/useVolumeImport.ts). Unset, ignored. */
+  importVolumes?: (files: File[]) => Promise<unknown>
 }
 
 /**
@@ -136,6 +164,16 @@ export async function runUpload(files: File[], deps: UploadDeps): Promise<void> 
     if (deps.importIfc) await deps.importIfc(ifcs)
     files = files.filter(f => !isIfcFile(f))
     if (!files.length) return
+  }
+
+  // Volume scans: their files go together (a series' slices, a scan and its labels), claimed by nothing else.
+  if (deps.importVolumes) {
+    const volumes = await volumeFilesOf(files)
+    if (volumes.length) {
+      await deps.importVolumes(volumes)
+      files = files.filter(f => !volumes.includes(f))
+      if (!files.length) return
+    }
   }
 
   // Scans, the same: a file of their own each, claimed by nothing else. A PLY mesh stays in the batch, for the

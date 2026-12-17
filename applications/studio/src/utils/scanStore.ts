@@ -84,7 +84,7 @@ export async function deleteScans(ids: string[], projectId?: string): Promise<vo
   const prefix = projectPrefix(projectId)
   await writeTx(store => { for (const id of ids) store.delete(prefix + id) })
   if (projectId === undefined) {
-    for (const id of ids) { resetPayloadSource('pointCloud', id); resetPayloadSource('splats', id) }
+    for (const id of ids) { resetPayloadSource('pointCloud', id); resetPayloadSource('splats', id); resetPayloadSource('volumeScan', id) }
     folderStoreListener()?.scansDeleted?.(ids)
   }
 }
@@ -108,7 +108,7 @@ export async function deleteProjectScans(projectId: string): Promise<void> {
  * open project by itself (every read asks the store of the project open at that moment).
  */
 export function installScanResolvers(): void {
-  for (const kind of ['pointCloud', 'splats'] as const) {
+  for (const kind of ['pointCloud', 'splats', 'volumeScan'] as const) {
     setPayloadResolver(kind, async id => {
       const row = await getScan(id)
       if (!row || row.kind !== kind) return null

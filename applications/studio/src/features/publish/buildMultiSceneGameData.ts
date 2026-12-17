@@ -12,6 +12,7 @@ import { featureStripRules, stripFeatureNodes, stripFeatureSettings } from './fe
 import { featureUsage, disabledFeatureUses, type FeatureUsage } from './featureUsage'
 import { collectPublishedTextureIds, collectPublishedSoundIds, collectGiBakeIds } from '../../utils/references'
 import { getScan } from '../../utils/scanStore'
+import type { ScanKind } from '../../utils/scanAssets'
 import { collectPrograms } from './collectProgramUsage'
 import { extractNodeState } from '../../utils/projectStorage'
 import { migrateScenePhysics } from '../../utils/physicsMigration'
@@ -284,10 +285,10 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   if (giBakes.length) out.giBakes = giBakes
   // The scans the scenes and templates show (Point Clouds, Gaussian Splats), as their stored payloads: the packer
   // reads each into its parts (pack.ts readScanParts). A node whose asset is missing shows nothing.
-  const wantedScans = new Map<string, 'pointCloud' | 'splats'>()
+  const wantedScans = new Map<string, ScanKind>()
   for (const entry of Object.values(scenes)) collectScanIds(entry.scene, wantedScans)
   collectScanIds(templates, wantedScans)
-  const scans: { kind: 'pointCloud' | 'splats'; id: string; blob: Blob }[] = []
+  const scans: { kind: ScanKind; id: string; blob: Blob }[] = []
   for (const [id, kind] of wantedScans) {
     const stored = await getScan(id)
     if (stored && stored.kind === kind) scans.push({ kind, id, blob: stored.blob })
@@ -349,10 +350,10 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
  * id).
  */
 /**
- * Every scan a serialized tree's Point Cloud and Gaussian Splats nodes show, by asset id, into `out`. A node set to
- * read its content from a URL packs nothing: the application reads that address while it runs.
+ * Every scan a serialized tree's Point Cloud, Gaussian Splats and Volume Scan nodes show, by asset id, into `out`. A
+ * node set to read its content from a URL packs nothing: the application reads that address while it runs.
  */
-export function collectScanIds(value: unknown, out: Map<string, 'pointCloud' | 'splats'>, depth = 0): void {
+export function collectScanIds(value: unknown, out: Map<string, ScanKind>, depth = 0): void {
   if (!value || typeof value !== 'object' || depth > 512) return
   if (Array.isArray(value)) { for (const v of value) collectScanIds(v, out, depth + 1); return }
   const node = value as Record<string, unknown>
@@ -360,6 +361,7 @@ export function collectScanIds(value: unknown, out: Map<string, 'pointCloud' | '
   const byAsset = node.contentSource !== 'url'
   if (byAsset && node.type === 'pointCloud' && typeof node.pointCloudId === 'string' && node.pointCloudId) out.set(node.pointCloudId, 'pointCloud')
   if (byAsset && node.type === 'splats' && typeof node.splatsId === 'string' && node.splatsId) out.set(node.splatsId, 'splats')
+  if (node.type === 'volumeScan' && typeof node.volumeId === 'string' && node.volumeId) out.set(node.volumeId, 'volumeScan')
   for (const key of Object.keys(node)) {
     const v = node[key]
     if (v && typeof v === 'object' && !ArrayBuffer.isView(v)) collectScanIds(v, out, depth + 1)

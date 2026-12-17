@@ -1,4 +1,5 @@
 import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, StartPointNode, InstancedModelNode, JointNode, DataBindingNode, ElementModelNode, PointCloudNode, SplatNode, ModelNode } from 'cleo'
+import type { VolumeScanNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
 import MorphsSlot from '../../morphs/MorphsSlot'
@@ -36,6 +37,7 @@ import { DataBindingEditor } from '../../data/DataBindingEditor'
 import { ElementModelEditor } from '../../elements/ElementModelEditor'
 import { PointCloudEditor } from '../../scans/PointCloudEditor'
 import { SplatEditor } from '../../scans/SplatEditor'
+import { VolumeScanEditor } from '../../volumeScans/VolumeScanEditor'
 import WaterVolumeEditor from './WaterVolumeEditor'
 import OcclusionVolumeEditor from './OcclusionVolumeEditor'
 import StartPointEditor from './StartPointEditor'
@@ -167,6 +169,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'elementModel' && <ElementModelEditor key={props.node.id} node={props.node as ElementModelNode} /> }
           { props.node.nodeType === 'pointCloud' && <PointCloudEditor key={props.node.id} node={props.node as PointCloudNode} /> }
           { props.node.nodeType === 'splats' && <SplatEditor key={props.node.id} node={props.node as SplatNode} /> }
+          { props.node.nodeType === 'volumeScan' && <VolumeScanEditor key={props.node.id} node={props.node as VolumeScanNode} /> }
           { props.node.nodeType === 'waterVolume' && <WaterVolumeEditor key={props.node.id} node={props.node as WaterVolumeNode} /> }
           { props.node.nodeType === 'occlusionVolume' && <OcclusionVolumeEditor key={props.node.id} node={props.node as OcclusionVolumeNode} /> }
           { props.node.nodeType === 'tilemap' && <TilemapEditor node={props.node as TilemapNode} /> }

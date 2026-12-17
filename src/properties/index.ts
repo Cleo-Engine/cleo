@@ -19,6 +19,7 @@ import './physics';
 import './joints';
 import './data';
 import './pointClouds';
+import './volumeScans';
 import './ui';
 import './transform';
 

@@ -5,8 +5,8 @@
 //
 // The record never carries the payload, so a library save, a JSON clone or an undo snapshot never touches it.
 
-/** The two scan kinds, as the asset explorer names them (utils/vfs.ts AssetKind). */
-export type ScanKind = 'pointCloud' | 'splats'
+/** The scan kinds, as the asset explorer names them (utils/vfs.ts AssetKind). */
+export type ScanKind = 'pointCloud' | 'splats' | 'volumeScan'
 
 /** What an import learnt of a scan, for the explorer, the node's card and its hover card. */
 export interface ScanSummary {
@@ -26,6 +26,8 @@ export interface ScanSummary {
   shDegree?: number
   /** Octree nodes (point clouds) or parts (splats) in the payload. */
   parts: number
+  /** Volume scans: voxels a side, millimetres between them, what made the scan, its unit and its labels. */
+  volume?: { dims: [number, number, number]; spacing: [number, number, number]; modality: string; unit: string; labels: number; precision: 16 | 8 }
 }
 
 export interface ScanAsset {
@@ -43,12 +45,13 @@ export interface ScanAsset {
 /** What a drag of a scan asset carries: its id (one MIME per kind, so a drop knows which node to make). */
 export const POINT_CLOUD_DRAG_MIME = 'text/cleo-point-cloud'
 export const SPLATS_DRAG_MIME = 'text/cleo-splats'
+export const VOLUME_SCAN_DRAG_MIME = 'text/cleo-volume-scan'
 
 /** The payload container magic of each kind (engine src/pointClouds/container.ts, src/splats/container.ts). */
-export const SCAN_MAGIC: Readonly<Record<ScanKind, string>> = { pointCloud: 'CLEOPTS1', splats: 'CLEOSPL1' }
+export const SCAN_MAGIC: Readonly<Record<ScanKind, string>> = { pointCloud: 'CLEOPTS1', splats: 'CLEOSPL1', volumeScan: 'CLEOVOL1' }
 
 /** The payload's file extension in a project folder (`Scans/<id><ext>`). */
-export const SCAN_FILE_EXT: Readonly<Record<ScanKind, string>> = { pointCloud: '.cgpts', splats: '.cgspl' }
+export const SCAN_FILE_EXT: Readonly<Record<ScanKind, string>> = { pointCloud: '.cgpts', splats: '.cgspl', volumeScan: '.cgvol' }
 
 /** A readable size: "1.2 GB", "340 MB". */
 export function formatBytes(bytes: number): string {
