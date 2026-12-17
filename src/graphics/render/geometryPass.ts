@@ -10,6 +10,7 @@ import { device } from '../rhi/deviceHandle';
 import type { Buffer as RhiBuffer } from '../rhi/resources';
 import { BufferUsage } from '../rhi/types';
 import { DrawSortKeys } from '../shaderOptimizer';
+import { orderGroupsNearFirst } from './forwardSort';
 import { ModelDraw } from './modelDraw';
 import type { MaterialDrawState } from './modelDraw';
 import { GEOMETRY_PROGRAMS } from './programs';
@@ -71,6 +72,13 @@ export class GeometryPass {
 
     /** Interned program/material ids for the opaque draw sort. */
     private readonly _drawSortKeys = new DrawSortKeys();
+
+    /**
+     * Experimental (Renderer.instanceGroupDepthSort): draw instance groups nearest group first rather than in the
+     * order they were first seen. Off until measured.
+     */
+    public sortGroupsByDepth = false;
+    private readonly _groupDepths = new Map<number, number>();
 
     // One instance buffer PER GROUP, keyed by the mesh+material key. A single shared buffer would have
     // every group in the pass read the LAST matrices written, and a growth reallocation would destroy
@@ -213,6 +221,7 @@ export class GeometryPass {
         }
         list.sort(GeometryPass._bySortKey);
         GeometryPass._customFirst(list, this._customScratch);
+        if (this.sortGroupsByDepth) orderGroupsNearFirst(order, groups, eye, this._groupDepths);
         // Every record this pass reads, appended and uploaded once before its draws (the singles of the
         // instance groups too — they draw through the same path).
         for (let i = 0; i < list.length; i++) this._modelDraw.ensureRow(list[i].node);
@@ -298,6 +307,7 @@ export class GeometryPass {
         }
         list.sort(GeometryPass._bySortKey);
         GeometryPass._customFirst(list, this._customScratch);
+        if (this.sortGroupsByDepth) orderGroupsNearFirst(order, groups, eye, this._groupDepths);
         for (let i = 0; i < list.length; i++) this._modelDraw.ensureRow(list[i].node);
         for (let i = 0; i < order.length; i++) {
             const group = groups.get(order[i])!;

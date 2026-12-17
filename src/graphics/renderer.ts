@@ -332,6 +332,13 @@ export class Renderer {
      * forward draw experiment). Selected models still draw after the regular opaques.
      */
     public forwardOpaqueSort = false;
+
+    /**
+     * @experimental Draw the geometry pass's instance groups (singletons too) nearest group first, instead of in
+     * the order they were first seen. Groups stay whole. Off until measured, like {@link forwardOpaqueSort}.
+     */
+    public get instanceGroupDepthSort(): boolean { return this._geometry.sortGroupsByDepth; }
+    public set instanceGroupDepthSort(on: boolean) { this._geometry.sortGroupsByDepth = on; }
     /** The flat 2D frame's scene half: background, the sorted 2D pass, editor chrome (render/frame2d.ts). */
     private readonly _frame2D: Frame2DPasses;
     /** How a 2D scene is drawn (RenderSettings.pipeline2D). */

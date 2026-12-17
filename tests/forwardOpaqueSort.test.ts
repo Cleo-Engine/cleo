@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { vec3 } from 'gl-matrix';
-import { ForwardOpaqueSort, type ForwardSortable } from '../src/graphics/render/forwardSort';
+import { ForwardOpaqueSort, orderGroupsNearFirst, type ForwardSortable } from '../src/graphics/render/forwardSort';
 
 type Fake = ForwardSortable & { name: string; shader: string | null };
 
@@ -63,5 +63,21 @@ describe('the forward opaque sort', () => {
         const pool = (sort as unknown as { _pool: { node: unknown }[] })._pool;
         expect(pool.length).toBe(2);
         expect(pool.every(r => r.node === null)).toBe(true);
+    });
+});
+
+describe('the instance group depth order', () => {
+    it('orders whole groups by their nearest member, singletons included, and keeps ties first-seen', () => {
+        const groups = new Map<number, Fake[]>([
+            [10, [model('far-1', 'pbr', 'a', 60), model('far-2', 'pbr', 'a', 70)]],
+            [20, [model('single-near', 'pbr', 'a', 2)]],
+            [30, [model('mixed-far', 'pbr', 'a', 90), model('mixed-near', 'pbr', 'a', 5)]],
+            [40, [model('tie', 'pbr', 'a', 60)]],
+        ]);
+        const order = [10, 20, 30, 40];
+        orderGroupsNearFirst(order, groups, eye, new Map());
+        expect(order).toEqual([20, 30, 10, 40]);
+        // The batches themselves are untouched.
+        expect(names(groups.get(30)!)).toEqual(['mixed-far', 'mixed-near']);
     });
 });

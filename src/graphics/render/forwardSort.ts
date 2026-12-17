@@ -53,3 +53,24 @@ export class ForwardOpaqueSort<T extends ForwardSortable> {
         return a.key - b.key || a.index - b.index;
     }
 }
+
+/**
+ * The deferred instancing experiment (render/geometryPass.ts): reorder intact instance groups, singletons included,
+ * by their nearest member, nearest group first. Batches stay whole; only the order between them changes. Stable:
+ * groups at the same distance keep their first-seen order. `depths` is scratch the caller keeps.
+ */
+export function orderGroupsNearFirst<T extends { getBoundingSphere(): { center: vec3; radius: number } }>(
+    order: number[], groups: ReadonlyMap<number, readonly T[]>, eye: vec3, depths: Map<number, number>): void {
+    if (order.length < 2) return;
+    depths.clear();
+    for (const key of order) {
+        let nearest = Infinity;
+        for (const node of groups.get(key) ?? []) {
+            const s = node.getBoundingSphere();
+            nearest = Math.min(nearest, Math.max(0, vec3.distance(eye, s.center) - s.radius));
+        }
+        depths.set(key, nearest);
+    }
+    // Array.prototype.sort is stable, so equal depths keep their first-seen order.
+    order.sort((a, b) => depths.get(a)! - depths.get(b)!);
+}
