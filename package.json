@@ -12,6 +12,7 @@
     "typecheck:unused": "tsc -p tsconfig.unused.json",
     "api:report": "node tools/apiReport.mjs",
     "api:check": "node tools/apiReport.mjs --check",
+    "arch:baseline": "node tools/architectureBaseline.mjs",
     "jsdoc:gaps": "node tools/jsdoc-gaps.mjs",
     "watch:types": "node tools/watchTypes.mjs",
     "build": "node tools/buildDist.mjs",
