@@ -5,6 +5,7 @@ import type { FoliageInteractor } from "../../graphics/foliageInteraction";
 import { Texture } from "../../graphics/texture";
 import { TextureManager } from "../../graphics/systems/textureManager";
 import { Node, type ProcessMode } from "./nodes/node";
+import { SceneScheduler } from './sceneScheduler';
 import { ResourceScope } from '../resourceScope';
 import { ModelNode, disposeModelSubtree } from "./nodes/modelNode";
 import { LodGroupNode } from "./nodes/lodGroupNode";
@@ -227,15 +228,6 @@ export interface SceneSaveState {
     memoryIn: unknown;
     /** Restored nodes waiting for their onRestore, with what their onSave returned. */
     pendingRestore: Map<Node, unknown>;
-}
-
-/** One scheduled `this.after`/`this.every` call. `interval === null` means one-shot. */
-interface ScheduledTimer {
-    node: Node;
-    remaining: number;
-    interval: number | null;
-    cb: () => void;
-    cancelled: boolean;
 }
 
 /** How long a despawn dissolves by default during play, in seconds. See `Scene.despawnFadeSeconds`. */
@@ -478,7 +470,7 @@ export class Scene {
 
     // Backs this.wait/after/every. Ticked once per Scene.update and gated like node.update, so timers
     // pause with the application; cancelled per-node on despawn.
-    private _timers: ScheduledTimer[] = [];
+    private readonly _scheduler = new SceneScheduler();
     /** Nodes with `@onHold` / `@onTap` methods that are awake: polled for input every frame (see runTimedInput). */
     public readonly inputRouted: Set<Node> = new Set();
 
@@ -614,7 +606,7 @@ export class Scene {
 
         this._disposeTree(this._root);
 
-        this._timers.length = 0;
+        this._scheduler.clear();
         this._lateUpdates.clear();
         this.foliageInteractors.clear();
         this._pinnedCamera = null;
@@ -871,7 +863,7 @@ export class Scene {
 
             if (live) {
                 const timerStart = performance.now();
-                this._updateTimers(delta, modes ? runs : null);
+                this._scheduler.update(delta, modes ? runs : null);
                 // Copied: a finished dissolve despawns its node, which unregisters it mid-iteration.
                 if (!paused && this._fadingNodes.size > 0)
                     for (const node of Array.from(this._fadingNodes)) node.advanceFade(delta);
@@ -1405,64 +1397,30 @@ export class Scene {
         const subtree = new Set<Node>();
         const walk = (n: Node) => { subtree.add(n); for (const c of n.children) walk(c); };
         walk(node);
-        const timers = this._timers.filter(t => subtree.has(t.node));
-        if (timers.length) this._timers = this._timers.filter(t => !subtree.has(t.node));
         const routed = [...subtree].filter(n => this.inputRouted.delete(n));
         // A re-parent, not a removal: no despawn, no cancelled timers, no released script life.
         node.parent?.removeChild(node, true);
         to.root.addChild(node);
-        to._timers.push(...timers);
+        this._scheduler.transfer(subtree, to._scheduler);
         for (const n of routed) to.inputRouted.add(n);
     }
 
     /** Backs `this.after(seconds, cb)`. Returns a function that cancels this one timer. */
     public scheduleAfter(node: Node, seconds: number, cb: () => void): () => void {
-        const timer: ScheduledTimer = { node, remaining: Math.max(0, seconds), interval: null, cb, cancelled: false };
-        this._timers.push(timer);
-        return () => { timer.cancelled = true; };
+        return this._scheduler.schedule(node, seconds, false, cb);
     }
 
     /** Backs `this.every(seconds, cb)`. Returns a function that cancels this one repeat. */
     public scheduleEvery(node: Node, seconds: number, cb: () => void): () => void {
-        // A period of 0 or less would refire every tick forever, so it is floored.
-        const timer: ScheduledTimer = { node, remaining: Math.max(0.0001, seconds), interval: Math.max(0.0001, seconds), cb, cancelled: false };
-        this._timers.push(timer);
-        return () => { timer.cancelled = true; };
+        return this._scheduler.schedule(node, seconds, true, cb);
     }
 
     /** Cancels every pending timer scheduled by `node` — called on despawn so a removed node's
      *  this.after/this.every callbacks never fire against a node no longer in the scene. */
     public cancelTimers(node: Node): void {
-        for (const timer of this._timers)
-            if (timer.node === node) timer.cancelled = true;
+        this._scheduler.cancel(node);
     }
 
-    private _updateTimers(delta: number, runs: ((node: Node) => boolean) | null = null): void {
-        if (this._timers.length === 0) return;
-
-        const surviving: ScheduledTimer[] = [];
-        for (const timer of this._timers) {
-            if (timer.cancelled) continue;
-            // A timer waits, without counting down, while its node does not run (see Node.processMode).
-            if (runs && !runs(timer.node)) { surviving.push(timer); continue; }
-
-            timer.remaining -= delta;
-            if (timer.remaining > 0) { surviving.push(timer); continue; }
-
-            try { timer.cb(); }
-            catch (e) { logScriptError(`Error in a scheduled timer for node ${timer.node.name}`, e, 'Script'); }
-
-            // The callback may have cancelled its own repeat (or the node may have despawned from
-            // inside it) — re-check before deciding whether it keeps its slot.
-            if (timer.cancelled) continue;
-            if (timer.interval !== null) {
-                timer.remaining += timer.interval;
-                surviving.push(timer);
-            }
-        }
-        this._timers = surviving;
-    }
-    
     private _breadthFirstTraversal(): void {
         const visited: Set<Node> = new Set();
         const active: Set<Node> = new Set();

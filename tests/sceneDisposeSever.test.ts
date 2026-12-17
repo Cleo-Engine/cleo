@@ -54,9 +54,8 @@ describe('Scene.dispose cuts its node graph', () => {
         let fired = 0;
         leaf.after(0.5, () => fired++);
         scene.dispose();
-        (scene as any)._updateTimers(10);
+        (scene as any)._scheduler.update(10, null);
         expect(fired).toBe(0);
-        expect((scene as any)._timers).toHaveLength(0);
     });
 
     it('is silent: no SCENE_CHANGED, no onDespawn', () => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CleoEngine } from '../src/core/engine';
 import type { Scene } from '../src/core/scene/scene';
+import { frameHistory } from '../src/graphics/gpuProfiler';
 import { Renderer } from '../src/graphics/renderer';
 import { device } from '../src/graphics/rhi/deviceHandle';
 import { NullDevice } from '../src/graphics/rhi/null/nullDevice';
@@ -301,6 +302,27 @@ describe('CleoEngine lifecycle', () => {
         expect(last.context.device).toBe(device);
         expect(last.context.lifetime.signal.aborted).toBe(false);
         expect(first.context.lifetime.signal.aborted).toBe(true);
+    });
+
+    it('clamps only live frames and records statistics only for those frames', async () => {
+        const { engine, pending } = browser();
+        await engine.initialize();
+        const sample = vi.spyOn(frameHistory, 'push');
+        const update = vi.fn();
+        engine.onUpdate = update;
+        engine.isPaused = false;
+        engine.maxFrameDelta = 0.1;
+        engine.stepFrame(0.5);
+        expect(update).toHaveBeenCalledWith(0.5, 500);
+        expect(sample).not.toHaveBeenCalled();
+        const clock = vi.spyOn(performance, 'now').mockReturnValue(3000);
+        engine.run();
+        expect(sample).toHaveBeenCalledOnce();
+        sample.mockClear();
+        clock.mockReturnValue(3500);
+        pending.get(0)!();
+        expect(update).toHaveBeenLastCalledWith(0.1, 600);
+        expect(sample).toHaveBeenCalledOnce();
     });
 
     it('can shut down inside a frame without scheduling another', async () => {

@@ -34,6 +34,19 @@ Use `install` to declare parsers, kinds and factories. Start services in `activa
 
 For precipitation, use `featureFactory('precipitation')` and let TypeScript infer the scene contract. The explicit signature overload remains available for the engine's other existing factory keys. Custom keys can still use the inferred lookup form.
 
+## Frame and event order
+
+Input begins with the unscaled delta. Live frames clamp the delta and record timing statistics. Manual frames use the supplied delta. Unpaused frames advance physics and application time even without a scene. A bound scene updates while paused too.
+
+| Work | Delivery |
+| --- | --- |
+| Scheduled callbacks | Before node updates. Each node's process mode controls whether its clock advances. A repeat fires at most once per update and carries excess time forward. Despawn cancels it. An autoload transfer preserves the remaining time and cancellation handle. |
+| Gameplay events | Deferred gameplay and animation events flush during started, unpaused play, after node callbacks and before 2D physics, cameras and late updates. Listener failures are isolated by the gameplay channel. |
+| State notifications | The final scene flush delivers deferred engine and UI notifications even while paused. A failed deferred dispatch is reported and the queue continues. |
+| Infrastructure signals | Startup cancellation, attachment release and shutdown take effect independently of event delivery. A worker result from a previous scene is discarded by its epoch. |
+
+After an unpaused scene update, the engine sends physics the next time scale. A draw requires a renderer, an attached scene and rendering enabled. The engine update hook runs before input ends. See [frame traces](../../tests/framePhases.test.ts), [manual stepping](../../tests/engineStepFrame.test.ts) and [timer transfers](../../tests/sceneScheduler.test.ts).
+
 ## Alternatives and consequences
 
 Restartable shutdown would require reconstructing a device, world and scene graph after their native resources have been destroyed. Studio's existing release path already covers reuse. Host-only scene disposal would leave the last active scene and its event subscriptions dependent on every host remembering an extra call. Terminal shutdown gives the common case one cleanup operation.
