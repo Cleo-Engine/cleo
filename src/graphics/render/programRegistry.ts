@@ -2,7 +2,6 @@ import { Logger } from '../../core/logger';
 import { EXTRA_LOGICAL_NAMES, LAZY_LOGICAL_NAMES, physicalFor, splitPhysical, logicalNamesFor, FILTER_DEPENDENT } from '../programVariants';
 import type { ShadowFilter } from '../programVariants';
 import type { DeviceCapabilities, Device } from '../rhi/device';
-import { device } from '../rhi/deviceHandle';
 import type { ShaderProgramDescriptor, ShaderProgram } from '../rhi/shaderProgram';
 import { ProgramCompileQueue, shaderOptimizerStats, recordStall } from '../shaderOptimizer';
 import { shaderStats } from '../shaderStats';

@@ -1,5 +1,5 @@
 import { clamp } from "../../../math";
-import { FlexItem, StackItem, UIAlign, UIAlignSelf, UIRect, copyRect, intersectRect, rectsEqual, setRect, solveRect } from "../../../uiLayout";
+import { FlexItem, StackItem, UIAlignSelf, UIRect, copyRect, intersectRect, rectsEqual, setRect, solveRect } from "../../../uiLayout";
 import { NodeType } from "../nodeType";
 import { Node } from "../node";
 import { engineEventBus } from "../../../eventBus";

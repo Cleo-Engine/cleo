@@ -130,8 +130,6 @@ export class Texture {
     private readonly _gpu: RhiTexture;
     private _width: number = 0;
     private _height: number = 0;
-    // Colour channels actually allocated (1 for an R8/R16F target, 4 otherwise). Only affects byteSize.
-    private _channels: number = 4;
     // Third dimension: slices of a TEXTURE_3D volume, or layers of a TEXTURE_2D_ARRAY.
     private _depth: number = 0;
     private _data: HTMLImageElement | CubemapFaces | null = null;
@@ -218,7 +216,6 @@ export class Texture {
                       | TextureUsage.RENDER_ATTACHMENT | TextureUsage.COPY_SRC,
         });
 
-        this._channels = this._usage === 'depth' ? 1 : (options?.channels === 'r' ? 1 : 4);
 
         const filter = options?.mipMapFilter === 'nearest' ? 'nearest' : 'linear';
         this._mipMapFilter = filter;

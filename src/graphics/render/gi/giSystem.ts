@@ -42,7 +42,7 @@ import { ModelDraw } from '../modelDraw';
 import {
     GI_AMBIENT_CUBE_FLOATS, MAX_GI_VOLUMES, giAmbientAt, giLightingAt, orderGiVolumes, type GiVolumeCpu,
 } from './giLighting';
-import { GI_TIERS, giProbesPerFrame, giShadowMapSize } from './giSettings';
+import { GI_TIERS, giShadowMapSize } from './giSettings';
 import {
     GiBakeFormatError, GiSignature, decodeGiBake, encodeGiBake, packGiBake, readGiBakeHeader, sameGiSignature,
     unpackGiBake, type GiBake, GI_BAKE_VERSION,

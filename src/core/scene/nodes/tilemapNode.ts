@@ -1,5 +1,4 @@
 import { Tilemap } from "../../../graphics/tilemap/tilemap";
-import type { Scene } from "../scene";
 import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";

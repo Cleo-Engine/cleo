@@ -1,0 +1,13 @@
+{
+  // Reporting only: `npx tsc -p tsconfig.unused.json` lists unused parameters. Unused locals and imports are already
+  // enforced by `npm run typecheck`. Enforce noUnusedParameters there once intentionally unused callback and
+  // interface parameters consistently use the `_name` form. allowJs is off so the generated Assimp
+  // (src/graphics/utils/assimpjs.js) and Naga (src/graphics/rhi/webgpu/naga) sources are not checked.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": false,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  }
+}

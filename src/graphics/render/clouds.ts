@@ -9,7 +9,6 @@ import { device } from '../rhi/deviceHandle';
 import type { RenderPipeline, BindGroup, RenderTarget } from '../rhi/resources';
 import { ShaderStage, BufferUsage } from '../rhi/types';
 import { CLOUD_BLEND } from './blendStates';
-import { keyLight } from '../skyNight';
 import { Texture } from '../texture';
 import { VolumetricCloudsProgram, CloudUpsampleProgram, CloudNoiseBakeProgram, CloudNoiseBakeComputeProgram, CloudTemporalResolveProgram } from './programs';
 import { QUALITY_TIERS } from './settingsTypes';

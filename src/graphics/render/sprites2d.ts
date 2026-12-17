@@ -8,7 +8,6 @@ import { Sprite } from '../sprite';
 import { SpriteBatchPlanner, StableArgsort, type BatchBoundsFn } from '../spriteBatching';
 import type { DepthBand } from '../tilemap/tileMesh';
 import type { Camera } from '../../core/camera';
-import { Frustum } from '../../core/frustum';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import type { ParticleSystemNode } from '../../core/scene/nodes/particleSystemNode';
 import { SpriteNode } from '../../core/scene/nodes/spriteNode';

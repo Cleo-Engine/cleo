@@ -8,7 +8,7 @@
 // pre-compiled program serve every emitter on both backends with no shader permutations.
 
 import type { ParticleViews } from './particleViews';
-import { constantCurve, linearCurve, fadeGradient, whiteGradient, type Curve, type Gradient } from './curves';
+import { constantCurve, linearCurve, fadeGradient, whiteGradient } from './curves';
 import type { ParticleMeshData, ParticleMeshKind } from './particleMesh';
 import { formatNits, particleLuminanceNits } from '../graphics/particles/particleLighting';
 

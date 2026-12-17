@@ -1276,24 +1276,6 @@ export class GLTFLoader {
         return [...out];
     }
 
-    // Resolve a glTF texture reference to a TextureManager id: bufferView images, data URIs, uploaded
-    // files and external paths.
-    private loadTexture(textureIndex: number): string | undefined {
-        if (!this.gltf.textures || !this.gltf.images) return undefined;
-
-        const texture = this.gltf.textures[textureIndex];
-        const source = texture && GLTFLoader.textureSource(texture);
-        if (source === undefined) return undefined;
-
-        const image = this.gltf.images[source];
-        // Key on the image's SOURCE, so each underlying image is decoded and uploaded exactly once.
-        const cacheKey = image.uri !== undefined ? `uri:${image.uri}` : `bv:${image.bufferView}`;
-        if (this.textureIdCache.has(cacheKey)) return this.textureIdCache.get(cacheKey);
-        const id = this.resolveTexture(image);
-        this.textureIdCache.set(cacheKey, id);
-        return id;
-    }
-
     private resolveTexture(image: GLTFImage): string | undefined {
         const cfg = { wrapping: 'repeat' as const };
 
@@ -1451,7 +1433,7 @@ export class GLTFLoader {
         return material;
     }
 
-    /** The texture id of `imageSources[index]`, loaded once per underlying image (as `loadTexture`). */
+    /** The texture id of `imageSources[index]`, loaded once per underlying image. */
     private textureForImage(index: number): string | undefined {
         const image = this.imageRefs[index];
         if (!image) return undefined;

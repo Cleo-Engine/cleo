@@ -5,7 +5,6 @@ import { Framebuffer } from '../framebuffer';
 import { TemporalHistory } from './temporalHistory';
 import { DirectionalLight } from '../lighting';
 import { skyAmbient } from '../particles/particleLighting';
-import { keyLight } from '../skyNight';
 import { CLOUD_BLEND } from './blendStates';
 import { FluidVolumeProgram, FluidVolumeResolveProgram, FluidVolumeCompositeProgram } from './programs';
 import type { FrameView } from './frameView';

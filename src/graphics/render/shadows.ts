@@ -25,7 +25,6 @@ import type { DepthStencilState, CullMode } from '../rhi/types';
 import { TerrainFloorGrid, ShadowLayerCache, shadowReach, sliceCornerFactor, cascadeSphereAroundEye, staggeredCascadeDue, EYE_FIT_MARGIN, receiverInnerRadius, isFreeShadowSlot, shadowTouchesSphere } from '../shadowCasters';
 import { AREA_SHADOW_HALF_FOV, MAX_CASCADES, CascadeSphere, ShadowCasterBounds, SpotShadowSlots, MAX_POINT_SHADOWS, PointShadowCache, CasterMotion, lightViewMatrix, mixNumber, HASH_SEED, pushCasterBounds, mixTransform, spotShadowFar, pointShadowFov, POINT_SHADOW_FACES, assignProbeShadowSlots, type ProbeShadowCandidate, mixString, computeCascadeSplits, staleCascadeCovers, STAGGER_MARGIN, quantizeRadius, cascadeDepthScale, cascadeSphereFromPerspective, cascadeSphereFromCorners, buildCascadeMatrix, SHADOW_DEPTH_BIAS_DEFAULT, SHADOW_NORMAL_BIAS_DEFAULT } from '../shadowMath';
 import { godRaySamples } from './nodeQuality';
-import { keyLight } from '../skyNight';
 import { TextureManager } from '../systems/textureManager';
 import { Texture } from '../texture';
 import { VolumetricGodRaysProgram, ScreenProgram, SHADOW_PROGRAMS, TINT_PROGRAMS, ShadowMapCardProgram } from './programs';
@@ -604,14 +603,7 @@ export class ShadowPasses {
     // it outlives the call.
     private _csmProj: mat4 = mat4.create();
     private _csmInvVP: mat4 = mat4.create();
-    private _csmLightView: mat4 = mat4.create();
-    private _csmLightProj: mat4 = mat4.create();
     private _csmCorners: vec3[] = Array.from({ length: 8 }, () => vec3.create());
-    private _csmCentroid: vec3 = vec3.create();
-    private _csmLightDir: vec3 = vec3.create();
-    private _csmEye: vec3 = vec3.create();
-    private _csmUp: vec3 = vec3.create();
-    private _csmTmp: vec3 = vec3.create();
     private _csmSplits: number[] = new Array(MAX_CASCADES).fill(0);
     private _csmSphere: CascadeSphere = { center: vec3.create(), radius: 0 };
     private _csmScratch = { view: mat4.create(), proj: mat4.create(), up: vec3.create(), center: vec3.create() };

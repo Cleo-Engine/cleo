@@ -3,7 +3,7 @@ import type { Node } from '../core/scene/nodes/node';
 import type { Shape } from './shape';
 import type { PhysicsWorld } from './pal/world';
 import { localBounds } from './pal/shapeBounds';
-import type { BodyDesc, BodyHandle, BodyType, ColliderDesc, Out, ShapeDesc } from './pal/types';
+import type { BodyDesc, BodyHandle, BodyType, ColliderDesc, Out } from './pal/types';
 
 // The engine's own rigid body, on any physics backend (see pal/). It holds what the body is made of (a
 // BodyDesc: mass, damping, surface, layers, colliders) and, once PhysicsSystem has put it in a world, the

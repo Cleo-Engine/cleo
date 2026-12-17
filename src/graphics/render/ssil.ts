@@ -37,7 +37,7 @@ export class SsilPasses {
                 private readonly _view: FrameView,
                 private readonly _targets: FrameTargets,
                 private readonly _passes: PassEncoder,
-                private readonly _pipelines: PipelineCache,
+                _pipelines: PipelineCache,
                 private readonly _bindGroups: BindGroupCache,
                 private readonly _projection: ViewProjection,
                 private readonly _radiance: SceneRadianceCopy,

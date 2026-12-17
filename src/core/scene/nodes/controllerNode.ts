@@ -352,7 +352,6 @@ export class ControllerNode extends Node {
         return this._perceptionRuntime;
     }
     private readonly _candidates: PerceptionCandidate[] = [];
-    private readonly _rayHit: vec3 = vec3.create();
     private readonly _eye: vec3 = vec3.create();
     /** Ids offered to perception this frame, so a hit ON a candidate is not read as a wall; and their nodes. */
     private readonly _candidateIds = new Set<string>();

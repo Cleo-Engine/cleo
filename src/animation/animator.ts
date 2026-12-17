@@ -10,7 +10,7 @@ import { clamp, dampTime, dampWrapped, decomposeTRS, DEG2RAD, planarSignedAngle,
 import { skeletonTopology, SkeletonTopology, isAncestorJoint, subtreeOrder } from './skeletonTopology';
 import { findKey, findKeyLinear, isSorted } from './keyframes';
 import { bakeCubicSpline } from './samplerBake';
-import { animationEndTime, curveAsSampler, curveNameOf, curveNodeOf, isCurveNode, CURVE_NODE_BASE } from './curveNodes';
+import { animationEndTime, curveAsSampler, curveNameOf, curveNodeOf, CURVE_NODE_BASE } from './curveNodes';
 import { solveTwoBone, kneePole, ikTuning, validateIkRig, swingReleaseWeight, stepFootLock, footLockWeight, FOOT_LOCK_MAX_TWIST, IkFootChain, IkRig, IkRigValidation } from './ik';
 import { Node } from '../core/scene/nodes/node';
 import { ModelNode } from '../core/scene/nodes/modelNode';
@@ -1595,7 +1595,6 @@ export class Animator {
         }
         this._getUpStart = this._riseStartFor(state, clip);
         this._currentTime = this._getUpStart;
-        this._prevEventTime = this._getUpStart;
         this._eventFromStart = this._getUpStart <= 0;
         this._playing = true;
         this._reactionHold = false;
@@ -1657,14 +1656,12 @@ export class Animator {
             seek(seconds: number) {
                 if (!live()) return;
                 self._currentTime = clamp(start + seconds * rate(), start, self._getAnimationDuration());
-                self._prevEventTime = self._currentTime;
             },
             stop() {
                 // Knocked down again: the state waits on the frame it joined for the body to come to rest once more.
                 if (!live()) return;
                 self._reactionHold = true;
                 self._currentTime = start;
-                self._prevEventTime = start;
                 self._playing = true;
             },
         };
@@ -1774,7 +1771,6 @@ export class Animator {
     /** Style swaps already reported as unplayable, so each is said once. */
     private readonly _styleWarned = new Set<string>();
     private _overlayName: string | null = null;
-    private _prevEventTime: number = 0;
     /** A clip just started: the next event window opens before time 0, so a marker at 0 fires (see _fireDueEvents). */
     private _eventFromStart: boolean = false;
     // Real seconds in the current state, what `minDwell` measures against. Not derived from
@@ -2252,7 +2248,6 @@ export class Animator {
         this._refreshFieldWeights();
         // After the refresh: the weighted duration is only known once the entries exist.
         this._currentTime = this._fieldPhase * this._fieldDuration(this._fieldEntries);
-        this._prevEventTime = this._currentTime;
     }
 
     /**
@@ -3307,7 +3302,6 @@ export class Animator {
         this._motionBones.set(player.clip, this._bones);
         if (blendOverride !== undefined) this._activeBlendTime = Math.max(0, blendOverride);
         this._currentTime = player.time;
-        this._prevEventTime = player.time;
         this._eventFromStart = false;
         // Frames are matched at the speed they were captured; stop motion and loop counts mean nothing here.
         this._speed = 1;
@@ -3467,7 +3461,6 @@ export class Animator {
         this._currentAnimation = clip;
         this._bones = bones;
         this._currentTime = player.time;
-        this._prevEventTime = player.time;
         // Off a vault or climb done: the frames switched to stand on the character's floor again.
         if (this._traverse && this._motionState?.drive !== 'traverse' && player.range !== this._traverse.range) this._traverse = null;
         if (this._air && this._motionState?.drive !== 'air' && player.range !== this._air.range) this._air = null;
@@ -6002,7 +5995,6 @@ export class Animator {
         this._currentStateName = name;
         if (leftState !== null) this._postAnimationEvent('StateExit', { state: leftState, from: leftState, to: name, layer: this._overlayName });
         this._postAnimationEvent('StateEnter', { state: name, from: leftState, to: name, layer: this._overlayName });
-        this._prevEventTime = 0;
         this._stateTime = 0;
         this._stateToken++;
         (this._overlayOwner ?? this)._effects = null;
@@ -6088,13 +6080,11 @@ export class Animator {
             // Join the clip part-way (one segment of a combo clip): the clock starts there, and neither the
             // events nor the root travel before it count -- both are read from the previous frame's time.
             this._currentTime = Math.min(state.startTime, this._getAnimationDuration());
-            this._prevEventTime = this._currentTime;
             this._eventFromStart = false;
         }
         // A sync group's carried phase wins over `startTime`: the clip joins the stride where it was.
         if (carried !== null && state.loop && this._currentAnimation) {
             this._currentTime = carried * this._getAnimationDuration();
-            this._prevEventTime = this._currentTime;
             this._eventFromStart = false;
         }
         this._loopLimit = Math.max(0, Math.floor(state.loopCount ?? 0));
@@ -6153,7 +6143,7 @@ export class Animator {
         // Joined where the body in it rises: what it waits on while the body is not down yet, and plays on from.
         this._getUpStart = this._riseStartFor(state, clip);
         if (this._getUpStart > 0) {
-            this._currentTime = this._prevEventTime = this._getUpStart;
+            this._currentTime = this._getUpStart;
             this._eventFromStart = false;
         }
         if (!fromBody && blendOverride !== undefined) this._activeBlendTime = Math.max(0, blendOverride);
@@ -6624,7 +6614,6 @@ export class Animator {
         if (blendOverride !== undefined) this._activeBlendTime = Math.max(0, blendOverride);
         const after = this._getAnimationDuration();
         this._currentTime = playing ? Math.min(after, phase * after) : after;
-        this._prevEventTime = this._currentTime;
         this._eventFromStart = false;
         this._playing = playing;
         this._loopsPlayed = played;
@@ -6695,7 +6684,6 @@ export class Animator {
         const hasListeners = this._eventCallbacks.length > 0
             || (!this._isOverlay && ((this._stateMachine?.eventActions?.length ?? 0) > 0 || hasScriptListeners()));
         if ((machineEvents.length === 0 && clipEvents.length === 0) || !this._currentAnimation || !hasListeners) {
-            this._prevEventTime = curTime;
             return;
         }
         const clip = this._currentAnimation.name;
@@ -6720,7 +6708,6 @@ export class Animator {
         } else {
             fire(fromStart ? -1 : prevTime, curTime);
         }
-        this._prevEventTime = curTime;
     }
 
     /**
@@ -7173,7 +7160,6 @@ export class Animator {
                 if (duration > 0) at = action.loop ? at % duration : Math.min(at, duration);
                 // As a part-way start does: the clock moves, and no event between the old time and the new fires.
                 child._currentTime = at;
-                child._prevEventTime = at;
                 child._eventFromStart = false;
             },
         };
@@ -7198,7 +7184,6 @@ export class Animator {
             // Join the clip part-way (one attack of a combo clip): the clock starts there, and neither the
             // events nor the root travel before it count -- the travel is read from the previous frame's time.
             child._currentTime = Math.min(options.startTime, child._getAnimationDuration());
-            child._prevEventTime = child._currentTime;
             child._eventFromStart = false;
         }
         slot.action = action;

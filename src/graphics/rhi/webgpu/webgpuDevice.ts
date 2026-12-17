@@ -32,7 +32,7 @@ import type { PrimitiveTopology,
 } from '../types';
 import { resolveSampler, samplerKey } from '../samplerState';
 import { nativeApiName } from '../gpuName';
-import { TEXTURE_FORMAT_INFO, textureByteSize, isDepthFormat, ShaderStage, TextureUsage,
+import { TEXTURE_FORMAT_INFO, textureByteSize, isDepthFormat, TextureUsage,
          isTriangleTopology } from '../types';
 
 const SCOPE = 'WebGPU';
@@ -406,13 +406,6 @@ class WebGPUTexture implements Texture {
             { source: source as GPUCopyExternalImageSource, flipY: this._config?.flipY ?? true },
             { texture: this.handle, mipLevel, origin: { x: 0, y: 0, z: layer } },
             { width, height, depthOrArrayLayers: 1 });
-    }
-
-    // Refuse an operation that would allocate storage on WebGL2: a GPUTexture already has its own and
-    // cannot grow one. Closing this means `graphics/texture.ts` sizing at creation.
-    private _needsCreationTimeSize(operation: string): never {
-        throw new Error(`${this.label}: ${operation} allocates storage, and a GPUTexture fixes its ` +
-                        'size at creation. The texture has to be created at its final dimensions.');
     }
 
     public get byteSize(): number {

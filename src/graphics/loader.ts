@@ -5,7 +5,6 @@ import { GLTFLoader, ImportTransform } from "./utils/gltfLoader";
 import { materialFromDescriptor } from "./utils/materialFromDescriptor";
 export { materialFromDescriptor };
 // A cycle (model.ts imports Loader), but benign: Model is only referenced inside method bodies.
-import { Model } from "./model";
 import { AnimatedModel, Animation, Skin } from "../animation/animatedModel";
 import { TextureManager } from "./systems/textureManager";
 import { Logger } from "../core/logger";

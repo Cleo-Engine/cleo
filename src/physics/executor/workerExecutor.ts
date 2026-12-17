@@ -138,8 +138,6 @@ export class WorkerExecutor implements PhysicsExecutor {
     /** The application-clock span the step in flight covers, and the span of the step last applied. */
     private _flightFrom = 0;
     private _flightTo = 0;
-    private _from = 0;
-    private _to = 0;
     /**
      * The DRAWN clock: the application time bodies are drawn at, about one frame behind the clock. It advances by
      * each frame's own delta (so motion is drawn exactly as smoothly as the frames are paced, like inline)
@@ -297,8 +295,6 @@ export class WorkerExecutor implements PhysicsExecutor {
     private _apply(s: Snapshot): void {
         // The bodies, and the events the step raised (out of the world's drainEvents next).
         this._mirror.apply(s, this._track);
-        this._from = this._flightFrom;
-        this._to = this._flightTo;
         // The last substep's contacts, for ground stamping, minus any with a body removed since (both sides
         // are needed to stamp).
         const contacts = this._contacts;
@@ -513,7 +509,7 @@ export class WorkerExecutor implements PhysicsExecutor {
         this._started = false;
         this._owed = 0;
         this._sincePost = 0;
-        this._from = this._to = this._flightFrom = this._flightTo = 0;
+        this._flightFrom = this._flightTo = 0;
         this._visReady = false;
         this._visLead = 0;
         this._applyGap = 0;

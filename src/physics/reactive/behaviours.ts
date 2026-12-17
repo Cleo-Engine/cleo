@@ -1,4 +1,4 @@
-import { quatFromToTuple, quatMultiplyTuple, quatRotateTuple, quatSlerpTuple, rotationVectorToQuat } from '../../core/math';
+import { quatFromToTuple, quatMultiplyTuple, quatRotateTuple, rotationVectorToQuat } from '../../core/math';
 import type { Skin } from '../../animation/animatedModel';
 import type { BodySensors } from './bodySensors';
 import { posePartTargets, type Limb, type ReactionBody } from './reactionBody';

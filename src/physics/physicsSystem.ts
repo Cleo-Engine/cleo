@@ -4,7 +4,7 @@ import { Scene } from "../core/scene/scene";
 import { Node } from "../core/scene/nodes/node";
 import { ModelNode } from "../core/scene/nodes/modelNode";
 import { unwrapScriptNode, routeTrigger } from "../core/scene/nodes/nodeScripting";
-import { quat, vec3 } from "gl-matrix";
+import { vec3 } from "gl-matrix";
 import { authoring } from "../core/eventBus";
 import { RigidBody, Trigger, triggerState } from "./body";
 import type { TriggerContact } from "./body";
@@ -219,8 +219,6 @@ export class PhysicsSystem {
   private _suspended = new Map<PhysicsBody, { grounded: boolean }>();
   /** Scratch for the per-frame body facing; never escapes the write-back pass. */
   private _forwardScratch = vec3.create();
-  /** Scratch for the per-frame node-space body position; never escapes the write-back pass. */
-  private _originScratch = vec3.create();
   /** Where the step runs: this thread, or a Web Worker. See executor/physicsExecutor.ts. */
   private _executor!: PhysicsExecutor;
   private _workerMode: PhysicsWorkerMode = 'off';

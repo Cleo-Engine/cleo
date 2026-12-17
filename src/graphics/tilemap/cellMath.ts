@@ -30,7 +30,6 @@ export interface GridSpec {
     hexSideLength?: number;
 }
 
-const SQRT3 = Math.sqrt(3);
 
 /** Fill in the optional hex fields so the rest of this module can read them unconditionally. */
 export function normalizeGrid(g: GridSpec): Required<GridSpec> {

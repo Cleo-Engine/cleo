@@ -1,5 +1,5 @@
 import { mat4, quat, vec3 } from 'gl-matrix';
-import type { Animation, AnimationSampler, Skin } from '../animatedModel';
+import type { Animation, Skin } from '../animatedModel';
 import { humanoidRigOf } from '../animationRetarget';
 import { clipDuration, mirrorClip, rootMotionNodeOf } from '../clipEdit';
 import { findKey } from '../keyframes';

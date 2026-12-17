@@ -1,4 +1,4 @@
-import { vec2, vec3 } from "gl-matrix";
+import { vec3 } from "gl-matrix";
 import { BVH } from "./bvh";
 import { add3, cross3, dot3, normalize3, scale3, sub3 } from "./math";
 // A leaf: decoding an image needs nothing else from graphics (see imageLoad.ts).

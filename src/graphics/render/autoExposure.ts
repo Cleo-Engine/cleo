@@ -35,8 +35,8 @@ export class AutoExposure {
                 private readonly _view: FrameView,
                 private readonly _targets: FrameTargets,
                 private readonly _passes: PassEncoder,
-                private readonly _pipelines: PipelineCache,
-                private readonly _bindGroups: BindGroupCache,
+                _pipelines: PipelineCache,
+                _bindGroups: BindGroupCache,
                 private readonly _fullscreen: FullscreenPasses,
                 private readonly _sys: RenderSubsystems) {}
 

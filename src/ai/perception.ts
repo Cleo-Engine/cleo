@@ -43,7 +43,7 @@
  */
 
 import { vec3 } from "gl-matrix";
-import { clamp, DEG2RAD, finiteOr } from "../core/math";
+import { DEG2RAD } from "../core/math";
 import { GameEntity, MemorySystem, Vector3, Vision } from "./yuka";
 import { toYuka, yawToYukaRotation } from "./interop";
 import type { Vec3Like } from "./interop";

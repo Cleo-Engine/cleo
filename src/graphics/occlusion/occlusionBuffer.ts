@@ -94,7 +94,6 @@ export class OcclusionBuffer {
 
     private readonly _clip = new Float64Array(4 * 3);
     private readonly _poly = new Float64Array(4 * 4);
-    private readonly _polyB = new Float64Array(4 * 4);
 
     /**
      * Rasterize triangles given as world-space positions, 9 numbers per triangle (`count` triangles from

@@ -1,4 +1,4 @@
-import { mat4, quat, vec3 } from "gl-matrix";
+import { mat4, vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { Geometry } from "../../geometry";
 import { Model } from "../../../graphics/model";

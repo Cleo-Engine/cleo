@@ -1,4 +1,4 @@
-import { Sprite, remapLegacyFrame } from "../../../graphics/sprite";
+import { Sprite } from "../../../graphics/sprite";
 import { ShaderManager } from "../../../graphics/systems/shaderManager";
 import { Tileset } from "../../../graphics/tilemap/tileset";
 import { FollowedLight } from "./lightNode";

@@ -153,7 +153,7 @@ export class WeaponHost {
 
     constructor(
         private readonly _session: HostSession,
-        private readonly _sync: SyncHost,
+        _sync: SyncHost,
         private readonly _history: LagCompensator,
         private readonly _scene: () => Scene,
         private readonly _options: WeaponHostOptions,

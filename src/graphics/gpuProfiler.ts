@@ -265,8 +265,6 @@ const EMA_ALPHA = 0.1;
 // Frames of timing history kept for the graph — two seconds at 120Hz.
 const HISTORY_FRAMES = 240;
 
-// Cap on unresolved frames. Results normally land 1-3 behind; past this the oldest is recycled.
-const MAX_PENDING_FRAMES = 8;
 
 // Resolved frames a pass may go unreported before it drops out. Covers the staggered shadow cascades.
 const STALE_PASS_FRAMES = 10;

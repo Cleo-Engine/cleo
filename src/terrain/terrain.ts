@@ -1,7 +1,6 @@
 import { PhysicsBody } from '../physics/physicsBody';
 import type { PhysicsSystem } from '../physics/physicsSystem';
 import { vec3 } from 'gl-matrix';
-import { v4 as uuidv4 } from 'uuid';
 import { Geometry } from '../core/geometry';
 import { bytesToBase64, base64ToBytes } from '../core/base64';
 import { Model } from '../graphics/model';
@@ -186,7 +185,6 @@ export interface TerrainLodSettings {
     step2: number;
 }
 
-const ATTRIBUTES = ['position', 'normal', 'uv', 'tangent', 'bitangent'];
 
 function resolveConfig(c: TerrainConfig): Required<TerrainConfig> {
     const resolution = Math.max(2, Math.floor(c.resolution ?? 129));

@@ -226,7 +226,6 @@ export class ReactionController implements AnimatorReactionLink {
     private _knockHalfLife = 0.35;
     /** Recent hits' impulses and when (reaction clock): a burst adds up to a stagger or a fall. */
     private readonly _recent: { at: number; impulse: number }[] = [];
-    private readonly _q = [0, 0, 0, 1];
 
     constructor(node: ModelNode, physics: PhysicsSystem) {
         this.node = node;

@@ -9,7 +9,7 @@
 import { mat4, vec3 } from 'gl-matrix';
 import { device } from '../rhi/deviceHandle';
 import {
-    BufferUsage, ShaderStage, DEFAULT_BLEND, type BlendState, type ShaderResource, type VertexBufferLayout,
+    BufferUsage, ShaderStage, DEFAULT_BLEND, type BlendState, type VertexBufferLayout,
 } from '../rhi/types';
 import type {
     BindGroup, Buffer as GpuBuffer, ComputePipeline, RenderPipeline, RenderTarget,

@@ -1,8 +1,6 @@
-import { Camera } from "../../camera";
 import { aimFromDirection, blendRigPose, boomOffset, collisionRatio, rigPoseFor, shakeOffsets, type RigPose } from "../../cameraRigMath";
 import { Logger } from "../../logger";
 import { RAD2DEG, clamp, dampAngleDeg, dampTime, dampVec3Time, wrapDegrees, finiteOr } from "../../math";
-import type { Scene } from "../scene";
 import { unwrapScriptNode } from "./nodeScripting";
 import { mat4, quat, vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';

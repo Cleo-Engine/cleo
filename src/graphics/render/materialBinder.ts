@@ -41,8 +41,8 @@ export class MaterialBinder {
 
     constructor(private readonly _host: MaterialBinderHost,
                 private readonly _view: FrameView,
-                private readonly _targets: FrameTargets,
-                private readonly _bindGroups: BindGroupCache) {}
+                _targets: FrameTargets,
+                _bindGroups: BindGroupCache) {}
 
     // ---- The shader optimizer (shaderOptimizer/) ----
     /** Which material each program's material block already holds; see MaterialSync. */

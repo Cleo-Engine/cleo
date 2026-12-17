@@ -4,7 +4,6 @@ import { Logger } from '../../core/logger';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import { LightNode } from '../../core/scene/nodes/lightNode';
 import { ModelNode } from '../../core/scene/nodes/modelNode';
-import { SpriteNode } from '../../core/scene/nodes/spriteNode';
 import { Scene } from '../../core/scene/scene';
 import { RenderPass } from '../gpuProfiler';
 import { CustomMaterial } from '../material';
@@ -104,9 +103,9 @@ export class ForwardPass {
                 private readonly _view: FrameView,
                 private readonly _targets: FrameTargets,
                 private readonly _passes: PassEncoder,
-                private readonly _pipelines: PipelineCache,
-                private readonly _bindGroups: BindGroupCache,
-                private readonly _materials: MaterialBinder,
+                _pipelines: PipelineCache,
+                _bindGroups: BindGroupCache,
+                _materials: MaterialBinder,
                 private readonly _projection: ViewProjection,
                 private readonly _temporal: TemporalPasses,
                 private readonly _clouds: CloudSubsystem,
@@ -201,7 +200,6 @@ export class ForwardPass {
         // Sky fills the background; a baked atmosphere cubemap takes precedence over a static skybox.
         // Thumbnails skip every background draw — they want a transparent one. The sky pipelines write
         // no depth: the sky must stay at the clear depth for the depth-reading passes.
-        const skyAtmo = scene.skyAtmosphere;
         this._passes.scope('sky');
         if (!this._host.thumbnailMode && this._host.passEnabled['sky']) {
             const skyPass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'sky', false,
@@ -369,7 +367,6 @@ export class ForwardPass {
         // Sky background, written with no depth: the sky renders at NDC z = w and interpolation error
         // would write some pixels a hair below 1.0, breaking the "depth == 1.0 means sky" contract
         // of the depth-reading passes (god rays, screen materials).
-        const fwdAtmo = scene.skyAtmosphere;
         if (!this._host.thumbnailMode) {
             const skyPass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'sky', false,
                                                       undefined, false);
