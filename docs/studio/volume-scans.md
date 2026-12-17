@@ -62,12 +62,28 @@ Above the rows:
 
 - **Asset**: the volume scan it shows. The line under it says its voxels, their spacing, what made the scan, its labels
   and its size, and how much has loaded.
+- **Animate**: show a sequence of scans in turn instead (a beating heart, a breathing chest, a series over time).
+  Switched on, it starts from the scan it shows.
+- **Scans, in order**: the scans it animates through. Pick each one, move it earlier or later, or take it out. **Add a
+  scan** adds one; **All, by name** lists every scan of the project in name order (`beat_1`, `beat_2`, ... `beat_10`).
 - **Under the pointer**: the scan's value under the mouse in the viewport, in its unit, and the label there.
 - **Window**: a window to read the scan by (the scan's own, or for a CT the usual ones: brain, lung, bone...), over the
   scan's histogram with the window shaded on it.
 - **Transfer function** (Tissue): the colour and the opacity of each value, from the window's low end (left) to its
   high end (right). Opacity is per millimetre: how much of what is behind one millimetre of that tissue hides.
 - **Labels**: each label's colour and an eye to show or hide it; **Show all** and **Hide all**.
+
+**Sequence** — an animated scan.
+
+| Setting | What it does |
+|---|---|
+| **Scans a second** | How many scans it shows each second of scene time: it pauses with the application, and follows its time scale. |
+| **Loop** | Start again after the last scan. Off: it stays on the last. |
+
+Each scan shows whole: the one showing stays until the next has been read, then the next replaces it in one frame, so a
+slow read holds a scan longer rather than showing half of one. Only the next scan is read ahead, so a sequence takes the
+memory of two scans whatever its length. Scans are not blended. A scan that cannot be read is left out, with a warning
+in the console. A Data Binding can give a Volume Scan its scans while the application runs ([Live data](data.md)).
 
 **Look** — how the scan is drawn.
 

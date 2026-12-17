@@ -14,6 +14,11 @@ const across = (v: number) => `${Math.round(v * 100)} %`;
 const inUnit = (n: VolumeScanNode) => (n.header?.unit ? ` (${n.header.unit})` : '');
 
 declareProperties(VolumeScanNode, 'Volume Scan', [
+    // The scans themselves are picked in the card (Animate beside the asset): these are its cadence.
+    { title: 'Sequence', when: n => n.animate, props: [
+        { key: 'scansPerSecond', label: 'Scans a second', type: Number, min: 0.01, max: 120, step: 0.5 },
+        { key: 'sequenceLoop', label: 'Loop', type: Boolean },
+    ] },
     { title: 'Look', props: [
         { key: 'mode', label: 'Draw as', type: Choice([...VOLUME_MODES], ['Tissue', 'Brightest', 'Surface']) },
         { key: 'colours', label: 'Colours', type: Choice([...VOLUME_COLOURS], ['Exact', 'In the scene\'s light']) },

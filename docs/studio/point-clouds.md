@@ -40,20 +40,12 @@ for the other files** imports the rest the same way.
 
 What a Point Cloud node shows, and how it draws it.
 
-**Point Cloud** — the node's card: where its points come from, then its look, its detail and its crop.
+**Point Cloud** — the node's card: the asset its points come from, then its look, its detail and its crop.
 
-**Source** — the points the node shows: a point cloud asset of the project, or a file it reads from a URL while the
-application runs ([Point clouds from a URL](#point-clouds-from-a-url)).
-
-| Setting | What it does |
-|---|---|
-| **Source** | **Asset**: a point cloud asset of the project, packed into the application when it is published. **URL**: a file read from a server while the application runs. |
-| **Asset** | The point cloud asset it shows. The line under it says how many points the asset holds, how many are drawn now and how many have been read. |
-| **URL** | The address of the file it reads: a Cleo-built point cloud file (**Export scan file**), or a scan file (`.ply`, `.las`, `.laz`, or a splat file's centres). Typing is committed on Enter or on leaving the field. |
-| **Sign-in** | **None**: the request carries nothing. **The page's cookies**: it carries the page's cookies for that server, for a file only signed-in people may read. |
-| **Up axis** | For a scan file: which way is up in it. **The file's own** is the one its format implies (Z for LAS and LAZ), as the import offers first; **Y up**, **Z up** or **Y down** otherwise. |
-| **Centre on the origin** | For a scan file: move its centre to the node's origin (on by default, as at import). Off, it keeps the file's own coordinates. |
-| **Show while streaming** | Off (the default): nothing is drawn until every node the view needs is read and uploaded, then the cloud appears at once. On: what has arrived is drawn from the start, coarse first, and a scan file shows a thinned preview while it downloads. |
+**Asset** — the point cloud asset it shows. The line under it says how many points the asset holds, how many are drawn
+now and how many have been read. While the application runs, a [Data Binding](data.md#assets-from-data) under the node
+can show another cloud in its place, from a server ([Point clouds from data](#point-clouds-from-data)): the card then
+says what it shows and how its load is going.
 
 **Look** — how the points are coloured, sized and shaded.
 
@@ -82,27 +74,26 @@ application runs ([Point clouds from a URL](#point-clouds-from-a-url)).
 
 Eye-dome lighting needs the deferred renderer: in the forward one, points are drawn without it.
 
-## Point clouds from a URL
+## Point clouds from data
 
-A Point Cloud node can read its points from a file on a server while the application runs, instead of from the
-application's own files.
+A Point Cloud node can show points read from a file on a server while the application runs, instead of from the
+application's own files: a [Data Binding](data.md#assets-from-data) under it names the file from a live record.
 
 1. **Export the cloud**: right-click its asset in the Assets panel ▸ **Export scan file**. It saves the asset's own
    file (`.cgpts`).
-2. **Put the file on a server** the application's page may read: the same rules as for
-   [splats from a URL](splats.md#splats-from-a-url).
-3. **Set the node's Source to URL**, and type the file's address in **URL**.
+2. **Put the file on a server** the application's page may read ([Sign-in](data.md#assets-from-data)).
+3. **Add a Data Binding under the node**, set to **Binds ▸ An asset its parent shows**, whose field names the address.
 
-A URL may also name a scan file as it came from the scanner (`.ply`, `.las`, `.laz`): the application downloads it
-and builds its octree itself, in a worker, and keeps the build in the browser's cache. With **Show while streaming** on,
-a thinned preview of the points read so far appears while a `.ply` or `.las` downloads (a `.laz` is compressed, so it
-shows only its progress), and the built cloud replaces it at the end.
+An address may also name a scan file as it came from the scanner (`.ply`, `.las`, `.laz`): the application downloads
+it and builds its octree itself, in a worker, and keeps the build in the browser's cache. Shown progressively (the
+binding's script asks for it), a thinned preview of the points read so far appears while a `.ply` or `.las` downloads
+(a `.laz` is compressed, so it shows only its progress), and the built cloud replaces it at the end.
 
-The node reads the octree's header first, then only the nodes its view needs, a range of the file at a time. With
-**Show while streaming** off (the default), the cloud appears once every node its first view needs is read and
-uploaded; from then on, finer nodes come in as the camera moves. A publish packs nothing for a node set to a URL.
-The node fires the same content events as a Gaussian Splats node: `ContentProgress`, `ContentLoaded` and
-`ContentFailed`, on the `content` channel.
+The node reads the octree's header first, then only the nodes its view needs, a range of the file at a time. By
+default the cloud appears once every node its first view needs is read and uploaded; from then on, finer nodes come in
+as the camera moves. The node fires the same content events as a Gaussian Splats node: `ContentProgress`,
+`ContentLoaded` and `ContentFailed`, on the `content` channel. Scenes saved before this kept a URL on the node itself
+(`contentSource`, `contentUrl`): those fields are ignored now.
 
 ## Picking and scripts
 

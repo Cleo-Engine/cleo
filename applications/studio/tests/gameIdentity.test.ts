@@ -109,8 +109,9 @@ describe('the game in game.bin', () => {
     // embeds the application (config.embed and the embed part); 93 live data (config.data and Data Binding nodes); 94
     // Element Models (a building imported from IFC); 95 point clouds and Gaussian splats; 96 the Player Spawn saved as
     // the Start Point (`startPoint`); 97 a splat capture's detail levels; 98 volume scans; 99 scans and models read from
-    // an address while the application runs. The application's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(99);
+    // an address while the application runs; 100 that content moved into Data Bindings that bind an asset, and Volume
+    // Scan sequences. The application's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(100);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

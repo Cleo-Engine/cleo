@@ -63,7 +63,7 @@ export class SplatStream {
 
     public setAsset(id: string): void {
         if (id === this.assetId && this._sourcesVersion === payloadSourcesVersion()) return;
-        // A node whose source is a URL reads a Cleo-built splat file from there, streamed by range (or a raw
+        // A node a Data Binding gave an address reads a Cleo-built splat file from there, streamed by range (or a raw
         // capture, built where a raw builder is set): the address ids of this kind are answered from now on.
         registerUrlPayloadKind(SPLATS_PAYLOAD, SPLATS_MAGIC);
         this.assetId = id;

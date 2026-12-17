@@ -6,7 +6,7 @@ import { Choice } from '../core/properties/types';
 import { DataFieldName, DataSourceName, PropertyPath } from '../core/scripting/fieldTypes';
 import { Node } from '../core/scene/nodes/node';
 import {
-    DataBindingNode, DATA_BINDING_TARGETS, type DataBindingTarget,
+    DataBindingNode, DATA_BINDING_MODES, DATA_BINDING_TARGETS, type DataBindingTarget,
 } from '../core/scene/nodes/dataBindingNode';
 import { DATA_MAPPING_KINDS, parseMapping, type DataMapping, type DataMappingKind } from '../data/mapping';
 import { declareProperties, nodeIdAccess, type PropertyDeclaration } from './declare';
@@ -22,6 +22,13 @@ function refreshing(decl: PropertyDeclaration<DataBindingNode>): PropertyDeclara
     };
 }
 const refresh = (decls: PropertyDeclaration<DataBindingNode>[]) => decls.map(refreshing);
+
+/** A row only a binding that writes a property has: hidden while it binds an asset for its parent to show. */
+function writing(decl: PropertyDeclaration<DataBindingNode>): PropertyDeclaration<DataBindingNode> {
+    const when = decl.when;
+    return { ...decl, when: n => n.mode !== 'asset' && (!when || when(n)) };
+}
+const writes = (decls: PropertyDeclaration<DataBindingNode>[]) => refresh(decls.map(d => (d.key === 'key' ? d : writing(d))));
 
 const TARGET_LABELS: Record<DataBindingTarget, string> = { parent: 'Its parent', node: 'A node', match: 'Matching nodes' };
 const MAPPING_LABELS: Record<DataMappingKind, string> = {
@@ -44,14 +51,16 @@ function mappingRow(key: string, field: string, decl: Omit<PropertyDeclaration<D
 declareProperties(DataBindingNode, 'Data Binding', [
     { title: '', props: refresh([
         { key: 'source', label: 'Source', type: DataSourceName },
+        { key: 'mode', label: 'Binds', type: Choice([...DATA_BINDING_MODES], ['A property', 'An asset its parent shows']) },
         { key: 'field', label: 'Field', type: DataFieldName },
-        { key: 'property', label: 'Property', type: PropertyPath },
+        writing({ key: 'property', label: 'Property', type: PropertyPath }),
         { key: 'enabled', type: Boolean },
     ]) },
-    { title: 'Writes to', props: refresh([
+    { title: 'Writes to', props: writes([
         { key: 'target', label: 'Writes to', type: Choice([...DATA_BINDING_TARGETS], DATA_BINDING_TARGETS.map(t => TARGET_LABELS[t])) },
         { key: 'targetId', label: 'Node', type: Node, when: n => n.target === 'node', ...nodeIdAccess('targetId') },
-        { key: 'key', label: 'Key', type: String, when: n => n.target !== 'match' },
+        // An asset binding reads one thing's records too: the key is the only row of this section it has.
+        { key: 'key', label: 'Key', type: String, when: n => n.mode === 'asset' || n.target !== 'match' },
         { key: 'matchIn', label: 'Match in', type: Choice(['children', 'group', 'elements'], ['Under a node', 'A group', 'Elements of a model']), when: matching },
         { key: 'matchRootId', label: 'Under', type: Node, when: n => matching(n) && n.matchIn !== 'group', ...nodeIdAccess('matchRootId') },
         { key: 'matchGroup', label: 'Group', type: String, when: n => matching(n) && n.matchIn === 'group' },
@@ -61,7 +70,7 @@ declareProperties(DataBindingNode, 'Data Binding', [
         },
         { key: 'matchVariable', label: 'Variable', type: String, when: n => matching(n) && (n.matchBy === 'variable' || n.matchBy === 'property') },
     ]) },
-    { title: 'Mapping', props: refresh([
+    { title: 'Mapping', props: writes([
         {
             key: 'mappingKind', label: 'Mapping', type: Choice([...DATA_MAPPING_KINDS], DATA_MAPPING_KINDS.map(k => MAPPING_LABELS[k])),
             get: n => n.mapping.kind,

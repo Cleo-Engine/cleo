@@ -233,6 +233,7 @@ export function remapDeep(obj: any, r: Remaps): void {
     if (key === 'pointCloudId') { obj[key] = sub(r.pointCloud ?? NO_REMAP, val); continue }
     if (key === 'splatsId') { obj[key] = sub(r.splats ?? NO_REMAP, val); continue }
     if (key === 'volumeId') { obj[key] = sub(r.volumeScan ?? NO_REMAP, val); continue }
+    if (key === 'volumeSequence' && Array.isArray(val)) { obj[key] = val.map(id => sub(r.volumeScan ?? NO_REMAP, id)); continue }
     // An Animated Sprite's link to the `.spriteanim` asset it copied, and that copy's own id (the asset's).
     if (key === 'animationSetId') { obj[key] = sub(r.spriteAnim, val); continue }
     if (key === 'animationSet' && val && typeof val === 'object' && typeof (val as any).id === 'string') {

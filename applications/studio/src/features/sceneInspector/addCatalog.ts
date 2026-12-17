@@ -862,12 +862,14 @@ export const ADD_ITEMS: AddItem[] = [
     create: async () => new SplatNode('Gaussian Splats'),
   },
   {
-    // A model read from a URL while the application runs (its Model Source card): no model of its own, and its
-    // file's meshes shown as runtime parts under it.
-    id: 'urlModel', label: 'Model (URL)', icon: ModelIcon, category: 'data', dimension: '3D', placeable: false,
+    // A model a Data Binding shows while the application runs: no model of its own, and a binding in asset mode under
+    // it, whose record's field (or script) names the file or template to show (docs/studio/data.md).
+    id: 'boundModel', label: 'Model (Data Binding)', icon: ModelIcon, category: 'data', dimension: '3D', placeable: false,
     create: async () => {
       const node = new ModelNode('Model', new Model(new Geometry(), Material.Default()))
-      node.contentSource = 'url'
+      const binding = new DataBindingNode('Data Binding')
+      binding.mode = 'asset'
+      node.addChild(binding)
       return node
     },
   },

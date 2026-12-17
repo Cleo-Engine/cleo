@@ -1,5 +1,5 @@
-// A model read from an address while the application runs (a Model node whose source is a URL;
-// docs/studio/models-and-materials.md › Models from a URL): a `.glb`, or a `.gltf` with the files it names beside it,
+// A model read from an address while the application runs (a model a Data Binding shows in a Model node;
+// docs/studio/data.md): a `.glb`, or a `.gltf` with the files it names beside it,
 // downloaded with its progress, parsed off the main thread by the host's parser (a worker: the player's remote
 // content worker, Studio's import worker), then made into models and materials here.
 //

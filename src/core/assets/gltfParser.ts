@@ -1,4 +1,4 @@
-// Where a glTF file read while the application runs is parsed (a Model node whose source is a URL,
+// Where a glTF file read while the application runs is parsed (a model a Data Binding reads from an address,
 // src/remote/modelFromUrl.ts): off the page's thread, by the host. The player parses in its remote content worker,
 // Studio in its own. A leaf, so the runtime can name the seam without carrying the reader.
 

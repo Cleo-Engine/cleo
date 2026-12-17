@@ -1,5 +1,5 @@
-// Payloads read from an address while the application runs, instead of from its own build file: a Point Cloud or a
-// Gaussian Splats node whose source is a URL asks for the id `url:<sign-in>:<address>` (urlContentKey), and the one
+// Payloads read from an address while the application runs, instead of from its own build file: a Point Cloud, a
+// Gaussian Splats or a Volume Scan node a Data Binding gave an address asks for the id `url:<sign-in>:<address>` (urlContentKey), and the one
 // opener installed here answers it for every kind registered (registerUrlPayloadKind).
 //
 // A Cleo-built file (a `.cgspl` or `.cgpts` container) is read by range, a part at a time, as the view asks: the

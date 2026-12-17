@@ -20,7 +20,7 @@ import { setDevice } from '../src/graphics/rhi/deviceHandle';
 import { Events } from '../src/core/events/hub';
 
 // Content read while the application runs: files at an address, read whole or by range, and nodes that wait until
-// their content is complete before they first show (Show while streaming off), or draw it as it comes (on).
+// their content is complete before they first show (ready), or draw it as it comes (progressive).
 
 /** An object whose every property is a function giving another such object: a device nothing is drawn with. */
 function anything(overrides: Record<string, unknown> = {}): any {
@@ -211,11 +211,12 @@ describe('a node that waits for its content', () => {
         setPayloadResolver(POINT_CLOUD_PAYLOAD, async () => ({ header: CLOUD, read: async () => { await gate; return point; } }));
     });
 
-    function splatScene(showWhileStreaming: boolean) {
+    function splatScene(progressive: boolean) {
         const scene = new Scene();
         const node = new SplatNode('Room');
         node.splatsId = 'room';
-        node.showWhileStreaming = showWhileStreaming;
+        // Progressive is a Data Binding's choice: the same asset, bound to show as it arrives.
+        if (progressive) void node.applyBoundAsset({ asset: 'room', options: { reveal: 'progressive' } }, new AbortController().signal).catch(() => {});
         scene.root.addChild(node);
         node.updateTransforms();
         return { scene, node };
@@ -244,7 +245,7 @@ describe('a node that waits for its content', () => {
         } finally { off(); }
     });
 
-    it('shows while streaming when asked, as soon as its stream has a header', async () => {
+    it('shows progressively when a binding asks, as soon as its stream has a header', async () => {
         const p = new SplatPasses(host, view, anything(), anything(), anything(), sys);
         const { scene, node } = splatScene(true);
         for (let i = 0; i < 4; i++) { p.prepare(scene); await flush(); }
@@ -259,8 +260,7 @@ describe('a node that waits for its content', () => {
         releasePart();
         for (let i = 0; i < 6; i++) { p.prepare(scene); await flush(); }
         expect(node.contentShown).toBe(true);
-        node.contentSource = 'url';
-        node.contentUrl = 'https://data.test/other.cgspl';
+        void node.applyBoundAsset({ asset: 'https://data.test/other.cgspl' }, new AbortController().signal).catch(() => {});
         serve({});
         p.prepare(scene);
         expect(node.contentShown).toBe(false);
@@ -281,32 +281,5 @@ describe('a node that waits for its content', () => {
         await run(4);
         expect(node.contentShown).toBe(true);
         expect(p.hasPoints).toBe(true);
-    });
-});
-
-describe('saving where content comes from', () => {
-    it('writes the source fields only when they differ from an asset node\'s, and reads them back', () => {
-        const node = new SplatNode('Room');
-        node.splatsId = 'room';
-        const plain = (node as any)._serializePayload();
-        expect(plain).not.toHaveProperty('contentSource');
-        expect(plain).not.toHaveProperty('showWhileStreaming');
-
-        node.contentSource = 'url';
-        node.contentUrl = 'https://data.test/room.cgspl';
-        node.contentAuth = 'cookies';
-        node.showWhileStreaming = true;
-        const json = (node as any)._serializePayload();
-        const copy = new SplatNode('Copy');
-        SplatNode.readSettings(copy, json);
-        expect(copy.contentSource).toBe('url');
-        expect(copy.contentUrl).toBe('https://data.test/room.cgspl');
-        expect(copy.contentAuth).toBe('cookies');
-        expect(copy.showWhileStreaming).toBe(true);
-        expect(copy.contentKey).toBe('url:cookies:https://data.test/room.cgspl');
-
-        const cloud = new PointCloudNode('Site');
-        PointCloudNode.readSettings(cloud, { contentSource: 'url', contentUrl: 'https://data.test/site.cgpts', contentAuth: 'nobody' });
-        expect(cloud.contentKey).toBe('url:none:https://data.test/site.cgpts');
     });
 });

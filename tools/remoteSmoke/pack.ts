@@ -1,6 +1,7 @@
 // Makes what tools/remoteSmoke.mjs shows: a small published web application whose Point Cloud, Gaussian Splats and
-// Model nodes read their content from URLs on another origin, each once waiting until its content is complete and
-// once showing it while it streams in, and the content files themselves: a Cleo-built splat file and point cloud
+// Model nodes show what a Data Binding child asks for: content at URLs on another origin, named by records the page
+// hands a `page` data source. Each kind once waits until its content is complete (ready) and once shows it as it
+// streams in (progressive, chosen by its binding's script), and the content files themselves: a Cleo-built splat file and point cloud
 // file, the raw capture and survey they were built from (built again by the player), and a small .glb.
 //
 // Every file is made here (the synthetic survey and capture of tools/scanSmoke/pack.ts): nothing is downloaded and
@@ -90,9 +91,23 @@ function boxesGlb(): Uint8Array {
 
 const node = (extra: any) => ({ position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [], ...extra });
 
-/** Watches every URL node each frame and reports, for each, whether it was ever drawn before its content was complete. */
-const DRIVER = `function(__cleoImport, __cleoExports) {
+/** The nodes shown, and whether each shows its content progressively. */
+const SHOWN: Record<string, boolean> = { splatsBuilt: false, splatsRaw: true, cloudBuilt: false, cloudRaw: true, modelWait: false, modelShow: true };
+
+/** A binding's script that asks for its record's asset to show as it arrives. */
+const PROGRESSIVE = `function(__cleoImport, __cleoExports) {
+  this.onRecord = function (record, binding) {
+    binding.request({ asset: record.values.asset, options: { reveal: 'progressive' } }).catch(function () {});
+  };
+}`;
+
+/**
+ * Hands the content source its records once (the page's part), and watches every bound node each frame: reports, for
+ * each, whether it was ever drawn before its content was complete.
+ */
+const driver = (assets: Record<string, string>) => `function(__cleoImport, __cleoExports) {
   this.onUpdate = function () {
+    if (!this.fed) { this.fed = true; __cleoImport('cleo').Data.push('Content', ${JSON.stringify(Object.entries(assets).map(([id, asset]) => ({ id, asset })))}); }
     const scene = this.scene, view = window.REMOTE_VIEW, cam = scene.getNodeById('camera');
     if (view && view !== this.seen) {
       this.seen = view;
@@ -101,17 +116,19 @@ const DRIVER = `function(__cleoImport, __cleoExports) {
       cam.setRotation([-Math.asin(d[1] / l) * 180 / Math.PI, Math.atan2(d[0], d[2]) * 180 / Math.PI, 0]);
     }
     const stats = window.REMOTE_STATS ??= {};
-    for (const id of ${JSON.stringify(['splatsBuilt', 'splatsRaw', 'cloudBuilt', 'cloudRaw', 'modelWait', 'modelShow'])}) {
+    const shown = ${JSON.stringify(SHOWN)};
+    for (const id of Object.keys(shown)) {
       const n = scene.getNodeById(id);
       if (!n) continue;
       const s = stats[id] ??= { earlyDraw: false, partialDraw: false, frames: 0 };
       s.frames++;
       const revealed = n.contentReveal.revealed;
-      const drawn = n.urlParts ? n.urlParts.length > 0 : n.contentShown && (n.drawnSplats ?? n.drawnPoints ?? 0) > 0;
-      if (drawn && !revealed) { s.partialDraw = true; if (!n.showWhileStreaming) s.earlyDraw = true; }
-      const load = n.urlLoad ?? n.contentLoad;
-      Object.assign(s, { revealed, show: n.showWhileStreaming, phase: load ? load.phase : null, message: load ? load.message : (n.stream && n.stream.message) || null,
-        parts: n.urlParts ? n.urlParts.length : undefined, drawnSplats: n.drawnSplats, drawnPoints: n.drawnPoints });
+      const drawn = n.boundParts ? n.boundParts.length > 0 : n.contentShown && (n.drawnSplats ?? n.drawnPoints ?? 0) > 0;
+      if (drawn && !revealed) { s.partialDraw = true; if (!shown[id]) s.earlyDraw = true; }
+      const state = n.boundAssetState, load = n.contentLoad;
+      Object.assign(s, { revealed, show: shown[id], phase: state ? state.phase : null, load: load ? load.phase : null,
+        message: state && state.message || (n.stream && n.stream.message) || null,
+        parts: n.boundParts ? n.boundParts.length : undefined, drawnSplats: n.drawnSplats, drawnPoints: n.drawnPoints });
     }
   };
 }`;
@@ -139,6 +156,12 @@ export async function writeRemoteSmoke(out: string, contentUrl: string, backend?
     mkdirSync(dir, { recursive: true });
     const placeholder = { geometry: serializeGeometry(new Geometry()), material: Material.Default().serialize() };
     const url = (file: string) => `${contentUrl}/${file}`;
+    const assets: Record<string, string> = {
+        splatsBuilt: url('capture.cgspl'), splatsRaw: url('capture.ply'), cloudBuilt: url('survey.cgpts'), cloudRaw: url('survey.las'),
+        modelWait: url('boxes.glb'), modelShow: url('boxes.glb?show'),
+    };
+    // Each content node's Data Binding: the content source's record for the node, by its id.
+    const bound = (id: string) => [node({ type: 'dataBinding', name: 'Content', id: `${id}Binding`, source: 'Content', key: id, field: 'asset', mode: 'asset' })];
     // Six nodes side by side, the site's centred cloud far behind them (300 m wide).
     const data: any = {
         version: 2, entry: 'main',
@@ -146,18 +169,19 @@ export async function writeRemoteSmoke(out: string, contentUrl: string, backend?
             node({ type: 'camera', name: 'Camera', id: 'camera', position: [0, 3, 14], rotation: [0, 180, 0], active: true, camera: { type: 'perspective', fov: 60, near: 0.1, far: 3000 } }),
             node({ type: 'node', name: 'Driver', id: 'driver' }),
             node({ type: 'light', name: 'Sun', id: 'sun', rotation: [40, 150, 0], lightType: 'directional', castShadows: false, light: { unit: 'photometric', color: [1, 1, 1], intensity: 20000 } }),
-            node({ type: 'splats', name: 'Splats built', id: 'splatsBuilt', position: [-6, 1, 0], contentSource: 'url', contentUrl: url('capture.cgspl') }),
-            node({ type: 'splats', name: 'Splats raw', id: 'splatsRaw', position: [-2, 1, 0], contentSource: 'url', contentUrl: url('capture.ply'), showWhileStreaming: true }),
-            node({ type: 'pointCloud', name: 'Cloud built', id: 'cloudBuilt', position: [-150, -40, -400], contentSource: 'url', contentUrl: url('survey.cgpts') }),
-            node({ type: 'pointCloud', name: 'Cloud raw', id: 'cloudRaw', position: [150, -40, -400], contentSource: 'url', contentUrl: url('survey.las'), showWhileStreaming: true }),
-            node({ type: 'model', name: 'Model waits', id: 'modelWait', position: [2, 0, 0], model: placeholder, contentSource: 'url', contentUrl: url('boxes.glb') }),
-            node({ type: 'model', name: 'Model shows', id: 'modelShow', position: [6, 0, 0], model: placeholder, contentSource: 'url', contentUrl: url('boxes.glb?show'), showWhileStreaming: true }),
+            node({ type: 'splats', name: 'Splats built', id: 'splatsBuilt', position: [-6, 1, 0], children: bound('splatsBuilt') }),
+            node({ type: 'splats', name: 'Splats raw', id: 'splatsRaw', position: [-2, 1, 0], children: bound('splatsRaw') }),
+            node({ type: 'pointCloud', name: 'Cloud built', id: 'cloudBuilt', position: [-150, -40, -400], children: bound('cloudBuilt') }),
+            node({ type: 'pointCloud', name: 'Cloud raw', id: 'cloudRaw', position: [150, -40, -400], children: bound('cloudRaw') }),
+            node({ type: 'model', name: 'Model waits', id: 'modelWait', position: [2, 0, 0], model: placeholder, children: bound('modelWait') }),
+            node({ type: 'model', name: 'Model shows', id: 'modelShow', position: [6, 0, 0], model: placeholder, children: bound('modelShow') }),
         ] }) } },
         config: {
             graphics: { clearColor: [0.35, 0.4, 0.48, 1], ...(backend ? { backend } : {}) },
             render: { exposure: 1 },
             physics: { gravity: [0, -9.81, 0], backend: 'cannon', worker: 'off' },
             features: [...enabledFeatures([])].sort(),
+            data: { sources: [{ id: 'content', name: 'Content', transport: 'page', key: 'id' }] },
         },
         shaderLibrary: selectShaders(library, { programs: undefined, programModules: programModules(), webgl2: true, leaveOut: new Set() }),
     };
@@ -174,7 +198,8 @@ export async function writeRemoteSmoke(out: string, contentUrl: string, backend?
     writeFileSync(path.join(dir, CLEO_BRAND_FONT.font), readFileSync(path.join(BRAND, 'outfit.ttf')));
     const packed = await packGameBinForPlay(data);
     writeFileSync(path.join(dir, 'game.bin'), new Uint8Array(packed.buffer));
-    writeFileSync(path.join(dir, 'game.scripts.js'), `window.CLEO_GAME_SCRIPTS = { driver: ${DRIVER} };\nwindow.CLEO_GAME_MODULES = {};\n`);
+    const scripts = [`driver: ${driver(assets)}`, ...Object.keys(SHOWN).filter(id => SHOWN[id]).map(id => `${id}Binding: ${PROGRESSIVE}`)];
+    writeFileSync(path.join(dir, 'game.scripts.js'), `window.CLEO_GAME_SCRIPTS = { ${scripts.join(', ')} };\nwindow.CLEO_GAME_MODULES = {};\n`);
     return { files: files.length, gameMB: +(packed.buffer.byteLength / 1e6).toFixed(2), scans: packed.manifest?.scans?.length ?? 0 };
 }
 

@@ -6,11 +6,9 @@ import { CLASS_SLOTS, defaultClassColor } from "../../../pointClouds/classes";
 import { levelSpacing, readPoint, POINT_STRIDE, type OctreeNode, type PointRecord } from "../../../pointClouds/container";
 import { selectNodes, type LodSelection } from "../../../pointClouds/lod";
 import { PointCloudStream } from "../../../pointClouds/streamer";
-import type { ContentAuth } from "../../assets/httpRanges";
-import { BoundScanContent, ContentReveal, contentKeyOf, contentLoadState, readContentSource, streamKeyOf, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import { BoundScanContent, ContentReveal, contentLoadState, streamKeyOf } from "./contentSource";
 import { URL_PAYLOAD_PREFIX } from "../../assets/payloadSources";
 import type { BoundAssetAccess, BoundAssetRequest, BoundAssetState, BoundAssetTarget } from "../boundAsset";
-import type { UrlUp } from "../../assets/remotePayloads";
 
 /** What a point is coloured by. */
 export type PointColorMode = 'rgb' | 'intensity' | 'elevation' | 'classification';
@@ -58,18 +56,9 @@ const PICK_NODE_STRIDE = 2 ** 24;
  * Points are unlit: they show the colour they were scanned with, or their intensity, height or class. Eye-dome
  * lighting shades their edges so the shapes read without any light in the scene.
  */
-export class PointCloudNode extends Node implements ContentSourceFields, BoundAssetTarget {
-    /** The point cloud asset shown (when {@link contentSource} is `asset`). */
+export class PointCloudNode extends Node implements BoundAssetTarget {
+    /** The point cloud asset shown (unless a Data Binding shows another: {@link boundContent}). */
     public pointCloudId: string = '';
-    /** Its asset, or a file read from {@link contentUrl} while the application runs (src/core/scene/nodes/contentSource.ts). */
-    public contentSource: ContentSourceKind = 'asset';
-    public contentUrl: string = '';
-    public contentAuth: ContentAuth = 'none';
-    /** A capture file read from the URL: built with this up axis ('auto': its format's), centred on the node or not. */
-    public contentUp: UrlUp = 'auto';
-    public contentCentre: boolean = true;
-    /** Draw points as they arrive (true), or only once the view's are all read and uploaded (false). */
-    public showWhileStreaming: boolean = false;
     public colorMode: PointColorMode = 'rgb';
     /** Colours for the elevation mode, low to high (sRGB). */
     public elevationGradient: Gradient = defaultElevationGradient();
@@ -139,11 +128,11 @@ export class PointCloudNode extends Node implements ContentSourceFields, BoundAs
 
     /** Whether it draws its content as it arrives. */
     private get _progressive(): boolean {
-        return this.boundContent.key !== null ? this.boundContent.progressive : this.showWhileStreaming;
+        return this.boundContent.key !== null && this.boundContent.progressive;
     }
 
     /** The id the stream reads: the asset's, or the address's. */
-    public get contentKey(): string { return this.boundContent.key ?? contentKeyOf(this, this.pointCloudId); }
+    public get contentKey(): string { return this.boundContent.key ?? this.pointCloudId; }
     /** The address's download state (null for an asset). */
     public get contentLoad() {
         const key = this.contentKey;
@@ -151,7 +140,7 @@ export class PointCloudNode extends Node implements ContentSourceFields, BoundAs
     }
     /**
      * Whether the last view's nodes were all read (nothing more to read for it, or nothing more that fits): what a
-     * node waits for before it first shows, unless it shows while streaming.
+     * node waits for before it first shows, unless it shows its content progressively.
      */
     public get cutComplete(): boolean { return this._cutComplete; }
     /** Whether the renderer may draw it now. */
@@ -197,7 +186,7 @@ export class PointCloudNode extends Node implements ContentSourceFields, BoundAs
         const stream = this.stream;
         const key = this.contentKey;
         this.contentReveal.follow(key);
-        // While a capture file builds, a node that shows while streaming draws the preview of what has arrived.
+        // While a capture file builds, a node that shows its content progressively draws the preview of what has arrived.
         const streamKey = streamKeyOf('pointCloud', key, this._progressive);
         const onPreview = streamKey !== key;
         if (stream.assetId !== streamKey) stream.setAsset(streamKey);
@@ -351,7 +340,6 @@ export class PointCloudNode extends Node implements ContentSourceFields, BoundAs
             shape: this.shape, pointBudget: this.pointBudget, detail: this.detail,
             edlStrength: this.edlStrength, edlRadius: this.edlRadius, brightness: this.brightness,
             cropEnabled: this.cropEnabled, cropMin: this.cropMin.slice(), cropMax: this.cropMax.slice(),
-            ...writeContentSource(this),
         };
     }
 
@@ -361,7 +349,6 @@ export class PointCloudNode extends Node implements ContentSourceFields, BoundAs
         const vec = (v: unknown, fallback: [number, number, number]): [number, number, number] =>
             Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && Number.isFinite(x)) ? [v[0], v[1], v[2]] : fallback;
         if (typeof json.pointCloudId === 'string') node.pointCloudId = json.pointCloudId;
-        readContentSource(node, json);
         if (POINT_COLOR_MODES.includes(json.colorMode)) node.colorMode = json.colorMode;
         if (json.elevationGradient) node.elevationGradient = parseGradient(json.elevationGradient, defaultElevationGradient());
         if (json.intensityGradient) node.intensityGradient = parseGradient(json.intensityGradient, defaultIntensityGradient());

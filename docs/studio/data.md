@@ -57,7 +57,8 @@ A Data Binding writes one field of a source into a property of a node, every tim
 | Setting | Meaning |
 |---|---|
 | **Source** | The data source it reads. |
-| **Field** | The value it writes. |
+| **Binds** | **A property** (the usual case): it writes the reading into a property. **An asset its parent shows**: each record names content its parent loads and shows ([Assets from data](#assets-from-data)). |
+| **Field** | The value it writes, or, binding an asset, the field naming the asset. |
 | **Property** | What it writes into, by its path: `visible`, `position`, `light.intensity`, `model.material.properties.baseColor`, a UI Text's `text`, a variable's `variables.temp.value`. Writing to elements: `color`, `visible` or `highlight`. |
 | **Enabled** | It writes. Off: it leaves the nodes as they are. |
 | **Writes to** | **Its parent** (where it is put, the usual case), **A node** it names, or **Matching nodes**: every node whose name or variable equals a record's key, each written from its own record. |
@@ -84,3 +85,73 @@ A Data Binding writes one field of a source into a property of a node, every tim
 | **When stale** | When the reading is older than the source's **Stale after**: **Keep the last** value, or **Write a value** (a grey for a dead sensor). |
 
 A matching binding looks for its nodes again when nodes are added or removed, and every second.
+
+## Assets from data
+
+A Data Binding set to **Binds ▸ An asset its parent shows** has its parent load content a record names while the
+application runs: a model, a point cloud or a capture from a server, a scan, a sound, an image. The application stays
+small, and what it shows follows the data: the scan of the room a sensor reports, the model of the part on the line, the
+alarm a machine's state calls for. Put the binding under the node that shows the content, pick its **Source**, its
+**Key** (the thing whose records it follows; empty: any) and the **Field** that names the asset. **Add ▸ Data ▸ Model
+(Data Binding)** makes an empty Model with such a binding under it.
+
+| Parent | What a record's asset may name | What it shows |
+|---|---|---|
+| **Model** | The address of a `.glb` (or a `.gltf` with its files beside it), or the name or id of a template of the project. | Its meshes as parts under the node, placed as the file places them. |
+| **Point Cloud** | The address of a Cleo-built point cloud file (**Export scan file**), or of a `.ply`, `.las` or `.laz` scan; or a point cloud asset's id. | The points, read as the view needs them. |
+| **Gaussian Splats** | The address of a Cleo-built splat file, or of a `.ply`, `.splat` or `.spz` capture; or a splat asset's id. | The capture, read as the view needs it. |
+| **Volume Scan** | The address of a Cleo-built volume scan file, or a volume scan asset's id. | The scan, or a [sequence](volume-scans.md#the-volume-scan-card) of them. |
+| **Sound** | The address of an audio file, or a sound's id. | The sample it plays; voices playing start again with it. |
+| **Sprite** | The address of an image, or a texture's id. | The whole image, in place of its tile. |
+
+Only the latest record's asset shows. A new record cancels one still loading, the same asset again loads nothing, and
+when a load fails the node keeps what it showed. Disabling the binding stops what is loading and keeps what shows;
+moving it or taking it out takes its content out of its parent. What a binding shows is the running application's:
+it is never saved, not listed in the scene tree, and a publish packs nothing for an address. A model's parts and the
+point cloud's or capture's content fire the content events at their node (**ContentProgress**, **ContentLoaded** and
+**ContentFailed**, on the `content` channel). The card's **Live** section says what the parent shows and how its load
+is going.
+
+**Sign-in** — a request to an address signs in as the binding's source says: with **Auth ▸ Cookies**, it carries the
+page's cookies for that server. A script never handles credentials. The server must let the application's page read
+the file: an `Access-Control-Allow-Origin` header naming the page's origin, `Access-Control-Expose-Headers:
+Content-Range` for the files read by range (point clouds, splats, volume scans), and with cookies
+`Access-Control-Allow-Credentials: true` and the origin named rather than `*`. When a request cannot be made, the
+Logger says so.
+
+**Ready or progressive** — by default a model's new parts, or a volume scan, replace what showed in one frame once they
+are all in, images included. A point cloud or capture reads one file at a time, so it goes blank when a new one starts
+and appears at once when its view's content is read. A binding's script can ask for **progressive** instead: the
+content shows as it arrives, and a raw scan or capture shows a thinned preview while it builds.
+
+**A script on the binding** chooses instead of the field. Its `onRecord(record, binding)` gets each new record, the
+parent typed as the script expects (`binding.parent`), a `signal` the next record aborts, and `binding.request()`:
+
+```ts
+import { DataBindingNode, type DataBindingContext, type DataRecord, type ModelNode, Material } from 'cleo'
+
+export default class PartModel extends DataBindingNode {
+  private xray = Material.Default()
+
+  onRecord(record: DataRecord, binding: DataBindingContext<ModelNode>) {
+    const url = `https://parts.example.com/${record.values.partNumber}.glb`
+    binding.request({
+      asset: url,
+      options: {
+        reveal: 'progressive',
+        // Every part drawn in one material while the part is out of tolerance.
+        material: record.values.status === 'fault' ? this.xray : undefined,
+        // Each part before it shows: fill in a missing material, drop textures, tint.
+        process: part => { part.castShadows = false },
+      },
+    })
+  }
+}
+```
+
+What `options` holds depends on the parent: a Model's `reveal`, `material` and `process`; a Point Cloud's or Gaussian
+Splats node's `reveal`, and for a raw file at an address its `up` axis (`'auto'`, `'y'`, `'z'`, `'-y'`) and `centre`; a
+Volume Scan's `reveal`, `sequence` (the scans to animate through), `scansPerSecond` and `loop`; a Sound's `play`
+(start playing once it is in). `binding.request()` resolves once the content shows and rejects with why it could not. The
+node's own `boundAssetState` says where its bound content is (`loading`, `ready` or `failed`, its progress and
+message).

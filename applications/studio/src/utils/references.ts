@@ -408,10 +408,14 @@ export function collectReferencedSplatIds(scene: Scene | null | undefined): Set<
   return set
 }
 
-/** VOLUME SCAN asset ids a scene's Volume Scan nodes show (linked by id, like a point cloud). */
+/** VOLUME SCAN asset ids a scene's Volume Scan nodes show (linked by id, like a point cloud), their sequences' too. */
 export function collectReferencedVolumeScanIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
-  for (const node of scene?.volumeScanNodes ?? []) if (node.volumeId && !node.isEditorOwned) set.add(node.volumeId)
+  for (const node of scene?.volumeScanNodes ?? []) {
+    if (node.isEditorOwned) continue
+    if (node.volumeId) set.add(node.volumeId)
+    for (const id of node.volumeSequence) if (id) set.add(id)
+  }
   return set
 }
 

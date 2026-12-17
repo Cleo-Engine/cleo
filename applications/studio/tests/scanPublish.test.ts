@@ -29,15 +29,14 @@ describe('scans in a published game', () => {
     expect([...out]).toEqual([['site', 'pointCloud'], ['room', 'splats']])
   })
 
-  it('packs nothing for a node that reads its content from a URL, but still what is under it', () => {
-    const out = new Map<string, 'pointCloud' | 'splats'>()
+  it('packs a node\'s own scan whatever its old URL fields said, and every scan of a Volume Scan\'s sequence', () => {
+    const out = new Map<string, 'pointCloud' | 'splats' | 'volumeScan'>()
     collectScanIds({ type: 'node', children: [
-      { type: 'splats', splatsId: 'room', contentSource: 'url', contentUrl: 'https://data.test/room.cgspl', children: [
-        { type: 'pointCloud', pointCloudId: 'site' },
-      ] },
-      { type: 'pointCloud', pointCloudId: 'yard', contentSource: 'url', contentUrl: 'https://data.test/yard.cgpts' },
+      // Retired fields: ignored, so its own asset is packed like any other.
+      { type: 'splats', splatsId: 'room', contentSource: 'url', contentUrl: 'https://data.test/room.cgspl' },
+      { type: 'volumeScan', volumeId: 'head', animate: true, volumeSequence: ['beat1', 'beat2', '', 7] },
     ] }, out)
-    expect([...out]).toEqual([['site', 'pointCloud']])
+    expect([...out]).toEqual([['room', 'splats'], ['head', 'volumeScan'], ['beat1', 'volumeScan'], ['beat2', 'volumeScan']])
   })
 
   for (const kind of ['blob', 'buffer'] as const) {

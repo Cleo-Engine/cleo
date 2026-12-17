@@ -1,6 +1,6 @@
 # Public API classes and change review
 
-Accepted 2026-12-17 for the [independent API work](engine-architecture-plan.md#cleanup-and-api-16-18-20).
+Accepted 2026-12-17 for the [independent API work](engine-architecture-plan.md#independent-work).
 
 ## Context
 

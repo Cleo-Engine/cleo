@@ -190,9 +190,9 @@ describe('the Point Cloud node', () => {
 
     it('picks the point a ray passes nearest and tells what it is', async () => {
         const { node } = placed();
-        // Drawn as it streams: with no renderer here, nothing says its content is complete, and a waiting node
-        // cannot be picked.
-        node.showWhileStreaming = true;
+        // With no renderer here nothing says its content is complete, and a waiting node cannot be picked: say it.
+        node.contentReveal.follow(node.contentKey);
+        node.contentReveal.reveal(node);
         for (let f = 0; f < 4; f++) { node.chooseNodes(view, f); await flush(); }
         const origin = vec3.fromValues(5, 1, -10);
         const hit = node.raycastNode(origin, [0, 0, 1], 100);

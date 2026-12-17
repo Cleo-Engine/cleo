@@ -223,9 +223,12 @@ header (without the part table) and each part as a chunk of its own, stored as i
 before a scene: a node asks for its asset's parts one at a time while the scene runs, each a range read of game.bin.
 They belong to the `pointClouds` and `splats` features, chunks of their own. Player contract 95; a Gaussian Splats
 node's `splatBudget` and `detail`, and the splat payload's tree of detail levels (version 2), contract 97. Volume scans
-(the `volumeScans` feature, its payload a `volumeScan` among the manifest's `scans`), contract 98. A node set to read
-from a URL saves `contentSource: 'url'`, `contentUrl`, `contentAuth` (when not `none`), `showWhileStreaming` (when on),
-and for a capture file `contentUp` (when not `auto`) and `contentCentre` (when off), and packs no scan; contract 99.
+(the `volumeScans` feature, its payload a `volumeScan` among the manifest's `scans`), contract 98. Contract 99
+added fields for reading a node's content from a URL (`contentSource`, `contentUrl`, `contentAuth`,
+`showWhileStreaming`, `contentUp`, `contentCentre`); they are retired: read and ignored, and never written. Content
+from an address comes from a Data Binding under the node, at run time only, and saves nothing on the node. A Volume
+Scan animating through a sequence saves `animate`, `volumeSequence` (asset ids, each packed like `volumeId`),
+`scansPerSecond` and `sequenceLoop`; a Data Binding that binds an asset saves `mode: 'asset'`. Contract 100.
 
 ### Player contract
 

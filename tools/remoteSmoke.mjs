@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Content read from URLs in a published application: makes a small web application whose Point Cloud, Gaussian
-// Splats and Model nodes read their content from another origin (tools/remoteSmoke/pack.ts), serves that content
+// Splats and Model nodes show content from another origin through Data Bindings (tools/remoteSmoke/pack.ts), serves that content
 // with CORS and Range at a throttled rate, opens the application in Electron, and reports per node whether it was
-// ever drawn before its content was complete, whether those set to show while streaming did draw early, and whether
+// ever drawn before its content was complete, whether those shown progressively did draw early, and whether
 // each loaded in the end. Saves a picture early in the load and one at the end.
 //
 //   node tools/remoteSmoke.mjs [outDir]          (run `npm run build:player` first)
@@ -10,8 +10,8 @@
 //   SMOKE_RATE=<bytes a second>   how fast the content server sends (default 4 MB/s)
 //   SMOKE_ELECTRON=<path>         the Electron to run (default: applications/app-kit/desktop's)
 //
-// Exits 1 if a node failed to load, a waiting node drew before its content was complete, or a node set to show while
-// streaming never drew early.
+// Exits 1 if a node failed to load, a waiting node drew before its content was complete, or a node shown progressively
+// never drew early.
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { closeSync, existsSync, mkdirSync, openSync, readSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -125,7 +125,7 @@ const report = JSON.parse(readFileSync(path.join(out, 'report.json'), 'utf8'));
 if (!report || report.error || !report.stats) { console.error('FAIL', report?.error ?? 'no report', '\n' + (report?.log ?? []).join('\n')); process.exit(1); }
 console.log(`loaded in ${report.loadS.toFixed(1)} s`);
 for (const [id, s] of Object.entries(report.stats))
-  console.log(`${id.padEnd(11)} ${s.show ? 'shows while streaming' : 'waits               '}  ${s.revealed ? 'loaded' : 'NOT loaded'} (${s.phase ?? '-'})  drew early: ${s.partialDraw}${s.parts !== undefined ? `  parts ${s.parts}` : ''}${s.message ? '  ' + s.message : ''}`);
+  console.log(`${id.padEnd(11)} ${s.show ? 'progressive' : 'ready      '}  ${s.revealed ? 'loaded' : 'NOT loaded'} (${s.phase ?? '-'})  drew early: ${s.partialDraw}${s.parts !== undefined ? `  parts ${s.parts}` : ''}${s.message ? '  ' + s.message : ''}`);
 if (report.log.length) console.log('log:\n' + report.log.join('\n'));
 const stats = Object.values(report.stats);
 const checks = [

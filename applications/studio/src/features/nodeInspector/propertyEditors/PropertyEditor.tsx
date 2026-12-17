@@ -5,7 +5,6 @@ import RigSlot from './RigSlot';
 import MorphsSlot from '../../morphs/MorphsSlot'
 import FaceNodeEditor from '../../face/FaceNodeEditor'
 import ModelSlot from './ModelSlot'
-import { ModelSourceCard, showsModelSource } from '../../remoteContent/ModelSourceCard'
 import SocketAttachSlot from './SocketAttachSlot'
 import SkyboxEditor from './SkyboxEditor'
 import TransformEditor from './TransformEditor'
@@ -121,10 +120,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
         <fieldset disabled={ro} className={`${ro ? 'opacity-60' : ''} border-0 m-0 p-0 min-w-0`}>
           {/* Models and decals: the one predicate every material helper uses, so the slot shows exactly
               where linking, save propagation and deletion work. */}
-          {/* A model read from a URL while the application runs (Add ▸ Model (URL)): where from, and how it is going. */}
-          { props.node instanceof ModelNode && props.node.nodeType === 'model' && showsModelSource(props.node) && <ModelSourceCard node={props.node} /> }
-          {/* Not on a model read from a URL: its materials are its file's, and the node's own model is only a stand-in. */}
-          { nodeSupportsMaterial(props.node) && !(props.node instanceof ModelNode && props.node.contentSource === 'url') && <fieldset disabled={lock.locked} title={lock.locked ? lock.reason : undefined} className='border-0 m-0 p-0 min-w-0'><MaterialSlot node={props.node} /></fieldset> }
+          { nodeSupportsMaterial(props.node) && <fieldset disabled={lock.locked} title={lock.locked ? lock.reason : undefined} className='border-0 m-0 p-0 min-w-0'><MaterialSlot node={props.node} /></fieldset> }
           {/* A node that IS a skinned model, or is the ROOT of an instance holding one — `ownSkinnedModelNodeOf`,
               never a subtree search, so the section is about the selected node rather than anything below it.
               It renders away otherwise. The only animation and ragdoll section on a model node: the skeleton

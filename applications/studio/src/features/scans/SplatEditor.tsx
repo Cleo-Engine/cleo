@@ -8,10 +8,10 @@ import { SplatsIcon } from '../sceneInspector/nodeIcons'
 import DeclaredSections from '../properties/DeclaredSections'
 import { formatBytes, formatCount, type ScanAsset } from '../../utils/scanAssets'
 import { cropIsDefault, fitCropToScan } from '../../utils/scanNodes'
-import { ContentSourceRows } from '../remoteContent/ContentSourceRows'
+import { ContentRows } from '../remoteContent/ContentRows'
 
-// The Gaussian Splats card (docs/studio/splats.md): where its capture comes from (an asset, or a URL) and how it
-// shows while it streams in, how much of it the view draws and how much is read, then its look, detail and crop rows.
+// The Gaussian Splats card (docs/studio/splats.md): the asset its capture comes from (or what a Data Binding shows
+// instead while the application runs), how much of it the view draws and how much is read, then its look, detail and crop rows.
 
 export function SplatEditor({ node }: { node: SplatNode }) {
   const { eventEmitter } = useCleoEngine()
@@ -20,7 +20,8 @@ export function SplatEditor({ node }: { node: SplatNode }) {
   const changed = () => { eventEmitter.emit('SCENE_CHANGED', { kind: 'component', node }); bump(x => x + 1) }
   const assets = library.splatAssets ?? []
   const asset = assets.find(a => a.id === node.splatsId)
-  const byAsset = node.contentSource === 'asset'
+  // Showing its own asset (not what a Data Binding under it asks for while the application runs).
+  const byAsset = node.boundAssetState === null
   const stream = node.stream
   const loading = stream.status === 'loading' || stream.pending > 0 || node.pendingNodes > 0
   // The counts move while the view's detail levels arrive.
@@ -34,7 +35,7 @@ export function SplatEditor({ node }: { node: SplatNode }) {
     <DocScope page='studio/splats'>
       <Collapsable title='Gaussian Splats' icon={<SplatsIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='node.splats' defaultOpen>
         <div className='w-full p-2'>
-          <ContentSourceRows node={node} onChange={changed} captures
+          <ContentRows node={node}
             progress={{ load: node.contentLoad, status: stream.status, message: stream.message, pending: stream.pending > 0 || node.pendingNodes > 0 }}
             asset={
               <Select value={node.splatsId} className='w-full'

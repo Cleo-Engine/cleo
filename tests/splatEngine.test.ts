@@ -225,9 +225,9 @@ describe('the Gaussian Splats node', () => {
 
     it('sorts what it draws for the view, and picks a splat of it', async () => {
         const { node } = placed();
-        // Drawn as it streams: with no renderer here, nothing says its content is complete, and a waiting node
-        // cannot be picked.
-        node.showWhileStreaming = true;
+        // With no renderer here nothing says its content is complete, and a waiting node cannot be picked: say it.
+        node.contentReveal.follow(node.contentKey);
+        node.contentReveal.reveal(node);
         for (let f = 1; f < 5; f++) { node.chooseNodes(view(10), f); await flush(); }
         const drawn = node.drawnNodes;
         const sets = drawn.map((n, k) => ({ node: n, count: header.partCounts[n], pages: new Uint32Array([k]) }));

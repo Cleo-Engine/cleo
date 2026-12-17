@@ -18,23 +18,11 @@ import { Node } from "./node";
 import type { SkinnedCloth } from "../../../physics/cloth/skinnedCloth";
 import { featureFactory } from "../../features/registry";
 import type { NodeType } from "./nodeType";
-import type { ContentAuth } from "../../assets/httpRanges";
-import { parseUrlKey, urlContentKey } from "../../assets/remotePayloads";
-import { ContentReveal, readContentSource, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import { ContentReveal } from "./contentSource";
 import type { BoundAssetAccess, BoundAssetRequest, BoundAssetState, BoundAssetTarget, BoundModelOptions } from "../boundAsset";
 
-/** What the parts of a model read from a URL are named (runtime children: never saved, not listed in Studio's tree). */
+/** What the parts a Data Binding shows in a Model node are named (runtime children: never saved, not listed in Studio's tree). */
 export const URL_PART_PREFIX = '__content_part__';
-
-/** Where a Model node's URL load is. */
-export interface UrlModelLoad {
-    phase: 'downloading' | 'building' | 'ready' | 'failed';
-    /** Bytes downloaded (or files, for a .gltf's own), or the parse's share done (0..1) while building. */
-    done: number;
-    total: number;
-    /** Why it failed, or (ready) which images it names could not be read. */
-    message: string | null;
-}
 
 /**
  * How far a skinned model's bind-pose bounds are inflated, as a CULLING margin: the mesh deforms on the
@@ -99,21 +87,10 @@ export function skinRestTransform(skin: Skin | null | undefined, jointIndex = 0)
  * The renderable node: a `Model` or `AnimatedModel` plus its animator, physics bounds and BVH.
  */
 
-export class ModelNode extends Node implements ContentSourceFields, BoundAssetTarget {
+export class ModelNode extends Node implements BoundAssetTarget {
     private _model: Model | AnimatedModel;
-    // Where its model comes from: its own (saved with it), or a .glb/.gltf read from a URL while the application runs
-    // (src/remote/urlModelContent.ts), shown as runtime parts under it. See contentSource.ts.
-    private _contentSource: ContentSourceKind = 'asset';
-    private _contentUrl = '';
-    private _contentAuth: ContentAuth = 'none';
-    /** Show each part of a URL model as soon as it is made (true), or the whole model once its images are in (false). */
-    public showWhileStreaming = false;
-    /** When the URL model first showed, and its events. */
+    /** When the content a Data Binding asked for first showed, and its events. */
     public readonly contentReveal = new ContentReveal();
-    private _urlKey = '';
-    private _urlGeneration = 0;
-    private _urlParts: ModelNode[] = [];
-    private _urlLoad: UrlModelLoad | null = null;
     /** What a Data Binding child shows in it (src/remote/boundModelContent.ts): runtime parts, never saved. */
     private _boundParts: Node[] = [];
     private _boundState: BoundAssetState | null = null;
@@ -202,7 +179,6 @@ export class ModelNode extends Node implements ContentSourceFields, BoundAssetTa
                     animationMappings: animationMappings,
                     stateMachine: stateMachine,
                     ragdoll: this._ragdollConfig,
-                    ...writeContentSource(this),
                     // This placement's own morph values (setMorph, the inspector), only when it has any.
                     ...(morphs ? { morphOverrides: morphs } : {}),
         };
@@ -223,7 +199,6 @@ export class ModelNode extends Node implements ContentSourceFields, BoundAssetTa
         }
 
         if (json.ragdoll) node.ragdollConfig = json.ragdoll;
-        readContentSource(node, json);
         if (json.morphOverrides && typeof json.morphOverrides === 'object')
             for (const [name, w] of Object.entries(json.morphOverrides)) if (typeof w === 'number') node.setMorph(name, w);
 
@@ -627,73 +602,7 @@ export class ModelNode extends Node implements ContentSourceFields, BoundAssetTa
      */
     public dispose(): void {
         this._model.dispose();
-        this._dropUrlParts();
         this.replaceBoundParts([]);
-    }
-
-    // ---- A model read from a URL --------------------------------------------------------------------------------
-
-    /** Its own model (`asset`), or one read from {@link contentUrl}. */
-    public get contentSource(): ContentSourceKind { return this._contentSource; }
-    public set contentSource(v: ContentSourceKind) { this._contentSource = v === 'url' ? 'url' : 'asset'; this._syncUrlContent(); }
-    /** The address of the .glb (or .gltf) read while the application runs. */
-    public get contentUrl(): string { return this._contentUrl; }
-    public set contentUrl(v: string) { this._contentUrl = typeof v === 'string' ? v : ''; this._syncUrlContent(); }
-    public get contentAuth(): ContentAuth { return this._contentAuth; }
-    public set contentAuth(v: ContentAuth) { this._contentAuth = v === 'cookies' ? 'cookies' : 'none'; this._syncUrlContent(); }
-
-    /** Bumped by each new URL load: a load that finds it moved is stale. */
-    public get urlGeneration(): number { return this._urlGeneration; }
-    /** The URL load's state (null when the node shows its own model). */
-    public get urlLoad(): UrlModelLoad | null { return this._urlLoad; }
-    public setUrlLoad(state: UrlModelLoad | null): void { this._urlLoad = state; }
-    /** The parts of the model read from the URL. */
-    public get urlParts(): readonly ModelNode[] { return this._urlParts; }
-
-    /** Put a part of the URL model under this node (src/remote/urlModelContent.ts). */
-    public attachUrlPart(part: ModelNode): void {
-        if (!part.name.startsWith(URL_PART_PREFIX)) part.name = URL_PART_PREFIX + part.name;
-        // The address's, not the author's: adding it is no edit (no unsaved mark, no undo step), and it is never saved.
-        part.editorOwned = true;
-        this._urlParts.push(part);
-        this.addChild(part);
-    }
-
-    private _dropUrlParts(): void {
-        const parts = this._urlParts;
-        if (!parts.length) return;
-        this._urlParts = [];
-        for (const part of parts) {
-            this.removeChild(part);
-            disposeModelSubtree(part);
-        }
-    }
-
-    /**
-     * Start (or stop) reading the URL model: a node in a scene whose source is a URL reads it, once per address; a
-     * node taken out of its scene lets go of what it read.
-     */
-    private _syncUrlContent(): void {
-        const key = this._contentSource === 'url' && this._scene ? urlContentKey(this._contentUrl, this._contentAuth) : '';
-        if (key === this._urlKey) return;
-        this._urlKey = key;
-        this.contentReveal.follow(key);
-        const generation = ++this._urlGeneration;
-        this._dropUrlParts();
-        this._urlLoad = null;
-        const parsed = key ? parseUrlKey(key) : null;
-        if (!parsed) return;
-        const show = this.showWhileStreaming;
-        this._urlLoad = { phase: 'downloading', done: 0, total: 0, message: null };
-        void import('../../../remote/urlModelContent').then(
-            m => m.loadUrlModelInto(this, generation, parsed.url, parsed.auth, show),
-            error => { if (generation === this._urlGeneration) this._urlLoad = { phase: 'failed', done: 0, total: 0, message: String(error?.message ?? error) }; });
-    }
-
-    public override get scene() { return super.scene; }
-    public override set scene(scene) {
-        super.scene = scene;
-        this._syncUrlContent();
     }
 
     // ---- What a Data Binding shows in it ------------------------------------------------------------------------
@@ -736,11 +645,11 @@ export class ModelNode extends Node implements ContentSourceFields, BoundAssetTa
         if (part.parent !== this) this.addChild(part);
     }
 
-    /** The parts read from a URL or shown by a binding are runtime content, not the node's: never saved. */
+    /** The parts a binding shows are runtime content, not the node's: never saved. */
     protected override _serializableChildren(): Node[] {
         const children = super._serializableChildren();
-        if (!this._urlParts.length && !this._boundParts.length) return children;
-        return children.filter(c => !this._urlParts.includes(c as ModelNode) && !this._boundParts.includes(c));
+        if (!this._boundParts.length) return children;
+        return children.filter(c => !this._boundParts.includes(c));
     }
 
     public update(delta: number, time: number): void {

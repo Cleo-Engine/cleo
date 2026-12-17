@@ -8,10 +8,10 @@ import { PointCloudIcon } from '../sceneInspector/nodeIcons'
 import DeclaredSections from '../properties/DeclaredSections'
 import { formatBytes, formatCount, type ScanAsset } from '../../utils/scanAssets'
 import { cropIsDefault, fitCropToScan } from '../../utils/scanNodes'
-import { ContentSourceRows } from '../remoteContent/ContentSourceRows'
+import { ContentRows } from '../remoteContent/ContentRows'
 
-// The Point Cloud's card (docs/studio/point-clouds.md): where its points come from (an asset, or a URL) and how they
-// show while they stream in, what the asset holds, its look and detail
+// The Point Cloud's card (docs/studio/point-clouds.md): the asset its points come from (or what a Data Binding shows
+// instead while the application runs), what the asset holds, its look and detail
 // rows, the colour mode's gradient, and the classes its points carry, each with its colour and an eye to hide it.
 
 /** Redraws a few times a second while the cloud is still reading nodes, so the counts move. */
@@ -31,7 +31,8 @@ export function PointCloudEditor({ node }: { node: PointCloudNode }) {
   const changed = () => { eventEmitter.emit('SCENE_CHANGED', { kind: 'component', node }); bump(x => x + 1) }
   const assets = library.pointClouds ?? []
   const asset = assets.find(a => a.id === node.pointCloudId)
-  const byAsset = node.contentSource === 'asset'
+  // Showing its own asset (not what a Data Binding under it asks for while the application runs).
+  const byAsset = node.boundAssetState === null
   const stream = node.stream
   useTicker(stream.status === 'loading' || node.pendingNodes > 0)
 
@@ -48,7 +49,7 @@ export function PointCloudEditor({ node }: { node: PointCloudNode }) {
     <DocScope page='studio/point-clouds'>
       <Collapsable title='Point Cloud' icon={<PointCloudIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='node.pointCloud' defaultOpen>
         <div className='w-full p-2'>
-          <ContentSourceRows node={node} onChange={changed} captures
+          <ContentRows node={node}
             progress={{ load: node.contentLoad, status: stream.status, message: stream.message, pending: stream.pending > 0 || node.pendingNodes > 0 }}
             asset={
               <Select value={node.pointCloudId} className='w-full'

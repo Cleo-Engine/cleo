@@ -27,9 +27,17 @@ export async function applyBoundModel(node: ModelNode, request: BoundAssetReques
     const asset = request.asset;
     const options = request.options ?? {};
     throwIfCancelled(signal, asset);
+    // The node's content events (ContentProgress, ContentLoaded, ContentFailed) follow the latest request.
+    const reveal = node.contentReveal;
     const state = (phase: 'loading' | 'ready' | 'failed', progress: number, message: string | null = null) => {
-        if (!signal.aborted) node.setBoundState({ phase, asset, progress, message });
+        if (signal.aborted) return;
+        node.setBoundState({ phase, asset, progress, message });
+        if (phase === 'loading') reveal.progress(node, progress);
+        else if (phase === 'ready') reveal.reveal(node);
+        else reveal.fail(node, message ?? 'The model could not be read');
     };
+    reveal.follow('');
+    reveal.follow(asset);
     state('loading', 0);
     try {
         const message = isAssetAddress(asset)

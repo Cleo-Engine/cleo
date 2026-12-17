@@ -24,4 +24,4 @@ Repairing documents in a separate pass before parsing would walk the whole tree 
 
 - A save after a load writes the canonical shape. Load → save → reload → save is stable, and sync and sliced loads produce the same graph. See [sceneNormalization.test.ts](../../tests/sceneNormalization.test.ts), `startPoint` and `sceneParseSliced`.
 - A new legacy repair goes in `normalizeNodeJson` or a feature's `migrate`, never in a node constructor. Raise `NODE_REVISION` only when a caller needs to state that its input is already canonical.
-- The retired streaming fields (`contentSource`, `contentUrl` and related) are excluded. [Milestone 5](engine-architecture-plan.md#5-data-bound-assets-in-a-later-release) removes them without conversion.
+- The retired streaming fields (`contentSource`, `contentUrl` and related) are excluded. [Milestone 5](engine-architecture-plan.md#5-data-bound-assets-in-a-later-release) removed them without conversion: a reader ignores them and a writer never emits them.

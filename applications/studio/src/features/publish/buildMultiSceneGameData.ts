@@ -350,18 +350,19 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
  * id).
  */
 /**
- * Every scan a serialized tree's Point Cloud, Gaussian Splats and Volume Scan nodes show, by asset id, into `out`. A
- * node set to read its content from a URL packs nothing: the application reads that address while it runs.
+ * Every scan a serialized tree's Point Cloud, Gaussian Splats and Volume Scan nodes show, by asset id, into `out` (a
+ * Volume Scan's sequence included). What a Data Binding has them show at an address is read there while the
+ * application runs, and packs nothing.
  */
 export function collectScanIds(value: unknown, out: Map<string, ScanKind>, depth = 0): void {
   if (!value || typeof value !== 'object' || depth > 512) return
   if (Array.isArray(value)) { for (const v of value) collectScanIds(v, out, depth + 1); return }
   const node = value as Record<string, unknown>
-  // A URL node's children may still show assets of their own: only the node itself is skipped.
-  const byAsset = node.contentSource !== 'url'
-  if (byAsset && node.type === 'pointCloud' && typeof node.pointCloudId === 'string' && node.pointCloudId) out.set(node.pointCloudId, 'pointCloud')
-  if (byAsset && node.type === 'splats' && typeof node.splatsId === 'string' && node.splatsId) out.set(node.splatsId, 'splats')
+  if (node.type === 'pointCloud' && typeof node.pointCloudId === 'string' && node.pointCloudId) out.set(node.pointCloudId, 'pointCloud')
+  if (node.type === 'splats' && typeof node.splatsId === 'string' && node.splatsId) out.set(node.splatsId, 'splats')
   if (node.type === 'volumeScan' && typeof node.volumeId === 'string' && node.volumeId) out.set(node.volumeId, 'volumeScan')
+  if (node.type === 'volumeScan' && Array.isArray(node.volumeSequence))
+    for (const id of node.volumeSequence) if (typeof id === 'string' && id) out.set(id, 'volumeScan')
   for (const key of Object.keys(node)) {
     const v = node[key]
     if (v && typeof v === 'object' && !ArrayBuffer.isView(v)) collectScanIds(v, out, depth + 1)

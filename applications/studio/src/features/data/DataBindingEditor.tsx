@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { dataHub, defaultDataGradient, parseMapping, type DataBindingNode, type DataMapping, type Gradient } from 'cleo'
+import { dataHub, defaultDataGradient, isBoundAssetTarget, parseMapping, type DataBindingNode, type DataMapping, type Gradient } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, DocScope, GradientInput, Hint, SectionTitle, TextInput, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { Glyph } from '@cleo/app-kit/ui/icons'
@@ -39,6 +39,7 @@ export function DataBindingEditor({ node }: { node: DataBindingNode }) {
   }
   const setMapping = (m: Partial<DataMapping> & Record<string, unknown>) => { node.mapping = parseMapping({ ...node.mapping, ...m }); changed() }
   const m = node.mapping
+  const asset = node.mode === 'asset'
 
   return (
     <DocScope page='studio/data'>
@@ -46,11 +47,13 @@ export function DataBindingEditor({ node }: { node: DataBindingNode }) {
         <div className='w-full p-2'>
           {sources.length === 0 && <Hint className='mb-2'>The project has no data source yet: make one in Options ▸ Project ▸ Data.</Hint>}
           {node.source && !source && <Hint className='mb-2'>Its source is not in the project any more.</Hint>}
-          {!node.property && <Hint className='mb-2'>Pick the Property it writes: what changes with the reading.</Hint>}
-          {node.target === 'parent' && !node.parent?.parent && <Hint className='mb-2'>Put it under the node it changes.</Hint>}
+          {asset && !isBoundAssetTarget(node.parent) && <Hint className='mb-2'>Put it under the node that shows the asset: a Model, Point Cloud, Gaussian Splats, Volume Scan, Sound or Sprite.</Hint>}
+          {asset && <Hint className='mb-2'>Each new record's Field names the asset its parent shows: an address, or a template, asset or texture of the project. A script on it can choose instead (its onRecord).</Hint>}
+          {!asset && !node.property && <Hint className='mb-2'>Pick the Property it writes: what changes with the reading.</Hint>}
+          {!asset && node.target === 'parent' && !node.parent?.parent && <Hint className='mb-2'>Put it under the node it changes.</Hint>}
           <DeclaredSections node={node} onChange={() => bump(x => x + 1)} />
 
-          {m.kind === 'gradient' && (
+          {!asset && m.kind === 'gradient' && (
             <div className='mt-2'>
               <SectionTitle title='Gradient' className='mb-1' />
               <GradientInput value={m.gradient} title='The colour from From (left) to To (right)'
@@ -61,13 +64,13 @@ export function DataBindingEditor({ node }: { node: DataBindingNode }) {
             </div>
           )}
 
-          {m.kind === 'steps' && (
+          {!asset && m.kind === 'steps' && (
             <ValueTable title='Steps' keyLabel='From' keyPlaceholder='0'
               rows={m.steps.map(s => ({ key: String(s.at), value: s.value }))}
               onChange={rows => setMapping({ steps: rows.map(r => ({ at: Number(r.key) || 0, value: r.value })) })} />
           )}
 
-          {m.kind === 'map' && (
+          {!asset && m.kind === 'map' && (
             <>
               <ValueTable title='Lookup' keyLabel='Reading' keyPlaceholder='running'
                 rows={m.entries.map(e => ({ key: e.match, value: e.value }))}
@@ -80,11 +83,11 @@ export function DataBindingEditor({ node }: { node: DataBindingNode }) {
             </>
           )}
 
-          {m.kind === 'linear' && Array.isArray(m.outMin) && (
+          {!asset && m.kind === 'linear' && Array.isArray(m.outMin) && (
             <Hint className='mt-2'>Scales onto vectors: Out from {showTyped(m.outMin)} to {showTyped(m.outMax)}.</Hint>
           )}
 
-          {node.staleMode === 'value' && (
+          {!asset && node.staleMode === 'value' && (
             <div className='mt-2 flex items-center gap-2'>
               <span className={cn(labelClass, 'w-[92px]')}>Stale value</span>
               <TextInput className='flex-1' value={showTyped(node.staleValue)} placeholder='0.5, 0.5, 0.5'
@@ -138,12 +141,14 @@ function LiveReadout({ node, live }: { node: DataBindingNode; live: boolean }) {
     </div>
   )
   const written = [...node.written.entries()]
+  const shown = node.mode === 'asset' && isBoundAssetTarget(node.parent) ? node.parent.boundAssetState : null
   return (
     <div className='flex flex-col gap-0.5'>
       {row('Source', state ? `${state.status}${state.detail ? ` (${state.detail})` : ''}` : 'none')}
       {row('Readings', state ? String(state.received) : '0')}
-      {row('Writes to', `${written.length} node${written.length === 1 ? '' : 's'}`)}
-      {written.slice(0, 6).map(([n, v]) => row(n.name, showTyped(v)))}
+      {node.mode === 'asset' && row('Shows', shown ? `${shown.asset}: ${shown.phase === 'loading' ? `loading ${Math.round(shown.progress * 100)} %` : shown.phase}${shown.message ? ` (${shown.message})` : ''}` : 'nothing yet')}
+      {node.mode !== 'asset' && row('Writes to', `${written.length} node${written.length === 1 ? '' : 's'}`)}
+      {node.mode !== 'asset' && written.slice(0, 6).map(([n, v]) => row(n.name, showTyped(v)))}
     </div>
   )
 }

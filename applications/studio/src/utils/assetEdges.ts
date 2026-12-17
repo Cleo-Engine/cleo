@@ -134,6 +134,8 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     if (key === 'pointCloudId') { push(out, 'pointCloud', val, key); continue }
     if (key === 'splatsId') { push(out, 'splats', val, key); continue }
     if (key === 'volumeId') { push(out, 'volumeScan', val, key); continue }
+    // The scans a Volume Scan animates through.
+    if (key === 'volumeSequence' && Array.isArray(val)) { val.forEach((x, i) => push(out, 'volumeScan', x, `volumeSequence[${i}]`)); continue }
     // What a collider, water, a landscape surface or a Footsteps node is made of: a sound surface, by id. Only a
     // string: a water column's `surface` is its height.
     if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {

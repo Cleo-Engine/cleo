@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Raycaster, VOLUME_SCAN_PRESETS, applyPreset, defaultTransfer, type VolumeScanNode, type VolumeScanPreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, ColorInput, DocScope, EyeIcon, GradientInput, Hint, PresetMenu, SectionTitle, Select, cn, colorToHex, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
+import { Button, ColorInput, DocScope, EyeIcon, GradientInput, Hint, PresetMenu, SectionTitle, Select, Toggle, cn, colorToHex, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { viewRectOf } from '@cleo/app-kit/engine/viewRect'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
@@ -10,7 +10,8 @@ import DeclaredSections from '../properties/DeclaredSections'
 import { formatBytes, formatCount, type ScanAsset } from '../../utils/scanAssets'
 import { cropIsDefault, fitCropToScan } from '../../utils/scanNodes'
 
-// The Volume Scan card (docs/studio/volume-scans.md): the scan it shows and how much of it has loaded, its presets, a
+// The Volume Scan card (docs/studio/volume-scans.md): the scan it shows (or, animated, the scans it shows in turn) and
+// how much of it has loaded, its presets, a
 // window picker, the transfer function over the scan's histogram, its labels (each shown or hidden, in its colour),
 // what the scan holds under the pointer, then the declared rows (look, surface, labels, slices, clip box).
 
@@ -116,7 +117,18 @@ export function VolumeScanEditor({ node }: { node: VolumeScanNode }) {
               {assets.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
           </div>
-          {!node.volumeId && <Hint className='mb-2'>Pick the scan it shows, or drop one from the Assets panel.</Hint>}
+          <div className='flex items-center gap-2 mb-2'>
+            <span className={cn(labelClass, 'w-[96px] shrink-0')}>Animate</span>
+            <Toggle checked={node.animate} title='Show a sequence of scans in turn, as the application runs'
+              onChange={v => {
+                node.animate = v
+                // Started from the scan it shows.
+                if (v && node.volumeSequence.length === 0 && node.volumeId) node.volumeSequence = [node.volumeId]
+                changed()
+              }} />
+          </div>
+          {node.animate && <SequenceList node={node} assets={assets} onChange={changed} />}
+          {!node.volumeId && !node.animate && <Hint className='mb-2'>Pick the scan it shows, or drop one from the Assets panel.</Hint>}
           {node.volumeId && !asset && <Hint className='mb-2'>Its asset is not in the project any more.</Hint>}
           {stream.status === 'error' && <Hint className='mb-2'>{stream.message}</Hint>}
           {asset && header && (
@@ -199,5 +211,44 @@ export function VolumeScanEditor({ node }: { node: VolumeScanNode }) {
         </div>
       </Collapsable>
     </DocScope>
+  )
+}
+
+/**
+ * The scans an animated Volume Scan shows in turn, in order: each one picked from the project's scans, moved or taken
+ * out. Shown for 1 / Scans a second of scene time each, the one showing held until the next is read.
+ */
+function SequenceList({ node, assets, onChange }: { node: VolumeScanNode; assets: ScanAsset[]; onChange: () => void }) {
+  const ids = node.volumeSequence
+  const set = (next: string[]) => { node.volumeSequence = next; onChange() }
+  const move = (i: number, by: number) => {
+    const next = ids.slice()
+    const [id] = next.splice(i, 1)
+    next.splice(Math.max(0, Math.min(next.length, i + by)), 0, id)
+    set(next)
+  }
+  return (
+    <div className='mb-2'>
+      <SectionTitle title='Scans, in order' className='mb-1' />
+      {ids.map((id, i) => (
+        <div key={i} className='flex items-center gap-1 mb-1'>
+          <span className='w-5 text-ui-sm text-muted tabular-nums text-right'>{i + 1}</span>
+          <Select value={id} className='flex-1 min-w-0' onChange={e => set(ids.map((x, k) => (k === i ? e.target.value : x)))}>
+            {!assets.some(a => a.id === id) && <option value={id}>Missing scan</option>}
+            {assets.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </Select>
+          <Button size='sm' variant='ghost' title='Earlier' disabled={i === 0} onClick={() => move(i, -1)}>↑</Button>
+          <Button size='sm' variant='ghost' title='Later' disabled={i === ids.length - 1} onClick={() => move(i, 1)}>↓</Button>
+          <Button size='sm' variant='ghost' title='Take it out of the sequence' onClick={() => set(ids.filter((_, k) => k !== i))}>×</Button>
+        </div>
+      ))}
+      <div className='flex gap-1'>
+        <Button size='sm' variant='ghost' disabled={assets.length === 0}
+          onClick={() => set([...ids, assets.find(a => !ids.includes(a.id))?.id ?? assets[0].id])}>Add a scan</Button>
+        <Button size='sm' variant='ghost' disabled={assets.length === 0} title='Every scan of the project, by name'
+          onClick={() => set(assets.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map(a => a.id))}>All, by name</Button>
+      </div>
+      {ids.length < 2 && <Hint className='mt-1'>Add the scans it shows in turn: with one, it shows that one.</Hint>}
+    </div>
   )
 }
