@@ -5,6 +5,7 @@ import type { FoliageInteractor } from "../../graphics/foliageInteraction";
 import { Texture } from "../../graphics/texture";
 import { TextureManager } from "../../graphics/systems/textureManager";
 import { Node, type ProcessMode } from "./nodes/node";
+import { ResourceScope } from '../resourceScope';
 import { ModelNode, disposeModelSubtree } from "./nodes/modelNode";
 import { LodGroupNode } from "./nodes/lodGroupNode";
 import { CameraRigNode } from "./nodes/cameraRigNode";
@@ -277,6 +278,7 @@ function kindsOf(ctor: Function): number {
 }
 
 export class Scene {
+    private readonly _resources = new ResourceScope();
     private _root: Node = new Node('root');
     private _nodes: Set<Node>;
     private _cameras: Set<CameraNode> = new Set();
@@ -396,7 +398,7 @@ export class Scene {
 
     /** The physics system driving this scene (set by PhysicsSystem.set scene). Reachable from a script
      *  as `scene.physics`. */
-    public physics!: PhysicsSystem;
+    public physics?: PhysicsSystem;
 
     /**
      * Whether particle systems simulate while Studio is AUTHORING this scene (play mode and a
@@ -505,6 +507,9 @@ export class Scene {
         // Held in a field, not written inline: the bus is process-global and the closure captures `this`,
         // so without a handle to unsubscribe, every scene ever built stays resident forever. See dispose().
         CleoEngine.eventEmitter.on('SCENE_CHANGED', this._onSceneChanged);
+        this._resources.own(() => this.waterSpray.dispose());
+        this._resources.own(() => this.precipitation.dispose());
+        this._resources.own(() => CleoEngine.eventEmitter.off('SCENE_CHANGED', this._onSceneChanged));
     }
 
     /** Bound once so {@link dispose} can unsubscribe it — `off` matches by identity. */
@@ -579,37 +584,14 @@ export class Scene {
      * its nodes afterwards keeps that node, not the scene.
      */
     public dispose(): void {
-        CleoEngine.eventEmitter.off('SCENE_CHANGED', this._onSceneChanged);
+        if (this._resources.signal.aborted) return;
+        this._resources.close();
         this.stop();
         // Nodes, held by the save index: a disposed scene must not keep its tree through them.
         this.saveState.participants.clear();
         this.saveState.pendingRestore.clear();
         this.saveState.authored.clear();
         this.saveState.memoryIn = null;
-        this.precipitation.dispose();
-        this.waterSpray.dispose();
-
-        // Both are idempotent, and each falls back to the World it registered with, so no world argument
-        // is needed here.
-        // Voices outlive the scene that started them — a Howl is owned by the AudioManager, not here —
-        // so a scene torn down mid-play would otherwise keep sounding over the next one.
-        for (const sound of this.sounds) sound.stop();
-        // Music is no Howl: its stems are buffer sources scheduled ahead on the shared context, and a looping section's
-        // has no end. Nothing else stops them once the scene is dropped (a Stop releases the play scene this way, with no
-        // despawn), so they would play on under the next scene, a looping one forever. A dialogue's voice and caption too.
-        for (const music of this.musics) music.dispose();
-        for (const dialogue of this.dialogues) dialogue.stop(false);
-
-        for (const landscape of this.landscapes) landscape.terrain.dispose();
-        for (const tilemap of this.tilemaps) tilemap.tilemap.dispose();
-        for (const node of this.instancedModels) { node.disposeColliders(); node.disposeLayer(); }
-
-        // The VBO/IBO/VAO behind every model are driver objects the GC cannot reach. Safe on a play
-        // scene: it re-parsed its own geometry, and Model.dispose touches only the mesh, never the
-        // shared TextureManager textures.
-        disposeModelSubtree(this._root);
-
-        // After everything above: each of those walks the tree.
         this._severNodeGraph();
     }
 
@@ -628,9 +610,21 @@ export class Scene {
         for (const node of Array.from(this._fadingNodes)) node.cancelFade();
         this._fadingNodes.clear();
 
-        // The whole tree, dormant nodes included: walked from the root, not from the cached lists.
+        this._disposeTree(this._root);
+
+        this._timers.length = 0;
+        this._lateUpdates.clear();
+        this.foliageInteractors.clear();
+        this._pinnedCamera = null;
+        this._physics2D = null;
+        this._dirty = true;
+        this._breadthFirstTraversal();
+    }
+
+    /** Includes dormant nodes and provisional trees that never entered the scene indexes. */
+    private _disposeTree(root: Node): void {
         const all: Node[] = [];
-        const queue: Node[] = [this._root];
+        const queue: Node[] = [root];
         for (let head = 0; head < queue.length; head++) {
             const node = queue[head];
             all.push(node);
@@ -638,24 +632,41 @@ export class Scene {
         }
         // Before the cut: a script's listeners (decorated, `this.listen`, `addEventListener`) hold their node, and the
         // event channels outlive every scene.
-        for (const node of all) releaseNodeEvents(node);
+        for (const node of all) {
+            releaseNodeEvents(node);
+            // Plain fallback nodes retain the omitted feature’s type name, without its resources.
+            if (node.constructor === Node) continue;
+            try {
+                if (node instanceof SoundNode) node.stop();
+                switch (node.nodeType) {
+                    case 'music': (node as MusicNode).dispose(); break;
+                    case 'dialogue': (node as DialogueNode).stop(false); break;
+                    case 'landscape': (node as LandscapeNode).terrain.dispose(); break;
+                    case 'tilemap': (node as TilemapNode).tilemap.dispose(); break;
+                    case 'instancedModel':
+                        (node as InstancedModelNode).disposeColliders();
+                        (node as InstancedModelNode).disposeLayer();
+                        break;
+                    case 'pointCloud': case 'splats': case 'volumeScan':
+                        (node as PointCloudNode | SplatNode | VolumeScanNode).stream.dispose();
+                        break;
+                }
+            } catch (error) { Logger.error(error); }
+        }
+        // Only scene-owned meshes. Shared textures and payloads remain with their caches.
+        for (const node of all) {
+            if (node instanceof ModelNode) {
+                try { node.dispose(); } catch (error) { Logger.error(error); }
+            }
+        }
         // And what is still queued about them (NODE_DIRTY, an animator's StateEnter, a deferred dispatch): a queue
         // must neither keep this scene's nodes alive nor tell the next scene about them.
         discardQueuedFor(new Set(all));
-        this._root.scene = null; // recurses through the whole tree, emitting nothing
+        root.scene = null; // recurses through the whole tree, emitting nothing
         for (const node of all) {
             node.parent = null;
             node.children.length = 0;
         }
-
-        this._timers.length = 0;
-        this._lateUpdates.clear();
-        this.foliageInteractors.clear();
-        this._pinnedCamera = null;
-        this._physics2D = null;
-        // Every typed list, the singletons and the name/id maps, rebuilt from the now childless root.
-        this._dirty = true;
-        this._breadthFirstTraversal();
     }
 
     /** When false, skinned-model animators are not driven by scene.update (they hold bind pose). */
@@ -1726,7 +1737,7 @@ export class Scene {
      * its children. Then the work the nodes left for later (parseWork.ts: a landscape's chunks), likewise paced.
      * The result is the scene {@link parse} builds.
      *
-     * Resolves false, leaving the scene half built (dispose it), when `signal` aborts.
+     * Resolves false and releases the provisional tree when aborted. The caller still owns this scene.
      */
     public async parseSliced(json: any, useCache: boolean = false, options: {
         budgetMs?: number;
@@ -1734,8 +1745,9 @@ export class Scene {
         /** Resolves when the next slice may run. Default: the next animation frame. */
         nextSlice?: () => Promise<void>;
     } = {}): Promise<boolean> {
+        const cancelled = () => this._resources.signal.aborted || !!options.signal?.aborted;
+        if (cancelled()) return false;
         const budget = options.budgetMs ?? 4;
-        const signal = options.signal;
         const nextSlice = options.nextSlice ?? nextParseFrame;
         let sliceStart = performance.now();
         /** Yield once this slice has used its budget. False once aborted. */
@@ -1744,40 +1756,57 @@ export class Scene {
                 await nextSlice();
                 sliceStart = performance.now();
             }
-            return !signal?.aborted;
+            return !cancelled();
         };
 
         const newScene = this._beginParse(json);
-        const jobs: ParseJob[] = [];
-        const rootJson = json.scene ?? {};
-        // The root is a plain node: parsed alone, its children after.
-        collectParseWork(jobs, () => Node.parse(newScene, { ...rootJson, children: [] }));
-        const root = newScene.getChildByName('root')[0] as Node | undefined;
-        if (!root) {
-            // Not a scene root (no node named 'root'): parsed whole, as parse would.
-            for (const child of [...newScene.children]) newScene.removeChild(child);
-            collectParseWork(jobs, () => Node.parse(newScene, rootJson));
-        } else {
-            const queue: { parent: Node; json: any }[] = (rootJson.children ?? []).map((c: any) => ({ parent: root, json: c }));
-            // Depth first, in order: a group's children come before its next sibling, as parse visits them.
-            while (queue.length) {
-                if (!await pace()) return false;
-                const { parent, json: child } = queue.shift()!;
-                if (Scene._parsesInParts(child)) {
-                    collectParseWork(jobs, () => parseChild(parent, { ...child, children: [] }));
-                    const group = parent.children[parent.children.length - 1];
-                    queue.unshift(...(child.children as any[]).map(c => ({ parent: group, json: c })));
-                } else {
-                    collectParseWork(jobs, () => parseChild(parent, child));
+        let discarded = false;
+        const discard = () => {
+            if (discarded) return;
+            discarded = true;
+            this._disposeTree(newScene);
+        };
+        options.signal?.addEventListener('abort', discard);
+        this._resources.signal.addEventListener('abort', discard);
+        try {
+            const jobs: ParseJob[] = [];
+            const rootJson = json.scene ?? {};
+            // The root is a plain node: parsed alone, its children after.
+            collectParseWork(jobs, () => Node.parse(newScene, { ...rootJson, children: [] }));
+            const root = newScene.getChildByName('root')[0] as Node | undefined;
+            if (!root) {
+                // Not a scene root (no node named 'root'): parsed whole, as parse would.
+                for (const child of [...newScene.children]) newScene.removeChild(child);
+                collectParseWork(jobs, () => Node.parse(newScene, rootJson));
+            } else {
+                const queue: { parent: Node; json: any }[] = (rootJson.children ?? []).map((c: any) => ({ parent: root, json: c }));
+                // Depth first, in order: a group's children come before its next sibling, as parse visits them.
+                while (queue.length) {
+                    if (!await pace()) return false;
+                    const { parent, json: child } = queue.shift()!;
+                    if (Scene._parsesInParts(child)) {
+                        collectParseWork(jobs, () => parseChild(parent, { ...child, children: [] }));
+                        const group = parent.children[parent.children.length - 1];
+                        queue.unshift(...(child.children as any[]).map(c => ({ parent: group, json: c })));
+                    } else {
+                        collectParseWork(jobs, () => parseChild(parent, child));
+                    }
                 }
             }
+            for (const job of jobs) {
+                if (!await pace()) return false;
+                job();
+            }
+            if (cancelled()) return false;
+            this._endParse(json, useCache, newScene);
+            return true;
+        } catch (error) {
+            discard();
+            throw error;
+        } finally {
+            options.signal?.removeEventListener('abort', discard);
+            this._resources.signal.removeEventListener('abort', discard);
         }
-        for (const job of jobs) {
-            if (!await pace()) return false;
-            job();
-        }
-        this._endParse(json, useCache, newScene);
-        return true;
     }
 
     /** Below this many nodes, a group is parsed whole by {@link parseSliced}. */
@@ -1830,6 +1859,7 @@ export class Scene {
         for (const node of Array.from(this._fadingNodes)) node.cancelFade();
         this._fadingNodes.clear();
 
+        const parsedRoot = newScene.getChildByName('root')[0] as Node;
         const env = json.scene?.environmentMap;
         if (env) {
             const createImage = (src: string): Promise<HTMLImageElement> => {
@@ -1843,6 +1873,7 @@ export class Scene {
                 createImage(env.positiveZ),
                 createImage(env.negativeZ)
             ]).then(images => {
+                if (this._resources.signal.aborted || this._root !== parsedRoot) return;
                 const tex = new Texture({ target: 'cubemap', flipY: true });
                 tex.create({
                     posX: images[0], negX: images[1], posY: images[2], negY: images[3], posZ: images[4], negZ: images[5]
@@ -1855,7 +1886,7 @@ export class Scene {
             for (const texture of json.textures)
                 TextureManager.Instance.addTextureFromBase64(texture.data, texture.config, texture.id);
         this._dirty = true;
-        this._root = newScene.getChildByName('root')[0] as Node;
+        this._root = parsedRoot;
         // Must happen before anyone can read a node list: scene.start() is deferred behind a timeout by both
         // hosts and frames render in between, so dormant nodes would show for a beat. _dirty is already set.
         this._root.applySpawnRules();

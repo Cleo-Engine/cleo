@@ -8,6 +8,7 @@ vi.mock('../src/core/screens/loadingScreen', async (importOriginal) => {
 
 import { App, setGameHost, type GameHost, type PreparedScene } from '../src/core/app';
 import { openScreen } from '../src/core/screens/loadingScreen';
+import { CleoEngine } from '../src/core/engine';
 import { Scene } from '../src/core/scene/scene';
 import { parseRuntimeScene, resetSaveSession } from '../src/core/save/session';
 
@@ -72,6 +73,53 @@ beforeEach(() => {
 afterEach(() => setGameHost(null));
 
 describe('App.preloadScene', () => {
+    it('cancels pending work on a switch, retains ready scenes and rejects late results after reattachment', async () => {
+        const engine = new CleoEngine({ headless: true });
+        const a = new Scene(), b = new Scene();
+        const game = makeHost();
+        setGameHost(game.host);
+        try {
+            engine.setScene(a);
+            App.maxPreloadedScenes = 2;
+            expect(await App.preloadScene('Tower')).toBe(true);
+            let complete!: () => void;
+            const progress = vi.fn(), dispose = vi.fn();
+            const original = game.host.prepareScene;
+            game.host.prepareScene = async (id, { onProgress }) => {
+                await new Promise<void>(resolve => { complete = resolve; });
+                onProgress?.(0.9, 'Late');
+                return { id, scene: a, dispose };
+            };
+            const pending = App.preloadScene('Crypt', { onProgress: progress });
+            const load = App.loadScene('Crypt', { loadingScreen: false });
+            engine.setScene(a);
+            expect(engine.context.preloads.entry('b')).toBeDefined();
+            engine.setScene(b);
+            expect(a.physics).toBeUndefined();
+            expect(a.ai).toBeUndefined();
+            game.host.prepareScene = original;
+            expect(await App.preloadScene('Crypt')).toBe(true);
+            expect(await pending).toBe(false);
+            await load;
+            expect(game.log.entered).toEqual([]);
+            expect(App.isSceneReady('Tower')).toBe(true);
+            engine.releaseScene();
+            expect(b.physics).toBeUndefined();
+            expect(game.log.disposed.sort()).toEqual(['b', 'c']);
+            engine.setScene(a);
+            complete();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(dispose).toHaveBeenCalledOnce();
+            expect(progress).not.toHaveBeenCalled();
+            expect(App.isSceneReady('Crypt')).toBe(false);
+        } finally {
+            engine.shutdown();
+            a.dispose();
+            b.dispose();
+        }
+    });
+
     it('builds the scene ahead, and loadScene then enters it at once with no loading screen', async () => {
         const game = makeHost();
         setGameHost(game.host);

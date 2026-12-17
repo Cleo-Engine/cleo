@@ -2009,7 +2009,7 @@ export class PhysicsSystem {
    * (CleoEngine.replacePhysics, a test) is disposed rather than dropped. Nothing may use it afterwards.
    */
   public dispose(): void {
-    this._scene = undefined;
+    this._detachScene();
     this.rollbackInitialization();
   }
 
@@ -2233,8 +2233,14 @@ export class PhysicsSystem {
     return out;
   }
 
+  private _detachScene(): void {
+    if (this._scene?.physics === this) this._scene.physics = undefined;
+    this._scene = undefined;
+  }
+
   public set scene(scene: Scene) {
     this.clear();
+    this._detachScene();
     this._scene = scene;
     scene.physics = this;
   }
@@ -2242,7 +2248,7 @@ export class PhysicsSystem {
   /** Let go of the scene: every body goes, and nothing steps until a scene is bound again (a project closing). */
   public releaseScene(): void {
     this.clear();
-    this._scene = undefined;
+    this._detachScene();
   }
 
   /** Current gravity vector (m/s^2). Settable at runtime. */

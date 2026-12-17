@@ -1,6 +1,7 @@
 // What the Live data feature adds to the engine API (scripts' `import { ... } from 'cleo'`, and the full barrel
 // src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published application loads the feature as a
 // chunk.
+import { CleoEngine } from "../../core/engine";
 import { dataHub } from "../../data/hub";
 import type { DataRecord } from "../../data/source";
 import type { DataSourceStatus } from "../../data/transports";
@@ -50,14 +51,16 @@ export const Data = {
     },
     /**
      * Called with each new reading of the source, at the frame's event flush; keeps it open meanwhile. Returns the
-     * function that stops it (a node's `this.listen('data:<source>', …)` stops by itself when the node goes).
+     * function that stops it early. Switching or releasing the scene stops it automatically (a node's `this.listen('data:<source>', …)` stops by itself when the node goes).
      */
     on(source: string, fn: (record: DataRecord) => void): () => void {
-        return dataHub().listen(source, fn);
+        const stop = dataHub().listen(source, fn);
+        return CleoEngine.instance?.context?.attachment.own(stop) ?? stop;
     },
-    /** Keep the source open (connected) until the returned function is called, with no binding reading it. */
+    /** Keep the source open until manual release or the end of this scene attachment. */
     hold(source: string): () => void {
-        return dataHub().hold(source);
+        const release = dataHub().hold(source);
+        return CleoEngine.instance?.context?.attachment.own(release) ?? release;
     },
     /** Hand the source readings, as one of its messages would carry them: a simulated feed, a test. */
     push(source: string, records: unknown): void {

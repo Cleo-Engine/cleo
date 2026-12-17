@@ -2513,7 +2513,7 @@ export class Renderer {
     /**
      * The graphics device, as the RHI describes it. An escape hatch for tooling, not for engine code.
      */
-    public get device(): Device { return device; }
+    public get device(): Device { return this._ownedDevice ?? device; }
 
     /** One selected node, or none: {@link setSelectedNodes} with that node alone. */
     public setSelectedNode(nodeId: string | null): void {

@@ -10,7 +10,7 @@ import { openScreen } from "./screens/loadingScreen";
 import { Logger } from "./logger";
 import type { RenderSettings } from "../graphics/renderer";
 import type { SequenceNode, SequencePlayOptions } from "./scene/nodes/sequenceNode";
-import { captureOutgoing } from "./save/session";
+import { captureOutgoing, sceneMemoryIsCurrent } from "./save/session";
 import { seededRandom } from "./math";
 import type { NetEventTarget, SceneNet } from "./net/sceneNet";
 import { setEventTransportResolver } from "./events/broker";
@@ -55,12 +55,18 @@ export interface GameHost {
 let host: GameHost | null = null;
 
 /** The scenes built ahead of time (App.preloadScene). */
-const preloads = new ScenePreloads();
+const standalone = new ScenePreloads();
+function preloadCache(): ScenePreloads { return CleoEngine.instance?.context?.preloads ?? standalone; }
+let hostVersion = 0;
 
 /** Install (or clear, with null) the active application host. Called by Studio play loop / the player. */
 export function setGameHost(h: GameHost | null): void {
   // A scene built ahead of time belongs to the host that built it.
-  if (h !== host) preloads.release();
+  if (h !== host) {
+    hostVersion++;
+    CleoEngine.instance?.context?.preloads.release();
+    standalone.release();
+  }
   host = h;
 }
 
@@ -130,13 +136,18 @@ function notifyProgress(fraction: number, stage: string): void {
 
 async function runLoad(h: GameHost, nameOrId: string, options: LoadSceneOptions): Promise<void> {
   const id = h.resolveScene?.(nameOrId) ?? null;
+  const preloads = preloadCache();
+  const attachment = CleoEngine.instance?.context?.attachment.signal;
+  const version = hostVersion;
+  const current = () => version === hostVersion && !attachment?.aborted;
   const pending = id ? preloads.entry(id) : undefined;
 
   // Built ahead of time and still the scene the player would come back to: straight in, nothing to cover.
   if (id && pending?.prepared) {
-    const prepared = preloads.take(id);
+    const prepared = preloads.take(id, sceneMemoryIsCurrent);
     if (prepared) {
       notifyProgress(0, 'Loading');
+      if (!current()) { prepared.dispose(); return; }
       await h.loadScene(nameOrId, { prepared });
       notifyProgress(1, '');
       return;
@@ -159,9 +170,17 @@ async function runLoad(h: GameHost, nameOrId: string, options: LoadSceneOptions)
       // Wait for the build under way rather than starting another: its progress fills most of the bar.
       report(pending.fraction * PRELOAD_SHARE, pending.stage || 'Loading');
       const off = pending.onProgress((fraction, stage) => report(fraction * PRELOAD_SHARE, stage));
-      try { if (await pending.done) prepared = preloads.take(id); }
+      try {
+        const ready = await pending.done;
+        if (!current() || pending.signal.aborted) return;
+        if (ready) {
+          if (preloads.entry(id) !== pending) return;
+          prepared = preloads.take(id, sceneMemoryIsCurrent);
+        }
+      }
       finally { off(); }
     }
+    if (!current()) { prepared?.dispose(); return; }
     const from = prepared ? PRELOAD_SHARE : 0;
     await h.loadScene(nameOrId, {
       onProgress: (fraction, stage) => report(from + (1 - from) * fraction, stage),
@@ -225,7 +244,8 @@ export const App = {
    *
    * Resolves true once it is ready, false if it could not be (no such scene, the one being played, preloading off).
    * Asking again for a scene being built or built joins that build. {@link maxPreloadedScenes} (one by default) are
-   * held at once: asking for another lets the oldest go. Whatever both scenes place (a model, anywhere and at any
+   * held at once: asking for another lets the oldest go. Switching scenes cancels pending builds. Ready scenes
+   * stay cached until entered, evicted or released. Whatever both scenes place (a model, anywhere and at any
    * transform) is read and uploaded once and shared.
    *
    * A scene the player left, or a save loaded, since it was preloaded is built again when it is entered, so it comes
@@ -236,28 +256,28 @@ export const App = {
     const id = preloadTarget(h, nameOrId);
     if (!id) return Promise.resolve(false);
     const prepare = h.prepareScene!.bind(h);
-    return preloads.request(id, (onProgress, signal) => prepare(id, { onProgress, signal }), options.onProgress);
+    return preloadCache().request(id, (onProgress, signal) => prepare(id, { onProgress, signal }), options.onProgress);
   },
   /** Whether {@link preloadScene} has scene `nameOrId` ready, so {@link loadScene} would enter it at once. */
   isSceneReady(nameOrId: string): boolean {
     const id = host?.resolveScene?.(nameOrId);
-    return !!id && preloads.isReady(id);
+    return !!id && preloadCache().isReady(id);
   },
   /** Let go of a preloaded scene (still being built, or ready), or, with no name, of every one. */
   releasePreload(nameOrId?: string): void {
-    if (nameOrId === undefined) { preloads.release(); return; }
+    if (nameOrId === undefined) { preloadCache().release(); return; }
     const id = host?.resolveScene?.(nameOrId);
-    if (id) preloads.release(id);
+    if (id) preloadCache().release(id);
   },
   /**
    * How many scenes {@link preloadScene} holds at once: 1 by default. Each holds its own meshes and baked data in
    * memory beside the scene being played. 0 turns preloading off.
    */
   get maxPreloadedScenes(): number {
-    return preloads.max;
+    return preloadCache().max;
   },
   set maxPreloadedScenes(count: number) {
-    preloads.max = count;
+    preloadCache().max = count;
   },
   /**
    * Listen to scene-load progress (0..1 and a stage name), for a loading UI of your own. Returns the

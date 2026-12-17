@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { EngineContext } from '../src/core/engineContext';
+import { InputSystem } from '../src/input/inputSystem';
 import { CleoEngine } from '../src/core/engine';
 import { TimeDilation } from '../src/core/timeDilation';
 
@@ -11,6 +13,7 @@ function stubEngine() {
     const calls: string[] = [];
     const engine = Object.create(CleoEngine.prototype) as CleoEngine & Record<string, unknown>;
     Object.assign(engine, {
+        context: new EngineContext(InputSystem.instance),
         _paused: false,
         _ready: true,
         _loopDetached: false,

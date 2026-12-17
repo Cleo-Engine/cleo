@@ -197,6 +197,20 @@ describe('the hub', () => {
         off();
     });
 
+    it('releases a hold across configuration changes and drops listeners on hub disposal', async () => {
+        const clock = new ManualScheduler();
+        make(clock, [{ id: 's1', name: 'Sensors', url: 'wss://a' }]);
+        const release = hub.hold('Sensors');
+        hub.configure([{ id: 's1', name: 'Sensors', url: 'wss://b' }]);
+        release();
+        release();
+        await clock.advance(10000);
+        expect(FakeSocket.all[1].closed).toBe(true);
+        hub.listen('Sensors', () => {});
+        hub.dispose();
+        expect(Events.hasListeners('data:Sensors')).toBe(false);
+    });
+
     it('starts a source again when its settings change, and drops one no longer listed', () => {
         const clock = new ManualScheduler();
         make(clock, [{ id: 's1', name: 'Sensors', url: 'wss://a' }]);

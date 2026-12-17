@@ -3,6 +3,8 @@ import { PhysicsSystem } from '../src/physics/physicsSystem';
 import { TextureManager } from '../src/graphics/systems/textureManager';
 import { LoopbackPort } from '../src/physics/worker/ports';
 import { makeBody, sphere } from './helpers/physicsBodies';
+import { EngineContext } from '../src/core/engineContext';
+import { InputSystem } from '../src/input/inputSystem';
 import { CleoEngine } from '../src/core/engine';
 import { GiSystem } from '../src/graphics/render/gi/giSystem';
 import { ProbeBaker } from '../src/graphics/render/probeBaker';
@@ -30,6 +32,35 @@ describe('closing a project in a running engine', () => {
     expect(() => p.update(1 / 60)).not.toThrow();
   });
 
+  it('ignores delayed worker replies across switches, release and reattachment', () => {
+    const p = new PhysicsSystem({ gravity: [0, -9.81, 0], backend: 'cannon' });
+    const scene = () => ({ nodes: [], landscapes: [], tilemaps: [], activeCamera: null }) as any;
+    const a = scene(), b = scene();
+    p.initialize();
+    const port = new LoopbackPort({ delayFor: () => 4 });
+    p.scene = a;
+    p.setWorkerMode('on', () => port);
+    try {
+      for (let i = 0; i < 5; i++) port.poll();
+      p.update(1 / 60);
+      expect(p.executor).toBe('worker');
+      const executor = (p as any)._executor;
+      p.addBody(makeBody(sphere(0.5), { mass: 1, position: [0, 10, 0] }));
+      p.endFrame(1 / 60);
+      expect(executor.stepInFlight).toBe(true);
+      p.scene = b;
+      expect(a.physics).toBeUndefined();
+      p.releaseScene();
+      expect(b.physics).toBeUndefined();
+      p.scene = a;
+      for (let i = 0; i < 5; i++) port.poll();
+      expect(executor._latest).toBeNull();
+      expect(p.bodies).toHaveLength(0);
+      expect(a.physics).toBe(p);
+    } finally { p.dispose(); }
+    expect(a.physics).toBeUndefined();
+  });
+
   it('lets go of its scene, keeping its world, until another is bound', () => {
     const p = new PhysicsSystem({ gravity: [0, -9.81, 0], backend: 'cannon' });
     p.initialize();
@@ -46,6 +77,7 @@ describe('closing a project in a running engine', () => {
     // The engine hands the release to the renderer.
     const calls: string[] = [];
     const engine = {
+      context: new EngineContext(InputSystem.instance),
       _renderer: { releaseSceneWork: () => calls.push('renderer') },
       _dilation: { clear() {}, base: 1 }, _physicsSystem: { releaseScene: () => calls.push('physics') },
       _aiSystem: { clear() {} }, _scene: {},

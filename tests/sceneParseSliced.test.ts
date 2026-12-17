@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import './helpers/features';
 import { setGLContext } from '../src/graphics/rhi/webgl2/glContext';
 import { WebGL2Device } from '../src/graphics/rhi/webgl2/webgl2Device';
@@ -106,6 +106,27 @@ describe('Scene.parseSliced', () => {
                 }
             }
         }
+    });
+
+    it('frees the provisional terrain once, even before the next slice resumes', async () => {
+        const scene = new Scene(), abort = new AbortController();
+        const land = sceneJson().children.find((child: any) => child.type === 'landscape');
+        const dispose = vi.spyOn(Terrain.prototype, 'dispose');
+        try {
+            let slices = 0;
+            const ok = await scene.parseSliced({ scene: node('root', {}, [land, node('after')]), textures: [] }, true, {
+                budgetMs: 0, signal: abort.signal, nextSlice: async () => {
+                    if (++slices === 2) {
+                        abort.abort();
+                        expect(dispose).toHaveBeenCalledOnce();
+                    }
+                },
+            });
+            expect(ok).toBe(false);
+            expect(await scene.parseSliced({ scene: node('root'), textures: [] }, true, { signal: abort.signal })).toBe(false);
+            scene.dispose();
+            expect(dispose).toHaveBeenCalledOnce();
+        } finally { dispose.mockRestore(); }
     });
 
     it('stops when aborted, saying so', async () => {

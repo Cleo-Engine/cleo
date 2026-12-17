@@ -10,7 +10,7 @@
 //
 // One hub per engine: feeds outlive the scenes that read them.
 
-import { Events } from "../core/events/hub";
+import { Events, getChannel } from "../core/events/hub";
 import { dataSourceConfig, onDataSourceConfig, setDataHubAccess, type DataHubAccess } from "../core/data/dataConfig";
 import { realScheduler, type Scheduler } from "../netsync/time";
 import { parseDataSourceDef, readRecords, type DataRecord, type DataSourceDef, type MessageMeta } from "./source";
@@ -41,7 +41,8 @@ export interface DataSourceState {
 interface Entry extends DataSourceState {
     transport: DataTransport | null;
     token: string | null;
-    holds: number;
+    holds: Set<symbol>;
+    connection?: symbol;
     /** Scheduler time it was last read. */
     lastUsed: number;
     /** Who hears its messages as they arrive, before they are read (Studio's Record). */
@@ -59,6 +60,9 @@ export interface DataHubOptions {
 }
 
 export class DataHub implements DataHubAccess {
+    /** @internal Supplied by the live data feature. Standalone hubs have no attachment. */
+    public attachmentSignal?: () => AbortSignal | undefined;
+    private readonly _subscriptions = new Set<() => void>();
     private readonly _entries = new Map<string, Entry>();
     private readonly _byName = new Map<string, Entry>();
     private readonly _scheduler: Scheduler;
@@ -89,11 +93,11 @@ export class DataHub implements DataHubAccess {
             if (old) this._close(old);
             const entry: Entry = {
                 def, status: 'idle', detail: '', version: 0, latest: new Map(), last: null, history: new Map(),
-                received: 0, unreadable: 0, transport: null, token: old?.token ?? null, holds: old?.holds ?? 0, lastUsed: this._scheduler.now(),
+                received: 0, unreadable: 0, transport: null, token: old?.token ?? null, holds: old?.holds ?? new Set(), lastUsed: this._scheduler.now(),
                 taps: old?.taps ?? new Set(),
             };
             this._entries.set(def.id, entry);
-            if (wasOpen || entry.holds > 0) this._open(entry);
+            if (wasOpen || entry.holds.size > 0) this._open(entry);
         }
         this._byName.clear();
         for (const e of this._entries.values()) this._byName.set(e.def.name, e);
@@ -120,14 +124,14 @@ export class DataHub implements DataHubAccess {
     public hold(source: string): () => void {
         const e = this._find(source);
         if (!e) return () => {};
-        e.holds++;
+        const claim = Symbol();
+        e.holds.add(claim);
         if (!e.transport) this._open(e);
-        let released = false;
+        const { id } = e.def, holds = e.holds;
         return () => {
-            if (released) return;
-            released = true;
-            e.holds = Math.max(0, e.holds - 1);
-            e.lastUsed = this._scheduler.now();
+            if (!holds.delete(claim)) return;
+            const current = this._entries.get(id);
+            if (current?.holds === holds) current.lastUsed = this._scheduler.now();
         };
     }
 
@@ -164,7 +168,13 @@ export class DataHub implements DataHubAccess {
         const name = this._find(source)?.def.name ?? source;
         const release = this.hold(name);
         const off = Events.on(`${DATA_CHANNEL}:${name}`, fn as (...args: unknown[]) => void);
-        return () => { off(); release(); };
+        const stop = () => {
+            if (!this._subscriptions.delete(stop)) return;
+            off();
+            release();
+        };
+        this._subscriptions.add(stop);
+        return stop;
     }
 
     /**
@@ -187,6 +197,7 @@ export class DataHub implements DataHubAccess {
 
     /** Close every source and forget them. */
     public dispose(): void {
+        for (const stop of this._subscriptions) stop();
         for (const e of this._entries.values()) this._close(e);
         this._entries.clear();
         this._byName.clear();
@@ -219,15 +230,17 @@ export class DataHub implements DataHubAccess {
             token: () => e.token,
             clientId: () => this._clientId,
         };
+        const connection = e.connection = Symbol();
         e.transport = openTransport(e.def, {
-            message: (payload, meta) => { if (this._entries.get(e.def.id) === e) this._take(e, payload, meta ?? {}); },
-            status: (status, detail) => { if (this._entries.get(e.def.id) === e) this._status(e, status, detail ?? ''); },
+            message: (payload, meta) => { if (e.connection === connection) this._take(e, payload, meta ?? {}); },
+            status: (status, detail) => { if (e.connection === connection) this._status(e, status, detail ?? ''); },
         }, env);
         this._scheduleSweep();
     }
 
     private _close(e: Entry): void {
         const t = e.transport;
+        e.connection = undefined;
         e.transport = null;
         t?.close();
         if (e.status !== 'error' && e.status !== 'waiting') this._status(e, 'idle', '');
@@ -248,7 +261,7 @@ export class DataHub implements DataHubAccess {
             h.push(r);
             if (h.length > this._historyLength) h.splice(0, h.length - this._historyLength);
             e.received++;
-            if (hear) Events.post(`${DATA_CHANNEL}:${e.def.name}`, r);
+            if (hear) getChannel(DATA_CHANNEL).defer(e.def.name, [r], { signal: this.attachmentSignal?.() });
         }
         e.version++;
     }
@@ -262,7 +275,7 @@ export class DataHub implements DataHubAccess {
             let open = 0;
             for (const e of this._entries.values()) {
                 if (!e.transport) continue;
-                if (e.holds === 0 && now - e.lastUsed > this._idleMs) this._close(e);
+                if (e.holds.size === 0 && now - e.lastUsed > this._idleMs) this._close(e);
                 else open++;
             }
             if (open > 0) this._scheduleSweep();

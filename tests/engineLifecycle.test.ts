@@ -283,6 +283,26 @@ describe('CleoEngine lifecycle', () => {
         expect(device).toBeUndefined();
     });
 
+    it('scopes device access across headless, graphical and headless boots', async () => {
+        const first = make();
+        await first.initialize();
+        const gpu = first.context.device;
+        expect(gpu).toBe(device);
+        first.shutdown();
+        const { engine } = browser();
+        await engine.initialize();
+        expect(engine.context.device).toBe(device);
+        expect(device).not.toBe(gpu);
+        expect(first.context.device).toBeUndefined();
+        engine.shutdown();
+        expect(engine.context.device).toBeUndefined();
+        const last = make();
+        await last.initialize();
+        expect(last.context.device).toBe(device);
+        expect(last.context.lifetime.signal.aborted).toBe(false);
+        expect(first.context.lifetime.signal.aborted).toBe(true);
+    });
+
     it('can shut down inside a frame without scheduling another', async () => {
         const { engine, pending } = browser();
         await engine.initialize();

@@ -80,6 +80,25 @@ describe('a capture while another scene is drawn', () => {
         for (let i = 0; i < n; i++) { p.prepare(scene); if (i < 6) await flush(); }
     }
 
+    it('forgets a discarded scene while another waits on the same payload', async () => {
+        let reads = 0, resume!: () => void;
+        setPayloadResolver(SPLATS_PAYLOAD, async () => {
+            reads++;
+            await new Promise<void>(resolve => { resume = resolve; });
+            return memoryPayloadSource(SPLATS, []);
+        });
+        const a = edited(), b = edited();
+        a.node.stream.setAsset('room');
+        b.node.stream.setAsset('room');
+        a.scene.dispose();
+        resume();
+        await flush();
+        expect(reads).toBe(1);
+        expect(a.node.stream.header).toBeNull();
+        expect(b.node.stream.header).toBe(SPLATS);
+        b.scene.dispose();
+    });
+
     it('keeps its textures through a short look at another scene, and reads them again after a long one', async () => {
         const p = passes();
         const { scene, node } = edited();

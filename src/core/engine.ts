@@ -1,3 +1,4 @@
+import { EngineContext } from './engineContext';
 import { Renderer } from "../graphics/renderer";
 import { InputSystem } from "../input/inputSystem";
 import { PhysicsSystem } from "../physics/physicsSystem";
@@ -115,7 +116,8 @@ export class CleoEngine {
   private _frameDepth = 0;
   private _inputBound = false;
   private _listening = false;
-  private _nullDevice?: NullDevice;
+  /** @internal */
+  public readonly context = new EngineContext(InputSystem.instance);
   /** The application clock's speed: the time scale times any hit-stop running. See timeDilation.ts. */
   private _dilation = new TimeDilation();
   /** The last frame's delta before the time scale, and the scale it ran at. */
@@ -245,6 +247,7 @@ export class CleoEngine {
         report?.('device', 0, 1);
         await renderer.initialize();
         this._requireOpen();
+        this.context.device = renderer.device;
         report?.('device', 1, 1);
 
         this._inputBound = true;
@@ -259,8 +262,8 @@ export class CleoEngine {
       } else {
         // Headless: meshes, textures and programs are still made (a model parses, an animator poses), on a
         // device that keeps nothing.
-        this._nullDevice = new NullDevice();
-        setDevice(this._nullDevice);
+        this.context.device = new NullDevice();
+        setDevice(this.context.device);
       }
       this._requireOpen();
       await this.onPreInitialize();
@@ -377,6 +380,8 @@ export class CleoEngine {
   private _finishShutdown(): void {
     const scene = this._scene;
     this._scene = undefined;
+    this.context.lifetime.close();
+    if (scene) scene.ai = undefined;
     this._cleanup(() => scene?.dispose());
     this._cleanup(() => this._aiSystem.clear());
     this._releaseSystems(false);
@@ -393,20 +398,18 @@ export class CleoEngine {
       this._listening = false;
       this._cleanup(() => window.removeEventListener('resize', this._onWindowResize));
     }
-    if ((this._inputBound || this._nullDevice) && CleoEngine.instance === this) {
+    if ((this._inputBound || this.context.device) && CleoEngine.instance === this) {
       this._inputBound = false;
-      this._cleanup(() => InputSystem.instance.dispose());
+      this._cleanup(() => this.context.input.dispose());
     }
     const renderer = this._renderer;
     if (renderer) {
       this._cleanup(() => renderer.dispose());
       if (retry) this._renderer = renderer.forRetry();
     }
-    const gpu = this._nullDevice;
-    if (gpu) {
-      this._nullDevice = undefined;
-      this._cleanup(() => releaseDevice(gpu));
-    }
+    const gpu = this.context.device;
+    this.context.device = undefined;
+    if (gpu && !renderer) this._cleanup(() => releaseDevice(gpu));
   }
 
   private _gameLoop(loop: () => void): void {
@@ -453,7 +456,7 @@ export class CleoEngine {
     // in edit mode. What pausing gates is DELIVERY to scripts, which Scene.update already handles.
     // Each phase timed here, by the loop that runs it — see core/engineStats.ts for what that fixed.
     let mark = performance.now();
-    InputSystem.instance.beginFrame(unscaled);
+    this.context.input.beginFrame(unscaled);
     if (this._closed) return;
     let now = performance.now();
     const inputMs = now - mark;
@@ -498,7 +501,7 @@ export class CleoEngine {
     this.onUpdate(deltaTime, this._timeSinceStart);
     if (this._closed) return;
     if (!live) {
-      InputSystem.instance.endFrame();
+      this.context.input.endFrame();
       return;
     }
 
@@ -519,7 +522,7 @@ export class CleoEngine {
     // LAST: clear the per-frame accumulators. Must be the END and not the start — DOM events land
     // between rAF callbacks, so clearing here is what makes "everything that arrived during this
     // frame is visible during this frame" true. Same reason resetMouseVelocity sat here.
-    InputSystem.instance.endFrame();
+    this.context.input.endFrame();
     engineStats.loopMs = performance.now() - currentTimestamp;
     // The first turn has no previous one to measure an interval from.
     if (engineStats.periodMs < 1000) frameAccount.add(engineStats, frameStats.frameMs);
@@ -532,7 +535,11 @@ export class CleoEngine {
 
   public setScene(scene: Scene) {
     this._requireOpen();
-    if (this._scene && this._scene !== scene) this._scene.ai = undefined;
+    if (this._scene && this._scene !== scene) {
+      this._scene.ai = undefined;
+      this.context.detach(false);
+      if (this._closed) return;
+    }
     this._scene = scene;
     // Time scale and hit-stops belong to the scene that set them: never carried into the next one, or back
     // into Studio when Play stops.
@@ -553,6 +560,7 @@ export class CleoEngine {
    */
   public releaseScene(): void {
     if (this._closed) return;
+    this.context.detach(true);
     // The scene's GI volumes and light-probe work stop with it (and stop being reported as under way).
     this._renderer?.releaseSceneWork();
     this._dilation.clear();
@@ -633,11 +641,11 @@ export class CleoEngine {
   /** True for an engine made with `headless: true`: no renderer, no DOM, stepped by its host. */
   public get headless(): boolean { return this._headless; }
   /** The action-mapping input system: `engine.input.pressed('Jump')`, map enable/disable, rebinding. */
-  public get input(): InputSystem { return InputSystem.instance; }
+  public get input(): InputSystem { return this.context.input; }
   public get isPaused(): boolean { return this._paused; }
   public set isPaused(paused: boolean) {
     // Resuming is a menu closing: a click on the application may take the cursor again (Input.releaseMouse held it).
-    if (this._paused && !paused) InputSystem.instance.endCursorHold();
+    if (this._paused && !paused) this.context.input.endCursorHold();
     this._paused = paused;
   }
   public get physics(): PhysicsSystem { return this._physicsSystem; }

@@ -19,6 +19,13 @@ Studio keeps one engine across projects. A dedicated host steps a headless engin
 
 After shutdown, initialization and physics replacement reject, installing a scene throws and frame entry points do nothing. A failed physics world construction reaches the caller. The existing fallback for an unavailable backend library still applies.
 
+## Resource ownership
+
+- Switching to a different scene ends the old attachment. The engine cancels unfinished preloads and ignores late progress and worker replies. Completed preloads remain available until entry, eviction, host replacement, project release or shutdown.
+- `Data.on` and `Data.hold` return manual release functions. Switching scenes, releasing the project or shutting down also releases them. Subscribe again when reattaching a retained scene. Direct hub subscriptions last until manual removal or hub disposal. The latest source state survives a view switch, while queued readings from the previous attachment expire.
+- Reattaching a retained scene creates a fresh attachment. Narrow `scene.physics` and `scene.ai` on detached scenes. The scene owns its graph, timers, voices and scan consumers until disposal. A cancelled sliced parse releases its unfinished graph while the host still owns the scene.
+- Shared payload reads belong to the asset cache. Disposing one scene invalidates its consumer without interrupting other readers. Project release still clears renderer uploads.
+
 ## Alternatives and consequences
 
 Restartable shutdown would require reconstructing a device, world and scene graph after their native resources have been destroyed. Studio's existing release path already covers reuse. Host-only scene disposal would leave the last active scene and its event subscriptions dependent on every host remembering an extra call. Terminal shutdown gives the common case one cleanup operation.
