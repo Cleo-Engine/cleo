@@ -350,6 +350,7 @@ What brings the world outside the application into it: readings from sensors, ma
 |---|---|
 | **Point Cloud** | A scanned site or survey: pick its point cloud asset in its card, or drop the asset from the Assets panel instead. Its points stream in as the camera needs them ([Point clouds](point-clouds.md)). |
 | **Gaussian Splats** | A place or object captured from photographs: pick its splat asset in its card, or drop the asset from the Assets panel instead ([Gaussian splats](splats.md)). |
+| **Model (URL)** | A model the application reads from a URL while it runs: type the address of its `.glb` in its **Model Source** card ([Models from a URL](models-and-materials.md#models-from-a-url)). |
 | **Data Binding** | Under the selected node: it writes a field of a live data source into one of the node's properties each time a reading arrives (a colour, a level, a light, a text). Pick its **Source**, **Field** and **Property** in its card; **Writes to** ▸ Matching nodes colours a whole floor of rooms, each by its own sensor. |
 
 ### UI — Layout

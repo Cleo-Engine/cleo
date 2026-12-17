@@ -14,7 +14,9 @@ export interface ContentNode extends ContentSourceFields {
 
 /** What the card knows of the load: the address's download (null for an asset) and its stream. */
 export interface ContentProgress {
-  load: UrlLoadState | null
+  load: Pick<UrlLoadState, 'phase' | 'done' | 'total' | 'message'> | null
+  /** What the building phase is called (a scan builds its detail levels; a model is read). */
+  building?: string
   /** The stream's own state ('loading', 'ready', 'error', ...) and why it failed. */
   status: string
   message: string | null
@@ -44,13 +46,14 @@ function UrlField({ value, onCommit }: { value: string; onCommit: (url: string) 
 
 /** The load in words: opening, downloading so much of so much, building, or why it failed. */
 export function describeLoad(node: ContentNode, p: ContentProgress): string | null {
+  const building = p.building ?? 'Building its detail levels'
   const load = p.load
   if (node.contentSource === 'url' && !node.contentUrl.trim()) return null
   if (p.status === 'error' || p.status === 'missing' || load?.phase === 'failed') return null
   let text: string | null = null
   if (load?.phase === 'opening') text = 'Opening the file'
   else if (load?.phase === 'downloading') text = load.total > 0 ? `Downloading: ${formatBytes(load.done)} of ${formatBytes(load.total)}` : `Downloading: ${formatBytes(load.done)}`
-  else if (load?.phase === 'building') text = `Building its detail levels: ${Math.round(load.done * 100)} %`
+  else if (load?.phase === 'building') text = `${building}: ${Math.round(load.done * 100)} %`
   if (!node.contentReveal.revealed && !node.showWhileStreaming && (p.pending || text)) {
     return `${text ? text + '. ' : ''}Shown once its content is complete.`
   }
@@ -107,7 +110,7 @@ export function ContentSourceRows({ node, asset, progress, onChange, captures = 
             {captures && (
               <>
                 <PropertyRow label='Up axis'>
-                  <Select value={node.contentUp} className='w-full'
+                  <Select value={node.contentUp ?? 'auto'} className='w-full'
                     onChange={e => set({ contentUp: e.target.value as UrlUp })}>
                     <option value='auto'>The file's own</option>
                     <option value='y'>Y up</option>
@@ -116,7 +119,7 @@ export function ContentSourceRows({ node, asset, progress, onChange, captures = 
                   </Select>
                 </PropertyRow>
                 <PropertyRow label='Centre on the origin'>
-                  <Toggle checked={node.contentCentre} onChange={v => set({ contentCentre: v })} />
+                  <Toggle checked={node.contentCentre !== false} onChange={v => set({ contentCentre: v })} />
                 </PropertyRow>
               </>
             )}

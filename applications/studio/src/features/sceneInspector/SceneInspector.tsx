@@ -53,7 +53,8 @@ const SCRIPT_MIME = 'text/cleo-script';
  * so they are hidden separately.
  */
 const isHiddenInTree = (node: Node): boolean =>
-  isEditorOwnedName(node.name) || node.name.startsWith('__terrain_chunk__') || node.name.startsWith('__element_chunk__');
+  isEditorOwnedName(node.name) || node.name.startsWith('__terrain_chunk__') || node.name.startsWith('__element_chunk__')
+  || node.name.startsWith('__content_part__');
 
 /** A parent's children as the tree shows them — the index space react-arborist reports drops in. */
 const shownChildren = (node: Node): Node[] => node.children.filter(child => !isHiddenInTree(child));

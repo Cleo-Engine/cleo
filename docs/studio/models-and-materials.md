@@ -145,6 +145,33 @@ variables and groups travel in its `extras`: an asset id that ties a part to its
 when the file is imported here again, so a [Data Binding](data.md) can match on it. In a scene export a skinned model
 is written as it stands in its bind pose, without its skeleton: export the model itself to keep it.
 
+## Models from a URL
+
+A Model node can read its model from a `.glb` (or a `.gltf` with the files it names beside it) on a server while the
+application runs, instead of carrying it: the application stays small, and the file on the server can change without
+publishing again. Add one from the Add palette (Data ▸ **Model (URL)**), and type the file's address in its card.
+
+**Model Source** — the card of a Model node that reads a URL (or has no model of its own): where its model comes from,
+and how the load is going.
+
+| Setting | What it does |
+|---|---|
+| **Source** | **Asset**: the model the node was made with, saved with the scene. **URL**: a model file read while the application runs. |
+| **Asset** | The node's own model. |
+| **URL** | The address of the `.glb` or `.gltf`. Typing is committed on Enter or on leaving the field. |
+| **Sign-in** | **None**: the request carries nothing. **The page's cookies**: it carries the page's cookies for that server. |
+| **Show while streaming** | Off (the default): the model appears once every mesh and image is in, all in one frame. On: each mesh appears as soon as it is read, untextured, and its images fill in as they arrive. |
+
+The file downloads whole (the card shows how far), is read off the page's thread, and each of its meshes becomes a
+part under the node, placed as the file places it. The parts are the address's, not the scene's: they are not listed
+in the scene tree, never saved, and a click on one selects the node. A published application reads the address when
+it runs, so a publish packs nothing for it. A file compressed with Draco is refused with a message; a
+meshopt-compressed one is read. The server must let the application's page read the file, as for
+[splats from a URL](splats.md#splats-from-a-url).
+
+The node fires the content events on the `content` channel (**ContentProgress**, **ContentLoaded** once the model is
+in, **ContentFailed** with `message`), and an error in the Logger when the file cannot be read.
+
 ## Animation import and retargeting
 
 Clips are shared assets (`.anim`), stored in their **source rig's space** and retargeted when used.

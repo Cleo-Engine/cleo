@@ -1,5 +1,6 @@
 import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef, adoptResidentMeshes, uploadSceneMeshes, setDataSourceConfig, setWorkerFactory } from 'cleo';
 import { REMOTE_CONTENT_WORKER, installRawScanBuilders } from './remote/rawScans';
+import { installRemoteModels } from './remote/remoteModels';
 import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard, FaceDef, PreparedScene } from 'cleo';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
@@ -41,7 +42,10 @@ export interface PlayerBootOptions {
   physicsWorkerFactory: () => Worker;
   /** Makes the worker Gaussian Splats nodes sort their splats in (engine src/splats/sorter.ts); absent: they sort here. */
   splatSortWorkerFactory?: () => Worker;
-  /** Makes the worker capture files read from a URL are built in (./remote/remoteContentWorker.ts); absent: they are refused. */
+  /**
+   * Makes the worker content read from a URL is built and parsed in (./remote/remoteContentWorker.ts): capture files,
+   * glTF models. Absent: they are refused.
+   */
   remoteContentWorkerFactory?: () => Worker;
   /**
    * Loads and installs the engine's optional features the application was built with (`config.features`): the published
@@ -218,6 +222,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   if (options.remoteContentWorkerFactory) {
     setWorkerFactory(REMOTE_CONTENT_WORKER, options.remoteContentWorkerFactory);
     installRawScanBuilders();
+    installRemoteModels();
   }
   const graphics = data?.config?.graphics ?? { clearColor: [0, 0, 0, 1] };
   // The graphics API: the one the page asks for (Play in window: Studio's), else the one the application was published

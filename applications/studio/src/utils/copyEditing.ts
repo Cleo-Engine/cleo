@@ -94,8 +94,8 @@ export function restructureRefusal(node: Node): string | null {
  * itself when it is free or inside a copy whose children are editable.
  */
 export function pickTarget(node: Node): Node {
-  // An Element Model's batch (never in the tree) picks the model.
-  if (node.name.startsWith('__element_chunk__') && node.parent) node = node.parent
+  // An Element Model's batch, or a part of a model read from a URL (never in the tree), picks the model.
+  if ((node.name.startsWith('__element_chunk__') || node.name.startsWith('__content_part__')) && node.parent) node = node.parent
   for (let n = node.parent; n; n = n.parent) {
     if (n.getVariable(TEMPLATE_ID_VAR)) return hasEditableChildren(n) ? node : n
   }

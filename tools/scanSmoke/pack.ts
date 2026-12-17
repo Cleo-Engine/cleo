@@ -38,7 +38,7 @@ const height = (x: number, y: number) => 4 * Math.sin(x * 0.025) * Math.cos(y * 
 const BUILDINGS = [[40, 60, 30, 20, 14], [110, 50, 24, 40, 22], [200, 90, 36, 26, 10], [80, 180, 50, 18, 16], [210, 210, 22, 22, 30]];
 
 /** A LAS 1.4 (format 7: colour, 36 bytes a point) survey, Z up, written a block at a time. */
-function writeSurvey(file: string, count: number): void {
+export function writeSurvey(file: string, count: number): void {
     const HEAD = 375, REC = 36, scale = 0.001, offset = [500000, 4100000, 0];
     const head = new DataView(new ArrayBuffer(HEAD));
     'LASF'.split('').forEach((c, i) => head.setUint8(i, c.charCodeAt(0)));
@@ -95,7 +95,7 @@ function writeSurvey(file: string, count: number): void {
  * A capture as photographs give one: Y down, log scales, logit opacities, third degree harmonics. A 1 m ball of flat
  * splats lying on its surface, its harmonics a red sheen toward +X and a blue one away from it, over a disc of ground.
  */
-function writeCapture(file: string, count: number): void {
+export function writeCapture(file: string, count: number): void {
     const rest = 45, names = ['x', 'y', 'z', 'f_dc_0', 'f_dc_1', 'f_dc_2', ...Array.from({ length: rest }, (_, i) => `f_rest_${i}`),
         'opacity', 'scale_0', 'scale_1', 'scale_2', 'rot_0', 'rot_1', 'rot_2', 'rot_3'];
     const head = `ply\nformat binary_little_endian 1.0\nelement vertex ${count}\n${names.map(n => `property float ${n}\n`).join('')}end_header\n`;
@@ -242,4 +242,5 @@ export async function writeScanSmoke(out: string, points: number, splats: number
 
 // vite-node runs this file as the script: <out> <points M> <splats k> <backend>
 const [out, points, splats, backend] = process.argv.slice(2);
-if (out && points) console.log('MADE ' + JSON.stringify(await writeScanSmoke(out, Number(points), Number(splats), backend === 'webgpu' || backend === 'webgl2' ? backend : undefined)));
+// Only when run as the script (tools/remoteSmoke/pack.ts imports the writers).
+if (out && points && /scanSmoke[\\/]pack/.test(process.argv[1] ?? '')) console.log('MADE ' + JSON.stringify(await writeScanSmoke(out, Number(points), Number(splats), backend === 'webgpu' || backend === 'webgl2' ? backend : undefined)));

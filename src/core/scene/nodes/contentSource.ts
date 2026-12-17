@@ -29,9 +29,9 @@ export interface ContentSourceFields {
     /** Draw content as it arrives (true), or only once it is complete (false, the default). */
     showWhileStreaming: boolean;
     /** A capture file read from the address: the up axis it is built with ('auto': the one its format implies). */
-    contentUp: UrlUp;
-    /** A capture file read from the address: move its centre to the node's origin. */
-    contentCentre: boolean;
+    contentUp?: UrlUp;
+    /** A capture file read from the address: move its centre to the node's origin (true when absent). */
+    contentCentre?: boolean;
 }
 
 /** What a content event carries. */
@@ -61,8 +61,8 @@ export function writeContentSource(fields: ContentSourceFields): Record<string, 
     if (fields.contentUrl) out.contentUrl = fields.contentUrl;
     if (fields.contentAuth !== 'none') out.contentAuth = fields.contentAuth;
     if (fields.showWhileStreaming) out.showWhileStreaming = true;
-    if (fields.contentUp !== 'auto') out.contentUp = fields.contentUp;
-    if (!fields.contentCentre) out.contentCentre = false;
+    if (fields.contentUp && fields.contentUp !== 'auto') out.contentUp = fields.contentUp;
+    if (fields.contentCentre === false) out.contentCentre = false;
     return out;
 }
 

@@ -103,7 +103,7 @@ import {
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
-  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon, PointCloudIcon, SplatsIcon,
+  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon, PointCloudIcon, SplatsIcon, ModelIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
@@ -859,6 +859,16 @@ export const ADD_ITEMS: AddItem[] = [
     // Gaussian Splats, the same way: given a splats asset in its card, or made by dropping one.
     id: 'splats', label: 'Gaussian Splats', icon: SplatsIcon, category: 'data', dimension: '3D', placeable: false,
     create: async () => new SplatNode('Gaussian Splats'),
+  },
+  {
+    // A model read from a URL while the application runs (its Model Source card): no model of its own, and its
+    // file's meshes shown as runtime parts under it.
+    id: 'urlModel', label: 'Model (URL)', icon: ModelIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async () => {
+      const node = new ModelNode('Model', new Model(new Geometry(), Material.Default()))
+      node.contentSource = 'url'
+      return node
+    },
   },
   {
     // A banner held along its top edge. Under a character it becomes a cape (Ride On: Chest).

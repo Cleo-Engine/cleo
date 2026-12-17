@@ -11,6 +11,7 @@ import { isEditorOwnedName, type Node, type Scene } from 'cleo'
 /** Left out of every agent view, as the scene tree leaves it out. */
 export function isHiddenNode(node: Node): boolean {
   return isEditorOwnedName(node.name) || node.name.startsWith('__terrain_chunk__') || node.name.startsWith('__element_chunk__')
+    || node.name.startsWith('__content_part__')
 }
 
 export function userChildren(node: Node): Node[] {

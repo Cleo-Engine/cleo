@@ -30,7 +30,7 @@ export type { MotionBlurMode, SocketAttachment, ProcessMode } from "./core/scene
 export { PROCESS_MODES } from "./core/scene/nodes/node";
 export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, isEditorOwnedName, EDITOR_NODE_MARKERS } from "./core/scene/editorNodes";
 export type { NodeType } from "./core/scene/nodes/nodeType";
-export { ModelNode, disposeModelSubtree, setMorphs } from "./core/scene/nodes/modelNode";
+export { ModelNode, disposeModelSubtree, setMorphs, URL_PART_PREFIX, type UrlModelLoad } from "./core/scene/nodes/modelNode";
 export { adoptResidentMeshes, uploadSceneMeshes } from "./core/scene/meshResidency";
 export { MorphState, MorphWeights, inBetweenGroups, isInBetweenName } from "./animation/morphState";
 export { MORPH_LOD } from "./graphics/render/morphs";
@@ -686,6 +686,8 @@ export {
     type UrlContentOptions,
 } from "./core/assets/remotePayloads";
 export { setUrlPayloadOpener, URL_PAYLOAD_PREFIX } from "./core/assets/payloadSources";
+// A Model node read from a URL: its file parsed off the page's thread by the host's parser.
+export { setGltfFileParser, gltfFileParser, type GltfFileParser } from "./core/assets/gltfParser";
 export {
     CONTENT_SOURCES, CONTENT_CHANNEL, ContentReveal, contentKeyOf, readContentSource, writeContentSource, contentLoadState, streamKeyOf,
     type ContentSourceKind, type ContentSourceFields, type ContentEventInfo,

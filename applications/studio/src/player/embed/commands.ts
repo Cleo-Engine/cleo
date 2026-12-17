@@ -37,6 +37,8 @@ export interface EmbedHost {
 
 /** An Element Model's batches (the elements feature's ELEMENT_CHUNK_PREFIX): picked, then reported as the model. */
 const ELEMENT_CHUNK = '__element_chunk__';
+/** The parts of a Model node read from a URL (engine URL_PART_PREFIX): picked, then reported as that node. */
+const CONTENT_PART = '__content_part__';
 
 /** What an Element Model offers the page (duck-typed: the elements feature is a chunk this part does not import). */
 interface Elements {
@@ -129,8 +131,9 @@ export function pickAt(scene: Scene, x: number, y: number, size: { width: number
   // A Point Cloud names the point (duck-typed: the point clouds feature is a chunk this part does not import).
   const pointOf = (hit.node as { pointInfo?: (i: number) => { color: number[]; intensity: number; classification: number } | null }).pointInfo;
   const scanPoint = pointOf && hit.instance !== undefined ? pointOf.call(hit.node, hit.instance) : null;
+  const model = hit.node.name.startsWith(CONTENT_PART) && hit.node.parent ? hit.node.parent : null;
   return {
-    node: nodeInfo(scene, owner ?? hit.node),
+    node: nodeInfo(scene, owner ?? model ?? hit.node),
     point: v3(hit.point),
     distance: hit.distance,
     ...(hit.instance !== undefined ? { instance: hit.instance } : {}),
@@ -145,7 +148,7 @@ export function pickAt(scene: Scene, x: number, y: number, size: { width: number
  * as a unit box around their origin; not the engine's own nodes (`__terrain_chunk__…`, `__editor__…`).
  */
 function isDrawn(node: Node): boolean {
-  if (node.name.startsWith(ELEMENT_CHUNK)) return true;
+  if (node.name.startsWith(ELEMENT_CHUNK) || node.name.startsWith(CONTENT_PART)) return true;
   if (node.name.startsWith('__')) return false;
   if (node.nodeType === 'model' || node.nodeType === 'sprite') return true;
   return typeof (node as { raycastNode?: unknown }).raycastNode === 'function';
