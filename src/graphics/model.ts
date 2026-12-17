@@ -2,6 +2,7 @@ import { Mesh } from './mesh';
 import { Material } from './material';
 import { Geometry } from '../core/geometry';
 import type { ImportTransform } from './utils/gltfLoader';
+import type { AnimatedModel } from '../animation/animatedModel';
 import { Logger } from '../core/logger';
 import { SharedGeometry } from './sharedGeometry';
 
@@ -27,7 +28,14 @@ export type ImportedMesh = { name: string, geometry: Geometry, material: Materia
 export interface ModelFileImporter {
     loadModelsFromPath(filePaths: string[]): Promise<ImportedMesh[]>;
     loadModelsFromFile(files: File[]): Promise<ImportedMesh[]>;
+    /** Skinned, animated models read from a glTF file, for {@link AnimatedModel.fromPath}. */
+    loadAnimatedModelsFromPath?(filePath: string): Promise<ImportedAnimatedModel[]>;
+    /** Skinned, animated models read from uploaded glTF files, for {@link AnimatedModel.fromFile}. */
+    loadAnimatedModelsFromFile?(files: File[]): Promise<ImportedAnimatedModel[]>;
 }
+
+/** One animated model a glTF file holds, as the importer reads it. */
+export type ImportedAnimatedModel = { name: string, model: AnimatedModel, transform?: ImportTransform };
 
 let modelFileImporter: ModelFileImporter | null = null;
 
@@ -36,7 +44,8 @@ export function setModelFileImporter(importer: ModelFileImporter | null): void {
     modelFileImporter = importer;
 }
 
-function requireModelFileImporter(): ModelFileImporter {
+/** @internal The installed importer, or an error saying this build reads no model files. */
+export function requireModelFileImporter(): ModelFileImporter {
     if (!modelFileImporter)
         throw new Error('Model: this build reads no model files (import them in Studio; a published application loads its models packed)');
     return modelFileImporter;

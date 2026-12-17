@@ -2,7 +2,7 @@ import { parseCorrectives, type MorphCorrective } from './correctives';
 import { Mesh } from '../graphics/mesh';
 import { Material, optInConfig } from '../graphics/material';
 import { extrasJson, parseExtras } from '../graphics/materialExtras';
-import { parseGeometry, serializeGeometry, type Submesh } from '../graphics/model';
+import { parseGeometry, requireModelFileImporter, serializeGeometry, type ImportedAnimatedModel, type Submesh } from '../graphics/model';
 import { Geometry } from '../core/geometry';
 import { Logger } from '../core/logger';
 import { mat4 } from 'gl-matrix';
@@ -224,7 +224,6 @@ export class AnimatedModel {
      */
     public morphDefaults: Record<string, number> = {};
 
-    private _isAnimated: boolean = false;
     /** {@link restJoint}, worked out on first use; -1 until then and after the weights change. */
     private _restJoint = -1;
     
@@ -266,18 +265,28 @@ export class AnimatedModel {
         this._initializeMesh();
     }
     
-    /** Load animated models from file paths. glTF only. */
-    public static async fromPath(config: FromPathOptions): Promise<{name: string, model: AnimatedModel}[]> {
-        // This will be implemented to use the enhanced GLTF loader
-        throw new Error('AnimatedModel.fromPath not yet implemented. Use GLTF loader directly.');
+    /**
+     * Load the skinned, animated models a glTF file holds. Needs the model importer the full engine installs; a
+     * published application, which loads its models packed, rejects. `material` replaces every model's materials.
+     */
+    public static async fromPath(config: FromPathOptions): Promise<ImportedAnimatedModel[]> {
+        const importer = requireModelFileImporter();
+        if (!importer.loadAnimatedModelsFromPath) throw new Error('AnimatedModel.fromPath: the installed model importer reads no animated models');
+        return AnimatedModel._withMaterial(await importer.loadAnimatedModelsFromPath(config.filePath), config.material);
     }
-    
-    /** Load animated models from uploaded files. glTF only. */
-    public static async fromFile(config: FromFileOptions): Promise<{name: string, model: AnimatedModel}[]> {
-        // This will be implemented to use the enhanced GLTF loader
-        throw new Error('AnimatedModel.fromFile not yet implemented. Use GLTF loader directly.');
+
+    /** As {@link fromPath}, from uploaded files: the .gltf or .glb and the buffers and images it names. */
+    public static async fromFile(config: FromFileOptions): Promise<ImportedAnimatedModel[]> {
+        const importer = requireModelFileImporter();
+        if (!importer.loadAnimatedModelsFromFile) throw new Error('AnimatedModel.fromFile: the installed model importer reads no animated models');
+        return AnimatedModel._withMaterial(await importer.loadAnimatedModelsFromFile(config.files), config.material);
     }
-    
+
+    private static _withMaterial(models: ImportedAnimatedModel[], material: Material | undefined): ImportedAnimatedModel[] {
+        if (material) for (const { model } of models) model.materials = model.materials.map(() => material);
+        return models;
+    }
+
     /** Reconstruct an animated model from {@link serialize} output. */
     public static parse(data: any): AnimatedModel {
         const geometry = parseGeometry(data.geometry);
@@ -697,12 +706,10 @@ export class AnimatedModel {
 
             const { indices: boneIndices, weights: boneWeights } = packBoneStreams(this._jointIndices, this._jointWeights, 0, vertexCount);
             this._mesh.createAnimated(vertices, vertexCount, boneIndices, boneWeights, this._geometry.indices);
-            this._isAnimated = true;
         } else {
             // For regular meshes, create normal mesh
             const vertices = this._geometry.getData(['position', 'normal', 'uv', 'tangent', 'bitangent']);
             this._mesh.create(vertices, vertexCount, this._geometry.indices);
-            this._isAnimated = false;
         }
     }
 
