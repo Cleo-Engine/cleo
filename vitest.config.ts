@@ -1,7 +1,9 @@
-import { defineConfig, mergeConfig } from 'vitest/config';
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 import engineConfig from './vite.config';
 import { EXAMPLE_WORKER_EXEC_ARGV, exampleDirs, exampleProjects } from './tools/exampleKit/vitestPreset';
+// @ts-expect-error: a plain ES module tool, without typings.
+import { SLOW_SUITE_GLOBS } from './tools/testSuites.mjs';
 
 // The engine is overwhelmingly WebGL2-bound and not testable without a GL context. What IS testable is
 // the pure math/data core — BVH traversal, ray-triangle intersection, convex hull generation, base64 —
@@ -24,6 +26,11 @@ const PHYSICS_SUITES = [
 ];
 /** The backends besides cannon that the engine suites run on. */
 const OTHER_BACKENDS = ['rapier', 'jolt'];
+/**
+ * `npm run test:fast` (tools/testFast.mjs): the engine project alone, less the integration and numerical suites
+ * tools/testSuites.mjs lists. Every other run is unchanged.
+ */
+const FAST = process.env.CLEO_TEST_FAST === '1';
 
 export default mergeConfig(engineConfig, defineConfig({
     resolve: {
@@ -44,10 +51,10 @@ export default mergeConfig(engineConfig, defineConfig({
         // steps a WASM world twice, ran past it whenever the machine was busy. Studio's suite runs at 30 s too.
         testTimeout: 30_000,
         projects: [
-            { extends: true, test: { name: 'engine', include: ['tests/**/*.test.ts'] } },
+            { extends: true, test: { name: 'engine', include: ['tests/**/*.test.ts'], ...(FAST ? { exclude: [...configDefaults.exclude, ...SLOW_SUITE_GLOBS] } : {}) } },
             // The suites about what the engine does with its physics (not cannon's bits), again on each other
             // backend: their PhysicsSystems take the backend from tests/helpers/testPhysics.ts.
-            ...OTHER_BACKENDS.map(backend => ({
+            ...(FAST ? [] : OTHER_BACKENDS).map(backend => ({
                 extends: true,
                 test: {
                     name: `engine on ${backend}`,
@@ -57,7 +64,7 @@ export default mergeConfig(engineConfig, defineConfig({
                 },
             })),
             // The example projects (examples/<slug>/tests): their own setup, the same as `npm test` in each folder.
-            ...exampleDirs().flatMap(exampleProjects),
+            ...(FAST ? [] : exampleDirs().flatMap(exampleProjects)),
         ],
         coverage: {
             // istanbul, not v8: the v8 provider under this vite version reports branch coverage as a flat

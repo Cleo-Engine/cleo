@@ -7,6 +7,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:fast": "node tools/testFast.mjs",
+    "test:inventory": "node tools/testInventory.mjs",
     "docs:media": "node tools/docsMedia/run.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "typecheck:unused": "tsc -p tsconfig.unused.json",
