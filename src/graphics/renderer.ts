@@ -118,7 +118,8 @@ import type { BackendKind, DeviceCapabilities, Device } from './rhi/device';
 import { createDevice } from './rhi/createDevice';
 // Imported unconditionally: it pulls in no naga or wasm, and a dynamic import would make acquisition
 // failure and chunk-load failure the same observable event.
-import { releaseDevice, setDevice, device } from './rhi/deviceHandle';
+import { device } from './rhi/deviceHandle';
+import { RenderDeviceOwner } from './renderDeviceOwner';
 import { jitterMatrix } from './utils/taaJitter';
 import { collectFoliageLayers } from './render/foliageLayers';
 import type { FoliageLayer } from '../terrain/foliage';
@@ -247,8 +248,7 @@ interface RendererConfig {
 export class Renderer {
     private _config: RendererConfig;
     private _canvas: HTMLCanvasElement;
-    // Whether initialize() has acquired a device. Gates preInitialize and every GPU allocation.
-    private _deviceReady: boolean = false;
+    private readonly _deviceOwner = new RenderDeviceOwner(() => this._releaseDeviceResources());
     private _backendFallbackReason: string | null = null;
     // Definite-assignment: written by initialize(), which every host awaits before using the renderer.
     private _capabilities!: DeviceCapabilities;
@@ -442,7 +442,7 @@ export class Renderer {
         });
         this._programs = new ProgramRegistry({
             get capabilities() { return renderer._capabilities; },
-            get deviceReady() { return renderer._deviceReady; },
+            get deviceReady() { return renderer.deviceReady; },
             get device() { return renderer.device; },
         }, config.programs, !!config.shaderVariants, this._subsystems, !!config.lazyPrograms);
         this._pipelines = new PipelineCache(this._programs, this._view, this._passes, parseRecipes(config.pipelines));
@@ -536,7 +536,7 @@ export class Renderer {
         }, this._view, this._passes, this._pipelines, this._bindGroups, this._materials, this._projection, this._subsystems)
             ?? createNullFoliage();
         this._shadows = new ShadowPasses({
-            get deviceReady() { return renderer._deviceReady; },
+            get deviceReady() { return renderer.deviceReady; },
             get renderHeight() { return renderer._renderHeight; },
             get renderWidth() { return renderer._renderWidth; },
             get thumbnailMode() { return renderer._thumbnailMode; },
@@ -705,13 +705,6 @@ export class Renderer {
         }
     }
 
-    // In-flight `initialize()`, distinct from `_deviceReady`, which answers "did one FINISH". Two hosts
-    // interleaving inside `acquireWebGPUDevice`'s awaits would otherwise acquire two devices; both
-    // callers get the SAME promise.
-    private _initializing: Promise<void> | null = null;
-    private _ownedDevice?: Device;
-    private readonly _lifetime = new AbortController();
-
     /** @internal Fresh passes and caches for a failed boot, keeping the host's canvas and viewport. */
     public forRetry(): Renderer {
         const next = new Renderer(this._config);
@@ -722,25 +715,20 @@ export class Renderer {
 
     /** @internal Final release. The RHI tracks and destroys outstanding targets, buffers and textures. */
     public dispose(): void {
-        if (this._lifetime.signal.aborted) return;
-        this._lifetime.abort();
-        this._deviceReady = false;
-        const gpu = this._ownedDevice;
-        this._ownedDevice = undefined;
-        if (!gpu) return;
-        if (device === gpu) {
-            for (const release of [
-                () => this.releaseSceneWork(),
-                () => this._gi.dispose?.(),
-                () => shaderActivity.setWarm(null),
-                () => this._shaderManager.releasePrograms(),
-                () => TextureManager.Instance.clearExcept(new Set()),
-                () => releaseGpuProfiler(),
-            ]) {
-                try { release(); } catch (error) { Logger.error(error); }
-            }
+        this._deviceOwner.dispose();
+    }
+
+    private _releaseDeviceResources(): void {
+        for (const release of [
+            () => this.releaseSceneWork(),
+            () => this._gi.dispose?.(),
+            () => shaderActivity.setWarm(null),
+            () => this._shaderManager.releasePrograms(),
+            () => TextureManager.Instance.clearExcept(new Set()),
+            () => releaseGpuProfiler(),
+        ]) {
+            try { release(); } catch (error) { Logger.error(error); }
         }
-        releaseDevice(gpu);
     }
 
     /**
@@ -748,25 +736,10 @@ export class Renderer {
      * Texture, Mesh or Shader is constructed.
      */
     public initialize(): Promise<void> {
-        if (this._lifetime.signal.aborted) return Promise.reject(new Error('Renderer disposed'));
-        if (this._deviceReady) return Promise.resolve();
-        // Store what `.finally` RETURNS, so a second caller gets a promise settling with the first's.
-        // Cleared on failure too: a parked rejection would fail every later retry with the old error.
-        if (!this._initializing)
-            this._initializing = this._initializeOnce().finally(() => { this._initializing = null; });
-        return this._initializing;
+        return this._deviceOwner.initialize(() => this._acquireDevice(), gpu => this._prepareDevice(gpu));
     }
 
-    private async _initializeOnce(): Promise<void> {
-        const gpu = await this._acquireDevice();
-        if (this._lifetime.signal.aborted) {
-            gpu.destroy();
-            throw new Error('Renderer disposed');
-        }
-        this._ownedDevice = gpu;
-        // Published through a live binding so the low-level wrappers can reach the device without
-        // importing the renderer.
-        setDevice(gpu);
+    private _prepareDevice(gpu: Device): void {
         this._capabilities = gpu.capabilities;
 
         // Install the profiler backend for whichever device we got.
@@ -775,7 +748,6 @@ export class Renderer {
         this._passes.screenQuad = new Mesh();
         this._allocateTargets();
 
-        this._deviceReady = true;
         Logger.info(`Graphics device ready — ${describeCapabilities(this._capabilities)}`, 'Runtime');
     }
 
@@ -785,7 +757,7 @@ export class Renderer {
     private async _acquireDevice(): Promise<Device> {
         this._backendFallbackReason = null;
         return createDevice(this._canvas, this._config.backend, {
-            signal: this._lifetime.signal,
+            signal: this._deviceOwner.signal,
             clearColor: this._config.clearColor,
             onFallback: reason => { this._backendFallbackReason = reason; },
         });
@@ -851,7 +823,7 @@ export class Renderer {
     }
 
     /** Whether {@link initialize} has completed and GPU resources may be created. */
-    public get deviceReady(): boolean { return this._deviceReady; }
+    public get deviceReady(): boolean { return this._deviceOwner.ready; }
 
     /** Which graphics API is driving this renderer. */
     public get backend(): BackendKind { return this._capabilities?.backend ?? 'webgl2'; }
@@ -873,7 +845,7 @@ export class Renderer {
 
     /** Bring the acquired device to the state every pass assumes, then build every program. */
     public preInitialize(): void {
-        if (!this._deviceReady)
+        if (!this.deviceReady)
             throw new Error('Renderer.preInitialize() called before initialize() — await the device first');
         this._configureDefaultState();
         const programs = this._programs.programsToBuild();
@@ -902,14 +874,14 @@ export class Renderer {
      * table order. Without the extension each build blocks in turn, as it always has.
      */
     public async preInitializeAsync(onProgress?: (done: number, total: number) => void): Promise<void> {
-        if (!this._deviceReady)
+        if (!this.deviceReady)
             throw new Error('Renderer.preInitializeAsync() called before initialize() — await the device first');
         this._configureDefaultState();
         const programs = this._programs.programsToBuild();
         const built = new Map<Omit<ShaderProgramDescriptor, 'label'>, ShaderProgram>();
         const yieldToBrowser = () => new Promise<void>(resolve => setTimeout(resolve, 0));
         onProgress?.(0, programs.length);
-        this._lifetime.signal.throwIfAborted();
+        this._deviceOwner.signal.throwIfAborted();
         const bootStart = performance.now(); // wall-clock: how long the boot build took, for the shader report
         try {
             shaderStats.phase = 'init';
@@ -918,7 +890,7 @@ export class Renderer {
             for (let i = 0; i < programs.length; i++) {
                 while (!this._programs.programReady(programs[i])) {
                     await yieldToBrowser();
-                    this._lifetime.signal.throwIfAborted();
+                    this._deviceOwner.signal.throwIfAborted();
                     sliceStart = performance.now();
                 }
                 // Re-set after every yield: a lazy build (an editor compile check) can run in the gap.
@@ -926,10 +898,10 @@ export class Renderer {
                 this._programs.buildProgram(programs[i], built);
                 shaderStats.phase = 'lazy';
                 onProgress?.(i + 1, programs.length);
-                this._lifetime.signal.throwIfAborted();
+                this._deviceOwner.signal.throwIfAborted();
                 if (performance.now() - sliceStart > 12) {
                     await yieldToBrowser();
-                    this._lifetime.signal.throwIfAborted();
+                    this._deviceOwner.signal.throwIfAborted();
                     sliceStart = performance.now();
                 }
             }
@@ -1898,7 +1870,7 @@ export class Renderer {
         shaderStats.blockingCompiles = true;
         this._programs.compileQueue.drain();
         this._movie.begin(width, height);
-        if (this._deviceReady) this._resizeBuffers(this._renderWidth, this._renderHeight);
+        if (this.deviceReady) this._resizeBuffers(this._renderWidth, this._renderHeight);
     }
 
     /** Back to the canvas, with everything {@link beginMovie} changed restored. */
@@ -1913,7 +1885,7 @@ export class Renderer {
             this._foliage.foliageAdmitPerFrame = restore.admit;
             shaderStats.blockingCompiles = restore.blocking;
         }
-        if (this._deviceReady) this._resizeBuffers(this._renderWidth, this._renderHeight);
+        if (this.deviceReady) this._resizeBuffers(this._renderWidth, this._renderHeight);
         this.resize();
     }
 
@@ -2355,7 +2327,7 @@ export class Renderer {
      */
     public ensurePrograms(names: Iterable<string>, onProgress?: (done: number, total: number) => void,
                           signal?: AbortSignal): Promise<number> {
-        if (!this._deviceReady) return Promise.resolve(0);
+        if (!this.deviceReady) return Promise.resolve(0);
         return this._programs.ensurePrograms(names, onProgress, signal);
     }
 
@@ -2369,7 +2341,7 @@ export class Renderer {
      * all are done; a no-op on WebGL2. See PipelineCache.warm.
      */
     public warmPipelines(onProgress?: (done: number, total: number) => void, recipes?: unknown): Promise<number> {
-        return this._pipelines.warm(onProgress, recipes === undefined ? undefined : parseRecipes(recipes), this._lifetime.signal);
+        return this._pipelines.warm(onProgress, recipes === undefined ? undefined : parseRecipes(recipes), this._deviceOwner.signal);
     }
 
     /**
@@ -2443,7 +2415,7 @@ export class Renderer {
         this._canvas.height = height;
         this._layoutPaneRects();
 
-        if (!this._deviceReady) return;
+        if (!this.deviceReady) return;
         // Re-establish the surface configuration. Not needed for the resize itself — the swap chain
         // tracks the canvas — but this method also runs after Studio re-parents the canvas.
         device.reconfigureSurface();
@@ -2507,13 +2479,13 @@ export class Renderer {
         // Size to the new host immediately: `preInitialize`'s `resize()` no-ops when there is no
         // viewport yet, and both hosts await `initialize()` before calling this. Without it the
         // screen-space framebuffers stay 0x0 with no attachments until some later window resize.
-        if (this._deviceReady) this.resize();
+        if (this.deviceReady) this.resize();
     }
 
     /**
      * The graphics device, as the RHI describes it. An escape hatch for tooling, not for engine code.
      */
-    public get device(): Device { return this._ownedDevice ?? device; }
+    public get device(): Device { return this._deviceOwner.current ?? device; }
 
     /** One selected node, or none: {@link setSelectedNodes} with that node alone. */
     public setSelectedNode(nodeId: string | null): void {
@@ -3078,7 +3050,7 @@ export class Renderer {
         const clamped = Math.min(1, Math.max(0.25, scale));
         if (clamped === this._renderScale) return;
         this._renderScale = clamped;
-        if (this._deviceReady) this._resizeBuffers(this._renderWidth, this._renderHeight);
+        if (this.deviceReady) this._resizeBuffers(this._renderWidth, this._renderHeight);
     }
 
     /**
@@ -3640,7 +3612,7 @@ export class Renderer {
         if (this._ssil.ssaoResolutionScale !== t.ssaoResolutionScale || this._renderScale !== t.renderScale) {
             this._ssil.ssaoResolutionScale = t.ssaoResolutionScale;
             this._renderScale = t.renderScale;
-            if (this._deviceReady) this._resizeBuffers(this._renderWidth, this._renderHeight);
+            if (this.deviceReady) this._resizeBuffers(this._renderWidth, this._renderHeight);
         }
         this._shadows.recreateShadowTargets(t.shadowMapResolution, t.shadowCascades);
         this.shadowFilterMode = t.shadowFilterMode;
@@ -3719,7 +3691,7 @@ export class Renderer {
         this._programs.requestVariantFilter(this._shadows.shadowFilterMode as ShadowFilter);
         // Without them, only the forward parallax names are filter-bound (see `_programs.physicalOf`). Drop their
         // aliases so the next bind resolves them to the other filter's variant.
-        if (!this._programs.variants && this._deviceReady)
+        if (!this._programs.variants && this.deviceReady)
             for (const name of FILTER_DEPENDENT)
                 if (name in EXTRA_LOGICAL_NAMES) this._shaderManager.removeShader(name);
     }
@@ -3760,7 +3732,7 @@ export class Renderer {
         const clamped = Math.min(2048, Math.max(256, 1 << Math.round(Math.log2(size))));
         if (clamped === this._shadows.spotShadowResolution) return;
         this._shadows.spotShadowResolution = clamped;
-        if (!this._deviceReady) return;
+        if (!this.deviceReady) return;
         this._shadows.spotShadowFBO.create(clamped, ShadowPasses.MAX_SPOT_SHADOWS);
         this._shadows.spotShadowsDirty = true;
         this._shadows.spotShadowsActive = false;
@@ -3811,7 +3783,7 @@ export class Renderer {
         const clamped = Math.min(1024, Math.max(256, 1 << Math.round(Math.log2(size))));
         if (clamped === this._shadows.pointShadowResolution) return;
         this._shadows.pointShadowResolution = clamped;
-        if (!this._deviceReady) return;
+        if (!this.deviceReady) return;
         this._shadows.pointShadowFBO.create(clamped, MAX_POINT_SHADOWS * 6);
         this._shadows.pointShadowsDirty = true;
         this._shadows.pointShadowsActive = false;
@@ -3870,7 +3842,7 @@ export class Renderer {
         if (clamped === this._ssil.ssaoResolutionScale) return;
         this._ssil.ssaoResolutionScale = clamped;
         this._quality = 'custom';
-        if (this._deviceReady) this._resizeBuffers(this._renderWidth, this._renderHeight);
+        if (this.deviceReady) this._resizeBuffers(this._renderWidth, this._renderHeight);
     }
 
     /** Snapshot every runtime-tunable render setting (for persisting a scene's look / publishing). */
