@@ -56,14 +56,14 @@ export class VolumeScanNode extends Node implements BoundAssetTarget {
     /** The volume scan asset shown (when it does not animate). */
     public volumeId: string = '';
     /**
-     * Animate through {@link sequenceIds} instead of showing {@link volumeId}: each scan is shown for
+     * Animate through {@link volumeSequence} instead of showing {@link volumeId}: each scan is shown for
      * `1 / scansPerSecond` seconds of scene time (paused with the scene, faster or slower with its time scale). The
      * scan showing stays until the next is read whole, then the next replaces it in one frame; only the next is read
      * ahead. No blending between scans.
      */
     public animate: boolean = false;
     /** The scans animated through, in order (volume scan asset ids). */
-    public sequenceIds: string[] = [];
+    public volumeSequence: string[] = [];
     /** How many scans a second the sequence shows. */
     public scansPerSecond: number = 4;
     /** Start the sequence again after its last scan (off: stay on the last). */
@@ -155,7 +155,7 @@ export class VolumeScanNode extends Node implements BoundAssetTarget {
 
     /** The scans it shows in turn (one when it does not animate), as stream ids. */
     public get scanIds(): readonly string[] {
-        const own = this._bound ? this._bound.ids : this.animate && this.sequenceIds.length > 0 ? this.sequenceIds : this.volumeId ? [this.volumeId] : [];
+        const own = this._bound ? this._bound.ids : this.animate && this.volumeSequence.length > 0 ? this.volumeSequence : this.volumeId ? [this.volumeId] : [];
         return this._skipped.size === 0 ? own : own.filter(id => !this._skipped.has(id));
     }
 
@@ -538,7 +538,7 @@ export class VolumeScanNode extends Node implements BoundAssetTarget {
             looks[k] = { ...(v.shown !== undefined ? { shown: v.shown } : {}), ...(v.colour ? { colour: [...v.colour] as Triple } : {}) };
         }
         return {
-            volumeId: this.volumeId, animate: this.animate, sequenceIds: this.sequenceIds.slice(),
+            volumeId: this.volumeId, animate: this.animate, volumeSequence: this.volumeSequence.slice(),
             scansPerSecond: this.scansPerSecond, sequenceLoop: this.sequenceLoop, mode: this.mode, colours: this.colours, volumeShown: this.volumeShown,
             windowFromAsset: this.windowFromAsset, windowCentre: this.windowCentre, windowWidth: this.windowWidth,
             transfer: { color: this.transfer.color.map(k => ({ t: k.t, c: [...k.c] })), alpha: this.transfer.alpha.map(k => ({ ...k })) },
@@ -559,7 +559,7 @@ export class VolumeScanNode extends Node implements BoundAssetTarget {
         const bool = (v: unknown, fallback: boolean) => typeof v === 'boolean' ? v : fallback;
         if (typeof json.volumeId === 'string') node.volumeId = json.volumeId;
         node.animate = bool(json.animate, node.animate);
-        if (Array.isArray(json.sequenceIds)) node.sequenceIds = json.sequenceIds.filter((id: unknown) => typeof id === 'string' && id);
+        if (Array.isArray(json.volumeSequence)) node.volumeSequence = json.volumeSequence.filter((id: unknown) => typeof id === 'string' && id);
         node.scansPerSecond = num(json.scansPerSecond, node.scansPerSecond, 0.01, 120);
         node.sequenceLoop = bool(json.sequenceLoop, node.sequenceLoop);
         if (VOLUME_MODES.includes(json.mode)) node.mode = json.mode;

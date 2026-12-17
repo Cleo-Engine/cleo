@@ -259,7 +259,7 @@ describe('a Volume Scan', () => {
     }
 
     it('animates through its scans on scene time, reading only the next ahead', async () => {
-        const { node } = placed({ volumeId: 's1', animate: true, sequenceIds: ['s1', 's2', 's3'], scansPerSecond: 2 });
+        const { node } = placed({ volumeId: 's1', animate: true, volumeSequence: ['s1', 's2', 's3'], scansPerSecond: 2 });
         await frames(node);
         expect(node.stream.assetId).toBe('s1');
         expect(node.readAhead.assetId).toBe('s2');
@@ -285,7 +285,7 @@ describe('a Volume Scan', () => {
     it('holds the scan showing while the next is read, then shows it at once', async () => {
         let open!: () => void;
         gates.set('s2', new Promise(r => { open = r; }));
-        const { node } = placed({ animate: true, sequenceIds: ['s1', 's2'], scansPerSecond: 4 });
+        const { node } = placed({ animate: true, volumeSequence: ['s1', 's2'], scansPerSecond: 4 });
         await frames(node);
         node.update(5, 5);
         expect(node.stream.assetId).toBe('s1');
@@ -299,7 +299,7 @@ describe('a Volume Scan', () => {
     });
 
     it('does not advance while the scene is paused', async () => {
-        const { scene, node } = placed({ animate: true, sequenceIds: ['s1', 's2'], scansPerSecond: 10 });
+        const { scene, node } = placed({ animate: true, volumeSequence: ['s1', 's2'], scansPerSecond: 10 });
         scene.start();
         await frames(node);
         scene.update(1, 1, true);
@@ -309,7 +309,7 @@ describe('a Volume Scan', () => {
     });
 
     it('stays on the last scan when it does not loop, and reads nothing ahead for a single scan', async () => {
-        const { node } = placed({ animate: true, sequenceIds: ['s1', 's2'], scansPerSecond: 10, sequenceLoop: false });
+        const { node } = placed({ animate: true, volumeSequence: ['s1', 's2'], scansPerSecond: 10, sequenceLoop: false });
         await frames(node);
         node.update(1, 1);
         await frames(node);
@@ -319,7 +319,7 @@ describe('a Volume Scan', () => {
         node.update(1, 2);
         expect(node.stream.assetId).toBe('s2');
 
-        const single = placed({ volumeId: 's1', animate: true, sequenceIds: ['s3'] }).node;
+        const single = placed({ volumeId: 's1', animate: true, volumeSequence: ['s3'] }).node;
         await frames(single);
         expect(single.stream.assetId).toBe('s3');
         expect(single.readAhead.assetId).toBe('');
@@ -331,7 +331,7 @@ describe('a Volume Scan', () => {
 
     it('leaves a scan it cannot read out of the sequence', async () => {
         const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
-        const { node } = placed({ animate: true, sequenceIds: ['s1', 'gone', 's3'], scansPerSecond: 10 });
+        const { node } = placed({ animate: true, volumeSequence: ['s1', 'gone', 's3'], scansPerSecond: 10 });
         await frames(node);
         node.update(1, 1);
         await frames(node);
@@ -344,15 +344,15 @@ describe('a Volume Scan', () => {
     });
 
     it('saves its sequence settings, never a bound scan', async () => {
-        const { node } = placed({ volumeId: 's1', animate: true, sequenceIds: ['s1', 's2'], scansPerSecond: 12, sequenceLoop: false });
+        const { node } = placed({ volumeId: 's1', animate: true, volumeSequence: ['s1', 's2'], scansPerSecond: 12, sequenceLoop: false });
         void request(node, 's3').done.catch(() => {});
         const json = (node as any)._serializePayload();
-        expect(json).toMatchObject({ volumeId: 's1', animate: true, sequenceIds: ['s1', 's2'], scansPerSecond: 12, sequenceLoop: false });
+        expect(json).toMatchObject({ volumeId: 's1', animate: true, volumeSequence: ['s1', 's2'], scansPerSecond: 12, sequenceLoop: false });
         expect(JSON.stringify(json)).not.toContain('s3');
         const back = new VolumeScanNode('Back');
-        VolumeScanNode.readSettings(back, { ...json, scansPerSecond: -4, sequenceIds: ['a', 7, ''] });
+        VolumeScanNode.readSettings(back, { ...json, scansPerSecond: -4, volumeSequence: ['a', 7, ''] });
         expect(back.scansPerSecond).toBe(0.01);
-        expect(back.sequenceIds).toEqual(['a']);
+        expect(back.volumeSequence).toEqual(['a']);
         node.clearBoundAsset();
     });
 
