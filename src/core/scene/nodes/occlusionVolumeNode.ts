@@ -1,5 +1,6 @@
 import { mat4, vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
+import { upgradeOccluder } from '../normalizeNodeJson';
 import { Node } from "./node";
 
 /**
@@ -149,10 +150,7 @@ export class OcclusionVolumeNode extends Node {
      * anything) inside it while it cannot be seen.
      */
     public static parseLegacyOccluder(parent: Node, json: any) {
-        const o = json.occluder ?? {};
-        const node = new OcclusionVolumeNode(json.name, readSize(o.size), json.id);
-        node.enabled = o.enabled !== false;
-        Node.finishParse(node, parent, json);
+        OcclusionVolumeNode.parse(parent, upgradeOccluder(json));
     }
 }
 

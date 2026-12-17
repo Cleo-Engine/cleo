@@ -43,7 +43,7 @@ import { SpriteNode } from "./nodes/spriteNode";
 import type { UINode } from "./nodes/ui/uiNode";
 import type { UIRootNode } from "./nodes/ui/uiRoot";
 import { parseNodeJson } from "./nodes/parseNodeJson";
-import { migrateLegacyPhysicsJson } from "./nodes/physicsLegacy";
+import { hasLegacyPhysics } from "./nodes/physicsLegacy";
 import { collectParseWork, nextParseFrame, type ParseJob } from "./parseWork";
 import { parseChild } from "./nodes/childParser";
 import { spawnScenePlayers } from "./nodes/startPointNode";
@@ -1753,7 +1753,7 @@ export class Scene {
     private static _parsesInParts(json: any): boolean {
         if (!json || typeof json !== 'object' || !Array.isArray(json.children) || json.children.length === 0) return false;
         if (json.type !== undefined && json.type !== 'node') return false;
-        if (json.instance || migrateLegacyPhysicsJson(json) !== json) return false;
+        if (json.instance || hasLegacyPhysics(json)) return false;
         let count = 0;
         const stack: any[] = [json];
         while (stack.length && count < Scene.SLICED_GROUP_NODES) {

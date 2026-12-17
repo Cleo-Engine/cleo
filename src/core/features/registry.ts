@@ -252,11 +252,18 @@ function* liveEntries(): Generator<Installed> {
     for (const [id, entry] of current.installed) if (current.live(id)) yield entry;
 }
 
+const parserKey = Symbol('node parsers');
+function buildParserIndex() {
+    const parsers = new Map<string, { parse: NodeParser; migrate?: (json: any) => any }>();
+    for (const entry of liveEntries()) {
+        for (const [type, parser] of entry.nodeTypes) parsers.set(type, parser);
+    }
+    return parsers;
+}
+
 /** The parser a feature registered for a node type, if a live one did. */
 export function featureNodeParser(type: string | undefined): { parse: NodeParser; migrate?: (json: any) => any } | undefined {
-    if (!type) return undefined;
-    for (const e of liveEntries()) { const p = e.nodeTypes.get(type); if (p) return p; }
-    return undefined;
+    return type ? featureCache(parserKey, buildParserIndex).get(type) : undefined;
 }
 
 /** Every live feature's [class, kind bit] pairs. */

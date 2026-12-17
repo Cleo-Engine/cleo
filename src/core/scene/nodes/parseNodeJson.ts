@@ -25,9 +25,8 @@ import { DialogueNode } from "./dialogueNode";
 import { ColliderNode } from "./colliderNode";
 import { TriggerNode } from "./triggerNode";
 import { StartPointNode } from "./startPointNode";
-import { LEGACY_START_POINT_TYPE } from "./startPointLegacy";
-import { migrateLegacyPhysicsJson } from "./physicsLegacy";
-import { featureNodeParser, isFeatureRestrictedOut } from "../../features/registry";
+import { normalizeNodeJson } from '../normalizeNodeJson';
+import { featureCache, featureNodeParser, isFeatureRestrictedOut } from "../../features/registry";
 import { featureOfNodeType } from "../../../modules/catalog";
 import { Logger } from "../../logger";
 
@@ -39,8 +38,7 @@ import { Logger } from "../../logger";
  * imports it back, which is why the `setChildParser` wiring below lives here.
  */
 export function parseNodeJson(parent: Node, json: any): void {
-  // Physics saved as node properties (a `body`, a `trigger`, an Area 2D) becomes Collider and Trigger nodes.
-  json = migrateLegacyPhysicsJson(json);
+  json = normalizeNodeJson(json);
   switch (json?.type) {
     case 'model': ModelNode.parse(parent, json); break;
     case 'light': LightNode.parse(parent, json); break;
@@ -54,8 +52,6 @@ export function parseNodeJson(parent: Node, json: any): void {
     case 'skyLight': SkyLightNode.parse(parent, json); break;
     case 'wind': WindNode.parse(parent, json); break;
     case 'occlusionVolume': OcclusionVolumeNode.parse(parent, json); break;
-    // Saved before occluders became occlusion volumes (see OcclusionVolumeNode.parseLegacyOccluder).
-    case 'occluder': OcclusionVolumeNode.parseLegacyOccluder(parent, json); break;
     case 'lodGroup': LodGroupNode.parse(parent, json); break;
     case 'cameraRig': CameraRigNode.parse(parent, json); break;
     case 'character': CharacterNode.parse(parent, json); break;
@@ -68,14 +64,13 @@ export function parseNodeJson(parent: Node, json: any): void {
     case 'dialogue': DialogueNode.parse(parent, json); break;
     case 'collider': ColliderNode.parse(parent, json); break;
     case 'trigger': TriggerNode.parse(parent, json); break;
-    case 'startPoint':
-    case LEGACY_START_POINT_TYPE: StartPointNode.parse(parent, json); break;
+    case 'startPoint': StartPointNode.parse(parent, json); break;
     default: parseOptionalNode(parent, json);
   }
 }
 
 /** Types already reported as belonging to a feature that is not installed (once each). */
-const reportedMissing = new Set<string>();
+const missingKey = Symbol('missing node types');
 
 /**
  * A type no core case knows: an optional feature's (src/core/features/registry.ts), when that feature is
@@ -85,8 +80,9 @@ const reportedMissing = new Set<string>();
  */
 function parseOptionalNode(parent: Node, json: any): void {
   const parser = featureNodeParser(json?.type);
-  if (parser) { parser.parse(parent, parser.migrate ? parser.migrate(json) : json); return; }
+  if (parser) { parser.parse(parent, json); return; }
   const feature = typeof json?.type === 'string' ? featureOfNodeType(json.type) : undefined;
+  const reportedMissing = featureCache(missingKey, () => new Set<string>());
   if (feature && !isFeatureRestrictedOut(feature.id) && !reportedMissing.has(json.type)) {
     reportedMissing.add(json.type);
     Logger.error(`A '${json.type}' node needs the ${feature.label} feature, which is not installed: import src/modules/all (or the feature's module) before parsing.`, 'Scene');
