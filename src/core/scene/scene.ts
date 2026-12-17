@@ -59,6 +59,7 @@ import { Logger } from '../logger'
 import { logScriptError } from '../scripting/scriptErrors'
 import { membersOfNode, type ScriptMember } from '../scripting/decorators'
 import type { SceneNet } from '../net/sceneNet'
+import type { RaycastQuery } from '../../physics/ports';
 import type { PhysicsSystem } from "../../physics/physicsSystem";
 import { sceneStats, resetSceneStats, SceneStats } from "./sceneStats";
 import { resetAIStats } from "../../ai/aiStats";
@@ -1191,7 +1192,7 @@ export class Scene {
             if (sound.bounded) sound.syncArea();
         }
         this._spatialBudget(sounds);
-        this._occlusionPass(sounds);
+        this._occlusionPass(sounds, this.physics);
     }
 
     private readonly _spatialScratch: { node: SoundNode; voice: number; distance: number }[] = [];
@@ -1215,8 +1216,7 @@ export class Scene {
      * from the listener to each, through what stands still (moving bodies, the emitter's own prop and characters do
      * not block), on the layers it names.
      */
-    private _occlusionPass(sounds: Set<SoundNode>): void {
-        const physics = this.physics;
+    private _occlusionPass(sounds: Set<SoundNode>, physics?: RaycastQuery): void {
         if (!physics) return;
         let any = false;
         for (const sound of sounds) if (sound.wantsOcclusionTest) { any = true; break; }

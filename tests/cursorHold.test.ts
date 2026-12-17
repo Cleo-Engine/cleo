@@ -71,14 +71,15 @@ describe('a released cursor stays released', () => {
     });
 
     it('resuming a paused game ends the hold', () => {
-        const engine = Object.create(CleoEngine.prototype) as CleoEngine;
-        (engine as any)._paused = false;
-        engine.isPaused = true;
-        Input.releaseMouse();
-        engine.isPaused = false;
-        expect(input().isCursorHeld).toBe(false);
-        browser.click();
-        expect(browser.canvas.requestPointerLock).toHaveBeenCalledTimes(1);
+        const engine = new CleoEngine({ headless: true });
+        try {
+            engine.isPaused = true;
+            Input.releaseMouse();
+            engine.isPaused = false;
+            expect(input().isCursorHeld).toBe(false);
+            browser.click();
+            expect(browser.canvas.requestPointerLock).toHaveBeenCalledTimes(1);
+        } finally { engine.shutdown(); }
     });
 
     it('the host letting the cursor go (Escape in a published game) does not hold it', () => {

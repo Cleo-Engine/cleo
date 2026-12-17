@@ -2,6 +2,7 @@ import { claimFeatures } from './features/registry';
 import { EngineContext } from './engineContext';
 import { Renderer } from "../graphics/renderer";
 import { InputSystem } from "../input/inputSystem";
+import type { PhysicsStepper } from '../physics/ports';
 import { PhysicsSystem } from "../physics/physicsSystem";
 import { describePhysicsCapabilities } from "../physics/pal/capabilities";
 import { AISystem } from "../ai/aiSystem";
@@ -437,13 +438,13 @@ export class CleoEngine {
   private _tick(unscaled: number, render: boolean, live: boolean): void {
     this._frameDepth++;
     try {
-      this._advanceFrame(unscaled, render, live);
+      this._advanceFrame(unscaled, render, live, this._physicsSystem);
     } finally {
       if (--this._frameDepth === 0 && this._closed) this._finishShutdown();
     }
   }
 
-  private _advanceFrame(unscaled: number, render: boolean, live: boolean): void {
+  private _advanceFrame(unscaled: number, render: boolean, live: boolean, stepper: PhysicsStepper): void {
     const currentTimestamp = performance.now();
     // The time scale applies to everything that SIMULATES — physics, timers, scripts, animators, particles
     // — and not to input, camera rigs or UI, which keep the frame's real delta. A dilation (a hit-stop)
@@ -467,7 +468,7 @@ export class CleoEngine {
 
     if (!this._paused) {
       mark = now;
-      this._physicsSystem.update(deltaTime, scale);
+      stepper.update(deltaTime, scale);
       if (this._closed) return;
       now = performance.now();
       physicsMs += now - mark;
@@ -487,7 +488,7 @@ export class CleoEngine {
       // already lowered it, so the worker's step reaches only as far as that frame will go.
       if (!this._paused && this._scene === scene) {
         mark = now;
-        this._physicsSystem.endFrame(deltaTime, this._dilation.scale);
+        stepper.endFrame(deltaTime, this._dilation.scale);
         if (this._closed) return;
         now = performance.now();
         physicsMs += now - mark;

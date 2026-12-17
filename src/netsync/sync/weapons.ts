@@ -23,7 +23,7 @@ import { ByteReader, ByteWriter } from '../bytes';
 import { FIRST_APP_TYPE } from '../session/messages';
 import type { Node } from '../../core/scene/nodes/node';
 import type { Scene } from '../../core/scene/scene';
-import type { PhysicsSystem } from '../../physics/physicsSystem';
+import type { RaycastQuery } from '../../physics/ports';
 import type { HostPeer, HostSession } from '../session/hostSession';
 import type { PeerSession } from '../session/peerSession';
 import type { SyncHost } from './syncHost';
@@ -117,7 +117,7 @@ export interface HitReport {
 
 export interface WeaponHostOptions {
     controlledOf: (peerId: number) => Node | null;
-    physics: () => PhysicsSystem;
+    physics: () => RaycastQuery;
     /** The host tick just played. */
     currentTick: () => number;
     trust?: Trust;

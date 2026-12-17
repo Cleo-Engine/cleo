@@ -1,6 +1,6 @@
 # Cleo engine architecture implementation plan
 
-Planned 2026-12-17 against `3dd45a61`. The [exploration](engine-architecture-exploration.md) contains the audit and original item numbers. Milestone 1 is implemented in the working tree. See the [lifecycle decision](engine-lifecycle.md) and [verification results](#verification-and-handoff). Next up is [resource ownership](#2-resource-ownership-and-services).
+Planned 2026-12-17 against `3dd45a61`. The [exploration](engine-architecture-exploration.md) contains the audit and original item numbers. Milestones 1–4 are implemented (`848db04b` through the physics ports change). See the [lifecycle decision](engine-lifecycle.md) and [verification results](#verification-and-handoff). Serialized scenes keep the `{ scene, textures }` shape; normalization is versioned internally. Next up is the [independent work](#independent-work); [data-bound assets](#5-data-bound-assets-in-a-later-release) ship in a separate release.
 
 ## Decisions
 
@@ -174,6 +174,8 @@ On 2026-12-17 the original three suites passed all 14 tests. The new shutdown te
 The engine typecheck and declaration build passed, as did Host, Studio, Creator and App Kit typechecks. All 23 Host tests and 60 targeted Studio tests passed. The six-worker engine and backend run reported 9,864 passes, four skips, three timeouts and a Vitest worker communication timeout. All 32 tests in the single-worker rerun of `projectSdk`, `hotReload`, `companionRelease` and `releaseNotes` passed with the original timeouts. This was not a clean single run. On Windows the two release suites needed the Git index's LF line endings on the three imported command-line scripts because Vite moved their shebangs below generated code with CRLF.
 
 Graphics lifecycle coverage uses controlled devices and stub contexts. Real browser drivers and GPU timings remain unverified. Keep the data-bound content changes in milestone 5.
+
+Milestones 2–4 landed as `0db3a9b2` (resource ownership), `30185cdf` (features), `afadbe6e` (frame traces and scheduler), `e579fe00` (scene indexes), `78309618` (normalization), `d2e017ee` (renderer device owner) and the physics ports change. Frame stepping now depends on `PhysicsStepper`, audio occlusion and weapon hits on `RaycastQuery`, and carried props on `SphereSweepQuery`, all in [ports.ts](../../src/physics/ports.ts). The engine still owns a single `PhysicsSystem`, and `CleoEngine.physics` is unchanged. After that change the six-worker engine and backend run passed cleanly: 642 files, 9,891 passes and four skips. All 23 Host tests passed. The engine typecheck, declaration build, and the Host, Studio, Creator and App Kit typechecks also passed. `cursorHold` now uses a real headless engine because input is supplied by the constructor.
 
 Run the first two commands after each lifecycle change. Run the declaration and consumer checks together for API changes.
 
