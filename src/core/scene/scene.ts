@@ -5,6 +5,7 @@ import type { FoliageInteractor } from "../../graphics/foliageInteraction";
 import { Texture } from "../../graphics/texture";
 import { TextureManager } from "../../graphics/systems/textureManager";
 import { Node, type ProcessMode } from "./nodes/node";
+import { SceneIndex } from './sceneIndex';
 import { SceneScheduler } from './sceneScheduler';
 import { ResourceScope } from '../resourceScope';
 import { ModelNode, disposeModelSubtree } from "./nodes/modelNode";
@@ -345,9 +346,7 @@ export class Scene {
     private readonly _listenerUp: vec3 = vec3.create();
     // Reused across frames: the UI pass must not allocate a matrix per world-space root per frame.
     private readonly _uiViewProj: mat4 = mat4.create();
-    // Built alongside _nodes, so getNodesByName/getNodeById are an O(1) lookup rather than a scan.
-    private _nodesByName: Map<string, Node[]> = new Map();
-    private _nodesById: Map<string, Node> = new Map();
+    private readonly _index = new SceneIndex();
     private _skybox: SkyboxNode | null;
     private _volumetricClouds: VolumetricCloudsNode | null = null;
     private _skyAtmosphere: SkyAtmosphereNode | null = null;
@@ -368,8 +367,6 @@ export class Scene {
     private _ambientLight: vec3 = vec3.fromValues(DEFAULT_SCENE_AMBIENT_LUX, DEFAULT_SCENE_AMBIENT_LUX,
                                                   DEFAULT_SCENE_AMBIENT_LUX);
     private _dirty: boolean = true;
-    // Spawned nodes by group (Node.groups), built when first asked for and dropped on any change.
-    private _groupIndex: Map<string, Node[]> | null = null;
     // Whether any node has a processMode of its own: without one, the frame runs on `paused` alone.
     private _hasProcessModes = false;
     private _hasStarted: boolean = false;
@@ -1336,24 +1333,10 @@ export class Scene {
     public get stats(): SceneStats { return sceneStats; }
 
     /** @internal A node's groups changed (Node.addToGroup and kin): the index is built again when next asked for. */
-    public _invalidateGroups(): void { this._groupIndex = null; }
+    public _invalidateGroups(): void { this._index.invalidateGroups(); }
 
     /** @internal A node took a processMode of its own (Node.processMode). */
     public _noteProcessMode(mode: ProcessMode): void { if (mode !== 'inherit') this._hasProcessModes = true; }
-
-    private _groupsNow(): Map<string, Node[]> {
-        if (this._groupIndex && !this._dirty) return this._groupIndex;
-        const index = new Map<string, Node[]>();
-        // `nodes` first: it rebuilds the spawned set (and drops the index) when the tree changed.
-        for (const node of this.nodes)
-            for (const group of node.groups) {
-                const list = index.get(group);
-                if (list) list.push(node);
-                else index.set(group, [node]);
-            }
-        this._groupIndex = index;
-        return index;
-    }
 
     /**
      * The spawned nodes in group `name` (see Node.groups), in tree order: a fresh array, safe to change. A dormant node
@@ -1362,12 +1345,12 @@ export class Scene {
      *   for (const enemy of this.scene.nodesInGroup('enemies')) enemy.despawn()
      */
     public nodesInGroup(name: string): Node[] {
-        return [...(this._groupsNow().get(String(name ?? '').trim()) ?? [])];
+        return this._index.inGroup(name, this.nodes);
     }
 
     /** The first spawned node in group `name`, in tree order, or undefined. */
     public firstInGroup(name: string): Node | undefined {
-        return this._groupsNow().get(String(name ?? '').trim())?.[0];
+        return this._index.firstInGroup(name, this.nodes);
     }
 
     /**
@@ -1449,12 +1432,12 @@ export class Scene {
         this._nodes = active;
         this._dormant = dormant;
         this._dirty = false;
-        this._groupIndex = null;
+        this._index.rebuild(visited);
         let modes = false;
         for (const node of visited) if (node.processMode !== 'inherit') { modes = true; break; }
         this._hasProcessModes = modes;
 
-        this._filterByType(visited);
+        this._filterByType();
     }
 
     /**
@@ -1462,7 +1445,7 @@ export class Scene {
      * makes despawn reach every consumer at once. The name/id indexes are built from `visited` instead,
      * dormant nodes included: `findNode('Door').spawn()` is the only way back for a dormant node.
      */
-    private _filterByType(visited: Set<Node> = this._nodes): void {
+    private _filterByType(): void {
         // This seems unoptimized, TODO: Fix later
         this._uiRoots = new Set();
         this._uiNodes = new Set();
@@ -1514,8 +1497,6 @@ export class Scene {
         this._wind = null;
         this._weather = null;
         this._weatherVolumes = new Set();
-        this._nodesByName = new Map();
-        this._nodesById = new Map();
         for (const node of this._nodes) {
             // One lookup by constructor for the whole `instanceof` ladder this loop used to run per node (45 tests
             // x every node, on every structural change: each spawned effect and each removal).
@@ -1616,34 +1597,26 @@ export class Scene {
             if (kinds & K.UI_ROOT)
                 this._uiRoots.add(node as UIRootNode);
         }
-
-        for (const node of visited) {
-            const byName = this._nodesByName.get(node.name);
-            if (byName) byName.push(node); else this._nodesByName.set(node.name, [node]);
-            this._nodesById.set(node.id, node);
-        }
     }
 
     public getNodesByName(name: string): Node[] {
         if (this._dirty)
             this._breadthFirstTraversal();
 
-        // Copied out: this is the list backing the index, and a caller may mutate its own result.
-        const nodes = this._nodesByName.get(name);
-        return nodes ? [...nodes] : [];
+        return this._index.byName(name);
     }
 
     /** First node with this name, or undefined. The scripting shorthand for getNodesByName(name)[0]. */
     public findNode(name: string): Node | undefined {
         if (this._dirty)
             this._breadthFirstTraversal();
-        return this._nodesByName.get(name)?.[0];
+        return this._index.firstNamed(name);
     }
 
     public getNodeById(id: string): Node | undefined {
         if (this._dirty)
             this._breadthFirstTraversal();
-        return this._nodesById.get(id);
+        return this._index.byId(id);
     }
 
     public serialize(useCache: boolean = false): Promise<any> {
