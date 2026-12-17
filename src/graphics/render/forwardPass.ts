@@ -38,6 +38,7 @@ import { MAX_SCENE_SNAPSHOTS, planTransparentSteps, type PlanFaces, type PlanIte
 import type { FluidVolumeNode } from '../../core/scene/nodes/fluidVolumeNode';
 import type { SplatNode } from '../../core/scene/nodes/splatNode';
 import type { VolumeScanNode } from '../../core/scene/nodes/volumeScanNode';
+import { ForwardOpaqueSort } from './forwardSort';
 import type { FrameFroxels } from './volumetricFog';
 import type { UnderwaterFog } from './water';
 
@@ -72,6 +73,30 @@ const ENV_REFLECTING: ReadonlySet<string> = new Set([
 ]);
 
 /** What ForwardPass reads from the renderer that owns it: its own state, not another subsystem's. */
+/**
+ * The program a forward draw of `node` binds: the material's, swapped for its skinned, parallax and material-extras
+ * variants as the model needs. The draw (`ForwardPass.renderModel`) and the opaque sort both call this, so a model
+ * is sorted by the program it is actually drawn with.
+ */
+export function forwardShaderType(node: ModelNode): string {
+    let shaderType: string = node.model.material.type === 'terrain' ? 'terrainForward' : node.model.material.type;
+    if (node.model instanceof AnimatedModel) shaderType = FORWARD_SKINNED[shaderType] ?? shaderType;
+    // A constant, not `shaderType + 'Pom'`: a string built per draw is hashed afresh by every
+    // name-keyed lookup after it.
+    const pom = FORWARD_POM[shaderType];
+    if (pom && usesParallax(node.model.materials)) shaderType = pom;
+    // A material EXTRA on any submesh: the variant with them compiled in (chunks/materialExtras.wgsl).
+    const extras = FORWARD_EXTRAS[shaderType];
+    if (extras && usesExtras(node.model.materials)) shaderType = extras;
+    return shaderType;
+}
+
+/** The sort's view of a model: initialized first, as the draw would, then keyed by its program. */
+const sortShader = (node: ModelNode): string => {
+    if (!node.initialized) node.initializeModel();
+    return forwardShaderType(node);
+};
+
 export interface ForwardPassHost {
     readonly passEnabled: Record<RenderPass, boolean>;
     readonly renderHeight: number;
@@ -80,6 +105,8 @@ export interface ForwardPassHost {
     /** Every selected node, the primary among them (Renderer.setSelectedNodes). */
     readonly selectedNodeIds: ReadonlySet<string>;
     readonly thumbnailMode: boolean;
+    /** Sort the regular opaque forward draws by program, material and depth (Renderer.forwardOpaqueSort). */
+    readonly sortOpaque: boolean;
     /**
      * Meter the resolved opaque scene for auto exposure, if metering is live this frame. Called at the
      * temporal boundary, before any transparent, particle or sprite is drawn — see `AutoExposure.meterPass`.
@@ -123,6 +150,8 @@ export class ForwardPass {
     /** True while the transparent queue runs after this frame's depth/colour snapshots. */
     public sceneBuffersLive = false;
 
+    /** The opaque queues' order when `sortOpaque` is on; its records are reused frame to frame. */
+    private readonly _opaqueSort = new ForwardOpaqueSort<ModelNode>();
     /** Scratch for the per-draw probe lighting (`_renderModel`). */
     private readonly _probeSH = new Float32Array(36);
     private readonly _probeCentre = vec3.create();
@@ -220,6 +249,8 @@ export class ForwardPass {
         // against the deferred opaque geometry (whose depth was blitted into the scene FBO).
         this._passes.scope('forwardOpaque');
         this.forwardDepthWrite = true;
+        // Every entry is a regular opaque: a selected transparent model went to the transparent queue.
+        this._sortOpaque(opaqueForwardQueue, opaqueForwardQueue.length);
         this._runForwardQueue('forwardOpaque', opaqueForwardQueue);
         if (forwardFoliage) {
             const foliagePass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'foliage.forward', false,
@@ -407,6 +438,8 @@ export class ForwardPass {
         // The selected objects draw normally, right after the opaque ones and regardless of culling or
         // transparency (the outline itself is drawn by the mask pass below). Appended to the same queue
         // rather than run as a second pass, which is what they were: same order, one pass.
+        // Only the regular opaques are sorted: the selected tail keeps its place after them.
+        this._sortOpaque(opaqueDrawQueue, opaqueDrawQueue.length);
         for (const node of selectedNodes) if (node.visible && !node.shadowOnly) opaqueDrawQueue.push(node);
 
         this.forwardDepthWrite = true;
@@ -547,6 +580,13 @@ export class ForwardPass {
      * INTO the scene buffer deferred lighting already filled, so a clear here erases the frame. Empty
      * queues open nothing. Terrain and custom materials still draw immediately inside this pass.
      */
+    /** Order `queue[0 .. count)` by program, material and depth, when the host asks for it. */
+    private _sortOpaque(queue: ModelNode[], count: number): void {
+        if (!this._host.sortOpaque) return;
+        const camera = this._view.camera;
+        this._opaqueSort.sort(queue, count, camera.position, camera.far, sortShader);
+    }
+
     private _runForwardQueue(label: string, queue: ModelNode[], faces: PlanFaces = 'both'): void {
         if (queue.length === 0) return;
         const pass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, label, false, undefined, false);
@@ -594,15 +634,7 @@ export class ForwardPass {
         
         // Use appropriate shader based on model type and material. Terrain is deferred-only in the main
         // pipeline; in this forward path (light-probe capture) it uses the forward-lit terrain variant.
-        let shaderType: string = node.model.material.type === 'terrain' ? 'terrainForward' : node.model.material.type;
-        if (isAnimatedModel) shaderType = FORWARD_SKINNED[shaderType] ?? shaderType;
-        // A constant, not `shaderType + 'Pom'`: a string built per draw is hashed afresh by every
-        // name-keyed lookup after it.
-        const pom = FORWARD_POM[shaderType];
-        if (pom && usesParallax(node.model.materials)) shaderType = pom;
-        // A material EXTRA on any submesh: the variant with them compiled in (chunks/materialExtras.wgsl).
-        const extras = FORWARD_EXTRAS[shaderType];
-        if (extras && usesExtras(node.model.materials)) shaderType = extras;
+        const shaderType = forwardShaderType(node);
 
         // Decided BEFORE the program is bound, because the pipeline binds it: on the RHI path
         // `pipeline.apply()` is what calls into ShaderManager, and binding here as well would just be

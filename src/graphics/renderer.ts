@@ -325,6 +325,13 @@ export class Renderer {
     private readonly _geometry: GeometryPass;
     /** Forward drawing: the deferred overlay, the forward pipeline's scene, queues and the per-model draw (render/forwardPass.ts). */
     private readonly _forward: ForwardPass;
+    /**
+     * @experimental Draw the forward pipeline's opaque models, and the deferred pipeline's forward-lit opaques,
+     * grouped by program and material and near to far, as the geometry pass already orders the G-buffer. Off
+     * until measurements on WebGL2 and WebGPU show a repeatable gain (docs/design/engine-architecture-plan.md,
+     * forward draw experiment). Selected models still draw after the regular opaques.
+     */
+    public forwardOpaqueSort = false;
     /** The flat 2D frame's scene half: background, the sorted 2D pass, editor chrome (render/frame2d.ts). */
     private readonly _frame2D: Frame2DPasses;
     /** How a 2D scene is drawn (RenderSettings.pipeline2D). */
@@ -586,6 +593,7 @@ export class Renderer {
             get selectedNodeId() { return renderer._selectedNodeId; },
             get selectedNodeIds() { return renderer._selectedNodeIds; },
             get thumbnailMode() { return renderer._thumbnailMode; },
+            get sortOpaque() { return renderer.forwardOpaqueSort; },
             meterScene: () => renderer._meterScene(),
             renderVolumetricFog: (scene: Scene) => {
                 // Not in a preview pane: the froxels ping-pong a history the editing view owns.
