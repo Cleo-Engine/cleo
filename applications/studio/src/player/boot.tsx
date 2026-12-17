@@ -306,7 +306,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     // The application's UI nodes, drawn by React: a part of the player of its own, loaded only by an application built
     // with the UI feature (or an older one, which lists no features). This file holds no JSX, or the JSX runtime would
     // bring React back into every application.
-    if (!features || features.includes('gameUi')) (await import('./uiHost')).mountUILayer(uiRoot, () => engine.scene);
+    if (!features || features.includes('gameUi')) (await import('./uiHost')).mountUILayer(uiRoot, () => engine.scene ?? null);
     // The touch controls (plain DOM), on a device with a touch screen.
     mountVirtualControls(uiRoot, takesInput ? InputSystem.instance.map.virtualControls : []);
     // The captions (plain DOM): what is said and heard, when the player has them on.
@@ -489,22 +489,26 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     // no session yet to keep alive. Skipped, the compiles only moved to the first live frames, where the host's
     // silence watchdog closes a peer that stalls.
     const first = started++ === 0;
+    const start = () => {
+      if (engine.scene !== scene) return;
+      scene.start();
+      options.onSceneStarted?.(entry.name);
+    };
     if (ready && !first && !hold) {
       // Built ahead, its meshes up: the switch is what the player sees, so it starts now. No shader sweep, whose frames
       // draw everything at every level of detail where the player is looking: the pipelines the application recorded
       // were built at boot, and anything else builds as it is first drawn.
       onProgress?.(0.9, 'Starting');
-      scene.start();
-      options.onSceneStarted?.(entry.name);
+      start();
       return;
     }
     await prepareForStart(scene, first, onProgress);
     onProgress?.(0.9, 'Starting');
-    if (hold) return () => { scene.start(); options.onSceneStarted?.(entry.name); };
+    if (hold) return start;
     // The intro cards the application plays as it starts: its first scene opens as they end, not behind them.
     if (first) await introCards;
-    await new Promise<void>(resolve => setTimeout(() => { scene.start(); resolve(); }, 100));
-    options.onSceneStarted?.(entry.name);
+    await new Promise<void>(resolve => setTimeout(resolve, 100));
+    start();
   };
 
   /**
@@ -592,10 +596,12 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
         physics: engine.physics,
         loadScene: async (name, prepare) => {
           const start = await startScene((name && resolve(name)) || currentId, undefined, prepare, true);
+          const scene = engine.scene;
           // Every texture in before joining: decoding them holds the page's thread, and the host waits only so long
           // for a joining player to speak.
           await texturesLoaded;
-          return { scene: engine.scene, start: start ?? (() => {}) };
+          if (!start || !scene || engine.scene !== scene) throw new Error('The requested scene is unavailable while joining the host.');
+          return { scene, start };
         },
       }),
       texturesLoaded,

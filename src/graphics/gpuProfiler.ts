@@ -537,3 +537,8 @@ export function initializeGpuProfiler(device: Device): void {
     gpuProfiler.useBackend(new PassGpuProfiler(device));
 }
 
+/** @internal Detach the timestamp sink before destroying its device. */
+export function releaseGpuProfiler(): void {
+    gpuProfiler.useBackend(new NullGpuProfiler(NO_DEVICE_REASON));
+}
+

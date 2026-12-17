@@ -3,7 +3,7 @@ import { aimFromDirection, type CameraNode, type Node, type Renderer } from 'cle
 import { paneView } from '../viewportPanes/paneView'
 import { loadPaneState } from '../viewportPanes/paneState'
 import { isWindowPlayActive, windowPlay } from '../playWindow/windowPlay'
-import { ready, refIn, throwIfAborted, type CommandResult, type GetHost } from './bridgeHost'
+import { ready, readScene, refIn, throwIfAborted, type CommandResult, type GetHost } from './bridgeHost'
 import { composite, encode, fitSize, grabFrame, type Capture, type CropRect } from './capture'
 import { frameNode } from '../viewport/frameNode'
 import { nodePath, walkUserNodes } from './nodeRefs'
@@ -111,9 +111,9 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
   // The Studio camera is in use while editing and in Simulate; Play looks through the application's camera.
   if (h.engine.isPlayMode && !h.engine.isSimulating)
     throw new Error('focus moves the Studio camera, which Play does not look through. Capture without focus, or use simulate.')
-  const scene = h.engine.isPlayMode ? engine.scene : h.engine.editorScene
+  const scene = readScene(h)
   const node = refIn(h, scene, spec.focus, opts.aliases)
-  const camera = engine.scene.activeCamera
+  const camera = engine.scene?.activeCamera
   if (!camera || !camera.isEditorOwned) throw new Error('The Studio camera is not available in this tab.')
   const ortho = camera.camera.type === 'orthographic'
   const list = angles(spec)
@@ -196,7 +196,8 @@ function lookThroughGameCamera(getHost: GetHost): { path: string; restore(): voi
   const h = getHost()
   const engine = h.engine.instance!
   const scene = h.engine.editorScene
-  const cam = engine.scene.activeCamera
+  const active = engine.scene
+  const cam = active?.activeCamera
   if (!cam || !cam.isEditorOwned) throw new Error('The Studio camera is not available in this tab.')
   if (h.engine.sceneDimension === '2D') {
     throw new Error('A 2D camera follows its target as the application runs: play_control {"action":"play","runSeconds":0.5,"capture":true,"stopAfter":true} shows its view.')
@@ -229,7 +230,7 @@ function lookThroughGameCamera(getHost: GetHost): { path: string; restore(): voi
       visit(c)
     }
   }
-  visit(engine.scene.root)
+  visit(active.root)
   return {
     path: nodePath(game, scene.root),
     restore() {
@@ -273,7 +274,7 @@ export async function captureBefore(getHost: GetHost, capture: unknown, aliases?
     if (spec.focus && spec.camera !== 'game') {
       let node: Node | null = null
       try { node = refIn(h, h.engine.editorScene, spec.focus, aliases) } catch { node = null }
-      const cam = engine.scene.activeCamera
+      const cam = engine.scene?.activeCamera
       if (node && cam?.isEditorOwned) { frameNode(cam, node, spec.yaw ?? 35, spec.pitch ?? 25); skip = 12; note = ` Framed ${nodePath(node, h.engine.editorScene.root)} first.` }
       else note = ` (${spec.focus} did not exist before the change: both halves show the view as it was.)`
     }

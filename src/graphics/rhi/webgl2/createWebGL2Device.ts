@@ -22,6 +22,7 @@ export function createWebGL2Device(canvas: HTMLCanvasElement | OffscreenCanvas,
     const context = canvas.getContext('webgl2') as WebGL2RenderingContext | null;
     if (!context) throw new Error('WebGL context not available');
     setGLContext(context);
+    GLState.reset();
 
     // The device reads the hardware's real limits once, before anything can depend on a guess.
     const device = new WebGL2Device(context);

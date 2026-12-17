@@ -38,7 +38,10 @@ export function ready(getHost: GetHost): BridgeHost {
 
 /** What reads look at: the running application during Play/Simulate, the active tab's scene otherwise. */
 export function readScene(h: BridgeHost): Scene {
-  return h.engine.isPlayMode && h.engine.instance ? h.engine.instance.scene : h.engine.editorScene
+  if (!h.engine.isPlayMode) return h.engine.editorScene
+  const scene = h.engine.instance?.scene
+  if (!scene) throw new Error('No play scene is running.')
+  return scene
 }
 
 /**

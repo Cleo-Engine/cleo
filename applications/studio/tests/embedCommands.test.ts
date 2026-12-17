@@ -109,6 +109,16 @@ describe('reading and writing', () => {
 })
 
 describe('the camera', () => {
+  it('ends a flight on release and refuses a new command until the next scene', async () => {
+    const { scene } = world()
+    const engine: { scene?: Scene } = { scene }
+    const { run } = commands(scene, { engine: engine as CleoEngine })
+    const flight = run({ type: 'camera.flyTo', position: [0, 0, 10], target: [0, 0, 0], seconds: 2 })
+    engine.scene = undefined
+    await expect(run({ type: 'node.find', select: { name: 'Pump' } })).rejects.toThrow('No scene')
+    await flight
+  })
+
   it('stands where it is put, looking at the target', async () => {
     const { scene, camera } = world()
     const { run } = commands(scene)

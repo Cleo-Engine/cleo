@@ -5,6 +5,8 @@ import { acquireWebGPUDevice } from './webgpu/webgpuDevice';
 import { createWebGL2Device } from './webgl2/createWebGL2Device';
 
 export interface CreateDeviceOptions {
+    /** @internal Prevent a cancelled request from installing a fallback context. */
+    signal?: AbortSignal;
     /** The colour the canvas shows until the first frame (WebGL2 clears to it at creation). */
     clearColor?: readonly number[];
     /**
@@ -31,6 +33,8 @@ export async function createDevice(canvas: HTMLCanvasElement, requested: Backend
         // cause. Falling through to WebGL2 is the answer to all of them, not an error.
         reason = 'WebGPU device acquisition failed — see the log above';
     }
+    // A late fallback must never install a WebGL context over the next engine's.
+    if (options.signal?.aborted) throw new Error('Device acquisition cancelled');
     if (reason) options.onFallback?.(reason);
     return createWebGL2Device(canvas, { clearColor: options.clearColor });
 }

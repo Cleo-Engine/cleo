@@ -223,6 +223,7 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
 
   const fly = (position: Vec3, target: Vec3, seconds: number): Promise<void> => {
     stopFlight?.();
+    const active = scene();
     const cam = cameraNode();
     const rig = rigDriving(cam);
     if (rig) {
@@ -230,7 +231,7 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
       const flight = rig.flyTo(position, target, seconds);
       const finish = () => { rig.stopFlight(); if (stopFlight === finish) { stopFlight = null; flightScene = null; } };
       stopFlight = finish;
-      flightScene = host.engine.scene;
+      flightScene = active;
       return flight.then(() => { if (stopFlight === finish) { stopFlight = null; flightScene = null; } });
     }
     if (!(seconds > 0)) { aimNode(cam, position, target); return Promise.resolve(); }
@@ -240,7 +241,7 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
     const fromTarget: Vec3 = [fromPos[0] + fwd[0] * reach, fromPos[1] + fwd[1] * reach, fromPos[2] + fwd[2] * reach];
     let t = 0;
     return new Promise(resolve => {
-      const remove = scene().addLateUpdate((_delta, unscaled) => {
+      const remove = active.addLateUpdate((_delta, unscaled) => {
         t = Math.min(1, t + unscaled / seconds);
         const k = MathUtils.smoothstep(0, 1, t);
         const lerp3 = (a: Vec3, b: Vec3): Vec3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -249,7 +250,7 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
       });
       const finish = () => { remove(); if (stopFlight === finish) { stopFlight = null; flightScene = null; } resolve(); };
       stopFlight = finish;
-      flightScene = host.engine.scene;
+      flightScene = active;
     });
   };
 

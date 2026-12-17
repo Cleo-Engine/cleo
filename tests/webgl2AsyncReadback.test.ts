@@ -65,6 +65,18 @@ const until = async (done: () => boolean) => {
 beforeEach(() => { stub = makeContext(); });
 
 describe('WebGL2 readPixels', () => {
+    it('cancels the outstanding fence and pack buffer before a new device takes over', async () => {
+        const pending = device.readPixels(view(), 0, 0, 1, 1);
+        device.destroy();
+        device.destroy();
+        await expect(pending).rejects.toThrow(/destroyed/);
+        expect(names().filter(name => name === 'deleteSync')).toHaveLength(1);
+        expect(names().filter(name => name === 'deleteBuffer')).toHaveLength(1);
+        stub = makeContext();
+        await new Promise(resolve => setTimeout(resolve, 5));
+        expect(names()).not.toContain('clientWaitSync');
+    });
+
     it('reads into a pixel-pack buffer behind a fence, and waits for the fence before taking the bytes', async () => {
         let result: Uint8Array | null = null;
         const read = device.readPixels(view(), 0, 0, 2, 1).then(px => { result = px; });

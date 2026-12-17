@@ -69,6 +69,7 @@ export class HostRuntime {
     private _animationLod = true;
 
     private readonly _ticker: FixedTicker;
+    private readonly _lifetime = new AbortController();
     private readonly _durations: number[] = [];
     private _ticks = 0;
     private _currentId = '';
@@ -138,7 +139,11 @@ export class HostRuntime {
         return runtime;
     }
 
-    public get scene(): Scene { return this.engine.scene; }
+    public get scene(): Scene {
+        const scene = this.engine.scene;
+        if (!scene) throw new Error('The host has no active scene.');
+        return scene;
+    }
     /** The application's fingerprint from its manifest (players compare it to join), or null for a pack too old to carry one. */
     public get contentHash(): string | null { return (this._content.header.manifest as any).contentHash ?? null; }
     public get sceneName(): string { return (this._content.header.manifest as any).scenes?.[this._currentId]?.name ?? ''; }
@@ -192,10 +197,11 @@ export class HostRuntime {
 
     /** Stop and let go of the scene and the physics world. */
     public dispose(): void {
+        if (this._lifetime.signal.aborted) return;
+        this._lifetime.abort();
         this.stop();
         setGameHost(null);
-        try { this.engine.scene?.stop(); } catch { /* already stopped */ }
-        this.engine.physics.dispose();
+        this.engine.shutdown();
     }
 
     private _tick(tick: number): void {
@@ -237,7 +243,11 @@ export class HostRuntime {
     private _sceneBakes: string[] = [];
 
     private async _startScene(id: string): Promise<void> {
-        const built = await buildGameScene(this._content, id);
+        const built = await buildGameScene(this._content, id, undefined, undefined, { signal: this._lifetime.signal });
+        if (this._lifetime.signal.aborted) {
+            built?.scene.dispose();
+            return;
+        }
         if (!built) throw new Error(`The game has no scene "${id}".`);
         this._currentId = id;
         const outgoing = this.engine.scene;

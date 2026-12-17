@@ -9104,6 +9104,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const playLoadScene = async (nameOrId: string, onProgress?: LoadProgressListener, ready?: PreparedScene): Promise<void> => {
     const instance = instanceRef.current;
     if (!instance || !startedRef.current) { ready?.dispose(); return; }
+    const outgoing = instance.scene;
+    if (!outgoing) { ready?.dispose(); return; }
     const target = playSceneEntry(nameOrId);
     if (!target) { ready?.dispose(); Logger.warn(`loadScene: no scene "${nameOrId}"`, 'Studio'); return; }
     if (ready && ready.id !== target.id) { ready.dispose(); ready = undefined; }
@@ -9111,10 +9113,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       ? { scene: ready.scene, render: (ready as PlayPreparedScene).render ?? null }
       : await buildPlaySceneById(target.id, onProgress);
     onProgress?.(0.9, 'Starting');
+    if (!startedRef.current || instance.scene !== outgoing) { scene.dispose(); return; }
     // A simulation keeps watching through the Studio camera across a runtime scene switch.
     if (isSimulatingRef.current) carryEditorCamera(instance.scene, scene);
     // The application's autoloads, carried alive out of the scene being left (before it is released).
-    bringAutoloads(scene, instance.scene, projectSettingsRef.current.autoloads ?? []);
+    bringAutoloads(scene, outgoing, projectSettingsRef.current.autoloads ?? []);
     // Held keys, gestures and edges only — NOT the map. Un-binding the application between scenes would
     // leave the next one dead.
     instance.input.resetState();
@@ -9134,10 +9137,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // The new play scene starts with no runtime debug helpers; rebuild them for it (isPlayMode is
     // already true, so the reconcile effect won't re-fire on its own).
     eventEmitter.current.emit('DEBUG_VISIBILITY_CHANGED');
-    // Built ahead: the switch is what the player sees, so it starts now.
-    if (ready) { instance.scene.start(); return; }
-    // Resolved once it has STARTED, which is what App.loadScene promises its caller.
-    await new Promise<void>(resolve => setTimeout(() => { instance.scene.start(); resolve(); }, 50));
+    // A scene built ahead starts immediately. During a delayed start another switch can win.
+    if (!ready) await new Promise<void>(resolve => setTimeout(resolve, 50));
+    if (instance.scene === scene) scene.start();
   };
 
   const installGameHost = () => {
@@ -9366,7 +9368,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // Rebuild runtime debug helpers AFTER scene.start() — the reconcile the isPlayMode flip triggers runs
     // before start(), which resets the scene and drops those just-added nodes. Emitting here mirrors the
     // live-toggle path, so Runtime toggles are honoured from the first frame of Play.
-    setTimeout(() => { instance.scene.start(); eventEmitter.current.emit('DEBUG_VISIBILITY_CHANGED'); }, 100);
+    setTimeout(() => {
+      if (instance.scene !== newScene) return;
+      newScene.start();
+      eventEmitter.current.emit('DEBUG_VISIBILITY_CHANGED');
+    }, 100);
     eventEmitter.current.emit('SET_PLAY_STATE', simulate ? 'simulate' : 'play');
     startedRef.current = true;
   };
@@ -9439,7 +9445,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance.isPaused = false;
     // Reconcile runtime debug helpers after start() (see startPlay) — reset stays in play mode, so the
     // isPlayMode effect won't re-fire on its own.
-    setTimeout(() => { instance.scene.start(); eventEmitter.current.emit('DEBUG_VISIBILITY_CHANGED'); }, 50);
+    setTimeout(() => {
+      if (instance.scene !== newScene) return;
+      newScene.start();
+      eventEmitter.current.emit('DEBUG_VISIBILITY_CHANGED');
+    }, 50);
     startedRef.current = true;
     eventEmitter.current.emit('SET_PLAY_STATE', isSimulatingRef.current ? 'simulate' : 'play');
   };

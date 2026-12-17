@@ -39,7 +39,7 @@ import { EXTRA_LOGICAL_NAMES, FILTER_DEPENDENT, physicalFor, type ShadowFilter }
 import { EffectPrefetch } from './render/effectPrefetch';
 import { formatShaderReport, type ShaderReportBuild } from './render/shaderReport';
 import { effectsShippedIn, SWITCHABLE_EFFECTS, type SwitchableEffect } from './render/switchableEffects';
-import { gpuProfiler, initializeGpuProfiler, RENDER_PASSES, RenderPass } from './gpuProfiler';
+import { gpuProfiler, initializeGpuProfiler, releaseGpuProfiler, RENDER_PASSES, RenderPass } from './gpuProfiler';
 import { cpuProfiler } from './cpuProfiler';
 import { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from '../terrain/terrainLayerSizes';
 
@@ -118,7 +118,7 @@ import type { BackendKind, DeviceCapabilities, Device } from './rhi/device';
 import { createDevice } from './rhi/createDevice';
 // Imported unconditionally: it pulls in no naga or wasm, and a dynamic import would make acquisition
 // failure and chunk-load failure the same observable event.
-import { setDevice, device } from './rhi/deviceHandle';
+import { releaseDevice, setDevice, device } from './rhi/deviceHandle';
 import { jitterMatrix } from './utils/taaJitter';
 import { collectFoliageLayers } from './render/foliageLayers';
 import type { FoliageLayer } from '../terrain/foliage';
@@ -346,7 +346,7 @@ export class Renderer {
     /** What {@link beginMovie} changed, put back by {@link endMovie}. */
     private _movieRestore: { readInterval: number; admit: number; blocking: boolean } | null = null;
     /** GI Volumes: their capture, relight and per-pixel apply (render/gi/giSystem.ts). */
-    private readonly _gi: GiSubsystem;
+    private readonly _gi: GiSubsystem & { dispose?(): void };
     /** Frame statistics for the performance HUD, the GPU memory estimate and the opt-in GL error check (render/stats.ts). */
     private readonly _stats: RenderStats;
     /** The subsystems, for the ones that reach each other while drawing (render/subsystems.ts). Filled at the end of the constructor. */
@@ -709,12 +709,46 @@ export class Renderer {
     // interleaving inside `acquireWebGPUDevice`'s awaits would otherwise acquire two devices; both
     // callers get the SAME promise.
     private _initializing: Promise<void> | null = null;
+    private _ownedDevice?: Device;
+    private readonly _lifetime = new AbortController();
+
+    /** @internal Fresh passes and caches for a failed boot, keeping the host's canvas and viewport. */
+    public forRetry(): Renderer {
+        const next = new Renderer(this._config);
+        next._canvas = this._canvas;
+        next._viewport = this._viewport;
+        return next;
+    }
+
+    /** @internal Final release. The RHI tracks and destroys outstanding targets, buffers and textures. */
+    public dispose(): void {
+        if (this._lifetime.signal.aborted) return;
+        this._lifetime.abort();
+        this._deviceReady = false;
+        const gpu = this._ownedDevice;
+        this._ownedDevice = undefined;
+        if (!gpu) return;
+        if (device === gpu) {
+            for (const release of [
+                () => this.releaseSceneWork(),
+                () => this._gi.dispose?.(),
+                () => shaderActivity.setWarm(null),
+                () => this._shaderManager.releasePrograms(),
+                () => TextureManager.Instance.clearExcept(new Set()),
+                () => releaseGpuProfiler(),
+            ]) {
+                try { release(); } catch (error) { Logger.error(error); }
+            }
+        }
+        releaseDevice(gpu);
+    }
 
     /**
      * Acquire the GPU device and allocate every render target. Idempotent, and must complete before any
      * Texture, Mesh or Shader is constructed.
      */
     public initialize(): Promise<void> {
+        if (this._lifetime.signal.aborted) return Promise.reject(new Error('Renderer disposed'));
         if (this._deviceReady) return Promise.resolve();
         // Store what `.finally` RETURNS, so a second caller gets a promise settling with the first's.
         // Cleared on failure too: a parked rejection would fail every later retry with the old error.
@@ -725,6 +759,11 @@ export class Renderer {
 
     private async _initializeOnce(): Promise<void> {
         const gpu = await this._acquireDevice();
+        if (this._lifetime.signal.aborted) {
+            gpu.destroy();
+            throw new Error('Renderer disposed');
+        }
+        this._ownedDevice = gpu;
         // Published through a live binding so the low-level wrappers can reach the device without
         // importing the renderer.
         setDevice(gpu);
@@ -746,6 +785,7 @@ export class Renderer {
     private async _acquireDevice(): Promise<Device> {
         this._backendFallbackReason = null;
         return createDevice(this._canvas, this._config.backend, {
+            signal: this._lifetime.signal,
             clearColor: this._config.clearColor,
             onFallback: reason => { this._backendFallbackReason = reason; },
         });
@@ -869,6 +909,7 @@ export class Renderer {
         const built = new Map<Omit<ShaderProgramDescriptor, 'label'>, ShaderProgram>();
         const yieldToBrowser = () => new Promise<void>(resolve => setTimeout(resolve, 0));
         onProgress?.(0, programs.length);
+        this._lifetime.signal.throwIfAborted();
         const bootStart = performance.now(); // wall-clock: how long the boot build took, for the shader report
         try {
             shaderStats.phase = 'init';
@@ -877,6 +918,7 @@ export class Renderer {
             for (let i = 0; i < programs.length; i++) {
                 while (!this._programs.programReady(programs[i])) {
                     await yieldToBrowser();
+                    this._lifetime.signal.throwIfAborted();
                     sliceStart = performance.now();
                 }
                 // Re-set after every yield: a lazy build (an editor compile check) can run in the gap.
@@ -884,8 +926,10 @@ export class Renderer {
                 this._programs.buildProgram(programs[i], built);
                 shaderStats.phase = 'lazy';
                 onProgress?.(i + 1, programs.length);
+                this._lifetime.signal.throwIfAborted();
                 if (performance.now() - sliceStart > 12) {
                     await yieldToBrowser();
+                    this._lifetime.signal.throwIfAborted();
                     sliceStart = performance.now();
                 }
             }
@@ -2325,7 +2369,7 @@ export class Renderer {
      * all are done; a no-op on WebGL2. See PipelineCache.warm.
      */
     public warmPipelines(onProgress?: (done: number, total: number) => void, recipes?: unknown): Promise<number> {
-        return this._pipelines.warm(onProgress, recipes === undefined ? undefined : parseRecipes(recipes));
+        return this._pipelines.warm(onProgress, recipes === undefined ? undefined : parseRecipes(recipes), this._lifetime.signal);
     }
 
     /**

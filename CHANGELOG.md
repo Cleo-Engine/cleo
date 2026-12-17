@@ -12,6 +12,11 @@ Sections written before that are generated commit lists.
 
 ### Breaking changes
 
+- **Engine shutdown is final.** `CleoEngine.shutdown()` stops the frame loop and disposes the attached scene.
+  Call `releaseScene()` first to keep ownership of a scene. Create a fresh engine after shutdown. Failed
+  initialization can be retried on the same engine. Reacquire `engine.renderer` after a retry.
+- **`CleoEngine.scene` can be undefined.** Check for an active scene before using it, including after asynchronous
+  work. Physics world construction errors now reach the caller. Library loading still supports backend fallback.
 - **The `Game` script API is now `App`.** Cleo builds more than games, so the facade for scenes, pausing, time and
   render settings is called `App`: `App.loadScene('Level 2')`, `App.pause()`, `App.timeScale`. A script still
   importing `Game` fails as it loads, and the error names `App`. Replace `Game` with `App` in your scripts.

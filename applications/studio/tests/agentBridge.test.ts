@@ -5,6 +5,7 @@ import { applyProp, editDistance, elide, inspectorRows, nearestNames, outline, s
 import { formatLogs, scopeMatches, type AgentLogEntry } from '../src/features/agentBridge/agentLogs'
 import { applySpec, buildChecked, materialKind, materialTextures } from '../src/features/agentBridge/materials'
 import { checkOpFields } from '../src/features/agentBridge/sceneEdit'
+import { readScene, type BridgeHost } from '../src/features/agentBridge/bridgeHost'
 
 // The agent bridge's pure half: how an agent names nodes, what it is shown of them, and how its property
 // writes are checked. The command layer above it needs the live editor; this is what can be pinned here.
@@ -25,6 +26,14 @@ function scene() {
 }
 
 describe('node references', () => {
+  it('never targets the editor scene during a gap in play', () => {
+    const host = { engine: { isPlayMode: true, instance: {}, editorScene: new Scene() } }
+    expect(() => readScene(host as unknown as BridgeHost)).toThrow('No play scene')
+    host.engine.isPlayMode = false
+    expect(readScene(host as unknown as BridgeHost)).toBe(host.engine.editorScene)
+    host.engine.editorScene.dispose()
+  })
+
   it('builds and resolves paths from the scene root', () => {
     const { s, model } = scene()
     expect(nodePath(model, s.root)).toBe('/Player/Model')

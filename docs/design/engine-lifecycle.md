@@ -1,0 +1,34 @@
+# Engine startup, scene ownership and shutdown
+
+Accepted 2026-12-17 for [architecture milestone 1](engine-architecture-plan.md#1-lifecycle-and-public-scene-type).
+
+## Context
+
+Studio keeps one engine across projects. A dedicated host steps a headless engine. Both can have periods without a scene. Startup spans device acquisition, shader preparation, host callbacks and physics loading. A readiness flag alone allowed multiple callers to start separate loops and late work to outlive the engine.
+
+## Decision
+
+| Operation | Contract |
+| --- | --- |
+| `initialize(options)` | Overlapping callers get the same promise. The first caller supplies progress options. On failure the promise rejects after rollback. Retry on the same engine. Successful startup clears `initializeError`. |
+| `run()` | Starts once, implicitly initializing if needed. A failed attempt drops its run request. Call `run()` again to retry and run. |
+| `detachLoop()`, `attachLoop()` | Invalidate the old callback before cancelling its handle. Reattachment can start a fresh chain on a ready graphical engine. Headless engines always use `stepFrame()`. |
+| `setScene(scene)` | The host retains the outgoing scene and disposes it when finished. The newly attached scene will be disposed if still attached at shutdown. |
+| `releaseScene()` | Return the scene to the host, keep the engine and loop available, and expose `undefined` through `engine.scene`. |
+| `shutdown()` | Close immediately and idempotently. A running frame finishes its current callback before destruction. Cancel startup and the loop, dispose the attached scene, then release engine resources. |
+
+After shutdown, initialization and physics replacement reject, installing a scene throws and frame entry points do nothing. A failed physics world construction reaches the caller. The existing fallback for an unavailable backend library still applies.
+
+## Alternatives and consequences
+
+Restartable shutdown would require reconstructing a device, world and scene graph after their native resources have been destroyed. Studio's existing release path already covers reuse. Host-only scene disposal would leave the last active scene and its event subscriptions dependent on every host remembering an extra call. Terminal shutdown gives the common case one cleanup operation.
+
+On a graphical retry the engine creates a fresh renderer with the same configuration, canvas and viewport. Obtain the renderer after successful initialization. Reapply direct renderer customizations and clean up host-owned effects of failed hooks. Arbitrary host promises may finish after cancellation. The engine ignores their results. Hooks must guard their own asynchronous side effects.
+
+## Migration
+
+- Narrow `engine.scene` before using it. Capture the intended scene before an await or timeout and check identity again before mutating it.
+- Use `releaseScene()` before closing an engine if the host needs to manage the graph separately. Dispose any discarded scenes while their device is available. GPU resources are tied to their original device.
+- Stop external tickers before shutdown. A new session gets a new engine. Simultaneous engines still share process-wide services and are outside this contract.
+
+The executable examples are in [engineLifecycle.test.ts](../../tests/engineLifecycle.test.ts) and [hostRuntimeLifecycle.test.ts](../../applications/host/tests/hostRuntimeLifecycle.test.ts).

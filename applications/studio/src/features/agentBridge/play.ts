@@ -261,6 +261,7 @@ async function run(getHost: GetHost, p: any, steps: InputStep[], cursor: number,
   const h = getHost()
   const engine = h.engine.instance!
   const length = Math.max(p.runSeconds ?? 1.5, steps.length ? planEnd(steps) + 0.3 : 0)
+  if (!engine.scene) throw new Error('No play scene is running.')
   const { watches, notes } = resolveWatch(h, engine.scene, p.watch)
   const driver = new InputDriver(steps, engine.renderer.canvas)
   const started = performance.now()

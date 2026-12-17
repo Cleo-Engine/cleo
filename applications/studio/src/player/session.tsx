@@ -157,6 +157,13 @@ function editorReleaseKey(): string {
   return 'Escape';
 }
 
+function applyPendingScripts(): void {
+  const scene = handle?.engine.scene;
+  if (!scriptsBeforeBoot || !scene) return;
+  scriptsBeforeBoot = false;
+  applyScriptChanges(scene, [...savedScripts.values()]);
+}
+
 /** The stored application: a Blob, read a range at a time from IndexedDB's copy (an ArrayBuffer from an older editor). */
 async function boot(stored: Blob | ArrayBuffer): Promise<void> {
   booting = true;
@@ -187,7 +194,10 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
         font: `${import.meta.env.BASE_URL}brand/outfit.ttf`,
       },
       physicsWorkerFactory: createPhysicsWorker,
-      onSceneStarted: name => setState({ phase: handle?.engine.isPaused ? 'paused' : 'running', scene: name }),
+      onSceneStarted: name => {
+        applyPendingScripts();
+        setState({ phase: handle?.engine.isPaused ? 'paused' : 'running', scene: name });
+      },
       prepareScene: json => patchSceneScripts(json, savedScripts),
       onError: fail,
       // Play › Multiplayer opens each player's window with the local host to join (netsyncJoin.ts), and reads
@@ -212,7 +222,7 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
     });
     setState({ phase: handle.engine.isPaused ? 'paused' : 'running', scene: handle.currentSceneName() });
     // Saved while it was building: the first scene was given them, the templates and modules it read are older.
-    if (scriptsBeforeBoot) { scriptsBeforeBoot = false; applyScriptChanges(handle.engine.scene, [...savedScripts.values()]); }
+    applyPendingScripts();
     // Studio's release-mouse key (Options ▸ Studio ▸ Viewport ▸ Play), from its own storage: this window is
     // Studio's origin on the web. The desktop window may not see it, and keeps Esc.
     handle.engine.input.releaseKey = editorReleaseKey();

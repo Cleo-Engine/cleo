@@ -4,7 +4,9 @@ Reviewed 2026-12-16 against commit `5ee0efcb` and the local working tree. Scope 
 
 ## Where to resume
 
-Start with [engine lifecycle tests](#work-plan). A host can still start two frame loops or shut down with no scene. The [forward opaque queue](#opaque-draw-ordering-and-forward-overdraw) is an independent performance experiment. The [work plan](#work-plan) keeps the original item numbers for reference.
+Use the [implementation plan](engine-architecture-plan.md) for the agreed lifecycle, downstream type changes, delivery order and acceptance tests. It supersedes the open choices below. Data-bound streaming is a later breaking change with no migration for the URL fields.
+
+Milestone 1 is implemented in the working tree. See the [lifecycle decision](engine-lifecycle.md) for the new startup, scene and shutdown contracts. Resume with [resource ownership](engine-architecture-plan.md#2-resource-ownership-and-services). The [forward opaque queue](#opaque-draw-ordering-and-forward-overdraw) remains an independent experiment. The findings below describe the audited revision.
 
 ### Changes since the first audit
 
@@ -370,7 +372,7 @@ Use property-based testing for serialization round trips, tree operations, event
 
 ### First change | Engine lifecycle
 
-All five engine-level findings remain open. Start with a small regression suite in `tests/engineLifecycle.test.ts`. Use a controllable initialization promise, fake animation frames and counters for input, physics, hooks and listeners.
+Implemented 2026-12-17. [Engine lifecycle tests](../../tests/engineLifecycle.test.ts) cover the five findings above. The acceptance cases below remain regression requirements. Shutdown is terminal and disposes the attached scene. Initialization failures permit retry.
 
 | Original items | Work | Acceptance test |
 | --- | --- | --- |
@@ -378,7 +380,7 @@ All five engine-level findings remain open. Start with a small regression suite 
 | 2, 5 | Share in-flight engine initialization. Track acquired resources and unwind on failure or cancellation. | Overlap two calls and `run()`. Each stage executes once. Inject failure after input setup and during physics setup. No abandoned listener, worker or late startup survives. |
 | 3, 4 | Give the loop one owner, invalidate stale callbacks and model scene absence explicitly. Review the public `scene` getter for compatibility. | Repeated `run()` leaves one pending frame. After shutdown, invoke a saved callback and resolve any pending initialization. Neither can tick or reschedule. Detached and headless stepping still work. |
 
-Keep engine stepping (`tests/engineStepFrame.test.ts`), project reset (`tests/engineProjectReset.test.ts`) and renderer startup (`tests/rendererInitialize.test.ts`) green. Final disposal must release owned listeners, workers and GPU resources. Record which services a restartable shutdown retains.
+Keep engine stepping (`tests/engineStepFrame.test.ts`), project reset (`tests/engineProjectReset.test.ts`) and renderer startup (`tests/rendererInitialize.test.ts`) green. Final disposal must release owned listeners, workers and GPU resources.
 
 ### Next changes | Independent work
 

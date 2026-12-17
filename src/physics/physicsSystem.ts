@@ -183,7 +183,7 @@ interface FrozenState {
 }
 
 export class PhysicsSystem {
-  private _scene!: Scene;
+  private _scene?: Scene;
   /** The world on its backend (see pal/). Every simulation and query goes through it. */
   private _world!: PhysicsWorld;
   private _gravity: number[];
@@ -398,32 +398,28 @@ export class PhysicsSystem {
    * the backend the config asked for (see pal/backendSelect.ts). Synchronous either way.
    */
   public initialize(world?: PhysicsWorld): void {
-    try {
-      if (!world) {
-        let { kind, reason } = resolvePhysicsBackendRequest(this._backendRequest);
-        // A backend whose library loads first (see load) and has not: cannon, which needs no loading, saying why.
-        // Not the default: that is a backend that loads first too.
-        if (!isPhysicsBackendLoaded(kind)) {
-          const notLoaded = this._loadFailure ?? `the ${kind} backend was not loaded before the world was built`;
-          reason = reason ? `${reason}, and ${notLoaded}` : notLoaded;
-          kind = FALLBACK_PHYSICS_BACKEND;
-        }
-        this._backendFallbackReason = reason;
-        // Built the same way the physics worker builds its own, so both step alike.
-        world = createPhysicsWorld(kind, this._gravity);
+    if (!world) {
+      let { kind, reason } = resolvePhysicsBackendRequest(this._backendRequest);
+      // A backend whose library loads first (see load) and has not: cannon, which needs no loading, saying why.
+      // Not the default: that is a backend that loads first too.
+      if (!isPhysicsBackendLoaded(kind)) {
+        const notLoaded = this._loadFailure ?? `the ${kind} backend was not loaded before the world was built`;
+        reason = reason ? `${reason}, and ${notLoaded}` : notLoaded;
+        kind = FALLBACK_PHYSICS_BACKEND;
       }
-      this._world = world;
-      this._world.gravity = [this._gravity[0], this._gravity[1], this._gravity[2]];
-      // Buoyancy: once per SUBSTEP, before the solver, so the water's push is integrated exactly like
-      // gravity is. See physics/buoyancy.ts. (Trigger enter/exit come from the world's events, drained
-      // after each step: see _drainEvents.)
-      this._world.onPreSubstep = dt => this._applyWater(dt);
-      this._executor = this._inlineExecutor();
-      // A mode set before the world existed (the engine constructor) takes effect now.
-      if (this._workerMode === 'on') this._useWorker();
-    } catch (e) {
-      Logger.error(e.toString());
+      this._backendFallbackReason = reason;
+      // Built the same way the physics worker builds its own, so both step alike.
+      world = createPhysicsWorld(kind, this._gravity);
     }
+    this._world = world;
+    this._world.gravity = [this._gravity[0], this._gravity[1], this._gravity[2]];
+    // Buoyancy: once per SUBSTEP, before the solver, so the water's push is integrated exactly like
+    // gravity is. See physics/buoyancy.ts. (Trigger enter/exit come from the world's events, drained
+    // after each step: see _drainEvents.)
+    this._world.onPreSubstep = dt => this._applyWater(dt);
+    this._executor = this._inlineExecutor();
+    // A mode set before the world existed (the engine constructor) takes effect now.
+    if (this._workerMode === 'on') this._useWorker();
   }
 
   /**
@@ -1575,7 +1571,7 @@ export class PhysicsSystem {
    * motion record are tracked, i.e. the simulated ones, excluding the pooled foliage colliders.
    */
   private _updateAirborneTimes(deltaTime: number): void {
-    // initialize() swallows a World construction failure, so every per-frame pass must tolerate no world.
+    // The host can step before a world exists or after disposal.
     if (deltaTime <= 0 || !this._world) return;
     for (const body of this.bodies) {
       if (!this._motion.has(body)) continue;
@@ -2013,6 +2009,12 @@ export class PhysicsSystem {
    * (CleoEngine.replacePhysics, a test) is disposed rather than dropped. Nothing may use it afterwards.
    */
   public dispose(): void {
+    this._scene = undefined;
+    this.rollbackInitialization();
+  }
+
+  /** @internal Free even a partially built world, preserving configuration and any pre-boot binding. */
+  public rollbackInitialization(): void {
     try { this.clear(); } catch (e) { Logger.warn(`Physics: clearing a disposed world failed: ${e}`); }
     this._pendingWorker?.dispose();
     this._pendingWorker = null;
@@ -2021,7 +2023,6 @@ export class PhysicsSystem {
     const world = this._world;
     this._world = undefined as any;
     if (world) { world.onPreSubstep = null; world.dispose(); }
-    this._scene = undefined as any;
   }
 
   // ---- Where the step runs ----
@@ -2241,7 +2242,7 @@ export class PhysicsSystem {
   /** Let go of the scene: every body goes, and nothing steps until a scene is bound again (a project closing). */
   public releaseScene(): void {
     this.clear();
-    this._scene = undefined as any;
+    this._scene = undefined;
   }
 
   /** Current gravity vector (m/s^2). Settable at runtime. */

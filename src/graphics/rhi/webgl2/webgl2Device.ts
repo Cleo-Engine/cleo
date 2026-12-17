@@ -1,4 +1,4 @@
-import { gl } from './glContext';
+import { gl, releaseGLContext } from './glContext';
 import { GLState } from './glState';
 import { Logger } from '../../../core/logger';
 import { shaderStats } from '../../shaderStats';
@@ -90,6 +90,8 @@ export class WebGL2Device implements Device {
     private _readbackFramebuffer: WebGL2Framebuffer | null = null;
     /** Pixel-pack buffers a finished readback handed back, for the next one. See readPixels. */
     private readonly _packBuffers: { handle: WebGLBuffer; bytes: number }[] = [];
+    private readonly _cancelReads = new Set<() => void>();
+    private _destroyed = false;
     /** Scratch read/draw framebuffers for copyTextureToTexture, created on first use. */
     private _copyRead: WebGL2Framebuffer | null = null;
     private _copyDraw: WebGL2Framebuffer | null = null;
@@ -508,6 +510,7 @@ export class WebGL2Device implements Device {
      */
     public readPixels(view: WebGL2TextureView, x: number, y: number,
                       width: number, height: number, options?: { immediate?: boolean }): Promise<Uint8Array> {
+        if (this._destroyed) return Promise.reject(new Error('readPixels: device destroyed'));
         try {
             this._checkReadable(view);
         } catch (e) {
@@ -536,17 +539,31 @@ export class WebGL2Device implements Device {
 
         const started = performance.now();
         return new Promise<Uint8Array>((resolve, reject) => {
+            // A queued read owns its pack buffer until it returns it to the pool. Never let a
+            // timer poll the next device's context with the previous one's fence.
+            const context = gl;
+            const cancel = () => {
+                clearTimeout(timer);
+                this._cancelReads.delete(cancel);
+                if (sync) context.deleteSync(sync);
+                context.deleteBuffer(pack.handle);
+                reject(new Error('readPixels: device destroyed during readback'));
+            };
             const poll = () => {
+                if (gl !== context) return cancel();
                 if (gl.isContextLost()) {
+                    this._cancelReads.delete(cancel);
                     if (sync) gl.deleteSync(sync);
+                    gl.deleteBuffer(pack.handle);
                     reject(new Error('readPixels: the WebGL2 context was lost before the read finished'));
                     return;
                 }
                 const status = sync ? gl.clientWaitSync(sync, 0, 0) : gl.ALREADY_SIGNALED;
                 if (status === gl.TIMEOUT_EXPIRED && performance.now() - started < READBACK_PATIENCE_MS) {
-                    setTimeout(poll, 1);
+                    timer = setTimeout(poll, 1);
                     return;
                 }
+                this._cancelReads.delete(cancel);
                 if (sync) gl.deleteSync(sync);
                 const out = new Uint8Array(bytes);
                 gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack.handle);
@@ -555,7 +572,8 @@ export class WebGL2Device implements Device {
                 this._packBuffers.push(pack);
                 resolve(out);
             };
-            setTimeout(poll, 0);
+            let timer = setTimeout(poll, 0);
+            this._cancelReads.add(cancel);
         });
     }
 
@@ -661,6 +679,9 @@ export class WebGL2Device implements Device {
     private readonly _endPass = (): void => this._timer.endPass();
 
     public destroy(): void {
+        if (this._destroyed) return;
+        this._destroyed = true;
+        for (const cancel of this._cancelReads) cancel();
         this._timer.destroy();
         for (const byFragment of this._pending.values())
             for (const entry of byFragment.values()) entry.shader.dispose();
@@ -687,6 +708,9 @@ export class WebGL2Device implements Device {
             for (const byIndex of byVertex.values())
                 for (const vao of byIndex.values()) gl.deleteVertexArray(vao);
         this._singleVertexArrays.clear();
+        _uploadUnit = -1;
+        GLState.reset();
+        releaseGLContext(this._canvas);
     }
 }
 

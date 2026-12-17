@@ -25,7 +25,7 @@ function playingScene(getHost: GetHost, what: string): Scene {
   const h = ready(getHost)
   if (!h.engine.isPlayMode) throw new Error(`Nothing is running: ${what} needs the application in play. Start it with play_control {"action":"play"}.`)
   if (h.engine.isSimulating) throw new Error(`Simulate controls no player and its application input is off: ${what} needs play_control {"action":"play"}.`)
-  return h.engine.instance!.scene
+  return readScene(h)
 }
 
 function uiNodeAt(getHost: GetHost, scene: Scene, ref: unknown): UINode {

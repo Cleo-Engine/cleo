@@ -85,6 +85,18 @@ describe('Renderer.preInitializeAsync', () => {
         expect(async_.renderer._createTargets).toHaveBeenCalledTimes(1);
     });
 
+    it('stops waiting for a shader when disposed between compile slices', async () => {
+        const { renderer, built } = stubbed();
+        renderer._programs.programReady = vi.fn(() => false);
+        const pending = renderer.preInitializeAsync();
+        expect(renderer._programs.programReady).toHaveBeenCalledTimes(1);
+        renderer.dispose();
+        await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+        expect(renderer._programs.programReady).toHaveBeenCalledTimes(1);
+        expect(built).toEqual([]);
+        expect(renderer._createTargets).not.toHaveBeenCalled();
+    });
+
     it('reports every program, ending at total / total', async () => {
         const { renderer, built } = stubbed();
         const reports: [number, number][] = [];

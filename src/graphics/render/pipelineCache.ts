@@ -630,8 +630,8 @@ export class PipelineCache {
      * that wants one still building waits for it ({@link getOrDefer}). A no-op on WebGL2, where a pipeline is a state
      * bundle over an already-linked program.
      */
-    public async warm(onProgress?: (done: number, total: number) => void, recipes: PipelineRecipe[] = this._warmRecipes): Promise<number> {
-        if (!recipes.length || !device?.capabilities.conventions.pipelineCreationCompiles) return 0;
+    public async warm(onProgress?: (done: number, total: number) => void, recipes: PipelineRecipe[] = this._warmRecipes, signal?: AbortSignal): Promise<number> {
+        if (signal?.aborted || !recipes.length || !device?.capabilities.conventions.pipelineCreationCompiles) return 0;
         const create = device.createRenderPipelineAsync?.bind(device);
         if (!create) return 0;
         let done = 0, warmed = 0;
@@ -649,6 +649,7 @@ export class PipelineCache {
                 const built = this._recipePipeline(r, create);
                 if (built) {
                     const [key, pipeline] = await built;
+                    if (signal?.aborted) { pipeline.destroy(); return; }
                     if (!this._byKey.has(key)) {
                         this._byKey.set(key, pipeline);
                         warmed++;
@@ -660,8 +661,8 @@ export class PipelineCache {
                 // Counted apart from the call: `onProgress?.(++done)` skips its arguments when there is no
                 // `onProgress`, and the count never moved.
                 done++;
-                onProgress?.(done, recipes.length);
-                shaderActivity.setWarm(done, recipes.length);
+                if (!signal?.aborted) onProgress?.(done, recipes.length);
+                if (!signal?.aborted) shaderActivity.setWarm(done, recipes.length);
             }
         };
         try {
@@ -669,6 +670,7 @@ export class PipelineCache {
             // GPU process's main thread, and sixty started at once held a frame up for most of a second.
             const jobs: Promise<void>[] = [];
             for (let i = 0; i < recipes.length; i++) {
+                if (signal?.aborted) break;
                 jobs.push(job(recipes[i]));
                 if ((i + 1) % PipelineCache.WARM_BATCH === 0 && i + 1 < recipes.length)
                     await new Promise(resolve => setTimeout(resolve, PipelineCache.WARM_GAP_MS));
@@ -676,8 +678,9 @@ export class PipelineCache {
             await Promise.all(jobs);
         } finally {
             this._warmsRunning--;
-            shaderActivity.setWarm(null);
+            if (!signal?.aborted) shaderActivity.setWarm(null);
         }
+        if (signal?.aborted) return 0;
         shaderOptimizerStats.pipelinesWarmed += warmed;
         this.lastWarm = { recipes: recipes.length, warmed, ms: performance.now() - started };
         return warmed;
