@@ -1,4 +1,5 @@
 import type { LightProbeNode } from '../../core/scene/nodes/lightProbeNode';
+import { sunDiscHorizonY } from '../sunDiscHorizon';
 import { mat4 } from 'gl-matrix';
 import { Camera } from '../../core/camera';
 import { authoring } from '../../core/eventBus';
@@ -888,9 +889,8 @@ export class SkyPasses {
             this._shaderManager.setUniform('u_sunDiscCos', sunDisc.cosRadius);
             this._shaderManager.setUniform('u_sunDiscRadiance', sunDisc.radiance);
             // Where the bake's viewer, 1 m above the planet, starts seeing the ground: the disc stops there as
-            // the baked one did (`viewHitsGround` in skyAtmosphere.wgsl). Never below the horizon of a tiny planet.
-            const r = Math.max(planetRadius, 1);
-            this._shaderManager.setUniform('u_sunDiscHorizonY', -Math.sqrt(2 * r + 1) / (r + 1));
+            // the baked one did, and as the clouds stop theirs.
+            this._shaderManager.setUniform('u_sunDiscHorizonY', sunDiscHorizonY(planetRadius));
         }
         pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [cubemap]));
         this._passes.recordDraw(pass, mesh, 0, 0);

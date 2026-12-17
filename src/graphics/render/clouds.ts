@@ -26,16 +26,10 @@ import type { RenderSubsystems } from './subsystems';
 import { smoothstep } from '../../core/math';
 import { cloudQuality } from './nodeQuality';
 
-/** What VolumetricCloudPasses reads from the renderer that owns it: its own state, not another subsystem's. */
-/**
- * Where the sky's per-pixel sun disc stops: the view direction's y below which the atmosphere bake's viewer, 1 m above
- * the planet, sees ground (as sky.ts draws it). Never below the horizon of a tiny planet.
- */
-export function sunDiscHorizonY(planetRadius: number): number {
-    const r = Math.max(planetRadius, 1);
-    return -Math.sqrt(2 * r + 1) / (r + 1);
-}
+import { sunDiscHorizonY } from '../sunDiscHorizon';
+export { sunDiscHorizonY };
 
+/** What VolumetricCloudPasses reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface VolumetricCloudPassesHost {
     readonly quality: QualityPreset;
     readonly renderHeight: number;
