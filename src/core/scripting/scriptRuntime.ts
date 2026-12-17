@@ -65,6 +65,8 @@ export const SCRIPT_HANDLERS = [
     // Saving (src/core/save): what a node keeps, and getting it back. onSave's return value is the point, so
     // like onMove2D it goes through the class-script guard's plain-result pass.
     'onSave', 'onRestore',
+    // A Data Binding's new record, in asset mode (DataBindingNode.onRecord): the script chooses what its parent shows.
+    'onRecord',
 ] as const;
 
 /** Built-in modules: the engine API, registered by src/cleo.ts as 'cleo'. */

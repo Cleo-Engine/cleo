@@ -6,8 +6,8 @@ import { dataHub } from "../../data/hub";
 import type { DataRecord } from "../../data/source";
 import type { DataSourceStatus } from "../../data/transports";
 
-export { DataBindingNode, DATA_BINDING_TARGETS } from "../../core/scene/nodes/dataBindingNode";
-export type { DataBindingTarget, DataMatchIn, DataMatchBy, DataStaleMode } from "../../core/scene/nodes/dataBindingNode";
+export { DataBindingNode, DATA_BINDING_TARGETS, DATA_BINDING_MODES } from "../../core/scene/nodes/dataBindingNode";
+export type { DataBindingTarget, DataMatchIn, DataMatchBy, DataStaleMode, DataBindingMode, DataBindingContext } from "../../core/scene/nodes/dataBindingNode";
 export { DataHub, DATA_CHANNEL, dataHub } from "../../data/hub";
 export type { DataSourceState, DataHubOptions } from "../../data/hub";
 export {

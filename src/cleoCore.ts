@@ -32,6 +32,8 @@ export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, i
 export type { NodeType } from "./core/scene/nodes/nodeType";
 export { ModelNode, disposeModelSubtree, setMorphs, URL_PART_PREFIX, type UrlModelLoad } from "./core/scene/nodes/modelNode";
 export { adoptResidentMeshes, uploadSceneMeshes } from "./core/scene/meshResidency";
+export { BoundAssetCancelled, isBoundAssetTarget, isAssetAddress } from "./core/scene/boundAsset";
+export type { BoundAssetKind, BoundAssetRequest, BoundAssetState, BoundAssetTarget, BoundAssetAccess, BoundModelOptions } from "./core/scene/boundAsset";
 export { MorphState, MorphWeights, inBetweenGroups, isInBetweenName } from "./animation/morphState";
 export { MORPH_LOD } from "./graphics/render/morphs";
 export { parseCorrectives, turnAbout, correctiveWeight } from "./animation/correctives";

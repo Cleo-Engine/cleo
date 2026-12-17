@@ -21,6 +21,7 @@ import type { NodeType } from "./nodeType";
 import type { ContentAuth } from "../../assets/httpRanges";
 import { parseUrlKey, urlContentKey } from "../../assets/remotePayloads";
 import { ContentReveal, readContentSource, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import type { BoundAssetAccess, BoundAssetRequest, BoundAssetState, BoundAssetTarget, BoundModelOptions } from "../boundAsset";
 
 /** What the parts of a model read from a URL are named (runtime children: never saved, not listed in Studio's tree). */
 export const URL_PART_PREFIX = '__content_part__';
@@ -98,7 +99,7 @@ export function skinRestTransform(skin: Skin | null | undefined, jointIndex = 0)
  * The renderable node: a `Model` or `AnimatedModel` plus its animator, physics bounds and BVH.
  */
 
-export class ModelNode extends Node implements ContentSourceFields {
+export class ModelNode extends Node implements ContentSourceFields, BoundAssetTarget {
     private _model: Model | AnimatedModel;
     // Where its model comes from: its own (saved with it), or a .glb/.gltf read from a URL while the application runs
     // (src/remote/urlModelContent.ts), shown as runtime parts under it. See contentSource.ts.
@@ -113,6 +114,11 @@ export class ModelNode extends Node implements ContentSourceFields {
     private _urlGeneration = 0;
     private _urlParts: ModelNode[] = [];
     private _urlLoad: UrlModelLoad | null = null;
+    /** What a Data Binding child shows in it (src/remote/boundModelContent.ts): runtime parts, never saved. */
+    private _boundParts: Node[] = [];
+    private _boundState: BoundAssetState | null = null;
+    /** A Data Binding in asset mode loads models into it. */
+    public readonly boundAssetKind = 'model' as const;
     private _initialized: boolean;
     // Material type the mesh VAO/vertex data were last built for. basic and default/pbr use different
     // vertex attribute layouts, so a type change forces a rebuild — see the `initialized` getter.
@@ -622,6 +628,7 @@ export class ModelNode extends Node implements ContentSourceFields {
     public dispose(): void {
         this._model.dispose();
         this._dropUrlParts();
+        this.replaceBoundParts([]);
     }
 
     // ---- A model read from a URL --------------------------------------------------------------------------------
@@ -689,10 +696,51 @@ export class ModelNode extends Node implements ContentSourceFields {
         this._syncUrlContent();
     }
 
-    /** The parts read from a URL are the address's, not the node's: never saved. */
+    // ---- What a Data Binding shows in it ------------------------------------------------------------------------
+
+    /** Where the content a binding asked for is (null: none asked for). */
+    public get boundAssetState(): BoundAssetState | null { return this._boundState; }
+    /** The parts showing what a binding asked for. */
+    public get boundParts(): readonly Node[] { return this._boundParts; }
+
+    /** Load the model a binding asked for and show it (see BoundAssetTarget). Loaded on demand. */
+    public applyBoundAsset(request: BoundAssetRequest<unknown>, signal: AbortSignal, access?: BoundAssetAccess): Promise<void> {
+        return import('../../../remote/boundModelContent').then(m => m.applyBoundModel(this, request as BoundAssetRequest<BoundModelOptions>, signal, access));
+    }
+
+    public clearBoundAsset(): void {
+        this._boundState = null;
+        this.replaceBoundParts([]);
+    }
+
+    /** @internal Its bound content's state (src/remote/boundModelContent.ts). */
+    public setBoundState(state: BoundAssetState | null): void { this._boundState = state; }
+
+    /** @internal Show `parts` as its bound content, in place of what showed. */
+    public replaceBoundParts(parts: Node[]): void {
+        const old = this._boundParts;
+        this._boundParts = [];
+        for (const part of old) {
+            this.removeChild(part);
+            disposeModelSubtree(part);
+        }
+        for (const part of parts) this.addBoundPart(part);
+    }
+
+    /** @internal Add one part to its bound content (a progressive reveal). */
+    public addBoundPart(part: Node): void {
+        if (!part.name.startsWith(URL_PART_PREFIX)) part.name = URL_PART_PREFIX + part.name;
+        // The data's, not the author's: adding it is no edit, and it is never saved.
+        part.editorOwned = true;
+        this._boundParts.push(part);
+        if (part.parent !== this) this.addChild(part);
+    }
+
+    /** The parts read from a URL or shown by a binding are runtime content, not the node's: never saved. */
     protected override _serializableChildren(): Node[] {
         const children = super._serializableChildren();
-        return this._urlParts.length ? children.filter(c => !this._urlParts.includes(c as ModelNode)) : children;
+        if (!this._urlParts.length && !this._boundParts.length) return children;
+        return children.filter(c => !this._urlParts.includes(c as ModelNode) && !this._boundParts.includes(c));
     }
 
     public update(delta: number, time: number): void {

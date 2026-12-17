@@ -5,6 +5,29 @@ import { compilePropertyPath, isTransformPath, type PropertyAccessor } from "../
 import { dataHub } from "../../../data/hub";
 import { applyMapping, parseMapping, sameValue, smoothToward, type DataMapping } from "../../../data/mapping";
 import type { DataRecord } from "../../../data/source";
+import { Logger } from "../../logger";
+import { BoundAssetCancelled, isBoundAssetTarget, type BoundAssetRequest, type BoundAssetTarget } from "../boundAsset";
+
+/** @experimental What a binding does with a reading: write it into a property, or have its parent show the asset it names. */
+export type DataBindingMode = 'property' | 'asset';
+/** @experimental */
+export const DATA_BINDING_MODES: readonly DataBindingMode[] = ['property', 'asset'];
+
+/**
+ * @experimental What {@link DataBindingNode.onRecord} gets beside the record: the parent, typed as the script expects it, and the way
+ * to have it show an asset.
+ */
+export interface DataBindingContext<Parent extends Node = Node> {
+    /** The node the asset shows in: the binding's parent. */
+    readonly parent: Parent | null;
+    /** Aborted when a newer record arrives, or the binding is disabled, moved or removed: stop work for this one. */
+    readonly signal: AbortSignal;
+    /**
+     * Have the parent load and show `request`. Resolves once it shows. Asking again for what is already showing or
+     * loading does nothing new. A different request cancels the one still loading: only the latest shows.
+     */
+    request<Options = unknown>(request: BoundAssetRequest<Options>): Promise<void>;
+}
 
 /** Which nodes a Data Binding writes to. */
 export type DataBindingTarget = 'parent' | 'node' | 'match';
@@ -77,6 +100,11 @@ export class DataBindingNode extends Node {
     public staleMode: DataStaleMode = 'keep';
     public staleValue: unknown = null;
     public enabled: boolean = true;
+    /**
+     * `property` (the default): the reading is written into {@link property}. `asset`: each new record goes to
+     * {@link onRecord}, which has the parent show the asset it names (a model, and further kinds as they are added).
+     */
+    public mode: DataBindingMode = 'property';
 
     /** Run bindings while the scene is edited too (Studio's Live data preview, which puts every value back after). */
     public static previewInStudio = false;
@@ -91,6 +119,20 @@ export class DataBindingNode extends Node {
     private _bindVersion = -1;
     private _bindSettingsKey = '';
     private _bindClock = 0;
+
+    // Asset mode. The record last handed to onRecord, and the parent it went to.
+    private _assetRecord: DataRecord | null = null;
+    private _assetParent: BoundAssetTarget | null = null;
+    /** Aborted by the next record: the context signal. */
+    private _recordAbort: AbortController | null = null;
+    /** Aborted by a different request: the signal the parent loads with. */
+    private _loadAbort: AbortController | null = null;
+    /** The request loading, and the one showing, as comparable keys; and the promise of the one loading. */
+    private _pendingKey = '';
+    private _shownKey = '';
+    private _pending: Promise<void> | null = null;
+    /** Objects in requests (a material) by identity, for {@link _requestKey}. */
+    private _objectIds = new WeakMap<object, number>();
 
     constructor(name: string, id: string = uuidv4()) {
         super(name, 'dataBinding', id);
@@ -110,9 +152,119 @@ export class DataBindingNode extends Node {
 
     public update(delta: number, time: number): void {
         super.update(delta, time);
-        if (!this.enabled || !this.source || !this.property) return;
         if (authoring.enabled && !DataBindingNode.previewInStudio) return;
+        if (this.mode === 'asset') { this.applyAssetNow(); return; }
+        if (!this.enabled || !this.source || !this.property) return;
         this.applyNow(delta);
+    }
+
+    /**
+     * Asset mode: called with each new record of the thing it binds (its {@link key}, else any). A binding script
+     * overrides it to choose what the parent shows and how (`binding.request({ asset, options })`); by default it
+     * shows the asset named by the record's {@link field}, an address or a template.
+     *
+     *   onRecord(record: DataRecord, binding: DataBindingContext<ModelNode>) {
+     *       const url = `https://scans.example/${record.values.scan}.glb`
+     *       binding.request({ asset: url, options: { reveal: 'progressive' } })
+     *   }
+     */
+    public onRecord(record: DataRecord, binding: DataBindingContext): void | Promise<void> {
+        const asset = this.field ? record.values[this.field] : undefined;
+        if (typeof asset === 'string' && asset) binding.request({ asset }).catch(() => { /* reported by the binding */ });
+    }
+
+    /** Asset mode: hand the newest record to {@link onRecord}, once per record. */
+    public applyAssetNow(): void {
+        const parent = isBoundAssetTarget(this.parent) ? this.parent : null;
+        // Moved (or its parent can show no asset): what it showed in the old parent goes with it.
+        if (parent !== this._assetParent) this._releaseAsset();
+        if (!this.enabled || !this.source) { this._cancelAsset(); return; }
+        const state = dataHub().use(this.source);
+        if (!state) return;
+        const record = this.key ? state.latest.get(this.key) ?? null : state.last;
+        if (!record || record === this._assetRecord) return;
+        this._assetRecord = record;
+        const staleMs = state.def.staleAfter * 1000;
+        if (staleMs > 0 && Date.now() - record.time > staleMs) return;
+        this._assetParent = parent;
+        this._recordAbort?.abort();
+        const abort = this._recordAbort = new AbortController();
+        const context: DataBindingContext = {
+            parent: this.parent,
+            signal: abort.signal,
+            request: request => this._requestAsset(request, abort.signal),
+        };
+        try {
+            const result = this.onRecord(record, context);
+            if (result && typeof (result as Promise<void>).then === 'function') (result as Promise<void>).catch(e => this._reportAsset(e));
+        } catch (e) { this._reportAsset(e); }
+    }
+
+    private _requestAsset(request: BoundAssetRequest<unknown>, recordSignal: AbortSignal): Promise<void> {
+        const asset = typeof request?.asset === 'string' ? request.asset : '';
+        if (recordSignal.aborted) return Promise.reject(new BoundAssetCancelled(asset));
+        const parent = this._assetParent;
+        if (!parent) return Promise.reject(new Error(`${this.name}: its parent shows no bound asset (a Model, for one)`));
+        if (!asset) return Promise.reject(new Error(`${this.name}: a request names no asset`));
+        const key = this._requestKey(request);
+        if (key === this._pendingKey && this._pending) return this._pending;
+        if (key === this._shownKey && !this._pendingKey) return Promise.resolve();
+        this._loadAbort?.abort();
+        const abort = this._loadAbort = new AbortController();
+        this._pendingKey = key;
+        const auth = dataHub().state(this.source)?.def.auth === 'cookies' ? 'cookies' : 'none';
+        const pending = this._pending = parent.applyBoundAsset(request, abort.signal, { auth }).then(
+            () => { if (this._loadAbort === abort) { this._shownKey = key; this._pendingKey = ''; this._pending = null; } },
+            error => {
+                if (this._loadAbort === abort) { this._pendingKey = ''; this._pending = null; }
+                if (!(error instanceof BoundAssetCancelled)) this._reportAsset(error);
+                throw error;
+            });
+        return pending;
+    }
+
+    /** A request as a comparable key: its asset and options, an object that is not plain data (a material) by identity. */
+    private _requestKey(request: BoundAssetRequest<unknown>): string {
+        const ids = this._objectIds;
+        return JSON.stringify([request.asset, request.options ?? null], (_k, v) => {
+            if (typeof v === 'function') return `fn:${String(v)}`;
+            if (v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) !== Object.prototype) {
+                let id = ids.get(v);
+                if (id === undefined) ids.set(v, id = ++this._objectCount);
+                return `object:${id}`;
+            }
+            return v;
+        });
+    }
+    private _objectCount = 0;
+
+    private _reportAsset(error: unknown): void {
+        if (error instanceof BoundAssetCancelled) return;
+        Logger.error(`${this.name}: ${String((error as Error)?.message ?? error)}`, 'Data');
+    }
+
+    /** Stop what is loading; what shows stays. */
+    private _cancelAsset(): void {
+        this._recordAbort?.abort();
+        this._loadAbort?.abort();
+        this._recordAbort = this._loadAbort = null;
+        this._pendingKey = '';
+        this._pending = null;
+    }
+
+    /** Stop what is loading and take what it showed out of the parent it showed in. */
+    private _releaseAsset(): void {
+        this._cancelAsset();
+        if (this._assetParent && this._shownKey) this._assetParent.clearBoundAsset();
+        this._assetParent = null;
+        this._assetRecord = null;
+        this._shownKey = '';
+    }
+
+    public override get scene() { return super.scene; }
+    public override set scene(scene) {
+        super.scene = scene;
+        if (!scene) this._releaseAsset();
     }
 
     /** Write what the source holds now. `delta` drives smoothing. */
@@ -231,6 +383,7 @@ export class DataBindingNode extends Node {
             matchIn: this.matchIn, matchRootId: this.matchRootId, matchGroup: this.matchGroup, matchBy: this.matchBy,
             matchVariable: this.matchVariable, property: this.property, mapping: this.mapping, smoothing: this.smoothing,
             staleMode: this.staleMode, staleValue: this.staleValue, enabled: this.enabled,
+            ...(this.mode !== 'property' ? { mode: this.mode } : {}),
         };
     }
 
@@ -252,6 +405,7 @@ export class DataBindingNode extends Node {
         if (json.staleMode === 'keep' || json.staleMode === 'value') node.staleMode = json.staleMode;
         if ('staleValue' in json) node.staleValue = json.staleValue;
         if (typeof json.enabled === 'boolean') node.enabled = json.enabled;
+        if (DATA_BINDING_MODES.includes(json.mode)) node.mode = json.mode;
     }
 
     public static parse(parent: Node, json: any): void {
