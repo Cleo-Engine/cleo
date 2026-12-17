@@ -197,6 +197,15 @@ export class Sound {
         return this._rack?.input ?? null;
     }
 
+    /** Resolves once the sample has decoded (at once if it has); rejects when it cannot be. */
+    public whenDecoded(): Promise<void> {
+        if (this._duration > 0 || this._howl.state() === 'loaded') return Promise.resolve();
+        return new Promise((resolve, reject) => {
+            this._howl.once('load', () => resolve());
+            this._howl.once('loaderror', (_voice: number, error: unknown) => reject(new Error(`The sound could not be decoded: ${String(error)}`)));
+        });
+    }
+
     /** Run `fn` once the sample has decoded, or immediately if it already has. */
     public onLoad(fn: () => void): void {
         if (this._duration > 0) fn();

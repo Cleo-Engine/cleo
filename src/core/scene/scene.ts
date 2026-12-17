@@ -87,6 +87,7 @@ import type { TriggerNode } from "./nodes/triggerNode";
 import type { World2D } from "../../physics2d/world2d";
 import { K } from "./sceneKinds";
 import { featureFactory, featureNodeKinds, featuresVersion, featureCache } from "../features/registry";
+import { isBoundAssetTarget } from "./boundAsset";
 
 /** Object-space up, rotated by the camera's world orientation to give the audio listener its up axis. */
 const UP_AXIS: vec3 = vec3.fromValues(0, 1, 0);
@@ -629,6 +630,8 @@ export class Scene {
             // Plain fallback nodes retain the omitted feature’s type name, without its resources.
             if (node.constructor === Node) continue;
             try {
+                // What a Data Binding loaded into it was the scene's alone: a sample or an image read from an address.
+                if (isBoundAssetTarget(node)) node.clearBoundAsset();
                 if (node instanceof SoundNode) node.stop();
                 switch (node.nodeType) {
                     case 'music': (node as MusicNode).dispose(); break;
@@ -639,9 +642,10 @@ export class Scene {
                         (node as InstancedModelNode).disposeColliders();
                         (node as InstancedModelNode).disposeLayer();
                         break;
-                    case 'pointCloud': case 'splats': case 'volumeScan':
-                        (node as PointCloudNode | SplatNode | VolumeScanNode).stream.dispose();
+                    case 'pointCloud': case 'splats':
+                        (node as PointCloudNode | SplatNode).stream.dispose();
                         break;
+                    case 'volumeScan': (node as VolumeScanNode).releaseStreams(); break;
                 }
             } catch (error) { Logger.error(error); }
         }

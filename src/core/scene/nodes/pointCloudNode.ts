@@ -7,7 +7,9 @@ import { levelSpacing, readPoint, POINT_STRIDE, type OctreeNode, type PointRecor
 import { selectNodes, type LodSelection } from "../../../pointClouds/lod";
 import { PointCloudStream } from "../../../pointClouds/streamer";
 import type { ContentAuth } from "../../assets/httpRanges";
-import { ContentReveal, contentKeyOf, contentLoadState, readContentSource, streamKeyOf, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import { BoundScanContent, ContentReveal, contentKeyOf, contentLoadState, readContentSource, streamKeyOf, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import { URL_PAYLOAD_PREFIX } from "../../assets/payloadSources";
+import type { BoundAssetAccess, BoundAssetRequest, BoundAssetState, BoundAssetTarget } from "../boundAsset";
 import type { UrlUp } from "../../assets/remotePayloads";
 
 /** What a point is coloured by. */
@@ -56,7 +58,7 @@ const PICK_NODE_STRIDE = 2 ** 24;
  * Points are unlit: they show the colour they were scanned with, or their intensity, height or class. Eye-dome
  * lighting shades their edges so the shapes read without any light in the scene.
  */
-export class PointCloudNode extends Node implements ContentSourceFields {
+export class PointCloudNode extends Node implements ContentSourceFields, BoundAssetTarget {
     /** The point cloud asset shown (when {@link contentSource} is `asset`). */
     public pointCloudId: string = '';
     /** Its asset, or a file read from {@link contentUrl} while the application runs (src/core/scene/nodes/contentSource.ts). */
@@ -106,6 +108,10 @@ export class PointCloudNode extends Node implements ContentSourceFields {
     public readonly stream = new PointCloudStream();
     /** When the content first showed, and its events. */
     public readonly contentReveal = new ContentReveal();
+    /** What a Data Binding put in it instead of its asset (runtime only, never saved). */
+    public readonly boundContent = new BoundScanContent();
+    /** @experimental */
+    public readonly boundAssetKind = 'pointCloud' as const;
     private _cutComplete = false;
 
     private _pcSelection: LodSelection = { draw: [], want: [], points: 0 };
@@ -117,19 +123,39 @@ export class PointCloudNode extends Node implements ContentSourceFields {
 
     constructor(name: string, id: string = uuidv4()) {
         super(name, 'pointCloud', id);
+        this.contentReveal.observer = this.boundContent;
+    }
+
+    /** @experimental Where its bound content is (null: none asked for). */
+    public get boundAssetState(): BoundAssetState | null { return this.boundContent.state; }
+
+    /** @experimental Read the capture a Data Binding asks for instead of its asset (options: BoundScanOptions). */
+    public applyBoundAsset(request: BoundAssetRequest<unknown>, signal: AbortSignal, access?: BoundAssetAccess): Promise<void> {
+        return this.boundContent.apply(this.contentReveal, request, signal, access);
+    }
+
+    /** @experimental Show its own asset again. */
+    public clearBoundAsset(): void { this.boundContent.clear(); }
+
+    /** Whether it draws its content as it arrives. */
+    private get _progressive(): boolean {
+        return this.boundContent.key !== null ? this.boundContent.progressive : this.showWhileStreaming;
     }
 
     /** The id the stream reads: the asset's, or the address's. */
-    public get contentKey(): string { return contentKeyOf(this, this.pointCloudId); }
+    public get contentKey(): string { return this.boundContent.key ?? contentKeyOf(this, this.pointCloudId); }
     /** The address's download state (null for an asset). */
-    public get contentLoad() { return this.contentSource === 'url' ? contentLoadState('pointCloud', this.contentKey) : null; }
+    public get contentLoad() {
+        const key = this.contentKey;
+        return key.startsWith(URL_PAYLOAD_PREFIX) ? contentLoadState('pointCloud', key) : null;
+    }
     /**
      * Whether the last view's nodes were all read (nothing more to read for it, or nothing more that fits): what a
      * node waits for before it first shows, unless it shows while streaming.
      */
     public get cutComplete(): boolean { return this._cutComplete; }
     /** Whether the renderer may draw it now. */
-    public get contentShown(): boolean { return this.showWhileStreaming || this.contentReveal.revealed; }
+    public get contentShown(): boolean { return this._progressive || this.contentReveal.revealed; }
 
     /** The nodes chosen by the last {@link chooseNodes}, most important first. */
     public get drawn(): readonly number[] { return this._pcSelection.draw; }
@@ -172,7 +198,7 @@ export class PointCloudNode extends Node implements ContentSourceFields {
         const key = this.contentKey;
         this.contentReveal.follow(key);
         // While a capture file builds, a node that shows while streaming draws the preview of what has arrived.
-        const streamKey = streamKeyOf(this, 'pointCloud', key);
+        const streamKey = streamKeyOf('pointCloud', key, this._progressive);
         const onPreview = streamKey !== key;
         if (stream.assetId !== streamKey) stream.setAsset(streamKey);
         else stream.checkSources();
@@ -212,7 +238,7 @@ export class PointCloudNode extends Node implements ContentSourceFields {
         this._cutComplete = !onPreview && selection.draw.length > 0 && (selection.want.length === 0 || stream.pending === 0);
         if (!this.contentReveal.revealed) {
             const wanted = stream.reads + selection.want.length;
-            const base = this.contentSource === 'url' ? 0.5 : 0;
+            const base = key.startsWith(URL_PAYLOAD_PREFIX) ? 0.5 : 0;
             this.contentReveal.progress(this, base + (1 - base) * (wanted > 0 ? stream.reads / wanted : 0));
         }
         // Half as much again as is drawn stays in memory, so turning round does not read it all again.

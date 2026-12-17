@@ -168,9 +168,8 @@ describe('payloads at an address', () => {
             const load = urlLoadState(SPLATS_PAYLOAD, key)!;
             expect(load.phase).toBe('downloading');
             expect(load.preview).toMatch(/^url:~\d+:/);
-            const fields = { contentSource: 'url' as const, contentUrl: '', contentAuth: 'none' as const, showWhileStreaming: true, contentUp: '-y' as const, contentCentre: true };
-            expect(streamKeyOf(fields, SPLATS_PAYLOAD, key)).toBe(load.preview);
-            expect(streamKeyOf({ ...fields, showWhileStreaming: false }, SPLATS_PAYLOAD, key)).toBe(key);
+            expect(streamKeyOf(SPLATS_PAYLOAD, key, true)).toBe(load.preview);
+            expect(streamKeyOf(SPLATS_PAYLOAD, key, false)).toBe(key);
             const preview = await payloadSource(SPLATS_PAYLOAD, load.preview!) as PayloadSource;
             expect((preview.header as SplatsHeader).count).toBe(1);
             finish();

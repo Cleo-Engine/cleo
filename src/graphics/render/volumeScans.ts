@@ -153,7 +153,8 @@ export class VolumeScanPasses {
                 const gpu = this._gpuOf(node);
                 if (!gpu) continue;
                 node.stream.pump();
-                for (let budget = UPLOAD_VOXELS_PER_FRAME; budget > 0;) {
+                // A scan read whole before it showed goes in at once, so it replaces the one before it in one frame.
+                for (let budget = node.stream.uploadAll ? Infinity : UPLOAD_VOXELS_PER_FRAME; budget > 0;) {
                     const [upload] = node.stream.takeUploads(1);
                     if (!upload) break;
                     this._upload(gpu, upload);
@@ -297,7 +298,7 @@ export class VolumeScanPasses {
         if (gpu && gpu.assetId !== node.stream.assetId) {
             this._release(gpu);
             this._nodes.delete(node);
-            node.stream.forgetUploaded();
+            if (node.stream.handedOver) node.stream.forgetUploaded();
             gpu = undefined;
         }
         if (gpu) return gpu;
@@ -330,8 +331,9 @@ export class VolumeScanPasses {
             transferFrom: null, labelFrom: null, groups: new Map(), seen: this._frame,
         };
         this._nodes.set(node, gpu);
-        // What it uploaded before went into textures since let go of: read it again.
-        node.stream.forgetUploaded();
+        // What it uploaded before went into textures since let go of: read it again. A stream nothing was taken from
+        // yet keeps what it read (a sequence's next scan, read ahead).
+        if (node.stream.handedOver) node.stream.forgetUploaded();
         return gpu;
     }
 

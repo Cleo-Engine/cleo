@@ -495,7 +495,7 @@ export class AudioManager {
 }
 
 /** Best-effort MIME from a filename, for the browsers that hand over a File with an empty `type`. */
-function mimeOfName(name: string): string {
+export function mimeOfName(name: string): string {
     const ext = name.slice(name.lastIndexOf('.')).toLowerCase();
     switch (ext) {
         case '.mp3': return 'audio/mpeg';

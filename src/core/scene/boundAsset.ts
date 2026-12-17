@@ -9,6 +9,7 @@
 import type { Node } from './nodes/node';
 import type { Material } from '../../graphics/material';
 import type { ContentAuth } from '../assets/httpRanges';
+import type { UrlUp } from '../assets/remotePayloads';
 
 /** @experimental The kinds of parent a binding can load content into. */
 export type BoundAssetKind = 'model' | 'pointCloud' | 'splat' | 'volumeScan' | 'sound' | 'sprite';
@@ -27,6 +28,46 @@ export interface BoundModelOptions {
      * replace (fill in the parts that came without one, drop textures, tint).
      */
     process?(part: Node): void;
+}
+
+/**
+ * @experimental How a bound Point Cloud or Gaussian Splats capture is read and shown. A node reads one capture at a
+ * time, so the previous one goes as soon as the new one starts loading.
+ */
+export interface BoundScanOptions {
+    /**
+     * `ready` (the default): the node draws nothing until the content its view needs is read, then appears at once.
+     * `progressive`: it draws what has arrived from the start, and a raw capture shows a thinned preview while it builds.
+     */
+    reveal?: 'ready' | 'progressive';
+    /** A raw capture read from an address: the up axis it is built with ('auto': the one its format implies). */
+    up?: UrlUp;
+    /** A raw capture read from an address: move its centre to the node's origin (true when absent). */
+    centre?: boolean;
+}
+
+/** @experimental How a bound Volume Scan is shown, and the scans it animates through. */
+export interface BoundVolumeOptions {
+    /**
+     * `ready` (the default): the scan showing stays until every part of the new one is read, then the new one
+     * replaces it in one frame. `progressive`: the new one replaces it at once and fills in slab by slab.
+     */
+    reveal?: 'ready' | 'progressive';
+    /**
+     * Scans to animate through, in order (addresses or asset ids; the request's `asset` shows first). Each is shown for
+     * `1 / scansPerSecond` seconds of scene time; the one showing stays until the next is read.
+     */
+    sequence?: string[];
+    /** The sequence's cadence (scans per second; the node's own when absent). */
+    scansPerSecond?: number;
+    /** Start the sequence again after its last scan (the node's own setting when absent). */
+    loop?: boolean;
+}
+
+/** @experimental How a bound sound sample is used. */
+export interface BoundSoundOptions {
+    /** Play it once it is in (true), or leave playing to the node and its scripts (false, the default). */
+    play?: boolean;
 }
 
 /** @experimental What a binding asks its parent to show. */

@@ -6,7 +6,8 @@
 
 import { payloadSource, payloadSourcesVersion, type PayloadSource } from '../core/assets/payloadSources';
 import { halfToFloat } from '../core/math';
-import { isOldVolumeHeader, isVolumeHeader, slabSlices, volumeParts, voxelBytes, VOLUME_SLAB, type VolumeHeader, type VolumeParts } from './container';
+import { registerUrlPayloadKind } from '../core/assets/remotePayloads';
+import { isOldVolumeHeader, isVolumeHeader, slabSlices, volumeParts, voxelBytes, VOLUME_MAGIC, VOLUME_SLAB, type VolumeHeader, type VolumeParts } from './container';
 
 /** The payload kind a Volume Scan's asset is resolved as. */
 export const VOLUME_PAYLOAD = 'volumeScan';
@@ -49,6 +50,11 @@ export class VolumeStream {
     public version = 0;
     /** Parts read since the asset was set, for diagnosis. */
     public reads = 0;
+    /**
+     * Read whole before it showed (the next scan of a sequence, a bound scan revealed when ready): the renderer
+     * writes all of it into its textures in one frame, so it replaces the scan before it at once.
+     */
+    public uploadAll = false;
 
     private _source: PayloadSource | null = null;
     private _generation = 0;
@@ -62,6 +68,8 @@ export class VolumeStream {
 
     public setAsset(id: string): void {
         if (id === this.assetId && this._sourcesVersion === payloadSourcesVersion()) return;
+        // A scan bound from an address reads a Cleo-built volume file there by range.
+        registerUrlPayloadKind(VOLUME_PAYLOAD, VOLUME_MAGIC);
         this.assetId = id;
         this._reset();
         if (!id) return;
@@ -105,6 +113,22 @@ export class VolumeStream {
     /** Whether every part has been read and handed over. */
     public get complete(): boolean {
         return this.parts !== null && this._uploaded === this._slabs.length + 1 && this._uploads.length === 0;
+    }
+
+    /** Whether every part has been read (and waits to be handed over, or was). */
+    public get allRead(): boolean {
+        return this.parts !== null && this.status === 'ready' && this._bricks === READ && this._slabs.every(s => s === READ);
+    }
+
+    /** Whether any part was handed to the renderer since the parts were last read. */
+    public get handedOver(): boolean { return this._uploaded > 0; }
+
+    /** How much of the scan is read, 0..1 (its header and pick grid count as the first share). */
+    public get readProgress(): number {
+        if (!this.parts) return 0;
+        let read = this._bricks === READ ? 1 : 0;
+        for (const s of this._slabs) if (s === READ) read++;
+        return (this.status === 'ready' ? 0.1 : 0) + 0.9 * read / (this._slabs.length + 1);
     }
 
     /** How much of the scan has reached the renderer, 0..1. */
@@ -242,6 +266,7 @@ export class VolumeStream {
         this._inFlight = 0;
         this._uploads = [];
         this._uploaded = 0;
+        this.uploadAll = false;
         this.status = 'none';
         this.message = null;
         this.version++;

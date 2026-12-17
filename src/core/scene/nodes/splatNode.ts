@@ -6,7 +6,9 @@ import { SplatStream } from "../../../splats/stream";
 import { SplatSorter } from "../../../splats/sorter";
 import type { SplatSelection } from "../../../splats/lod";
 import type { ContentAuth } from "../../assets/httpRanges";
-import { ContentReveal, contentKeyOf, contentLoadState, readContentSource, streamKeyOf, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import { BoundScanContent, ContentReveal, contentKeyOf, contentLoadState, readContentSource, streamKeyOf, writeContentSource, type ContentSourceFields, type ContentSourceKind } from "./contentSource";
+import { URL_PAYLOAD_PREFIX } from "../../assets/payloadSources";
+import type { BoundAssetAccess, BoundAssetRequest, BoundAssetState, BoundAssetTarget } from "../boundAsset";
 import type { UrlUp } from "../../assets/remotePayloads";
 
 /** Picking: how wide a ray is, as an angle (radians). */
@@ -38,7 +40,7 @@ const NO_SELECTION: SplatSelection = { draw: [], want: [], keep: [], splats: 0 }
  * Splats are unlit (their colour is the light they were captured in) and see-through at their edges: they are
  * drawn among the transparent things of the scene, farthest first, and hidden behind what is solid.
  */
-export class SplatNode extends Node implements ContentSourceFields {
+export class SplatNode extends Node implements ContentSourceFields, BoundAssetTarget {
     /** The splat asset shown (when {@link contentSource} is `asset`). */
     public splatsId: string = '';
     /** Its asset, or a file read from {@link contentUrl} while the application runs (src/core/scene/nodes/contentSource.ts). */
@@ -73,6 +75,10 @@ export class SplatNode extends Node implements ContentSourceFields {
     public readonly sorter = new SplatSorter();
     /** When the content first showed, and its events. */
     public readonly contentReveal = new ContentReveal();
+    /** What a Data Binding put in it instead of its asset (runtime only, never saved). */
+    public readonly boundContent = new BoundScanContent();
+    /** @experimental */
+    public readonly boundAssetKind = 'splat' as const;
 
     private _splatInverse = mat4.create();
     private _splatInverseVersion = -1;
@@ -84,19 +90,39 @@ export class SplatNode extends Node implements ContentSourceFields {
 
     constructor(name: string, id: string = uuidv4()) {
         super(name, 'splats', id);
+        this.contentReveal.observer = this.boundContent;
+    }
+
+    /** @experimental Where its bound content is (null: none asked for). */
+    public get boundAssetState(): BoundAssetState | null { return this.boundContent.state; }
+
+    /** @experimental Read the capture a Data Binding asks for instead of its asset (options: BoundScanOptions). */
+    public applyBoundAsset(request: BoundAssetRequest<unknown>, signal: AbortSignal, access?: BoundAssetAccess): Promise<void> {
+        return this.boundContent.apply(this.contentReveal, request, signal, access);
+    }
+
+    /** @experimental Show its own asset again. */
+    public clearBoundAsset(): void { this.boundContent.clear(); }
+
+    /** Whether it draws its content as it arrives. */
+    private get _progressive(): boolean {
+        return this.boundContent.key !== null ? this.boundContent.progressive : this.showWhileStreaming;
     }
 
     /** The id the stream reads: the asset's, or the address's. */
-    public get contentKey(): string { return contentKeyOf(this, this.splatsId); }
+    public get contentKey(): string { return this.boundContent.key ?? contentKeyOf(this, this.splatsId); }
     /** The address's download state (null for an asset). */
-    public get contentLoad() { return this.contentSource === 'url' ? contentLoadState('splats', this.contentKey) : null; }
+    public get contentLoad() {
+        const key = this.contentKey;
+        return key.startsWith(URL_PAYLOAD_PREFIX) ? contentLoadState('splats', key) : null;
+    }
     /**
      * Whether the last view's splats were all read (nothing more to read for it, or nothing more that fits): what a
      * node waits for before it first shows, unless it shows while streaming.
      */
     public get cutComplete(): boolean { return this._cutComplete; }
     /** Whether the renderer may draw it now. */
-    public get contentShown(): boolean { return this.showWhileStreaming || this.contentReveal.revealed; }
+    public get contentShown(): boolean { return this._progressive || this.contentReveal.revealed; }
 
     /** The capture's own splats (0 before its header is read). */
     public get splatCount(): number { return this.stream.header?.count ?? 0; }
@@ -145,7 +171,7 @@ export class SplatNode extends Node implements ContentSourceFields {
         const key = this.contentKey;
         this.contentReveal.follow(key);
         // While a capture file builds, a node that shows while streaming draws the preview of what has arrived.
-        const streamKey = streamKeyOf(this, 'splats', key);
+        const streamKey = streamKeyOf('splats', key, this._progressive);
         const onPreview = streamKey !== key;
         if (stream.assetId !== streamKey) stream.setAsset(streamKey);
         else stream.checkSources();
@@ -187,7 +213,7 @@ export class SplatNode extends Node implements ContentSourceFields {
         this._cutComplete = !onPreview && selection.draw.length > 0 && (selection.want.length === 0 || stream.pending === 0);
         if (!this.contentReveal.revealed) {
             const wanted = stream.reads + selection.want.length;
-            const base = this.contentSource === 'url' ? 0.5 : 0;
+            const base = key.startsWith(URL_PAYLOAD_PREFIX) ? 0.5 : 0;
             this.contentReveal.progress(this, base + (1 - base) * (wanted > 0 ? stream.reads / wanted : 0));
         }
         return selection.draw;

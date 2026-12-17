@@ -102,7 +102,7 @@ export class DataBindingNode extends Node {
     public enabled: boolean = true;
     /**
      * `property` (the default): the reading is written into {@link property}. `asset`: each new record goes to
-     * {@link onRecord}, which has the parent show the asset it names (a model, and further kinds as they are added).
+     * {@link onRecord}, which has the parent show the asset it names (a model, a point cloud, splats, a volume scan, a sound's sample or a sprite's image).
      */
     public mode: DataBindingMode = 'property';
 
@@ -204,8 +204,8 @@ export class DataBindingNode extends Node {
         const asset = typeof request?.asset === 'string' ? request.asset : '';
         if (recordSignal.aborted) return Promise.reject(new BoundAssetCancelled(asset));
         const parent = this._assetParent;
-        if (!parent) return Promise.reject(new Error(`${this.name}: its parent shows no bound asset (a Model, for one)`));
-        if (!asset) return Promise.reject(new Error(`${this.name}: a request names no asset`));
+        if (!parent) return this._refuse(new Error(`${this.name}: its parent cannot show a bound asset (a Model, Point Cloud, Gaussian Splats, Volume Scan, Sound or Sprite can, when its feature is installed)`));
+        if (!asset) return this._refuse(new Error(`${this.name}: a request names no asset`));
         const key = this._requestKey(request);
         if (key === this._pendingKey && this._pending) return this._pending;
         if (key === this._shownKey && !this._pendingKey) return Promise.resolve();
@@ -221,6 +221,12 @@ export class DataBindingNode extends Node {
                 throw error;
             });
         return pending;
+    }
+
+    /** A request that cannot be made: said (a script's own catch only sees it), and refused. */
+    private _refuse(error: Error): Promise<void> {
+        this._reportAsset(error);
+        return Promise.reject(error);
     }
 
     /** A request as a comparable key: its asset and options, an object that is not plain data (a material) by identity. */

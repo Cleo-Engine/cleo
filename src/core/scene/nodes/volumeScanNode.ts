@@ -9,6 +9,12 @@ import {
     type LabelLook, type TransferTable, type VolumeColours, type VolumeLook, type VolumeMode,
 } from "../../../volumeScans/look";
 import { labelAt, pickVolume, sampleGrid, type VolumeRay } from "../../../volumeScans/pick";
+import { urlContentKey } from "../../assets/remotePayloads";
+import { Logger } from "../../logger";
+import {
+    BoundAssetCancelled, isAssetAddress,
+    type BoundAssetAccess, type BoundAssetRequest, type BoundAssetState, type BoundAssetTarget, type BoundVolumeOptions,
+} from "../boundAsset";
 
 /** What a Volume Scan holds at a point. */
 export interface VolumeSample {
@@ -46,9 +52,22 @@ type Triple = [number, number, number];
  * cut, and a clip box cuts the scan away. Colours are Exact by default: drawn after tone mapping, so a window's greys
  * are exactly what it says; Scene draws them in the scene's light.
  */
-export class VolumeScanNode extends Node {
-    /** The volume scan asset shown. */
+export class VolumeScanNode extends Node implements BoundAssetTarget {
+    /** The volume scan asset shown (when it does not animate). */
     public volumeId: string = '';
+    /**
+     * Animate through {@link sequenceIds} instead of showing {@link volumeId}: each scan is shown for
+     * `1 / scansPerSecond` seconds of scene time (paused with the scene, faster or slower with its time scale). The
+     * scan showing stays until the next is read whole, then the next replaces it in one frame; only the next is read
+     * ahead. No blending between scans.
+     */
+    public animate: boolean = false;
+    /** The scans animated through, in order (volume scan asset ids). */
+    public sequenceIds: string[] = [];
+    /** How many scans a second the sequence shows. */
+    public scansPerSecond: number = 4;
+    /** Start the sequence again after its last scan (off: stay on the last). */
+    public sequenceLoop: boolean = true;
     public mode: VolumeMode = 'tissue';
     public colours: VolumeColours = 'exact';
     /** Draw the scan itself (off: only its slice planes). */
@@ -95,8 +114,22 @@ export class VolumeScanNode extends Node {
     public cropMin: Triple = [-10, -10, -10];
     public cropMax: Triple = [10, 10, 10];
 
-    /** The asset's payload, read as the renderer needs it. */
-    public readonly stream = new VolumeStream();
+    /** @experimental */
+    public readonly boundAssetKind = 'volumeScan' as const;
+
+    /** The scan shown, and the one read ahead of it (the next of a sequence, or a bound scan shown when read). */
+    private _stream = new VolumeStream();
+    private _next = new VolumeStream();
+    /** Where a sequence is: the scan shown (an index into it), and the scene time it has shown for. */
+    private _index = 0;
+    private _elapsed = 0;
+    /** Scans of a sequence that could not be read, left out of it. */
+    private _skipped = new Set<string>();
+    /** What a Data Binding put in it instead of its own scans (runtime only, never saved), and what showed before. */
+    private _bound: BoundVolume | null = null;
+    private _boundShown: BoundVolume | null = null;
+    private _boundState: BoundAssetState | null = null;
+    private _waiting: { bound: BoundVolume; done(error: Error | null): void } | null = null;
 
     private _boxMatrix = mat4.create();
     private _boxInverse = mat4.create();
@@ -114,10 +147,199 @@ export class VolumeScanNode extends Node {
         super(name, 'volumeScan', id);
     }
 
-    /** Follow the asset: read the one named, again when the host reset its sources. */
+    /** The asset's payload, read as the renderer needs it: the scan shown. */
+    public get stream(): VolumeStream { return this._stream; }
+
+    /** The stream reading ahead (the next scan of a sequence, or a bound scan not shown yet). */
+    public get readAhead(): VolumeStream { return this._next; }
+
+    /** The scans it shows in turn (one when it does not animate), as stream ids. */
+    public get scanIds(): readonly string[] {
+        const own = this._bound ? this._bound.ids : this.animate && this.sequenceIds.length > 0 ? this.sequenceIds : this.volumeId ? [this.volumeId] : [];
+        return this._skipped.size === 0 ? own : own.filter(id => !this._skipped.has(id));
+    }
+
+    /** Which of {@link scanIds} it shows now. */
+    public get scanIndex(): number {
+        const n = this.scanIds.length;
+        return n > 0 ? this._index % n : 0;
+    }
+
+    /** Whether a sequence plays: more than one scan to show, and not stopped on the last. */
+    public get sequencePlaying(): boolean {
+        const n = this.scanIds.length;
+        return n > 1 && (this._loops() || this._index < n - 1);
+    }
+
+    /**
+     * Follow the asset: read the scan it shows now, again when the host reset its sources, and the one after it
+     * ahead while a sequence plays. A scan that is to replace one already showing is read whole first, unless a
+     * binding asked for it to show progressively.
+     */
     public syncAsset(): void {
-        if (this.stream.assetId !== this.volumeId) this.stream.setAsset(this.volumeId);
-        else this.stream.checkSources();
+        const ids = this.scanIds;
+        const want = ids.length > 0 ? ids[this._index % ids.length] : '';
+        const shown = this._stream;
+        if (shown.assetId === want) {
+            shown.checkSources();
+        } else if (!want || !shown.assetId || (this._bound?.progressive && this._bound.ids[0] === want)) {
+            shown.setAsset(want);
+        } else {
+            this._readAhead(want);
+            if (this._next.allRead) this._swap();
+            else if (this._failedAhead(want)) this._skip(want, this._next.message);
+        }
+        if (this._stream.assetId === want && want) {
+            const after = this.sequencePlaying ? ids[(this._index + 1) % ids.length] : '';
+            if (after && after !== want) this._readAhead(after);
+            else if (this._next.assetId) this._next.setAsset('');
+        }
+        this._settleBound();
+    }
+
+    /** Advance a playing sequence by `delta` seconds of scene time. */
+    public override update(delta: number, time: number): void {
+        super.update(delta, time);
+        if (!this.sequencePlaying) { this._elapsed = 0; return; }
+        const ids = this.scanIds;
+        const period = 1 / Math.max(1e-3, this._rate());
+        this._elapsed += Math.max(0, delta);
+        if (this._elapsed < period) return;
+        const nextIndex = (this._index + 1) % ids.length;
+        const next = ids[nextIndex];
+        if (this._next.assetId === next && this._next.allRead) {
+            this._swap();
+            this._index = nextIndex;
+            // At most one scan a frame, and no catching up after a wait: the next starts its full time from here.
+            this._elapsed = Math.min(this._elapsed - period, period);
+        } else {
+            if (this._failedAhead(next)) this._skip(next, this._next.message);
+            // Held: the next shows as soon as it is read.
+            this._elapsed = period;
+        }
+    }
+
+    /** Let go of both streams (the scene is closing). */
+    public releaseStreams(): void {
+        this._stream.dispose();
+        this._next.dispose();
+    }
+
+    // ---- Bound scans ------------------------------------------------------------------------------------------------
+
+    /** @experimental Where its bound scan is (null: none asked for). */
+    public get boundAssetState(): BoundAssetState | null { return this._boundState; }
+
+    /** @experimental Show the scan (or sequence) a Data Binding asks for instead of its own (options: BoundVolumeOptions). */
+    public applyBoundAsset(request: BoundAssetRequest<unknown>, signal: AbortSignal, access: BoundAssetAccess = { auth: 'none' }): Promise<void> {
+        const asset = typeof request?.asset === 'string' ? request.asset.trim() : '';
+        const options = (request?.options ?? {}) as BoundVolumeOptions;
+        if (signal.aborted) return Promise.reject(new BoundAssetCancelled(asset));
+        if (!asset) return Promise.reject(new Error('A request names no asset'));
+        const key = (a: string) => isAssetAddress(a) ? urlContentKey(a, access.auth) : a;
+        const sequence = Array.isArray(options.sequence) ? options.sequence.filter(a => typeof a === 'string' && a.trim()).map(a => a.trim()) : [];
+        const ids = [asset, ...sequence.filter((a, i) => i > 0 || a !== asset)].map(key);
+        const bound: BoundVolume = {
+            asset, ids, progressive: options.reveal === 'progressive',
+            rate: typeof options.scansPerSecond === 'number' && options.scansPerSecond > 0 ? options.scansPerSecond : null,
+            loop: typeof options.loop === 'boolean' ? options.loop : null,
+        };
+        this._waiting?.done(new BoundAssetCancelled(this._waiting.bound.asset));
+        this._useBound(bound);
+        this._boundState = { phase: 'loading', asset, progress: 0, message: null };
+        return new Promise<void>((resolve, reject) => {
+            const onAbort = () => waiting.done(new BoundAssetCancelled(asset));
+            const waiting = {
+                bound,
+                done: (error: Error | null) => {
+                    if (this._waiting !== waiting) return;
+                    this._waiting = null;
+                    signal.removeEventListener('abort', onAbort);
+                    if (error) {
+                        // Back to what showed before: a request that did not work keeps nothing.
+                        if (this._bound === bound) this._useBound(this._boundShown);
+                        if (!(error instanceof BoundAssetCancelled)) this._boundState = { phase: 'failed', asset, progress: 0, message: error.message };
+                        else if (!this._bound) this._boundState = null;
+                        reject(error);
+                    } else {
+                        this._boundShown = bound;
+                        this._boundState = { phase: 'ready', asset, progress: 1, message: null };
+                        resolve();
+                    }
+                },
+            };
+            this._waiting = waiting;
+            signal.addEventListener('abort', onAbort, { once: true });
+            this._settleBound();
+        });
+    }
+
+    /** @experimental Show its own scans again. */
+    public clearBoundAsset(): void {
+        const waiting = this._waiting;
+        this._boundShown = null;
+        this._useBound(null);
+        this._boundState = null;
+        waiting?.done(new BoundAssetCancelled(waiting.bound.asset));
+    }
+
+    private _useBound(bound: BoundVolume | null): void {
+        if (bound === this._bound) return;
+        this._bound = bound;
+        this._index = 0;
+        this._elapsed = 0;
+        this._skipped.clear();
+    }
+
+    /** A waiting request's scan is showing (resolve), or could not be read (fail); else its progress. */
+    private _settleBound(): void {
+        const waiting = this._waiting;
+        if (!waiting || this._bound !== waiting.bound) return;
+        const first = waiting.bound.ids[0];
+        const shown = this._stream;
+        if (shown.assetId === first && shown.status === 'ready' && (waiting.bound.progressive || shown.allRead || shown.handedOver)) {
+            waiting.done(null);
+            return;
+        }
+        const reading = shown.assetId === first ? shown : this._next.assetId === first ? this._next : null;
+        if (reading && (reading.status === 'error' || reading.status === 'missing')) {
+            waiting.done(new Error(reading.message ?? 'The volume scan could not be read'));
+            return;
+        }
+        if (reading && this._boundState) this._boundState = { ...this._boundState, progress: reading.readProgress };
+    }
+
+    private _rate(): number { return this._bound?.rate ?? this.scansPerSecond; }
+    private _loops(): boolean { return this._bound?.loop ?? this.sequenceLoop; }
+
+    private _readAhead(id: string): void {
+        if (this._next.assetId !== id) this._next.setAsset(id);
+        else this._next.checkSources();
+        this._next.pump();
+    }
+
+    private _failedAhead(id: string): boolean {
+        return this._next.assetId === id && (this._next.status === 'error' || this._next.status === 'missing');
+    }
+
+    /** The scan read ahead replaces the one shown, whose stream then reads ahead. */
+    private _swap(): void {
+        const shown = this._next;
+        this._next = this._stream;
+        this._stream = shown;
+        shown.uploadAll = true;
+        this._next.setAsset('');
+    }
+
+    /** A scan of a sequence that cannot be read is left out of it (one alone stays, failed, for the node to show why). */
+    private _skip(id: string, message: string | null): void {
+        const ids = this.scanIds;
+        if (ids.length <= 1 || this._waiting?.bound.ids[0] === id) return;
+        Logger.warn(`Volume Scan '${this.name}': scan ${id} of its sequence could not be read and is left out: ${message ?? 'unknown error'}`, 'VolumeScans');
+        const at = ids.indexOf(id);
+        this._skipped.add(id);
+        if (at >= 0 && at < this._index) this._index--;
+        this._next.setAsset('');
     }
 
     /** The scan's header, once read. */
@@ -316,7 +538,8 @@ export class VolumeScanNode extends Node {
             looks[k] = { ...(v.shown !== undefined ? { shown: v.shown } : {}), ...(v.colour ? { colour: [...v.colour] as Triple } : {}) };
         }
         return {
-            volumeId: this.volumeId, mode: this.mode, colours: this.colours, volumeShown: this.volumeShown,
+            volumeId: this.volumeId, animate: this.animate, sequenceIds: this.sequenceIds.slice(),
+            scansPerSecond: this.scansPerSecond, sequenceLoop: this.sequenceLoop, mode: this.mode, colours: this.colours, volumeShown: this.volumeShown,
             windowFromAsset: this.windowFromAsset, windowCentre: this.windowCentre, windowWidth: this.windowWidth,
             transfer: { color: this.transfer.color.map(k => ({ t: k.t, c: [...k.c] })), alpha: this.transfer.alpha.map(k => ({ ...k })) },
             density: this.density, brightness: this.brightness, shading: this.shading, quality: this.quality,
@@ -335,6 +558,10 @@ export class VolumeScanNode extends Node {
             Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && Number.isFinite(x)) ? [v[0], v[1], v[2]] : fallback;
         const bool = (v: unknown, fallback: boolean) => typeof v === 'boolean' ? v : fallback;
         if (typeof json.volumeId === 'string') node.volumeId = json.volumeId;
+        node.animate = bool(json.animate, node.animate);
+        if (Array.isArray(json.sequenceIds)) node.sequenceIds = json.sequenceIds.filter((id: unknown) => typeof id === 'string' && id);
+        node.scansPerSecond = num(json.scansPerSecond, node.scansPerSecond, 0.01, 120);
+        node.sequenceLoop = bool(json.sequenceLoop, node.sequenceLoop);
         if (VOLUME_MODES.includes(json.mode)) node.mode = json.mode;
         if (VOLUME_COLOURS.includes(json.colours)) node.colours = json.colours;
         node.volumeShown = bool(json.volumeShown, node.volumeShown);
@@ -380,4 +607,14 @@ export class VolumeScanNode extends Node {
         VolumeScanNode.readSettings(node, json);
         Node.finishParse(node, parent, json);
     }
+}
+
+/** A scan, or a sequence of them, a binding asked a Volume Scan for. */
+interface BoundVolume {
+    asset: string;
+    /** Stream ids, the first shown first. */
+    ids: string[];
+    progressive: boolean;
+    rate: number | null;
+    loop: boolean | null;
 }
