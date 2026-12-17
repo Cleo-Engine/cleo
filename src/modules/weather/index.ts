@@ -4,7 +4,6 @@
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { WeatherNode } from "../../core/scene/nodes/weatherNode";
-import type { Scene } from "../../core/scene/scene";
 import { PrecipitationRig } from "../../core/scene/precipitationRig";
 import * as api from "./api";
 
@@ -17,7 +16,7 @@ const feature: FeatureModule = {
     install(reg) {
         reg.nodeType('weather', (parent, json) => WeatherNode.parse(parent, json));
         reg.nodeKind(WeatherNode, K.WEATHER);
-        reg.factory('precipitation', (scene: Scene) => new PrecipitationRig(scene));
+        reg.factory('precipitation', scene => new PrecipitationRig(scene));
     },
 };
 

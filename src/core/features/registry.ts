@@ -7,6 +7,22 @@
 // type, the factory of a render subsystem or of a scene service. Must stay a LEAF (type imports only), so
 // that anything in the core can read it without closing a cycle.
 import type { Node } from '../scene/nodes/node';
+import type { Scene } from '../scene/scene';
+import type { ScenePrecipitation } from '../scene/scenePrecipitation';
+import type { RENDER_FACTORY } from '../../graphics/render/featureSubsystems';
+
+interface FactorySignatures {
+    precipitation: (scene: Scene) => ScenePrecipitation;
+}
+
+type Factory = (...args: any[]) => any;
+type FactoryFor<K extends string> = K extends keyof FactorySignatures ? FactorySignatures[K] : Factory;
+// Only these existing callers may specify their own return signature. A typed key cannot
+// silently select the old overload when a caller supplies the wrong type argument.
+type LegacyKey = (typeof RENDER_FACTORY)[keyof typeof RENDER_FACTORY]
+    | 'waterSpray' | 'world2D' | 'fogVolume' | 'particleSystem' | 'spriteEffect' | 'skinnedCloth'
+    | 'uiFrame' | 'uiHitTest' | 'uiSafeArea' | 'uiTheme' | 'uiReducedMotion' | 'uiRuntime' | 'uiStrings'
+    | 'inputLabel' | 'ai.perception' | 'ai.goalBrain' | 'ai.fuzzyBrain';
 
 /** Builds a node of a type under `parent` from its JSON (a node class's static `parse`). */
 export type NodeParser = (parent: Node, json: any) => void;
@@ -21,7 +37,7 @@ export interface FeatureRegistrar {
     /** Put nodes of `ctor` (and its subclasses) in the scene list of kind `bit` (src/core/scene/sceneKinds.ts). */
     nodeKind(ctor: Function, bit: number): void;
     /** A named factory the core asks for: a render subsystem, a scene service. */
-    factory(name: string, make: (...args: any[]) => any): void;
+    factory<K extends string>(name: K, make: FactoryFor<NoInfer<K>>): void;
 }
 
 /** An optional feature's module: `src/modules/<id>/index.ts`'s default export. */
@@ -31,67 +47,180 @@ export interface FeatureModule {
     readonly dependsOn?: readonly string[];
     /** The names it adds to scripts' `import { ... } from 'cleo'`. */
     readonly api: Readonly<Record<string, unknown>>;
+    /** Only declare contributions here. A batch can still fail validation. */
     install(registrar: FeatureRegistrar): void;
+    /** Start services after validation. The returned cleanup runs on restriction or shutdown. */
+    activate?(): () => void;
 }
 
 interface Installed {
     module: FeatureModule;
     nodeTypes: Map<string, { parse: NodeParser; migrate?: (json: any) => any }>;
     nodeKinds: [Function, number][];
-    factories: Map<string, (...args: any[]) => any>;
+    factories: Map<string, Factory>;
 }
 
-const installed = new Map<string, Installed>();
-/** Installed ids in installation order. */
-const order: string[] = [];
-/** The features lookups may see; null: every installed one. */
-let allowed: ReadonlySet<string> | null = null;
-/** Engine names of features a published application was built without, by name: the feature's label. */
-let absentNames = new Map<string, string>();
-const listeners = new Set<() => void>();
-let version = 0;
-
-function changed(): void {
-    version++;
-    for (const cb of [...listeners]) cb();
+/** Sort the combined graph so installing an optional peer later also checks for cycles. */
+function dependencyOrder(modules: Map<string, FeatureModule>): FeatureModule[] {
+    const result: FeatureModule[] = [], path: string[] = [];
+    const done = new Set<string>();
+    function visit(module: FeatureModule): void {
+        if (done.has(module.id)) return;
+        const start = path.indexOf(module.id);
+        if (start >= 0) throw new Error('Feature dependency cycle: ' + [...path.slice(start), module.id].join(' -> '));
+        path.push(module.id);
+        for (const id of module.dependsOn ?? []) {
+            const peer = modules.get(id);
+            if (peer) visit(peer);
+        }
+        path.pop();
+        result.push(module);
+        done.add(module.id);
+    }
+    for (const module of modules.values()) visit(module);
+    return result;
 }
 
-/** Bumped by every install, restriction or absent-name change: caches keyed on the feature set compare it. */
-export function featuresVersion(): number {
-    return version;
+/** Stage declarations without touching the live registry or activating any services. */
+function stage(previous: Map<string, Installed>, batch: readonly FeatureModule[]): Map<string, Installed> {
+    const modules = new Map([...previous].map(([id, entry]) => [id, entry.module]));
+    for (const module of batch) {
+        const other = modules.get(module.id);
+        if (other && other !== module) throw new Error('Conflicting feature id: ' + module.id);
+        modules.set(module.id, module);
+    }
+    if (modules.size === previous.size) return previous;
+
+    const result = new Map<string, Installed>();
+    const parsers = new Map<string, string>(), factories = new Map<string, string>();
+    function reserve(owners: Map<string, string>, kind: string, key: string, id: string): void {
+        if (owners.has(key)) throw new Error(`Duplicate ${kind} '${key}' in ${owners.get(key)} and ${id}`);
+        owners.set(key, id);
+    }
+    for (const module of dependencyOrder(modules)) {
+        const id = module.id, existing = previous.get(id);
+        if (existing) {
+            for (const key of existing.nodeTypes.keys()) reserve(parsers, 'parser', key, id);
+            for (const key of existing.factories.keys()) reserve(factories, 'factory', key, id);
+            result.set(id, existing);
+            continue;
+        }
+        const entry: Installed = { module, nodeTypes: new Map(), nodeKinds: [], factories: new Map() };
+        module.install({
+            nodeType(type, parse, migrate) {
+                reserve(parsers, 'parser', type, id);
+                entry.nodeTypes.set(type, { parse, migrate });
+            },
+            nodeKind(ctor, bit) { entry.nodeKinds.push([ctor, bit]); },
+            factory(name, make) {
+                reserve(factories, 'factory', name, id);
+                entry.factories.set(name, make);
+            },
+        });
+        result.set(id, entry);
+    }
+    return result;
 }
 
-/** Call `cb` after every change to the installed or allowed features. */
+// Only declarations from the full barrel are defaults. Published loaders stage their own
+// subset before each boot. The facade routes to that staging set until the engine claims it.
+let defaults: readonly Installed[] = [];
+let revision = 0;
+
+// Cleanup must not strand the remaining services, including during a failed activation.
+function stopService(stop: () => void): void {
+    try { stop(); } catch (error) { console.error('Feature cleanup failed', error); }
+}
+
+class FeatureSet {
+    public owner?: symbol;
+    public installed = new Map(defaults.map(entry => [entry.module.id, entry]));
+    public allowed: ReadonlySet<string> | null = null;
+    public absentNames = new Map<string, string>();
+    public readonly listeners = new Set<() => void>();
+    public readonly cache = new Map<symbol, unknown>();
+    public readonly services = new Map<string, () => void>();
+    public version = ++revision;
+
+    public live(id: string): boolean {
+        return this.installed.has(id) && (!this.allowed || this.allowed.has(id));
+    }
+
+    public change(installed: Map<string, Installed>, allowed: ReadonlySet<string> | null): void {
+        const added = new Map<string, () => void>();
+        try {
+            for (const [id, { module }] of installed) {
+                if (module.activate && !this.services.has(id) && (!allowed || allowed.has(id))) {
+                    added.set(id, module.activate());
+                }
+            }
+        } catch (error) {
+            for (const stop of [...added.values()].reverse()) stopService(stop);
+            throw error;
+        }
+        this.installed = installed;
+        this.allowed = allowed;
+        for (const [id, stop] of [...this.services].reverse()) {
+            if (!this.live(id)) { this.services.delete(id); stopService(stop); }
+        }
+        for (const [id, stop] of added) this.services.set(id, stop);
+    }
+
+    public changed(): void {
+        this.cache.clear();
+        this.version = ++revision;
+        for (const cb of [...this.listeners]) cb();
+    }
+}
+
+let current = new FeatureSet();
+
+/** @internal The full barrel is imported once, even across sequential engine boots. */
+export function installDefaultFeatures(modules: readonly FeatureModule[]): void {
+    installFeatures(modules);
+    const ids = new Set(modules.map(module => module.id));
+    defaults = [...current.installed.values()].filter(e => ids.has(e.module.id));
+}
+
+/** @internal Adopt the player's pre-boot declarations, restrictions and early page data. */
+export function claimFeatures(): () => void {
+    const owned = current, owner = Symbol();
+    owned.change(owned.installed, owned.allowed);
+    owned.owner = owner;
+    return () => {
+        if (current !== owned || owned.owner !== owner) return;
+        current = new FeatureSet();
+        owned.listeners.clear();
+        owned.cache.clear();
+        for (const stop of [...owned.services.values()].reverse()) stopService(stop);
+        owned.services.clear();
+    };
+}
+
+/** @internal Memoize a derived value only for the current feature configuration. */
+export function featureCache<T>(key: symbol, build: () => T): T {
+    if (!current.cache.has(key)) current.cache.set(key, build());
+    return current.cache.get(key) as T;
+}
+
+export function featuresVersion(): number { return current.version; }
+
 export function onFeaturesChanged(cb: () => void): () => void {
+    const listeners = current.listeners;
     listeners.add(cb);
     return () => { listeners.delete(cb); };
 }
 
-/** Install a feature (once; again is a no-op). Its dependencies must already be installed, if present at all. */
 export function installFeature(module: FeatureModule): void {
-    if (installed.has(module.id)) return;
-    const entry: Installed = { module, nodeTypes: new Map(), nodeKinds: [], factories: new Map() };
-    module.install({
-        nodeType: (type, parse, migrate) => { entry.nodeTypes.set(type, { parse, migrate }); },
-        nodeKind: (ctor, bit) => { entry.nodeKinds.push([ctor, bit]); },
-        factory: (name, make) => { entry.factories.set(name, make); },
-    });
-    installed.set(module.id, entry);
-    order.push(module.id);
-    changed();
+    installFeatures([module]);
 }
 
-/** Install several, dependencies first. */
+/** Validate a whole batch, activate new services, then notify once. */
 export function installFeatures(modules: readonly FeatureModule[]): void {
-    const byId = new Map(modules.map(m => [m.id, m]));
-    const visit = (m: FeatureModule, seen: Set<string>) => {
-        if (seen.has(m.id) || installed.has(m.id)) return;
-        seen.add(m.id);
-        for (const dep of m.dependsOn ?? []) { const d = byId.get(dep); if (d) visit(d, seen); }
-        installFeature(m);
-    };
-    const seen = new Set<string>();
-    for (const m of modules) visit(m, seen);
+    const next = stage(current.installed, modules);
+    if (next === current.installed) return;
+    current.change(next, current.allowed);
+    current.changed();
 }
 
 /**
@@ -99,30 +228,28 @@ export function installFeatures(modules: readonly FeatureModule[]): void {
  * reproduces in the full engine. A feature outside it behaves as if it were not installed.
  */
 export function restrictFeatures(ids: Iterable<string> | null): void {
-    allowed = ids ? new Set(ids) : null;
-    changed();
+    current.change(current.installed, ids ? new Set(ids) : null);
+    current.changed();
 }
 
 /** Engine names a published application was built without, each with its feature's label (config.absentApi). */
 export function setAbsentFeatureNames(names: Readonly<Record<string, string>> | null): void {
-    absentNames = new Map(Object.entries(names ?? {}));
-    changed();
+    current.absentNames = new Map(Object.entries(names ?? {}));
+    current.changed();
 }
-
-const live = (id: string) => installed.has(id) && (!allowed || allowed.has(id));
 
 /** Whether a feature is installed and allowed. */
 export function isFeatureInstalled(id: string): boolean {
-    return live(id);
+    return current.live(id);
 }
 
 /** Whether a feature is installed but kept out by {@link restrictFeatures}. */
 export function isFeatureRestrictedOut(id: string): boolean {
-    return installed.has(id) && !!allowed && !allowed.has(id);
+    return current.installed.has(id) && !current.live(id);
 }
 
 function* liveEntries(): Generator<Installed> {
-    for (const id of order) if (live(id)) yield installed.get(id)!;
+    for (const [id, entry] of current.installed) if (current.live(id)) yield entry;
 }
 
 /** The parser a feature registered for a node type, if a live one did. */
@@ -140,8 +267,10 @@ export function featureNodeKinds(): [Function, number][] {
 }
 
 /** A live feature's factory by name, if one registered it. */
-export function featureFactory<T extends (...args: any[]) => any>(name: string): T | undefined {
-    for (const e of liveEntries()) { const f = e.factories.get(name); if (f) return f as T; }
+export function featureFactory<K extends string>(name: K): FactoryFor<K> | undefined;
+export function featureFactory<T extends Factory>(name: LegacyKey): T | undefined;
+export function featureFactory(name: string): Factory | undefined {
+    for (const e of liveEntries()) { const f = e.factories.get(name); if (f) return f; }
     return undefined;
 }
 
@@ -152,7 +281,7 @@ export function liveFeatureApis(): Readonly<Record<string, unknown>>[] {
 
 /** The script names a feature adds, whether or not it is live (empty when not installed). */
 export function featureApiNames(id: string): string[] {
-    const api = installed.get(id)?.module.api;
+    const api = current.installed.get(id)?.module.api;
     return api ? Object.keys(api).filter(k => k !== 'default') : [];
 }
 
@@ -172,6 +301,7 @@ export interface UnavailableName {
  * published application says it was built without.
  */
 export function unavailableFeatureNames(labelOf: (id: string) => string): Map<string, UnavailableName> {
+    const { installed, allowed, absentNames } = current;
     const out = new Map<string, UnavailableName>();
     for (const [name, label] of absentNames) out.set(name, { label, owned: false });
     if (allowed) for (const [id, e] of installed) if (!allowed.has(id))

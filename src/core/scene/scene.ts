@@ -83,7 +83,7 @@ import type { Body2DNode } from "./nodes/body2DNode";
 import type { TriggerNode } from "./nodes/triggerNode";
 import type { World2D } from "../../physics2d/world2d";
 import { K } from "./sceneKinds";
-import { featureFactory, featureNodeKinds, featuresVersion, onFeaturesChanged } from "../features/registry";
+import { featureFactory, featureNodeKinds, featuresVersion, featureCache } from "../features/registry";
 
 /** Object-space up, rotated by the camera's world orientation to give the audio listener its up axis. */
 const UP_AXIS: vec3 = vec3.fromValues(0, 1, 0);
@@ -249,20 +249,15 @@ export function sceneDimensionOf(sceneJson: { dimension?: unknown } | null | und
     return sceneJson?.dimension === '2D' ? '2D' : '3D';
 }
 
-let kindTable: [number, Function][] | null = null;
-const kindsByConstructor = new Map<Function, number>();
-// An optional feature installed (or restricted out) since brings classes of its own: work the masks out again.
-onFeaturesChanged(() => { kindTable = null; kindsByConstructor.clear(); });
+const kindCache = Symbol('scene node kinds');
 
 /**
  * Which typed lists a node of this class belongs to, as a bitmask, worked out once per class. The class tests
  * are `instanceof` ones (a subclass of a ModelNode is a model), so they are evaluated against the prototype chain
  * the first time a constructor is seen and remembered.
  */
-function kindsOf(ctor: Function): number {
-    let mask = kindsByConstructor.get(ctor);
-    if (mask !== undefined) return mask;
-    kindTable ??= [
+function buildKindCache() {
+    const kindTable: [number, Function][] = [
         [K.LIGHT, LightNode], [K.MODEL, ModelNode], [K.SPRITE, SpriteNode], [K.CAMERA, CameraNode],
         [K.LOD_GROUP, LodGroupNode], [K.CAMERA_RIG, CameraRigNode], [K.CHARACTER, CharacterNode], [K.CONTROLLER, ControllerNode],
         [K.EXPOSURE, ExposureVolumeNode], [K.OCCLUSION, OcclusionVolumeNode], [K.SOUND, SoundNode],
@@ -271,6 +266,13 @@ function kindsOf(ctor: Function): number {
         // The optional features' node classes, each in the list of its kind (src/core/features/registry.ts).
         ...featureNodeKinds().map(([cls, bit]) => [bit, cls] as [number, Function]),
     ];
+    return { kindTable, kindsByConstructor: new Map<Function, number>() };
+}
+
+function kindsOf(ctor: Function): number {
+    const { kindTable, kindsByConstructor } = featureCache(kindCache, buildKindCache);
+    let mask = kindsByConstructor.get(ctor);
+    if (mask !== undefined) return mask;
     mask = 0;
     for (const [bit, cls] of kindTable) if (ctor === cls || ctor.prototype instanceof cls) mask |= bit;
     kindsByConstructor.set(ctor, mask);
@@ -450,7 +452,7 @@ export class Scene {
      * application built without weather, a stand-in where nothing falls (scenePrecipitation.ts).
      */
     public readonly precipitation: ScenePrecipitation =
-        featureFactory<(scene: Scene) => ScenePrecipitation>('precipitation')?.(this) ?? createNullPrecipitation();
+        featureFactory('precipitation')?.(this) ?? createNullPrecipitation();
 
     /**
      * The spray this scene's flowing water throws (water/spray/waterSprayRig.ts): droplets, mist and foam off its

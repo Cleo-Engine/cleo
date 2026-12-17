@@ -11,7 +11,7 @@
 // One hub per engine: feeds outlive the scenes that read them.
 
 import { Events, getChannel } from "../core/events/hub";
-import { dataSourceConfig, onDataSourceConfig, setDataHubAccess, type DataHubAccess } from "../core/data/dataConfig";
+import { dataHubAccess, dataSourceConfig, onDataSourceConfig, setDataHubAccess, type DataHubAccess } from "../core/data/dataConfig";
 import { realScheduler, type Scheduler } from "../netsync/time";
 import { parseDataSourceDef, readRecords, type DataRecord, type DataSourceDef, type MessageMeta } from "./source";
 import { openTransport, platformTransportEnv, type DataSourceStatus, type DataTransport, type TransportEnv } from "./transports";
@@ -290,13 +290,24 @@ function isRecordList(v: unknown): v is DataRecord[] {
 }
 
 let shared: DataHub | null = null;
+let unsubscribe: (() => void) | undefined;
+
+/** @internal Release only the service owned by this activation. */
+export function releaseDataHub(hub: DataHub): void {
+    if (hub !== shared) return;
+    unsubscribe?.();
+    unsubscribe = undefined;
+    if (dataHubAccess() === hub) setDataHubAccess(null);
+    shared = null;
+    hub.dispose();
+}
 
 /** The engine's hub, made on first use and fed the application's sources (and again whenever they are set). */
 export function dataHub(): DataHub {
     if (shared) return shared;
     const hub = new DataHub();
     hub.configure(dataSourceConfig());
-    onDataSourceConfig(() => hub.configure(dataSourceConfig()));
+    unsubscribe = onDataSourceConfig(() => hub.configure(dataSourceConfig()));
     setDataHubAccess(hub);
     shared = hub;
     return hub;

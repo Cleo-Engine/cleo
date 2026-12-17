@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import '../src/cleo';
+import { CleoEngine } from '../src/core/engine';
+import { dataHubAccess } from '../src/core/data/dataConfig';
 import { ALL_FEATURE_MODULES } from '../src/modules/all';
 import { FEATURE_LOADERS } from '../src/modules/loaders';
 import { featureFactory, featureNodeParser, isFeatureInstalled, restrictFeatures, setAbsentFeatureNames, featureApiNames } from '../src/core/features/registry';
@@ -20,6 +22,22 @@ import {
 afterEach(() => { restrictFeatures(null); setAbsentFeatureNames(null); });
 
 describe('the optional features', () => {
+    it('boots again with full defaults, fresh feature services and no previous restrictions', () => {
+        const first = new CleoEngine({ headless: true });
+        const hub = dataHubAccess();
+        expect(hub).not.toBeNull();
+        restrictFeatures(['data']);
+        expect(featureFactory('precipitation')).toBeUndefined();
+        first.shutdown();
+        expect(dataHubAccess()).toBeNull();
+        const second = new CleoEngine({ headless: true });
+        try {
+            expect(featureFactory('precipitation')).toBeTypeOf('function');
+            expect(dataHubAccess()).not.toBeNull();
+            expect(dataHubAccess()).not.toBe(hub);
+        } finally { second.shutdown(); }
+    });
+
     it('are all installed by the full engine, and each can load as a chunk of its own', () => {
         for (const m of ALL_FEATURE_MODULES) expect(isFeatureInstalled(m.id), m.id).toBe(true);
         expect(Object.keys(FEATURE_LOADERS).sort()).toEqual(ALL_FEATURE_MODULES.map(m => m.id).sort());

@@ -11,7 +11,7 @@
 // precompiled and never strips a type, so it does not carry the compiler.
 import { scriptSourceUrl, inlineScriptUrl } from './scriptUrls';
 // Leaves both: the optional features' registry and catalog, for what 'cleo' holds (see buildCleoModule).
-import { featuresVersion, liveFeatureApis, onFeaturesChanged, unavailableFeatureNames } from '../features/registry';
+import { featuresVersion, liveFeatureApis, featureCache, unavailableFeatureNames } from '../features/registry';
 import { featureById } from '../../modules/catalog';
 // Leaves too: the shared lexing, and the pass that turns decorators into a call the class runs on itself.
 import { IDENT_PART, IDENT_START, isValuePosition, skipRegex, skipString, skipTrivia } from './scriptLexer';
@@ -76,14 +76,12 @@ const modules = new Map<string, ScriptModule>();
  * itself), minus those of features the application goes without, which throw a clear error instead of reading
  * `undefined`. Built on first use, and again after any change to the features or to the barrel.
  */
-let cleoModule: ScriptModule | null = null;
-let cleoBuiltFor = -1;
+const barrelKey = Symbol('cleo module');
 let moduleVersion = 0;
-onFeaturesChanged(() => { cleoModule = null; moduleVersion++; });
 
 /** Bumped whenever what 'cleo' resolves to may have changed: caches of its classes compare it. */
 export function scriptModulesVersion(): number {
-    return moduleVersion;
+    return moduleVersion + featuresVersion();
 }
 
 /** The script decorators' own module (src/decorators.ts, registered by cleoCore.ts). */
@@ -135,11 +133,12 @@ function buildCleoModule(base: ScriptModule): ScriptModule {
 function builtinModule(specifier: string): ScriptModule | undefined {
     const found = modules.get(specifier);
     if (!found || specifier !== 'cleo') return found;
-    if (!cleoModule || cleoBuiltFor !== featuresVersion()) {
-        cleoModule = buildCleoModule(found);
-        cleoBuiltFor = featuresVersion();
+    const cache = featureCache(barrelKey, () => ({ version: moduleVersion, exports: buildCleoModule(found) }));
+    if (cache.version !== moduleVersion) {
+        cache.exports = buildCleoModule(found);
+        cache.version = moduleVersion;
     }
-    return cleoModule;
+    return cache.exports;
 }
 
 /**
@@ -149,7 +148,6 @@ function builtinModule(specifier: string): ScriptModule | undefined {
 export function registerScriptModule(specifier: string, exports: ScriptModule): void {
     modules.set(specifier, exports);
     // Any built-in may change what 'cleo' holds: the decorators' names are left on it as pointers.
-    cleoModule = null;
     moduleVersion++;
 }
 

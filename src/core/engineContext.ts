@@ -10,9 +10,11 @@ export class EngineContext {
     public readonly preloads = new ScenePreloads();
     public device?: Device;
 
-    constructor(public readonly input: InputSystem) {
-        this.lifetime.own(() => this.preloads.release());
-        this.lifetime.own(() => this.attachment.close());
+    constructor(public readonly input: InputSystem) {}
+
+    public closeAttachment(): void {
+        this.attachment.close();
+        this.preloads.release();
     }
 
     public detach(releaseProject: boolean): void {

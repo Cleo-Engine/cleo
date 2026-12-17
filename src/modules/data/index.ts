@@ -5,7 +5,7 @@
 import { CleoEngine } from "../../core/engine";
 import type { FeatureModule } from "../../core/features/registry";
 import { DataBindingNode } from "../../core/scene/nodes/dataBindingNode";
-import { dataHub } from "../../data/hub";
+import { dataHub, releaseDataHub } from "../../data/hub";
 import * as api from "./api";
 
 export * from "./api";
@@ -15,9 +15,12 @@ const feature: FeatureModule = {
     api,
     install(reg) {
         reg.nodeType('dataBinding', (parent, json) => DataBindingNode.parse(parent, json));
-        // Made now, so the page that embeds the application can hand it records and tokens before any binding reads a
-        // source.
-        dataHub().attachmentSignal = () => CleoEngine.instance?.context?.attachment.signal;
+    },
+    activate() {
+        // An embedding page can send records and tokens before the first scene loads.
+        const hub = dataHub();
+        hub.attachmentSignal = () => CleoEngine.instance?.context?.attachment.signal;
+        return () => releaseDataHub(hub);
     },
 };
 

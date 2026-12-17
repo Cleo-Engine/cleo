@@ -26,6 +26,14 @@ After shutdown, initialization and physics replacement reject, installing a scen
 - Reattaching a retained scene creates a fresh attachment. Narrow `scene.physics` and `scene.ai` on detached scenes. The scene owns its graph, timers, voices and scan consumers until disposal. A cancelled sliced parse releases its unfinished graph while the host still owns the scene.
 - Shared payload reads belong to the asset cache. Disposing one scene invalidates its consumer without interrupting other readers. Project release still clears renderer uploads.
 
+## Optional features
+
+The player stages its modules, restrictions and absent names before constructing the engine. The engine adopts that configuration, including live data already received from the embedding page. Shutdown releases services and config subscriptions and drops the script export and node kind caches. A subsequent full-barrel boot starts with all built-in definitions. A published player installs its own subset for each boot.
+
+Use `install` to declare parsers, kinds and factories. Start services in `activate` and return their cleanup. The registry validates the entire dependency graph and all names before activation. An optional peer may be absent. Reinstalling the same module is harmless. A distinct module with the same ID, duplicate parser or factory, or dependency cycle rejects the batch.
+
+For precipitation, use `featureFactory('precipitation')` and let TypeScript infer the scene contract. The explicit signature overload remains available for the engine's other existing factory keys. Custom keys can still use the inferred lookup form.
+
 ## Alternatives and consequences
 
 Restartable shutdown would require reconstructing a device, world and scene graph after their native resources have been destroyed. Studio's existing release path already covers reuse. Host-only scene disposal would leave the last active scene and its event subscriptions dependent on every host remembering an extra call. Terminal shutdown gives the common case one cleanup operation.

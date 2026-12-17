@@ -8,7 +8,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "docs:media": "node tools/docsMedia/run.cjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "jsdoc:gaps": "node tools/jsdoc-gaps.mjs",
     "watch:types": "node tools/watchTypes.mjs",
     "build": "node tools/buildDist.mjs",

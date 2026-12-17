@@ -1,3 +1,4 @@
+import { claimFeatures } from './features/registry';
 import { EngineContext } from './engineContext';
 import { Renderer } from "../graphics/renderer";
 import { InputSystem } from "../input/inputSystem";
@@ -200,6 +201,7 @@ export class CleoEngine {
     this.onPreInitialize = async () => {};
     this.onPostInitialize = () => {};
 
+    this.context.lifetime.own(claimFeatures());
     CleoEngine._instance = this;
   }
 
@@ -380,9 +382,10 @@ export class CleoEngine {
   private _finishShutdown(): void {
     const scene = this._scene;
     this._scene = undefined;
-    this.context.lifetime.close();
+    this.context.closeAttachment();
     if (scene) scene.ai = undefined;
     this._cleanup(() => scene?.dispose());
+    this.context.lifetime.close();
     this._cleanup(() => this._aiSystem.clear());
     this._releaseSystems(false);
     if (CleoEngine._instance === this) CleoEngine._instance = null;
