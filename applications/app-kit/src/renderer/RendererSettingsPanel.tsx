@@ -251,6 +251,8 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const [foliageGpuCulling, setFoliageGpuCulling] = useState<boolean>(() => renderer?.foliageGpuCulling ?? true);
   const [foliageCullDistance, setFoliageCullDistance] = useState<number>(() => renderer?.foliageCullDistance ?? 65);
   const [particleLodScale, setParticleLodScale] = useState<number>(() => renderer?.particleLodDistanceScale ?? 1);
+  const [textureDetail, setTextureDetail] = useState<number>(() => renderer?.textureDetailBias ?? 0);
+  const [textureBudget, setTextureBudget] = useState<number>(() => renderer?.textureBudgetMB ?? 0);
   const [foliageCellSize, setFoliageCellSize] = useState<number>(() => renderer?.foliageCellSize ?? 13);
   const [foliageDensity, setFoliageDensity] = useState<number>(() => renderer?.foliageDensityFalloff ?? 0.75);
   const [terrainLod, setTerrainLod] = useState<boolean>(() => renderer?.terrainLodEnabled ?? true);
@@ -402,6 +404,8 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
     setFoliageGpuCulling(renderer.foliageGpuCulling);
     setFoliageCullDistance(renderer.foliageCullDistance);
     setParticleLodScale(renderer.particleLodDistanceScale);
+    setTextureDetail(renderer.textureDetailBias);
+    setTextureBudget(renderer.textureBudgetMB);
     setFoliageCellSize(renderer.foliageCellSize);
     setFoliageDensity(renderer.foliageDensityFalloff);
     setTerrainLod(renderer.terrainLodEnabled);
@@ -601,6 +605,16 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
           title="Multiplies every particle effect's LOD and cull distances: 2 keeps full detail twice as far, 0.5 thins effects sooner. Set by the quality tier."
           readout={v => `×${v.toFixed(2)}`}
           onChange={(v) => { renderer.particleLodDistanceScale = v; setParticleLodScale(renderer.particleLodDistanceScale); touch(); }} />
+        {/* Textures a published application streams (encoded for the GPU): how sharp, and how much memory they may take. */}
+        <Slider label='Texture detail' labelClassName={LABEL_W} min={-2} max={4} step={1} value={-textureDetail}
+          title="Streamed textures (in a published application): 0 reads each at the size it is drawn on screen; each step down is a level softer and a quarter of the memory, each step up a level sharper. Set by the quality tier."
+          readout={v => (v === 0 ? 'screen' : v > 0 ? `+${v}` : `${v}`)}
+          onChange={(v) => { renderer.textureDetailBias = -v; setTextureDetail(renderer.textureDetailBias); touch(); }} />
+        <Field labelClassName={LABEL_W} label='Texture budget'>
+          <NumberInput value={textureBudget} min={0} step={32} className='flex-1 text-right px-1 py-0.5'
+            title='Megabytes streamed textures may hold on the GPU. 0: 512 MB, or 192 MB on phones and tablets. Past it, textures out of view give their fine levels back, then all are read a level softer.'
+            onChange={(v) => { renderer.textureBudgetMB = v; setTextureBudget(renderer.textureBudgetMB); touch(); }} />
+        </Field>
         <Toggle label='Terrain LOD' checked={terrainLod} className='my-1'
           onChange={(c) => { renderer.terrainLodEnabled = c; setTerrainLod(c); touch(); }} />
         <Field labelClassName={LABEL_W} label='LOD1 Dist'>

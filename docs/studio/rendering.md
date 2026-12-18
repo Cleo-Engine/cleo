@@ -94,6 +94,8 @@ buckets draw indirectly. On WebGL2 the toggle is disabled and foliage is packed 
 | **Grass Density** | How much billboard grass thins with distance, 0.1 to 1 (1 = none). Mesh props such as trees are never thinned: dropping one at a LOD switch is a visible pop. |
 | **LOD1 Dist** / **LOD2 Dist** | The camera distance past which a terrain chunk drops to its first / second detail step (½, ¼ or ⅛ of the vertices along each side). |
 | **Surface Tex** | The size every landscape surface is resampled to: 512, 1024 or 2048. They share one texture array, and an array has one size, so this is not a per-material choice; changing it re-bakes them all. |
+| **Texture detail** | How sharp a published application reads its streamed textures (those encoded for the GPU): **screen** reads each at the size it is drawn, each step down a level softer (a quarter of the memory), each step up a level sharper. The Low quality tier sets it one step down. Studio's own textures are not streamed. |
+| **Texture budget** | Megabytes those textures may hold on the GPU; 0 picks 512, or 192 on phones and tablets. Past it, textures out of view give their finer levels back, then every texture is read a level softer until they fit ([publishing](publishing.md)). |
 
 ### Tone and post
 

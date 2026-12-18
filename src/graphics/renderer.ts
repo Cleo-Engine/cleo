@@ -103,6 +103,7 @@ import { DebugViews } from './render/debugViews';
 import { Capture } from './render/capture';
 import { MovieCapture } from './render/movieCapture';
 import { TextureManager } from './systems/textureManager';
+import { measureTextureDemand } from './render/textureDemand';
 import type { GiSystem } from './render/gi/giSystem';
 import { GI_TIERS, clampGiFillDrawsPerFrame, clampGiRaysPerFrame, clampGiResolutionScale } from './render/gi/giSettings';
 import { RenderStats } from './render/stats';
@@ -1371,6 +1372,13 @@ export class Renderer {
 
         // Same for per-mesh LOD groups: each picks its active level (or distance-culls) before shadows.
         this._visibility.updateModelLOD(scene);
+
+        // How large each streamed texture is drawn, for the levels the streamer reads next (render/textureDemand.ts).
+        if (!this._thumbnailMode && !this._view.preview)
+            measureTextureDemand(scene.modelsExceptTerrain, {
+                frustum: this._visibility.frustum, eye: this._view.lodEye, projection: proj,
+                heightPx: this._renderHeight, frame: this._view.frameIndex,
+            });
 
         // The occluders, rasterized for this view before anything asks what is visible: the foliage
         // prepare, the geometry pass, the forward overlay and the velocity pass all consult it.
@@ -3553,6 +3561,21 @@ export class Renderer {
     }
 
     /** Distance (world units) beyond which foliage cells are culled; 0 disables distance culling. */
+    /** Levels added to every streamed texture's detail (see RenderSettings.textureDetailBias): -2..4. */
+    public get textureDetailBias(): number { return TextureManager.Instance.streamer.detailBias; }
+    public set textureDetailBias(v: number) {
+        TextureManager.Instance.streamer.detailBias = Number.isFinite(v) ? Math.round(Math.min(4, Math.max(-2, v))) : 0;
+    }
+
+    /** Megabytes streamed textures may hold (see RenderSettings.textureBudgetMB); 0: the device's default. */
+    public get textureBudgetMB(): number { return this._textureBudgetMB; }
+    public set textureBudgetMB(v: number) {
+        this._textureBudgetMB = Number.isFinite(v) && v > 0 ? Math.round(Math.max(32, v)) : 0;
+        TextureManager.Instance.streamer.budget = this._textureBudgetMB ? this._textureBudgetMB * 1024 * 1024
+            : TextureManager.Instance.streamer.defaultBudget;
+    }
+    private _textureBudgetMB = 0;
+
     public get particleLodDistanceScale(): number { return this._particlePasses.particleLodDistanceScale; }
     public set particleLodDistanceScale(v: number) {
         this._particlePasses.particleLodDistanceScale = Number.isFinite(v) ? Math.min(4, Math.max(0.25, v)) : 1;
@@ -3653,6 +3676,7 @@ export class Renderer {
         this.shadowFilterMode = t.shadowFilterMode;
         this._shadows.shadowFilterRadius = t.shadowFilterRadius;
         this._particlePasses.particleLodDistanceScale = t.particleLodDistanceScale;
+        this.textureDetailBias = t.textureDetailBias;
         // Re-applying the tier must not leave the label saying "custom" from an earlier manual tweak.
         this._quality = preset;
         // A preset moves a dozen knobs at once; tell any panel mirroring them to re-read.
@@ -4021,6 +4045,8 @@ export class Renderer {
             lightOcclusionCulling: this._visibility.lightOcclusionCulling,
             foliageCullDistance: this._foliage.foliageCullDistance,
             particleLodDistanceScale: this._particlePasses.particleLodDistanceScale,
+            textureDetailBias: this.textureDetailBias,
+            textureBudgetMB: this._textureBudgetMB,
             foliageDensityFalloff: this._foliage.foliageDensityFalloff,
             foliageCellSize: this._foliage.foliageCellSize,
             terrainLodEnabled: this._visibility.terrainLodEnabled,
@@ -4192,6 +4218,8 @@ export class Renderer {
         if (s.lightOcclusionCulling !== undefined) this.lightOcclusionCulling = s.lightOcclusionCulling;
         if (s.foliageCullDistance !== undefined) this.foliageCullDistance = s.foliageCullDistance;
         if (s.particleLodDistanceScale !== undefined) this.particleLodDistanceScale = s.particleLodDistanceScale;
+        if (s.textureDetailBias !== undefined) this.textureDetailBias = s.textureDetailBias;
+        if (s.textureBudgetMB !== undefined) this.textureBudgetMB = s.textureBudgetMB;
         if (s.foliageDensityFalloff !== undefined) this.foliageDensityFalloff = s.foliageDensityFalloff;
         if (s.foliageCellSize !== undefined) this.foliageCellSize = s.foliageCellSize;
         if (s.terrainLodEnabled !== undefined) this.terrainLodEnabled = s.terrainLodEnabled;

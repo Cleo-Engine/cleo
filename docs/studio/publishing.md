@@ -241,11 +241,20 @@ over it while loading goes on behind them. Options ▸ Project ▸ Published app
 and a startup script can restyle or replace it: see [Loading screens and intro cards](../scripting/loading-screens.md).
 
 A texture encoded for the GPU loads in two steps. Its small mip levels, up to 128 pixels a side, are read during
-start-up, and the first frame waits only for those. Its full-size levels are read after the first frame, from
-`game.bin` on disk in a desktop application and by HTTP range requests on the web, so the scene may look soft for a few
-seconds on a slow connection. A texture out of view for a while can give its full-size levels back when the textures
-together would pass the memory budget (512 MB on desktops, 192 MB on phones and tablets), and reads them again when it
-comes back into view. The dungeon example, over a 50 Mbit/s connection, drew its first frame after 24 s instead of 38 s.
+start-up, and the first frame waits only for those. Its larger levels are read after the first frame, from `game.bin`
+on disk in a desktop application and by HTTP range requests on the web, so the scene may look soft for a few seconds on
+a slow connection. A model's textures are read only as large as the model is drawn on screen: the level whose texels
+match the screen's pixels, from how much of the mesh one stretch of its texture covers. Finer levels follow as you come
+closer. Textures the renderer does not measure (a decal's, a sprite's, a landscape's) read every level.
+
+The textures share a memory budget: 512 MB on desktops, 192 MB on phones and tablets, or **Options ▸ Engine ▸
+Renderer ▸ Texture budget**. Past it, a texture out of view for a while gives its finer levels back, then textures
+holding more than they are drawn at give the surplus back, then every texture is read a level softer until they fit.
+**Texture detail** next to it reads every texture softer or sharper than the screen needs, and the Low quality tier
+reads them a level softer. The Performance panel's **Memory** section shows what they hold and want.
+
+In the dungeon example, over a 50 Mbit/s connection, the first frame came after 24 s instead of 38 s. Once the
+textures were read, they held 68 MB of GPU memory, against 175 MB with every level.
 
 A desktop installer is written with its update files beside it: `latest.yml` (`latest-mac.yml`,
 `latest-linux.yml`) and the installer's `.blockmap`. Nothing reads them yet; they are what an update of the

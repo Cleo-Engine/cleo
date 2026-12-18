@@ -6,11 +6,14 @@
 // compatibility mode forbids copying them on the GPU. So the coarse levels are transcoded again on each change, which
 // costs a third of the finest level's work at most.
 //
-// What a texture wants (this milestone, "progressive"): first a preview, its levels up to PREVIEW_SIZE, which is a
-// prefix of the file and one read; then its whole chain. Previews go first, in the order textures were added; then
-// whole chains, the textures drawn most recently first. Past the budget, a texture not drawn for a while gives its
-// fine levels back (down to its preview) to make room for one in view, and one that still does not fit waits at its
-// preview. The file's bytes come from a range source (game.bin on disk or over HTTP, an address, memory); the levels
+// What a texture wants: first a preview, its levels up to PREVIEW_SIZE, which is a prefix of the file and one read.
+// Then, when the renderer says how large it is drawn ({@link TextureStreamer.want}: screen pixels per uv unit, from
+// render/textureDemand.ts), the level whose texels match the screen's pixels; when it does not (a texture it has no
+// measure for), its whole chain. Previews go first, in the order textures were added; then the rest, the textures
+// drawn most recently first. When what is wanted passes the budget, a global bias asks every measured texture for one
+// level coarser, a step at a time, and steps back once there is room. A texture out of view for a while gives its fine
+// levels back (down to its preview) to make room for one in view, then a texture holding more than its demand gives
+// the surplus back; one that still does not fit waits. The file's bytes come from a range source (game.bin on disk or over HTTP, an address, memory); the levels
 // read are held, within their own budget, so a change of chain seldom reads again.
 //
 // Pure engine: no DOM beyond `navigator`, no backend. The transcoder is the TextureManager's (setTranscoder).
@@ -39,9 +42,13 @@ export interface StreamedFormat {
 export interface TextureStreamStats {
     /** Textures being streamed. */
     textures: number;
-    /** GPU bytes they hold now, and would hold with every level. */
+    /**
+     * GPU bytes they hold now; would hold with what each asks for now (its measured demand and the biases, or its
+     * whole chain unmeasured); and would hold with every level they may have.
+     */
     residentBytes: number;
     wantedBytes: number;
+    fullBytes: number;
     /** File bytes held on the CPU for the next change of chain. */
     heldBytes: number;
     /** Changes of chain being read or transcoded, and done but not yet uploaded. */
@@ -50,6 +57,9 @@ export interface TextureStreamStats {
     /** Range reads made, and textures that gave levels back, since the streamer was made. */
     reads: number;
     evictions: number;
+    /** Levels the budget is coarsening measured textures by now (0: none), and the detail setting's own. */
+    bias: number;
+    detailBias: number;
 }
 
 /** A texture's levels up to this many texels on its longer side are its preview, read before any full chain. */
@@ -60,6 +70,14 @@ const JOBS_IN_FLIGHT = 4;
 const UPLOAD_BYTES_PER_FRAME = 24 * 1024 * 1024;
 /** A texture drawn within this many frames keeps its levels under pressure (about five seconds at 60 Hz). */
 const KEEP_DRAWN_FRAMES = 300;
+/** A texture's measured demand counts for this many frames after it was last measured (half a second at 60 Hz). */
+const WANT_FRESH_FRAMES = 30;
+/** The most levels the budget may coarsen measured textures by. */
+const MAX_BIAS = 4;
+/** Frames between steps of the budget's bias, coarser and finer: it moves slowly so it does not swing. */
+const BIAS_STEP_FRAMES = 30;
+/** The bias steps back finer once what that would want fits in this share of the budget. */
+const BIAS_RELAX_SHARE = 0.85;
 /** A metadata read is stretched over a gap this small to take the levels after it in the same request. */
 const MERGE_GAP = 64 * 1024;
 
@@ -100,6 +118,9 @@ interface Entry {
     onFirst: ((ok: boolean) => void) | null;
     /** GPU bytes at each base, by base. */
     readonly bytesAt: readonly number[];
+    /** The base its measured demand asks for (before the bias), and the frame it was last measured; -1 never. */
+    wantBase: number;
+    wantFrame: number;
 }
 
 /** A change of chain read and transcoded, waiting for its upload. */
@@ -113,6 +134,8 @@ interface Ready {
 export class TextureStreamer {
     /** GPU bytes streamed textures may hold together. */
     public budget: number;
+    /** The budget this device gets unless the render settings name one: 512 MB, 192 MB on phones and tablets. */
+    public readonly defaultBudget: number;
     /** File bytes held on the CPU between changes of chain. */
     public heldBudget: number;
     /**
@@ -121,6 +144,11 @@ export class TextureStreamer {
      * follow.
      */
     public previewsOnly = false;
+    /**
+     * Levels added to every measured texture's demand, from the render settings' texture detail: positive is softer
+     * and smaller, negative sharper (down to the whole chain).
+     */
+    public detailBias = 0;
 
     private _entries = new Map<Texture, Entry>();
     private _order: Entry[] = [];
@@ -130,6 +158,11 @@ export class TextureStreamer {
     private _held = 0;
     private _reads = 0;
     private _evictions = 0;
+    /** The budget's own bias (see the file comment), and the frame it last moved. */
+    private _bias = 0;
+    private _biasMoved = -Infinity;
+    /** The frame of the last update. */
+    private _frame = 0;
     private readonly _alive: (id: string, texture: Texture) => boolean;
 
     /**
@@ -141,7 +174,8 @@ export class TextureStreamer {
                            alive?: (id: string, texture: Texture) => boolean } = {}) {
         this._alive = options.alive ?? (() => true);
         const handheld = options.handheld ?? isHandheld();
-        this.budget = options.budget ?? (handheld ? 192 : 512) * MIB;
+        this.defaultBudget = (handheld ? 192 : 512) * MIB;
+        this.budget = options.budget ?? this.defaultBudget;
         this.heldBudget = options.heldBudget ?? (handheld ? 32 : 96) * MIB;
     }
 
@@ -171,6 +205,7 @@ export class TextureStreamer {
         const entry: Entry = {
             id, texture, index, source, stored, bases, previewBase, finestBase, bytesAt,
             base: levels, job: null, metadata: null, held: new Map(), heldBytes: 0, failed: false, onFirst,
+            wantBase: finestBase, wantFrame: -1,
         };
         this._entries.set(texture, entry);
         this._order.push(entry);
@@ -188,16 +223,70 @@ export class TextureStreamer {
         entry.onFirst = null;
     }
 
+    /** Textures streamed here. */
+    public get size(): number { return this._order.length; }
+
     /** Whether `texture` is streamed here. */
     public has(texture: Texture): boolean { return this._entries.has(texture); }
 
     public stats(): TextureStreamStats {
-        let wanted = 0;
-        for (const entry of this._order) wanted += entry.bytesAt[entry.finestBase];
+        let wanted = 0, full = 0;
+        for (const entry of this._order) {
+            full += entry.bytesAt[entry.finestBase];
+            if (!entry.failed) wanted += entry.bytesAt[this._target(entry, this._frame)];
+        }
         return {
-            textures: this._order.length, residentBytes: this._resident, wantedBytes: wanted, heldBytes: this._held,
+            textures: this._order.length, residentBytes: this._resident, wantedBytes: wanted, fullBytes: full, heldBytes: this._held,
             inFlight: this._inFlight, ready: this._ready.length, reads: this._reads, evictions: this._evictions,
+            bias: this._bias, detailBias: this.detailBias,
         };
+    }
+
+    /**
+     * The renderer's measure of how large `texture` is drawn this frame: `uvPixels`, the screen pixels one uv unit
+     * covers where it is drawn largest. Several draws of one texture in a frame keep the largest. A texture not
+     * streamed here is ignored.
+     */
+    public want(texture: Texture, uvPixels: number, frame: number): void {
+        const entry = this._entries.get(texture);
+        if (!entry || !(uvPixels > 0)) return;
+        // The level whose texels are the screen's pixels: log2(texels across one uv unit / pixels across it).
+        const level = Math.floor(Math.log2(Math.max(entry.index.width, entry.index.height) / uvPixels));
+        const base = this._baseAtMost(entry, level);
+        if (entry.wantFrame === frame) entry.wantBase = Math.min(entry.wantBase, base);
+        else { entry.wantBase = base; entry.wantFrame = frame; }
+    }
+
+    /** The coarsest of `entry`'s bases no coarser than `level`, within its finest and its preview. */
+    private _baseAtMost(entry: Entry, level: number): number {
+        let pick = entry.finestBase;
+        for (const b of entry.bases) if (b >= entry.finestBase && b <= level && b <= entry.previewBase) pick = b;
+        return pick;
+    }
+
+    /**
+     * The base `entry` should hold now: its measured demand with the biases, while that is fresh; its whole chain when
+     * it was never measured; and what it holds (no change asked) when its measure went stale (out of view).
+     */
+    private _target(entry: Entry, frame: number, bias = this._bias): number {
+        if (entry.wantFrame < 0) return entry.finestBase;
+        if (entry.wantFrame < frame - WANT_FRESH_FRAMES) return Math.min(entry.base, entry.previewBase);
+        return this._baseAtMost(entry, entry.wantBase + bias + this.detailBias);
+    }
+
+    /**
+     * Move the budget's bias a step when what is wanted does not fit (coarser), or would fit a level finer
+     * (finer). Measured textures follow it; the others want what they hold or their whole chain.
+     */
+    private _steerBias(frame: number): void {
+        if (frame - this._biasMoved < BIAS_STEP_FRAMES) return;
+        const wanted = (bias: number) => {
+            let bytes = 0;
+            for (const e of this._order) if (!e.failed) bytes += e.bytesAt[this._target(e, frame, bias)];
+            return bytes;
+        };
+        if (this._bias < MAX_BIAS && wanted(this._bias) > this.budget) { this._bias++; this._biasMoved = frame; }
+        else if (this._bias > 0 && wanted(this._bias - 1) <= this.budget * BIAS_RELAX_SHARE) { this._bias--; this._biasMoved = frame; }
     }
 
     /**
@@ -205,9 +294,11 @@ export class TextureStreamer {
      * budget, then start what should be read next. `frame` is the renderer's, which {@link Texture.lastDrawn} uses.
      */
     public update(frame: number): void {
+        this._frame = frame;
         if (!this._order.length && !this._ready.length) return;
         for (const entry of this._order.slice()) if (!this._alive(entry.id, entry.texture)) this.remove(entry.texture);
         this._upload();
+        this._steerBias(frame);
         this._plan(frame);
         this._trimHeld();
     }
@@ -255,22 +346,28 @@ export class TextureStreamer {
             if (!entry.failed && entry.job === null && entry.base > entry.previewBase) this._start(entry, entry.previewBase);
         }
         if (this.previewsOnly) return;
-        // Then whole chains, the textures drawn most recently first; those never drawn last, in the order added.
-        const wanting = this._order.filter(e => !e.failed && e.job === null && e.base <= e.previewBase && e.base > e.finestBase);
+        // Then finer levels, the textures drawn most recently first; those never drawn last, in the order added.
+        const wanting: { entry: Entry; target: number }[] = [];
+        for (const e of this._order) {
+            if (e.failed || e.job !== null || e.base > e.previewBase) continue;
+            const target = this._target(e, frame);
+            if (target < e.base) wanting.push({ entry: e, target });
+        }
         if (!wanting.length) return;
-        wanting.sort((a, b) => b.texture.lastDrawn - a.texture.lastDrawn);
+        wanting.sort((a, b) => b.entry.texture.lastDrawn - a.entry.texture.lastDrawn);
         let growth = this._pendingGrowth();
-        for (const entry of wanting) {
+        for (const { entry, target } of wanting) {
             if (this._inFlight >= JOBS_IN_FLIGHT) return;
-            const need = entry.bytesAt[entry.finestBase] - entry.bytesAt[entry.base];
+            const need = entry.bytesAt[target] - entry.bytesAt[entry.base];
             if (this._resident + growth + need > this.budget) {
-                // Room is made only for a texture in view, and only from ones out of view for a while.
+                // Room is made only for a texture in view, and only from ones out of view for a while or holding more
+                // than they need.
                 if (entry.texture.lastDrawn < frame - KEEP_DRAWN_FRAMES || entry.texture.lastDrawn < 0) continue;
                 growth -= this._evictFor(this._resident + growth + need - this.budget, frame, entry);
                 if (this._resident + growth + need > this.budget) continue;   // waits for room
             }
             growth += need;
-            this._start(entry, entry.finestBase);
+            this._start(entry, target);
         }
     }
 
@@ -283,19 +380,26 @@ export class TextureStreamer {
     }
 
     /**
-     * Send textures out of view back to their previews, least recently drawn first, until `bytes` will be freed or no
-     * more can be. Returns the bytes that will be freed.
+     * Free `bytes` for a texture in view: first textures out of view for a while go back to their previews, least
+     * recently drawn first; then textures in view holding finer levels than their demand give the surplus back. Returns
+     * the bytes that will be freed.
      */
     private _evictFor(bytes: number, frame: number, forEntry: Entry): number {
-        const victims = this._order
-            .filter(e => e !== forEntry && !e.failed && e.job === null && e.base < e.previewBase
-                && e.texture.lastDrawn < frame - KEEP_DRAWN_FRAMES)
-            .sort((a, b) => a.texture.lastDrawn - b.texture.lastDrawn);
+        const idle = (e: Entry) => e !== forEntry && !e.failed && e.job === null;
+        const away = this._order
+            .filter(e => idle(e) && e.base < e.previewBase && e.texture.lastDrawn < frame - KEEP_DRAWN_FRAMES)
+            .sort((a, b) => a.texture.lastDrawn - b.texture.lastDrawn)
+            .map(e => ({ entry: e, to: e.previewBase }));
+        const surplus = this._order
+            .filter(e => idle(e) && e.texture.lastDrawn >= frame - KEEP_DRAWN_FRAMES && e.wantFrame >= frame - WANT_FRESH_FRAMES)
+            .map(e => ({ entry: e, to: this._target(e, frame) }))
+            .filter(v => v.to > v.entry.base)
+            .sort((a, b) => (b.entry.bytesAt[b.entry.base] - b.entry.bytesAt[b.to]) - (a.entry.bytesAt[a.entry.base] - a.entry.bytesAt[a.to]));
         let freed = 0;
-        for (const victim of victims) {
-            if (freed >= bytes) break;
-            freed += victim.bytesAt[victim.base] - victim.bytesAt[victim.previewBase];
-            this._start(victim, victim.previewBase);
+        for (const { entry, to } of [...away, ...surplus]) {
+            if (freed >= bytes || this._inFlight >= JOBS_IN_FLIGHT + 2) break;
+            freed += entry.bytesAt[entry.base] - entry.bytesAt[to];
+            this._start(entry, to);
         }
         return freed;
     }

@@ -10,3 +10,4 @@ the transcoder) from one synthetic 256x128 image, with a full mip chain (9 level
 |---|---|---|
 | `gradient-uastc.ktx2`, `gradient-alpha-uastc.ktx2` | UASTC LDR 4x4, quality 128, no RDO | Zstandard |
 | `gradient-etc1s.ktx2`, `gradient-alpha-etc1s.ktx2` | ETC1S, quality 128 | BasisLZ |
+| `gradient-1024-etc1s.ktx2` | ETC1S, quality 128, at 1024x512 (11 levels; the blue checker 64 texels), for streaming at several levels | BasisLZ |

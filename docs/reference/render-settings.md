@@ -268,6 +268,8 @@ screen-space reflections, which reflect the same copy of last frame's image SSIL
 | `foliagePrepass` | `boolean` | `false` | Depth prepass for alpha-tested mesh foliage, then one shade per pixel. A win only where foliage is fill-bound; compare the foliage GPU row with it on and off. |
 | `foliageGpuCulling` | `boolean` | `true` | WebGPU only: a compute pass culls every foliage instance — faded out of its detail band, or off screen — and the buckets draw indirectly, with no per-frame instance upload. WebGL2 packs on the CPU whatever this says. |
 | `particleLodDistanceScale` | `number` | `1` | Multiplies every particle effect's LOD and cull distances (0.25–4). Set by the quality tier: Low 0.5, Medium 0.75, High 1, Ultra 1.5. |
+| `textureDetailBias` | `number` | `0` | Levels added to the detail every streamed texture asks for (-2–4): a published application reads each at the size it is drawn on screen, 1 a level softer (a quarter of the memory), -1 a level sharper. Set by the quality tier: Low 1, the others 0. |
+| `textureBudgetMB` | `number` | `0` | Megabytes streamed textures may hold on the GPU; 0 picks 512, or 192 on phones and tablets. Past it, textures out of view give their fine levels back, then those holding more than they are drawn at, then every texture is read a level softer until they fit. |
 | `foliageDensityFalloff` | `number` | engine constant | How density thins toward the cull distance. |
 | `foliageCellSize` | `number` | `13` | Size of a foliage admission cell, in world units. |
 | `terrainLodEnabled` | `boolean` | `true` | |
