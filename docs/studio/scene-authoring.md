@@ -694,7 +694,8 @@ A template is a saved node subtree — a prefab.
 
 **Creating one:** drag a node from the hierarchy onto the Assets panel and confirm.
 
-**Placing one:** drag it from Assets into the viewport or the tree.
+**Placing one:** drag it from Assets into the viewport or the tree. A tilemap inside a template lays its tiles onto
+the scene's own tilemap where the copy is placed: see [Tilemaps in templates](tilemap-2d.md#tilemaps-in-templates).
 
 **In the tree** a placed instance is one row, drawn with the template icon rather than its root's type; hover
 the icon for the template's name and what its root is. The row's ✎ opens the template. With

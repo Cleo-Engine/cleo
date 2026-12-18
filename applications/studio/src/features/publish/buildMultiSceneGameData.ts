@@ -102,6 +102,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
         scripts: src.liveScripts,
         scriptAssets: src.scriptAssets,
         useCache: true, // textures are embedded once below, not per scene
+        bakeTileStamps: true,
       })
       scenes[meta.id] = { name: meta.name, scene: gd.scene, ...(src.settings ? { render: src.settings } : {}) }
       continue
@@ -129,6 +130,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
       scripts: maps.scripts,
       scriptAssets: src.scriptAssets,
       useCache: true,
+      bakeTileStamps: true,
     })
     scenes[meta.id] = { name: meta.name, scene: gd.scene, ...(data.config?.render ? { render: data.config.render } : {}) }
   }

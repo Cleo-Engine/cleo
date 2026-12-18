@@ -31,7 +31,8 @@ export function useActiveTilemap(): {
     return () => { eventEmitter.off('SCENE_CHANGED', refresh) }
   }, [eventEmitter, refresh])
 
-  const tilemaps = (Array.from(editorScene.tilemaps) as TilemapNode[]).filter(t => !t.markForRemoval)
+  // A template's tilemap shown stamped onto the scene's map (utils/tileStamps.ts) is painted in its template.
+  const tilemaps = (Array.from(editorScene.tilemaps) as TilemapNode[]).filter(t => !t.markForRemoval && !t.editorStamp)
   const active = resolveTargetMap(tilemaps, brush)
   // A paint stroke mutates the map without touching the scene graph, so nothing on the bus fires; poll the map's
   // version instead.

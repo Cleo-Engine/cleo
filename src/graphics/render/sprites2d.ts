@@ -16,6 +16,7 @@ import type { TilemapNode } from '../../core/scene/nodes/tilemapNode';
 import { Scene } from '../../core/scene/scene';
 // The tile types only: the meshes and their bounds come from the map itself (feature `world2d`).
 import type { TileChunk } from '../tilemap/chunk';
+import type { Tileset } from '../tilemap/tileset';
 import type { Tilemap } from '../tilemap/tilemap';
 import type { TilemapLayer } from '../tilemap/tilemapLayer';
 import { frameStats } from '../renderStats';
@@ -253,7 +254,8 @@ export class Sprite2DPasses {
             if (node.visible && !isEditorOnlyNode(node) && !this._sys.visibility.volumeCulled(node)) this._addSprite(node, BLEND_ALPHA);
 
         const tilemaps: TilemapNode[] = [];
-        for (const node of scene.tilemaps) if (node.visible) tilemaps.push(node);
+        // A template's tilemap that Studio shows stamped onto its host draws through the host (Tilemap.editorPreview).
+        for (const node of scene.tilemaps) if (node.visible && !node.editorStamp) tilemaps.push(node);
 
         // Whether the scene's particles draw here rather than in their own pass (a 2D scene, or an
         // orthographic view over tilemaps): then they join the list, sorted with everything else.
@@ -714,33 +716,49 @@ export class Sprite2DPasses {
 
         for (const node of tilemaps) {
             const tilemap = node.tilemap;
-            for (let i = 0; i < tilemap.layers.length; i++) {
-                const layer = tilemap.layers[i];
+            // Studio's stamp preview (Tilemap.editorPreview): the stamped chunks from the scratch map, every other
+            // chunk the map's own. A layer the map has keeps its own settings, hiding and dimming.
+            const preview = tilemap.editorPreview;
+            const layers = preview ? preview.map.layers : tilemap.layers;
+            const tilesets = preview ? preview.map : tilemap;
+            for (let i = 0; i < layers.length; i++) {
+                const shown = layers[i];
+                const own = preview ? tilemap.layerById(shown.cfg.id) : shown;
+                const layer = own ?? shown;
                 if (!layer.cfg.visible || layer.editorHidden || layer.cfg.opacity <= 0) continue;
-                const tileset = tilemap.tilesetOf(i);
+                const tileset = tilesets.tilesetById(layer.cfg.tilesetId);
                 if (!tileset) continue;
 
-                for (const chunk of layer.chunks.values()) {
-                    if (chunk.count === 0) continue;
-                    if (!this._chunkVisible(tilemap, layer, chunk, node.worldPosition)) continue;
-                    frameStats.tilemapChunks++;
-
-                    const mesh = tilemap.chunkMesh(layer, chunk, tileset);
-                    if (layer.cfg.ySorted) {
-                        for (const b of mesh.bands)
-                            this._pushUnsorted(KIND_TILE, this._addTile(node, layer, chunk, b, b.indexOffset, b.indexCount),
-                                               layer.cfg.order, -b.sortY);
-                    } else {
-                        // One band on a layer that is not Y-sorted, covering every tile: its bounds are the chunk's.
-                        const all = mesh.bands[0] ?? null;
-                        this._pushUnsorted(KIND_TILE, this._addTile(node, layer, chunk, all, 0, mesh.indexCount),
-                                           layer.cfg.order, 0);
-                    }
+                if (preview) {
+                    for (const chunk of shown.chunks.values()) this._pushChunk(node, tilemap, layer, chunk, tileset);
+                    if (own) for (const chunk of own.chunks.values())
+                        if (!tilemap.previewCovers(chunk)) this._pushChunk(node, tilemap, layer, chunk, tileset);
+                } else {
+                    for (const chunk of layer.chunks.values()) this._pushChunk(node, tilemap, layer, chunk, tileset);
                 }
             }
         }
 
         this._sortUnsorted();
+    }
+
+    /** One chunk of a tile layer into the unsorted list: whole, or by its depth bands on a Y-sorted layer. */
+    private _pushChunk(node: TilemapNode, tilemap: Tilemap, layer: TilemapLayer, chunk: TileChunk, tileset: Tileset): void {
+        if (chunk.count === 0) return;
+        if (!this._chunkVisible(tilemap, layer, chunk, node.worldPosition)) return;
+        frameStats.tilemapChunks++;
+
+        const mesh = tilemap.chunkMesh(layer, chunk, tileset);
+        if (layer.cfg.ySorted) {
+            for (const b of mesh.bands)
+                this._pushUnsorted(KIND_TILE, this._addTile(node, layer, chunk, b, b.indexOffset, b.indexCount),
+                                   layer.cfg.order, -b.sortY);
+        } else {
+            // One band on a layer that is not Y-sorted, covering every tile: its bounds are the chunk's.
+            const all = mesh.bands[0] ?? null;
+            this._pushUnsorted(KIND_TILE, this._addTile(node, layer, chunk, all, 0, mesh.indexCount),
+                               layer.cfg.order, 0);
+        }
     }
 
     /** Remember one tile draw (a chunk, or one of its depth bands) and return its slot. */
@@ -1106,7 +1124,8 @@ export class Sprite2DPasses {
                           indexOffset: number, indexCount: number,
                           pass?: RenderPassEncoder): void {
         const tilemap = node.tilemap;
-        const tileset = tilemap.tilesetById(layer.cfg.tilesetId);
+        // A layer only Studio's stamp preview has draws from a tileset the map may not hold yet.
+        const tileset = (tilemap.editorPreview?.map ?? tilemap).tilesetById(layer.cfg.tilesetId);
         if (!tileset || !chunk.mesh || indexCount <= 0) return;
 
         // The pipeline binds the program, but the uniforms below are written by name into the bound

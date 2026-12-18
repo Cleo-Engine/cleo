@@ -72,6 +72,8 @@ declareProperties(TilemapNode, 'Tilemap', [
         { key: 'tilemap.entitySort', label: 'Sprite order', type: Choice(['y', 'none'], ['By Y', 'Side view']) },
         { key: 'tilemap.colliders3D', label: '3D colliders', type: Boolean },
         { key: 'tilemap.collisionDepth', label: 'Collision depth', type: Number, min: 0.01, step: 0.1 },
+        // Inside a template: lay its tiles onto the scene's own map where a copy is placed (graphics/tilemap/stamp.ts).
+        { key: 'stamp', label: 'Stamp onto scene map', type: Boolean },
     ] },
 ], { docs: DOCS });
 

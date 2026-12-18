@@ -38,7 +38,7 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   // Live data: logic, as scripts are
   dataBinding: 'gameplay',
   // 2D
-  sprite: 'twoD', animatedSprite: 'twoD', tilemap: 'twoD', camera2D: 'twoD', room2D: 'twoD', parallaxLayer: 'twoD',
+  sprite: 'twoD', animatedSprite: 'twoD', tilemap: 'twoD', tileStamp: 'twoD', camera2D: 'twoD', room2D: 'twoD', parallaxLayer: 'twoD',
   characterBody2D: 'twoD', body2D: 'twoD', lightOccluder2D: 'twoD', area2D: 'twoD',
   // UI
   uiRoot: 'ui', uiPanel: 'ui', uiText: 'ui', uiImage: 'ui', uiButton: 'ui', uiStack: 'ui', uiSpacer: 'ui', uiGrid: 'ui',

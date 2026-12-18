@@ -20,6 +20,7 @@ import { EditorSessionsContext, type EditorSessionsContextValue } from "./Editor
 import { useStableActions } from "@cleo/app-kit/utils/useStableActions";
 import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../utils/dirtyDebug";
 import { isEditorOwnedChange } from "../utils/editorOwned";
+import { clearStampPreview, syncStampPreview } from "../utils/tileStamps";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
 import { setDataSourceConfig, setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
 import type { SaveDocument, AnimationStateMachine, PreparedScene, ExtractClipOptions } from "cleo";
@@ -8611,6 +8612,27 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     };
   }, [activeScene, isPlayMode, isSimulating, editorMode, editingTemplate]);
 
+  // Tile stamps (utils/tileStamps.ts): a template's tilemap is shown laid onto the scene's own map, as the application
+  // will have it. Checked every frame against a signature of the maps' versions and places, so a paint stroke, a moved
+  // copy or a rebuilt template shows at once; rebuilt only when it changed.
+  useEffect(() => {
+    if (isPlayMode || !activeScene) return;
+    const tabRootId = editingTemplate ? tabRuntimeRef.current.get(activeTabIdRef.current)?.rootId ?? null : null;
+    let last = '';
+    let raf = 0;
+    let warned = false;
+    const tick = () => {
+      try { last = syncStampPreview(activeScene, tabRootId, last); }
+      catch (e) {
+        if (!warned) Logger.warn(`Tile stamp preview: ${(e as Error).message}`, 'Tilemap');
+        warned = true;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => { cancelAnimationFrame(raf); clearStampPreview(activeScene); };
+  }, [activeScene, isPlayMode, editingTemplate]);
+
   useEffect(() => {
     eventEmitter.current.on('CHANGE_DIMENSION', (dimension: '2D' | '3D') => {
       if (!instanceRef.current) return;
@@ -8985,6 +9007,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       models: modelsRef.current,
       animations: animationsRef.current,
       useCache: true,
+      // The placed templates' tilemaps laid into the scene's own, as a published build has them.
+      bakeTileStamps: true,
     });
     const newScene = new Scene();
     // Static models by their geometry's content: what two live scenes both place is built and uploaded once.
@@ -9044,7 +9068,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     } else tmp.parse({ scene: clone.scene, textures: [] }, true);
     resyncScene(tmp, maps, currentLibs(), data.assetHashes, data.assetHashVersion, rebuiltCopies);
     await stage(0.5, 'Preparing scripts and models');
-    const gd = await buildGameData({ scene: tmp, scripts: maps.scripts, scriptAssets: scriptAssetsRef.current, scriptPaths: scriptPathsRef.current, templates: templatesRef.current, materials: materialsRef.current, tilesets: tilesetsRef.current, spriteEffects: spriteEffectsRef.current, models: modelsRef.current, animations: animationsRef.current, useCache: true });
+    const gd = await buildGameData({ scene: tmp, scripts: maps.scripts, scriptAssets: scriptAssetsRef.current, scriptPaths: scriptPathsRef.current, templates: templatesRef.current, materials: materialsRef.current, tilesets: tilesetsRef.current, spriteEffects: spriteEffectsRef.current, models: modelsRef.current, animations: animationsRef.current, useCache: true, bakeTileStamps: true });
     // `tmp` existed only to be resynced and serialized; `gd` is plain JSON, so its GPU meshes and bus
     // subscription can go now.
     tmp.dispose();

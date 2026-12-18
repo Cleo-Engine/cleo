@@ -235,8 +235,41 @@ The Tilemap node's own section: its grid, how its sprites sort, and the collider
 | **Sprite order** | **By Y** for a top-down map, **Side view** for a platformer (above). |
 | **3D colliders** | Build 3D physics boxes from the solid tiles, for 3D bodies on the XY plane. Off for a map only 2D character bodies walk on: they read its tiles directly. |
 | **Collision depth** | The half-depth along Z of the generated colliders. Square grids merge their solid cells into large boxes; isometric and hexagonal maps emit one prism per solid cell. |
+| **Stamp onto scene map** | Inside a template: lay its tiles onto the scene's own tilemap where a copy is placed (see [Tilemaps in templates](#tilemaps-in-templates)). On by default. |
 | **Entity layer** | The layer sprites join the draw band of when they depth-sort. |
 | **Layers** | How many layers the map has; they are edited in Tilemap mode. |
+
+## Tilemaps in templates
+
+A tilemap inside a [template](scene-authoring.md#templates) is a **stamp**. Where a copy of the template is placed
+in a scene that has its own tilemap, the copy's tiles replace the map's tiles under them. So a house, with its floor,
+walls, collision tiles, Light Occluder 2Ds and torches, is built once as a template and placed on a large map as
+many times as needed, instead of being painted tile by tile each time.
+
+- **Which map.** The scene's own tilemap is the first one not inside a placed copy. A scene with no tilemap of its
+  own leaves its templates' tilemaps as maps of their own.
+- **Which layers.** Each layer of the template's tilemap writes onto the scene map's layer with the same name (case
+  and spaces at the ends ignored): the template's **Walls** onto the map's **Walls**, **Collision** onto
+  **Collision**. A cell the template leaves empty keeps the map's tile. A layer whose name the map has not got is
+  added to the map, with the template layer's settings. A layer the map has, but which paints from another
+  tileset, clears the map's tiles under it and is drawn on a layer of its own, in the same draw band right above it.
+- **Where.** Cell for cell, like a block of tiles laid by the brush: the template's cell (0, 0) lands on the map's
+  cell under its centre, and its other cells on the cells beside it. The template's own cell size and grid kind do
+  not matter. Moving the copy moves the tiles a whole cell at a time.
+- **In Studio** the map shows the copy's tiles in place, exactly as the application will. The map's own cells
+  stay as they were painted: move or delete the copy and they come back. A click on the copy's tiles selects the
+  copy. Tilemap mode paints the map, not the copy, and the copy's tiles stay on top of what is painted under them.
+  The copy's **Tilemap** section names the map it is stamped onto and the layers it writes, marking the ones it adds.
+- **When the application runs**, a build (Play, Play in window, Publish) writes every placed copy's tiles into the
+  map for good: each scene ships one tilemap, and the copies' tilemaps become empty nodes holding the copies' other
+  nodes. A copy a script spawns (`scene.instantiate`) writes its tiles onto the map as it appears; removing it does
+  not put the old tiles back ([Stamps](../scripting/terrain-tilemap.md#stamps)).
+- **Several copies** that overlap are laid in scene order (breadth first): the later one wins.
+- **Stamp onto scene map**, in the Tilemap section, is on by default. Off, the template's tilemap is a map of its
+  own wherever it is placed. Expose it with its eye to choose per copy.
+
+Collision comes with the tiles: a tile its tileset makes solid, or any tile on a collision layer, collides where the
+copy lays it. Light Occluder 2Ds, Collider 2Ds, lights and sprites in the template stay ordinary nodes of the copy.
 
 ## Tilemap mode
 

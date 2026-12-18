@@ -10,6 +10,15 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+### Features
+
+- **Tilemaps in templates stamp onto the scene's map.** A tilemap inside a placed template copy replaces the scene
+  tilemap's tiles under it, on the layers with the same name, cell for cell. A house with walls, collision tiles and
+  light occluders is built once and placed many times. Studio shows the result in place without changing the map's
+  own cells. Play and Publish write the tiles into the map, so each scene ships one tilemap. A copy spawned by
+  `scene.instantiate` writes its tiles as it appears (`TileStampNode`). The Tilemap section's **Stamp onto scene map**
+  turns it off.
+
 ### Breaking changes
 
 - **Engine shutdown is final.** `CleoEngine.shutdown()` stops the frame loop and disposes the attached scene.

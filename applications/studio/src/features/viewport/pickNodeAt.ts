@@ -1,4 +1,4 @@
-import { Raycaster, SpriteNode, Vec, type CleoEngine, type Node, type Scene } from 'cleo'
+import { Raycaster, SpriteNode, Vec, stampCovers, type CleoEngine, type Node, type Scene, type TilemapNode } from 'cleo'
 import { pickedByIcon } from '../../utils/viewportPick'
 import { spriteDrawnAt } from '../../utils/spriteAlphaPick'
 import { isLocked } from '../../utils/nodeLock'
@@ -32,17 +32,24 @@ export function pickGroundNode(scene: Scene, ray: Ray): Node | null {
     if (distance < bestDistance) { bestDistance = distance; best = landscape }
   }
 
-  for (const node of Array.from(scene.tilemaps) as any[]) {
+  // A template's tilemap shown stamped (TilemapNode.editorStamp) first, so a click on a house selects the house
+  // rather than the map it is stamped onto: it is hit where its cells land on its host's grid.
+  const tilemaps = (Array.from(scene.tilemaps) as TilemapNode[]).sort((a, b) => Number(!!b.editorStamp) - Number(!!a.editorStamp))
+  for (const node of tilemaps) {
     if (!node.visible || isLocked(node)) continue
+    const stamp = node.editorStamp
+    const plane = stamp ? stamp.host : node
     const dz = ray.direction[2]
     if (Math.abs(dz) < 1e-6) continue
-    const t = (node.worldPosition[2] - ray.origin[2]) / dz
+    const t = (plane.worldPosition[2] - ray.origin[2]) / dz
     if (t <= 0 || t >= bestDistance) continue
     const x = ray.origin[0] + ray.direction[0] * t
     const y = ray.origin[1] + ray.direction[1] * t
-    node.tilemap.setOrigin(node.worldPosition)
-    const [col, row] = node.tilemap.worldToCell(x, y)
-    const painted = node.tilemap.layers.some((_: unknown, i: number) => node.tilemap.getTile(i, col, row) !== null)
+    plane.tilemap.setOrigin(plane.worldPosition)
+    const [col, row] = plane.tilemap.worldToCell(x, y)
+    const painted = stamp
+      ? stampCovers(node.tilemap, stamp.anchor, col, row)
+      : node.tilemap.layers.some((_, i) => node.tilemap.getTile(i, col, row) !== null)
     if (painted) { bestDistance = t; best = node }
   }
 

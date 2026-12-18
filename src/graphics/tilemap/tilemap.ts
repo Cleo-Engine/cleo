@@ -93,6 +93,19 @@ export class Tilemap {
     /** Half-extent along Z given to generated colliders, so a body on the XY plane actually hits them. */
     public collisionDepth: number = 0.5;
 
+    /**
+     * Studio's stamp preview (graphics/tilemap/stamp.ts), never saved and never set outside Studio: a scratch map of
+     * this one's layers holding the chunks `keys` names, with the templates' tilemaps already stamped onto them, and
+     * any layer the stamps add. The 2D pass draws those chunks in place of this map's own, so the view shows what the
+     * application will get while this map's cells stay as painted.
+     */
+    public editorPreview: { map: Tilemap; keys: Set<number> } | null = null;
+
+    /** Whether Studio's stamp preview draws this chunk's place from its scratch map (`editorPreview`) instead. */
+    public previewCovers(chunk: TileChunk): boolean {
+        return !!this.editorPreview?.keys.has(chunkKey(chunk.cx, chunk.cy));
+    }
+
     private _origin: vec3 = vec3.create();
     private _physics: PhysicsSystem | null = null;
     private _bodies: Map<number, PhysicsBody[]> = new Map();
@@ -901,6 +914,8 @@ export class Tilemap {
     public dispose(physics?: PhysicsSystem): void {
         if (this._disposed) return;
         this._disposed = true;
+        this.editorPreview?.map.dispose();
+        this.editorPreview = null;
         const p = physics || this._physics;
         for (const bodies of this._bodies.values())
             for (const body of bodies) { if (p) p.removeBody(body); }

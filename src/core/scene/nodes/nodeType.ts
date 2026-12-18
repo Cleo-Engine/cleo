@@ -11,7 +11,7 @@ export type NodeType = 'node' | 'model' | 'instancedModel' | 'light' | 'lightPro
   | 'particleSystem' | 'spriteEffect' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume'
   | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'face'
   | 'sequence'
-  | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
+  | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D' | 'tileStamp'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'startPoint'
   | 'dataBinding' | 'elementModel' | 'pointCloud' | 'splats' | 'volumeScan'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer' | 'uiGrid' | 'uiScroll' | 'uiList'

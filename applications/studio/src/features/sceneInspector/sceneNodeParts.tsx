@@ -29,7 +29,7 @@ const TYPE_ICONS: Record<string, () => JSX.Element> = {
   node: EmptyIcon,
   camera: CameraIcon, cameraRig: CameraRigIcon, model: ModelIcon, instancedModel: InstancedModelIcon,
   character: CharacterAddIcon, controller: ControllerAddIcon, navMesh: NavMeshIcon,
-  sprite: SpriteIcon, animatedSprite: AnimatedSpriteIcon, tilemap: TilemapIcon,
+  sprite: SpriteIcon, animatedSprite: AnimatedSpriteIcon, tilemap: TilemapIcon, tileStamp: TilemapIcon,
   light: LightIcon, lightProbe: LightProbeIcon, exposureVolume: ExposureVolumeIcon, giVolume: GiVolumeIcon, volumetricFog: VolumetricFogIcon, decal: DecalIcon,
   skybox: SkyboxIcon, volumetricClouds: CloudsIcon, skyAtmosphere: SkyIcon, skyLight: SkyLightIcon, wind: WindIcon, weather: WeatherIcon,
   landscape: LandscapeIcon,

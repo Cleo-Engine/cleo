@@ -14,6 +14,7 @@ import { reembedMachine, type AnimControllerAsset, type MachineLibs } from '../.
 import { buildFieldAssetTable } from '../../utils/fieldAssets';
 import type { TilesetAsset } from '../../utils/tilesets';
 import type { SpriteEffectAsset } from '../../utils/spriteEffects';
+import { bakeSceneTileStamps, convertTemplateStamps } from './bakeTileStamps';
 
 // Sources needed to assemble a complete, self-contained application JSON.
 export interface GameDataSources {
@@ -58,6 +59,9 @@ export interface GameDataSources {
   input?: InputMap;
   /** Engine runtime + publish-window options; merged into `config` (see options/projectSettings). */
   projectSettings?: ProjectSettings;
+  // Lay the placed templates' tilemaps into the scene's own for good (bakeTileStamps.ts). Passed by the RUNTIME
+  // builders (play + publish) only: a saved scene keeps its copies as they are.
+  bakeTileStamps?: boolean;
 }
 
 // Remove editor-only and debug helper nodes so they never ship in a play scene or published application.
@@ -159,6 +163,8 @@ export function bakeTemplates(
     resolveSharedScripts(node, scripts);
     injectScripts(node, scripts);
     inlineLegacyPhysics(node, template.bodies, template.triggers);
+    // A template's tilemaps lay their tiles onto the scene's tilemap when a copy is spawned (bakeTileStamps.ts).
+    convertTemplateStamps(node);
     return { id: template.id, name: template.name, node };
   });
 }
@@ -299,6 +305,11 @@ export async function buildGameData(sources: GameDataSources): Promise<any> {
 
   const json = await sources.scene.serialize(sources.useCache ?? false);
   clearDebuggingNodes(json.scene);
+  // The placed templates' tilemaps laid into the scene's own for good (bakeTileStamps.ts): one tilemap per scene.
+  if (sources.bakeTileStamps) {
+    const laid = bakeSceneTileStamps(json.scene, sources.scene);
+    if (laid) Logger.info(`Laid ${laid} tile stamp${laid === 1 ? '' : 's'} into the scene's tilemap`, 'Publish');
+  }
   injectScripts(json.scene, sources.scripts);
   injectScriptVars(json.scene, scriptVars);
   // Every template in the library is baked in, not just the placed ones: a script may instantiate any of
