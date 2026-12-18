@@ -236,6 +236,18 @@ describe('choosing the player files a game ships', () => {
     expect(html).not.toContain('href="physics-worker.js"');
   });
 
+  it('ships the IFC reader with the CAD & BIM feature, and never preloads it', () => {
+    const real: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'))
+    const parts = playerFeaturesFor({ features: ['elements'] }, real)
+    expect(parts).toContain('ifc-reader')
+    const files = playerFilesFor(real, parts)
+    const html = withModulePreloads('<head><!--CLEO_PRELOADS--></head>', real, files)
+    const own = real.features['ifc-reader'].files.filter(f => !real.features['elements'].files.includes(f))
+    expect(own.length).toBeGreaterThan(0)
+    for (const f of own) { expect(files).toContain(f); expect(html).not.toContain(`href="${f}"`) }
+    for (const f of real.features['elements'].files) expect(html).toContain(`href="${f}"`)
+  });
+
   it('accepts only plain relative module paths', () => {
     expect(isSafePlayerPath('game.js')).toBe(true);
     expect(isSafePlayerPath('chunks/jolt-physics.wasm-compat-B-Q70r9y.js')).toBe(true);

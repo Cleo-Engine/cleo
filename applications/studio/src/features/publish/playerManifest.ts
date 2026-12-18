@@ -80,6 +80,9 @@ export function isSafePlayerPath(file: string): boolean {
   return /^(?:[\w-]+\/)*[\w-][\w.-]*\.js$/.test(file) && !file.split('/').some(part => part.startsWith('.'));
 }
 
+/** Parts the page never loads itself: a worker imports them on demand (src/player/remote/remoteIfc.ts). */
+const ON_DEMAND_PARTS: readonly string[] = ['ifc-reader']
+
 /**
  * index.html with a <link rel="modulepreload"> for every module the page will load besides its entry, where
  * the page leaves room for them (<!--CLEO_PRELOADS-->). Without them the browser finds each chunk only once
@@ -87,8 +90,12 @@ export function isSafePlayerPath(file: string): boolean {
  * worker's entry is left out; the worker fetches it itself.
  */
 export function withModulePreloads(indexHtml: string, build: PlayerBuild, files: readonly string[]): string {
+  // A part a worker loads only when it needs it (the IFC reader, megabytes of WebAssembly) is shipped, not preloaded,
+  // past the files it shares with a part the page loads.
+  const onDemand = new Set(ON_DEMAND_PARTS.flatMap(id => build.features[id]?.files ?? []))
+  for (const [id, part] of Object.entries(build.features)) if (!ON_DEMAND_PARTS.includes(id)) for (const f of part.files) onDemand.delete(f)
   const links = files
-    .filter(f => f.endsWith('.js') && f !== build.entry && f !== build.worker)
+    .filter(f => f.endsWith('.js') && f !== build.entry && f !== build.worker && !onDemand.has(f))
     .map(f => `<link rel="modulepreload" href="${f}">`)
     .join('\n    ');
   return indexHtml.replace('<!--CLEO_PRELOADS-->', links);
