@@ -67,6 +67,7 @@ A Data Binding writes one field of a source into a property of a node, every tim
 | **Match in** | With matching nodes: look for them **Under a node** (its descendants), in **A group**, or among the **Elements of a model** (an [Element Model](elements.md)'s parts). |
 | **Under** | The node whose descendants are matched, or the Element Model whose elements are. Empty: the binding's parent. |
 | **Group** | The group whose nodes are matched. |
+| **Matched** | With **Writes to** ▸ Matching: how many of the source's keys reach something it matches, and a few that reach nothing (a GlobalId misspelled, an element the model does not have). |
 | **Match by** | What a node is matched to a key by: its **Name**, or one of its **Variable**s (an id kept on each node). An element: its **Element id** (GlobalId), **Element type** (`IfcPump`), **Element type name** (its type in the BIM tool, `Pump:P-200`), **Element material**, **Element classification**, **Element system** (an element in two systems is matched by either), or an **Element property** (`Pset_Pump.Tag`). |
 | **Variable** | The variable holding each node's key, or the element property (`Set.Property`). |
 | **Mapping** | What the reading becomes: **As it is**; **Range** (From and To onto Out from and Out to); **Gradient** (From and To onto a colour); **Steps** (the value of the last threshold the reading reaches); **Lookup** (a value for each text, as a state's colour); **Text** (a template: `{value:1} {unit}`). |

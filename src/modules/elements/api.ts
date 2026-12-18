@@ -22,3 +22,5 @@ export { ImportIssues, importReportSummary, parseImportReport, IMPORT_ISSUE_EXAM
 export type { ImportReport, ImportIssue, ImportIssueLevel } from "../../elements/importReport";
 export { elementAlignment, mapPointOf, parseElementGeoref } from "../../elements/georef";
 export type { ElementGeoref, ElementAlignment, AlignmentSource } from "../../elements/georef";
+export { parseIds, checkIds, idsValueMatches } from "../../elements/ids/ids";
+export type { IdsDocument, IdsSpecification, IdsSpecificationResult, IdsFacet, IdsValue, IdsCardinality } from "../../elements/ids/ids";

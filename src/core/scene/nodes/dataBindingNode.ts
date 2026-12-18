@@ -338,6 +338,37 @@ export class DataBindingNode extends Node {
     }
 
     /**
+     * How well the source's keys reach what this binding matches, as the source and the matches stand now: how many
+     * keys it has, how many reach something (a node, an element), a few that reach nothing, and how many of the things
+     * matched have no reading. Null when it does not match by key. For the inspector: counted when asked.
+     */
+    public matchCoverage(): { keys: number; matched: number; unmatched: string[]; targets: number; withoutReading: number } | null {
+        if (this.mode === 'asset' || this.target !== 'match') return null;
+        const state = dataHub().use(this.source);
+        this._bindTargetsNow();
+        const index = this._bindIndex;
+        if (!state || !index) return null;
+        let matched = 0;
+        const unmatched: string[] = [];
+        for (const key of state.latest.keys()) {
+            if (index.has(key)) matched++;
+            else if (unmatched.length < 5) unmatched.push(key);
+        }
+        let withoutReading = 0;
+        for (const key of index.keys()) if (!state.latest.has(key)) withoutReading++;
+        return { keys: state.latest.size, matched, unmatched, targets: index.size, withoutReading };
+    }
+
+    /** {@link matchCoverage} in a line, '' when it does not match by key. */
+    public get matchCoverageText(): string {
+        const c = this.matchCoverage();
+        if (!c) return '';
+        if (!c.keys) return `No readings yet; ${c.targets.toLocaleString('en-US')} keys to match`;
+        const miss = c.unmatched.length ? `; none for ${c.unmatched.map(k => `'${k}'`).join(', ')}${c.keys - c.matched > c.unmatched.length ? '…' : ''}` : '';
+        return `${c.matched.toLocaleString('en-US')} of ${c.keys.toLocaleString('en-US')} keys match${miss}`;
+    }
+
+    /**
      * A look of one element: `property` is `color`, `visible`, `highlight` or `ghost`; or one of its live properties,
      * `properties.Set.Name` (a reading the element then holds as its own, never saved).
      */

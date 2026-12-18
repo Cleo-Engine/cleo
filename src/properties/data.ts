@@ -70,6 +70,7 @@ declareProperties(DataBindingNode, 'Data Binding', [
                 ['Name', 'Variable', 'Element id', 'Element type', 'Element type name', 'Element material', 'Element classification', 'Element system', 'Element property']),
         },
         { key: 'matchVariable', label: 'Variable', type: String, when: n => matching(n) && (n.matchBy === 'variable' || n.matchBy === 'property') },
+        { key: 'matchCoverageText', label: 'Matched', type: String, readonly: true, when: matching },
     ]) },
     { title: 'Mapping', props: writes([
         {

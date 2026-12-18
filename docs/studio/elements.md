@@ -53,6 +53,7 @@ not saved, and Play starts with every element as imported.
 | **Systems**, **Materials**, **Classifications** | When the file has them: each system (a distribution system, a circuit, a zone), material or classification (`Uniclass 2015:Pr_65_53_60`), most common first, with a switch to show or hide everything in it. |
 | **Find** | Search by name, type or GlobalId. Click an element to highlight it and see its properties. |
 | **Properties** | The found element's GlobalId, type, type name, storey and property sets, numbers with their units. |
+| **Check against IDS** | Choose an IDS file (buildingSMART's Information Delivery Specification: what a project requires of its model) to check the model against. Each specification passes, fails (with a few of the failing elements and why) or is **not checked**: an IDS asks some things an Element Model does not keep (a predefined type, attributes other than Name and GlobalId, `partOf`), and those are never counted as passed. **Show** colours what fails red and what passes green. |
 | **Colour by** | A property (`Pset_SpaceCommon.NetFloorArea`) to colour every element by, from blue (lowest) to red (highest). **Clear looks** puts every element back as imported. |
 
 ## Look

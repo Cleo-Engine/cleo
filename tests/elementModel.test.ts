@@ -463,3 +463,21 @@ describe('an Element Model\'s systems, materials and classifications', () => {
         setDataSourceConfig([]);
     });
 });
+
+describe('a Data Binding\'s key coverage', () => {
+    it('says how many of the source\'s keys reach an element, and which do not', () => {
+        setDataSourceConfig([{ id: 'pumps', name: 'Pumps', transport: 'page', key: 'id' }]);
+        const { node } = building();
+        const binding = new DataBindingNode('Binding');
+        node.addChild(binding);
+        Object.assign(binding, { source: 'pumps', field: 'on', target: 'match', matchIn: 'elements', matchBy: 'globalId', property: 'visible', mapping: { kind: 'direct' } });
+        expect(binding.matchCoverageText).toBe('No readings yet; 6 keys to match');
+        dataHub().push('Pumps', [{ id: 'P1', on: true }, { id: 'P9', on: true }, { id: 'W1', on: false }]);
+        binding.applyNow();
+        expect(binding.matchCoverage()).toEqual({ keys: 3, matched: 2, unmatched: ['P9'], targets: 6, withoutReading: 4 });
+        expect(binding.matchCoverageText).toBe("2 of 3 keys match; none for 'P9'");
+        Object.assign(binding, { target: 'parent' });
+        expect(binding.matchCoverage()).toBeNull();
+        setDataSourceConfig([]);
+    });
+});

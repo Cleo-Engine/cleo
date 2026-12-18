@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { defaultDataGradient, importReportSummary, MathUtils, parseImportReport, type ElementModelNode } from 'cleo'
+import { checkIds, defaultDataGradient, importReportSummary, MathUtils, parseIds, parseImportReport, type ElementModelNode, type IdsSpecificationResult } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, DocScope, Hint, SectionTitle, Select, TextInput, Toggle, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
+import { Button, DocScope, FileButton, Hint, SectionTitle, Select, TextInput, Toggle, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { useEventBus } from '../EventBusContext'
 import { ElementModelIcon } from '../sceneInspector/nodeIcons'
 import DeclaredSections from '../properties/DeclaredSections'
@@ -27,6 +27,7 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
   const [picked, setPicked] = useState<number | null>(null)
   const [colourBy, setColourBy] = useState('')
   const [alignWith, setAlignWith] = useState('')
+  const [ids, setIds] = useState<{ file: string; title: string; results: IdsSpecificationResult[]; error?: string } | null>(null)
   const eventEmitter = useEventBus()
   const changed = () => { node.applyLooks(); bump(x => x + 1) }
   const t = node.elements
@@ -83,6 +84,22 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
     node.alignTo(anchor)
     eventEmitter.emit('SCENE_CHANGED', { kind: 'transform', node })
     bump(x => x + 1)
+  }
+  const checkAgainstIds = async (files: File[]) => {
+    const file = files[0]
+    if (!file) return
+    try {
+      const doc = parseIds(await file.text())
+      setIds({ file: file.name, title: doc.title, results: checkIds(doc, node.elements) })
+    } catch (err) {
+      setIds({ file: file.name, title: '', results: [], error: err instanceof Error ? err.message : String(err) })
+    }
+  }
+  /** Failing elements red and passing ones green; everything else as it was. */
+  const showIdsResult = (r: IdsSpecificationResult) => {
+    const failing = new Set(r.failed)
+    for (const i of r.applicable) node.setColor(i, failing.has(i) ? [0.9, 0.15, 0.1] : [0.2, 0.75, 0.3])
+    changed()
   }
   const report = useMemo(() => parseImportReport(node.elementData?.source?.report), [node.elementData])
   const props = picked !== null ? node.elementProperties(picked) : null
@@ -220,6 +237,30 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
               </div>
             </>
           )}
+
+          <SectionTitle title='Check against IDS' className='mt-3 mb-1' />
+          <div className='flex items-center gap-1'>
+            <FileButton accept='.ids,.xml' onFiles={checkAgainstIds} disabled={!node.elementCount}
+              title="Check this model against an IDS file (buildingSMART's Information Delivery Specification): what a project requires of its model">Choose an IDS file…</FileButton>
+            {ids && <span className='truncate text-ui-sm text-muted' title={ids.file}>{ids.title || ids.file}</span>}
+          </div>
+          {ids?.error && <Hint>Could not read {ids.file}: {ids.error}</Hint>}
+          {ids?.results.map((r, k) => (
+            <details key={k} className='text-ui-sm'>
+              <summary className='cursor-pointer'>
+                <span className={cn('mr-1 font-medium', r.status === 'fail' ? 'text-danger' : r.status === 'pass' ? 'text-success' : 'text-warning')}>
+                  {r.status === 'fail' ? 'Fails' : r.status === 'pass' ? 'Passes' : 'Not checked'}
+                </span>
+                {r.name} <span className='text-muted tabular-nums'>({r.failed.length ? `${r.failed.length} of ` : ''}{r.applicable.length})</span>
+              </summary>
+              <div className='pl-3'>
+                {r.description && <div className='text-muted'>{r.description}</div>}
+                {r.reasons.map((why, i) => <div key={i} className='truncate' title={why}>{why}</div>)}
+                {r.unchecked.length > 0 && <div className='text-muted'>Not checked: {r.unchecked.join('; ')}</div>}
+                {r.applicable.length > 0 && <Button size='sm' variant='ghost' onClick={() => showIdsResult(r)} title='Colour what fails red and what passes green'>Show</Button>}
+              </div>
+            </details>
+          ))}
 
           <SectionTitle title='Colour by' className='mt-3 mb-1' />
           <div className='flex items-center gap-1'>
