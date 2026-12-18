@@ -6,9 +6,10 @@ import { Logger } from "../../core/logger";
 import { v4 as uuidv4 } from 'uuid';
 import { device } from '../rhi/deviceHandle';
 import { compressedSizeError } from '../rhi/types';
-import { readKtx2Index, type Ktx2Index } from '../ktx2/ktx2Index';
+import { readKtx2Index, isKtx2, type Ktx2Index } from '../ktx2/ktx2Index';
+import { rgbaToPng } from '../utils/pngEncode';
 import { chooseTranscodeTarget, prefersBC, RGBA8_CHOICE, type TranscodeChoice } from '../ktx2/formatSelect';
-import type { Ktx2Transcoder } from '../ktx2/transcoder';
+import { ktx2ToRgba, type Ktx2Transcoder } from '../ktx2/transcoder';
 
 /**
  * Decode an encoded image through a blob: URL into an `HTMLImageElement` (never an ImageBitmap: see
@@ -325,6 +326,26 @@ export class TextureManager {
 
     /** Decode compressed bytes into an already-registered texture, retaining them for serialization. */
     private _decodeInto(texture: Texture, identifier: string, bytes: Uint8Array, mime: string): void {
+        // No browser decodes a KTX2 either: it becomes a PNG of its level 0 (transcoded to RGBA8), and the texture
+        // keeps the PNG. What Studio does with an imported .ktx2 or a glTF's KHR_texture_basisu image, so a project
+        // only ever stores decodable images; publishing encodes them again (and to the device's format in a player).
+        // Told by the bytes, never the mime: a project saves the PNG under the file's old name (`x.ktx2`), and the
+        // mime read back from that name would send a PNG through here.
+        if (isKtx2(bytes)) {
+            this._beginLoad();
+            const fail = (why: string) => { Logger.warn(`Could not read KTX2 texture "${identifier}": ${why}`, 'Texture'); this._textures.delete(identifier); };
+            const transcoder = this._transcoder;
+            if (!transcoder) { fail('no texture transcoder is set (TextureManager.setTranscoder)'); this._endLoad(); return; }
+            void ktx2ToRgba(transcoder, bytes)
+                .then(level => rgbaToPng(new Uint8ClampedArray(level.data.buffer, level.data.byteOffset, level.data.byteLength), level.width, level.height))
+                .then(png => {
+                    if (this._textures.get(identifier) !== texture) return;   // removed or replaced meanwhile
+                    if (png) this._decodeInto(texture, identifier, png, 'image/png');
+                    else fail('there is no canvas here to make a PNG with');
+                }, error => fail(String((error as Error)?.message ?? error)))
+                .finally(() => this._endLoad());
+            return;
+        }
         // No browser decodes a TGA: it becomes a PNG first, and the texture keeps the PNG (utils/tga.ts).
         if (isTga(bytes, mime)) {
             this._beginLoad();

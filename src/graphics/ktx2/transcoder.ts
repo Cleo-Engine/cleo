@@ -85,3 +85,24 @@ export function createInlineTranscoder(basis: BasisModule): Ktx2Transcoder {
         dispose: () => { /* nothing held */ },
     };
 }
+
+/**
+ * A transcoder made on first use: what a host installs at startup so a session that never meets a KTX2 texture
+ * never fetches the transcoder (a megabyte of WebAssembly) or starts its workers.
+ */
+export function createLazyTranscoder(make: () => Ktx2Transcoder): Ktx2Transcoder {
+    let made: Ktx2Transcoder | null = null;
+    return {
+        transcode: request => (made ??= make()).transcode(request),
+        dispose: () => { made?.dispose(); made = null; },
+    };
+}
+
+/**
+ * Level 0 of a KTX2 file as RGBA8 rows, top-down: for a host that keeps decodable images (Studio stores an imported
+ * KTX2 as a PNG) rather than GPU blocks.
+ */
+export async function ktx2ToRgba(transcoder: Ktx2Transcoder, file: Uint8Array): Promise<TranscodedLevel> {
+    const [level] = await transcoder.transcode({ file, levels: [0], target: 'RGBA32' });
+    return level;
+}

@@ -182,6 +182,23 @@ How the shaders read the bytes.
 That audit catches the single most common material bug — a normal map imported as sRGB, which makes
 lighting subtly and inexplicably wrong.
 
+### Compression
+
+How a published game ships the image. Studio always keeps and shows the original; this decides only
+what publishing makes of it. A compressed texture is a KTX2 file (Basis Universal), which the player
+converts on load to the block format the GPU has: BC on desktops, ASTC or ETC2 on phones and Macs.
+On the GPU it takes a quarter to an eighth of the memory of the image.
+
+- **When published** — **Small** (ETC1S) is the smallest download, with softer detail: background
+  colour, foliage, decals. **Quality** (UASTC) stays close to the original at a larger download:
+  normal and data maps, and colour seen up close. **Off** ships the image as it is. **Auto** picks
+  Quality for a texture bound as a normal or data map and Small for colour, and keeps the image for
+  pixel art (Nearest without mipmaps), images under 16 pixels and Float precision.
+
+The line below says what it will be, and roughly what it costs on the GPU and to download. Images
+whose sides are not multiples of 4 are padded when they are encoded. A `.ktx2` file you import is
+kept as a PNG of its full-size level, and so is a glTF image stored as KTX2 (`KHR_texture_basisu`).
+
 ## Missing assets
 
 The **Audit** button opens the explorer audit, which reports two problems and repairs both:

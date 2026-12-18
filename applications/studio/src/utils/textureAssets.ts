@@ -1,4 +1,5 @@
 import type { TextureConfig, PackSpec } from 'cleo'
+import type { TextureCompression } from 'cleo/graphics/texture'
 import type { ImageAsset } from './images'
 import type { AssetProvenance } from '../features/assetSources/types'
 import type { PrefabStamp } from '../features/prefabs/manifest'
@@ -78,6 +79,12 @@ export type TextureSettings = {
    * marked `srgb` is assigned to a data slot like `normalMap`. See the plan's section 4.
    */
   colorSpace: 'srgb' | 'linear'
+  /**
+   * How a published application ships the image (utils/textureCompression.ts): 'auto' chooses from how the texture
+   * is used, 'etc1s' is the small KTX2, 'uastc' the faithful one, 'none' keeps the image as it is. Changes nothing
+   * in Studio, which always keeps and shows the original image.
+   */
+  compression: TextureCompression
 }
 
 export type TextureAsset = {
@@ -125,6 +132,7 @@ export const DEFAULT_TEXTURE_SETTINGS: TextureSettings = {
   flipY: true,
   precision: 'low',
   colorSpace: 'srgb',
+  compression: 'auto',
 }
 
 /** The ids a texture's source depends on, for `imageIds`. */
@@ -198,6 +206,9 @@ export function toTextureConfig(settings: TextureSettings): TextureConfig {
     ...(settings.lodMin !== undefined ? { lodMin: settings.lodMin } : {}),
     ...(settings.lodMax !== undefined ? { lodMax: settings.lodMax } : {}),
     precision: settings.precision,
+    // Authoring intent the engine carries but never reads: publish decides from them (textureCompression.ts).
+    colorSpace: settings.colorSpace,
+    ...(settings.compression !== 'auto' ? { compression: settings.compression } : {}),
   }
 }
 
@@ -244,6 +255,7 @@ export function fromTextureConfig(config: unknown): TextureSettings {
     // Colour unless the importer said otherwise (a map it wired into a data slot: TextureConfig.colorSpace). Colour
     // is the safe guess: it is what the shaders already assume for every map they decode.
     colorSpace: c.colorSpace === 'linear' ? 'linear' : 'srgb',
+    compression: c.compression === 'etc1s' || c.compression === 'uastc' || c.compression === 'none' ? c.compression : 'auto',
   }
 }
 

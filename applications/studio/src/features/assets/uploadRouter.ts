@@ -8,7 +8,8 @@ import { sniffDicom, volumeFileKind } from '../../utils/scans/volume/volumeImpor
 // SVAR's built-in <Uploader> is not used: it never records a dropped file's relative path, and
 // groupImportFiles needs those paths to pair a .bin and a textures/ folder with the right .gltf.
 
-export const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.bmp', '.tga', '.webp', '.tiff', '.gif']
+// A .ktx2 is kept as a PNG of its level 0 (engine TextureManager: no browser decodes KTX2); publishing makes KTX2 again.
+export const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.bmp', '.tga', '.webp', '.tiff', '.gif', '.ktx2']
 
 function extOf(name: string): string {
   const i = name.lastIndexOf('.')

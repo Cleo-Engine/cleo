@@ -5,7 +5,8 @@ import { useCleoEngine } from '../EngineContext'
 import { useTexture } from './TextureContext'
 import { useMissingSourceTextures, useSourceRepair } from '../assetSources/useSourceRepair'
 import { missingFor } from '../assetSources/repair'
-import type { FilterMode, WrapMode } from '../../utils/textureAssets'
+import type { FilterMode, WrapMode, TextureSettings } from '../../utils/textureAssets'
+import { estimateCompression, formatBytes, resolveCompression, textureRole } from '../../utils/textureCompression'
 
 // The texture inspector, hosted in the Properties panel. Named for what it edits rather than
 // `TextureInspector`, which is taken by the material-slot picker in nodeInspector/propertyEditors.
@@ -19,6 +20,13 @@ const FILTERS: { value: FilterMode; label: string; title: string }[] = [
   { value: 'linear', label: 'Linear', title: 'Blend between texels' },
   { value: 'nearest', label: 'Nearest', title: 'Snap to the nearest texel, which is what keeps pixel art sharp' },
 ]
+const COMPRESSIONS: { value: TextureSettings['compression']; label: string; title: string }[] = [
+  { value: 'auto', label: 'Auto', title: 'Chosen from how the texture is used: Quality for normal and data maps, Small for colour' },
+  { value: 'etc1s', label: 'Small', title: 'Basis ETC1S: the smallest download, softer detail' },
+  { value: 'uastc', label: 'Quality', title: 'Basis UASTC: close to the original, a larger download' },
+  { value: 'none', label: 'Off', title: 'Ship the image as it is: exact pixels, full GPU memory' },
+]
+
 // Powers of two: anisotropy is a tap count, and drivers round to one anyway.
 const ANISO = [1, 2, 4, 8, 16].map(n => ({ value: n, label: n === 1 ? 'Off' : `${n}x` }))
 
@@ -55,6 +63,14 @@ export default function TextureSettingsPanel() {
     }
     return out
   }, [asset, materials])
+
+  /** What publishing will make of it, and roughly what that costs (utils/textureCompression.ts). */
+  const publishing = useMemo(() => {
+    if (!asset || !image?.width || !image?.height) return null
+    const role = textureRole(asset.id, materials as unknown as { textures?: Record<string, string> }[], asset.settings.colorSpace)
+    const decision = resolveCompression(asset.settings, role, image.width, image.height)
+    return { decision, estimate: estimateCompression(decision.mode, image.width, image.height, false) }
+  }, [asset, image, materials])
 
   if (!asset) return null
   const s = asset.settings
@@ -162,6 +178,26 @@ export default function TextureSettingsPanel() {
               grow
             />
           </Field>
+        </Section>
+
+        <Section title='Compression' className='mb-0'>
+          <Field label='When published'>
+            <SegmentedControl value={s.compression} onChange={(v) => patch({ compression: v })} options={COMPRESSIONS} size='sm' grow />
+          </Field>
+          {publishing && (
+            <div className={hintClass}>
+              {publishing.decision.mode === 'none'
+                ? `Shipped as its image${publishing.decision.reason === 'chosen' ? '' : `: ${publishing.decision.reason}`}. ` +
+                  `On the GPU ${formatBytes(publishing.estimate.gpuUncompressed)}.`
+                : `${publishing.decision.mode === 'etc1s' ? 'Small' : 'Quality'} KTX2` +
+                  `${s.compression === 'auto' ? `: ${publishing.decision.reason}` : ''}. ` +
+                  `On the GPU about ${formatBytes(publishing.estimate.gpu[0])}` +
+                  `${publishing.estimate.gpu[1] !== publishing.estimate.gpu[0] ? `–${formatBytes(publishing.estimate.gpu[1])}` : ''}` +
+                  ` instead of ${formatBytes(publishing.estimate.gpuUncompressed)}, and a download of about ` +
+                  `${formatBytes(publishing.estimate.download![0])}–${formatBytes(publishing.estimate.download![1])}. ` +
+                  'Studio keeps showing the original.'}
+            </div>
+          )}
         </Section>
       </div>
     </DocScope>

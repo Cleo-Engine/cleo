@@ -10,6 +10,7 @@ import { compressedLevelLayout, type TextureFormat } from '../src/graphics/rhi/t
 import { NullDevice } from '../src/graphics/rhi/null/nullDevice';
 import { device, setDevice } from '../src/graphics/rhi/deviceHandle';
 import { TextureManager } from '../src/graphics/systems/textureManager';
+import { GLTFLoader } from '../src/graphics/utils/gltfLoader';
 
 /**
  * KTX2 textures end to end without a GPU: the index read from a file's front, the format chosen per device, the
@@ -222,5 +223,73 @@ describe('TextureManager.addCompressedTexture', () => {
         const { id, loaded } = TextureManager.Instance.addCompressedTexture(new Uint8Array(64), undefined, 'not-ktx2');
         expect(await loaded).toBe(false);
         expect(TextureManager.Instance.getTexture(id)).toBeUndefined();
+    });
+});
+
+describe('importing a KTX2 as a PNG (Studio keeps decodable images)', () => {
+    // No canvas in node: a stand-in records the pixels it is handed and "encodes" a PNG signature.
+    const drawn: { width: number; height: number; data: Uint8ClampedArray }[] = [];
+    const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const globals = globalThis as Record<string, unknown>;
+    const saved = { ImageData: globals.ImageData, OffscreenCanvas: globals.OffscreenCanvas, device: undefined as unknown };
+    beforeAll(() => {
+        globals.ImageData = class { constructor(public data: Uint8ClampedArray, public width: number, public height: number) {} };
+        globals.OffscreenCanvas = class {
+            constructor(public width: number, public height: number) {}
+            getContext() { return { putImageData: (d: { data: Uint8ClampedArray; width: number; height: number }) => drawn.push(d) }; }
+            async convertToBlob() { return new Blob([PNG]); }
+        };
+        TextureManager.Instance.setTranscoder(transcoder);
+        saved.device = device;
+        setDevice(new NullDevice());
+    });
+    afterAll(() => {
+        setDevice(saved.device as never);
+        globals.ImageData = saved.ImageData;
+        globals.OffscreenCanvas = saved.OffscreenCanvas;
+        TextureManager.Instance.setTranscoder(null);
+    });
+
+    it('keeps a PNG of level 0, whatever mime the importer guessed', async () => {
+        const tm = TextureManager.Instance;
+        // An embedded glTF image without a mimeType arrives as 'image/jpeg': the bytes say KTX2.
+        const id = tm.bytesOnly(() => tm.addTextureFromBytes(fixture('gradient-alpha-uastc.ktx2'), 'image/jpeg', { wrapping: 'repeat' }))!;
+        await tm.whenLoaded();
+        expect(tm.getSource(id)).toEqual({ bytes: PNG, mime: 'image/png' });
+        const image = drawn.at(-1)!;
+        expect([image.width, image.height]).toEqual([256, 128]);
+        // Top-left black and opaque-ish ramp start; the right edge red with alpha near 255: rows top-down, unflipped.
+        expect(Array.from(image.data.subarray(0, 4))).toEqual([0, 0, 0, 0]);
+        const right = (255) * 4;
+        expect(image.data[right]).toBeGreaterThan(250);
+        expect(image.data[right + 3]).toBeGreaterThan(250);
+        tm.removeTexture(id);
+    });
+
+    it('decodes a PNG saved under a .ktx2 name as the PNG it is', async () => {
+        const tm = TextureManager.Instance;
+        const before = drawn.length;
+        const id = tm.bytesOnly(() => tm.addTextureFromBytes(PNG, 'image/ktx2'))!;
+        await tm.whenLoaded();
+        expect(drawn.length).toBe(before);   // not transcoded
+        expect(tm.getSource(id)?.mime).toBe('image/ktx2');
+        tm.removeTexture(id);
+    });
+
+    it('drops it, with a warning, where there is no transcoder', async () => {
+        const tm = TextureManager.Instance;
+        tm.setTranscoder(null);
+        const id = tm.bytesOnly(() => tm.addTextureFromBytes(fixture('gradient-etc1s.ktx2'), 'application/octet-stream'))!;
+        await tm.whenLoaded();
+        expect(tm.getTexture(id)).toBeUndefined();
+        tm.setTranscoder(transcoder);
+    });
+});
+
+describe('glTF KHR_texture_basisu', () => {
+    it('takes the KTX2 only when the texture has no other image', () => {
+        expect(GLTFLoader.textureSource({ extensions: { KHR_texture_basisu: { source: 3 } } })).toBe(3);
+        expect(GLTFLoader.textureSource({ source: 1, extensions: { KHR_texture_basisu: { source: 3 } } })).toBe(1);
+        expect(GLTFLoader.textureSource({ source: 1, extensions: { EXT_texture_webp: { source: 2 }, KHR_texture_basisu: { source: 3 } } })).toBe(2);
     });
 });

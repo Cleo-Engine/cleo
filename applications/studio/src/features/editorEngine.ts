@@ -3,6 +3,7 @@ import type { RenderSettings } from 'cleo';
 import NullImage from '../images/null.png';
 import { installPhysicsWorker } from '../workers/physicsWorkerHost';
 import { installSplatSortWorker } from '../workers/splatSortWorkerHost';
+import { installKtx2Transcoder } from '../workers/ktx2TranscoderHost';
 import { installRemoteContent } from './remoteContent/remoteContentHost';
 import { installScanResolvers } from '../utils/scanStore';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
@@ -66,6 +67,8 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
   installPhysicsWorker();
   // Gaussian Splats sort their splats in a worker of their own (workers/splatSortWorkerHost.ts).
   installSplatSortWorker();
+  // KTX2 textures (an imported .ktx2, a glTF's KHR_texture_basisu images) are transcoded to PNGs in workers.
+  installKtx2Transcoder();
   // Point Cloud and Gaussian Splats nodes read their scans out of the scan store, a range at a time. Once for the
   // session: the resolvers ask the store of whichever project is open at each read.
   installScanResolvers();

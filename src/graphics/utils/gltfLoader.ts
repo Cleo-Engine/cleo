@@ -177,8 +177,12 @@ function windOf(m: GLTFMaterial): WindConfig | undefined {
 interface GLTFTexture {
     sampler?: number;
     source?: number;
-    /** Image formats a browser decodes natively; the core `source` is then an optional fallback. */
-    extensions?: { EXT_texture_webp?: { source: number }; EXT_texture_avif?: { source: number } };
+    /**
+     * Alternative images. WebP and AVIF a browser decodes natively, so they win over the core `source`, which is then
+     * an optional fallback. A KTX2 (KHR_texture_basisu) is taken only when there is nothing else: the texture manager
+     * has to transcode it to a PNG first, and a PNG or JPEG fallback is the image as authored.
+     */
+    extensions?: { EXT_texture_webp?: { source: number }; EXT_texture_avif?: { source: number }; KHR_texture_basisu?: { source: number } };
 }
 
 interface GLTFImage {
@@ -567,9 +571,10 @@ export class GLTFLoader {
         }
     }
 
-    // The image a texture samples: a browser-decodable extension source first, else the core one.
-    private static textureSource(texture: GLTFTexture): number | undefined {
-        return texture.extensions?.EXT_texture_webp?.source ?? texture.extensions?.EXT_texture_avif?.source ?? texture.source;
+    // The image a texture samples: a browser-decodable extension source first, else the core one, else a KTX2.
+    static textureSource(texture: GLTFTexture): number | undefined {
+        const ext = texture.extensions;
+        return ext?.EXT_texture_webp?.source ?? ext?.EXT_texture_avif?.source ?? texture.source ?? ext?.KHR_texture_basisu?.source;
     }
 
     // Split a binary glTF into its JSON (→ this.gltf) and BIN chunk (→ this.glbBin).

@@ -87,9 +87,18 @@ describe('settings <-> config round-trip', () => {
       minFilter: 'nearest', magFilter: 'nearest',
       mipMap: true, mipMapFilter: 'nearest',
       anisotropy: 8, lodMin: 1, lodMax: 6,
-      flipY: false, precision: 'high', colorSpace: 'srgb',
+      flipY: false, precision: 'high', colorSpace: 'linear', compression: 'uastc',
     };
     expect(fromTextureConfig(toTextureConfig(settings))).toEqual(settings);
+  });
+
+  // Publish reads both off the live texture's config, so they have to reach it; 'auto' is the absence of a choice.
+  it('carries colour space and compression into the engine config', () => {
+    expect(toTextureConfig({ ...DEFAULT_TEXTURE_SETTINGS, colorSpace: 'linear', compression: 'etc1s' }))
+      .toMatchObject({ colorSpace: 'linear', compression: 'etc1s' });
+    expect('compression' in toTextureConfig(DEFAULT_TEXTURE_SETTINGS)).toBe(false);
+    expect(fromTextureConfig({}).compression).toBe('auto');
+    expect(fromTextureConfig({ compression: 'zip' }).compression).toBe('auto');
   });
 
   it('round-trips the defaults', () => {

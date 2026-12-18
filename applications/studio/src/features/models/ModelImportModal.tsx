@@ -110,7 +110,7 @@ export default function ModelImportModal() {
               <div className='flex items-center justify-between mb-1'>
                 <SectionTitle title='Textures' doc='Missing textures' />
                 {info.missing.length > 0 && (
-                  <FileButton multiple accept='.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp' onFiles={(files) => { void onSelectMissing(files) }}>
+                  <FileButton multiple accept='.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.ktx2' onFiles={(files) => { void onSelectMissing(files) }}>
                     Select missing textures…
                   </FileButton>
                 )}

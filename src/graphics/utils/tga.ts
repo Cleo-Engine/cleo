@@ -7,6 +7,8 @@
 // 24 and 32 bits a pixel, either origin. GPU-free (tests/tga.test.ts).
 // ---------------------------------------------------------------------------------------------------
 
+import { rgbaToPng } from './pngEncode';
+
 /** Whether `bytes` start with the signature of an image a browser decodes itself (PNG, JPEG, GIF, WebP, BMP). */
 function browserImage(bytes: Uint8Array): boolean {
     const b = bytes;
@@ -126,21 +128,5 @@ function readColour(bytes: Uint8Array, offset: number, depth: number, grey: bool
 /** A TGA re-encoded as PNG bytes, or null when it cannot be read (or no canvas is at hand to encode with). */
 export async function tgaToPng(bytes: Uint8Array): Promise<Uint8Array | null> {
     const image = decodeTga(bytes);
-    if (!image) return null;
-    const data = new ImageData(image.pixels as unknown as Uint8ClampedArray<ArrayBuffer>, image.width, image.height);
-    if (typeof OffscreenCanvas !== 'undefined') {
-        const canvas = new OffscreenCanvas(image.width, image.height);
-        const context = canvas.getContext('2d');
-        if (!context) return null;
-        context.putImageData(data, 0, 0);
-        return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer());
-    }
-    if (typeof document === 'undefined') return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width; canvas.height = image.height;
-    const context = canvas.getContext('2d');
-    if (!context) return null;
-    context.putImageData(data, 0, 0);
-    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
-    return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+    return image ? rgbaToPng(image.pixels, image.width, image.height) : null;
 }

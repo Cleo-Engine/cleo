@@ -42,6 +42,12 @@ export interface TextureConfig {
      */
     colorSpace?: 'srgb' | 'linear';
     /**
+     * Authoring intent only, like {@link colorSpace}: how a published application should ship this image. Never read
+     * by the engine; Studio's publish encodes the texture as KTX2 from it ('etc1s' small, 'uastc' faithful), or keeps
+     * the image as it is ('none'). Absent or 'auto' lets publish choose from how the texture is used.
+     */
+    compression?: TextureCompression;
+    /**
      * INVERTED, historically: `false` — the default — means the image IS flipped on upload.
      *
      * It cannot be corrected in place. The value is baked into every material, scene, bundle and
@@ -110,6 +116,10 @@ export interface TextureConfig {
     unfiltered?: boolean;
 }
 
+/** How a published application ships a texture: see {@link TextureConfig.compression}. */
+export type TextureCompression = 'auto' | 'etc1s' | 'uastc' | 'none';
+export const TEXTURE_COMPRESSIONS: readonly TextureCompression[] = ['auto', 'etc1s', 'uastc', 'none'];
+
 /** The six images of a cubemap, in GL face order. Every face is required. */
 export interface CubemapFaces {
     posX: HTMLImageElement,
@@ -156,12 +166,17 @@ export class Texture {
     // Definite-assignment: written by the constructor, immediately below.
     private _resolvedFormat!: TextureFormat;
     private _downgraded: boolean = false;
+    // Authoring intent, carried so `config` hands it back (see TextureConfig.colorSpace and .compression).
+    private _colorSpace: 'srgb' | 'linear' | undefined;
+    private _compression: TextureCompression | undefined;
 
     constructor(options?: TextureConfig) {
         this._flipY = options?.flipY || false;
         this._usage = options?.usage || 'color';
         this._precision = options?.precision || 'low';
         this._mipMap = options?.mipMap === undefined ? true : options.mipMap;
+        this._colorSpace = options?.colorSpace;
+        this._compression = options?.compression;
 
         const dimension: TextureDimension = options?.target === 'cubemap' ? 'cube'
                      : options?.target === 'texture3D' ? '3d'
@@ -692,6 +707,8 @@ export class Texture {
             ...(this._lodMax !== undefined ? { lodMax: this._lodMax } : {}),
             precision: this._precision,
             format: this._resolvedFormat,
+            ...(this._colorSpace ? { colorSpace: this._colorSpace } : {}),
+            ...(this._compression ? { compression: this._compression } : {}),
             target: this._gpu.dimension === '2d' ? 'texture2D'
                   : this._gpu.dimension === '3d' ? 'texture3D'
                   : this._gpu.dimension === '2d-array' ? 'texture2DArray' : 'cubemap'
@@ -710,7 +727,8 @@ export class Texture {
      * Returns false when mipmaps were requested on a texture with nothing uploaded yet.
      */
     public applySettings(options: TextureConfig): boolean {
-        const wanted = options.mipMap ?? this._mipMap;
+        // A compressed texture's chain is the file's: it cannot be built or dropped here, only sampled.
+        const wanted = this.compressed ? this._mipMap : options.mipMap ?? this._mipMap;
         const gaining = wanted && !this._mipMap;
 
         this._addressMode = ADDRESS_MODES[options.wrapping ?? 'clamp'];
@@ -724,6 +742,8 @@ export class Texture {
         this._lodMin = options.lodMin;
         this._lodMax = options.lodMax;
         this._mipMap = wanted;
+        if (options.colorSpace !== undefined) this._colorSpace = options.colorSpace;
+        if (options.compression !== undefined) this._compression = options.compression;
 
         // The chain must exist before the sampler is told to read it, or the texture samples as
         // incomplete and comes back black. Size first: it is what fixes the level count.
@@ -748,6 +768,9 @@ export class Texture {
     // Push the dimensions this wrapper holds into the device texture. Must be called BEFORE every
     // upload as well as after: on WebGPU this call IS the allocation.
     private _syncGpuSize(): void {
+        // Compressed storage is sized once, by allocateCompressed, with the file's level count; re-sizing it here
+        // from a derived chain length would replace it (WebGPU) and lose every level written.
+        if (this.compressed) return;
         const slices = (this._gpu.dimension === '3d' || this._gpu.dimension === '2d-array')
             ? Math.max(1, this._depth) : 1;
         this._gpu.setSize(this._width, this._height, slices, this._levelCount());
