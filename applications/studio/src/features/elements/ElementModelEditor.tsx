@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { defaultDataGradient, MathUtils, type ElementModelNode } from 'cleo'
+import { defaultDataGradient, importReportSummary, MathUtils, parseImportReport, type ElementModelNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, DocScope, Hint, SectionTitle, TextInput, Toggle, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { ElementModelIcon } from '../sceneInspector/nodeIcons'
@@ -57,6 +57,7 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
     for (const [i, v] of values) node.setColor(i, MathUtils.evaluateGradient(gradient, hi > lo ? (v - lo) / (hi - lo) : 0.5).slice(0, 3))
     changed()
   }
+  const report = useMemo(() => parseImportReport(node.elementData?.source?.report), [node.elementData])
   const props = picked !== null ? node.elementProperties(picked) : null
   const info = picked !== null ? node.element(picked) : null
 
@@ -80,6 +81,30 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
               title='Save this model as an element file (.cleoelements) a server can host for an Element Model bound to it by a Data Binding'
               onClick={() => saveElementFile(node)}>Export element file…</Button>
           </div>
+
+          {report && (
+            <>
+              <SectionTitle title='Import report' className='mt-3 mb-1' />
+              <p className='text-ui-sm text-muted' title={report.reader}>{importReportSummary(report)}.</p>
+              {report.issues.map(issue => (
+                <details key={issue.code} className='text-ui-sm'>
+                  <summary className={cn('cursor-pointer', issue.level === 'error' ? 'text-danger' : issue.level === 'warning' ? 'text-warning' : 'text-muted')}>
+                    {issue.message} <span className='tabular-nums'>({issue.count.toLocaleString()})</span>
+                  </summary>
+                  {issue.examples.length > 0 && (
+                    <div className='pl-3 font-mono text-muted'>
+                      {issue.examples.map(e => {
+                        const i = node.findElement(e)
+                        return i >= 0
+                          ? <button key={e} className='block truncate hover:underline' onClick={() => pick(i)}>{e}</button>
+                          : <div key={e} className='truncate'>{e}</div>
+                      })}
+                    </div>
+                  )}
+                </details>
+              ))}
+            </>
+          )}
 
           <DeclaredSections node={node} onChange={() => bump(x => x + 1)} />
 

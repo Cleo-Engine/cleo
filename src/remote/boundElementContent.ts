@@ -82,7 +82,7 @@ async function showIfc(node: ElementModelNode, url: string, signal: AbortSignal,
     throwIfCancelled(signal, url);
     const read = await parse(bytes, f => progress(0.5 + 0.5 * f));
     throwIfCancelled(signal, url);
-    node.showBoundData(elementModelDataFromBatches(read.batches, read.elements, read.origin, { file: fileName(url), schema: read.schema }));
+    node.showBoundData(elementModelDataFromBatches(read.batches, read.elements, read.origin, { file: fileName(url), schema: read.schema, ...(read.report ? { report: read.report } : {}) }));
 }
 
 /** An element file: its table and batches by range (or whole, from a server that will not send a range). */

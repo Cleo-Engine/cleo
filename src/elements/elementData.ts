@@ -13,6 +13,8 @@
 // - `origin`: the world point the source's coordinates were moved by at import (metres), so a model kilometres from
 //   its source's zero stays precise in float32. Kept for whoever places it back on the map.
 
+import type { ImportReport } from './importReport';
+
 export type ElementPropertyValue = string | number | boolean;
 /** An element's property sets: set name, then property name, then value (`Pset_WallCommon.FireRating`). */
 export type ElementProperties = Record<string, Record<string, ElementPropertyValue>>;
@@ -36,8 +38,8 @@ export interface ElementModelData {
     colors?: string[];
     elements: ElementTable;
     origin: [number, number, number];
-    /** Where it came from: the file's name and its schema (`IFC4`). */
-    source?: { file?: string; schema?: string };
+    /** Where it came from: the file's name, its schema (`IFC4`), and what reading it left out (importReport.ts). */
+    source?: { file?: string; schema?: string; report?: ImportReport };
 }
 
 /** One element, as a script or the page sees it. */

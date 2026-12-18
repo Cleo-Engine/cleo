@@ -26,6 +26,7 @@ not saved, and Play starts with every element as imported.
 
 | Section | What it does |
 |---|---|
+| **Import report** | How many elements the file held and how many are drawn, then what was not kept or could not be read, warnings first: lines the reader could not parse, elements whose geometry failed, elements with no geometry of their own, property kinds not kept. Each kind is counted once, with a few examples; click one that is an element to find it. Kept with the model, and in an element file. |
 | **Storeys** | Each storey, with a switch to show or hide everything on it, and how many elements it holds. |
 | **Types** | Each element type, most common first, with a switch to show or hide every element of it. |
 | **Find** | Search by name, type or GlobalId. Click an element to highlight it and see its properties. |
@@ -96,6 +97,9 @@ A page that embeds the application gets the element in its picks (`hit.element`)
 ## What is kept, and what is not
 
 - Each element's triangles, with the colour the file gives it (a transparent colour makes a glass batch).
+- Elements with no geometry of their own (an assembly whose parts are drawn, a sensor, a space without a body) and
+  elements whose geometry the reader could not make: in the table, found, matched and coloured like any other, never
+  drawn. Openings are not elements.
 - Its GlobalId, name, type, storey, and its property and quantity sets (single values: text, numbers, on/off).
 - Not kept: textures, the file's materials beyond their colour, openings' relations, and geometry an element draws as
   lines or points only.

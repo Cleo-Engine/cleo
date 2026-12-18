@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { ElementModelNode, Logger, elementModelDataFromBatches, type ElementModelData } from 'cleo'
+import { ElementModelNode, Logger, elementModelDataFromBatches, importReportSummary, type ElementModelData } from 'cleo'
 import { startTask } from '@cleo/app-kit/feedback/progressStore'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { useAssetLibrary } from '../AssetLibraryContext'
@@ -15,7 +15,7 @@ import type { IfcReadResult } from '../../utils/ifcRead'
 
 /** The engine's Element Model data from what the reader made: each batch a model of its own, each element its own colour. */
 export function elementModelDataOf(read: IfcReadResult, fileName: string): ElementModelData {
-  return elementModelDataFromBatches(read.batches, read.elements, read.origin, { file: fileName, schema: read.schema })
+  return elementModelDataFromBatches(read.batches, read.elements, read.origin, { file: fileName, schema: read.schema, report: read.report })
 }
 
 const baseName = (name: string) => name.replace(/\.[^.]+$/, '') || 'Model'
@@ -37,7 +37,7 @@ export function useIfcImport(): (files: File[]) => Promise<void> {
           const asset = await buildModelAsset(node, [], '')
           addModel(asset)
           placeAssetsIn(landingFolder(), 'model', [asset.id])
-          const detail = `${read.elements.globalIds.length} elements, ${Math.round(read.triangles).toLocaleString()} triangles, ${read.batches.length} batches`
+          const detail = `${importReportSummary(read.report)}, ${Math.round(read.triangles).toLocaleString()} triangles, ${read.batches.length} batches`
           task.setStep(i, { status: 'done', detail })
           Logger.info(`Imported ${file.name}: ${detail}`, 'Import')
         } catch (err) {

@@ -52,7 +52,7 @@ function batch(count: number, firstElement = 0) {
     };
 }
 
-function building() {
+function building(edit?: (elements: Record<string, any[]>) => void) {
     const a = batch(4, 0), b = batch(2, 4);
     const json = {
         id: 'bim', name: 'Plant', type: 'elementModel', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [], variables: {},
@@ -65,6 +65,7 @@ function building() {
             },
         },
     };
+    edit?.(json.elementModel.elements as unknown as Record<string, any[]>);
     const scene = new Scene();
     ElementModelNode.parse(scene.root, json);
     const node = scene.root.children.find(c => c instanceof ElementModelNode) as ElementModelNode;
@@ -325,3 +326,36 @@ describe('an Element Model\'s shading and ghosts', () => {
     });
 });
 
+
+describe('an Element Model with elements that have no geometry', () => {
+    // An assembly, a sensor or a part whose geometry failed: in the table, matched and read like any element, never drawn.
+    const withBare = () => building(e => {
+        e.globalIds.push('S1'); e.names.push('Sensor'); e.types.push('IfcSensor'); e.storey.push(1);
+        e.properties.push({ Pset_SensorTypeCommon: { Kind: 'CO2' } });
+    });
+
+    it('finds and reads them', () => {
+        const { node } = withBare();
+        expect(node.elementCount).toBe(7);
+        expect(node.findElement('S1')).toBe(6);
+        expect(node.element(6)).toMatchObject({ globalId: 'S1', storey: 'First' });
+        expect(node.elementProperty(6, 'Kind')).toBe('CO2');
+    });
+
+    it('takes looks without drawing anything, and leaves every other element as it was', () => {
+        const { node } = withBare();
+        const [a] = chunkModels(node);
+        node.setColor(6, [1, 0, 0]);
+        node.highlight(6);
+        node.setGhosted(6, true);
+        node.setVisible([6], false);
+        node.applyLooks();
+        expect(stateOf(a, 0)).toEqual([179, 179, 179, 0]);
+        node.isolate([6]);
+        node.applyLooks();
+        expect(chunkNodes(node).every(c => !c.visible)).toBe(true);
+        node.clearLooks();
+        node.applyLooks();
+        expect(chunkNodes(node).every(c => c.visible)).toBe(true);
+    });
+});
