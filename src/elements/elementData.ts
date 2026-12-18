@@ -34,7 +34,17 @@ export interface ElementTable {
     typeNames?: string[];
     /** Each property's unit by `Set.Property` (`Pset_SpaceCommon.NetFloorArea` → `m²`), where the source names one. */
     units?: Record<string, string>;
+    /** Each element's materials (its type's when it has none of its own); absent when no element has any. */
+    materials?: string[][];
+    /** Each element's classifications as `System:Code` (`Uniclass 2015:Pr_20_93`); absent when no element has any. */
+    classifications?: string[][];
+    /** The systems each element belongs to (a distribution system, a circuit, a zone); absent when none does. */
+    systems?: string[][];
 }
+
+/** The columns of an element table that list several values an element (materials, classifications, systems). */
+export const ELEMENT_GROUP_COLUMNS = ['materials', 'classifications', 'systems'] as const;
+export type ElementGroupColumn = typeof ELEMENT_GROUP_COLUMNS[number];
 
 export interface ElementModelData {
     models: any[];
@@ -115,7 +125,21 @@ export function parseElementTable(raw: unknown): ElementTable {
         }),
         ...(Array.isArray(r.typeNames) ? { typeNames: strings(r.typeNames, count) } : {}),
         ...(r.units && typeof r.units === 'object' ? { units: stringRecord(r.units) } : {}),
+        ...Object.fromEntries(ELEMENT_GROUP_COLUMNS.filter(c => Array.isArray(r[c])).map(c => [c, lists(r[c], count)])),
     };
+}
+
+/** `v` as `count` lists of text, sharing equal lists. */
+function lists(v: unknown[], count: number): string[][] {
+    const known = new Map<string, string[]>();
+    return Array.from({ length: count }, (_, i) => {
+        const x = v[i];
+        const list = Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string' && s !== '') : [];
+        const key = list.join('\u0000');
+        let shared = known.get(key);
+        if (!shared) known.set(key, shared = list);
+        return shared;
+    });
 }
 
 /** The entries of `v` whose values are text. */

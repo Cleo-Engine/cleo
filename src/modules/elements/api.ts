@@ -6,7 +6,8 @@ export { ELEMENT_SHADINGS, ELEMENT_LOOK_DEFAULTS } from "../../core/scene/nodes/
 export type { ElementLook, ElementKeyBy, ElementShading } from "../../core/scene/nodes/elementModelNode";
 export { encodeRanges, decodeRanges, parseElementTable, elementProperty, elementPropertyUnit, elementAtIndex } from "../../elements/elementData";
 export type { ElementTable, ElementModelData, ElementInfo, ElementProperties, ElementPropertyValue } from "../../elements/elementData";
-export { encodeWords, decodeWords } from "../../elements/elementData";
+export { encodeWords, decodeWords, ELEMENT_GROUP_COLUMNS } from "../../elements/elementData";
+export type { ElementGroupColumn } from "../../elements/elementData";
 export { batchElements, ElementBatcher, packColor, unpackColor } from "../../elements/batchElements";
 export type { ElementPiece, ElementBatch, BatchOptions } from "../../elements/batchElements";
 export { elementModelDataFromBatches } from "../../elements/fromBatches";

@@ -253,6 +253,40 @@ export class IfcFixture {
     return this.add(`IFCMAPCONVERSION(#${this.context},#${crs},${num(options.eastings)},${num(options.northings)},${num(options.height ?? 0)},${num(Math.cos(r))},${num(Math.sin(r))},${options.scale === undefined ? '$' : num(options.scale)})`)
   }
 
+  /** A material named `name`. */
+  material(name: string): number {
+    return this.add(this.schema === 'IFC2X3' ? `IFCMATERIAL(${str(name)})` : `IFCMATERIAL(${str(name)},$,$)`)
+  }
+
+  /** A layer set of `materials` (each 0.1 thick), used along an element's axis. */
+  layerSetUsage(name: string, materials: number[]): number {
+    const layers = materials.map(m => this.add(this.schema === 'IFC2X3' ? `IFCMATERIALLAYER(#${m},0.1,$)` : `IFCMATERIALLAYER(#${m},0.1,$,$,$,$,$)`))
+    const set = this.add(this.schema === 'IFC2X3'
+      ? `IFCMATERIALLAYERSET((${layers.map(l => `#${l}`).join(',')}),${str(name)})`
+      : `IFCMATERIALLAYERSET((${layers.map(l => `#${l}`).join(',')}),${str(name)},$)`)
+    return this.add(this.schema === 'IFC2X3' ? `IFCMATERIALLAYERSETUSAGE(#${set},.AXIS2.,.POSITIVE.,0.)` : `IFCMATERIALLAYERSETUSAGE(#${set},.AXIS2.,.POSITIVE.,0.,$)`)
+  }
+
+  /** `targets` (elements or types) made of `material` (a material, a set, a usage). */
+  associateMaterial(targets: number[], material: number): number {
+    return this.add(`IFCRELASSOCIATESMATERIAL(${this.guid()},$,$,$,(${targets.map(t => `#${t}`).join(',')}),#${material})`)
+  }
+
+  /** `targets` classified as `code` in `system` (IFC4). */
+  classify(targets: number[], system: string, code: string): number {
+    const source = this.add(`IFCCLASSIFICATION($,$,$,${str(system)},$,$,$)`)
+    const ref = this.add(`IFCCLASSIFICATIONREFERENCE($,${str(code)},$,#${source},$,$)`)
+    return this.add(`IFCRELASSOCIATESCLASSIFICATION(${this.guid()},$,$,$,(${targets.map(t => `#${t}`).join(',')}),#${ref})`)
+  }
+
+  /** A system (`IFCDISTRIBUTIONSYSTEM`, `IFCSYSTEM`, `IFCZONE`) named `name` grouping `members`. */
+  system(entity: string, name: string, members: number[]): number {
+    const tail = entity === 'IFCDISTRIBUTIONSYSTEM' ? '$,$,.VENTILATION.' : entity === 'IFCZONE' && this.schema !== 'IFC2X3' ? '$,$' : '$'
+    const id = this.add(`${entity}(${this.guid()},$,${str(name)},$,${tail})`)
+    this.add(`IFCRELASSIGNSTOGROUP(${this.guid()},$,$,$,(${members.map(m => `#${m}`).join(',')}),$,#${id})`)
+    return id
+  }
+
   /** The whole file. */
   text(): string {
     const containment: string[] = []

@@ -429,3 +429,37 @@ describe('Element Models from separate files', () => {
         expect(alignment.offset[1]).toBeCloseTo(0);
     });
 });
+
+describe('an Element Model\'s systems, materials and classifications', () => {
+    const withGroups = () => building(e => {
+        const supply = ['Supply air'], both = ['Supply air', 'Chilled water'], none: string[] = [];
+        (e as any).systems = [none, none, none, none, both, supply];
+        (e as any).materials = [['Brick'], ['Brick'], ['Concrete'], ['Oak'], ['Steel'], ['Steel']];
+        (e as any).classifications = [[], [], [], [], ['Uniclass 2015:Pr_65_53_60'], 'bad'];
+    });
+
+    it('reads them back, each element\'s list as saved', () => {
+        const { node } = withGroups();
+        expect(node.elementGroups(4)).toEqual({ materials: ['Steel'], classifications: ['Uniclass 2015:Pr_65_53_60'], systems: ['Supply air', 'Chilled water'] });
+        expect(node.elementGroups(5).classifications).toEqual([]);
+        expect(node.elementKeys(4, 'system')).toEqual(['Supply air', 'Chilled water']);
+        expect(node.elementKeys(4, 'globalId')).toEqual(['P1']);
+        expect(node.elementKey(2, 'material')).toBe('Concrete');
+    });
+
+    it('is coloured by a Data Binding matching each element by every system it belongs to', () => {
+        setDataSourceConfig([{ id: 'systems', name: 'Systems', transport: 'page', key: 'system' }]);
+        const { node } = withGroups();
+        const binding = new DataBindingNode('Binding');
+        node.addChild(binding);
+        Object.assign(binding, {
+            source: 'systems', field: 'alarm', target: 'match', matchIn: 'elements', matchBy: 'system', property: 'color',
+            mapping: { kind: 'map', entries: [{ match: 'true', value: [1, 0, 0] }] },
+        });
+        dataHub().push('Systems', [{ system: 'Chilled water', alarm: true }]);
+        binding.applyNow();
+        expect(node.elementColor(4)).toEqual([1, 0, 0]);
+        expect(node.elementColor(5)).toBeNull();
+        setDataSourceConfig([]);
+    });
+});

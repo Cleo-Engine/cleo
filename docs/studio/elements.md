@@ -15,7 +15,8 @@ It is the **CAD & BIM models** feature (Project ▸ Features ▸ Data).
    stops the read.
 2. **Place the model** in the scene like any other.
 3. **Bind it to data**: a [Data Binding](data.md#data-binding) under it, **Writes to** ▸ Matching nodes, **Match in** ▸
-   Elements of a model, matching each record's key to an element's GlobalId (**Element id**), type, type name or a property
+   Elements of a model, matching each record's key to an element's GlobalId (**Element id**), type, type name, material,
+   classification, system (an element in two is matched by either) or a property
    (**Element property**, as `Pset_Pump.Tag`), writes a colour, a visibility, a highlight or a ghost per element, or a
    live value each element then holds as a property (**Property** `properties.Work.Status`).
 
@@ -45,8 +46,9 @@ not saved, and Play starts with every element as imported.
 | Section | What it does |
 |---|---|
 | **Import report** | How many elements the file held and how many are drawn, then what was not kept or could not be read, warnings first: lines the reader could not parse, elements whose geometry failed, elements with no geometry of their own, property kinds not kept. Each kind is counted once, with a few examples; click one that is an element to find it. Kept with the model, and in an element file. |
-| **Storeys** | Each storey, with a switch to show or hide everything on it, and how many elements it holds. |
+| **Levels** | Each level, with a switch to show or hide everything on it, and how many elements it holds. A level is a building's storey, or an IFC4X3 facility's part (a bridge's deck, a road's carriageway); a facility with no parts is its own level. With several buildings or facilities, each level is named after its own (`Tower B › Level 1`). |
 | **Types** | Each element type, most common first, with a switch to show or hide every element of it. |
+| **Systems**, **Materials**, **Classifications** | When the file has them: each system (a distribution system, a circuit, a zone), material or classification (`Uniclass 2015:Pr_65_53_60`), most common first, with a switch to show or hide everything in it. |
 | **Find** | Search by name, type or GlobalId. Click an element to highlight it and see its properties. |
 | **Properties** | The found element's GlobalId, type, type name, storey and property sets, numbers with their units. |
 | **Colour by** | A property (`Pset_SpaceCommon.NetFloorArea`) to colour every element by, from blue (lowest) to red (highest). **Clear looks** puts every element back as imported. |
@@ -105,7 +107,8 @@ elements writes only those whose readings arrived. The numbers, and how they wer
 A script reaches an element by its GlobalId or name: `findElement('2O2Fr$t4X7Zf8NOew3FLOH')`, then `setColor(i,
 [1, 0, 0])`, `setVisible(i, false)`, `highlight(i)`, `setGhosted(i)`, `isolate([...])` or `clearLooks()`; `shading`,
 `ghostHidden`, `ghostColor` and `ghostOpacity` set the look; `element(i)` and
-`elementProperty(i, 'Pset_WallCommon.FireRating')` read it (`elementPropertyUnit(i, path)` its unit, `element(i).typeName` its type's name). `setElementProperty(i, 'Work.Status', 'open')` gives it a
+`elementProperty(i, 'Pset_WallCommon.FireRating')` read it (`elementPropertyUnit(i, path)` its unit, `element(i).typeName` its type's name, `elementGroups(i)` its materials,
+classifications and systems). `setElementProperty(i, 'Work.Status', 'open')` gives it a
 live value (never saved), read like its own properties; `clearLiveProperties()` takes them all away. A raycast hit on the model's batches names its element
 with `elementOfHit(hit.node, hit.triangle)`.
 
@@ -126,6 +129,8 @@ A page that embeds the application gets the element in its picks (`hit.element`)
     property's parts as `Name.Part`, and every quantity;
   - each value's unit, where the file names one (`mm`, `m²`, `kW·m⁻²·K⁻¹`): values stay in the file's units (a length in
     a millimetre model is in millimetres), only the geometry is in metres.
+- Its materials (however the file nests them: layers, profiles, constituents), its classifications as `System:Code`,
+  each its type's when it has none of its own, and the systems it belongs to.
 - A GlobalId held twice, or not written as IFC writes them, is reported; finding or binding by it reaches the first.
 - Not kept: textures, the file's materials beyond their colour, openings' relations, geometry an element draws as
   lines or points only, table and reference properties, and predefined property sets (door linings, window panels).

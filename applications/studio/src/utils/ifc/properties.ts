@@ -46,7 +46,7 @@ export function plainValue(v: any): ElementPropertyValue | undefined {
   return undefined
 }
 
-export function readProperties(lines: IfcLines, elementOf: Map<number, number>, elementCount: number): ReadProperties {
+export function readProperties(lines: IfcLines, elementOf: Map<number, number>, elementCount: number, types: Map<number, number[]>): ReadProperties {
   const { issues } = lines
   const units = new IfcUnits(lines)
   const unitOf: Record<string, string> = {}
@@ -135,12 +135,8 @@ export function readProperties(lines: IfcLines, elementOf: Map<number, number>, 
   }
 
   // Types first, so an element's own values win.
-  for (const relId of lines.ids('IFCRELDEFINESBYTYPE', false)) {
-    const rel = lines.get(relId)
-    if (!rel) continue
-    const targets = refs(rel.RelatedObjects).map(o => elementOf.get(o)).filter((e): e is number => e !== undefined)
-    if (!targets.length) continue
-    const type = lines.get(valueOf(rel.RelatingType))
+  for (const [typeId, targets] of types) {
+    const type = lines.get(typeId)
     if (!type) continue
     const typeName = text(type.Name)
     const typeSets = refs(type.HasPropertySets).map(readSet).filter((s): s is PropertySet => s !== null)

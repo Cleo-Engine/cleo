@@ -42,8 +42,8 @@ export type DataMatchIn = 'children' | 'group' | 'elements';
  * What a node or an element is matched to a record's key by: its name, or one of its variables (a node); its id in
  * its source, its type, or one of its properties by `Set.Property` (an element; Variable names the property).
  */
-export type DataMatchBy = 'name' | 'variable' | 'globalId' | 'type' | 'typeName' | 'property';
-const MATCH_BYS: readonly DataMatchBy[] = ['name', 'variable', 'globalId', 'type', 'typeName', 'property'];
+export type DataMatchBy = 'name' | 'variable' | 'globalId' | 'type' | 'typeName' | 'material' | 'classification' | 'system' | 'property';
+const MATCH_BYS: readonly DataMatchBy[] = ['name', 'variable', 'globalId', 'type', 'typeName', 'material', 'classification', 'system', 'property'];
 
 /** What an Element Model offers a binding (duck-typed: the elements feature is not this one's to import). */
 interface ElementTarget {
@@ -51,6 +51,8 @@ interface ElementTarget {
     /** Moves when its elements change (new element data): what makes a binding match them again. */
     elementVersion?: number;
     elementKey(index: number, by: Exclude<DataMatchBy, 'variable'>, property?: string): string;
+    /** Every key an element is matched by (several for a list: its systems); elementKey's alone when absent. */
+    elementKeys?(index: number, by: Exclude<DataMatchBy, 'variable'>, property?: string): string[];
     setElementLook(index: number, look: 'color' | 'visible' | 'highlight' | 'ghost', value: unknown): boolean;
     elementColor(index: number): readonly number[] | null;
     setElementProperty?(index: number, path: string, value: string | number | boolean | null): boolean;
@@ -401,8 +403,12 @@ export class DataBindingNode extends Node {
             if (model && isElementTarget(model)) {
                 const by = this.matchBy === 'variable' ? 'property' : this.matchBy;
                 for (let i = 0; i < model.elementCount; i++) {
-                    const key = model.elementKey(i, by, this.matchVariable);
-                    if (key) out.push({ node: model, key, element: i });
+                    if (model.elementKeys) {
+                        for (const key of model.elementKeys(i, by, this.matchVariable)) if (key) out.push({ node: model, key, element: i });
+                    } else {
+                        const key = model.elementKey(i, by, this.matchVariable);
+                        if (key) out.push({ node: model, key, element: i });
+                    }
                 }
             }
             return this._setTargets(out);

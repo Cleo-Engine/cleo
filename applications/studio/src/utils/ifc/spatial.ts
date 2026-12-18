@@ -1,5 +1,7 @@
-// Which storey each element stands on: every element under a storey in the model's spatial structure (contained in it,
-// or aggregated into something that is) belongs to it.
+// Which level each element stands on: every element under a level in the model's spatial structure (contained in it,
+// or aggregated into something that is) belongs to it. A level is a building's storey, or, in IFC4X3's
+// infrastructure, a facility's part (a bridge's deck, a road's carriageway); a facility with no parts is its own level.
+// With more than one building or facility, each level is named after its own (`Tower A › Level 3`).
 
 import type { IfcLines } from './lines'
 import { text } from './lines'
@@ -7,10 +9,21 @@ import { text } from './lines'
 export interface IfcSpatialNode { expressID: number; type: string; children: IfcSpatialNode[] }
 
 export interface Storeys {
-  /** Each storey's name, in the order the structure lists them. */
+  /** Each level's name, in the order the structure lists them. */
   names: string[]
-  /** Each element's storey, an index into `names`; -1 for none. */
+  /** Each element's level, an index into `names`; -1 for none. */
   of: number[]
+}
+
+const LEVELS = new Set([
+  'IFCBUILDINGSTOREY', 'IFCFACILITYPART', 'IFCFACILITYPARTCOMMON', 'IFCBRIDGEPART', 'IFCROADPART', 'IFCRAILWAYPART', 'IFCMARINEPART',
+])
+const FACILITIES = new Set(['IFCBUILDING', 'IFCFACILITY', 'IFCBRIDGE', 'IFCROAD', 'IFCRAILWAY', 'IFCMARINEFACILITY'])
+
+const kindOf = (n: IfcSpatialNode) => String(n.type).toUpperCase()
+
+function hasLevel(n: IfcSpatialNode): boolean {
+  return (n.children ?? []).some(c => LEVELS.has(kindOf(c)) || hasLevel(c))
 }
 
 export async function readStoreys(lines: IfcLines, elementOf: Map<number, number>, elementCount: number): Promise<Storeys> {
@@ -20,19 +33,32 @@ export async function readStoreys(lines: IfcLines, elementOf: Map<number, number
   try {
     root = await lines.api.properties.getSpatialStructure(lines.model)
   } catch {
-    lines.issues.note('no-spatial-structure', 'warning', 'The model\'s spatial structure could not be read, so no element has a storey.')
+    lines.issues.note('no-spatial-structure', 'warning', 'The model\'s spatial structure could not be read, so no element has a level.')
     return { names, of }
   }
-  const walk = (n: IfcSpatialNode, current: number) => {
+  if (!root) return { names, of }
+
+  // How many buildings and facilities: with more than one, each level is named after its own.
+  let facilities = 0
+  const count = (n: IfcSpatialNode) => { if (FACILITIES.has(kindOf(n))) facilities++; for (const c of n.children ?? []) count(c) }
+  count(root)
+  const nameOf = (n: IfcSpatialNode, fallback: string) => text(lines.get(n.expressID)?.Name) || fallback
+
+  const walk = (n: IfcSpatialNode, current: number, facility: string) => {
     let here = current
-    if (String(n.type).toUpperCase() === 'IFCBUILDINGSTOREY') {
+    const kind = kindOf(n)
+    if (FACILITIES.has(kind)) {
+      facility = nameOf(n, `${kind.slice(3, 4)}${kind.slice(4).toLowerCase()}`)
+      if (!hasLevel(n)) { here = names.length; names.push(facility) }
+    } else if (LEVELS.has(kind)) {
       here = names.length
-      names.push(text(lines.get(n.expressID)?.Name) || `Storey ${names.length + 1}`)
+      const name = nameOf(n, `Level ${names.length + 1}`)
+      names.push(facilities > 1 && facility ? `${facility} › ${name}` : name)
     }
     const e = elementOf.get(n.expressID)
     if (e !== undefined && here >= 0) of[e] = here
-    for (const c of n.children ?? []) walk(c, here)
+    for (const c of n.children ?? []) walk(c, here, facility)
   }
-  if (root) walk(root, -1)
+  walk(root, -1, '')
   return { names, of }
 }

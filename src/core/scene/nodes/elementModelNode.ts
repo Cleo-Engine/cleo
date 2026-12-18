@@ -39,7 +39,7 @@ export const ELEMENT_LOOK_DEFAULTS = {
 };
 
 /** How an element is picked out by a key: its source id, its name, its type, or one of its properties. */
-export type ElementKeyBy = 'globalId' | 'name' | 'type' | 'typeName' | 'property';
+export type ElementKeyBy = 'globalId' | 'name' | 'type' | 'typeName' | 'material' | 'classification' | 'system' | 'property';
 
 /** What a batch node is marked with for the renderer's edge pass (render/elementEdges.ts ElementEdgeMark). */
 interface EdgeMark {
@@ -260,8 +260,29 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
             case 'name': return t.names[index] ?? '';
             case 'type': return t.types[index] ?? '';
             case 'typeName': return t.typeNames?.[index] ?? '';
+            case 'material': return t.materials?.[index]?.[0] ?? '';
+            case 'classification': return t.classifications?.[index]?.[0] ?? '';
+            case 'system': return t.systems?.[index]?.[0] ?? '';
             case 'property': { const v = this.elementProperty(index, property); return v === undefined ? '' : String(v); }
         }
+    }
+
+    /**
+     * Every key element `index` is picked out by: one for most kinds, each of its materials, classifications or
+     * systems for those (an element in two systems is matched by either).
+     */
+    public elementKeys(index: number, by: ElementKeyBy, property = ''): string[] {
+        const t = this._elementTable;
+        const list = by === 'material' ? t.materials : by === 'classification' ? t.classifications : by === 'system' ? t.systems : null;
+        if (list) return list[index] ?? [];
+        const key = this.elementKey(index, by, property);
+        return key ? [key] : [];
+    }
+
+    /** Element `index`'s materials, classifications and systems (empty lists where its source gives none). */
+    public elementGroups(index: number): { materials: readonly string[]; classifications: readonly string[]; systems: readonly string[] } {
+        const t = this._elementTable;
+        return { materials: t.materials?.[index] ?? [], classifications: t.classifications?.[index] ?? [], systems: t.systems?.[index] ?? [] };
     }
 
     /** Every element matching `test`. */

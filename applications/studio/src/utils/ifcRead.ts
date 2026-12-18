@@ -16,6 +16,7 @@ import { readGeoref } from './ifc/georef'
 import { ifcFileBytes, isZip } from './ifc/ifcZip'
 import { IfcLines, text } from './ifc/lines'
 import { readProperties } from './ifc/properties'
+import { readGroups, readTypeLinks } from './ifc/relations'
 import { readStoreys, type IfcSpatialNode } from './ifc/spatial'
 
 /** The part of web-ifc's IfcAPI this reads. */
@@ -173,7 +174,13 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
     const storeys = await readStoreys(lines, elementOf, expressIds.length)
 
     onProgress(0.9, 'Reading the property sets')
-    const { properties, units, typeNames } = readProperties(lines, elementOf, expressIds.length)
+    const typeLinks = readTypeLinks(lines, elementOf)
+    const { properties, units, typeNames } = readProperties(lines, elementOf, expressIds.length, typeLinks)
+
+    onProgress(0.94, 'Reading materials, classifications and systems')
+    const groups = readGroups(lines, elementOf, expressIds.length, typeLinks)
+    const column = (list: string[][]) => (list.some(l => l.length) ? list : undefined)
+    const materials = column(groups.materials), classifications = column(groups.classifications), systems = column(groups.systems)
 
     // Where the reader's origin was in the file: its coordination matrix moved the model by -origin.
     const cm = api.GetCoordinationMatrix(modelID)
@@ -188,6 +195,9 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
         globalIds, names, types, storey: storeys.of, storeys: storeys.names, properties,
         ...(typeNames.some(Boolean) ? { typeNames } : {}),
         ...(Object.keys(units).length ? { units } : {}),
+        ...(materials ? { materials } : {}),
+        ...(classifications ? { classifications } : {}),
+        ...(systems ? { systems } : {}),
       },
       origin,
       triangles,

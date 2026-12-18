@@ -15,6 +15,12 @@ import { otherElementModels } from './otherElementModels'
 
 const MAX_FOUND = 40
 
+const GROUPS = [
+  { column: 'systems', title: 'Systems' },
+  { column: 'materials', title: 'Materials' },
+  { column: 'classifications', title: 'Classifications' },
+] as const
+
 export function ElementModelEditor({ node }: { node: ElementModelNode }) {
   const [, bump] = useState(0)
   const [query, setQuery] = useState('')
@@ -31,6 +37,14 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
     t.types.forEach((type, i) => { const list = m.get(type || '—') ?? []; list.push(i); m.set(type || '—', list) })
     return [...m.entries()].sort((a, b) => b[1].length - a[1].length)
   }, [t])
+  // Systems, materials and classifications: each value with its elements, most common first.
+  const groups = useMemo(() => GROUPS.flatMap(({ column, title }) => {
+    const values = t[column]
+    if (!values) return []
+    const m = new Map<string, number[]>()
+    values.forEach((list, i) => { for (const v of list) { const at = m.get(v) ?? []; at.push(i); m.set(v, at) } })
+    return m.size ? [{ title, entries: [...m.entries()].sort((a, b) => b[1].length - a[1].length) }] : []
+  }), [t])
 
   const found = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -79,7 +93,7 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
       <Collapsable title='Element Model' icon={<ElementModelIcon />} iconClassName={ICON_CATEGORY_TEXT.geometry} persistKey='node.elementModel' defaultOpen>
         <div className='w-full p-2'>
           <p className='text-ui-sm text-muted'>
-            {node.elementCount.toLocaleString()} elements, {t.storeys.length} storey{t.storeys.length === 1 ? '' : 's'}.
+            {node.elementCount.toLocaleString()} elements, {t.storeys.length} level{t.storeys.length === 1 ? '' : 's'}.
             {' '}Origin in its source: {node.origin.map(v => Number(v.toFixed(3))).join(', ')} m.
             {georef && <> On the map{georef.crs ? ` ${georef.crs}` : ''}: {Math.round(georef.eastings * 1000) / 1000} E, {Math.round(georef.northings * 1000) / 1000} N.</>}
           </p>
@@ -135,7 +149,7 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
 
           {t.storeys.length > 0 && (
             <>
-              <SectionTitle title='Storeys' className='mt-3 mb-1' />
+              <SectionTitle title='Levels' className='mt-3 mb-1' />
               {t.storeys.map((name, s) => {
                 const list = t.storey.flatMap((x, i) => (x === s ? [i] : []))
                 return (
@@ -158,6 +172,19 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
             </div>
           ))}
 
+          {groups.map(({ title, entries }) => (
+            <details key={title} className='mt-3'>
+              <summary className='cursor-pointer'><SectionTitle title={`${title} (${entries.length})`} className='inline' /></summary>
+              {entries.slice(0, 30).map(([value, list]) => (
+                <div key={value} className='flex items-center gap-2 text-ui-sm'>
+                  <Toggle checked={allIn(list)} title={`Show everything in ${value}`} onChange={v => { node.setVisible(list, v); changed() }} />
+                  <span className='flex-1 truncate' title={value}>{value}</span>
+                  <span className='text-muted tabular-nums'>{list.length}</span>
+                </div>
+              ))}
+            </details>
+          ))}
+
           <SectionTitle title='Find' className='mt-3 mb-1' />
           <TextInput className='w-full' value={query} placeholder='Name, type, type name or GlobalId' onChange={setQuery} />
           <div className='mt-1 flex max-h-48 flex-col overflow-auto'>
@@ -177,7 +204,11 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
                 <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>GlobalId</span><span className='truncate font-mono'>{info.globalId}</span></div>
                 <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>Type</span><span>{info.type}</span></div>
                 {info.typeName && <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>Type name</span><span className='truncate' title={info.typeName}>{info.typeName}</span></div>}
-                {info.storey && <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>Storey</span><span>{info.storey}</span></div>}
+                {info.storey && <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>Level</span><span>{info.storey}</span></div>}
+                {(['systems', 'materials', 'classifications'] as const).map(k => {
+                  const values = node.elementGroups(picked!)[k]
+                  return values.length ? <div key={k} className='flex gap-2'><span className={cn(labelClass, 'w-[92px] capitalize')}>{k}</span><span className='truncate' title={values.join(', ')}>{values.join(', ')}</span></div> : null
+                })}
                 {props && Object.entries(props).map(([set, values]) => (
                   <div key={set} className='mt-1'>
                     <div className='text-muted'>{set}</div>
