@@ -119,6 +119,12 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 
 mediabunny and web-ifc are used unmodified, as npm packages; their sources are available at the links above, as MPL-2.0 asks.
 
+### Vendored code
+
+| What | Where | Licence | Copyright | Notes |
+|---|---|---|---|---|
+| [Basis Universal](https://github.com/BinomialLLC/basis_universal) 2.50, its WebAssembly encoder | `applications/studio/src/features/publish/basis/` (WebAssembly) | Apache-2.0 | © 2016-2026 Binomial LLC | Encodes a published application's textures as KTX2 (ETC1S, UASTC), in the project worker. Never shipped: the player carries only the transcoder (section 1). Copied unmodified from the v2_50 tag, with its LICENSE and NOTICE. |
+
 ### Adapted code
 
 | What | Where | From | Licence |

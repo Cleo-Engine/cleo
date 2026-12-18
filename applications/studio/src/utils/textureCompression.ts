@@ -5,7 +5,7 @@ import type { TextureSettings } from './textureAssets'
 // always works on the original image; this only decides what publishing makes of it.
 //
 //   etc1s  small to download (about 0.5-1.5 bits a texel), softer: background colour, foliage, decals.
-//   uastc  faithful (about 4-6 bits a texel): normal and data maps, hero colour. Transcodes to ASTC losslessly and
+//   uastc  faithful (about 6-10 bits a texel to download): normal and data maps, hero colour. Transcodes to ASTC losslessly and
 //          to BC7 within about a decibel.
 //   none   the image as it is: what needs exact pixels (pixel art, float data), and tiny images that would gain nothing.
 //
@@ -98,7 +98,9 @@ export function estimateCompression(mode: ResolvedCompression, width: number, he
   // or to ETC2 / BC1 (4) on a device with neither. RGBA8 (32), the last resort, is left out of the range.
   const low = mode === 'etc1s' ? (alpha ? 8 : 4) : 8
   const gpu: [number, number] = [chainBytes(width, height, low, true), chainBytes(width, height, 8, true)]
-  const bits: [number, number] = mode === 'etc1s' ? [0.5, 1.5] : [4, 6]
+  // Downloads measured on this release's encoder: ETC1S about 1.2-1.3 bits a texel with mips, UASTC with Zstandard
+  // 6-10 (10 for noise, which does not compress).
+  const bits: [number, number] = mode === 'etc1s' ? [0.5, 1.5] : [6, 10]
   const download: [number, number] = [chainBytes(width, height, bits[0], false), chainBytes(width, height, bits[1], false)]
   return { gpuUncompressed, gpu, download }
 }
