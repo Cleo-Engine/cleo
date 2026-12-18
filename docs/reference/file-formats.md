@@ -228,7 +228,7 @@ added fields for reading a node's content from a URL (`contentSource`, `contentU
 `showWhileStreaming`, `contentUp`, `contentCentre`); they are retired: read and ignored, and never written. Content
 from an address comes from a Data Binding under the node, at run time only, and saves nothing on the node. A Volume
 Scan animating through a sequence saves `animate`, `volumeSequence` (asset ids, each packed like `volumeId`),
-`scansPerSecond` and `sequenceLoop`; a Data Binding that binds an asset saves `mode: 'asset'`. Contract 100.
+`scansPerSecond` and `sequenceLoop`; a Data Binding that binds an asset saves `mode: 'asset'`. Contract 100. An Element Model's look (`elementLook`: `shading`, `ghostHidden`, `ghostColor`, `ghostOpacity`, `edgeColor`, `flatColor`, each only when not its default), contract 101.
 
 ### Player contract
 

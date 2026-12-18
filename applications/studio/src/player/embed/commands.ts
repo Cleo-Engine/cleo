@@ -49,7 +49,7 @@ interface Elements {
   elementProperties(index: number): unknown;
   elementOfHit(node: Node, triangle: number | undefined): number;
   isElementVisible(index: number): boolean;
-  setElementLook(index: number, look: 'color' | 'visible' | 'highlight', value: unknown): boolean;
+  setElementLook(index: number, look: 'color' | 'visible' | 'highlight' | 'ghost', value: unknown): boolean;
   isolate(elements: readonly number[] | null): void;
   clearLooks(): void;
 }
@@ -374,7 +374,7 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
       }
       case 'elements.look': {
         const model = elementsOf(scene(), request.node);
-        const look = request.look === 'visible' || request.look === 'highlight' ? request.look : 'color';
+        const look = request.look === 'visible' || request.look === 'highlight' || request.look === 'ghost' ? request.look : 'color';
         let changed = 0;
         for (const e of elementList(model, request.elements)) if (model.setElementLook(e, look, request.value)) changed++;
         return changed;

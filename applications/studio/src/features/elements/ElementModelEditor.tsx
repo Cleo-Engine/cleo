@@ -3,10 +3,12 @@ import { defaultDataGradient, MathUtils, type ElementModelNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, DocScope, Hint, SectionTitle, TextInput, Toggle, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { ElementModelIcon } from '../sceneInspector/nodeIcons'
+import DeclaredSections from '../properties/DeclaredSections'
 
 // The Element Model's card (docs/studio/elements.md): what it holds, its storeys and types shown or hidden, a search
 // over its elements with the found one's property sets, and a quick colouring by a property. The looks set here are
-// for looking at it while you work: they are not saved, and Play starts with every element as imported.
+// for looking at it while you work: they are not saved, and Play starts with every element as imported. Its Look rows
+// (shading, ghosts) are the node's own and are saved.
 
 const MAX_FOUND = 40
 
@@ -65,6 +67,8 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
             {node.elementCount.toLocaleString()} elements, {t.storeys.length} storey{t.storeys.length === 1 ? '' : 's'}.
             {' '}Origin in its source: {node.origin.map(v => Number(v.toFixed(3))).join(', ')} m.
           </p>
+
+          <DeclaredSections node={node} onChange={() => bump(x => x + 1)} />
 
           {t.storeys.length > 0 && (
             <>

@@ -221,6 +221,9 @@ export class CleoPlayer {
       this._ask({ type: 'elements.look', node: model, elements, look: 'visible', value: visible }) as Promise<number>,
     highlight: (model: NodeSelector, elements: ElementSelector, on = true): Promise<number> =>
       this._ask({ type: 'elements.look', node: model, elements, look: 'highlight', value: on }) as Promise<number>,
+    /** Draw elements as ghosts (a faint see-through fill with a thin outline), or solid again. */
+    ghost: (model: NodeSelector, elements: ElementSelector, on = true): Promise<number> =>
+      this._ask({ type: 'elements.look', node: model, elements, look: 'ghost', value: on }) as Promise<number>,
     /** Show only these elements (null shows them all again). */
     isolate: (model: NodeSelector, elements: ElementSelector | null): Promise<true> =>
       this._ask({ type: 'elements.isolate', node: model, elements }) as Promise<true>,

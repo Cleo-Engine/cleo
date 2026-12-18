@@ -326,6 +326,10 @@ export class ForwardPass {
         this.forwardDepthWrite = true;
         this.sceneBuffersLive = false;
 
+        // Element Models' edges: their ghosts' outlines and the Shaded with edges look, one pixel wide, over the
+        // transparents (a ghost's faint fill is among them) and under the particles (render/elementEdges.ts).
+        if (this._passes.beginPass('elementEdges')) this._sys.elementEdges.render(scene);
+
         // GPU particles: after the transparents (and so after TAA — they never enter history), depth
         // tested against the opaque scene, soft-faded against its depth snapshot. Alpha and cut-out
         // emitters here; the additive ones after the sprites, below.

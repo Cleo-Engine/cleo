@@ -131,6 +131,9 @@ import PointCloudEdlProgram from '../shaders/wgsl/pointCloudEdl.wgsl';
 import SplatDrawProgram from '../shaders/wgsl/splatDraw.wgsl';
 import SplatColorProgram from '../shaders/wgsl/splatColor.wgsl';
 import VolumeScanProgram from '../shaders/wgsl/volumeScan.wgsl';
+// An Element Model's edges, found in the image (render/elementEdges.ts).
+import ElementEdgesProgram from '../shaders/wgsl/elementEdges.wgsl';
+import ElementEdgesPostProgram from '../shaders/wgsl/elementEdgesPost.wgsl';
 import GeometryBasicProgram from '../shaders/wgsl/geometryBasic.wgsl';
 import GeometryBasicSkinnedProgram from '../shaders/wgsl/geometryBasicSkinned.wgsl';
 import DeferredLightingProgram from '../shaders/wgsl/deferredLighting.wgsl';
@@ -178,6 +181,7 @@ import MovieAccumulateProgram from '../shaders/wgsl/movieAccumulate.wgsl';
 import SpriteProgram from '../shaders/wgsl/sprite.wgsl';
 
 export {
+    ElementEdgesProgram, ElementEdgesPostProgram,
     BasicProgram, BasicInstancedProgram, BasicSkinnedProgram, BlinnPhongProgram,
     BlinnPhongSkinnedProgram, CelProgram, CelSkinnedProgram, CelInstancedProgram, OutlineProgram,
     ShadowMapProgram, ShadowMapSkinnedProgram, ShadowMapInstancedProgram, ShadowMapInstancedCutoutProgram,
@@ -440,6 +444,9 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['splatColor',                   SplatColorProgram],
         // Volume Scans: the march (render/volumeScans.ts). APPENDED.
         ['volumeScan',                   VolumeScanProgram],
+        // Element Models' edges: the edge buffer and the screen pass (render/elementEdges.ts). APPENDED.
+        ['elementEdges',                 ElementEdgesProgram],
+        ['elementEdgesPost',             ElementEdgesPostProgram],
     ];
 }
 

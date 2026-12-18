@@ -49,7 +49,7 @@ const MATCH_BYS: readonly DataMatchBy[] = ['name', 'variable', 'globalId', 'type
 interface ElementTarget {
     elementCount: number;
     elementKey(index: number, by: 'globalId' | 'name' | 'type' | 'property', property?: string): string;
-    setElementLook(index: number, look: 'color' | 'visible' | 'highlight', value: unknown): boolean;
+    setElementLook(index: number, look: 'color' | 'visible' | 'highlight' | 'ghost', value: unknown): boolean;
     elementColor(index: number): readonly number[] | null;
 }
 const isElementTarget = (n: unknown): n is ElementTarget =>
@@ -309,10 +309,10 @@ export class DataBindingNode extends Node {
         }
     }
 
-    /** A look of one element: `property` is `color`, `visible` or `highlight`. */
+    /** A look of one element: `property` is `color`, `visible`, `highlight` or `ghost`. */
     private _bindWriteElement(node: Node, element: number, value: unknown, delta: number): void {
         if (!isElementTarget(node)) return;
-        const look = this.property === 'visible' || this.property === 'highlight' ? this.property : 'color';
+        const look = this.property === 'visible' || this.property === 'highlight' || this.property === 'ghost' ? this.property : 'color';
         let written = this._bindElementWritten.get(node);
         if (!written) this._bindElementWritten.set(node, written = new Map());
         if (look === 'color' && isNumbers(value) && value.length > 3) value = Array.from(value).slice(0, 3);

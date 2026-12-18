@@ -20,6 +20,7 @@ import './joints';
 import './data';
 import './pointClouds';
 import './volumeScans';
+import './elements';
 import './ui';
 import './transform';
 

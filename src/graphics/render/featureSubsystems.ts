@@ -16,6 +16,7 @@ import type { WaterPasses } from './water';
 import type { PointCloudPasses } from './pointClouds';
 import type { SplatPasses } from './splats';
 import type { VolumeScanPasses } from './volumeScans';
+import type { ElementEdgePasses } from './elementEdges';
 import { TemporalHistory } from './temporalHistory';
 
 /** A screen-sized target matched to the render resolution, made on first use. */
@@ -38,6 +39,7 @@ export const RENDER_FACTORY = {
     pointClouds: 'render.pointClouds',
     splats: 'render.splats',
     volumeScans: 'render.volumeScans',
+    elementEdges: 'render.elementEdges',
 } as const;
 
 // --- Decals (feature `decals`) ------------------------------------------------------------------------------------
@@ -91,6 +93,15 @@ export type VolumeScanSubsystem = Pick<VolumeScanPasses, 'prepare' | 'visibleNod
 
 export function createNullVolumeScans(): VolumeScanSubsystem {
     return { prepare() {}, visibleNodes: () => [], drawNodes() {}, compositeExact() {}, exactDrawn: false, pendingPipelines: 0, releaseAll() {} };
+}
+
+// --- Element Model edges (feature `elements`) -----------------------------------------------------------------------
+
+/** What the forward pass uses of the element edge passes (render/elementEdges.ts). */
+export type ElementEdgeSubsystem = Pick<ElementEdgePasses, 'render' | 'drawnNodes' | 'releaseAll'>;
+
+export function createNullElementEdges(): ElementEdgeSubsystem {
+    return { render() {}, drawnNodes: 0, releaseAll() {} };
 }
 
 // --- Water surfaces (feature `water`) ------------------------------------------------------------------------------

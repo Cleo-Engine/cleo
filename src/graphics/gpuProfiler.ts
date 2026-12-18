@@ -83,6 +83,8 @@ export const RENDER_PASSES = [
     'splats',
     // Volume Scans, drawn among the transparents (render/volumeScans.ts).
     'volumeScans',
+    // Element Models' edges, over the transparents (render/elementEdges.ts).
+    'elementEdges',
     'particles',
     '2d',
     'gizmos',
@@ -191,6 +193,8 @@ export const PASS_LABEL_TO_SCOPE: Readonly<Record<string, RenderPass>> = {
     volumeScans: 'volumeScans',
     // Exact volume scans' layer, and its composite after the display resolve.
     'volumeScans.exact': 'volumeScans',
+    elementEdges: 'elementEdges',
+    'elementEdges.post': 'elementEdges',
     // A capture's view-dependent colours, worked out in the prologue with the uploads.
     'splats.color': 'pointClouds.upload',
     // The simulation step: a compute pass on WebGPU, the ping-pong render pass on WebGL2 — the same span.

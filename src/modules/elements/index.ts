@@ -3,6 +3,8 @@
 // (src/modules/all.ts); a published application built with it loads it as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { ElementModelNode } from "../../core/scene/nodes/elementModelNode";
+import { ElementEdgePasses } from "../../graphics/render/elementEdges";
+import { RENDER_FACTORY } from "../../graphics/render/featureSubsystems";
 import * as api from "./api";
 
 export * from "./api";
@@ -12,6 +14,7 @@ const feature: FeatureModule = {
     api,
     install(reg) {
         reg.nodeType('elementModel', (parent, json) => ElementModelNode.parse(parent, json));
+        reg.factory(RENDER_FACTORY.elementEdges, (...a: ConstructorParameters<typeof ElementEdgePasses>) => new ElementEdgePasses(...a));
     },
 };
 

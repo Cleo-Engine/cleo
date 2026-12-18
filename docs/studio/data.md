@@ -59,7 +59,7 @@ A Data Binding writes one field of a source into a property of a node, every tim
 | **Source** | The data source it reads. |
 | **Binds** | **A property** (the usual case): it writes the reading into a property. **An asset its parent shows**: each record names content its parent loads and shows ([Assets from data](#assets-from-data)). |
 | **Field** | The value it writes, or, binding an asset, the field naming the asset. |
-| **Property** | What it writes into, by its path: `visible`, `position`, `light.intensity`, `model.material.properties.baseColor`, a UI Text's `text`, a variable's `variables.temp.value`. Writing to elements: `color`, `visible` or `highlight`. |
+| **Property** | What it writes into, by its path: `visible`, `position`, `light.intensity`, `model.material.properties.baseColor`, a UI Text's `text`, a variable's `variables.temp.value`. Writing to elements: `color`, `visible`, `highlight` or `ghost`. |
 | **Enabled** | It writes. Off: it leaves the nodes as they are. |
 | **Writes to** | **Its parent** (where it is put, the usual case), **A node** it names, or **Matching nodes**: every node whose name or variable equals a record's key, each written from its own record. |
 | **Node** | With **A node**: the node it writes to. |

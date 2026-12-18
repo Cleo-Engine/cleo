@@ -223,7 +223,7 @@ describe('the programs', () => {
                                               'celInstanced', 'tilemapLit', 'transparentFogBuild', 'lightmapRadiance',
                                               'lightmapReduce', 'subsurfaceBlur', 'subsurfaceComposite', 'shadowMapCard',
                                               'pointCloud', 'pointCloudForward', 'pointCloudEdl', 'splatDraw', 'splatColor',
-                                              'volumeScan']);
+                                              'volumeScan', 'elementEdges', 'elementEdgesPost']);
     });
 
     it('read every map through the flipbook cells, inset per cell so no neighbouring frame bleeds in', () => {

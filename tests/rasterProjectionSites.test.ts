@@ -123,6 +123,8 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             // Smoke-and-fire volumes, ray-marched over the resolved image (`FluidVolumePasses.renderFluidVolumes`).
             'renderFluidVolumes',
             'renderSelectionMask',
+            // Element Models' edge buffer (ElementEdgePasses.render), over the transparents, after the resolve.
+            'render',
             // Gaussian splat captures (SplatPasses.drawNodes), among the transparents, after the resolve.
             'drawNodes',
             // The batched sprite pass's raster projection, taken once per draw list (scene sprites and

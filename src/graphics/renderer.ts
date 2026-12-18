@@ -64,7 +64,8 @@ import { createNullClouds, createNullDecals, createNullFluids, createNullFog, cr
 import type { PointCloudPasses } from './render/pointClouds';
 import type { SplatPasses } from './render/splats';
 import type { VolumeScanPasses } from './render/volumeScans';
-import { createNullVolumeScans } from './render/featureSubsystems';
+import { createNullVolumeScans, createNullElementEdges } from './render/featureSubsystems';
+import type { ElementEdgePasses } from './render/elementEdges';
 import type { CloudSubsystem, DecalSubsystem, FluidSubsystem, FogSubsystem, FoliageSubsystem, GiSubsystem, ParticleSubsystem } from './render/featureSubsystems';
 import { featureFactory } from '../core/features/registry';
 import type { FluidVolumePasses } from './render/fluids';
@@ -701,6 +702,12 @@ export class Renderer {
                 get movieActive() { return renderer._movie.active; },
             }, this._view, this._targets, this._passes, this._projection, this._fullscreen, this._subsystems)
                 ?? createNullVolumeScans(),
+            elementEdges: featureFactory<(...a: ConstructorParameters<typeof ElementEdgePasses>) => ElementEdgePasses>(RENDER_FACTORY.elementEdges)?.({
+                get renderHeight() { return renderer._renderHeight; },
+                get renderWidth() { return renderer._renderWidth; },
+                get thumbnailMode() { return renderer._thumbnailMode; },
+            }, this._view, this._targets, this._passes, this._pipelines, this._projection, this._fullscreen)
+                ?? createNullElementEdges(),
         } satisfies RenderSubsystems);
         this._ssil.ssaoEnabled = config.ssao !== false; // default: SSAO on
         this._shadows.shadowDistance = config.shadowDistance ?? 100;
@@ -1642,6 +1649,7 @@ export class Renderer {
         this._subsystems.pointClouds.releaseAll();
         this._subsystems.splats.releaseAll();
         this._subsystems.volumeScans.releaseAll();
+        this._subsystems.elementEdges.releaseAll();
     }
 
     /**

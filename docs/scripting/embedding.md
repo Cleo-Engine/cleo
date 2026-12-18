@@ -57,7 +57,7 @@ rejects with the reason.
 | `capture({ maxSize, format })` | An image of the view, base64 |
 | `data.push(source, records)`, `data.auth(source, token)` | Live data the page holds, and a source's sign-in token |
 | `elements.find(model, text)`, `elements.properties(model, element)` | An [Element Model](../studio/elements.md)'s parts, by GlobalId, name or type, and one's property sets |
-| `elements.color(model, elements, rgb)`, `elements.setVisible`, `elements.highlight`, `elements.isolate`, `elements.clear` | How its parts look: colour, show, highlight, show only some, or all as imported |
+| `elements.color(model, elements, rgb)`, `elements.setVisible`, `elements.highlight`, `elements.ghost`, `elements.isolate`, `elements.clear` | How its parts look: colour, show, highlight, ghost, show only some, or all as imported |
 | `destroy()` | Stop talking to the application, and remove the frame `mount` made |
 
 A node is named by its **path** from the scene root, names joined by `/` (`'Building/Floor 2/Pump'`; the second of

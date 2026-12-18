@@ -142,7 +142,7 @@ export type EmbedRequest =
   | { type: 'capture'; maxSize?: number; format?: 'png' | 'jpeg' }
   | { type: 'elements.find'; node: NodeSelector; text: string; limit?: number }
   | { type: 'elements.properties'; node: NodeSelector; element: string | number }
-  | { type: 'elements.look'; node: NodeSelector; elements: ElementSelector; look: 'color' | 'visible' | 'highlight'; value: unknown }
+  | { type: 'elements.look'; node: NodeSelector; elements: ElementSelector; look: 'color' | 'visible' | 'highlight' | 'ghost'; value: unknown }
   | { type: 'elements.isolate'; node: NodeSelector; elements: ElementSelector | null }
   | { type: 'elements.clear'; node: NodeSelector }
   | { type: 'data.push'; source: string; records: unknown }
