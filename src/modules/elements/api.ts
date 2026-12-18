@@ -4,7 +4,7 @@
 export { ElementModelNode, ELEMENT_CHUNK_PREFIX } from "../../core/scene/nodes/elementModelNode";
 export { ELEMENT_SHADINGS, ELEMENT_LOOK_DEFAULTS } from "../../core/scene/nodes/elementModelNode";
 export type { ElementLook, ElementKeyBy, ElementShading } from "../../core/scene/nodes/elementModelNode";
-export { encodeRanges, decodeRanges, parseElementTable, elementProperty, elementAtIndex } from "../../elements/elementData";
+export { encodeRanges, decodeRanges, parseElementTable, elementProperty, elementPropertyUnit, elementAtIndex } from "../../elements/elementData";
 export type { ElementTable, ElementModelData, ElementInfo, ElementProperties, ElementPropertyValue } from "../../elements/elementData";
 export { encodeWords, decodeWords } from "../../elements/elementData";
 export { batchElements, packColor, unpackColor } from "../../elements/batchElements";

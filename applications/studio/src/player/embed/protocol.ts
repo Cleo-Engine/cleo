@@ -87,6 +87,8 @@ export interface ElementInfo {
   globalId: string;
   name: string;
   type: string;
+  /** Its type's name in its source (`Basic Wall:Exterior 300`), '' for none; absent from an older application. */
+  typeName?: string;
   storey: string | null;
 }
 

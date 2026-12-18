@@ -7,7 +7,7 @@ import { ElementStates, ELEMENT_GHOST, ELEMENT_HIDDEN, ELEMENT_HIGHLIGHT } from 
 import { ContentReveal } from "./contentSource";
 import type { BoundAssetAccess, BoundAssetRequest, BoundAssetState, BoundAssetTarget, BoundElementOptions } from "../boundAsset";
 import {
-    decodeRanges, decodeWords, elementAtIndex, elementProperty, parseElementTable,
+    decodeRanges, decodeWords, elementAtIndex, elementProperty, elementPropertyUnit, parseElementTable,
     type ElementInfo, type ElementModelData, type ElementProperties, type ElementPropertyValue, type ElementTable,
 } from "../../../elements/elementData";
 
@@ -37,7 +37,7 @@ export const ELEMENT_LOOK_DEFAULTS = {
 };
 
 /** How an element is picked out by a key: its source id, its name, its type, or one of its properties. */
-export type ElementKeyBy = 'globalId' | 'name' | 'type' | 'property';
+export type ElementKeyBy = 'globalId' | 'name' | 'type' | 'typeName' | 'property';
 
 /** What a batch node is marked with for the renderer's edge pass (render/elementEdges.ts ElementEdgeMark). */
 interface EdgeMark {
@@ -124,7 +124,7 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     private _ghostOpacity = ELEMENT_LOOK_DEFAULTS.ghostOpacity;
     private _edgeColor: [number, number, number] = [...ELEMENT_LOOK_DEFAULTS.edgeColor];
     private _flatColor: [number, number, number] = [...ELEMENT_LOOK_DEFAULTS.flatColor];
-    private _elementLookup: Map<string, number> | null = null;
+    private _elementLookup: { ids: Map<string, number>; names: Map<string, number> } | null = null;
     /** Live values written over the element table's properties (setElementProperty): runtime only, never saved. */
     private _liveProperties = new Map<number, ElementProperties>();
     private _elementVersion = 0;
@@ -149,19 +149,30 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         const t = this._elementTable;
         if (!(index >= 0 && index < t.globalIds.length)) return null;
         const storey = t.storey[index];
-        return { index, globalId: t.globalIds[index], name: t.names[index], type: t.types[index], storey: storey >= 0 ? t.storeys[storey] ?? null : null };
+        return {
+            index, globalId: t.globalIds[index], name: t.names[index], type: t.types[index], typeName: t.typeNames?.[index] ?? '',
+            storey: storey >= 0 ? t.storeys[storey] ?? null : null,
+        };
     }
 
-    /** The element whose source id (or, failing that, name) is `key`; -1 when none is. */
+    /**
+     * The element whose source id is `key`, or failing that whose name is; -1 when none is. Two elements with one id (a
+     * file exported badly) or one name: the first.
+     */
     public findElement(key: string): number {
         if (!this._elementLookup) {
-            const map = new Map<string, number>();
+            const ids = new Map<string, number>(), names = new Map<string, number>();
             const t = this._elementTable;
-            for (let i = t.names.length - 1; i >= 0; i--) if (t.names[i]) map.set(t.names[i], i);
-            for (let i = t.globalIds.length - 1; i >= 0; i--) if (t.globalIds[i]) map.set(t.globalIds[i], i);
-            this._elementLookup = map;
+            for (let i = 0; i < t.globalIds.length; i++) if (t.globalIds[i] && !ids.has(t.globalIds[i])) ids.set(t.globalIds[i], i);
+            for (let i = 0; i < t.names.length; i++) if (t.names[i] && !names.has(t.names[i])) names.set(t.names[i], i);
+            this._elementLookup = { ids, names };
         }
-        return this._elementLookup.get(key) ?? -1;
+        return this._elementLookup.ids.get(key) ?? this._elementLookup.names.get(key) ?? -1;
+    }
+
+    /** The unit of an element's property (`Set.Property`, or a bare name), '' when its source names none. */
+    public elementPropertyUnit(index: number, path: string): string {
+        return elementPropertyUnit(this._elementTable, this._elementTable.properties[index] ?? null, path);
     }
 
     /** Moves each time it takes new element data: what a Data Binding matching its elements looks for again on. */
@@ -224,6 +235,7 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
             case 'globalId': return t.globalIds[index] ?? '';
             case 'name': return t.names[index] ?? '';
             case 'type': return t.types[index] ?? '';
+            case 'typeName': return t.typeNames?.[index] ?? '';
             case 'property': { const v = this.elementProperty(index, property); return v === undefined ? '' : String(v); }
         }
     }

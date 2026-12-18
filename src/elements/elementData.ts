@@ -29,6 +29,10 @@ export interface ElementTable {
     storey: number[];
     storeys: string[];
     properties: (ElementProperties | null)[];
+    /** Each element's type's name in its source (`Basic Wall:Exterior 300`), '' for none; absent when no element has one. */
+    typeNames?: string[];
+    /** Each property's unit by `Set.Property` (`Pset_SpaceCommon.NetFloorArea` → `m²`), where the source names one. */
+    units?: Record<string, string>;
 }
 
 export interface ElementModelData {
@@ -48,6 +52,8 @@ export interface ElementInfo {
     globalId: string;
     name: string;
     type: string;
+    /** Its type's name in its source, '' for none. */
+    typeName: string;
     storey: string | null;
 }
 
@@ -103,7 +109,25 @@ export function parseElementTable(raw: unknown): ElementTable {
             const p = Array.isArray(r.properties) ? r.properties[i] : null;
             return p && typeof p === 'object' ? p as ElementProperties : null;
         }),
+        ...(Array.isArray(r.typeNames) ? { typeNames: strings(r.typeNames, count) } : {}),
+        ...(r.units && typeof r.units === 'object' ? { units: stringRecord(r.units) } : {}),
     };
+}
+
+/** The entries of `v` whose values are text. */
+function stringRecord(v: object): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const [k, x] of Object.entries(v)) if (typeof x === 'string') out[k] = x;
+    return out;
+}
+
+/** The unit of property `path` (`Set.Property`, or a bare name looked for in every set of `props`), '' for none. */
+export function elementPropertyUnit(table: Pick<ElementTable, 'units'>, props: ElementProperties | null, path: string): string {
+    const units = table.units;
+    if (!units || !path) return '';
+    if (units[path]) return units[path];
+    for (const [set, values] of Object.entries(props ?? {})) if (values && path in values) return units[`${set}.${path}`] ?? '';
+    return '';
 }
 
 /** A property of an element by `Set.Property` (or a bare property name, looked for in every set). */

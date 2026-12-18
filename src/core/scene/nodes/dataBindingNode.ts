@@ -42,15 +42,15 @@ export type DataMatchIn = 'children' | 'group' | 'elements';
  * What a node or an element is matched to a record's key by: its name, or one of its variables (a node); its id in
  * its source, its type, or one of its properties by `Set.Property` (an element; Variable names the property).
  */
-export type DataMatchBy = 'name' | 'variable' | 'globalId' | 'type' | 'property';
-const MATCH_BYS: readonly DataMatchBy[] = ['name', 'variable', 'globalId', 'type', 'property'];
+export type DataMatchBy = 'name' | 'variable' | 'globalId' | 'type' | 'typeName' | 'property';
+const MATCH_BYS: readonly DataMatchBy[] = ['name', 'variable', 'globalId', 'type', 'typeName', 'property'];
 
 /** What an Element Model offers a binding (duck-typed: the elements feature is not this one's to import). */
 interface ElementTarget {
     elementCount: number;
     /** Moves when its elements change (new element data): what makes a binding match them again. */
     elementVersion?: number;
-    elementKey(index: number, by: 'globalId' | 'name' | 'type' | 'property', property?: string): string;
+    elementKey(index: number, by: Exclude<DataMatchBy, 'variable'>, property?: string): string;
     setElementLook(index: number, look: 'color' | 'visible' | 'highlight' | 'ghost', value: unknown): boolean;
     elementColor(index: number): readonly number[] | null;
     setElementProperty?(index: number, path: string, value: string | number | boolean | null): boolean;

@@ -104,7 +104,7 @@ describe('an Element Model', () => {
         const { node } = building();
         expect(node.elementCount).toBe(6);
         expect(chunkModels(node)).toHaveLength(2);
-        expect(node.element(4)).toEqual({ index: 4, globalId: 'P1', name: 'Pump A', type: 'IFCPUMP', storey: 'First' });
+        expect(node.element(4)).toEqual({ index: 4, globalId: 'P1', name: 'Pump A', type: 'IFCPUMP', typeName: '', storey: 'First' });
         expect(node.findElement('D1')).toBe(3);
         expect(node.findElement('Pump B')).toBe(5);
         expect(node.elementProperty(5, 'Pset_Pump.Tag')).toBe('P-102');
@@ -357,5 +357,37 @@ describe('an Element Model with elements that have no geometry', () => {
         node.clearLooks();
         node.applyLooks();
         expect(chunkNodes(node).every(c => c.visible)).toBe(true);
+    });
+});
+
+describe('an Element Model\'s ids, type names and units', () => {
+    it('finds by GlobalId before name, and the first of two that share one', () => {
+        const { node } = building(e => {
+            e.names[1] = 'W3';
+            e.globalIds[5] = 'P1';
+        });
+        expect(node.findElement('W3')).toBe(2);
+        expect(node.findElement('P1')).toBe(4);
+        expect(node.findElement('Wall 1')).toBe(0);
+    });
+
+    it('reads type names and matches elements by them', () => {
+        const { node } = building(e => { e.typeNames = ['Basic Wall:300', 'Basic Wall:300', 'Basic Wall:200', '', 'Pump:A', 'Pump:A']; });
+        expect(node.element(2)!.typeName).toBe('Basic Wall:200');
+        expect(node.element(3)!.typeName).toBe('');
+        expect(node.elementKey(4, 'typeName')).toBe('Pump:A');
+        expect(node.elementsWhere(i => i.typeName === 'Basic Wall:300')).toEqual([0, 1]);
+    });
+
+    it('names a property\'s unit by its set and name, or by its name alone', () => {
+        const { node } = building(e => {
+            (e as any).units = { 'Pset_Pump.Flow': 'm³/h', bad: 4 };
+            e.properties[4] = { Pset_Pump: { Tag: 'P-101', Flow: 12 } };
+        });
+        expect(node.elements.units).toEqual({ 'Pset_Pump.Flow': 'm³/h' });
+        expect(node.elementPropertyUnit(4, 'Pset_Pump.Flow')).toBe('m³/h');
+        expect(node.elementPropertyUnit(4, 'Flow')).toBe('m³/h');
+        expect(node.elementPropertyUnit(4, 'Tag')).toBe('');
+        expect(node.elementPropertyUnit(0, 'Flow')).toBe('');
     });
 });

@@ -33,7 +33,7 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
     if (!q) return []
     const out: number[] = []
     for (let i = 0; i < t.globalIds.length && out.length < MAX_FOUND; i++)
-      if (t.names[i].toLowerCase().includes(q) || t.globalIds[i].toLowerCase() === q || t.types[i].toLowerCase().includes(q)) out.push(i)
+      if (t.names[i].toLowerCase().includes(q) || t.globalIds[i].toLowerCase() === q || t.types[i].toLowerCase().includes(q) || (t.typeNames?.[i] ?? '').toLowerCase().includes(q)) out.push(i)
     return out
   }, [query, t])
 
@@ -134,7 +134,7 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
           ))}
 
           <SectionTitle title='Find' className='mt-3 mb-1' />
-          <TextInput className='w-full' value={query} placeholder='Name, type or GlobalId' onChange={setQuery} />
+          <TextInput className='w-full' value={query} placeholder='Name, type, type name or GlobalId' onChange={setQuery} />
           <div className='mt-1 flex max-h-48 flex-col overflow-auto'>
             {found.map(i => (
               <button key={i} className={cn('truncate rounded px-1 py-0.5 text-left text-ui-sm hover:bg-control', picked === i && 'bg-control')}
@@ -151,12 +151,13 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
               <div className='flex flex-col gap-0.5 text-ui-sm'>
                 <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>GlobalId</span><span className='truncate font-mono'>{info.globalId}</span></div>
                 <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>Type</span><span>{info.type}</span></div>
+                {info.typeName && <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>Type name</span><span className='truncate' title={info.typeName}>{info.typeName}</span></div>}
                 {info.storey && <div className='flex gap-2'><span className={cn(labelClass, 'w-[92px]')}>Storey</span><span>{info.storey}</span></div>}
                 {props && Object.entries(props).map(([set, values]) => (
                   <div key={set} className='mt-1'>
                     <div className='text-muted'>{set}</div>
                     {Object.entries(values).map(([k, v]) => (
-                      <div key={k} className='flex gap-2 pl-2'><span className={cn(labelClass, 'w-[120px] truncate')} title={`${set}.${k}`}>{k}</span><span className='truncate'>{String(v)}</span></div>
+                      <div key={k} className='flex gap-2 pl-2'><span className={cn(labelClass, 'w-[120px] truncate')} title={`${set}.${k}`}>{k}</span><span className='truncate'>{String(v)}{typeof v === 'number' && node.elementPropertyUnit(picked!, `${set}.${k}`) ? ` ${node.elementPropertyUnit(picked!, `${set}.${k}`)}` : ''}</span></div>
                     ))}
                   </div>
                 ))}

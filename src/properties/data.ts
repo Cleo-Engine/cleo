@@ -66,7 +66,7 @@ declareProperties(DataBindingNode, 'Data Binding', [
         { key: 'matchGroup', label: 'Group', type: String, when: n => matching(n) && n.matchIn === 'group' },
         {
             key: 'matchBy', label: 'Match by', when: matching,
-            type: Choice(['name', 'variable', 'globalId', 'type', 'property'], ['Name', 'Variable', 'Element id', 'Element type', 'Element property']),
+            type: Choice(['name', 'variable', 'globalId', 'type', 'typeName', 'property'], ['Name', 'Variable', 'Element id', 'Element type', 'Element type name', 'Element property']),
         },
         { key: 'matchVariable', label: 'Variable', type: String, when: n => matching(n) && (n.matchBy === 'variable' || n.matchBy === 'property') },
     ]) },

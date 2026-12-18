@@ -12,7 +12,7 @@ It is the **CAD & BIM models** feature (Project ▸ Features ▸ Data).
    parts into batches (each part keeping its own colour), and makes a model of it in the folder you are in.
 2. **Place the model** in the scene like any other.
 3. **Bind it to data**: a [Data Binding](data.md#data-binding) under it, **Writes to** ▸ Matching nodes, **Match in** ▸
-   Elements of a model, matching each record's key to an element's GlobalId (**Element id**), type or a property
+   Elements of a model, matching each record's key to an element's GlobalId (**Element id**), type, type name or a property
    (**Element property**, as `Pset_Pump.Tag`), writes a colour, a visibility, a highlight or a ghost per element, or a
    live value each element then holds as a property (**Property** `properties.Work.Status`).
 
@@ -30,7 +30,7 @@ not saved, and Play starts with every element as imported.
 | **Storeys** | Each storey, with a switch to show or hide everything on it, and how many elements it holds. |
 | **Types** | Each element type, most common first, with a switch to show or hide every element of it. |
 | **Find** | Search by name, type or GlobalId. Click an element to highlight it and see its properties. |
-| **Properties** | The found element's GlobalId, type, storey and property sets. |
+| **Properties** | The found element's GlobalId, type, type name, storey and property sets, numbers with their units. |
 | **Colour by** | A property (`Pset_SpaceCommon.NetFloorArea`) to colour every element by, from blue (lowest) to red (highest). **Clear looks** puts every element back as imported. |
 
 ## Look
@@ -87,7 +87,7 @@ elements writes only those whose readings arrived. The numbers, and how they wer
 A script reaches an element by its GlobalId or name: `findElement('2O2Fr$t4X7Zf8NOew3FLOH')`, then `setColor(i,
 [1, 0, 0])`, `setVisible(i, false)`, `highlight(i)`, `setGhosted(i)`, `isolate([...])` or `clearLooks()`; `shading`,
 `ghostHidden`, `ghostColor` and `ghostOpacity` set the look; `element(i)` and
-`elementProperty(i, 'Pset_WallCommon.FireRating')` read it. `setElementProperty(i, 'Work.Status', 'open')` gives it a
+`elementProperty(i, 'Pset_WallCommon.FireRating')` read it (`elementPropertyUnit(i, path)` its unit, `element(i).typeName` its type's name). `setElementProperty(i, 'Work.Status', 'open')` gives it a
 live value (never saved), read like its own properties; `clearLiveProperties()` takes them all away. A raycast hit on the model's batches names its element
 with `elementOfHit(hit.node, hit.triangle)`.
 
@@ -100,8 +100,16 @@ A page that embeds the application gets the element in its picks (`hit.element`)
 - Elements with no geometry of their own (an assembly whose parts are drawn, a sensor, a space without a body) and
   elements whose geometry the reader could not make: in the table, found, matched and coloured like any other, never
   drawn. Openings are not elements.
-- Its GlobalId, name, type, storey, and its property and quantity sets (single values: text, numbers, on/off).
-- Not kept: textures, the file's materials beyond their colour, openings' relations, and geometry an element draws as
-  lines or points only.
+- Its GlobalId, name, type, its type's name (`Basic Wall:Exterior 300`), storey, and its property and quantity sets:
+  - its type's sets first (where BIM tools put the manufacturer, the model and most shared values), then its own,
+    which win property by property; two sets of one name are merged;
+  - single values (text, numbers, on/off; an unknown logical reads `UNKNOWN`), enumerations and lists (one value as
+    itself, several joined with `, `), a bounded value as `Name.Upper`, `Name.Lower` and `Name.SetPoint`, a complex
+    property's parts as `Name.Part`, and every quantity;
+  - each value's unit, where the file names one (`mm`, `m²`, `kW·m⁻²·K⁻¹`): values stay in the file's units (a length in
+    a millimetre model is in millimetres), only the geometry is in metres.
+- A GlobalId held twice, or not written as IFC writes them, is reported; finding or binding by it reaches the first.
+- Not kept: textures, the file's materials beyond their colour, openings' relations, geometry an element draws as
+  lines or points only, table and reference properties, and predefined property sets (door linings, window panels).
 - Colours are kept to 8 bits a channel; an element file keeps positions to 1/65535 of its batch's box (under a
   millimetre for a batch 60 m across).

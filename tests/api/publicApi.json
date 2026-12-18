@@ -2075,6 +2075,7 @@
     "elementAtIndex": "function feature",
     "elementModelDataFromBatches": "function feature",
     "elementProperty": "function feature",
+    "elementPropertyUnit": "function feature",
     "elementTocLength": "function feature",
     "emissiveExposureWeightOf": "function runtime",
     "emptySceneMemory": "function runtime",

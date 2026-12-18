@@ -8,7 +8,7 @@
 // the origin; `origin` says where that origin was in the file's coordinates. The parts it reads are in utils/ifc/.
 
 import { batchElements, type ElementBatch, type ElementPiece } from 'cleo/elements/batchElements'
-import type { ElementProperties } from 'cleo/elements/elementData'
+import type { ElementTable } from 'cleo/elements/elementData'
 import { ImportIssues, type ImportReport } from 'cleo/elements/importReport'
 import { streamGeometry } from './ifc/geometry'
 import { IfcLines, text } from './ifc/lines'
@@ -47,14 +47,7 @@ export type IfcBatch = ElementBatch
 export interface IfcReadResult {
   schema: string
   batches: IfcBatch[]
-  elements: {
-    globalIds: string[]
-    names: string[]
-    types: string[]
-    storey: number[]
-    storeys: string[]
-    properties: (ElementProperties | null)[]
-  }
+  elements: ElementTable
   origin: [number, number, number]
   triangles: number
   /** What the file held that was not kept, and what could not be read. */
@@ -66,6 +59,9 @@ export interface IfcReadResult {
  * drawn) and virtual elements (boundaries between spaces).
  */
 const NOT_ELEMENTS = new Set(['IfcOpeningElement', 'IfcOpeningStandardCase', 'IfcVirtualElement'])
+
+/** A GlobalId as IFC writes it: 128 bits in 22 characters of its own base64, the first 0 to 3. */
+export const IFC_GLOBAL_ID = /^[0-3][0-9A-Za-z_$]{21}$/
 
 /** The reader's name and version, for the report. */
 function readerName(api: IfcReader): string {
@@ -79,7 +75,7 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
   const modelID = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: true })
   try {
     const schema = api.GetModelSchema(modelID)
-    const lines = new IfcLines(api, modelID, issues)
+    const lines = new IfcLines(api, modelID, issues, bytes)
     const elementOf = new Map<number, number>()
     const expressIds: number[] = []
     const element = (expressID: number): number => {
@@ -120,9 +116,21 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
 
     onProgress(0.8, 'Reading the elements')
     const globalIds: string[] = [], names: string[] = [], types: string[] = []
+    const seen = new Set<string>()
     for (const id of expressIds) {
       const line = lines.get(id)
-      globalIds.push(text(line?.GlobalId) || `#${id}`)
+      let globalId = text(line?.GlobalId)
+      if (!globalId) {
+        issues.note('missing-global-id', 'warning', 'Elements with no GlobalId are named by their line (#id) instead, which changes between exports.', id)
+        globalId = `#${id}`
+      } else if (!IFC_GLOBAL_ID.test(globalId)) {
+        issues.note('invalid-global-id', 'warning', 'GlobalIds that are not 22 characters of the IFC alphabet: the file may have been edited by hand or exported badly.', globalId)
+      }
+      if (seen.has(globalId)) {
+        issues.note('duplicate-global-id', 'warning', 'GlobalIds held by more than one element: finding one by it, or binding data to it, reaches the first.', globalId)
+      }
+      seen.add(globalId)
+      globalIds.push(globalId)
       names.push(text(line?.Name))
       types.push(lines.typeName(line))
     }
@@ -131,7 +139,7 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
     const storeys = await readStoreys(lines, elementOf, expressIds.length)
 
     onProgress(0.9, 'Reading the property sets')
-    const properties = readProperties(lines, elementOf, expressIds.length)
+    const { properties, units, typeNames } = readProperties(lines, elementOf, expressIds.length)
 
     // Where the reader's origin was in the file: its coordination matrix moved the model by -origin.
     const cm = api.GetCoordinationMatrix(modelID)
@@ -142,7 +150,11 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
     return {
       schema,
       batches: batchElements(pieces),
-      elements: { globalIds, names, types, storey: storeys.of, storeys: storeys.names, properties },
+      elements: {
+        globalIds, names, types, storey: storeys.of, storeys: storeys.names, properties,
+        ...(typeNames.some(Boolean) ? { typeNames } : {}),
+        ...(Object.keys(units).length ? { units } : {}),
+      },
       origin,
       triangles,
       report: { reader: readerName(api), elements: expressIds.length, drawn, issues: issues.list() },
