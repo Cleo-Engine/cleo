@@ -1,11 +1,14 @@
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
 import { ModelNode } from "./modelNode";
-import { Model, type Submesh } from "../../../graphics/model";
+import { Model } from "../../../graphics/model";
 import { Material } from "../../../graphics/material";
+import { ElementStates, ELEMENT_GHOST, ELEMENT_HIDDEN, ELEMENT_HIGHLIGHT } from "../../../graphics/elementStates";
+import { ContentReveal } from "./contentSource";
+import type { BoundAssetAccess, BoundAssetRequest, BoundAssetState, BoundAssetTarget, BoundElementOptions } from "../boundAsset";
 import {
-    decodeRanges, elementAtIndex, elementProperty, parseElementTable,
-    type ElementInfo, type ElementModelData, type ElementPropertyValue, type ElementTable,
+    decodeRanges, decodeWords, elementAtIndex, elementProperty, parseElementTable,
+    type ElementInfo, type ElementModelData, type ElementProperties, type ElementPropertyValue, type ElementTable,
 } from "../../../elements/elementData";
 
 /** The prefix of the child nodes an Element Model draws its batches with: never saved, never in the tree. */
@@ -36,11 +39,6 @@ export const ELEMENT_LOOK_DEFAULTS = {
 /** How an element is picked out by a key: its source id, its name, its type, or one of its properties. */
 export type ElementKeyBy = 'globalId' | 'name' | 'type' | 'property';
 
-/** Colours are kept to steps of 1/64 per channel, so a heat map shares materials and draws in a few ranges. */
-const COLOR_STEPS = 64;
-/** What a highlighted element glows with. */
-const HIGHLIGHT_EMISSIVE = [0.9, 0.55, 0.1];
-
 /** What a batch node is marked with for the renderer's edge pass (render/elementEdges.ts ElementEdgeMark). */
 interface EdgeMark {
     kind: 'ghost' | 'solid';
@@ -53,43 +51,73 @@ type BatchNode = ModelNode & { elementEdges?: EdgeMark | null };
 interface Chunk {
     node: BatchNode;
     model: Model;
-    /** Its ghosts: the same geometry (and mesh), drawn faint and see-through with the ghost material. */
+    /** Its ghosts: the same geometry, mesh and element states, drawn faint and see-through with the ghost material. */
     ghostNode: BatchNode;
     ghostModel: Model;
     ghost: Material | null;
-    /** [element, first index, index count] triples, by first index. */
+    /** Each vertex's element look (graphics/elementStates.ts), shared by its solid and ghost models. */
+    states: ElementStates;
+    /** The same bytes, a word a vertex. */
+    words: Uint32Array;
+    /** [element, first index, index count] triples, by first index: what a pick's triangle is looked up in. */
     ranges: Uint32Array;
     base: Material;
-    /** The base material as JSON, what a coloured or highlighted copy is made from. */
+    /** The base material made plain (no images), what the Flat look draws with; made when first wanted. */
+    flat: Material | null;
+    /** The base material as JSON, what its plain and ghost copies are made from. */
     baseJson: any;
-    looks: Map<string, Material>;
+    /** Its base colour (linear), what an element of it with no colour of its own is drawn in. */
+    color: [number, number, number];
+    /** How many of its element runs are drawn solid, and as ghosts. */
+    solid: number;
+    ghosts: number;
 }
 
-/** An element's look key for a ghost (see `_lookKey`). */
-const GHOST = 'ghost';
+/** What an element is drawn as. */
+const SOLID = 0, HIDDEN = 1, GHOST = 2;
 /** How a ghost's edges are drawn: darker than its fill, more opaque. */
 const GHOST_EDGE_SHADE = 0.55;
 const GHOST_EDGE_OPACITY = 0.55;
 
 /**
+ * Where each element's vertices are, over every batch: element `e`'s runs are `first[e]..first[e + 1]` of the run
+ * arrays, each a span of one batch's vertices (most elements have one run; one with parts of several colours or
+ * vertices shared out of order, more).
+ */
+interface ElementRuns {
+    first: Uint32Array;
+    chunk: Uint16Array;
+    vertex: Uint32Array;
+    count: Uint32Array;
+    /** The run's own colour (r, g, b bytes in a word, as the states hold them): its range's, else its batch's. */
+    color: Uint32Array;
+}
+
+/**
  * An Element Model: a CAD or BIM model of thousands of parts, drawn as a few merged batches (src/elements). Each part
  * (an element: a wall, a door, a pump) keeps its identity in the element table — its id in the source, name, type,
- * storey and property sets — and can be coloured, hidden or highlighted on its own: what a digital twin shows a
- * sensor's reading or a fault on. Its batches draw through child Model nodes (`__element_chunk__N`) that are never
- * saved; a look changes which ranges of their index buffers draw with which material, nothing is uploaded again.
+ * storey and property sets — and can be coloured, hidden, highlighted or ghosted on its own: what a digital twin
+ * shows a sensor's reading or a fault on. Its batches draw through child Model nodes (`__element_chunk__N`) that are
+ * never saved, one draw each whatever their elements look like: every vertex carries its element's look
+ * (graphics/elementStates.ts), so a look change rewrites only that element's vertices' four bytes each.
  *
  * Import one from an IFC file (Studio); colour and pick its elements from scripts, a Data Binding matching elements,
  * or the page that embeds the application.
  */
-export class ElementModelNode extends Node {
+export class ElementModelNode extends Node implements BoundAssetTarget {
     private _elementData: ElementModelData | null = null;
     private _elementTable: ElementTable = parseElementTable(null);
     private _elementChunks: Chunk[] = [];
+    private _elementRuns: ElementRuns | null = null;
+    /** What each element is drawn as now (SOLID, HIDDEN, GHOST): its batches' counts follow it. */
+    private _elementClass = new Uint8Array(0);
     private _elementColor = new Map<number, number[]>();
     private _elementHidden = new Set<number>();
     private _elementHighlight = new Set<number>();
     private _elementGhost = new Set<number>();
-    private _elementsDirty = false;
+    /** Elements whose look changed since it was last written; every element when `_allDirty`. */
+    private _dirtyElements = new Set<number>();
+    private _allDirty = false;
     private _shading: ElementShading = ELEMENT_LOOK_DEFAULTS.shading;
     private _ghostHidden = ELEMENT_LOOK_DEFAULTS.ghostHidden;
     private _ghostColor: [number, number, number] = [...ELEMENT_LOOK_DEFAULTS.ghostColor];
@@ -97,6 +125,9 @@ export class ElementModelNode extends Node {
     private _edgeColor: [number, number, number] = [...ELEMENT_LOOK_DEFAULTS.edgeColor];
     private _flatColor: [number, number, number] = [...ELEMENT_LOOK_DEFAULTS.flatColor];
     private _elementLookup: Map<string, number> | null = null;
+    /** Live values written over the element table's properties (setElementProperty): runtime only, never saved. */
+    private _liveProperties = new Map<number, ElementProperties>();
+    private _elementVersion = 0;
 
     constructor(name: string, id: string = uuidv4()) {
         super(name, 'elementModel', id);
@@ -108,6 +139,8 @@ export class ElementModelNode extends Node {
     public get elementCount(): number { return this._elementTable.globalIds.length; }
     /** The element table. */
     public get elements(): Readonly<ElementTable> { return this._elementTable; }
+    /** The element data it shows: its own, or what a Data Binding brought (see {@link boundAssetState}). */
+    public get elementData(): Readonly<ElementModelData> | null { return this._elementData; }
     /** Where the source's coordinates were moved by at import, in metres. */
     public get origin(): [number, number, number] { return this._elementData?.origin ?? [0, 0, 0]; }
 
@@ -131,15 +164,58 @@ export class ElementModelNode extends Node {
         return this._elementLookup.get(key) ?? -1;
     }
 
-    /** A property of element `index` by `Set.Property`, or a bare property name. */
+    /** Moves each time it takes new element data: what a Data Binding matching its elements looks for again on. */
+    public get elementVersion(): number { return this._elementVersion; }
+
+    /** A property of element `index` by `Set.Property`, or a bare property name: its live value first (setElementProperty). */
     public elementProperty(index: number, path: string): ElementPropertyValue | undefined {
+        const live = this._liveProperties.get(index);
+        if (live) { const v = elementProperty(live, path); if (v !== undefined) return v; }
         return elementProperty(this._elementTable.properties[index] ?? null, path);
     }
 
-    /** Element `index`'s property sets. */
+    /** Element `index`'s property sets, its live values over those it was imported with. */
     public elementProperties(index: number): ElementTable['properties'][number] {
-        return this._elementTable.properties[index] ?? null;
+        const own = this._elementTable.properties[index] ?? null;
+        const live = this._liveProperties.get(index);
+        if (!live) return own;
+        const out: ElementProperties = {};
+        for (const [set, values] of Object.entries(own ?? {})) out[set] = { ...values };
+        for (const [set, values] of Object.entries(live)) out[set] = { ...out[set], ...values };
+        return out;
     }
+
+    /** Element `index`'s live values alone (what {@link setElementProperty} wrote), or null. */
+    public liveProperties(index: number): Readonly<ElementProperties> | null {
+        return this._liveProperties.get(index) ?? null;
+    }
+
+    /**
+     * Write a live value of element `index` (a sensor's reading, a work order's status) by `Set.Property`, or a bare name
+     * (kept in the set `Live`); `null` takes it away. It reads like the element's own properties — in scripts, the
+     * Properties section, the page's picks — and can be matched and coloured by, but is never saved.
+     */
+    public setElementProperty(index: number, path: string, value: ElementPropertyValue | null): boolean {
+        if (!(index >= 0 && index < this.elementCount) || !path) return false;
+        if (value !== null && typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') return false;
+        const dot = path.indexOf('.');
+        const set = dot > 0 ? path.slice(0, dot) : 'Live', name = dot > 0 ? path.slice(dot + 1) : path;
+        if (!name) return false;
+        let live = this._liveProperties.get(index);
+        if (value === null) {
+            if (!live?.[set]) return true;
+            delete live[set][name];
+            if (!Object.keys(live[set]).length) delete live[set];
+            if (!Object.keys(live).length) this._liveProperties.delete(index);
+            return true;
+        }
+        if (!live) this._liveProperties.set(index, live = {});
+        (live[set] ??= {})[name] = value;
+        return true;
+    }
+
+    /** Every live value gone: the elements read as imported. */
+    public clearLiveProperties(): void { this._liveProperties.clear(); }
 
     /** The key element `index` is picked out by (see {@link ElementKeyBy}), as text; '' for none. */
     public elementKey(index: number, by: ElementKeyBy, property = ''): string {
@@ -181,7 +257,7 @@ export class ElementModelNode extends Node {
     public set ghostHidden(value: boolean) {
         if (!!value === this._ghostHidden) return;
         this._ghostHidden = !!value;
-        this._elementsDirty = true;
+        this._allDirty = true;
     }
 
     /** A ghost's colour (linear 0..1); its edges are a darker shade of it. */
@@ -213,10 +289,10 @@ export class ElementModelNode extends Node {
         this._lookChanged();
     }
 
-    /** A setting the materials are made from changed: they are made again. */
+    /** A setting the materials or every element's look are made from changed: they are made again. */
     private _lookChanged(): void {
-        for (const chunk of this._elementChunks) { chunk.looks.clear(); chunk.ghost = null; }
-        this._elementsDirty = true;
+        for (const chunk of this._elementChunks) chunk.ghost = null;
+        this._allDirty = true;
     }
 
     // ---- How its elements look -----------------------------------------------------------------------------
@@ -226,18 +302,22 @@ export class ElementModelNode extends Node {
         for (const i of this._each(elements)) {
             if (color && color.length >= 3) this._elementColor.set(i, [color[0], color[1], color[2]]);
             else this._elementColor.delete(i);
+            this._dirtyElements.add(i);
         }
-        this._elementsDirty = true;
     }
 
     public setVisible(elements: number | readonly number[], visible: boolean): void {
-        for (const i of this._each(elements)) { if (visible) this._elementHidden.delete(i); else this._elementHidden.add(i); }
-        this._elementsDirty = true;
+        for (const i of this._each(elements)) {
+            if (visible) this._elementHidden.delete(i); else this._elementHidden.add(i);
+            this._dirtyElements.add(i);
+        }
     }
 
     public highlight(elements: number | readonly number[], on: boolean = true): void {
-        for (const i of this._each(elements)) { if (on) this._elementHighlight.add(i); else this._elementHighlight.delete(i); }
-        this._elementsDirty = true;
+        for (const i of this._each(elements)) {
+            if (on) this._elementHighlight.add(i); else this._elementHighlight.delete(i);
+            this._dirtyElements.add(i);
+        }
     }
 
     /**
@@ -245,8 +325,10 @@ export class ElementModelNode extends Node {
      * as they were (`false`). A ghost is never picked.
      */
     public setGhosted(elements: number | readonly number[], on: boolean = true): void {
-        for (const i of this._each(elements)) { if (on) this._elementGhost.add(i); else this._elementGhost.delete(i); }
-        this._elementsDirty = true;
+        for (const i of this._each(elements)) {
+            if (on) this._elementGhost.add(i); else this._elementGhost.delete(i);
+            this._dirtyElements.add(i);
+        }
     }
 
     /** Show only `elements` (null shows them all again). */
@@ -256,7 +338,7 @@ export class ElementModelNode extends Node {
             const keep = new Set(elements);
             for (let i = 0; i < this.elementCount; i++) if (!keep.has(i)) this._elementHidden.add(i);
         }
-        this._elementsDirty = true;
+        this._allDirty = true;
     }
 
     /** Every element as authored again: no colour, none hidden, highlighted or ghosted. */
@@ -265,14 +347,14 @@ export class ElementModelNode extends Node {
         this._elementHidden.clear();
         this._elementHighlight.clear();
         this._elementGhost.clear();
-        this._elementsDirty = true;
+        this._allDirty = true;
     }
 
     public isElementVisible(index: number): boolean { return !this._elementHidden.has(index); }
     public elementColor(index: number): readonly number[] | null { return this._elementColor.get(index) ?? null; }
     public isHighlighted(index: number): boolean { return this._elementHighlight.has(index); }
     /** Whether element `index` is drawn as a ghost now: ghosted, hidden while hidden ones are ghosts, or by X-ray. */
-    public isGhost(index: number): boolean { return this._lookKey(index) === GHOST; }
+    public isGhost(index: number): boolean { return index >= 0 && index < this.elementCount && this._classOf(index) === GHOST; }
     /** Whether element `index` was ghosted by {@link setGhosted}. */
     public isGhosted(index: number): boolean { return this._elementGhost.has(index); }
 
@@ -302,45 +384,89 @@ export class ElementModelNode extends Node {
 
     public update(delta: number, time: number): void {
         super.update(delta, time);
-        if (this._elementsDirty) this.applyLooks();
+        if (this._allDirty || this._dirtyElements.size) this.applyLooks();
     }
 
-    /** Redraw every batch with the elements' looks now (each frame does it when one changed). */
+    /** Write the elements' looks now (each frame does it when one changed): only theirs, unless a setting changed. */
     public applyLooks(): void {
-        this._elementsDirty = false;
-        for (const chunk of this._elementChunks) this._applyChunk(chunk);
+        const runs = this._elementRuns;
+        if (!runs) { this._allDirty = false; this._dirtyElements.clear(); return; }
+        if (this._allDirty) {
+            for (let e = 0; e < this.elementCount; e++) this._writeElement(e);
+            this._allDirty = false;
+            this._dirtyElements.clear();
+        } else {
+            for (const e of this._dirtyElements) this._writeElement(e);
+            this._dirtyElements.clear();
+        }
+        this._applyChunks();
     }
 
-    /** An element's look: null not drawn, GHOST a ghost, else its solid look ('' as authored). */
-    private _lookKey(element: number): string | null {
-        if (this._elementGhost.has(element)) return GHOST;
-        if (this._elementHidden.has(element)) return this._ghostHidden ? GHOST : null;
-        const highlight = this._elementHighlight.has(element);
-        const c = this._elementColor.get(element);
-        if (this._shading === 'xray' && !highlight && !c) return GHOST;
-        const color = c ? c.map(v => Math.round(Math.min(1, Math.max(0, v)) * COLOR_STEPS)).join(',') : '';
-        return highlight || color ? `${highlight ? 'h' : ''}|${color}` : '';
+    /** What element `e` is drawn as, from its looks and the node's settings. */
+    private _classOf(e: number): number {
+        if (this._elementGhost.has(e)) return GHOST;
+        if (this._elementHidden.has(e)) return this._ghostHidden ? GHOST : HIDDEN;
+        if (this._shading === 'xray' && !this._elementHighlight.has(e) && !this._elementColor.has(e)) return GHOST;
+        return SOLID;
     }
 
-    private _materialFor(chunk: Chunk, key: string): Material {
+    private readonly _packScratch = new Uint8Array(4);
+    private readonly _packView = new Uint32Array(this._packScratch.buffer);
+
+    /** Write element `e`'s look into every vertex of it: one four-byte word, filled over each of its runs. */
+    private _writeElement(e: number): void {
+        const runs = this._elementRuns!;
+        const cls = this._classOf(e);
+        const before = this._elementClass[e];
+        const override = this._elementColor.get(e);
         const flat = this._shading === 'flat';
-        if (key === '' && !flat) return chunk.base;
-        let m = chunk.looks.get(key);
-        if (m) return m;
-        m = Material.parse(chunk.baseJson);
-        const [h, color] = key ? key.split('|') : ['', ''];
-        const rgb = color ? color.split(',').map(v => Number(v) / COLOR_STEPS) : flat ? this._flatColor.slice() : null;
-        if (flat) plain(m);
-        if (rgb) {
-            if (m.properties.has('baseColor')) m.properties.set('baseColor', rgb);
-            else m.properties.set('color', rgb);
+        const flags = (cls === GHOST ? ELEMENT_GHOST : cls === HIDDEN ? ELEMENT_HIDDEN : 0)
+            | (this._elementHighlight.has(e) ? ELEMENT_HIGHLIGHT : 0);
+        const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
+        const pack = this._packScratch;
+        const rgb = override ?? (flat ? this._flatColor : null);
+        if (rgb) { pack[0] = byte(rgb[0]); pack[1] = byte(rgb[1]); pack[2] = byte(rgb[2]); }
+        for (let r = runs.first[e]; r < runs.first[e + 1]; r++) {
+            const chunk = this._elementChunks[runs.chunk[r]];
+            // Its own colour (with this element's flags) when nothing replaces it.
+            if (!rgb) this._packView[0] = runs.color[r];
+            pack[3] = flags;
+            const first = runs.vertex[r], count = runs.count[r];
+            chunk.words.fill(this._packView[0], first, first + count);
+            chunk.states.markDirty(first, count);
+            if (before !== cls) {
+                if (before === SOLID) chunk.solid--; else if (before === GHOST) chunk.ghosts--;
+                if (cls === SOLID) chunk.solid++; else if (cls === GHOST) chunk.ghosts++;
+                // Which elements cast changed: a cached shadow of the batch is drawn again.
+                chunk.states.castVersion++;
+            }
         }
-        if (h) {
-            if (m.properties.has('emissiveFactor')) m.properties.set('emissiveFactor', HIGHLIGHT_EMISSIVE);
-            else m.properties.set('emissive', HIGHLIGHT_EMISSIVE);
+        this._elementClass[e] = cls;
+    }
+
+    /** Each batch's material, edges and visibility after its elements were written: one draw each, or none. */
+    private _applyChunks(): void {
+        const flat = this._shading === 'flat';
+        const c = this._ghostColor;
+        for (const chunk of this._elementChunks) {
+            chunk.model.material = flat ? this._flatFor(chunk) : chunk.base;
+            chunk.node.visible = chunk.solid > 0;
+            chunk.node.elementEdges = this._shading === 'edges' ? { kind: 'solid', color: [...this._edgeColor, 1] } : null;
+            const ghost = chunk.ghostNode;
+            ghost.visible = chunk.ghosts > 0;
+            if (chunk.ghosts > 0) {
+                chunk.ghostModel.material = this._ghostFor(chunk);
+                ghost.elementEdges = { kind: 'ghost', color: [c[0] * GHOST_EDGE_SHADE, c[1] * GHOST_EDGE_SHADE, c[2] * GHOST_EDGE_SHADE, GHOST_EDGE_OPACITY] };
+            } else ghost.elementEdges = null;
         }
-        chunk.looks.set(key, m);
-        return m;
+    }
+
+    /** A batch's Flat material: its own made plain (each element's colour comes from its look). */
+    private _flatFor(chunk: Chunk): Material {
+        if (chunk.flat) return chunk.flat;
+        const m = Material.parse(chunk.baseJson);
+        plain(m);
+        return chunk.flat = m;
     }
 
     /** A batch's ghost material: its own made faint, see-through, unshadowed and plain. */
@@ -359,82 +485,212 @@ export class ElementModelNode extends Node {
         return chunk.ghost = m;
     }
 
-    private _applyChunk(chunk: Chunk): void {
-        const r = chunk.ranges;
-        const ranges: Submesh[] = [], materials: Material[] = [], ghosts: Submesh[] = [];
-        // The run being built: consecutive elements with one look, merged into one draw.
-        let key: string | null = null, start = 0, count = 0;
-        const flush = () => {
-            if (key !== null && count > 0) {
-                if (key === GHOST) ghosts.push({ start, count });
-                else { ranges.push({ start, count }); materials.push(this._materialFor(chunk, key)); }
-            }
-            key = null;
-            count = 0;
-        };
-        for (let k = 0; k < r.length; k += 3) {
-            const look = this._lookKey(r[k]);
-            const s = r[k + 1], c = r[k + 2];
-            if (look === null) { flush(); continue; }
-            if (key === look && start + count === s) { count += c; continue; }
-            flush();
-            key = look;
-            start = s;
-            count = c;
-        }
-        flush();
-        chunk.model.setDrawRanges(ranges, materials);
-        chunk.node.elementEdges = this._shading === 'edges' ? { kind: 'solid', color: [...this._edgeColor, 1] } : null;
-        const ghost = chunk.ghostNode;
-        ghost.visible = ghosts.length > 0;
-        if (ghosts.length > 0) {
-            const material = this._ghostFor(chunk);
-            chunk.ghostModel.setDrawRanges(ghosts, ghosts.map(() => material));
-            const c = this._ghostColor;
-            ghost.elementEdges = { kind: 'ghost', color: [c[0] * GHOST_EDGE_SHADE, c[1] * GHOST_EDGE_SHADE, c[2] * GHOST_EDGE_SHADE, GHOST_EDGE_OPACITY] };
-        } else {
-            chunk.ghostModel.setDrawRanges([], []);
-            ghost.elementEdges = null;
-        }
+    /** Build the batches' Model nodes from the data shown, and where each element's vertices are in them. */
+    private _buildChunks(): void {
+        this._clearChunks();
+        const data = this._elementData;
+        if (!data) return;
+        data.models.forEach((modelJson: any, i: number) => this._addChunk(modelJson, data.ranges[i], data.colors?.[i], i));
+        this._finishRuns();
     }
 
-    /** Build the batches' Model nodes from the data. */
-    private _buildChunks(): void {
+    private _clearChunks(): void {
         for (const c of this._elementChunks) {
             this.removeChild(c.node);
             this.removeChild(c.ghostNode);
             c.model.dispose();
             c.ghostModel.dispose();
+            c.states.dispose();
         }
         this._elementChunks = [];
-        const data = this._elementData;
-        if (!data) return;
-        data.models.forEach((modelJson: any, i: number) => {
-            if (!modelJson?.geometry) return;
-            // Shared by key with its ghost batch: one geometry, and one upload where both draw in one vertex layout.
-            const geometryKey = `element:${uuidv4()}`;
-            const model = Model.parse({ ...modelJson, geometryKey });
-            const node: BatchNode = new ModelNode(`${ELEMENT_CHUNK_PREFIX}${i}`, model);
-            const baseJson = modelJson.material ?? model.material.serialize();
-            const ghostModel = Model.parse({ geometryKey, material: baseJson });
-            const ghostNode: BatchNode = new ModelNode(`${ELEMENT_CHUNK_PREFIX}ghost_${i}`, ghostModel);
-            // A ghost is never picked: a click goes through it to what is behind.
-            (ghostNode as ModelNode & { raycastNode?: () => null }).raycastNode = () => null;
-            ghostNode.visible = false;
-            this.addChild(node);
-            this.addChild(ghostNode);
-            this._elementChunks.push({ node, model, ghostNode, ghostModel, ghost: null, ranges: decodeRanges(data.ranges[i]), base: model.material, baseJson, looks: new Map() });
-        });
-        this._elementsDirty = this._elementColor.size > 0 || this._elementHidden.size > 0 || this._elementHighlight.size > 0
-            || this._elementGhost.size > 0 || this._shading !== 'shaded';
+        this._elementRuns = null;
+        this._spans = [];
+        this._elementClass = new Uint8Array(this.elementCount);
     }
 
-    /** Take new element data: its batches are built again, the looks kept by element. */
+    /** The element runs of every batch so far, before they are put in element order (`_finishRuns`). */
+    private _spans: { chunk: number; element: number; vertex: number; count: number; color: number }[] = [];
+
+    /** One batch: its solid and ghost nodes, its element states, and its elements' runs. */
+    private _addChunk(modelJson: any, rangesData: unknown, colorsData: unknown, i: number): void {
+        if (!modelJson?.geometry) return;
+        const count = this.elementCount;
+        // Shared by key with its ghost batch: one geometry, and one upload where both draw in one vertex layout.
+        const geometryKey = `element:${uuidv4()}`;
+        const model = Model.parse({ ...modelJson, geometryKey });
+        const node: BatchNode = new ModelNode(`${ELEMENT_CHUNK_PREFIX}${i}`, model);
+        const baseJson = modelJson.material ?? model.material.serialize();
+        const ghostModel = Model.parse({ geometryKey, material: baseJson });
+        const ghostNode: BatchNode = new ModelNode(`${ELEMENT_CHUNK_PREFIX}ghost_${i}`, ghostModel);
+        // A ghost is never picked: a click goes through it to what is behind.
+        (ghostNode as ModelNode & { raycastNode?: () => null }).raycastNode = () => null;
+        ghostNode.visible = false;
+        const ranges = decodeRanges(rangesData);
+        const vertices = model.geometry.vertexCount;
+        const states = new ElementStates(vertices);
+        model.elementDraw = { states, pass: 'solid' };
+        ghostModel.elementDraw = { states, pass: 'ghost' };
+        // Each vertex's range (the last to name it): a run is a span of one range's vertices.
+        const owner = new Int32Array(vertices).fill(-1);
+        const indices = model.geometry.indices;
+        for (let k = 0; k < ranges.length; k += 3) {
+            if (!(ranges[k] < count)) continue;
+            for (let j = ranges[k + 1], end = j + ranges[k + 2]; j < end; j++) owner[indices[j]] = k / 3;
+        }
+        const baseColor = model.material.properties.get('baseColor') ?? model.material.properties.get('color');
+        const color = colorOr(baseColor, [0.8, 0.8, 0.8]);
+        const own = rgbWord(color);
+        const colors = decodeWords(colorsData);
+        const chunkIndex = this._elementChunks.length;
+        for (let v = 0; v < vertices;) {
+            const k = owner[v];
+            let end = v + 1;
+            while (end < vertices && owner[end] === k) end++;
+            if (k >= 0) this._spans.push({ chunk: chunkIndex, element: ranges[k * 3], vertex: v, count: end - v,
+                                           color: k < colors.length ? colors[k] & 0x00ffffff : own });
+            v = end;
+        }
+        // A hidden element's triangles are passed through by a pick, as a ghost's are.
+        (node as ModelNode & { triangleFilter: () => (t: number) => boolean }).triangleFilter =
+            () => (t: number) => { const e = elementAtIndex(ranges, t * 3); return e < 0 || this._elementClass[e] === SOLID; };
+        this.addChild(node);
+        this.addChild(ghostNode);
+        const words = new Uint32Array(states.bytes.buffer, states.bytes.byteOffset, vertices);
+        this._elementChunks.push({ node, model, ghostNode, ghostModel, ghost: null, states, words, ranges, base: model.material,
+                                   flat: null, baseJson, color, solid: 0, ghosts: 0 });
+    }
+
+    /** Put the runs in element order (element e's are first[e]..first[e + 1]), then write every element's look. */
+    private _finishRuns(): void {
+        const count = this.elementCount;
+        const spans = this._spans;
+        const first = new Uint32Array(count + 1);
+        for (const r of spans) first[r.element + 1]++;
+        for (let e = 0; e < count; e++) first[e + 1] += first[e];
+        const at = first.slice(0, count);
+        const runs: ElementRuns = { first, chunk: new Uint16Array(spans.length), vertex: new Uint32Array(spans.length),
+                                    count: new Uint32Array(spans.length), color: new Uint32Array(spans.length) };
+        for (const c of this._elementChunks) { c.solid = 0; c.ghosts = 0; }
+        for (const r of spans) {
+            const k = at[r.element]++;
+            runs.chunk[k] = r.chunk; runs.vertex[k] = r.vertex; runs.count[k] = r.count; runs.color[k] = r.color;
+            // Every run starts solid; the first write moves it.
+            this._elementChunks[r.chunk].solid++;
+        }
+        this._elementRuns = runs;
+        if (this._elementClass.length !== count) this._elementClass = new Uint8Array(count);
+        this._elementClass.fill(SOLID);
+        this._allDirty = true;
+        this.applyLooks();
+    }
+
+    /** Bytes of element states uploaded since its batches were built (each look change costs its elements' vertices). */
+    public get elementStateBytesUploaded(): number {
+        return this._elementChunks.reduce((n, c) => n + c.states.uploadedBytes, 0);
+    }
+
+    /** Take new element data (its own, saved with it): its batches are built again. */
     public setElementData(data: ElementModelData): void {
+        this._ownData = data;
+        if (this._boundState) return;
+        this._show(data);
+    }
+
+    /** Show `data` (its own, or what a binding brought): the elements' looks and live values carried over by GlobalId. */
+    private _show(data: ElementModelData | null, batches = true): void {
+        const carried = this._carryByGlobalId();
         this._elementData = data;
-        this._elementTable = parseElementTable(data.elements);
+        this._elementVersion++;
+        this._elementTable = parseElementTable(data?.elements);
         this._elementLookup = null;
-        this._buildChunks();
+        this._restoreByGlobalId(carried);
+        if (batches) this._buildChunks();
+        else this._clearChunks();
+    }
+
+    /** The looks and live values of its elements, by GlobalId, to keep across new element data. */
+    private _carryByGlobalId() {
+        const ids = this._elementTable.globalIds;
+        const pick = <T>(map: Map<number, T>) => [...map].map(([i, v]) => [ids[i], v] as const).filter(([id]) => !!id);
+        const out = {
+            color: pick(this._elementColor), live: pick(this._liveProperties),
+            hidden: [...this._elementHidden].map(i => ids[i]), highlight: [...this._elementHighlight].map(i => ids[i]),
+            ghost: [...this._elementGhost].map(i => ids[i]),
+        };
+        this._elementColor = new Map(); this._liveProperties = new Map();
+        this._elementHidden = new Set(); this._elementHighlight = new Set(); this._elementGhost = new Set();
+        this._dirtyElements.clear();
+        return out;
+    }
+
+    private _restoreByGlobalId(carried: ReturnType<ElementModelNode['_carryByGlobalId']>): void {
+        const index = new Map<string, number>();
+        this._elementTable.globalIds.forEach((id, i) => { if (id) index.set(id, i); });
+        const at = (id: string | undefined) => (id ? index.get(id) : undefined);
+        for (const [id, v] of carried.color) { const i = at(id); if (i !== undefined) this._elementColor.set(i, v); }
+        for (const [id, v] of carried.live) { const i = at(id); if (i !== undefined) this._liveProperties.set(i, v); }
+        for (const id of carried.hidden) { const i = at(id); if (i !== undefined) this._elementHidden.add(i); }
+        for (const id of carried.highlight) { const i = at(id); if (i !== undefined) this._elementHighlight.add(i); }
+        for (const id of carried.ghost) { const i = at(id); if (i !== undefined) this._elementGhost.add(i); }
+        this._allDirty = true;
+    }
+
+    // ---- What a Data Binding shows in it ------------------------------------------------------------------------
+
+    /** A Data Binding in asset mode loads Element Models into it: a BIM model from an address, or a project template. */
+    public readonly boundAssetKind = 'elementModel' as const;
+    /** Its own data, what it saves; the data shown is a binding's while one is bound. */
+    private _ownData: ElementModelData | null = null;
+    private _boundState: BoundAssetState | null = null;
+    /** When the content a Data Binding asked for first showed, and its events (ContentLoaded, ContentProgress, ContentFailed). */
+    public readonly contentReveal = new ContentReveal();
+
+    /** Where the content a binding asked for is (null: none asked for, its own shows). */
+    public get boundAssetState(): BoundAssetState | null { return this._boundState; }
+
+    /** Load the Element Model a binding asked for and show it (see BoundAssetTarget). Loaded on demand. */
+    public applyBoundAsset(request: BoundAssetRequest<unknown>, signal: AbortSignal, access?: BoundAssetAccess): Promise<void> {
+        return import('../../../remote/boundElementContent').then(m => m.applyBoundElements(this, request as BoundAssetRequest<BoundElementOptions>, signal, access));
+    }
+
+    /** The binding left: its own data shows again. */
+    public clearBoundAsset(): void {
+        if (!this._boundState) return;
+        this._boundState = null;
+        this._show(this._ownData);
+    }
+
+    /** @internal Its bound content's state (src/remote/boundElementContent.ts). */
+    public setBoundState(state: BoundAssetState | null): void { this._boundState = state; }
+
+    /** @internal Show a binding's whole Element Model at once. */
+    public showBoundData(data: ElementModelData): void { this._show(data); }
+
+    /**
+     * @internal Start showing a binding's Element Model batch by batch: its element table (property sets to come) now,
+     * no batches yet. {@link addBoundBatch} adds each as it is read.
+     */
+    public beginBoundData(data: ElementModelData): void { this._show({ ...data, models: [], ranges: [], colors: [] }, false); }
+
+    /** @internal One more batch of the binding's Element Model, shown at once. */
+    public addBoundBatch(modelJson: any, ranges: Uint32Array, colors: Uint32Array): void {
+        const data = this._elementData;
+        if (!data) return;
+        const i = data.models.length;
+        data.models.push(modelJson);
+        (data.ranges as unknown[]).push(ranges);
+        ((data.colors ??= []) as unknown[]).push(colors);
+        this._addChunk(modelJson, ranges, colors, i);
+        this._finishRuns();
+    }
+
+    /** @internal The property sets of the binding's Element Model, read after its geometry. */
+    public setBoundProperties(properties: readonly (ElementProperties | null)[]): void {
+        const t = this._elementTable;
+        for (let i = 0; i < t.properties.length; i++) t.properties[i] = properties[i] ?? null;
+        if (this._elementData) this._elementData.elements = t;
+        // Matching by a property: a binding matches again.
+        this._elementVersion++;
     }
 
     /** The batches are drawn by these children; the data serializes them, the nodes are never saved. */
@@ -443,7 +699,8 @@ export class ElementModelNode extends Node {
     }
 
     protected _serializePayload(): any {
-        const out: Record<string, unknown> = this._elementData ? { elementModel: this._elementData } : {};
+        // Its own data, never what a binding shows in it.
+        const out: Record<string, unknown> = this._ownData ? { elementModel: this._ownData } : {};
         // Only what differs from the defaults, so a model as it always was saves as it always did.
         const d = ELEMENT_LOOK_DEFAULTS;
         const look: Record<string, unknown> = {};
@@ -475,6 +732,7 @@ export class ElementModelNode extends Node {
             node.setElementData({
                 models: d.models,
                 ranges: Array.isArray(d.ranges) ? d.ranges : [],
+                ...(Array.isArray(d.colors) ? { colors: d.colors } : {}),
                 elements: parseElementTable(d.elements),
                 origin: Array.isArray(d.origin) && d.origin.length === 3 ? [Number(d.origin[0]) || 0, Number(d.origin[1]) || 0, Number(d.origin[2]) || 0] : [0, 0, 0],
                 ...(d.source && typeof d.source === 'object' ? { source: d.source } : {}),
@@ -490,6 +748,13 @@ function colorOr(value: unknown, fallback: [number, number, number]): [number, n
     const c = Array.isArray(value) || ArrayBuffer.isView(value) ? Array.from(value as ArrayLike<number>) : null;
     if (!c || c.length < 3 || !c.slice(0, 3).every(Number.isFinite)) return fallback;
     return [0, 1, 2].map(i => Math.min(1, Math.max(0, c[i]))) as [number, number, number];
+}
+
+/** A colour's r, g, b bytes in one word, in the byte order the element states hold them (alpha byte 0). */
+function rgbWord(c: readonly number[]): number {
+    const bytes = new Uint8Array(4);
+    for (let i = 0; i < 3; i++) bytes[i] = Math.round(Math.min(1, Math.max(0, c[i])) * 255);
+    return new Uint32Array(bytes.buffer)[0];
 }
 
 function sameColor(a: readonly number[], b: readonly number[]): boolean {

@@ -4,6 +4,8 @@
 //   can be read while it downloads), then the probe and the build.
 // - A glTF model (asked by remoteModels.ts for engine src/remote/modelFromUrl.ts): parsed into descriptors, its arrays
 //   handed back rather than copied.
+// - An IFC file (asked by remoteModels.ts for engine src/remote/boundElementContent.ts): read into an Element Model's
+//   batches by the IFC reader, its own part (remoteIfc.ts), loaded on the first one.
 // Started only when a node first reads such a file (the player's remote-content-worker.js entry, Studio's module
 // worker), so an application without one never fetches it, nor the LAZ decompressor.
 
@@ -35,8 +37,14 @@ export interface GltfParseJob {
   animated: boolean
 }
 
+export interface IfcParseJob {
+  type: 'parseIfc'
+  id: number
+  bytes: ArrayBuffer
+}
+
 export type RemoteWorkerMessage =
-  | { type: 'progress'; id: number; phase: 'downloading' | 'building'; done: number; total: number }
+  | { type: 'progress'; id: number; phase: 'downloading' | 'building'; done: number; total: number; stage?: string }
   | { type: 'parsed'; id: number; result: unknown }
   | { type: 'preview'; id: number; blob: Blob; header: object }
   | { type: 'done'; id: number; blob: Blob; header: object }
@@ -134,7 +142,7 @@ async function run(job: RawBuildJob): Promise<void> {
   post({ type: 'done', id: job.id, blob: built.blob, header: built.header as object })
 }
 
-self.onmessage = (e: MessageEvent<RawBuildJob | GltfParseJob>) => {
+self.onmessage = (e: MessageEvent<RawBuildJob | GltfParseJob | IfcParseJob>) => {
   const job = e.data
   const fail = (error: unknown) => post({ type: 'error', id: job.id, message: String((error as Error)?.message ?? error) })
   if (job?.type === 'build') run(job).catch(fail)
@@ -142,6 +150,12 @@ self.onmessage = (e: MessageEvent<RawBuildJob | GltfParseJob>) => {
     new GLTFLoader().parseDescriptorsFromFiles(job.files, job.animated).then(parsed => {
       ;(self as unknown as DedicatedWorkerGlobalScope).postMessage({ type: 'parsed', id: job.id, result: parsed } satisfies RemoteWorkerMessage,
         GLTFLoader.parseResultTransferables(parsed))
+    }, fail)
+  } else if (job?.type === 'parseIfc') {
+    // The IFC reader is its own part, loaded on the first IFC file (remoteIfc.ts).
+    import('./remoteIfc').then(m => m.readIfcBytes(new Uint8Array(job.bytes),
+      (f, stage) => post({ type: 'progress', id: job.id, phase: 'building', done: f, total: 1, stage }))).then(({ read, transfer }) => {
+      ;(self as unknown as DedicatedWorkerGlobalScope).postMessage({ type: 'parsed', id: job.id, result: read } satisfies RemoteWorkerMessage, transfer)
     }, fail)
   }
 }

@@ -5,6 +5,9 @@
 // - `models`: the batches, each a Model.serialize() JSON (geometry and material). A batch's index buffer holds its
 //   elements one after another, so an element is one index range of its batch.
 // - `ranges`: per batch, base64 of a Uint32Array of [element, first index, index count] triples, by first index.
+// - `colors` (optional): per batch, base64 of a Uint32Array of each range's own colour, r, g, b, a bytes
+//   (batchElements.ts packColor). Batches made by place hold elements of many colours; without it, an element is
+//   drawn in its batch material's colour (as batches made by colour always were).
 // - `elements`: the element table, one entry per element: its id in the source (an IFC GlobalId), name, type,
 //   storey and property sets.
 // - `origin`: the world point the source's coordinates were moved by at import (metres), so a model kilometres from
@@ -29,6 +32,8 @@ export interface ElementTable {
 export interface ElementModelData {
     models: any[];
     ranges: string[];
+    /** Each batch's ranges' own colours (see the header); absent for batches made by colour. */
+    colors?: string[];
     elements: ElementTable;
     origin: [number, number, number];
     /** Where it came from: the file's name and its schema (`IFC4`). */
@@ -49,6 +54,21 @@ export function encodeRanges(triples: Uint32Array): string {
     let s = '';
     for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     return btoa(s);
+}
+
+/** 32-bit words as base64 (a batch's range colours). */
+export function encodeWords(words: Uint32Array): string {
+    return encodeRanges(words);
+}
+
+/** Words from base64 (or as they are, when already words); empty for anything else. */
+export function decodeWords(text: unknown): Uint32Array {
+    if (text instanceof Uint32Array) return text;
+    if (typeof text !== 'string' || !text) return new Uint32Array(0);
+    const bin = atob(text);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Uint32Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 4));
 }
 
 export function decodeRanges(text: unknown): Uint32Array {

@@ -47,7 +47,15 @@ interface Entry extends DataSourceState {
     lastUsed: number;
     /** Who hears its messages as they arrive, before they are read (Studio's Record). */
     taps: Set<(payload: unknown, meta: MessageMeta) => void>;
+    /** The keys each recent version changed, oldest first (see {@link DataHub.changedKeys}). */
+    changes: { version: number; keys: string[] }[];
+    /** Keys the change log holds, all versions together. */
+    changeKeys: number;
 }
+
+/** How far back the change log reaches: versions, and keys in them all. Past either, a reader writes everything again. */
+const CHANGE_VERSIONS = 256;
+const CHANGE_KEYS = 200_000;
 
 export interface DataHubOptions {
     scheduler?: Scheduler;
@@ -94,7 +102,7 @@ export class DataHub implements DataHubAccess {
             const entry: Entry = {
                 def, status: 'idle', detail: '', version: 0, latest: new Map(), last: null, history: new Map(),
                 received: 0, unreadable: 0, transport: null, token: old?.token ?? null, holds: old?.holds ?? new Set(), lastUsed: this._scheduler.now(),
-                taps: old?.taps ?? new Set(),
+                taps: old?.taps ?? new Set(), changes: [], changeKeys: 0,
             };
             this._entries.set(def.id, entry);
             if (wasOpen || entry.holds.size > 0) this._open(entry);
@@ -195,6 +203,24 @@ export class DataHub implements DataHubAccess {
         return key === undefined ? e.last : e.latest.get(key) ?? null;
     }
 
+    /**
+     * The keys of `source` whose records changed after `sinceVersion` (its {@link DataSourceState.version} when the
+     * reader last looked), or null when the hub no longer remembers that far back, or the source is unknown: then the
+     * reader goes through every key. What lets a binding over a hundred thousand elements write only those whose
+     * readings arrived.
+     */
+    public changedKeys(source: string, sinceVersion: number): Set<string> | null {
+        const e = this._find(source);
+        if (!e) return null;
+        const out = new Set<string>();
+        if (sinceVersion >= e.version) return out;
+        const log = e.changes;
+        // The log must hold every version after sinceVersion.
+        if (log.length === 0 || log[0].version > sinceVersion + 1) return null;
+        for (let i = log.length - 1; i >= 0 && log[i].version > sinceVersion; i--) for (const k of log[i].keys) out.add(k);
+        return out;
+    }
+
     /** Close every source and forget them. */
     public dispose(): void {
         for (const stop of this._subscriptions) stop();
@@ -253,7 +279,9 @@ export class DataHub implements DataHubAccess {
         const records = isRecordList(payload) ? payload : readRecords(e.def, payload, { ...meta, receivedAt: meta.receivedAt ?? Date.now() });
         if (records.length === 0) { e.unreadable++; return; }
         const hear = Events.hasListeners(`${DATA_CHANNEL}:${e.def.name}`);
+        const keys: string[] = [];
         for (const r of records) {
+            keys.push(r.key);
             e.latest.set(r.key, r);
             e.last = r;
             let h = e.history.get(r.key);
@@ -264,6 +292,9 @@ export class DataHub implements DataHubAccess {
             if (hear) getChannel(DATA_CHANNEL).defer(e.def.name, [r], { signal: this.attachmentSignal?.() });
         }
         e.version++;
+        e.changes.push({ version: e.version, keys });
+        e.changeKeys += keys.length;
+        while (e.changes.length > 1 && (e.changes.length > CHANGE_VERSIONS || e.changeKeys > CHANGE_KEYS)) e.changeKeys -= e.changes.shift()!.keys.length;
     }
 
     /** Close the sources nobody has read lately, once a second while any is open. */

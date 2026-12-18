@@ -430,6 +430,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
 #endif
 
     var albedo = u_material.baseColor;
+#if CLEO_ELEMENT
+    // An Element Model batch: each element in its own colour (chunks/elementState.wgsl).
+    albedo = in.elementLook.rgb;
+#endif
     if (u_material.hasBaseColorTexture != 0) {
         let texel = sampleSurface(u_material_baseColorTexture_texture, u_material_baseColorTexture_sampler, su, uv);
         // The cutout, before any other work: a discarded fragment writes no G-buffer at all, so a leaf
@@ -488,6 +492,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
         let t = sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, uv).rgb;
         emissive = pow(t, vec3<f32>(2.2)) * u_material.emissiveFactor * u_material.emissiveIntensity;
     }
+#if CLEO_ELEMENT
+    emissive += ELEMENT_HIGHLIGHT_EMISSIVE * in.elementLook.a;
+#endif
 
     let N = normalize(getNormal(in, front, su, uv));
 #if CLEO_FOLIAGE

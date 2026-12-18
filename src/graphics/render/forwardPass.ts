@@ -65,11 +65,13 @@ const FORWARD_EXTRAS: Readonly<Record<string, string>> = {
 const PROBE_LIT_FORWARD: ReadonlySet<string> = new Set([
     'pbr', 'pbrSkinned', 'pbrPom', 'pbrSkinnedPom', 'blinn_phong', 'blinn_phongSkinned', 'cel', 'celSkinned',
     ...Object.values(FORWARD_EXTRAS).filter(n => !n.startsWith('basic')),
+    'pbrElement', 'pbrElementGhost',
 ]);
 /** The forward programs that take a reflection cube from the probe holding them, extras variants included. */
 const ENV_REFLECTING: ReadonlySet<string> = new Set([
     'blinn_phong', 'blinn_phongSkinned', 'pbr', 'pbrSkinned',
     'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'pbrExtras', 'pbrSkinnedExtras',
+    'pbrElement', 'pbrElementGhost',
 ]);
 
 /** What ForwardPass reads from the renderer that owns it: its own state, not another subsystem's. */
@@ -79,6 +81,9 @@ const ENV_REFLECTING: ReadonlySet<string> = new Set([
  * is sorted by the program it is actually drawn with.
  */
 export function forwardShaderType(node: ModelNode): string {
+    // An Element Model batch: its glass, or its ghosts (graphics/elementStates.ts).
+    const element = node.model.elementDraw;
+    if (element && node.model.material.type === 'pbr') return element.pass === 'ghost' ? 'pbrElementGhost' : 'pbrElement';
     let shaderType: string = node.model.material.type === 'terrain' ? 'terrainForward' : node.model.material.type;
     if (node.model instanceof AnimatedModel) shaderType = FORWARD_SKINNED[shaderType] ?? shaderType;
     // A constant, not `shaderType + 'Pom'`: a string built per draw is hashed afresh by every

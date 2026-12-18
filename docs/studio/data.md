@@ -59,7 +59,7 @@ A Data Binding writes one field of a source into a property of a node, every tim
 | **Source** | The data source it reads. |
 | **Binds** | **A property** (the usual case): it writes the reading into a property. **An asset its parent shows**: each record names content its parent loads and shows ([Assets from data](#assets-from-data)). |
 | **Field** | The value it writes, or, binding an asset, the field naming the asset. |
-| **Property** | What it writes into, by its path: `visible`, `position`, `light.intensity`, `model.material.properties.baseColor`, a UI Text's `text`, a variable's `variables.temp.value`. Writing to elements: `color`, `visible`, `highlight` or `ghost`. |
+| **Property** | What it writes into, by its path: `visible`, `position`, `light.intensity`, `model.material.properties.baseColor`, a UI Text's `text`, a variable's `variables.temp.value`. Writing to elements: `color`, `visible`, `highlight` or `ghost`, or a live property of each element, `properties.Set.Name` (`properties.Work.Status`), which it then holds like its own. |
 | **Enabled** | It writes. Off: it leaves the nodes as they are. |
 | **Writes to** | **Its parent** (where it is put, the usual case), **A node** it names, or **Matching nodes**: every node whose name or variable equals a record's key, each written from its own record. |
 | **Node** | With **A node**: the node it writes to. |
@@ -93,7 +93,8 @@ application runs: a model, a point cloud or a capture from a server, a scan, a s
 small, and what it shows follows the data: the scan of the room a sensor reports, the model of the part on the line, the
 alarm a machine's state calls for. Put the binding under the node that shows the content, pick its **Source**, its
 **Key** (the thing whose records it follows; empty: any) and the **Field** that names the asset. **Add ▸ Data ▸ Model
-(Data Binding)** makes an empty Model with such a binding under it.
+(Data Binding)** makes an empty Model with such a binding under it, **Add ▸ Data ▸ Element Model (Data Binding)** an
+empty Element Model.
 
 | Parent | What a record's asset may name | What it shows |
 |---|---|---|
@@ -103,6 +104,7 @@ alarm a machine's state calls for. Put the binding under the node that shows the
 | **Volume Scan** | The address of a Cleo-built volume scan file, or a volume scan asset's id. | The scan, or a [sequence](volume-scans.md#the-volume-scan-card) of them. |
 | **Sound** | The address of an audio file, or a sound's id. | The sample it plays; voices playing start again with it. |
 | **Sprite** | The address of an image, or a texture's id. | The whole image, in place of its tile. |
+| **Element Model** | The address of an element file (`.cleoelements`, **Export element file**) or of an `.ifc` file, or the name or id of a template holding an Element Model. | The BIM model, batch by batch when progressive; its elements' looks and live values carried over by GlobalId ([CAD and BIM models](elements.md#models-from-live-data)). |
 
 Only the latest record's asset shows. A new record cancels one still loading, the same asset again loads nothing, and
 when a load fails the node keeps what it showed. Disabling the binding stops what is loading and keeps what shows;

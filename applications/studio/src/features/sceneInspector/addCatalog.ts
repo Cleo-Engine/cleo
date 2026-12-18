@@ -83,6 +83,7 @@ import {
   DataBindingNode,
   PointCloudNode,
   SplatNode,
+  ElementModelNode,
   VolumeScanNode,
 } from 'cleo'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
@@ -104,7 +105,7 @@ import {
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
-  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon, PointCloudIcon, SplatsIcon, VolumeScanIcon, ModelIcon,
+  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon, PointCloudIcon, SplatsIcon, VolumeScanIcon, ModelIcon, ElementModelIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
@@ -867,6 +868,19 @@ export const ADD_ITEMS: AddItem[] = [
     id: 'boundModel', label: 'Model (Data Binding)', icon: ModelIcon, category: 'data', dimension: '3D', placeable: false,
     create: async () => {
       const node = new ModelNode('Model', new Model(new Geometry(), Material.Default()))
+      const binding = new DataBindingNode('Data Binding')
+      binding.mode = 'asset'
+      node.addChild(binding)
+      return node
+    },
+  },
+  {
+    // A BIM model a Data Binding shows while the application runs (docs/studio/elements.md): an Element Model with no
+    // model of its own, and a binding in asset mode under it whose record's field (or script) names an element file,
+    // an IFC file or a template. Its elements stay matchable by GlobalId from one model to the next.
+    id: 'boundElementModel', label: 'Element Model (Data Binding)', icon: ElementModelIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async () => {
+      const node = new ElementModelNode('Element Model')
       const binding = new DataBindingNode('Data Binding')
       binding.mode = 'asset'
       node.addChild(binding)

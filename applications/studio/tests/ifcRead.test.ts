@@ -28,9 +28,11 @@ describe('reading an IFC file', async () => {
     expect(result.elements.properties[1]).toBeNull()
   })
 
-  it('merges same-coloured elements into one batch, each one range of it, Y up and in metres', () => {
+  it('merges nearby elements into one batch, each one range of it with its own colour, Y up and in metres', () => {
     expect(result.batches).toHaveLength(1)
     const b = result.batches[0]
+    expect(b.colors).toHaveLength(2)
+    expect(b.colors[0] >>> 24).toBe(255)
     expect(Array.from(b.ranges).filter((_, i) => i % 3 === 0)).toEqual([0, 1])
     expect(b.ranges[2] + b.ranges[5]).toBe(b.indices.length)
     expect(b.ranges[4]).toBe(b.ranges[2])

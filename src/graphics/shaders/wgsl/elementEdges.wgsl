@@ -5,10 +5,13 @@
 // what it is (a: 1 a ghost, 0.5 a solid element; the buffer is cleared to 0). Target 1: the colour and opacity its
 // edges are drawn in, the node's own.
 //
-// POSITION ONLY, as outline.wgsl explains: these are batches built for whatever material program they have, and a
-// vertex stage may only ask for what every layout carries. The face normal comes from the screen derivatives of the
+// POSITION and the element states only (graphics/elementStates.ts, in a buffer of their own), as outline.wgsl
+// explains: these are batches built for whatever material program they have, and a vertex stage may only ask for what
+// every layout carries. The face normal comes from the screen derivatives of the
 // view-space position instead, which is also what an edge between two faces is about: the faces, not the smoothed
 // vertex normals.
+
+#include "./chunks/elementState.wgsl"
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -19,6 +22,9 @@ struct EdgeTransform {
     u_model: mat4x4<f32>,
     u_view: mat4x4<f32>,
     u_projection: mat4x4<f32>,
+    // x: which of the batch's elements this draw is for (1 the solid ones, 2 the ghosts: chunks/elementState.wgsl).
+    // Here rather than in EdgeUniforms: a block one stage reads only, or WebGL2 cannot link the two stages' copies.
+    u_edgePass: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> u_transform: EdgeTransform;
 
@@ -31,11 +37,13 @@ struct EdgeUniforms {
 @group(1) @binding(1) var<uniform> u_edge: EdgeUniforms;
 
 @vertex
-fn vs_main(@location(0) position: vec3<f32>) -> VertexOutput {
+fn vs_main(@location(0) position: vec3<f32>, @location(6) elementState: vec4<f32>) -> VertexOutput {
     var out: VertexOutput;
     let view = u_transform.u_view * u_transform.u_model * vec4<f32>(position, 1.0);
     out.viewPos = view.xyz;
     out.position = u_transform.u_projection * view;
+    // The batch's elements this draw is not for (hidden, or of the other class) leave no surface.
+    if (!elementKept(elementState, u32(u_transform.u_edgePass.x + 0.5))) { out.position = ELEMENT_CULLED; }
     return out;
 }
 

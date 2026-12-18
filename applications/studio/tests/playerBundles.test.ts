@@ -128,7 +128,12 @@ describe.skipIf(!built)('the published player build', () => {
     // Nor the remote content worker, started only by a node that reads a capture or model file from a URL: it carries
     // the scan builders and the LAZ decompressor's WebAssembly inline.
     const remoteWorker = report['remote-content-worker.js']?.bytes ?? 0;
-    const codeBytes = Object.values(report).reduce((sum, c) => sum + c.bytes, 0) - build.features['physics-rapier'].bytes - build.features['physics-jolt'].bytes - remoteWorker;
+    // Nor the IFC reader that worker loads for an Element Model bound to an IFC file (its own part, 'ifc-reader': web-ifc
+    // and its WebAssembly inline), past what it shares with the elements feature.
+    const shared = new Set(build.features['elements']?.files ?? []);
+    const ifcReader = (build.features['ifc-reader']?.files ?? []).filter(f => !shared.has(f)).reduce((sum, f) => sum + (report[f]?.bytes ?? 0), 0);
+    const codeBytes = Object.values(report).reduce((sum, c) => sum + c.bytes, 0) - build.features['physics-rapier'].bytes - build.features['physics-jolt'].bytes
+      - remoteWorker - ifcReader;
     expect(codeBytes).toBeLessThan(4.5e6);
     expect(Object.keys(library).length).toBeGreaterThan(100);
     expect(Object.keys(build.shaders!.modules).sort()).toEqual(Object.keys(library).sort());

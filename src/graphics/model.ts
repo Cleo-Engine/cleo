@@ -1,4 +1,5 @@
 import { Mesh } from './mesh';
+import type { ElementDraw } from './elementStates';
 import { Material } from './material';
 import { Geometry } from '../core/geometry';
 import type { ImportTransform } from './utils/gltfLoader';
@@ -115,6 +116,11 @@ export class Model {
     private _submeshes: Submesh[];
     /** Set by {@link setDrawRanges}: the ranges are what is drawn, however few (none draws nothing). */
     private _explicitRanges = false;
+    /**
+     * An Element Model batch (src/core/scene/nodes/elementModelNode.ts): each vertex's element look, and which
+     * elements this model's draws keep. Drawn through the element programs (graphics/elementStates.ts); runtime only.
+     */
+    public elementDraw: ElementDraw | null = null;
 
     constructor(geometry: Geometry, material: Material | Material[], submeshes: Submesh[] = []) {
         this._geometry = geometry;

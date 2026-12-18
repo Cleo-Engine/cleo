@@ -54,6 +54,26 @@ extension is re-applied, not re-read.
 
 ---
 
+## Element Model file — `.cleoelements`
+
+A BIM model as an Element Model draws it, laid out to be read from an address part by part (an Element Model a Data
+Binding shows, [CAD and BIM models](../studio/elements.md#models-from-live-data)). Written by an Element Model card's
+**Export element file**, or from an IFC file by `applications/studio/tools/elementConvert.ts`. Little-endian; every
+section starts on a four-byte boundary.
+
+| Bytes | What |
+|---|---|
+| 0..4 | `CLEL` |
+| 4..8 | The format version (1), u32 |
+| 8..12 | The table of contents' length, u32 |
+| then | The table of contents, JSON: `version`, `elementCount`, `origin` (metres), `source` (`file`, `schema`), `table` and `properties` (`offset`, `length`), and `batches`: each `offset`, `length`, `vertices`, `indices`, `ranges`, `indexBytes` (2 or 4), `min`, `max` (its box) and `color` (its material's colour and opacity) |
+| `table` | The element table without property sets, JSON: `globalIds`, `names`, `types`, `storey`, `storeys` |
+| each batch | Largest box first: positions (int16 x3, a vertex's place across the batch's box), normals (octahedral, int8 x2), indices (u16 or u32), ranges (u32 `[element, first index, count]` triples), and each range's colour (one r, g, b, a word) |
+| `properties` | Last: each element's property sets, JSON (`null` for none) |
+
+A reader takes the head, the table of contents and the element table, then each batch on its own (by range, from a
+server that answers one), and the property sets after the geometry.
+
 ## Project bundle — `.zip`
 
 What **Export** writes and **Import** reads: every scene, all asset libraries, the virtual folder
@@ -228,7 +248,7 @@ added fields for reading a node's content from a URL (`contentSource`, `contentU
 `showWhileStreaming`, `contentUp`, `contentCentre`); they are retired: read and ignored, and never written. Content
 from an address comes from a Data Binding under the node, at run time only, and saves nothing on the node. A Volume
 Scan animating through a sequence saves `animate`, `volumeSequence` (asset ids, each packed like `volumeId`),
-`scansPerSecond` and `sequenceLoop`; a Data Binding that binds an asset saves `mode: 'asset'`. Contract 100. An Element Model's look (`elementLook`: `shading`, `ghostHidden`, `ghostColor`, `ghostOpacity`, `edgeColor`, `flatColor`, each only when not its default), contract 101.
+`scansPerSecond` and `sequenceLoop`; a Data Binding that binds an asset saves `mode: 'asset'`. Contract 100. An Element Model's look (`elementLook`: `shading`, `ghostHidden`, `ghostColor`, `ghostOpacity`, `edgeColor`, `flatColor`, each only when not its default), contract 101. An Element Model's batches made by place with each range's own colour (`elementModel.colors`: per batch, base64 of one r, g, b, a word a range), an Element Model a Data Binding shows (an element file, an IFC file or a template), and a binding writing an element's live property (`property: 'properties.Set.Name'`), contract 102.
 
 ### Player contract
 

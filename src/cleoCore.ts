@@ -690,6 +690,7 @@ export {
 export { setUrlPayloadOpener, URL_PAYLOAD_PREFIX } from "./core/assets/payloadSources";
 // A model a Data Binding reads from an address: its file parsed off the page's thread by the host's parser.
 export { setGltfFileParser, gltfFileParser, type GltfFileParser } from "./core/assets/gltfParser";
+export { setIfcFileParser, ifcFileParser, type IfcFileParser, type IfcParseResult } from "./core/assets/ifcParser";
 export {
     CONTENT_CHANNEL, ContentReveal, BoundScanContent, contentLoadState, streamKeyOf,
     type ContentEventInfo, type ContentObserver,

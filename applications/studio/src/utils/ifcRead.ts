@@ -1,10 +1,13 @@
 // An IFC file (a building or plant model from a BIM tool) read into what an Element Model is made of
-// (the engine's src/elements): its parts' triangles merged into a few batches by colour, each part one index range of
-// its batch, and the element table — each part's GlobalId, name, type, storey and property sets.
+// (the engine's src/elements): its parts' triangles merged into batches by place (src/elements/batchElements.ts),
+// each part an index range of its batch with its own colour, and the element table — each part's GlobalId, name,
+// type, storey and property sets.
 //
 // Pure apart from the IFC reader it is handed (web-ifc's IfcAPI, initialised by the caller: the import worker, or a
 // test in Node), so it runs off the main thread. Geometry comes from the reader already in metres, Y up, moved to
 // the origin; `origin` says where that origin was in the file's coordinates.
+
+import { batchElements, type ElementBatch, type ElementPiece } from 'cleo/elements/batchElements'
 
 /** The part of web-ifc's IfcAPI this reads. */
 export interface IfcReader {
@@ -34,15 +37,8 @@ interface IfcSpatialNode { expressID: number; type: string; children: IfcSpatial
 /** IFCRELDEFINESBYPROPERTIES, the relation tying property sets to elements. */
 const IFCRELDEFINESBYPROPERTIES = 4186316022
 
-/** A batch the reader builds: one colour, its elements' triangles one after another. */
-export interface IfcBatch {
-  color: [number, number, number, number]
-  positions: Float32Array
-  normals: Float32Array
-  indices: Uint32Array
-  /** [element, first index, index count] triples, by first index. */
-  ranges: Uint32Array
-}
+/** A batch the reader builds: a part of the building, its elements' triangles one after another, each range's colour. */
+export type IfcBatch = ElementBatch
 
 export interface IfcReadResult {
   schema: string
@@ -57,35 +53,6 @@ export interface IfcReadResult {
   }
   origin: [number, number, number]
   triangles: number
-}
-
-/** Vertices a batch takes at most before another of the same colour starts (keeps uploads and culling reasonable). */
-const BATCH_VERTICES = 1_000_000
-
-/** A growable float or index buffer. */
-class Grow<T extends Float32Array | Uint32Array> {
-  private data: T
-  length = 0
-  constructor(private readonly make: (n: number) => T) { this.data = make(4096) }
-  reserve(n: number): void {
-    if (this.length + n <= this.data.length) return
-    let size = this.data.length * 2
-    while (size < this.length + n) size *= 2
-    const next = this.make(size)
-    next.set(this.data.subarray(0, this.length) as any)
-    this.data = next
-  }
-  push(v: number): void { this.data[this.length++] = v }
-  done(): T { return this.data.slice(0, this.length) as T }
-}
-
-interface BatchBuilder {
-  color: [number, number, number, number]
-  positions: Grow<Float32Array>
-  normals: Grow<Float32Array>
-  indices: Grow<Uint32Array>
-  ranges: number[]
-  vertices: number
 }
 
 const valueOf = (v: any): any => (v && typeof v === 'object' && 'value' in v ? v.value : v)
@@ -105,8 +72,7 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
     const schema = api.GetModelSchema(modelID)
     const elementOf = new Map<number, number>()
     const expressIds: number[] = []
-    const batches: BatchBuilder[] = []
-    const open = new Map<string, BatchBuilder>()
+    const pieces: ElementPiece[] = []
     let triangles = 0
 
     onProgress(0.05, 'Reading the geometry')
@@ -127,39 +93,22 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
           expressIds.push(mesh.expressID)
         }
         const c = placed.color
-        const color: [number, number, number, number] = [c.x, c.y, c.z, c.w]
-        const key = color.map(v => Math.round(v * 255)).join(',')
-        let batch = open.get(key)
-        if (!batch || batch.vertices + count > BATCH_VERTICES) {
-          batch = { color, positions: new Grow(n => new Float32Array(n)), normals: new Grow(n => new Float32Array(n)), indices: new Grow(n => new Uint32Array(n)), ranges: [], vertices: 0 }
-          batches.push(batch)
-          open.set(key, batch)
-        }
         const m = placed.flatTransformation
-        const base = batch.vertices
-        batch.positions.reserve(count * 3)
-        batch.normals.reserve(count * 3)
+        const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3)
         for (let v = 0; v < count; v++) {
           const x = verts[v * 6], y = verts[v * 6 + 1], z = verts[v * 6 + 2]
-          batch.positions.push(m[0] * x + m[4] * y + m[8] * z + m[12])
-          batch.positions.push(m[1] * x + m[5] * y + m[9] * z + m[13])
-          batch.positions.push(m[2] * x + m[6] * y + m[10] * z + m[14])
+          positions[v * 3] = m[0] * x + m[4] * y + m[8] * z + m[12]
+          positions[v * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
+          positions[v * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
           const nx = verts[v * 6 + 3], ny = verts[v * 6 + 4], nz = verts[v * 6 + 5]
           const tx = m[0] * nx + m[4] * ny + m[8] * nz, ty = m[1] * nx + m[5] * ny + m[9] * nz, tz = m[2] * nx + m[6] * ny + m[10] * nz
           const l = Math.hypot(tx, ty, tz) || 1
-          batch.normals.push(tx / l)
-          batch.normals.push(ty / l)
-          batch.normals.push(tz / l)
+          normals[v * 3] = tx / l
+          normals[v * 3 + 1] = ty / l
+          normals[v * 3 + 2] = tz / l
         }
-        const start = batch.indices.length
-        batch.indices.reserve(idx.length)
-        for (let i = 0; i < idx.length; i++) batch.indices.push(base + idx[i])
-        batch.vertices += count
+        pieces.push({ element, color: [c.x, c.y, c.z, c.w], positions, normals, indices: Uint32Array.from(idx) })
         triangles += idx.length / 3
-        // The element's range: grown when it continues its last one in this batch.
-        const r = batch.ranges
-        if (r.length && r[r.length - 3] === element && r[r.length - 2] + r[r.length - 1] === start) r[r.length - 1] += idx.length
-        else r.push(element, start, idx.length)
         geometry.delete()
       }
     })
@@ -228,7 +177,7 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
     onProgress(0.97, 'Batching')
     return {
       schema,
-      batches: batches.map(b => ({ color: b.color, positions: b.positions.done(), normals: b.normals.done(), indices: b.indices.done(), ranges: Uint32Array.from(b.ranges) })),
+      batches: batchElements(pieces),
       elements: { globalIds, names, types, storey, storeys, properties },
       origin,
       triangles,
@@ -240,5 +189,5 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
 
 /** The buffers of a result, to hand back from a worker without copying. */
 export function ifcResultTransferables(r: IfcReadResult): ArrayBuffer[] {
-  return r.batches.flatMap(b => [b.positions.buffer, b.normals.buffer, b.indices.buffer, b.ranges.buffer]) as ArrayBuffer[]
+  return r.batches.flatMap(b => [b.positions.buffer, b.normals.buffer, b.indices.buffer, b.ranges.buffer, b.colors.buffer]) as ArrayBuffer[]
 }

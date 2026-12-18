@@ -48,10 +48,16 @@ const MATCH_BYS: readonly DataMatchBy[] = ['name', 'variable', 'globalId', 'type
 /** What an Element Model offers a binding (duck-typed: the elements feature is not this one's to import). */
 interface ElementTarget {
     elementCount: number;
+    /** Moves when its elements change (new element data): what makes a binding match them again. */
+    elementVersion?: number;
     elementKey(index: number, by: 'globalId' | 'name' | 'type' | 'property', property?: string): string;
     setElementLook(index: number, look: 'color' | 'visible' | 'highlight' | 'ghost', value: unknown): boolean;
     elementColor(index: number): readonly number[] | null;
+    setElementProperty?(index: number, path: string, value: string | number | boolean | null): boolean;
 }
+
+/** The property path that writes an element's live property: `properties.Set.Name`. */
+const ELEMENT_PROPERTY_PREFIX = 'properties.';
 const isElementTarget = (n: unknown): n is ElementTarget =>
     !!n && typeof (n as ElementTarget).elementKey === 'function' && typeof (n as ElementTarget).setElementLook === 'function';
 
@@ -112,6 +118,13 @@ export class DataBindingNode extends Node {
     private _bindAccessors = new Map<Node, PropertyAccessor>();
     private _bindWritten = new Map<Node, unknown>();
     private _bindTargets: BindTarget[] = [];
+    /** The targets by key (matching only), for writing just the things whose readings arrived. */
+    private _bindIndex: Map<string, BindTarget[]> | null = null;
+    /** The target list last written in full: another one (matched again) is written in full once. */
+    private _bindTargetsWritten: BindTarget[] | null = null;
+    /** The Element Model matched and its element version, when matching elements. */
+    private _bindElementModel: Node | null = null;
+    private _bindElementVersion = -1;
     /** What it last wrote to each element, by Element Model. */
     private _bindElementWritten = new Map<Node, Map<number, unknown>>();
     private _bindTargetsAt = -Infinity;
@@ -148,6 +161,8 @@ export class DataBindingNode extends Node {
         this._bindElementWritten.clear();
         this._bindTargetsAt = -Infinity;
         this._bindVersion = -1;
+        this._bindElementModel = null;
+        this._bindTargetsWritten = null;
     }
 
     public update(delta: number, time: number): void {
@@ -283,14 +298,25 @@ export class DataBindingNode extends Node {
 
         const targets = this._bindTargetsNow();
         const staleMs = state.def.staleAfter * 1000;
+        const fresh = targets !== this._bindTargetsWritten;
         // Nothing new and nothing easing: nothing to write (a stale check still runs while one could turn stale).
         const easing = this.smoothing > 0;
-        if (state.version === this._bindVersion && !easing && staleMs <= 0) return;
+        if (state.version === this._bindVersion && !easing && staleMs <= 0 && !fresh) return;
+        // Matching, with nothing easing or turning stale: only the things whose readings arrived since the last write.
+        let list = targets;
+        if (!fresh && !easing && staleMs <= 0 && this._bindIndex && this._bindVersion >= 0) {
+            const keys = dataHub().changedKeys(this.source, this._bindVersion);
+            if (keys) {
+                list = [];
+                for (const k of keys) { const hit = this._bindIndex.get(k); if (hit) for (const t of hit) list.push(t); }
+            }
+        }
         this._bindVersion = state.version;
+        this._bindTargetsWritten = targets;
 
         const unit = state.def.fields.find(f => f.name === this.field)?.unit ?? '';
         const now = Date.now();
-        for (const t of targets) {
+        for (const t of list) {
             const record: DataRecord | null = t.key !== null ? state.latest.get(t.key) ?? null : this.key ? state.latest.get(this.key) ?? null : state.last;
             const stale = !!record && staleMs > 0 && now - record.time > staleMs;
             let value: unknown;
@@ -309,9 +335,23 @@ export class DataBindingNode extends Node {
         }
     }
 
-    /** A look of one element: `property` is `color`, `visible`, `highlight` or `ghost`. */
+    /**
+     * A look of one element: `property` is `color`, `visible`, `highlight` or `ghost`; or one of its live properties,
+     * `properties.Set.Name` (a reading the element then holds as its own, never saved).
+     */
     private _bindWriteElement(node: Node, element: number, value: unknown, delta: number): void {
         if (!isElementTarget(node)) return;
+        if (this.property.startsWith(ELEMENT_PROPERTY_PREFIX)) {
+            if (!node.setElementProperty) return;
+            if (value !== null && typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') return;
+            let written = this._bindElementWritten.get(node);
+            if (!written) this._bindElementWritten.set(node, written = new Map());
+            if (written.has(element) && written.get(element) === value) return;
+            if (!node.setElementProperty(element, this.property.slice(ELEMENT_PROPERTY_PREFIX.length), value)) return;
+            written.set(element, value);
+            this._bindWritten.set(node, true);
+            return;
+        }
         const look = this.property === 'visible' || this.property === 'highlight' || this.property === 'ghost' ? this.property : 'color';
         let written = this._bindElementWritten.get(node);
         if (!written) this._bindElementWritten.set(node, written = new Map());
@@ -341,18 +381,22 @@ export class DataBindingNode extends Node {
     private _bindTargetsNow(): BindTarget[] {
         const scene = this._scene;
         if (!scene) return [];
-        if (this.target === 'parent') return this.parent ? [{ node: this.parent, key: null }] : [];
-        if (this.target === 'node') {
-            const node = this.targetId ? scene.getNodeById(this.targetId) : undefined;
-            return node ? [{ node, key: null }] : [];
+        if (this.target === 'parent' || this.target === 'node') {
+            const node = this.target === 'parent' ? this.parent : this.targetId ? scene.getNodeById(this.targetId) ?? null : null;
+            // The same list while it is the same node, so a frame with no new reading writes nothing.
+            const before = this._bindTargets;
+            if (node ? before.length === 1 && before[0].node === node && before[0].key === null : before.length === 0) return before;
+            this._bindIndex = null;
+            return this._bindTargets = node ? [{ node, key: null }] : [];
         }
-        // Matching: looked for again when the scene's nodes change, and every so often.
-        if (this._bindClock - this._bindTargetsAt < MATCH_REFRESH && scene.nodes.size === this._bindTargetsSize) return this._bindTargets;
-        this._bindTargetsAt = this._bindClock;
-        this._bindTargetsSize = scene.nodes.size;
-        const candidates: Node[] = [];
         if (this.matchIn === 'elements') {
-            const model = this.matchRootId ? scene.getNodeById(this.matchRootId) : this.parent;
+            // Matched again only when the model, or its elements, change: a hundred thousand keys are not cheap to make.
+            const model = this.matchRootId ? scene.getNodeById(this.matchRootId) ?? null : this.parent;
+            const version = model && isElementTarget(model) ? model.elementVersion ?? 0 : -1;
+            if (model === this._bindElementModel && version === this._bindElementVersion && this._bindTargetsAt !== -Infinity) return this._bindTargets;
+            this._bindElementModel = model;
+            this._bindElementVersion = version;
+            this._bindTargetsAt = this._bindClock;
             const out: BindTarget[] = [];
             if (model && isElementTarget(model)) {
                 const by = this.matchBy === 'variable' ? 'property' : this.matchBy;
@@ -361,9 +405,13 @@ export class DataBindingNode extends Node {
                     if (key) out.push({ node: model, key, element: i });
                 }
             }
-            this._bindTargets = out;
-            return out;
+            return this._setTargets(out);
         }
+        // Matching nodes: looked for again when the scene's nodes change, and every so often.
+        if (this._bindClock - this._bindTargetsAt < MATCH_REFRESH && scene.nodes.size === this._bindTargetsSize) return this._bindTargets;
+        this._bindTargetsAt = this._bindClock;
+        this._bindTargetsSize = scene.nodes.size;
+        const candidates: Node[] = [];
         if (this.matchIn === 'group') candidates.push(...scene.nodesInGroup(this.matchGroup));
         else {
             const root = this.matchRootId ? scene.getNodeById(this.matchRootId) : this.parent;
@@ -377,7 +425,21 @@ export class DataBindingNode extends Node {
             if (key === undefined || key === null || key === '') continue;
             out.push({ node, key: String(key) });
         }
+        // The same nodes as before: the same list, so it is not written in full again.
+        const before = this._bindTargets;
+        if (before.length === out.length && before.every((t, i) => t.node === out[i].node && t.key === out[i].key)) return before;
+        return this._setTargets(out);
+    }
+
+    private _setTargets(out: BindTarget[]): BindTarget[] {
+        const index = new Map<string, BindTarget[]>();
+        for (const t of out) {
+            if (t.key === null) continue;
+            const hit = index.get(t.key);
+            if (hit) hit.push(t); else index.set(t.key, [t]);
+        }
         this._bindTargets = out;
+        this._bindIndex = index;
         return out;
     }
 

@@ -66,6 +66,7 @@
     "core/app.ts: movieRender",
     "core/app.ts: randomStream",
     "core/assets/gltfParser.ts: parser",
+    "core/assets/ifcParser.ts: parser",
     "core/assets/payloadSources.ts: urlOpener",
     "core/assets/payloadSources.ts: version",
     "core/assets/remotePayloads.ts: previewCount",

@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { ElementModelNode, Logger, Material, encodeRanges, type ElementModelData } from 'cleo'
+import { ElementModelNode, Logger, elementModelDataFromBatches, type ElementModelData } from 'cleo'
 import { startTask } from '@cleo/app-kit/feedback/progressStore'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { useAssetLibrary } from '../AssetLibraryContext'
@@ -9,26 +9,13 @@ import { landingFolder, placeAssetsIn } from '../../utils/vfsPlacements'
 import type { IfcReadResult } from '../../utils/ifcRead'
 
 // An IFC file (a building or plant from a BIM tool) into the project as a model whose root is an Element Model
-// (docs/studio/elements.md): read in the import worker (utils/ifcRead.ts), its parts merged into a few batches by
-// colour, each part still itself in the element table. The model lands in the folder being browsed; place it from
+// (docs/studio/elements.md): read in the import worker (utils/ifcRead.ts), its parts merged into batches by place, each
+// part still itself in the element table and keeping its own colour. The model lands in the folder being browsed; place it from
 // there like any model.
 
-/** The engine's Element Model data from what the reader made: each batch a model of its own colour. */
+/** The engine's Element Model data from what the reader made: each batch a model of its own, each element its own colour. */
 export function elementModelDataOf(read: IfcReadResult, fileName: string): ElementModelData {
-  return {
-    models: read.batches.map(b => {
-      const [r, g, bl, a] = b.color
-      const material = Material.PBR({ baseColor: [r, g, bl], roughness: 0.85, metallic: 0, opacity: a }, a < 0.99 ? { transparent: true } : undefined)
-      return {
-        geometry: { positions: b.positions, normals: b.normals, texCoords: new Float32Array((b.positions.length / 3) * 2), indices: b.indices },
-        material: material.serialize(),
-      }
-    }),
-    ranges: read.batches.map(b => encodeRanges(b.ranges)),
-    elements: read.elements,
-    origin: read.origin,
-    source: { file: fileName, schema: read.schema },
-  }
+  return elementModelDataFromBatches(read.batches, read.elements, read.origin, { file: fileName, schema: read.schema })
 }
 
 const baseName = (name: string) => name.replace(/\.[^.]+$/, '') || 'Model'

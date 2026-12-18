@@ -12,6 +12,12 @@
 // @variant poisson.extras CLEO_SHADOW_FILTER=1 CLEO_POM=0 CLEO_EXTRAS=1
 // @variant pcf.pom.extras CLEO_SHADOW_FILTER=0 CLEO_POM=1 CLEO_EXTRAS=1
 // @variant poisson.pom.extras CLEO_SHADOW_FILTER=1 CLEO_POM=1 CLEO_EXTRAS=1
+// An Element Model batch (graphics/elementStates.ts): its glass (each element's own look, the ghosts collapsed),
+// and its ghosts (the ghost material's look, everything else collapsed).
+// @variant pcf.element CLEO_SHADOW_FILTER=0 CLEO_POM=0 CLEO_ELEMENT=1
+// @variant poisson.element CLEO_SHADOW_FILTER=1 CLEO_POM=0 CLEO_ELEMENT=1
+// @variant pcf.elementGhost CLEO_SHADOW_FILTER=0 CLEO_POM=0 CLEO_ELEMENT=2
+// @variant poisson.elementGhost CLEO_SHADOW_FILTER=1 CLEO_POM=0 CLEO_ELEMENT=2
 
 #include "./chunks/modelVertex.wgsl"
 #include "./chunks/tonemap.wgsl"

@@ -5,7 +5,7 @@ import type { ShaderResource, BlendState, DepthStencilState, CullMode, Primitive
 import type { RenderPipeline, RenderTarget, ShaderModule } from '../rhi/resources';
 import type { RenderPipelineDescriptor } from '../rhi/device';
 import type { ShaderProgramDescriptor } from '../rhi/shaderProgram';
-import { modelVertexLayout, instanceMatrixLayout, boneLayouts, lightmapUvLayout, screenQuadLayout, TILE_VERTEX_LAYOUT, morphLayouts } from '../rhi/vertexLayouts';
+import { modelVertexLayout, instanceMatrixLayout, boneLayouts, lightmapUvLayout, elementStateLayout, screenQuadLayout, TILE_VERTEX_LAYOUT, morphLayouts } from '../rhi/vertexLayouts';
 import { ShaderManager } from '../systems/shaderManager';
 import { EXTRA_LOGICAL_NAMES, type ShadowFilter } from '../programVariants';
 import { serializeRecipe, recordStall, shaderOptimizerStats } from '../shaderOptimizer';
@@ -610,9 +610,14 @@ export class PipelineCache {
             return bones ? [model, bones[0], bones[1], ...morphLayouts(attributes)] : [model];
         }
         if (shape === 'model+instance') return [model, instanceMatrixLayout(5)];
-        // The static G-buffer's lightmap uvs ride in slot 1 (ModelDraw binds the mesh's, or zeros).
+        // The static G-buffer's lightmap uvs ride in slot 1 (ModelDraw binds the mesh's, or zeros); an element
+        // program's element states in the slot after (bindSeparateVertexBuffers binds the model's).
+        const out = [model];
         const lightmap = lightmapUvLayout(attributes);
-        return lightmap ? [model, lightmap] : [model];
+        if (lightmap) out.push(lightmap);
+        const element = elementStateLayout(attributes);
+        if (element) out.push(element);
+        return out;
     }
 
     /**

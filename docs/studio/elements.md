@@ -8,12 +8,13 @@ hidden or highlighted on its own: what a digital twin shows a reading, an alarm 
 
 It is the **CAD & BIM models** feature (Project ▸ Features ▸ Data).
 
-1. **Import the .ifc file**: drop it on the Assets panel, or Import. Studio reads it in the background, merges parts of
-   one colour into batches, and makes a model of it in the folder you are in.
+1. **Import the .ifc file**: drop it on the Assets panel, or Import. Studio reads it in the background, merges nearby
+   parts into batches (each part keeping its own colour), and makes a model of it in the folder you are in.
 2. **Place the model** in the scene like any other.
 3. **Bind it to data**: a [Data Binding](data.md#data-binding) under it, **Writes to** ▸ Matching nodes, **Match in** ▸
    Elements of a model, matching each record's key to an element's GlobalId (**Element id**), type or a property
-   (**Element property**, as `Pset_Pump.Tag`), writes a colour, a visibility, a highlight or a ghost per element.
+   (**Element property**, as `Pset_Pump.Tag`), writes a colour, a visibility, a highlight or a ghost per element, or a
+   live value each element then holds as a property (**Property** `properties.Work.Status`).
 
 The model is moved to the origin when it is read, so a site kilometres from its file's zero stays precise; the card
 says where its origin was. Lengths are in metres, Y up.
@@ -51,12 +52,42 @@ The outlines are found in the image rather than drawn as lines, so they stay one
 behind a solid element is hidden by it, casts no shadow, and is never picked: a click goes through to what is behind
 it. Two elements that meet flush in one plane show no line between them.
 
+## Models from live data
+
+The model itself can come from data, so the application shows the building's current revision, the plant a work order
+is about, or the floor a sensor reports from, without it being imported into the project. **Add ▸ Data ▸ Element Model
+(Data Binding)** makes an Element Model with no model of its own and a Data Binding in asset mode under it
+([Assets from data](data.md#assets-from-data)): the record's field names what it shows.
+
+- **An element file** (`.cleoelements`): **Export element file…** on an Element Model's card saves one, and
+  `applications/studio/tools/elementConvert.ts` makes one from an IFC file on a server, without Studio. It is read part
+  by part: the element table first, then each batch on its own, largest first, then the property sets. With the
+  binding's script asking for `reveal: 'progressive'`, each batch shows as it arrives; by default the model showing
+  stays until the new one is read whole.
+- **An IFC file** (`.ifc`): read whole and parsed in the background. A published application downloads the IFC reader
+  (about 2 MB) only when it first reads one.
+- **A template** of the project holding an Element Model.
+
+A new model keeps what the data did to the old one: colours, hidden, highlighted and ghosted elements, and live values,
+carried over by GlobalId, so a binding colouring elements goes on with the new revision. What a binding shows is never
+saved: the node saves its own model (or none), and shows it again when the binding goes.
+
+## At scale
+
+An Element Model draws each batch in one draw, whatever its elements look like: every vertex carries its element's look
+(colour, hidden, ghost, highlight), so colouring one element rewrites that element's vertices and nothing else, and a
+heat map over a hundred thousand elements still draws a batch at a time. Batches are made by place, about a quarter of a
+million vertices each, so the camera leaves out the parts of a building it does not see. A Data Binding matching
+elements writes only those whose readings arrived. The numbers, and how they were measured, are in
+[Element Models at scale](../design/element-models-at-scale.md).
+
 ## From scripts and the page
 
 A script reaches an element by its GlobalId or name: `findElement('2O2Fr$t4X7Zf8NOew3FLOH')`, then `setColor(i,
 [1, 0, 0])`, `setVisible(i, false)`, `highlight(i)`, `setGhosted(i)`, `isolate([...])` or `clearLooks()`; `shading`,
 `ghostHidden`, `ghostColor` and `ghostOpacity` set the look; `element(i)` and
-`elementProperty(i, 'Pset_WallCommon.FireRating')` read it. A raycast hit on the model's batches names its element
+`elementProperty(i, 'Pset_WallCommon.FireRating')` read it. `setElementProperty(i, 'Work.Status', 'open')` gives it a
+live value (never saved), read like its own properties; `clearLiveProperties()` takes them all away. A raycast hit on the model's batches names its element
 with `elementOfHit(hit.node, hit.triangle)`.
 
 A page that embeds the application gets the element in its picks (`hit.element`), and `player.elements.find`, `.properties`,
@@ -68,3 +99,5 @@ A page that embeds the application gets the element in its picks (`hit.element`)
 - Its GlobalId, name, type, storey, and its property and quantity sets (single values: text, numbers, on/off).
 - Not kept: textures, the file's materials beyond their colour, openings' relations, and geometry an element draws as
   lines or points only.
+- Colours are kept to 8 bits a channel; an element file keeps positions to 1/65535 of its batch's box (under a
+  millimetre for a batch 60 m across).

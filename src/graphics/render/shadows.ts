@@ -1,3 +1,4 @@
+import { bindElementStates } from './elementStateBinding';
 import { mat4, vec3 } from 'gl-matrix';
 import { AnimatedModel } from '../../animation/animatedModel';
 import { Frustum } from '../../core/frustum';
@@ -1012,6 +1013,7 @@ export class ShadowPasses {
             // does this fall back to ranges.
             const model = node.model;
             const materials = model.materials;
+            if (model.elementDraw) bindElementStates(pass, pipeline, model);
             if (state.anyCutout) {
                 // Per submesh, because the mask texture and threshold are per material. A merged model
                 // is rare here and a cut-out one rarer still, so the extra binds are not on any hot
@@ -1290,6 +1292,8 @@ export class ShadowPasses {
             if (!m.config.castShadow || m.config.wireframe) wholeBuffer = false;
         }
         if (!model.hasSubmeshes) wholeBuffer = true;
+        // An Element Model batch: which elements cast is part of what a cached shadow was drawn with.
+        if (model.elementDraw) key = mixNumber(key, model.elementDraw.states.castVersion);
         // A part Studio hid (ModelNode.hiddenSubmeshes) is left out of the ranges drawn, and which ones are
         // hidden is part of what a cached shadow was drawn with.
         else if (node.hiddenSubmeshes) {
@@ -1300,7 +1304,9 @@ export class ShadowPasses {
         // Unlit casters use the Basic vertex layout, which puts texCoord at location 1 where every
         // lit family puts it at 2 — so the cutout variant is chosen by family as well as by skin.
         const basicFamily = material.type === 'basic' || material.type === 'basicSkinned';
-        const shaderType = !anyCutout ? (skinned ? 'shadowMapSkinned' : 'shadowMap')
+        // An Element Model batch casts its solid elements alone (graphics/elementStates.ts).
+        const shaderType = model.elementDraw && !skinned && !anyCutout ? 'shadowMapElement'
+            : !anyCutout ? (skinned ? 'shadowMapSkinned' : 'shadowMap')
             : basicFamily ? (skinned ? 'shadowMapBasicSkinnedCutout' : 'shadowMapBasicCutout')
             : (skinned ? 'shadowMapSkinnedCutout' : 'shadowMapCutout');
         // A cut-out caster culls nothing: its shape is in the texture and it is usually a two-sided card,

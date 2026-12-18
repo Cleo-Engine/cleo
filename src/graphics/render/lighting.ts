@@ -47,7 +47,9 @@ const FORWARD_SHADERS = ['blinn_phong', 'blinn_phongSkinned', 'pbr', 'pbrSkinned
                          'pbrExtras', 'pbrPomExtras', 'pbrSkinnedExtras', 'pbrSkinnedPomExtras',
                          'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras',
                          // A landscape's Cel foliage (render/foliage.ts forwardFoliagePass).
-                         'celInstanced', 'celInstancedFoliage'];
+                         'celInstanced', 'celInstancedFoliage',
+                         // An Element Model batch's glass and ghosts (graphics/elementStates.ts).
+                         'pbrElement', 'pbrElementGhost'];
 
 let _forwardShaderCache: string[] = [...FORWARD_SHADERS];
 let _forwardShaderCustomKey: string | null = null;

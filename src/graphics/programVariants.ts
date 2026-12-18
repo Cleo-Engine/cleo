@@ -97,6 +97,12 @@ const RULES: Readonly<Record<string, Rule>> = {
     // Basic takes the transparency extras alone (forward only: a transparent material is never in the G-buffer).
     basicExtras: fixed('basic', 'extras'),
     basicSkinnedExtras: fixed('basicSkinned', 'extras'),
+    // An Element Model batch (graphics/elementStates.ts): each vertex's element look read from a buffer of its own.
+    // The G-buffer, its glass, its ghosts, and its shadow casters.
+    pbrGeometryElement: fixed('pbrGeometry', 'element'),
+    pbrElement: { base: 'pbr', tag: f => FILTER_TAG(f) + '.element' },
+    pbrElementGhost: { base: 'pbr', tag: f => FILTER_TAG(f) + '.elementGhost' },
+    shadowMapElement: fixed('shadowMap', 'element'),
 };
 
 /**
@@ -145,7 +151,23 @@ export const EXTRA_LOGICAL_NAMES: Readonly<Record<string, string>> = {
     pbrGeometrySkinnedPomExtras: 'pbrGeometrySkinned',
     basicExtras: 'basic',
     basicSkinnedExtras: 'basicSkinned',
+    // The element programs likewise: the base programs read no element states.
+    pbrGeometryElement: 'pbrGeometry',
+    pbrElement: 'pbr',
+    pbrElementGhost: 'pbr',
+    shadowMapElement: 'shadowMap',
 };
+
+/**
+ * Whether a variant tag reads a vertex input its base program does not: the element variants (an Element Model batch's
+ * element states, graphics/elementStates.ts). No base program can stand in for one while it compiles.
+ */
+export function readsOwnVertexInput(tag: string): boolean {
+    return /(^|\.)element(Ghost)?$/.test(tag);
+}
+
+/** The Element Model batch programs (above): built only once an Element Model draws. */
+export const ELEMENT_LOGICAL_NAMES: readonly string[] = ['pbrGeometryElement', 'pbrElement', 'pbrElementGhost', 'shadowMapElement'];
 
 /** The material-extras program names (above): an opt-in feature, built only when something draws with one. */
 export const EXTRAS_LOGICAL_NAMES: readonly string[] = [
@@ -166,6 +188,7 @@ export const LAZY_LOGICAL_NAMES: ReadonlySet<string> = new Set([
     // Foliage on a Blinn-Phong or Cel material (the Foliage extra): rare, so built when first drawn.
     'blinn_phongGeometryInstancedFoliage', 'celInstancedFoliage',
     ...EXTRAS_LOGICAL_NAMES,
+    ...ELEMENT_LOGICAL_NAMES,
 ]);
 
 /** Logical names whose program depends on the shadow filter. */

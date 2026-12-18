@@ -259,7 +259,11 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
         case 'splats': add('splatDraw'); add('splatColor'); break;
         case 'volumeScan': add('volumeScan'); break;
         // Its ghosts and its Shaded with edges look draw their edges through these (render/elementEdges.ts).
-        case 'elementModel': add('elementEdges'); add('elementEdgesPost'); break;
+        case 'elementModel':
+            // Its batches draw through the element programs (graphics/elementStates.ts), its edges through the edge pass.
+            for (const n of ['pbrGeometryElement', 'pbrElement', 'pbrElementGhost', 'elementEdges', 'elementEdgesPost']) add(n);
+            if (shadows) add('shadowMapElement');
+            break;
         case 'waterVolume': add('water'); add('waterUnderwater'); add('waterWaveField'); add('waterWaveAdvect'); add('waterWaveStep');
             for (const p of ['Ground', 'Shift', 'Advect', 'Limit', 'Depth', 'Accelerate', 'Waves', 'Surface']) add(`waterFlow${p}`);
             // The spray its running water throws (water/spray/): its three particle systems.

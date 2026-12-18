@@ -4,6 +4,7 @@ import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, DocScope, Hint, SectionTitle, TextInput, Toggle, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { ElementModelIcon } from '../sceneInspector/nodeIcons'
 import DeclaredSections from '../properties/DeclaredSections'
+import { saveElementFile } from './exportElementFile'
 
 // The Element Model's card (docs/studio/elements.md): what it holds, its storeys and types shown or hidden, a search
 // over its elements with the found one's property sets, and a quick colouring by a property. The looks set here are
@@ -67,6 +68,18 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
             {node.elementCount.toLocaleString()} elements, {t.storeys.length} storey{t.storeys.length === 1 ? '' : 's'}.
             {' '}Origin in its source: {node.origin.map(v => Number(v.toFixed(3))).join(', ')} m.
           </p>
+          {node.boundAssetState && (
+            <p className='text-ui-sm text-muted' title={node.boundAssetState.message ?? undefined}>
+              From its Data Binding: {node.boundAssetState.asset}
+              {node.boundAssetState.phase === 'loading' ? ` (${Math.round(node.boundAssetState.progress * 100)}%)`
+                : node.boundAssetState.phase === 'failed' ? ` — could not be read: ${node.boundAssetState.message}` : ''}
+            </p>
+          )}
+          <div className='mt-1 flex justify-end'>
+            <Button size='sm' variant='ghost' disabled={!node.elementCount}
+              title='Save this model as an element file (.cleoelements) a server can host for an Element Model bound to it by a Data Binding'
+              onClick={() => saveElementFile(node)}>Export element file…</Button>
+          </div>
 
           <DeclaredSections node={node} onChange={() => bump(x => x + 1)} />
 

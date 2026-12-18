@@ -12,7 +12,7 @@ import type { ContentAuth } from '../assets/httpRanges';
 import type { UrlUp } from '../assets/remotePayloads';
 
 /** @experimental The kinds of parent a binding can load content into. */
-export type BoundAssetKind = 'model' | 'pointCloud' | 'splat' | 'volumeScan' | 'sound' | 'sprite';
+export type BoundAssetKind = 'model' | 'pointCloud' | 'splat' | 'volumeScan' | 'sound' | 'sprite' | 'elementModel';
 
 /** @experimental How a bound model's parts are made ready: the processing a binding script chooses. */
 export interface BoundModelOptions {
@@ -62,6 +62,19 @@ export interface BoundVolumeOptions {
     scansPerSecond?: number;
     /** Start the sequence again after its last scan (the node's own setting when absent). */
     loop?: boolean;
+}
+
+/**
+ * @experimental How a bound Element Model (a BIM model: an element file `.cleoelements`, an IFC file, or a project
+ * template) is shown. Its elements' looks and live values carry over to the new one by GlobalId.
+ */
+export interface BoundElementOptions {
+    /**
+     * `ready` (the default): the model showing stays until the new one is read whole, then the new one replaces it in
+     * one frame. `progressive`: the new one replaces it at once and appears batch by batch, largest first (an element
+     * file only; an IFC file is read whole either way).
+     */
+    reveal?: 'ready' | 'progressive';
 }
 
 /** @experimental How a bound sound sample is used. */

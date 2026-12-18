@@ -467,6 +467,8 @@ export function programModules(): Record<string, string> {
 /** WGSL reflection for the depth-only shadow programs, reachable by the name the pass picks. */
 export const SHADOW_PROGRAMS: Record<string, { resources: readonly ShaderResource[] }> = {
     shadowMap: ShadowMapProgram,
+    // An Element Model batch's casters (graphics/elementStates.ts): only its solid elements.
+    shadowMapElement: ShadowMapProgram,
     shadowMapSkinned: ShadowMapSkinnedProgram,
     shadowMapCutout: ShadowMapCutoutProgram,
     shadowMapSkinnedCutout: ShadowMapSkinnedCutoutProgram,
@@ -511,6 +513,9 @@ export const FORWARD_PROGRAMS: Record<string, { resources: readonly ShaderResour
     blinn_phongSkinnedExtras: BlinnPhongSkinnedProgram,
     celExtras: CelProgram,
     celSkinnedExtras: CelSkinnedProgram,
+    // An Element Model batch's glass and ghosts (graphics/elementStates.ts).
+    pbrElement: PBRProgram,
+    pbrElementGhost: PBRProgram,
     // Basic's transparency extras.
     basicExtras: BasicProgram,
     basicSkinnedExtras: BasicSkinnedProgram,
@@ -547,6 +552,8 @@ export const GEOMETRY_PROGRAMS: Record<string, { resources: readonly ShaderResou
     pbrGeometryInstancedPom: GeometryPBRInstancedProgram,
     pbrGeometryInstancedFoliage: GeometryPBRInstancedProgram,
     pbrGeometryOpaque: GeometryPBRProgram,
+    // An Element Model batch (graphics/elementStates.ts).
+    pbrGeometryElement: GeometryPBRProgram,
     pbrGeometrySkinnedOpaque: GeometryPBRSkinnedProgram,
     pbrGeometryInstancedOpaque: GeometryPBRInstancedProgram,
     pbrGeometryInstancedLean: GeometryPBRInstancedProgram,

@@ -198,7 +198,7 @@ export class GeometryPass {
             // Multi-material models never instance: the key is one mesh + one material, and an
             // instanced draw covers the whole index buffer rather than a range.
             if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !drawsExtras(mat)
-                && !BakedOcclusion.get(node)) {
+                && !BakedOcclusion.get(node) && !node.model.elementDraw) {
                 // Two object ids packed into one exact integer, not a string built per node per frame.
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);
@@ -288,7 +288,7 @@ export class GeometryPass {
             const mat = node.model.material;
             const animated = node.model instanceof AnimatedModel;
             if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !drawsExtras(mat)
-                && !BakedOcclusion.get(node)) {
+                && !BakedOcclusion.get(node) && !node.model.elementDraw) {
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);
                 if (!group) { group = []; groups.set(key, group); }
@@ -341,6 +341,8 @@ export class GeometryPass {
             case 'basic': return animated ? 'basicGeometrySkinned' : 'basicGeometry';
             case 'terrain': return 'terrainGeometry';
             default: {
+                // An Element Model batch: each vertex's element look (graphics/elementStates.ts).
+                if (node.model.elementDraw && !animated) return 'pbrGeometryElement';
                 // The parallax variant if ANY submesh marches: it keeps the runtime test, so it is
                 // right for the ones that do not too. See programVariants.ts.
                 const names = animated ? PBR_GEOMETRY_SKINNED : PBR_GEOMETRY;

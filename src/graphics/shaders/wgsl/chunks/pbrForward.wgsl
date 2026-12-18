@@ -412,6 +412,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
 #endif
 
     var albedo = u_material.baseColor;
+#if CLEO_ELEMENT == 1
+    // An Element Model batch's glass: each element in its own colour (chunks/elementState.wgsl).
+    albedo = in.elementLook.rgb;
+#endif
     var baseAlpha = 1.0;
     if (u_material.hasBaseColorTexture != 0) {
         let texel = sampleSurface(u_material_baseColorTexture_texture, u_material_baseColorTexture_sampler, su, uv);
@@ -662,6 +666,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
 
     // Emission (sRGB-decoded map). Output stays LINEAR HDR — tonemap and gamma happen at the present.
     var emission = u_material.emissiveFactor * u_material.emissiveIntensity;
+#if CLEO_ELEMENT == 1
+    emission += ELEMENT_HIGHLIGHT_EMISSIVE * in.elementLook.a;
+#endif
     if (u_material.hasEmissiveMap != 0) {
         emission *= toLinear(sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, uv).rgb);
     }

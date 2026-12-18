@@ -11,8 +11,8 @@ import type { IfcReadResult } from '../src/utils/ifcRead'
 const read = (): IfcReadResult => ({
   schema: 'IFC4',
   batches: [
-    { color: [0.8, 0.8, 0.8, 1], positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0, 0, 3, 0, 0, 2, 1, 0]), normals: new Float32Array(18).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0)), indices: new Uint32Array([0, 1, 2, 3, 4, 5]), ranges: new Uint32Array([0, 0, 3, 1, 3, 3]) },
-    { color: [0.2, 0.4, 0.9, 0.5], positions: new Float32Array([0, 2, 0, 1, 2, 0, 0, 3, 0]), normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), indices: new Uint32Array([0, 1, 2]), ranges: new Uint32Array([2, 0, 3]) },
+    { color: [0.8, 0.8, 0.8, 1], positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0, 0, 3, 0, 0, 2, 1, 0]), normals: new Float32Array(18).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0)), indices: new Uint32Array([0, 1, 2, 3, 4, 5]), ranges: new Uint32Array([0, 0, 3, 1, 3, 3]), colors: new Uint32Array([0xffcccccc, 0xff333333]), min: [0, 0, 0], max: [3, 1, 0] },
+    { color: [0.2, 0.4, 0.9, 0.5], positions: new Float32Array([0, 2, 0, 1, 2, 0, 0, 3, 0]), normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), indices: new Uint32Array([0, 1, 2]), ranges: new Uint32Array([2, 0, 3]), colors: new Uint32Array([0x80e66633]), min: [0, 2, 0], max: [1, 3, 0] },
   ],
   elements: { globalIds: ['A', 'B', 'C'], names: ['Wall', 'Wall', 'Window'], types: ['IfcWall', 'IfcWall', 'IfcWindow'], storey: [0, 0, 0], storeys: ['Ground'], properties: [null, null, { Pset: { U: 1.1 } }] },
   origin: [100, 0, -50],

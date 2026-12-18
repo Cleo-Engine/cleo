@@ -352,6 +352,7 @@ What brings the world outside the application into it: readings from sensors, ma
 | **Gaussian Splats** | A place or object captured from photographs: pick its splat asset in its card, or drop the asset from the Assets panel instead ([Gaussian splats](splats.md)). |
 | **Volume Scan** | A CT, MRI or other 3D scan, with its labels: pick its volume scan asset in its card, or drop the asset from the Assets panel instead ([Volume scans](volume-scans.md)). |
 | **Model (Data Binding)** | An empty model with a Data Binding under it: a live record names the `.glb` (or template) it shows while the application runs ([Models from data](models-and-materials.md#models-from-data)). |
+| **Element Model (Data Binding)** | An empty Element Model with a Data Binding under it: a live record names the BIM model it shows while the application runs, an element file, an IFC file or a template ([Models from live data](elements.md#models-from-live-data)). |
 | **Data Binding** | Under the selected node: it writes a field of a live data source into one of the node's properties each time a reading arrives (a colour, a level, a light, a text). Pick its **Source**, **Field** and **Property** in its card; **Writes to** ▸ Matching nodes colours a whole floor of rooms, each by its own sensor. |
 
 ### UI — Layout

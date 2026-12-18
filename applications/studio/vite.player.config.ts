@@ -53,6 +53,9 @@ export const PLAYER_FEATURES: Record<string, (moduleId: string) => boolean> = {
   // What answers the page around an application published with Options ▸ Project ▸ Embedding on
   // (src/player/embed/bridge.ts).
   'embed': id => id.replace(/\\/g, '/').endsWith('/src/player/embed/bridge.ts'),
+  // The IFC reader (web-ifc and its WebAssembly, src/player/remote/remoteIfc.ts), which the remote content worker loads
+  // for an Element Model bound to an IFC file: shipped only with the CAD & BIM models feature.
+  'ifc-reader': id => id.replace(/\\/g, '/').endsWith('/src/player/remote/remoteIfc.ts'),
 }
 
 /** The feature ids src/modules/loaders.ts can load. */
@@ -257,7 +260,8 @@ const EDITOR_ONLY: { test: RegExp; what: string; onlyIn?: string }[] = [
   { test: /[\\/]src[\\/]graphics[\\/]utils[\\/]gltfLoader/, what: 'the glTF reader', onlyIn: 'remote-content-worker' },
   { test: /[\\/]src[\\/]sequencer[\\/]movie[\\/]/, what: 'the movie renderer' },
   { test: /[\\/]src[\\/]core[\\/]scripting[\\/]sucraseTranspiler\.ts$/, what: 'the script compiler' },
-  { test: /[\\/]node_modules[\\/](sucrase|monaco-editor|web-ifc)[\\/]/, what: 'an editor-only library' },
+  { test: /[\\/]node_modules[\\/](sucrase|monaco-editor)[\\/]/, what: 'an editor-only library' },
+  { test: /[\\/]node_modules[\\/]web-ifc[\\/]/, what: 'the IFC reader', onlyIn: 'remote-content-worker' },
   { test: /[\\/]node_modules[\\/]laz-perf[\\/]/, what: 'the LAZ decompressor', onlyIn: 'remote-content-worker' },
   // meshoptimizer's decoder is the player's (a published game.bin's meshes, player/chunkDecode.ts); the rest of it
   // (the encoder, the simplifier) is Studio's.

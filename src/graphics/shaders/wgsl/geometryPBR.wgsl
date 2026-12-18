@@ -10,6 +10,9 @@
 // The material EXTRAS compiled in (chunks/materialExtras.wgsl). Never opaque: Dissolve discards.
 // @variant extras CLEO_POM=0 CLEO_EXTRAS=1
 // @variant pom.extras CLEO_POM=1 CLEO_EXTRAS=1
+// An Element Model batch (graphics/elementStates.ts): each vertex's element look read, hidden and ghost elements
+// collapsed. No discard: an element's look never cuts it.
+// @variant element CLEO_POM=0 CLEO_OPAQUE=1 CLEO_ELEMENT=1
 
 // The baked occlusion maps (graphics/bake/, a GI Volume's): the lightmap uvs in, and the map's AO multiplied into
 // the G-buffer's. This program only: the static models a bake is for. A runtime branch on the object's record,

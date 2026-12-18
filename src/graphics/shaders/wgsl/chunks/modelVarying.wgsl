@@ -15,6 +15,9 @@
 #include "./dither.wgsl"
 
 #include "./uvProjection.wgsl"
+#if CLEO_ELEMENT
+#include "./elementState.wgsl"
+#endif
 
 struct VertexOutput {
     // INVARIANT: two programs that share this vertex code must rasterize bit-identical depth. The foliage
@@ -48,6 +51,11 @@ struct VertexOutput {
     @location(10) foliage: vec4<f32>,
     // The weather on this plant (chunks/instancedVertex.wgsl `instanceWeather`): x = wet, y = snow.
     @location(11) foliageWeather: vec2<f32>,
+#endif
+#if CLEO_ELEMENT
+    // An Element Model batch's element look (chunks/elementState.wgsl): rgb its colour, a 1 when highlighted.
+    // Constant across an element's triangles.
+    @location(14) elementLook: vec4<f32>,
 #endif
 #if CLEO_LIGHTMAP_UV
     // Where this point is in the object's baked occlusion map (chunks/bakedOcclusion.wgsl): xy the atlas uv, z

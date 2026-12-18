@@ -66,6 +66,10 @@ fn vs_main(
     // In a vertex buffer of its own (Mesh.lightmapBuffer); zeros for a mesh with no lightmap uv set.
     @location(5) texCoord1: vec2<f32>,
 #endif
+#if CLEO_ELEMENT
+    // An Element Model batch's element look (graphics/elementStates.ts), in a vertex buffer of its own.
+    @location(6) elementState: vec4<f32>,
+#endif
     @builtin(instance_index) objectIndex: u32,
 ) -> VertexOutput {
     let model = objectModel(objectIndex);
@@ -86,5 +90,9 @@ fn vs_main(
                       u_transform.u_ditherPhase);
     out.position = u_transform.u_projection * u_transform.u_view * model
                  * vec4<f32>(position, 1.0);
+#if CLEO_ELEMENT
+    out.elementLook = vec4<f32>(elementState.rgb, select(0.0, 1.0, (elementFlags(elementState) & ELEMENT_HIGHLIGHT) != 0u));
+    if (!elementKept(elementState, ELEMENT_MODE)) { out.position = ELEMENT_CULLED; }
+#endif
     return out;
 }

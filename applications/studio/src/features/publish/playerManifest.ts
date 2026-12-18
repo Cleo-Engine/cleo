@@ -47,6 +47,8 @@ export function playerFeaturesFor(config: any, build?: Pick<PlayerBuild, 'featur
     for (const id of config.features) if (typeof id === 'string' && build.features[id]) out.push(id);
     // The UI layer (React) draws the UI feature's nodes: a part of the player's own (src/player/uiHost.tsx).
     if (config.features.includes('gameUi') && build.features['ui-host']) out.push('ui-host');
+    // The IFC reader an Element Model bound to an IFC file reads with (src/player/remote/remoteIfc.ts).
+    if (config.features.includes('elements') && build.features['ifc-reader']) out.push('ifc-reader');
   }
   // The page bridge (src/player/embed/bridge.ts), for an application published with Options ▸ Project ▸ Embedding on.
   if (build && config?.embed?.enabled === true && build.features['embed']) out.push('embed');

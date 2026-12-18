@@ -19,6 +19,7 @@ import type { BlendState } from '../rhi/types';
 import { ShaderManager } from '../systems/shaderManager';
 import { sizedTarget } from './featureSubsystems';
 import { DEPTH_WRITE } from './pipelineCache';
+import { bindElementStates } from './elementStateBinding';
 import { ElementEdgesProgram, ElementEdgesPostProgram } from './programs';
 import type { FrameView } from './frameView';
 import type { FrameTargets } from './frameTargets';
@@ -101,12 +102,16 @@ export class ElementEdgePasses {
         for (const node of nodes) {
             const mark = (node as ModelNode & ElementEdgeMarked).elementEdges!;
             const model = node.model;
-            pass.setPipeline(this._pipelines.get('elementEdges', ElementEdgesProgram, {
+            const pipeline = this._pipelines.get('elementEdges', ElementEdgesProgram, {
                 depthStencil: DEPTH_WRITE, vertex: 'model', builtFor: model.material.type, targets: 2, cullMode: 'none',
-            }));
+            });
+            pass.setPipeline(pipeline);
             shaders.setUniform('u_model', node.drawnTransform(this._scratch));
             shaders.setUniform('u_edgeColor', [mark.color[0], mark.color[1], mark.color[2], mark.color[3]]);
             shaders.setUniform('u_edgeClass', [mark.kind === 'ghost' ? 1 : 0.5, 0, 0, 0]);
+            shaders.setUniform('u_edgePass', [mark.kind === 'ghost' ? 2 : 1, 0, 0, 0]);
+            // Which of the batch's elements it draws comes from their states (zeros, every one solid, for a node with none).
+            bindElementStates(pass, pipeline, model);
             const ranges = edgeRanges(node);
             if (!model.hasSubmeshes) this._passes.recordDraw(pass, model.mesh, 0, 0);
             else for (const r of ranges) if (r.count > 0) this._passes.recordDraw(pass, model.mesh, r.start, r.count);

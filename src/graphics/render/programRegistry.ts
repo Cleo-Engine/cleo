@@ -1,5 +1,5 @@
 import { Logger } from '../../core/logger';
-import { EXTRA_LOGICAL_NAMES, LAZY_LOGICAL_NAMES, physicalFor, splitPhysical, logicalNamesFor, FILTER_DEPENDENT } from '../programVariants';
+import { EXTRA_LOGICAL_NAMES, LAZY_LOGICAL_NAMES, physicalFor, splitPhysical, logicalNamesFor, FILTER_DEPENDENT, readsOwnVertexInput } from '../programVariants';
 import type { ShadowFilter } from '../programVariants';
 import type { DeviceCapabilities, Device } from '../rhi/device';
 import type { ShaderProgramDescriptor, ShaderProgram } from '../rhi/shaderProgram';
@@ -281,6 +281,10 @@ export class ProgramRegistry implements PipelineCacheHost {
     private _standInFor(physical: string): ShaderProgram | undefined {
         const split = splitPhysical(physical);
         if (!split) return undefined;
+        // A variant that reads a vertex input its family does not (an Element Model batch's element states) has no
+        // stand-in: a pipeline laid out for the stand-in would never bind that input for the variant that replaces it,
+        // and WebGL2 would read its constant default instead. It is compiled at once, the one time.
+        if (readsOwnVertexInput(split[1])) return undefined;
         const base = split[0];
         const own = this._shaderManager.find(base);
         if (own) return own;

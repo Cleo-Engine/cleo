@@ -1,7 +1,13 @@
 // Depth-only pass for one cascade. `u_lightSpace` is that cascade's fitted ortho matrix; the caster's
 // world matrix comes from the per-object table (chunks/objectData.wgsl) through `instance_index`.
 
+// An Element Model batch (graphics/elementStates.ts): only its solid elements cast.
+// @variant element CLEO_ELEMENT=1
+
 #include "./chunks/objectData.wgsl"
+#if CLEO_ELEMENT
+#include "./chunks/elementState.wgsl"
+#endif
 //
 // The explicit location matters: _ensureOverlayMeshes builds position-only VAOs from THIS shader's
 // reflected attributes and then draws them with basicInstanced, which hardcodes location 0.
@@ -16,9 +22,16 @@ struct ShadowMapUniforms {
 @group(1) @binding(0) var<uniform> u_shadow: ShadowMapUniforms;
 
 @vertex
-fn vs_main(@location(0) position: vec3<f32>, @builtin(instance_index) objectIndex: u32) -> VertexOutput {
+fn vs_main(@location(0) position: vec3<f32>,
+#if CLEO_ELEMENT
+           @location(6) elementState: vec4<f32>,
+#endif
+           @builtin(instance_index) objectIndex: u32) -> VertexOutput {
     var out: VertexOutput;
     out.position = u_shadow.u_lightSpace * objectModel(objectIndex) * vec4<f32>(position, 1.0);
+#if CLEO_ELEMENT
+    if (!elementKept(elementState, ELEMENT_MODE)) { out.position = ELEMENT_CULLED; }
+#endif
     return out;
 }
 

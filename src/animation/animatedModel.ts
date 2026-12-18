@@ -1,5 +1,6 @@
 import { parseCorrectives, type MorphCorrective } from './correctives';
 import { Mesh } from '../graphics/mesh';
+import type { ElementDraw } from '../graphics/elementStates';
 import { Material, optInConfig } from '../graphics/material';
 import { extrasJson, parseExtras } from '../graphics/materialExtras';
 import { parseGeometry, requireModelFileImporter, serializeGeometry, type ImportedAnimatedModel, type Submesh } from '../graphics/model';
@@ -193,6 +194,8 @@ export function packBoneStreams(jointIndices: ArrayLike<number> | null, jointWei
  * {@link Animator} to pose the mesh.
  */
 export class AnimatedModel {
+    /** Never an Element Model batch (graphics/elementStates.ts): those are static. */
+    public readonly elementDraw: ElementDraw | null = null;
     private readonly _geometry: Geometry;
     private readonly _mesh: Mesh;
     /** One per submesh; `material` aliases `[0]`. See {@link Model} for why the alias exists. */
