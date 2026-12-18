@@ -26,8 +26,9 @@ import { decodeRadianceHdr } from '../utils/hdri/rgbe'
 import { decodeExr, isExr } from '../utils/hdri/exr'
 import { equirectToCubeFaces } from '../utils/hdri/equirectToCube'
 import { readIfc, ifcResultTransferables, type IfcReader, type IfcReadResult } from '../utils/ifcRead'
-// The IFC reader's WebAssembly, by URL: the reader itself is loaded only by an IFC import (see ifcReader below).
-import ifcWasmUrl from 'web-ifc/web-ifc.wasm?url'
+import { readerSlot } from '../utils/ifcReaders'
+// The IFC reader (web-ifc) and its WebAssembly: loaded only by an IFC import.
+import { startWebIfc } from '../utils/startWebIfc'
 import { probeScan } from '../utils/scans/probe'
 import { buildPointCloud } from '../utils/scans/octreeBuild'
 import { buildSplats } from '../utils/scans/splatEncode'
@@ -237,16 +238,8 @@ export interface ImportJobOutcome {
 /** Progress callback shape. The inline path supplies a no-op. */
 export type ProgressSink = (fraction: number, stage: string) => void
 
-/** The IFC reader (web-ifc, MPL-2.0), started once on first use: single-threaded, so it needs no cross-origin isolation. */
-let ifcReaderStarted: Promise<IfcReader> | null = null
-function ifcReader(): Promise<IfcReader> {
-  return ifcReaderStarted ??= (async () => {
-    const { IfcAPI } = await import('web-ifc')
-    const api = new IfcAPI()
-    await api.Init((path: string) => (path.endsWith('.wasm') ? ifcWasmUrl : path), true)
-    return api as unknown as IfcReader
-  })()
-}
+/** The IFC reader (web-ifc, MPL-2.0), started on first use and started anew after a file it failed on. */
+const ifcReader = readerSlot<IfcReader>(startWebIfc)
 
 /**
  * The LAZ decompressor (laz-perf, Apache-2.0), started once on first use. Its browser build serves a page and a
@@ -298,9 +291,8 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
     }
     case 'parseIfc': {
       onProgress(0.02, 'Starting the IFC reader')
-      const api = await ifcReader()
       const bytes = new Uint8Array(await job.file.arrayBuffer())
-      const read = await readIfc(api, bytes, onProgress)
+      const read = await ifcReader.run(api => readIfc(api, bytes, onProgress))
       onProgress(1, 'Read')
       return { result: { kind: 'parseIfc', read }, transfer: ifcResultTransferables(read) }
     }

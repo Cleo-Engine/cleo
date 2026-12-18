@@ -5,22 +5,16 @@
 // Its own part of the player ('ifc-reader', vite.player.config.ts): loaded by the worker only when an IFC file is read,
 // and shipped only with an application that has the CAD & BIM models feature.
 
-import ifcWasmUrl from 'web-ifc/web-ifc.wasm?url'
 import { readIfc, ifcResultTransferables, type IfcReader, type IfcReadResult } from '../../utils/ifcRead'
+import { readerSlot } from '../../utils/ifcReaders'
+import { startWebIfc } from '../../utils/startWebIfc'
 
-let started: Promise<IfcReader> | null = null
-function reader(): Promise<IfcReader> {
-  return started ??= (async () => {
-    const { IfcAPI } = await import('web-ifc')
-    const api = new IfcAPI()
-    await api.Init((path: string) => (path.endsWith('.wasm') ? ifcWasmUrl : path), true)
-    return api as unknown as IfcReader
-  })()
-}
+/** Started on the first file, and anew after a file it failed on. */
+const reader = readerSlot<IfcReader>(startWebIfc)
 
 /** Read an IFC file's bytes; the result, and the buffers to hand back without copying. */
 export async function readIfcBytes(bytes: Uint8Array, onProgress: (fraction: number, stage: string) => void): Promise<{ read: IfcReadResult; transfer: ArrayBuffer[] }> {
   onProgress(0.02, 'Starting the IFC reader')
-  const read = await readIfc(await reader(), bytes, onProgress)
+  const read = await reader.run(api => readIfc(api, bytes, onProgress))
   return { read, transfer: ifcResultTransferables(read) }
 }
