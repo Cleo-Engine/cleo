@@ -41,7 +41,7 @@ describe('the world presets', { timeout: 120_000 }, () => {
   });
 
   for (const p of WORLD_PRESETS) {
-    it(`"${p.label}" reads as land at its own seed and another`, async () => {
+    it.skipIf(process.env.CLEO_SHORT_CREATOR === '1')(`"${p.label}" reads as land at its own seed and another`, async () => {
       const e = EXPECT[p.id];
       for (const seed of [undefined, 1234]) {
         const doc = normaliseWorld(p.params());

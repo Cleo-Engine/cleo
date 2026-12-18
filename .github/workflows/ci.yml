@@ -13,8 +13,7 @@
 #              but a type error blocks nothing that a green test suite says is working. It reports as an annotation
 #              plus a job-summary block, and the job stays green. The app-kit and Creator typechecks BLOCK: both
 #              started clean.
-#   tests      FAIL.   Plus a coverage floor. They live in tests.yml, which release.yml calls too, so the bar for
-#              shipping is the same file as the bar for merging.
+#   tests      FAIL. PRs may defer simulations. Release requires full checks for every affected area.
 #
 # None of these touch a secret, so they run for fork pull requests too.
 name: CI
@@ -40,6 +39,10 @@ jobs:
     name: Changed areas
     runs-on: ubuntu-latest
     outputs:
+      tree: ${{ steps.affected.outputs.tree }}
+      full_physics: ${{ steps.affected.outputs.full_physics }}
+      full_water: ${{ steps.affected.outputs.full_water }}
+      full_creator: ${{ steps.affected.outputs.full_creator }}
       engine: ${{ steps.affected.outputs.engine }}
       appkit: ${{ steps.affected.outputs.appkit }}
       studio: ${{ steps.affected.outputs.studio }}
@@ -59,6 +62,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
           if [ "$EVENT" = pull_request ]; then
             node tools/ci/affected.mjs --base "$BASE" --head "$HEAD"
           else
@@ -180,10 +184,13 @@ jobs:
         run: npm run typecheck
 
   tests:
-    name: Unit tests
+    name: Unit tests PR-${{ github.event.number }} ${{ needs.changes.outputs.tree }}
     needs: changes
     uses: ./.github/workflows/tests.yml
     with:
+      full_physics: ${{ needs.changes.outputs.full_physics != 'false' }}
+      full_water: ${{ needs.changes.outputs.full_water != 'false' }}
+      full_creator: ${{ needs.changes.outputs.full_creator != 'false' }}
       engine: ${{ needs.changes.outputs.engine == 'true' }}
       appkit: ${{ needs.changes.outputs.appkit == 'true' }}
       studio: ${{ needs.changes.outputs.studio == 'true' }}

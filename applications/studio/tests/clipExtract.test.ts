@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseBvh } from 'cleo'
+import { parseBvh } from 'cleo/animation/bvh'
 import { buildAnimationAsset, storeSkin, type StoredClip } from '../src/utils/animationAssets'
 import { cutStoredClip, freeClipName, loopOfStoredClip, toStoredClip } from '../src/utils/clipExtract'
 

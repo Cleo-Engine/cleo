@@ -1,6 +1,5 @@
 # The unit-test gate, as a reusable workflow. Called by ci.yml (every pull request to main) and by release.yml
-# (before anything is tagged or published), so the bar a release has to clear is literally the same file as the bar
-# a merge has to clear, rather than a copy of it that drifts.
+# before publishing. Only PRs can opt into shorter simulation groups.
 #
 # Each suite runs only for the areas its caller says changed (tools/ci/affected.mjs). The callers pass what the
 # change touched; the defaults are "everything", so a caller that passes nothing still gets the whole gate. The
@@ -18,6 +17,15 @@ name: Tests
 on:
   workflow_call:
     inputs:
+      full_physics:
+        type: boolean
+        default: true
+      full_water:
+        type: boolean
+        default: true
+      full_creator:
+        type: boolean
+        default: true
       engine:
         type: boolean
         default: true
@@ -36,7 +44,7 @@ on:
 
 jobs:
   test-engine:
-    name: Test engine
+    name: Test engine (${{ inputs.full_water && inputs.full_physics && 'full' || 'short' }})
     if: inputs.engine
     runs-on: ubuntu-latest
     steps:
@@ -55,6 +63,8 @@ jobs:
       - name: Test
         env:
           CLEO_TEST_HOST: '0'
+          CLEO_SHORT_PHYSICS: ${{ inputs.full_physics && '0' || '1' }}
+          CLEO_SHORT_WATER: ${{ inputs.full_water && '0' || '1' }}
         run: npm run test:engine -- --coverage
 
       - name: Coverage summary
@@ -88,6 +98,11 @@ jobs:
       - name: Install Studio deps
         run: npm ci
         working-directory: applications
+
+      # Desktop changes select Studio alone. Keep the cross-platform path tests in that case.
+      - name: Desktop contracts
+        if: ${{ !inputs.engine }}
+        run: npx vitest run --project engine tests/desktop*.test.ts
 
       # The published player (public/player/, git-ignored): tests/playerBundles.test.ts checks its chunk graph --
       # which files every game ships, and that each physics backend sits in its own part -- and skips without it.
@@ -135,7 +150,7 @@ jobs:
         working-directory: applications/app-kit
 
   test-creator:
-    name: Test Cleo Creator
+    name: Test Cleo Creator (${{ inputs.full_creator && 'full' || 'short' }})
     if: inputs.creator
     runs-on: ubuntu-latest
     steps:
@@ -153,6 +168,8 @@ jobs:
         working-directory: applications
 
       - name: Test Cleo Creator
+        env:
+          CLEO_SHORT_CREATOR: ${{ inputs.full_creator && '0' || '1' }}
         run: npm test
         working-directory: applications/creator
 
@@ -179,5 +196,7 @@ jobs:
         run: npm test
         working-directory: applications/companion
 
+      # Both root contracts already run in every engine profile.
       - name: Test how it ships
+        if: ${{ !inputs.engine }}
         run: npm ci && npx vitest run tests/companionRelease.test.ts tests/examplesWorker.test.ts

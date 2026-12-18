@@ -1,0 +1,75 @@
+name: Nightly simulations
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-simulations
+  cancel-in-progress: false
+
+jobs:
+  simulations:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find unpublished development commits
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/development" --jq .sha)
+          # A no-release merge can already be on main with deferred checks outstanding.
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name')
+          last=$(printf '%s\n' "$tags" | sed -n '/^v[0-9][0-9.]*$/p' | sort -V | tail -1)
+          ahead=1
+          if [ -n "$last" ]; then
+            ahead=$(gh api "repos/$GITHUB_REPOSITORY/compare/$last...$sha" --jq .ahead_by)
+          fi
+          if [ "$ahead" -gt 0 ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/cache/restore@v4
+        id: verified
+        if: steps.revision.outputs.sha && github.event_name == 'schedule'
+        with:
+          path: .nightly-passed
+          key: simulations-v1-${{ steps.revision.outputs.sha }}
+          lookup-only: true
+
+      - uses: actions/checkout@v4
+        id: checkout
+        if: steps.revision.outputs.sha && steps.verified.outputs.cache-hit != 'true'
+        with:
+          ref: ${{ steps.revision.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: steps.checkout.outcome == 'success'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Run deferred simulations and backend matrix
+        if: steps.checkout.outcome == 'success'
+        env:
+          CLEO_TEST_HOST: '0'
+          CLEO_NIGHTLY: '1'
+        run: |
+          npm ci
+          npm run test:engine
+          cd applications
+          npm ci
+          cd creator
+          npm test -- tests/foliage.test.ts tests/worldPresets.test.ts
+          touch "$GITHUB_WORKSPACE/.nightly-passed"
+
+      - uses: actions/cache/save@v4
+        if: steps.checkout.outcome == 'success' && github.event_name == 'schedule'
+        with:
+          path: .nightly-passed
+          key: simulations-v1-${{ steps.revision.outputs.sha }}

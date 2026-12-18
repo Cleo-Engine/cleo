@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeGrid } from 'cleo'
+import { normalizeGrid } from 'cleo/graphics/tilemap/cellMath'
 import {
   NO_TURN, blockFootprint, blockFromCells, blockTileAt, composeTurns, describeTurn, flipAcross, flipUpDown, isTurned,
   randomBlockTile, rectCells, turnBits, turnBlock, turnClockwise, turnCss, turnFromBits, turnMatrix, type CellRead,

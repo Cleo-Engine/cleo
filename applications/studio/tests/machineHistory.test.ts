@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { HistoryManager } from 'cleo'
+import { HistoryManager } from 'cleo/core/history'
 import type { AnimationStateMachine } from 'cleo'
 import { machineRecorder, selectionHolds, viewIn, type MachineStep, type MachineView } from '../src/features/animation/machineHistory'
 
