@@ -1,0 +1,278 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the corpus read by IFClite > bridge 1`] = `
+{
+  "box": {
+    "max": [
+      500040,
+      20.5,
+      -4000000,
+    ],
+    "min": [
+      499980,
+      12,
+      -4000010,
+    ],
+  },
+  "classifications": {},
+  "drawn": 5,
+  "elements": 5,
+  "georef": null,
+  "issues": [
+    "info reader-limits x1",
+  ],
+  "levels": [
+    "Deck (1)",
+    "Piers (3)",
+    "Approach road (1)",
+  ],
+  "materials": {},
+  "propertyPaths": [],
+  "schema": "IFC4X3",
+  "systems": {},
+  "typeNames": {},
+  "types": {
+    "IfcBuildingElementProxy": 1,
+    "IfcColumn": 3,
+    "IfcSlab": 1,
+  },
+  "units": {},
+}
+`;
+
+exports[`the corpus read by IFClite > office 1`] = `
+{
+  "box": {
+    "max": [
+      20,
+      6.2,
+      0,
+    ],
+    "min": [
+      0,
+      0,
+      -10,
+    ],
+  },
+  "classifications": {},
+  "drawn": 6,
+  "elements": 6,
+  "georef": null,
+  "issues": [
+    "info reader-limits x1",
+  ],
+  "levels": [
+    "Ground floor (4)",
+    "First floor (2)",
+  ],
+  "materials": {
+    "Brick": 4,
+    "Mineral wool": 4,
+  },
+  "propertyPaths": [
+    "Pset_WallCommon.FireRating",
+    "Pset_WallCommon.IsExternal",
+    "Qto_WallBaseQuantities.Length",
+  ],
+  "schema": "IFC2X3",
+  "systems": {},
+  "typeNames": {},
+  "types": {
+    "IfcDoor": 1,
+    "IfcSlab": 1,
+    "IfcWall": 4,
+  },
+  "units": {},
+}
+`;
+
+exports[`the corpus read by IFClite > plantRoom 1`] = `
+{
+  "box": {
+    "max": [
+      6,
+      2.9,
+      0,
+    ],
+    "min": [
+      0,
+      0,
+      -3.4,
+    ],
+  },
+  "classifications": {
+    "Uniclass 2015:Pr_65_53_60": 2,
+  },
+  "drawn": 3,
+  "elements": 4,
+  "georef": {
+    "crs": "EPSG:25832",
+    "eastings": 333,
+    "height": 0.035,
+    "northings": 5800,
+    "rotation": 0.1,
+    "scale": 1,
+  },
+  "issues": [
+    "info no-geometry x1",
+    "info reader-limits x1",
+  ],
+  "levels": [
+    "Plant room (4)",
+  ],
+  "materials": {},
+  "propertyPaths": [
+    "Pset_PumpTypeCommon.FlowRateRange",
+    "Pset_PumpTypeCommon.ImpellerType",
+  ],
+  "schema": "IFC4",
+  "systems": {},
+  "typeNames": {},
+  "types": {
+    "IfcBuildingElementProxy": 1,
+    "IfcPump": 2,
+    "IfcSensor": 1,
+  },
+  "units": {},
+}
+`;
+
+exports[`the corpus read by web-ifc > bridge 1`] = `
+{
+  "box": {
+    "max": [
+      500040,
+      20.5,
+      -4000000,
+    ],
+    "min": [
+      499980,
+      12,
+      -4000010,
+    ],
+  },
+  "classifications": {},
+  "drawn": 5,
+  "elements": 5,
+  "georef": null,
+  "issues": [],
+  "levels": [
+    "River bridge › Deck (1)",
+    "River bridge › Piers (3)",
+    "Approach road (1)",
+  ],
+  "materials": {},
+  "propertyPaths": [],
+  "schema": "IFC4X3_ADD2",
+  "systems": {},
+  "typeNames": {},
+  "types": {
+    "IfcBuildingElementProxy": 1,
+    "IfcColumn": 3,
+    "IfcSlab": 1,
+  },
+  "units": {},
+}
+`;
+
+exports[`the corpus read by web-ifc > office 1`] = `
+{
+  "box": {
+    "max": [
+      20,
+      6.2,
+      0,
+    ],
+    "min": [
+      0,
+      -0,
+      -10,
+    ],
+  },
+  "classifications": {},
+  "drawn": 6,
+  "elements": 6,
+  "georef": null,
+  "issues": [],
+  "levels": [
+    "Ground floor (4)",
+    "First floor (2)",
+  ],
+  "materials": {
+    "Brick": 4,
+    "Mineral wool": 4,
+  },
+  "propertyPaths": [
+    "Pset_WallCommon.FireRating",
+    "Pset_WallCommon.IsExternal",
+    "Qto_WallBaseQuantities.Length",
+  ],
+  "schema": "IFC2X3",
+  "systems": {},
+  "typeNames": {
+    "Basic Wall:Exterior": 4,
+  },
+  "types": {
+    "IfcDoor": 1,
+    "IfcSlab": 1,
+    "IfcWall": 4,
+  },
+  "units": {
+    "Qto_WallBaseQuantities.Length": "m",
+  },
+}
+`;
+
+exports[`the corpus read by web-ifc > plantRoom 1`] = `
+{
+  "box": {
+    "max": [
+      6,
+      2.9,
+      0,
+    ],
+    "min": [
+      0,
+      0,
+      -3.4,
+    ],
+  },
+  "classifications": {
+    "Uniclass 2015:Pr_65_53_60": 2,
+  },
+  "drawn": 3,
+  "elements": 4,
+  "georef": {
+    "crs": "EPSG:25832",
+    "eastings": 333,
+    "height": 0.035,
+    "northings": 5800,
+    "rotation": 0.1,
+    "scale": 1,
+  },
+  "issues": [
+    "info no-geometry x1",
+    "info georef-unit x1",
+  ],
+  "levels": [
+    "Plant room (4)",
+  ],
+  "materials": {},
+  "propertyPaths": [
+    "Pset_PumpTypeCommon.FlowRateRange",
+    "Pset_PumpTypeCommon.ImpellerType",
+  ],
+  "schema": "IFC4",
+  "systems": {
+    "Chilled water": 2,
+    "Supply air": 2,
+  },
+  "typeNames": {},
+  "types": {
+    "IfcBuildingElementProxy": 1,
+    "IfcPump": 2,
+    "IfcSensor": 1,
+  },
+  "units": {},
+}
+`;

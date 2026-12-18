@@ -41,7 +41,12 @@ export function readGeoref(lines: IfcLines): ElementGeoref | null {
   const conversion = lines.get(conversions[0])
   if (!conversion) return null
   const crs = lines.get(valueOf(conversion.TargetCRS))
-  const factor = metresPer(lines, valueOf(crs?.MapUnit)) ?? projectMetres(lines)
+  const mapUnit = metresPer(lines, valueOf(crs?.MapUnit))
+  const factor = mapUnit ?? projectMetres(lines)
+  if (mapUnit === null && factor !== 1) {
+    // IFC: a map with no unit of its own is in the project's length unit. Some tools write metres anyway.
+    lines.issues.note('georef-unit', 'info', 'The map conversion names no unit, so its eastings and northings are taken in the project\'s length unit, as IFC says.')
+  }
   const number = (v: unknown, fallback: number) => { const x = valueOf(v); return typeof x === 'number' && Number.isFinite(x) ? x : fallback }
   const abscissa = number(conversion.XAxisAbscissa, 1), ordinate = number(conversion.XAxisOrdinate, 0)
   const scale = number(conversion.Scale, 1)

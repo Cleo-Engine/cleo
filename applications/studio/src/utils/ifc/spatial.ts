@@ -38,10 +38,12 @@ export async function readStoreys(lines: IfcLines, elementOf: Map<number, number
   }
   if (!root) return { names, of }
 
-  // How many buildings and facilities: with more than one, each level is named after its own.
+  // How many buildings and facilities hold elements: with more than one, each level is named after its own.
   let facilities = 0
-  const count = (n: IfcSpatialNode) => { if (FACILITIES.has(kindOf(n))) facilities++; for (const c of n.children ?? []) count(c) }
+  const holds = (n: IfcSpatialNode): boolean => elementOf.has(n.expressID) || (n.children ?? []).some(holds)
+  const count = (n: IfcSpatialNode) => { if (FACILITIES.has(kindOf(n)) && holds(n)) facilities++; for (const c of n.children ?? []) count(c) }
   count(root)
+  const facilityLevels = new Set<number>()
   const nameOf = (n: IfcSpatialNode, fallback: string) => text(lines.get(n.expressID)?.Name) || fallback
 
   const walk = (n: IfcSpatialNode, current: number, facility: string) => {
@@ -49,7 +51,7 @@ export async function readStoreys(lines: IfcLines, elementOf: Map<number, number
     const kind = kindOf(n)
     if (FACILITIES.has(kind)) {
       facility = nameOf(n, `${kind.slice(3, 4)}${kind.slice(4).toLowerCase()}`)
-      if (!hasLevel(n)) { here = names.length; names.push(facility) }
+      if (!hasLevel(n)) { here = names.length; facilityLevels.add(here); names.push(facility) }
     } else if (LEVELS.has(kind)) {
       here = names.length
       const name = nameOf(n, `Level ${names.length + 1}`)
@@ -60,5 +62,12 @@ export async function readStoreys(lines: IfcLines, elementOf: Map<number, number
     for (const c of n.children ?? []) walk(c, here, facility)
   }
   walk(root, -1, '')
-  return { names, of }
+  // A facility with no parts is its own level only when something stands in it (an empty building is no level).
+  const used = new Set(of)
+  const keep = names.map((_, i) => used.has(i) || !facilityLevels.has(i))
+  if (keep.every(Boolean)) return { names, of }
+  const index: number[] = []
+  const kept: string[] = []
+  keep.forEach((k, i) => { index[i] = k ? kept.push(names[i]) - 1 : -1 })
+  return { names: kept, of: of.map(s => (s >= 0 ? index[s] : -1)) }
 }

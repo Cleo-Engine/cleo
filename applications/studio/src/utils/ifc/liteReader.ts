@@ -5,7 +5,7 @@
 //
 // What it keeps: geometry, the element table (with elements that have no geometry), levels, each element's property
 // and quantity sets (its type's under its own) with their units, materials, classifications and the map
-// conversion. What it does not read yet is said in the report: systems, type names.
+// conversion. What it does not read yet is said in the report: systems, type names, most units of quantities.
 // Loaded only when it is needed: both packages and their WebAssembly are imported on the first file it reads.
 
 import { ElementBatcher } from 'cleo/elements/batchElements'
@@ -120,11 +120,20 @@ export async function readIfcLite(bytes: Uint8Array, onProgress: (fraction: numb
   onProgress(0.75, 'Reading the levels (IFClite)')
   const storeys: string[] = []
   const storey = new Array<number>(expressIds.length).fill(-1)
+  const levelNamed = (id: number) => { const name = entity(id)?.attributes?.[2]; return typeof name === 'string' && name ? name : `Level ${storeys.length + 1}` }
   for (const [storeyId, members] of (store.spatialHierarchy?.byStorey ?? new Map()) as Map<number, number[]>) {
     const s = storeys.length
-    const name = entity(storeyId)?.attributes?.[2]
-    storeys.push(typeof name === 'string' && name ? name : `Level ${s + 1}`)
+    storeys.push(levelNamed(storeyId))
     for (const id of members) { const e = elementOf.get(id); if (e !== undefined) storey[e] = s }
+  }
+  // What stands in no storey (an IFC4X3 bridge's deck, a road): its container is its level.
+  const containerLevel = new Map<number, number>()
+  for (const [id, container] of (contained ?? new Map()) as Map<number, number>) {
+    const e = elementOf.get(id)
+    if (e === undefined || storey[e] >= 0) continue
+    let s = containerLevel.get(container)
+    if (s === undefined) { s = storeys.length; storeys.push(levelNamed(container)); containerLevel.set(container, s) }
+    storey[e] = s
   }
 
   onProgress(0.85, 'Reading the property sets (IFClite)')
@@ -169,14 +178,16 @@ export async function readIfcLite(bytes: Uint8Array, onProgress: (fraction: numb
     const g: any = parser.extractGeoreferencingOnDemand(store)
     if (g?.hasGeoreference && g.mapConversion) {
       const m = g.mapConversion
+      // A map with no unit of its own is in the project's length unit, as IFC says (and as the web-ifc reader reads it).
+      const unit = typeof g.projectedCRS?.mapUnitScale === 'number' ? g.projectedCRS.mapUnitScale : typeof store.lengthUnitScale === 'number' ? store.lengthUnitScale : 1
       georef = {
-        crs: g.projectedCRS?.name ?? '', eastings: m.eastings ?? 0, northings: m.northings ?? 0, height: m.orthogonalHeight ?? 0,
+        crs: g.projectedCRS?.name ?? '', eastings: (m.eastings ?? 0) * unit, northings: (m.northings ?? 0) * unit, height: (m.orthogonalHeight ?? 0) * unit,
         rotation: Math.atan2(m.xAxisOrdinate ?? 0, m.xAxisAbscissa ?? 1), scale: m.scale ?? 1,
       }
     }
   } catch { /* no georeference */ }
 
-  issues.note('reader-limits', 'info', 'IFClite read this file: systems and type names are not read by it.')
+  issues.note('reader-limits', 'info', 'IFClite read this file: it does not read systems or type names, and names fewer units.')
   if (!drawn) issues.note('nothing-drawn', 'error', 'The file holds no geometry the reader could make.')
   const some = (list: string[][]) => (list.some(l => l.length) ? list : undefined)
   onProgress(0.97, `Batching ${batcher.vertices.toLocaleString('en-US')} vertices`)
