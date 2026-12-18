@@ -12,6 +12,16 @@ export interface GradientInputProps {
   onChange: (value: Gradient) => void;
   className?: string;
   title?: string;
+  /** The gradients offered under the editor, in place of the general ones (fade, fire, smoke, magic). */
+  presets?: readonly GradientPreset[];
+}
+
+/** A gradient the editor offers in one click. */
+export interface GradientPreset {
+  label: string;
+  gradient: Gradient;
+  /** Its tooltip. */
+  description?: string;
 }
 
 const to255 = (x: number) => Math.round(Math.min(1, Math.max(0, x)) * 255);
@@ -30,7 +40,7 @@ function cssOf(g: Gradient, withAlpha: boolean): string {
 
 const CHECKER = 'repeating-conic-gradient(#555 0% 25%, #333 0% 50%) 50% / 10px 10px';
 
-const PRESETS: { label: string; gradient: Gradient }[] = [
+const PRESETS: readonly GradientPreset[] = [
   { label: 'Fade', gradient: { color: [{ t: 0, c: [1, 1, 1] }, { t: 1, c: [1, 1, 1] }], alpha: [{ t: 0, a: 0 }, { t: 0.1, a: 1 }, { t: 0.7, a: 1 }, { t: 1, a: 0 }] } },
   { label: 'Fire', gradient: { color: [{ t: 0, c: [1, 0.95, 0.6] }, { t: 0.35, c: [1, 0.45, 0.1] }, { t: 0.7, c: [0.5, 0.08, 0.02] }, { t: 1, c: [0.1, 0.1, 0.1] }], alpha: [{ t: 0, a: 0 }, { t: 0.08, a: 1 }, { t: 0.6, a: 0.8 }, { t: 1, a: 0 }] } },
   { label: 'Smoke', gradient: { color: [{ t: 0, c: [0.6, 0.6, 0.6] }, { t: 1, c: [0.35, 0.35, 0.38] }], alpha: [{ t: 0, a: 0 }, { t: 0.2, a: 0.6 }, { t: 1, a: 0 }] } },
@@ -42,26 +52,32 @@ const PRESETS: { label: string; gradient: Gradient }[] = [
  * the bar and alpha stops over it, keyed separately as in every DCC: click empty track to add, drag to
  * move, double-click to remove.
  */
-export function GradientInput({ value, onChange, className, title }: GradientInputProps) {
-  const bar = useMemo(() => cssOf(value, true), [value]);
+export function GradientInput({ value, onChange, className, title, presets = PRESETS }: GradientInputProps) {
+  const colours = useMemo(() => cssOf(value, false), [value]);
+  const opacity = useMemo(() => cssOf(value, true), [value]);
+  // The wrapper as wide as the row: Popover's own is an inline-block, which would shrink the bar to nothing.
+  // The colours are drawn solid over most of the bar and the opacity over the checker below them, so a curve
+  // whose opacity is faint throughout (a volume's, per millimetre) still shows what it is.
   return (
     <Popover
       title={title ?? 'Edit gradient'}
-      triggerClassName={cn('w-full', className)}
+      rootClassName='block w-full min-w-0'
+      triggerClassName={cn('block w-full cursor-pointer rounded hover:ring-1 hover:ring-accent', className)}
       className='p-2 w-[320px]'
       trigger={
-        <span className='block h-7 w-full overflow-hidden rounded border border-border' style={{ background: CHECKER }}>
-          <span className='block h-full w-full' style={{ background: bar }} />
+        <span className='flex h-7 w-full flex-col overflow-hidden rounded border border-border'>
+          <span className='block w-full flex-[2]' style={{ background: colours }} />
+          <span className='block w-full flex-1' style={{ background: `${opacity}, ${CHECKER}` }} />
         </span>
       }>
-      <GradientEditor value={value} onChange={onChange} />
+      <GradientEditor value={value} onChange={onChange} presets={presets} />
     </Popover>
   );
 }
 
 type Track = 'color' | 'alpha';
 
-function GradientEditor({ value, onChange }: { value: Gradient; onChange: (g: Gradient) => void }) {
+function GradientEditor({ value, onChange, presets }: { value: Gradient; onChange: (g: Gradient) => void; presets: readonly GradientPreset[] }) {
   const [selected, setSelected] = useState<{ track: Track; index: number } | null>(null);
   const colorRef = useRef<HTMLDivElement>(null);
   const alphaRef = useRef<HTMLDivElement>(null);
@@ -170,8 +186,8 @@ function GradientEditor({ value, onChange }: { value: Gradient; onChange: (g: Gr
         </div>
       )}
       <div className='mt-1 flex flex-wrap gap-1'>
-        {PRESETS.map(p => (
-          <Button key={p.label} size='sm' variant='subtle' onClick={() => { onChange(JSON.parse(JSON.stringify(p.gradient))); setSelected(null); }}>
+        {presets.map(p => (
+          <Button key={p.label} size='sm' variant='subtle' title={p.description} onClick={() => { onChange(JSON.parse(JSON.stringify(p.gradient))); setSelected(null); }}>
             {p.label}
           </Button>
         ))}

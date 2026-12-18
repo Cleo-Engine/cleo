@@ -38,16 +38,24 @@ function magicBytes(magic: string): Uint8Array {
  * its `parts` table is written here). Hand them to `new Blob(pieces)`.
  */
 export function encodeContainer(magic: string, header: object, parts: readonly Uint8Array[]): Uint8Array[] {
+    return [containerHead(magic, header, parts.map(p => p.byteLength)), ...parts];
+}
+
+/**
+ * The start of a container of `magic` whose parts, of `lengths` bytes, follow it back to back: for parts that are
+ * not all in memory (pieces of a stored Blob kept as they were). `new Blob([head, ...parts])` is the container.
+ */
+export function containerHead(magic: string, header: object, lengths: readonly number[]): Uint8Array {
     const table: PartTable = { o: [], l: [] };
     let at = 0;
-    for (const part of parts) { table.o.push(at); table.l.push(part.byteLength); at += part.byteLength; }
+    for (const length of lengths) { table.o.push(at); table.l.push(length); at += length; }
     const json = new TextEncoder().encode(JSON.stringify({ ...header, parts: table }));
     const start = Math.ceil((PREFIX + json.byteLength) / 8) * 8;
     const head = new Uint8Array(start);
     head.set(magicBytes(magic), 0);
     new DataView(head.buffer).setUint32(8, json.byteLength, true);
     head.set(json, PREFIX);
-    return [head, ...parts];
+    return head;
 }
 
 /** The header of a container whose first bytes are `prefix` (at least 12), or why it is not one of `magic`. */

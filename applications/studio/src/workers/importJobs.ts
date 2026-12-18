@@ -39,6 +39,7 @@ import type { PointCloudHeader } from 'cleo/pointClouds/container'
 import type { SplatsHeader } from 'cleo/splats/container'
 import type { VolumeHeader } from 'cleo/volumeScans/container'
 import { buildVolume, probeVolumes, releaseVolumes } from '../utils/scans/volume/volumeImport'
+import { addVolumeLabels } from '../utils/scans/volume/addLabels'
 import type { VolumeChoice, VolumeProbe } from '../utils/scans/volume/volumeTypes'
 // The LAZ decompressor's WebAssembly, by URL: like the IFC reader, it is started only by a LAZ import (lazModule below).
 import lazWasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
@@ -148,9 +149,16 @@ export interface ReleaseVolumesJob {
   tokens: string[]
 }
 
+/** A volume scan asset's stored payload given the labels in `files` (Add labels…, utils/scans/volume/addLabels.ts). */
+export interface AddVolumeLabelsJob {
+  kind: 'addVolumeLabels'
+  scan: Blob
+  files: File[]
+}
+
 export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob | HdriToCubeJob | ParseIfcJob
   | ProbeScanJob | BuildPointCloudJob | BuildSplatsJob
-  | ProbeVolumesJob | BuildVolumeJob | ReleaseVolumesJob
+  | ProbeVolumesJob | BuildVolumeJob | ReleaseVolumesJob | AddVolumeLabelsJob
 
 export interface ParseModelResult {
   kind: 'parseModel'
@@ -226,9 +234,19 @@ export interface ReleaseVolumesResult {
   kind: 'releaseVolumes'
 }
 
+export interface AddVolumeLabelsResult {
+  kind: 'addVolumeLabels'
+  blob: Blob
+  header: VolumeHeader
+  /** Where the labels came from (a file, or the masks merged). */
+  source: string
+  /** Files passed over, and why. */
+  skipped: string[]
+}
+
 export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult | HdriToCubeResult | ParseIfcResult
   | ProbeScanResult | BuildPointCloudResult | BuildSplatsResult
-  | ProbeVolumesResult | BuildVolumeResult | ReleaseVolumesResult
+  | ProbeVolumesResult | BuildVolumeResult | ReleaseVolumesResult | AddVolumeLabelsResult
 
 export interface ImportJobOutcome {
   result: ImportJobResult
@@ -289,6 +307,10 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
     case 'releaseVolumes': {
       releaseVolumes(job.tokens)
       return { result: { kind: 'releaseVolumes' }, transfer: [] }
+    }
+    case 'addVolumeLabels': {
+      const { blob, header, source, skipped } = await addVolumeLabels(job.scan, job.files, onProgress)
+      return { result: { kind: 'addVolumeLabels', blob, header, source, skipped }, transfer: [] }
     }
     case 'parseIfc': {
       onProgress(0.02, 'Starting the IFC reader')

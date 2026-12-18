@@ -28,6 +28,23 @@ nothing it draws is meant for diagnosis.
 
 The scan appears slab by slab as it loads. A published application reads it from its game.bin the same way.
 
+A label file dropped on its own has no scan to go with, so it is imported as a scan of its own. Labels for a scan
+that is already imported go in from its asset instead.
+
+## Labels for a scan already imported
+
+Right-click a volume scan asset in the Assets panel and choose **Add Labels…** (**Replace Labels…** when it has
+some), then pick the files:
+
+- a label file (NIfTI or NRRD), with the `dataset.json` that names its labels when there is one;
+- a segmentation saved as NRRD, with its segments' names and colours;
+- several masks, one structure a file (0 and 1): merged into one set of labels, each named after its file.
+
+The labels must be on the scan's grid: the same voxels in the same place, as the file the scan was imported from.
+When the scan was made smaller at its import (**Size**), its labels are made smaller the same way. Labels on another
+grid are refused, and the message says both grids. The new labels take the place of any the scan had. The scan's
+values are not imported again, and every Volume Scan node showing it reloads with the new labels.
+
 ## Patient privacy
 
 Studio reads only what a scan needs from its files: the images, their geometry (size, spacing, position, orientation),
@@ -70,7 +87,10 @@ Above the rows:
 - **Window**: a window to read the scan by (the scan's own, or for a CT the usual ones: brain, lung, bone...), over the
   scan's histogram with the window shaded on it.
 - **Transfer function** (Tissue): the colour and the opacity of each value, from the window's low end (left) to its
-  high end (right). Opacity is per millimetre: how much of what is behind one millimetre of that tissue hides.
+  high end (right). Opacity is per millimetre: how much of what is behind one millimetre of that tissue hides. Its
+  editor offers curves to start from: **Bone**, **Soft tissue**, **Lungs**, **Vessels**, **Skin** and **MRI** (the
+  presets' own), and **Greyscale**, **Hot iron** and **Spectrum**, colour maps that read any scan. A curve changes
+  only the transfer function: the window and the rest of the look stay as they are.
 - **Labels**: each label's colour and an eye to show or hide it; **Show all** and **Hide all**.
 
 **Sequence** — an animated scan.

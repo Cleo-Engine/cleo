@@ -41,8 +41,18 @@ export async function sniffDicom(file: Blob): Promise<boolean> {
   return isDicom(new Uint8Array(await file.slice(0, 132).arrayBuffer()))
 }
 
-/** Read `files` into the scans they hold. */
-export async function probeVolumes(files: File[], progress: VolumeProgress = () => {}): Promise<{ probes: VolumeProbe[]; skipped: string[] }> {
+/** What every file given holds, read once: images (NIfTI, NRRD), folders of masks merged, DICOM slices, label names. */
+export interface ReadVolumeFiles {
+  images: ReadImage[]
+  masks: Map<string, MaskMerger>
+  dicom: DicomSlice[]
+  /** The names a dataset.json among them gives its labels. */
+  datasetNames: Map<number, string>
+  skipped: string[]
+}
+
+/** Read every one of `files` once (progress up to `upTo`). */
+export async function readVolumeFiles(files: File[], progress: VolumeProgress = () => {}, upTo = 0.6): Promise<ReadVolumeFiles> {
   const skipped: string[] = []
   const images: ReadImage[] = []
   const masks = new Map<string, MaskMerger>()
@@ -50,11 +60,9 @@ export async function probeVolumes(files: File[], progress: VolumeProgress = () 
   let datasetNames = new Map<number, string>()
   const consumed = new Set<number>()
   const byName = new Map(files.map((f, i) => [f.name.toLowerCase(), i]))
-
-  // 1. Every file once.
   for (let i = 0; i < files.length; i++) {
     const file = files[i]
-    progress(0.6 * i / files.length, `Reading ${file.name}`)
+    progress(upTo * i / files.length, `Reading ${file.name}`)
     let kind = volumeFileKind(file.name)
     if (kind === 'maybeDicom') kind = await sniffDicom(file) ? 'dicom' : null
     if (!kind || consumed.has(i)) continue
@@ -102,6 +110,13 @@ export async function probeVolumes(files: File[], progress: VolumeProgress = () 
       skipped.push(`${file.name}: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
+  return { images, masks, dicom, datasetNames, skipped }
+}
+
+/** Read `files` into the scans they hold. */
+export async function probeVolumes(files: File[], progress: VolumeProgress = () => {}): Promise<{ probes: VolumeProbe[]; skipped: string[] }> {
+  // 1. Every file once.
+  const { images, masks, dicom, datasetNames, skipped } = await readVolumeFiles(files, progress)
 
   // 2. Scans and their labels.
   const { scans, labels } = sortLabels(images, datasetNames)

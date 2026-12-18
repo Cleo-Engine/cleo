@@ -673,7 +673,7 @@ export {
     memoryPayloadSource, type PayloadSource, type PayloadResolver,
 } from "./core/assets/payloadSources";
 export {
-    encodeContainer, openContainer, containerPayloadSource, blobRangeReader, bytesRangeReader,
+    encodeContainer, containerHead, openContainer, containerPayloadSource, blobRangeReader, bytesRangeReader,
     type PartTable, type RangeReader, type OpenedContainer,
 } from "./core/assets/payloadContainer";
 // Content read from an address while the application runs (a Point Cloud or Gaussian Splats node set to a URL): the

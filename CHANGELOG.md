@@ -12,6 +12,21 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Labels for a volume scan already imported.** A volume scan asset's **Add Labels…** (or **Replace Labels…**) in
+  the Assets panel takes a label file, mask files or a segmentation, with a `dataset.json` to name them, and builds
+  them into that scan, instead of importing them as a second scan. The labels must lie on the scan's grid, or on the
+  grid a smaller import made of it. Every Volume Scan node showing the asset reloads with them. The scan's values
+  are kept as they are: only its label parts are built (`relabelVolume`, `containerHead`).
+- **Volume scan curves in the transfer function's editor.** Bone, Soft tissue, Lungs, Vessels, Skin and MRI (the
+  presets' own) and the Greyscale, Hot iron and Spectrum colour maps replace the particle gradients there
+  (`VOLUME_TRANSFER_PRESETS`, and `GradientInput`'s `presets`).
+
+### Fixes
+
+- **Gradient bars fill their row and open on a click.** A gradient property's bar had shrunk to a sliver, so its
+  editor was hard to open; it now spans the row, and shows its colours solid above its opacity, so faint opacities
+  (a volume scan's are per millimetre) no longer leave it blank.
+
 - **Tilemaps in templates stamp onto the scene's map.** A tilemap inside a placed template copy replaces the scene
   tilemap's tiles under it, on the layers with the same name, cell for cell. A house with walls, collision tiles and
   light occluders is built once and placed many times. Studio shows the result in place without changing the map's

@@ -43,6 +43,7 @@ import { useIfcImport } from '../elements/useIfcImport'
 import { useScanImport } from '../scans/useScanImport'
 import { exportScanFile } from '../remoteContent/exportScan'
 import { useVolumeImport } from '../volumeScans/useVolumeImport'
+import { addLabelsToVolumeScan, pickLabelFiles } from '../volumeScans/addVolumeLabels'
 import { useProjectName } from '../projects/useProjectName'
 
 /** What the toolbar's Import button takes: models, textures and sounds. */
@@ -421,6 +422,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   // The model a "Place as Instanced Model" click places (features/instancedModels/placeInstanced.ts).
   const menuModelRef = useRef<string | null>(null)
   const menuScanRef = useRef<{ id: string; kind: 'pointCloud' | 'splats'; name: string } | null>(null)
+  // The volume scan an "Add labels…" click labels (features/volumeScans/addVolumeLabels.ts).
+  const menuVolumeRef = useRef<string | null>(null)
   // The material a "Create Instance" or "Open Parent Material" click applies to (materialInstances.ts).
   const menuMaterialRef = useRef<{ id: string; parentId: string | null } | null>(null)
   // What a "Duplicate" click copies: the item the menu was opened on, or the whole selection.
@@ -449,6 +452,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     menuModelRef.current = entry?.kind === 'model' ? entry.assetId : null
     menuScanRef.current = entry && (entry.kind === 'pointCloud' || entry.kind === 'splats') && item
       ? { id: entry.assetId, kind: entry.kind, name: item.id.split('/').pop() ?? entry.assetId } : null
+    menuVolumeRef.current = entry?.kind === 'volumeScan' ? entry.assetId : null
     const material = entry?.kind === 'material' ? depsRef.current.materials.find(m => m.id === entry.assetId) : undefined
     menuMaterialRef.current = material ? { id: material.id, parentId: isMaterialInstance(material) ? material.instance.parentMaterialId : null } : null
     // Something downloaded whose images are gone offers to download them again.
@@ -468,6 +472,11 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     if (menuModelRef.current) extra.push({ id: 'cleo-export-glb', icon: 'wxi-download', text: 'Export as glTF' })
     // A scan's own file, for a server a Point Cloud or Gaussian Splats node reads it from by URL.
     if (menuScanRef.current) extra.push({ id: 'cleo-export-scan', icon: 'wxi-download', text: 'Export scan file' })
+    // A volume scan takes labels imported apart from it (a label file, a segmentation, masks), in place of any it has.
+    if (menuVolumeRef.current) {
+      const labelled = (depsRef.current.volumeScanAssets.find(v => v.id === menuVolumeRef.current)?.summary.volume?.labels ?? 0) > 0
+      extra.push({ id: 'cleo-add-labels', icon: 'wxi-plus', text: labelled ? 'Replace Labels…' : 'Add Labels…' })
+    }
     // A material offers an instance of itself (in the MaterialInstances folder beside it); an instance, the material
     // it comes from.
     if (menuMaterialRef.current && !menuMaterialRef.current.parentId) extra.push({ id: 'cleo-create-instance', icon: 'wxi-plus', text: 'Create Instance' })
@@ -497,6 +506,10 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     'cleo-place-instanced': () => { if (menuModelRef.current) eventEmitter.emit(PLACE_INSTANCED_MODEL, menuModelRef.current) },
     'cleo-export-glb': () => { if (menuModelRef.current) void exportModelAsGlb(menuModelRef.current, assetLibs()) },
     'cleo-export-scan': () => { const scan = menuScanRef.current; if (scan) void exportScanFile(scan.id, scan.kind, scan.name) },
+    'cleo-add-labels': () => {
+      const id = menuVolumeRef.current
+      if (id) void pickLabelFiles().then(files => addLabelsToVolumeScan(id, files, () => depsRef.current))
+    },
     'cleo-create-instance': () => {
       const target = menuMaterialRef.current
       const made = target && !target.parentId ? createMaterialInstance(target.id) : null

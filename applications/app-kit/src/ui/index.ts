@@ -102,7 +102,7 @@ export { CurveInput, CurveGraph, graphRange, snapGraphValue } from './CurveInput
 export type { CurveInputProps, CurveGraphProps } from './CurveInput';
 
 export { GradientInput } from './GradientInput';
-export type { GradientInputProps } from './GradientInput';
+export type { GradientInputProps, GradientPreset } from './GradientInput';
 
 export { RangeInput } from './RangeInput';
 export type { RangeInputProps } from './RangeInput';

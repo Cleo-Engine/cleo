@@ -227,6 +227,16 @@ export async function buildVolumeFile(token: string, choice: VolumeChoice, onPro
   return { blob: result.blob, header: result.header }
 }
 
+/**
+ * Give a volume scan asset's stored payload (`scan`) the labels in `files`, in place of any it had: its new payload and
+ * header, where the labels came from, and the files passed over. Rejects with `ImportCancelled` when cancelled.
+ */
+export async function addVolumeLabelFiles(scan: Blob, files: File[], onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'addVolumeLabels', scan, files }, onProgress)
+  if (result.kind !== 'addVolumeLabels') throw new Error('Unexpected import job result')
+  return { blob: result.blob, header: result.header, source: result.source, skipped: result.skipped }
+}
+
 /** Let go of held volume scans (their import was cancelled at the review). */
 export function releaseVolumeScans(tokens: string[]): void {
   if (tokens.length) void dispatch({ kind: 'releaseVolumes', tokens }).catch(() => {})

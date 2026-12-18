@@ -3,7 +3,7 @@
 // chunk.
 export { VolumeScanNode, defaultTransfer } from "../../core/scene/nodes/volumeScanNode";
 export type { VolumeSample, VolumeLabelView } from "../../core/scene/nodes/volumeScanNode";
-export { VOLUME_SCAN_PRESETS } from "../../core/scene/nodes/volumeScanPresets";
+export { VOLUME_SCAN_PRESETS, VOLUME_TRANSFER_PRESETS } from "../../core/scene/nodes/volumeScanPresets";
 export type { VolumeScanPreset, VolumeScanLook } from "../../core/scene/nodes/volumeScanPresets";
 export { VolumeStream, VOLUME_PAYLOAD, decodeValues } from "../../volumeScans/stream";
 export type { VolumeUpload, VolumePickGrid, VolumeStreamStatus } from "../../volumeScans/stream";
@@ -19,5 +19,5 @@ export {
 export type { VolumeMode, VolumeColours, VolumeLook, TransferTable, LabelLook } from "../../volumeScans/look";
 export { pickVolume, sampleGrid, labelAt, labelShows } from "../../volumeScans/pick";
 export type { VolumeRay } from "../../volumeScans/pick";
-export { encodeVolume, shrinkGrid, valueRange, defaultWindowOf, volumeContainer } from "../../volumeScans/encode";
-export type { VolumeGrid, VolumeEncodeOptions, EncodedVolume } from "../../volumeScans/encode";
+export { encodeVolume, shrinkGrid, valueRange, defaultWindowOf, volumeContainer, relabelVolume } from "../../volumeScans/encode";
+export type { VolumeGrid, VolumeEncodeOptions, EncodedVolume, RelabelledVolume } from "../../volumeScans/encode";

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Raycaster, VOLUME_SCAN_PRESETS, applyPreset, defaultTransfer, type VolumeScanNode, type VolumeScanPreset } from 'cleo'
+import { Raycaster, VOLUME_SCAN_PRESETS, VOLUME_TRANSFER_PRESETS, applyPreset, defaultTransfer, type VolumeScanNode, type VolumeScanPreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, ColorInput, DocScope, EyeIcon, GradientInput, Hint, PresetMenu, SectionTitle, Select, Toggle, cn, colorToHex, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { viewRectOf } from '@cleo/app-kit/engine/viewRect'
@@ -164,7 +164,7 @@ export function VolumeScanEditor({ node }: { node: VolumeScanNode }) {
           {node.mode === 'tissue' && (
             <div className='mb-2'>
               <SectionTitle title='Transfer function' className='mb-1' />
-              <GradientInput value={node.transfer} onChange={g => { node.transfer = g; changed() }}
+              <GradientInput value={node.transfer} onChange={g => { node.transfer = g; changed() }} presets={VOLUME_TRANSFER_PRESETS}
                 title="Colour and opacity (per millimetre) from the window's low end (left) to its high end (right)" />
               <div className='mt-1 flex justify-end'>
                 <Button size='sm' variant='ghost' onClick={() => { node.transfer = defaultTransfer(); changed() }}>Default</Button>

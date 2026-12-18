@@ -7,7 +7,7 @@
 
 import { floatToHalf } from '../core/math';
 import {
-    HISTOGRAM_BINS, VOLUME_BRICK, VOLUME_MAGIC, VOLUME_SLAB, VOLUME_VERSION, boxToLocalOf, brickDims, labelColour, pickDimsOf, slabSlices,
+    HISTOGRAM_BINS, VOLUME_BRICK, VOLUME_MAGIC, VOLUME_SLAB, VOLUME_VERSION, boxToLocalOf, brickDims, labelColour, pickDimsOf, slabSlices, volumeParts,
     type VolumeHeader, type VolumeLabel, type VolumePrecision, type VolumeWindow,
 } from './container';
 import { encodeContainer } from '../core/assets/payloadContainer';
@@ -176,7 +176,7 @@ export function encodeVolume(source: VolumeGrid, options: VolumeEncodeOptions): 
     for (let k = 0; k < bz; k++) {
         for (let j = 0; j < by; j++) {
             for (let i = 0; i < bx; i++) {
-                let lo = Infinity, hi = -Infinity, labelled = false;
+                let lo = Infinity, hi = -Infinity;
                 const z0 = Math.max(0, k * VOLUME_BRICK - 1), z1 = Math.min(nz, (k + 1) * VOLUME_BRICK + 1);
                 const y0 = Math.max(0, j * VOLUME_BRICK - 1), y1 = Math.min(ny, (j + 1) * VOLUME_BRICK + 1);
                 const x0 = Math.max(0, i * VOLUME_BRICK - 1), x1 = Math.min(nx, (i + 1) * VOLUME_BRICK + 1);
@@ -187,28 +187,25 @@ export function encodeVolume(source: VolumeGrid, options: VolumeEncodeOptions): 
                             const n = normalized(row + x);
                             if (n < lo) lo = n;
                             if (n > hi) hi = n;
-                            if (grid.labels && grid.labels[row + x] > 0) labelled = true;
                         }
                     }
                 }
                 const at = ((k * by + j) * bx + i) * 4;
                 brickBytes[at] = Math.max(0, Math.floor(lo * 255));
                 brickBytes[at + 1] = Math.min(255, Math.ceil(hi * 255));
-                brickBytes[at + 2] = labelled ? 255 : 0;
             }
         }
     }
+    if (grid.labels) markLabelledBricks(brickBytes, grid.dims, grid.labels);
 
     // The pick grid: the scan itself, or each pick voxel the nearest of the scan's.
     const pickDims = pickDimsOf(grid.dims);
     const [px, py, pz] = pickDims;
-    let pickValues: Uint8Array, pickLabels: Uint8Array | null = null;
+    let pickValues: Uint8Array;
     if (px === nx && py === ny && pz === nz) {
         pickValues = stored(0, count);
-        pickLabels = grid.labels ? grid.labels.slice() : null;
     } else {
         const picked = new Float32Array(px * py * pz);
-        pickLabels = grid.labels ? new Uint8Array(px * py * pz) : null;
         for (let k = 0; k < pz; k++) {
             const z = Math.min(nz - 1, Math.floor(((k + 0.5) / pz) * nz));
             for (let j = 0; j < py; j++) {
@@ -217,7 +214,6 @@ export function encodeVolume(source: VolumeGrid, options: VolumeEncodeOptions): 
                     const x = Math.min(nx - 1, Math.floor(((i + 0.5) / px) * nx));
                     const from = (z * ny + y) * nx + x, to = (k * py + j) * px + i;
                     picked[to] = normalized(from);
-                    if (pickLabels && grid.labels) pickLabels[to] = grid.labels[from];
                 }
             }
         }
@@ -232,20 +228,11 @@ export function encodeVolume(source: VolumeGrid, options: VolumeEncodeOptions): 
     // The slabs.
     const slabCount = Math.ceil(nz / VOLUME_SLAB);
     const plane = nx * ny;
-    const valueSlabs: Uint8Array[] = [], labelSlabs: Uint8Array[] = [];
-    for (let s = 0; s < slabCount; s++) {
-        const slices = slabSlices(nz, s);
-        valueSlabs.push(stored(s * VOLUME_SLAB * plane, slices * plane));
-        if (grid.labels) labelSlabs.push(grid.labels.slice(s * VOLUME_SLAB * plane, (s * VOLUME_SLAB + slices) * plane));
-    }
-
-    // Labels: the file's names, and a name and colour for any value it gave none.
-    const present = new Set<number>();
-    if (grid.labels) for (let i = 0; i < grid.labels.length; i++) if (grid.labels[i] > 0) present.add(grid.labels[i]);
-    const labels: VolumeLabel[] = [...present].sort((a, b) => a - b).map(value => {
-        const def = grid.labelDefs.find(l => l.value === value);
-        return def ? { value, name: def.name, colour: [...def.colour] as [number, number, number] } : { value, name: `Label ${value}`, colour: labelColour(value) };
-    });
+    const valueSlabs: Uint8Array[] = [];
+    for (let s = 0; s < slabCount; s++) valueSlabs.push(stored(s * VOLUME_SLAB * plane, slabSlices(nz, s) * plane));
+    const pickLabels = grid.labels ? pickLabelsOf(grid.labels, grid.dims, pickDims) : null;
+    const labelSlabs = grid.labels ? labelSlabsOf(grid.labels, grid.dims) : [];
+    const labels = grid.labels ? labelDefsOf(grid.labels, grid.labelDefs) : [];
 
     const window = defaultWindowOf(grid, histogram, min, max);
     const header: VolumeHeader = {
@@ -270,6 +257,96 @@ export function encodeVolume(source: VolumeGrid, options: VolumeEncodeOptions): 
     };
     const parts = [brickBytes, pickValues, ...(pickLabels ? [pickLabels] : []), ...valueSlabs, ...labelSlabs];
     return { header, parts };
+}
+
+// --- Labels ---------------------------------------------------------------------------------------------------------
+
+/** Mark each brick (byte 2 of its four) that holds a labelled voxel, or has one a voxel round it; clear the rest. */
+function markLabelledBricks(brickBytes: Uint8Array, dims: readonly number[], labels: Uint8Array): void {
+    const [nx, ny, nz] = dims;
+    const [bx, by, bz] = brickDims(dims);
+    for (let k = 0; k < bz; k++) {
+        for (let j = 0; j < by; j++) {
+            for (let i = 0; i < bx; i++) {
+                let labelled = false;
+                const z0 = Math.max(0, k * VOLUME_BRICK - 1), z1 = Math.min(nz, (k + 1) * VOLUME_BRICK + 1);
+                const y0 = Math.max(0, j * VOLUME_BRICK - 1), y1 = Math.min(ny, (j + 1) * VOLUME_BRICK + 1);
+                const x0 = Math.max(0, i * VOLUME_BRICK - 1), x1 = Math.min(nx, (i + 1) * VOLUME_BRICK + 1);
+                for (let z = z0; z < z1 && !labelled; z++) {
+                    for (let y = y0; y < y1 && !labelled; y++) {
+                        const row = (z * ny + y) * nx;
+                        for (let x = x0; x < x1; x++) if (labels[row + x] > 0) { labelled = true; break; }
+                    }
+                }
+                brickBytes[((k * by + j) * bx + i) * 4 + 2] = labelled ? 255 : 0;
+            }
+        }
+    }
+}
+
+/** The pick grid's labels: the scan's own, or each pick voxel the nearest of the scan's. */
+function pickLabelsOf(labels: Uint8Array, dims: readonly number[], pickDims: readonly number[]): Uint8Array {
+    const [nx, ny, nz] = dims, [px, py, pz] = pickDims;
+    if (px === nx && py === ny && pz === nz) return labels.slice();
+    const out = new Uint8Array(px * py * pz);
+    for (let k = 0; k < pz; k++) {
+        const z = Math.min(nz - 1, Math.floor(((k + 0.5) / pz) * nz));
+        for (let j = 0; j < py; j++) {
+            const y = Math.min(ny - 1, Math.floor(((j + 0.5) / py) * ny));
+            for (let i = 0; i < px; i++) {
+                const x = Math.min(nx - 1, Math.floor(((i + 0.5) / px) * nx));
+                out[(k * py + j) * px + i] = labels[(z * ny + y) * nx + x];
+            }
+        }
+    }
+    return out;
+}
+
+/** The labels in slabs of VOLUME_SLAB slices. */
+function labelSlabsOf(labels: Uint8Array, dims: readonly number[]): Uint8Array[] {
+    const plane = dims[0] * dims[1], out: Uint8Array[] = [];
+    for (let s = 0; s < Math.ceil(dims[2] / VOLUME_SLAB); s++) {
+        out.push(labels.slice(s * VOLUME_SLAB * plane, (s * VOLUME_SLAB + slabSlices(dims[2], s)) * plane));
+    }
+    return out;
+}
+
+/** The labels present in `labels`: their names and colours from `defs`, a name and colour for any it gives none. */
+function labelDefsOf(labels: Uint8Array, defs: readonly VolumeLabel[]): VolumeLabel[] {
+    const present = new Set<number>();
+    for (let i = 0; i < labels.length; i++) if (labels[i] > 0) present.add(labels[i]);
+    return [...present].sort((a, b) => a - b).map(value => {
+        const def = defs.find(l => l.value === value);
+        return def ? { value, name: def.name, colour: [...def.colour] as [number, number, number] } : { value, name: `Label ${value}`, colour: labelColour(value) };
+    });
+}
+
+/** What a built scan's payload becomes with labels given it ({@link relabelVolume}). */
+export interface RelabelledVolume {
+    /** The new header: the labels named, `hasLabels` set (its part table left out). */
+    header: VolumeHeader;
+    /** The new parts in order: Uint8Arrays made here, and the numbers of the old parts kept as they were. */
+    parts: (Uint8Array | number)[];
+}
+
+/**
+ * A built scan given labels on its grid, in place of any it had (Studio's Add labels): its values are not touched,
+ * so the old value parts are kept by number, and only the bricks' labelled marks, the pick labels and the label slabs
+ * are made. `bricks` is the scan's bricks part; `labels` is on the header's grid (x fastest, then y, then z).
+ */
+export function relabelVolume(header: VolumeHeader, bricks: Uint8Array, labels: Uint8Array, defs: readonly VolumeLabel[]): RelabelledVolume {
+    const [nx, ny, nz] = header.dims;
+    if (labels.length !== nx * ny * nz) throw new Error(`The labels hold ${labels.length} voxels; the scan has ${nx * ny * nz}`);
+    const old = volumeParts(header);
+    const newBricks = bricks.slice();
+    markLabelledBricks(newBricks, header.dims, labels);
+    const { parts: _table, ...rest } = header as VolumeHeader & { parts?: unknown };
+    const next: VolumeHeader = { ...rest, labels: labelDefsOf(labels, defs), hasLabels: true };
+    const valueSlabs = Array.from({ length: old.slabCount }, (_, s) => old.valueSlabs + s);
+    return {
+        header: next,
+        parts: [newBricks, old.pickValues, pickLabelsOf(labels, header.dims, header.pickDims), ...valueSlabs, ...labelSlabsOf(labels, header.dims)],
+    };
 }
 
 /** The container file's pieces for an encoded scan (hand them to `new Blob(pieces)`). */

@@ -137,7 +137,8 @@ function folderStem(folder: string): string {
   return (parts.length > 1 ? parts[parts.length - 2] : parts[0] ?? '').toLowerCase()
 }
 
-function asLabelGrid(image: ReadImage, datasetNames: Map<number, string>): LabelGrid {
+/** An image read as labels: its values as bytes, each value present named (by the file, then `datasetNames`). */
+export function asLabelGrid(image: ReadImage, datasetNames: Map<number, string>): LabelGrid {
   const labels = new Uint8Array(image.values.length)
   for (let i = 0; i < labels.length; i++) labels[i] = image.values[i]
   const defs: VolumeLabel[] = []

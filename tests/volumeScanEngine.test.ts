@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import './helpers/features';
 import { Scene } from '../src/core/scene/scene';
 import { VolumeScanNode } from '../src/core/scene/nodes/volumeScanNode';
-import { VOLUME_SCAN_PRESETS } from '../src/core/scene/nodes/volumeScanPresets';
+import { VOLUME_SCAN_PRESETS, VOLUME_TRANSFER_PRESETS } from '../src/core/scene/nodes/volumeScanPresets';
 import { applyPreset } from '../src/core/presets';
 import { setPayloadResolver, resetPayloadSources, memoryPayloadSource } from '../src/core/assets/payloadSources';
 import { encodeContainer, openContainer, bytesRangeReader } from '../src/core/assets/payloadContainer';
@@ -10,7 +10,7 @@ import {
     boxToLocalOf, invertAffine, isOldVolumeHeader, isVolumeHeader, localBounds, mul4, pickDimsOf, transformPoint, volumeParts,
     PICK_MAX, VOLUME_MAGIC, VOLUME_VERSION, type VolumeHeader, type VolumeLabel,
 } from '../src/volumeScans/container';
-import { encodeVolume, shrinkGrid, valueRange, type VolumeGrid } from '../src/volumeScans/encode';
+import { encodeVolume, relabelVolume, shrinkGrid, valueRange, type VolumeGrid } from '../src/volumeScans/encode';
 import { VolumeStream, VOLUME_PAYLOAD } from '../src/volumeScans/stream';
 import { labelTable, transferAlpha, transferTable, visibleRange, windowInStored, TABLE_SIZE } from '../src/volumeScans/look';
 import { createProgramUsage, usageFromSceneJson } from '../src/graphics/programUsage';
@@ -121,6 +121,57 @@ describe('building a volume payload', () => {
         expect(header.precision).toBe(8);
         expect(isOldVolumeHeader({ ...header, version: 0 })).toBe(true);
         expect(isVolumeHeader({ ...header, version: 0 })).toBe(false);
+    });
+});
+
+describe('the transfer function picker\'s curves', () => {
+    it('are each a gradient over 0..1, keys in order, clear at the low end, with a name of its own', () => {
+        expect(new Set(VOLUME_TRANSFER_PRESETS.map(p => p.label)).size).toBe(VOLUME_TRANSFER_PRESETS.length);
+        for (const { gradient: { color, alpha } } of VOLUME_TRANSFER_PRESETS) {
+            for (const keys of [color, alpha]) {
+                expect(keys[0].t).toBe(0);
+                expect(keys[keys.length - 1].t).toBe(1);
+                keys.forEach((k, i) => { if (i) expect(k.t).toBeGreaterThan(keys[i - 1].t); });
+            }
+            expect(alpha[0].a).toBe(0);
+            for (const k of alpha) expect(k.a).toBeLessThanOrEqual(1);
+            for (const k of color) for (const c of k.c) expect(c >= 0 && c <= 1).toBe(true);
+        }
+        // The presets' own curves are among them.
+        for (const id of ['ctBone', 'ctSoftTissue', 'mri']) {
+            const transfer = VOLUME_SCAN_PRESETS.find(p => p.id === id)!.options.transfer;
+            expect(VOLUME_TRANSFER_PRESETS.some(p => p.gradient === transfer)).toBe(true);
+        }
+    });
+});
+
+describe('labels given to a built scan', () => {
+    // Its old parts by number, the new ones as made: the parts a relabelled payload holds.
+    const relabelled = (grid: VolumeGrid, precision: 16 | 8, shrink: [number, number, number]) => {
+        const bare = encodeVolume({ ...grid, labels: null, labelDefs: [] }, { precision, shrink });
+        const labels = shrinkGrid(grid, shrink).labels!;
+        const made = relabelVolume(bare.header, bare.parts[volumeParts(bare.header).bricks], labels, grid.labelDefs);
+        return { header: made.header, parts: made.parts.map(p => (typeof p === 'number' ? bare.parts[p] : p)) };
+    };
+
+    it('makes the very payload a scan imported with them has', () => {
+        for (const [precision, shrink] of [[16, [1, 1, 1]], [8, [2, 2, 2]]] as const) {
+            const whole = encodeVolume(phantom(), { precision, shrink: [...shrink] });
+            const made = relabelled(phantom(), precision, [...shrink]);
+            expect(JSON.stringify(made.header)).toBe(JSON.stringify(whole.header));
+            expect(made.parts.length).toBe(whole.parts.length);
+            made.parts.forEach((p, i) => expect(Buffer.from(p).equals(Buffer.from(whole.parts[i]))).toBe(true));
+        }
+    });
+
+    it('replaces the labels a scan had, and refuses labels of another size', () => {
+        const labelled = encodeVolume(phantom(16), { precision: 8, shrink: [1, 1, 1] });
+        const only = new Uint8Array(16 ** 3).fill(3);
+        const made = relabelVolume(labelled.header, labelled.parts[0], only, [{ value: 3, name: 'All', colour: [1, 1, 1] }]);
+        expect(made.header.labels.map(l => l.name)).toEqual(['All']);
+        expect(made.parts.length).toBe(volumeParts(made.header).total);
+        expect('parts' in made.header).toBe(false);
+        expect(() => relabelVolume(labelled.header, labelled.parts[0], new Uint8Array(8), [])).toThrow(/voxels/);
     });
 });
 
