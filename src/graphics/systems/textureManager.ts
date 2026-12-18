@@ -4,6 +4,11 @@ import { CubemapFaces, Texture, TextureConfig } from "../texture";
 import { parseBase64DataUri } from "../../core/base64";
 import { Logger } from "../../core/logger";
 import { v4 as uuidv4 } from 'uuid';
+import { device } from '../rhi/deviceHandle';
+import { compressedSizeError } from '../rhi/types';
+import { readKtx2Index, type Ktx2Index } from '../ktx2/ktx2Index';
+import { chooseTranscodeTarget, prefersBC, RGBA8_CHOICE, type TranscodeChoice } from '../ktx2/formatSelect';
+import type { Ktx2Transcoder } from '../ktx2/transcoder';
 
 /**
  * Decode an encoded image through a blob: URL into an `HTMLImageElement` (never an ImageBitmap: see
@@ -115,6 +120,80 @@ export class TextureManager {
      * keeps both, as always.
      */
     public setRetention(retention: TextureRetention | null): void { this._retention = retention; }
+
+    private _transcoder: Ktx2Transcoder | null = null;
+
+    /**
+     * What turns KTX2 textures into GPU blocks: the host's (a Basis worker pool, ktx2/basisWorkerPool.ts), set once
+     * at startup. Without one, {@link addCompressedTexture} fails every texture.
+     */
+    public setTranscoder(transcoder: Ktx2Transcoder | null): void { this._transcoder = transcoder; }
+    public get transcoder(): Ktx2Transcoder | null { return this._transcoder; }
+
+    /**
+     * Register a texture from a Basis-encoded KTX2 file (ETC1S or UASTC), transcoded to the best format this device
+     * samples (ktx2/formatSelect.ts) and uploaded level by level, smallest first. The id is usable at once, as with
+     * {@link addTextureFromBlob}; `loaded` resolves true once every level is on the GPU, false when the texture could
+     * not be made (it is then dropped, with a warning).
+     *
+     * The file's orientation and mips were baked in when it was encoded, so `config.flipY` and `config.mipMap` are
+     * overridden: nothing is flipped, and the chain is the file's. No pixels are kept: such a texture has no `data`
+     * and no `source`, so nothing reads it back.
+     */
+    public addCompressedTexture(bytes: Uint8Array, config?: TextureConfig, id?: string): { id: string; loaded: Promise<boolean> } {
+        const identifier = id || uuidv4();
+        let index: Ktx2Index;
+        try {
+            index = readKtx2Index(bytes);
+        } catch (err) {
+            Logger.warn(`Could not read KTX2 texture "${identifier}": ${(err as Error).message}`, 'Texture');
+            return { id: identifier, loaded: Promise.resolve(false) };
+        }
+        let choice: TranscodeChoice | null = chooseTranscodeTarget(index, device.capabilities.compressedFormats,
+                                                                    { preferBC: prefersBC() });
+        // A file not padded to whole blocks cannot be allocated compressed on every device: decoded instead.
+        if (choice && choice !== RGBA8_CHOICE && compressedSizeError(choice.format, index.width, index.height))
+            choice = index.mode === 'uastc-hdr' ? null : RGBA8_CHOICE;
+        if (!choice) {
+            Logger.warn(`KTX2 texture "${identifier}" is ${index.mode}, which this device cannot sample`, 'Texture');
+            return { id: identifier, loaded: Promise.resolve(false) };
+        }
+
+        const blocks = choice !== RGBA8_CHOICE;
+        const texture = new Texture({
+            ...config,
+            // TextureConfig.flipY reads backwards (see there): true uploads as stored, which the encoder already flipped.
+            flipY: true,
+            mipMap: index.levelCount > 1 || !blocks,
+            ...(blocks ? { format: choice.format } : { format: undefined, precision: 'low' as const, channels: 'rgba' as const }),
+        });
+        this._textures.set(identifier, texture);
+        if (blocks) texture.allocateCompressed(index.width, index.height, index.levelCount);
+
+        this._beginLoad();
+        const transcoder = this._transcoder;
+        const target = choice.basis;
+        // Blocks: every level, smallest first, so what lands first is drawable. RGBA8: level 0, mips built on the GPU.
+        const levels = blocks ? [...Array(index.levelCount).keys()].reverse() : [0];
+        const loaded = (async () => {
+            if (!transcoder) throw new Error('no texture transcoder is set (TextureManager.setTranscoder)');
+            const out = await transcoder.transcode({ file: bytes, levels, target });
+            if (this._textures.get(identifier) !== texture) return false;   // removed or replaced meanwhile
+            if (blocks) {
+                for (const level of out) texture.writeCompressedLevel(level.level, level.data);
+            } else {
+                const base = out[0];
+                texture.createFromPixels(new Uint8ClampedArray(base.data.buffer, base.data.byteOffset, base.data.byteLength),
+                                         base.width, base.height);
+            }
+            return true;
+        })().catch(err => {
+            Logger.warn(`Failed to transcode KTX2 texture "${identifier}": ${err?.message ?? err}`, 'Texture');
+            if (this._textures.get(identifier) === texture) { this._textures.delete(identifier); texture.delete(); }
+            return false;
+        }).finally(() => this._endLoad());
+        return { id: identifier, loaded };
+    }
 
     private _beginLoad(): void { this._pending++; }
 

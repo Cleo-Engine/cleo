@@ -54,6 +54,7 @@ Their own dependencies are listed in [section 4](#4-every-package-by-licence).
 | What | Where | Licence | Copyright | Notes |
 |---|---|---|---|---|
 | [naga](https://github.com/gfx-rs/wgpu) 29.0.4, the shader translator of the wgpu project | `src/graphics/rhi/webgpu/naga/` (WebAssembly) | MIT OR Apache-2.0 | © 2025 The gfx-rs developers | Translates GLSL to WGSL for WebGPU. Built from `tools/naga-wasm` with [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen) 0.2.127 (MIT OR Apache-2.0, © 2014 Alex Crichton). The Rust crates compiled in are listed below. |
+| [Basis Universal](https://github.com/BinomialLLC/basis_universal) 2.50, its WebAssembly transcoder | `src/graphics/ktx2/basis/` (WebAssembly) | Apache-2.0 | © 2016-2026 Binomial LLC | Transcodes KTX2 textures (ETC1S, UASTC) into the GPU's block format, in workers. Copied unmodified from the v2_50 tag; its LICENSE and NOTICE ship beside it, and its README gives the files' SHA-256. "Basis Universal" is a trademark of Binomial LLC. |
 | [assimpjs](https://github.com/kovacsv/assimpjs), the WebAssembly build of the [Open Asset Import Library](https://github.com/assimp/assimp) | `src/graphics/utils/assimpjs.js` | MIT (assimpjs); BSD-3-Clause (assimp) | © 2021 Viktor Kovacs; © 2006-2026 assimp team | Imports FBX, OBJ and the other formats assimp reads. assimp includes Poly2Tri (BSD-3-Clause, © 2009-2010 Poly2Tri Contributors). |
 
 The Rust crates in the naga build, all MIT OR Apache-2.0 unless named: `arrayvec`, `autocfg`, `bit-set`, `bit-vec`,
@@ -294,6 +295,7 @@ Used to build, test and release Cleo; none of them ships, except the CSS Tailwin
 | [cross-env](https://github.com/kentcdodds/cross-env) | 7.0.3 | MIT | © 2017 Kent C. Dodds |
 | [jszip](https://github.com/Stuk/jszip) | 3.10.2 | MIT (chosen from MIT OR GPL-3.0-or-later) | © 2009-2016 Stuart Knightley and others |
 | [@webgpu/types](https://github.com/gpuweb/types) | 0.1.72, 0.1.74 | BSD-3-Clause | © 2022 WebGPU Developers |
+| [ktx-parse](https://github.com/donmccurdy/KTX-Parse) (tests: checks the engine's KTX2 reader) | 2.0.0 | MIT | © 2020 Don McCurdy |
 | [@types/howler, @types/uuid, @types/webgl2, @types/yuka, @types/react, @types/react-dom, @types/node, @types/ws](https://github.com/DefinitelyTyped/DefinitelyTyped) | | MIT | © Microsoft Corporation |
 | [@modelcontextprotocol/client](https://github.com/modelcontextprotocol/typescript-sdk) | 2.4.0 | Apache-2.0 | © 2024-2025 Model Context Protocol a Series of LF Projects, LLC |
 | [Rust](https://www.rust-lang.org) and [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen) (to build naga) | | MIT OR Apache-2.0 | © The Rust Project Developers; © 2014 Alex Crichton |
