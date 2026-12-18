@@ -191,7 +191,7 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
 
           {groups.map(({ title, entries }) => (
             <details key={title} className='mt-3'>
-              <summary className='cursor-pointer'><SectionTitle title={`${title} (${entries.length})`} className='inline' /></summary>
+              <summary className='cursor-pointer'><SectionTitle title={`${title} (${entries.length})`} doc={`studio/elements#element-model::${title}`} className='inline' /></summary>
               {entries.slice(0, 30).map(([value, list]) => (
                 <div key={value} className='flex items-center gap-2 text-ui-sm'>
                   <Toggle checked={allIn(list)} title={`Show everything in ${value}`} onChange={v => { node.setVisible(list, v); changed() }} />
