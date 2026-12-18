@@ -74,10 +74,15 @@ every published game.
 | **Foliage culling** | On the GPU | On the CPU |
 | **Creator: erosion, fluids, liquids** | Compute shaders | The same method on the CPU, in a worker: slower |
 | **Shader compiles on Windows** | DXC, through Direct3D 12 | ANGLE, through Direct3D 11 |
+| **Compressed textures** (a published game's, when it has them) | `texture-compression-bc`, `-etc2` and `-astc`, as the adapter offers | `WEBGL_compressed_texture_s3tc`, `EXT_texture_compression_bptc` and `_rgtc`, `WEBGL_compressed_texture_etc` and `_astc`, as present |
 | **Optional extras** | `float32-filterable`, `timestamp-query`, `depth32float-stencil8` when the adapter has them | `OES_texture_float_linear`, anisotropic filtering, GPU timers and parallel shader compiles when present |
 
 - **Without float filtering** (WebGL 2 with no `OES_texture_float_linear`, common on phones), the HDR buffers become
   8-bit. The game still runs, but bloom and tonemapping lose their headroom (light is clipped to 0–1).
+- **Compressed textures are never required.** A published game ships its textures as KTX2 (Basis Universal) and
+  converts each on load to a format the GPU samples, trying ASTC, BC7, ETC2, then BC1/BC3 (BC first on Linux).
+  Desktops have BC, phones and Apple GPUs ASTC or ETC2. A GPU with none of these gets RGBA8, uncompressed, as every
+  texture was before: the game draws the same, with 4 to 8 times the texture memory.
 - **Which API runs first:** Studio and the Creator start on WebGL 2 until you choose WebGPU (in Studio: Options ▸
   Engine ▸ Renderer ▸ Graphics API; the Creator has its own switch). The choice belongs to the machine (each
   website, or the desktop app) and takes effect on the next reload. A published game uses the API its project
@@ -110,8 +115,13 @@ own beyond these:
   it they come back as messages, which work the same, a little later.
 - **Memory:**
   - Jolt's WebAssembly heap is a fixed 128 MB, at most 16,384 bodies. The Valley example uses about 36 MB of it.
-  - Textures are uploaded uncompressed (no GPU texture compression formats are used). An RGBA texture costs
-    width × height × 4 bytes, plus a third for its mipmaps.
+  - Studio's textures, and a published game's left as images (UI images, the splash, colour-grading LUTs, any set to
+    Compression Off), are uploaded uncompressed: width × height × 4 bytes, plus a third for their mipmaps.
+  - A published game's other textures are block-compressed on the GPU: 1 byte a texel (BC7, ASTC 4×4) or half a byte
+    (BC1, ETC2 RGB), plus a third for the mipmaps. They are streamed under a budget of 512 MB on desktops and 192 MB
+    on phones and tablets (Renderer ▸ Texture budget), each read at the size it is drawn on screen.
+  - Converting them takes a worker or two running the Basis Universal transcoder (about 1.5 MB, downloaded only by a
+    game that has compressed textures).
 - **Headless:** without a renderer, for project tests (`cleo/testing` in the project SDK), the engine runs in
   Node.js 22.12 or later.
 
@@ -225,7 +235,9 @@ The procedural asset tool (World Creator and FX Creator).
   - Serve it over HTTP. Opened from disk (`file://`) it explains that it can't run.
   - Use HTTPS (or `localhost`) for WebGPU.
   - The cross-origin isolation headers in the `_headers` file publish writes are optional.
-  - Range requests are optional.
+  - Range requests are optional. With them, a game reads only what it needs of `game.bin`: each compressed
+    texture's small levels at start-up and its larger ones as they are needed. Without them it reads the whole file
+    first.
 - **Browser APIs a game uses:** WebAssembly, module workers, `DecompressionStream` (terrain data), and the Gamepad,
   Pointer Lock, Fullscreen and Web Audio APIs where present. All current browsers have the first three; a missing
   gamepad, pointer-lock or fullscreen API only turns that input off.
@@ -257,8 +269,9 @@ To reach the oldest and weakest hardware a game can, publish it with:
 - **A 2D game on the Flat 2D pipeline** (the default for 2D scenes). It skips shadows, deferred lighting, the sky,
   fog, AO, reflections, TAA and motion blur. It still needs float render targets.
 - **Only used shaders** on (the default), so a first launch compiles only what the game draws.
-- **Small textures:** they are stored uncompressed, so a 2048 × 2048 texture costs about 22 MB of video memory with
-  its mipmaps, and a 1024 × 1024 one about 5.6 MB.
+- **Compressed textures** (Compression on Auto, the default): a 2048 × 2048 texture costs about 5.6 MB of video
+  memory with its mipmaps as BC7 or ASTC, and 2.8 MB as BC1 or ETC2, against 22 MB uncompressed. The Low preset reads
+  every texture a level softer, and a lower **Texture budget** keeps phones within their memory.
 - **Physics threading on Auto:** it uses a worker only on 4 or more cores.
 - **Cannon physics for the smallest download:** it is plain JavaScript; Jolt adds 3.6 MB, Rapier 4.3 MB.
 - **HTTPS hosting** for a web game, so a browser that has WebGPU can use it.

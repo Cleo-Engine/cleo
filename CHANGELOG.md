@@ -12,6 +12,18 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Textures compressed for the GPU, and streamed.** A publish encodes each texture as KTX2 with Basis Universal,
+  per its new **Compression** setting (Auto, Small, Quality, Off; Auto picks Quality for a texture bound as a normal
+  or data map). The player converts each on load to the GPU's own format (BC, ASTC or ETC2, else RGBA8), for a
+  quarter to an eighth of the memory. Textures stream from `game.bin`, from disk on desktop and by HTTP range on the
+  web: the first frame waits only for each texture's small levels, and each is then read only as large as it is drawn
+  on screen. A memory budget covers them all (Renderer ▸ **Texture budget**, **Texture detail**). In the dungeon
+  example: first frame after 24 s instead of 38 s at 50 Mbit/s, and 68 MB of texture memory instead of 1.1 GB.
+  Studio imports `.ktx2` files and glTF `KHR_texture_basisu` images as PNGs. A Data Binding under a Model or Decal can
+  show a texture in one slot of its material (**Shows in**), from an image or KTX2 file at an address
+  (`BoundTextureOptions`, `@experimental`). `TextureManager.addStreamedTexture`, `addCompressedTexture`. Player
+  contracts 104 and 105.
+
 - **Labels for a volume scan already imported.** A volume scan asset's **Add Labels…** (or **Replace Labels…**) in
   the Assets panel takes a label file, mask files or a segmentation, with a `dataset.json` to name them, and builds
   them into that scan, instead of importing them as a second scan. The labels must lie on the scan's grid, or on the

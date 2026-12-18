@@ -386,6 +386,24 @@ TextureManager.Instance.removeTexture(id: string): void
 Channel-packed maps (metallic/roughness/occlusion combined) are **engine-owned**: their ids are
 identified by `isDerivedTextureId` and they are never assignable or serializable.
 
+### Compressed and streamed textures
+
+A published game's textures are KTX2 files (Basis Universal), converted on load to the GPU's own block format and
+streamed a mip level at a time ([Publishing](../studio/publishing.md)). A script can load one of its own:
+
+```ts
+// A KTX2 file in memory, or its bytes still on the way (then `index` says what it is).
+TextureManager.Instance.addCompressedTexture(bytes, config?, id?, index?): { id: string; loaded: Promise<boolean> }
+// A KTX2 file read a range at a time: its small levels first, then as large as it is drawn on screen.
+TextureManager.Instance.addStreamedTexture(index, { read(offset, length) }, config?, id?, { maxSize? }?)
+TextureManager.Instance.streamer.stats()   // what streamed textures hold, want and are reading
+```
+
+`index` is the file's level index, read from its first bytes with `readKtx2Index` (`cleo/graphics/ktx2/ktx2Index`).
+Both need the transcoder a published game installs; in Studio it is installed too. A compressed texture keeps no
+pixels: it has no `data`, and a loading screen or splash showing it as an image gets a PNG of its largest level. To show a texture from an address
+in a material, a [Data Binding](../studio/data.md#textures-from-data) is simpler: it reads images and KTX2 files alike.
+
 ## Screenshots
 
 ```ts
