@@ -25,7 +25,7 @@ let lastStage = '';
 const read = await readIfc(api as unknown as IfcReader, new Uint8Array(readFileSync(input)), (_f, stage) => {
     if (stage !== lastStage) { lastStage = stage; process.stderr.write(`${stage}\n`); }
 });
-const bytes = writeElementFile(read.batches, read.elements, read.origin, { file: path.basename(input), schema: read.schema, report: read.report });
+const bytes = writeElementFile(read.batches, read.elements, read.origin, { file: path.basename(input), schema: read.schema, report: read.report, ...(read.georef ? { georef: read.georef } : {}) });
 writeFileSync(out, bytes);
 console.log(JSON.stringify({
     out, elements: read.elements.globalIds.length, batches: read.batches.length, triangles: read.triangles,

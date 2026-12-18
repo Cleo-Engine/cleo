@@ -19,3 +19,5 @@ export type { ElementFileToc, ElementFileBatch } from "../../elements/elementFil
 export type { BoundElementOptions } from "../../core/scene/boundAsset";
 export { ImportIssues, importReportSummary, parseImportReport, IMPORT_ISSUE_EXAMPLES } from "../../elements/importReport";
 export type { ImportReport, ImportIssue, ImportIssueLevel } from "../../elements/importReport";
+export { elementAlignment, mapPointOf, parseElementGeoref } from "../../elements/georef";
+export type { ElementGeoref, ElementAlignment, AlignmentSource } from "../../elements/georef";

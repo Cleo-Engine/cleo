@@ -63,7 +63,13 @@ export interface FixtureOptions {
   name?: string
 }
 
-const num = (n: number) => (Number.isInteger(n) ? `${n}.` : String(n))
+/** A number as STEP writes a real: always a point, an exponent as `E`. */
+const num = (n: number) => {
+  if (Number.isInteger(n) && Math.abs(n) < 1e21) return `${n}.`
+  const [mantissa, exponent] = String(n).split('e')
+  const m = mantissa.includes('.') ? mantissa : `${mantissa}.`
+  return exponent ? `${m}E${exponent}` : m
+}
 const str = (s: string) => `'${s.replace(/'/g, "''")}'`
 
 export class IfcFixture {
@@ -76,6 +82,7 @@ export class IfcFixture {
   readonly site: Container
   readonly building: Container
   readonly units: number
+  readonly context: number
   private readonly lines: string[] = []
   private nextId = 1
   private nextGuid = 1
@@ -96,7 +103,7 @@ export class IfcFixture {
     this.zDir = this.add('IFCDIRECTION((0.,0.,1.))')
     this.xDir = this.add('IFCDIRECTION((1.,0.,0.))')
     this.axis = this.add(`IFCAXIS2PLACEMENT3D(#${zero},#${this.zDir},#${this.xDir})`)
-    const context = this.add(`IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#${this.axis},$)`)
+    const context = this.context = this.add(`IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#${this.axis},$)`)
     this.body = this.add(`IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*,#${context},$,.MODEL_VIEW.,$)`)
     this.project = this.add(`IFCPROJECT(${this.guid()},$,'Project',$,$,$,$,(#${context}),#${this.units})`)
     const sitePlacement = this.add(`IFCLOCALPLACEMENT($,#${options.siteAt ? this.placementAt(options.siteAt) : this.axis})`)
@@ -234,6 +241,16 @@ export class IfcFixture {
     const id = this.add(`${entity}(${this.guid()},$,${str(name)},$,$,${sets},$,$,$,${predefined})`)
     if (elements.length) this.add(`IFCRELDEFINESBYTYPE(${this.guid()},$,$,$,(${elements.map(e => `#${e}`).join(',')}),#${id})`)
     return id
+  }
+
+  /**
+   * Where the file stands on a map (IFC4): its zero at `eastings`, `northings`, `height` (map units), its X axis turned
+   * `rotation` radians from east, on the map named `crs`; `mapUnit` a unit line for the map's unit.
+   */
+  mapConversion(options: { eastings: number; northings: number; height?: number; rotation?: number; crs?: string; mapUnit?: number; scale?: number }): number {
+    const crs = this.add(`IFCPROJECTEDCRS(${str(options.crs ?? 'EPSG:25832')},$,$,$,$,$,${options.mapUnit ? `#${options.mapUnit}` : '$'})`)
+    const r = options.rotation ?? 0
+    return this.add(`IFCMAPCONVERSION(#${this.context},#${crs},${num(options.eastings)},${num(options.northings)},${num(options.height ?? 0)},${num(Math.cos(r))},${num(Math.sin(r))},${options.scale === undefined ? '$' : num(options.scale)})`)
   }
 
   /** The whole file. */

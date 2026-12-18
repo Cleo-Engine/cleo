@@ -10,7 +10,9 @@
 import { batchElements, type ElementBatch, type ElementPiece } from 'cleo/elements/batchElements'
 import type { ElementTable } from 'cleo/elements/elementData'
 import { ImportIssues, type ImportReport } from 'cleo/elements/importReport'
+import type { ElementGeoref } from 'cleo/elements/georef'
 import { streamGeometry } from './ifc/geometry'
+import { readGeoref } from './ifc/georef'
 import { IfcLines, text } from './ifc/lines'
 import { readProperties } from './ifc/properties'
 import { readStoreys, type IfcSpatialNode } from './ifc/spatial'
@@ -52,6 +54,8 @@ export interface IfcReadResult {
   triangles: number
   /** What the file held that was not kept, and what could not be read. */
   report: ImportReport
+  /** Where the file says it stands on a map, or null. */
+  georef: ElementGeoref | null
 }
 
 /**
@@ -145,6 +149,8 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
     const cm = api.GetCoordinationMatrix(modelID)
     const origin: [number, number, number] = Array.isArray(cm) && cm.length === 16 ? [-cm[12], -cm[13], -cm[14]] : [0, 0, 0]
 
+    const georef = readGeoref(lines)
+
     onProgress(0.97, 'Batching')
     if (!drawn) issues.note('nothing-drawn', 'error', 'The file holds no geometry the reader could make.')
     return {
@@ -158,6 +164,7 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
       origin,
       triangles,
       report: { reader: readerName(api), elements: expressIds.length, drawn, issues: issues.list() },
+      georef,
     }
   } finally {
     api.CloseModel(modelID)

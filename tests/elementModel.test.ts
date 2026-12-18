@@ -391,3 +391,41 @@ describe('an Element Model\'s ids, type names and units', () => {
         expect(node.elementPropertyUnit(0, 'Flow')).toBe('');
     });
 });
+
+describe('Element Models from separate files', () => {
+    /** A second model of the same building, read from a file whose zero stands elsewhere. */
+    function second(scene: Scene, json: any, origin: number[], georef?: object) {
+        const other = structuredClone(json);
+        other.id = 'mep'; other.name = 'Services';
+        other.elementModel.origin = origin;
+        if (georef) other.elementModel.source = { georef };
+        ElementModelNode.parse(scene.root, other);
+        return scene.root.children.find(c => c.id === 'mep') as ElementModelNode;
+    }
+
+    it('stands where the shared project coordinates put it, whatever the first model\'s placement', () => {
+        const { scene, node, json } = building();
+        node.setPosition([5, 0, 0] as any);
+        node.setRotation([0, 90, 0] as any);
+        const services = second(scene, json, [1010.5, 2, -2000.25]);
+        const alignment = services.alignTo(node)!;
+        expect(alignment).toMatchObject({ offset: [10, 2, 0], yaw: 0, basis: 'project' });
+        scene.root.updateTransforms();
+        // Its zero is the first's turned a quarter about Y: 10 m along the first's X is 10 m along world -Z.
+        expect(Array.from(services.worldPosition).map(v => Math.round(v * 1e4) / 1e4)).toEqual([5, 2, -10]);
+        expect(services.alignTo(services)).toBeNull();
+    });
+
+    it('stands where the map puts it when both files are on one', () => {
+        const { scene, node, json } = building();
+        (json as any).elementModel.source = { georef: { crs: 'EPSG:25832', eastings: 500000, northings: 5700000, height: 0, rotation: 0, scale: 1 } };
+        scene.root.removeChild(node);
+        ElementModelNode.parse(scene.root, json);
+        const anchor = scene.root.children.find(c => c.id === 'bim') as ElementModelNode;
+        const services = second(scene, json, [1000.5, 0, -2000.25], { crs: 'epsg:25832', eastings: 500100, northings: 5700000, height: 0, rotation: Math.PI / 2, scale: 1 });
+        const alignment = services.alignTo(anchor)!;
+        expect(alignment.basis).toBe('map');
+        expect(alignment.yaw).toBeCloseTo(Math.PI / 2);
+        expect(alignment.offset[1]).toBeCloseTo(0);
+    });
+});

@@ -11,9 +11,10 @@
 // - `elements`: the element table, one entry per element: its id in the source (an IFC GlobalId), name, type,
 //   storey and property sets.
 // - `origin`: the world point the source's coordinates were moved by at import (metres), so a model kilometres from
-//   its source's zero stays precise in float32. Kept for whoever places it back on the map.
+//   its source's zero stays precise in float32. Two models' origins are how far apart they stand (georef.ts).
 
 import type { ImportReport } from './importReport';
+import type { ElementGeoref } from './georef';
 
 export type ElementPropertyValue = string | number | boolean;
 /** An element's property sets: set name, then property name, then value (`Pset_WallCommon.FireRating`). */
@@ -42,8 +43,11 @@ export interface ElementModelData {
     colors?: string[];
     elements: ElementTable;
     origin: [number, number, number];
-    /** Where it came from: the file's name, its schema (`IFC4`), and what reading it left out (importReport.ts). */
-    source?: { file?: string; schema?: string; report?: ImportReport };
+    /**
+     * Where it came from: the file's name, its schema (`IFC4`), what reading it left out (importReport.ts), and where
+     * the file says it stands on a map (georef.ts).
+     */
+    source?: { file?: string; schema?: string; report?: ImportReport; georef?: ElementGeoref };
 }
 
 /** One element, as a script or the page sees it. */

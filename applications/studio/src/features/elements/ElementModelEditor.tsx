@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { defaultDataGradient, importReportSummary, MathUtils, parseImportReport, type ElementModelNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, DocScope, Hint, SectionTitle, TextInput, Toggle, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
+import { Button, DocScope, Hint, SectionTitle, Select, TextInput, Toggle, cn, labelClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
+import { useEventBus } from '../EventBusContext'
 import { ElementModelIcon } from '../sceneInspector/nodeIcons'
 import DeclaredSections from '../properties/DeclaredSections'
 import { saveElementFile } from './exportElementFile'
+import { otherElementModels } from './otherElementModels'
 
 // The Element Model's card (docs/studio/elements.md): what it holds, its storeys and types shown or hidden, a search
 // over its elements with the found one's property sets, and a quick colouring by a property. The looks set here are
@@ -18,6 +20,8 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<number | null>(null)
   const [colourBy, setColourBy] = useState('')
+  const [alignWith, setAlignWith] = useState('')
+  const eventEmitter = useEventBus()
   const changed = () => { node.applyLooks(); bump(x => x + 1) }
   const t = node.elements
 
@@ -57,6 +61,15 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
     for (const [i, v] of values) node.setColor(i, MathUtils.evaluateGradient(gradient, hi > lo ? (v - lo) / (hi - lo) : 0.5).slice(0, 3))
     changed()
   }
+  const others = otherElementModels(node)
+  const anchor = others.find(o => o.id === alignWith) ?? others[0] ?? null
+  const georef = node.georef
+  const align = () => {
+    if (!anchor) return
+    node.alignTo(anchor)
+    eventEmitter.emit('SCENE_CHANGED', { kind: 'transform', node })
+    bump(x => x + 1)
+  }
   const report = useMemo(() => parseImportReport(node.elementData?.source?.report), [node.elementData])
   const props = picked !== null ? node.elementProperties(picked) : null
   const info = picked !== null ? node.element(picked) : null
@@ -68,7 +81,19 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
           <p className='text-ui-sm text-muted'>
             {node.elementCount.toLocaleString()} elements, {t.storeys.length} storey{t.storeys.length === 1 ? '' : 's'}.
             {' '}Origin in its source: {node.origin.map(v => Number(v.toFixed(3))).join(', ')} m.
+            {georef && <> On the map{georef.crs ? ` ${georef.crs}` : ''}: {Math.round(georef.eastings * 1000) / 1000} E, {Math.round(georef.northings * 1000) / 1000} N.</>}
           </p>
+          {others.length > 0 && (
+            <div className='mt-1 flex items-center gap-1'>
+              <span className={cn(labelClass, 'shrink-0')}>Align with</span>
+              <Select className='min-w-0 flex-1' value={anchor?.id ?? ''} onChange={e => setAlignWith(e.target.value)}
+                title="Another Element Model this one stands with: a building's architecture, structure and services read from separate files">
+                {others.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </Select>
+              <Button size='sm' variant='ghost' disabled={!anchor} onClick={align}
+                title={georef && anchor?.georef ? 'Place it where the map both files are on puts it' : 'Place it where the project coordinates both files share put it'}>Align</Button>
+            </div>
+          )}
           {node.boundAssetState && (
             <p className='text-ui-sm text-muted' title={node.boundAssetState.message ?? undefined}>
               From its Data Binding: {node.boundAssetState.asset}

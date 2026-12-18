@@ -17,7 +17,22 @@ It is the **CAD & BIM models** feature (Project ▸ Features ▸ Data).
    live value each element then holds as a property (**Property** `properties.Work.Status`).
 
 The model is moved to the origin when it is read, so a site kilometres from its file's zero stays precise; the card
-says where its origin was. Lengths are in metres, Y up.
+says where its origin was, and where the file says it stands on a map when it does. Lengths are in metres, Y up.
+
+## Models from separate files
+
+A building often comes as several IFC files: its architecture, its structure, its services. Each is read to its own
+origin, so they line up again by where their files put them:
+
+- **Placed into a scene that already has an Element Model**, a model goes where it stands relative to the first one
+  placed, not where it was dropped (the log says which way it was placed).
+- **Align with** on the card places it relative to the Element Model you choose, after you have moved either.
+
+Two files that each carry a map conversion (IFC4's `IfcMapConversion`) naming the same map line up by the map: each
+file's zero on the map, and how far its axes are turned from grid north. Otherwise they line up by the project
+coordinates the files share, which is right for files exported from one project. A map conversion's scale is kept but
+not applied (the report says so): both sides are taken in metres. A script does the same with
+`model.alignTo(otherModel)`.
 
 ## Element Model
 

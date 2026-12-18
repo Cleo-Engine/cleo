@@ -15,7 +15,7 @@ import type { IfcReadResult } from '../../utils/ifcRead'
 
 /** The engine's Element Model data from what the reader made: each batch a model of its own, each element its own colour. */
 export function elementModelDataOf(read: IfcReadResult, fileName: string): ElementModelData {
-  return elementModelDataFromBatches(read.batches, read.elements, read.origin, { file: fileName, schema: read.schema, report: read.report })
+  return elementModelDataFromBatches(read.batches, read.elements, read.origin, { file: fileName, schema: read.schema, report: read.report, ...(read.georef ? { georef: read.georef } : {}) })
 }
 
 const baseName = (name: string) => name.replace(/\.[^.]+$/, '') || 'Model'

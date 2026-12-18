@@ -1,4 +1,4 @@
-import { FaceNode, LightNode, Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, isUINodeType, type Node, type Scene } from 'cleo'
+import { ElementModelNode, FaceNode, LightNode, Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, isUINodeType, type Node, type Scene } from 'cleo'
 import type { CubemapFaces } from 'cleo/graphics/texture'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import { instantiateModelAsset, adoptModelMaterial, type ModelAsset } from '../utils/models'
@@ -8,6 +8,7 @@ import { removeExistingSky } from './sceneInspector/addCatalog'
 import type { EditorMode } from './engineContextTypes'
 import { isLockedInCopy } from '../utils/copyEditing'
 import { faceHolderFor, isFaceBearing } from './face/faceAssets'
+import { otherElementModels } from './elements/otherElementModels'
 
 // Putting assets into the scene where something was dropped: a model asset at a point, a material on the surface
 // under the cursor, an HDRI as the scene's sky. Shared by the viewport's own drops (EngineViewport) and an asset
@@ -88,6 +89,13 @@ export function placeModelAsset(ctx: PlaceModelContext, asset: ModelAsset, paren
   const newId = instantiateModelAsset(asset, parent, [...ctx.materials], [...ctx.models], [...ctx.animations])
   const node = editorScene.getNodeById(newId)
   if (node && point) placeAt(node, point, parent)
+  // A BIM model joins the ones already in the scene where their files put it (a building's structure under its
+  // architecture), not where it was dropped.
+  if (node instanceof ElementModelNode && node.elementCount > 0 && editorMode !== 'model') {
+    const anchor = otherElementModels(node)[0]
+    const alignment = anchor ? node.alignTo(anchor) : null
+    if (anchor && alignment) Logger.info(`"${node.name}" placed with "${anchor.name}" by ${alignment.basis === 'map' ? 'the map both files are on' : 'the project coordinates their files share'}`, 'Studio')
+  }
   // A dropped character has no state machine of its own; give it its rig's controller, or it stands in its bind
   // pose when it walks.
   if (node && editorMode !== 'model') ctx.adoptRigController(asset.id, node)

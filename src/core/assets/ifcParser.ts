@@ -6,6 +6,7 @@
 import type { ElementBatch } from '../../elements/batchElements';
 import type { ElementTable } from '../../elements/elementData';
 import type { ImportReport } from '../../elements/importReport';
+import type { ElementGeoref } from '../../elements/georef';
 
 /** What an IFC file is read into: an Element Model's batches (made by place) and element table. */
 export interface IfcParseResult {
@@ -15,6 +16,8 @@ export interface IfcParseResult {
     origin: [number, number, number];
     /** What the file held that was not kept (absent from an older parser). */
     report?: ImportReport;
+    /** Where the file says it stands on a map. */
+    georef?: ElementGeoref | null;
 }
 
 /** Parses an IFC file's bytes, off the main thread. `onProgress` gets 0..1 and what it is doing. */

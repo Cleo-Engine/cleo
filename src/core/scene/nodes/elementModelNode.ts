@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
+import { quat, vec3 } from "gl-matrix";
 import { Node } from "./node";
 import { ModelNode } from "./modelNode";
 import { Model } from "../../../graphics/model";
@@ -10,6 +11,7 @@ import {
     decodeRanges, decodeWords, elementAtIndex, elementProperty, elementPropertyUnit, parseElementTable,
     type ElementInfo, type ElementModelData, type ElementProperties, type ElementPropertyValue, type ElementTable,
 } from "../../../elements/elementData";
+import { elementAlignment, parseElementGeoref, type ElementAlignment, type ElementGeoref } from "../../../elements/georef";
 
 /** The prefix of the child nodes an Element Model draws its batches with: never saved, never in the tree. */
 export const ELEMENT_CHUNK_PREFIX = '__element_chunk__';
@@ -143,6 +145,28 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     public get elementData(): Readonly<ElementModelData> | null { return this._elementData; }
     /** Where the source's coordinates were moved by at import, in metres. */
     public get origin(): [number, number, number] { return this._elementData?.origin ?? [0, 0, 0]; }
+    /** Where its source says it stands on a map, or null (georef.ts). */
+    public get georef(): ElementGeoref | null { return parseElementGeoref(this._elementData?.source?.georef); }
+
+    /**
+     * Places it where it stands relative to Element Model `anchor`, as their files intend: by the map both are on, or
+     * by the project coordinates they share (georef.ts). Moves and turns it in world space, whatever its parent; the
+     * alignment it used, or null when either has no element data.
+     */
+    public alignTo(anchor: ElementModelNode): ElementAlignment | null {
+        if (anchor === this || !anchor.elementData || !this._elementData) return null;
+        const a = elementAlignment({ origin: anchor.origin, georef: anchor.georef }, { origin: this.origin, georef: this.georef });
+        // World transforms as they stand now, not as the last frame left them.
+        let root: Node = anchor;
+        while (root.parent) root = root.parent;
+        root.updateTransforms();
+        const at = vec3.transformMat4(vec3.create(), a.offset as unknown as vec3, anchor.worldTransform);
+        const turn = quat.setAxisAngle(quat.create(), [0, 1, 0], a.yaw);
+        this.setWorldPosition(at);
+        this.setWorldQuaternion(quat.multiply(quat.create(), anchor.worldQuaternion, turn));
+        if (this.parent === anchor.parent) this.setScale(vec3.clone(anchor.scale));
+        return a;
+    }
 
     /** Element `index` as a script or the page sees it, or null. */
     public element(index: number): ElementInfo | null {
