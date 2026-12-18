@@ -20,9 +20,10 @@ export function isImageFile(file: File): boolean {
   return IMAGE_EXTS.includes(extOf(file.name))
 }
 
-/** A building or plant model from a BIM tool, imported as an Element Model (features/elements/useIfcImport.ts). */
+/** A building or plant model from a BIM tool (.ifc, or .ifczip), imported as an Element Model (features/elements/useIfcImport.ts). */
 export function isIfcFile(file: File): boolean {
-  return extOf(file.name) === '.ifc'
+  const ext = extOf(file.name)
+  return ext === '.ifc' || ext === '.ifczip'
 }
 
 /**

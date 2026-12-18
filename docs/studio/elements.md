@@ -8,10 +8,11 @@ hidden or highlighted on its own: what a digital twin shows a reading, an alarm 
 
 It is the **CAD & BIM models** feature (Project ▸ Features ▸ Data).
 
-1. **Import the .ifc file**: drop it on the Assets panel, or Import. Studio reads it in the background, merges nearby
+1. **Import the .ifc file** (or an `.ifczip`, the file compressed as BIM tools export it): drop it on the Assets panel, or Import. Studio reads it in the background, merges nearby
    parts into batches (each part keeping its own colour), and makes a model of it in the folder you are in. A file
    over 300 MB is read with coarser curves, and Studio warns first; a file over 1 GB is better converted on a server
-   (`applications/studio/tools/elementConvert.ts`) and shown from its element file.
+   (`applications/studio/tools/elementConvert.ts`) and shown from its element file. Cancel on the import's progress
+   stops the read.
 2. **Place the model** in the scene like any other.
 3. **Bind it to data**: a [Data Binding](data.md#data-binding) under it, **Writes to** ▸ Matching nodes, **Match in** ▸
    Elements of a model, matching each record's key to an element's GlobalId (**Element id**), type, type name or a property
@@ -82,7 +83,7 @@ is about, or the floor a sensor reports from, without it being imported into the
   by part: the element table first, then each batch on its own, largest first, then the property sets. With the
   binding's script asking for `reveal: 'progressive'`, each batch shows as it arrives; by default the model showing
   stays until the new one is read whole.
-- **An IFC file** (`.ifc`): read whole and parsed in the background. A published application downloads the IFC reader
+- **An IFC file** (`.ifc`, or `.ifczip`): read whole and parsed in the background. A published application downloads the IFC reader
   (about 6 MB) only when it first reads one.
 - **A template** of the project holding an Element Model.
 

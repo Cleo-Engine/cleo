@@ -46,7 +46,7 @@ import { useVolumeImport } from '../volumeScans/useVolumeImport'
 import { useProjectName } from '../projects/useProjectName'
 
 /** What the toolbar's Import button takes: models, textures and sounds. */
-const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.bvh,.ifc,.ply,.las,.laz,.splat,.spz,.nii,.gz,.nrrd,.nhdr,.raw,.dcm,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus'
+const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.bvh,.ifc,.ifczip,.ply,.las,.laz,.splat,.spz,.nii,.gz,.nrrd,.nhdr,.raw,.dcm,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus'
 
 // The bottom bar's single "Assets" tab: one file-manager view over all five asset libraries, with real
 // folders. Folder layout lives in VfsContext, SVAR's store owns what is on screen, useFileManagerBridge

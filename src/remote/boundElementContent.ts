@@ -48,7 +48,7 @@ export async function applyBoundElements(node: ElementModelNode, request: BoundA
     state('loading', 0);
     try {
         if (!isAssetAddress(asset)) showTemplate(node, asset);
-        else if (/\.ifc(\?|#|$)/i.test(asset)) await showIfc(node, asset, signal, access, p => state('loading', p));
+        else if (/\.ifc(zip)?(\?|#|$)/i.test(asset)) await showIfc(node, asset, signal, access, p => state('loading', p));
         else await showElementFile(node, asset, options, signal, access, p => state('loading', p));
         throwIfCancelled(signal, asset);
         state('ready', 1);

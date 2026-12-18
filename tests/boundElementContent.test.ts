@@ -170,6 +170,19 @@ describe('an Element Model as a binding\'s target', () => {
         expect(node.origin).toEqual([1, 2, 3]);
     });
 
+    it('reads an .ifczip through the same parser, keeping its report and georeference', async () => {
+        const { node } = twin();
+        const file = elementFile(20, 3);
+        serve({ 'https://bim.test/site.ifczip?rev=4': new Uint8Array([80, 75, 3, 4]) });
+        const report = { reader: 'web-ifc', elements: 20, drawn: 20, issues: [] };
+        const georef = { crs: 'EPSG:25832', eastings: 1, northings: 2, height: 0, rotation: 0, scale: 1 };
+        setIfcFileParser(vi.fn(async () => ({ schema: 'IFC4', batches: batchesOfElementData(file.data), elements: file.data.elements, origin: [0, 0, 0] as [number, number, number], report, georef })));
+        await applyBoundElements(node, { asset: 'https://bim.test/site.ifczip?rev=4' }, new AbortController().signal);
+        expect(node.elementCount).toBe(20);
+        expect(node.elementData?.source).toMatchObject({ file: expect.stringContaining('site.ifczip'), report, georef });
+        expect(node.georef?.crs).toBe('EPSG:25832');
+    });
+
     it('shows a project template\'s Element Model', async () => {
         const { node } = twin();
         const data = syntheticElementData(syntheticBuilding(30, 1));

@@ -3,7 +3,7 @@ import { ElementModelNode, Logger, elementModelDataFromBatches, importReportSumm
 import { startTask } from '@cleo/app-kit/feedback/progressStore'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { useAssetLibrary } from '../AssetLibraryContext'
-import { parseIfcFile } from '../../workers/importClient'
+import { cancelAllImports, ImportCancelled, parseIfcFile } from '../../workers/importClient'
 import { buildModelAsset } from '../../utils/models'
 import { landingFolder, placeAssetsIn } from '../../utils/vfsPlacements'
 import { HUGE_IFC_BYTES, LARGE_IFC_BYTES, type IfcReadResult } from '../../utils/ifcRead'
@@ -18,7 +18,7 @@ export function elementModelDataOf(read: IfcReadResult, fileName: string): Eleme
   return elementModelDataFromBatches(read.batches, read.elements, read.origin, { file: fileName, schema: read.schema, report: read.report, ...(read.georef ? { georef: read.georef } : {}) })
 }
 
-const baseName = (name: string) => name.replace(/\.[^.]+$/, '') || 'Model'
+const baseName = (name: string) => name.replace(/\.ifc(zip)?$/i, '').replace(/\.[^.]+$/, '') || 'Model'
 
 const megabytes = (bytes: number) => `${Math.round(bytes / 1048576).toLocaleString()} MB`
 
@@ -35,10 +35,17 @@ export function sizeWarning(name: string, bytes: number): string | null {
 export function useIfcImport(): (files: File[]) => Promise<void> {
   const { addModel } = useAssetLibrary()
   return useCallback(async (files: File[]) => {
-    const task = startTask({ title: files.length === 1 ? `Importing ${files[0].name}` : `Importing ${files.length} IFC files`, steps: files.map(f => f.name) })
+    const task = startTask({
+      title: files.length === 1 ? `Importing ${files[0].name}` : `Importing ${files.length} IFC files`,
+      steps: files.map(f => f.name),
+      cancellable: true,
+      // Ends the read in progress (the import worker is stopped and started anew on the next file).
+      onCancel: () => cancelAllImports(),
+    })
     try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i]
+        if (task.cancelled) { task.setStep(i, { status: 'skipped', detail: 'Cancelled' }); continue }
         task.setStep(i, { status: 'running', detail: 'Reading' })
         try {
           const warning = sizeWarning(file.name, file.size)
@@ -54,6 +61,7 @@ export function useIfcImport(): (files: File[]) => Promise<void> {
           task.setStep(i, { status: 'done', detail })
           Logger.info(`Imported ${file.name}: ${detail}`, 'Import')
         } catch (err) {
+          if (err instanceof ImportCancelled || task.cancelled) { task.setStep(i, { status: 'skipped', detail: 'Cancelled' }); continue }
           const message = err instanceof Error ? err.message : String(err)
           task.setStep(i, { status: 'failed', error: message })
           toast.error(`Could not import ${file.name}: ${message}`)

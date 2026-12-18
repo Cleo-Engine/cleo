@@ -13,6 +13,7 @@ import { ImportIssues, type ImportReport } from 'cleo/elements/importReport'
 import type { ElementGeoref } from 'cleo/elements/georef'
 import { streamGeometry } from './ifc/geometry'
 import { readGeoref } from './ifc/georef'
+import { ifcFileBytes, isZip } from './ifc/ifcZip'
 import { IfcLines, text } from './ifc/lines'
 import { readProperties } from './ifc/properties'
 import { readStoreys, type IfcSpatialNode } from './ifc/spatial'
@@ -47,6 +48,8 @@ export interface IfcLoaderSettings {
 export interface IfcReadOptions {
   /** Segments a full circle is drawn with: fewer, fewer triangles. Default 12, 8 for a file over LARGE_IFC_BYTES. */
   circleSegments?: number
+  /** Notes about the file found before it was read (an archive holding several IFC files), for its report. */
+  notes?: string[]
 }
 
 /** A file this large is read with coarser curves (and Studio warns before reading it). */
@@ -95,6 +98,7 @@ function readerName(api: IfcReader): string {
 export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fraction: number, stage: string) => void = () => {},
                               options: IfcReadOptions = {}): Promise<IfcReadResult> {
   const issues = new ImportIssues()
+  for (const note of options.notes ?? []) issues.note('archive', 'info', note)
   const large = bytes.byteLength > LARGE_IFC_BYTES
   const circleSegments = options.circleSegments ?? (large ? 8 : 12)
   if (large && options.circleSegments === undefined) {
@@ -144,7 +148,7 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
       }
     }
 
-    onProgress(0.8, 'Reading the elements')
+    onProgress(0.8, `Reading ${expressIds.length.toLocaleString('en-US')} elements (${drawn.toLocaleString('en-US')} drawn)`)
     const globalIds: string[] = [], names: string[] = [], types: string[] = []
     const seen = new Set<string>()
     for (const id of expressIds) {
@@ -196,6 +200,15 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
   // Batched once the reader has let go of the model.
   onProgress(0.97, `Batching ${batcher.vertices.toLocaleString('en-US')} vertices`)
   return { ...read, batches: batcher.finish() }
+}
+
+/** Reads an IFC file's bytes, or an .ifczip archive's IFC file (ifc/ifcZip.ts). */
+export async function readIfcFile(api: IfcReader, bytes: Uint8Array, onProgress: (fraction: number, stage: string) => void = () => {},
+                                  options: IfcReadOptions = {}): Promise<IfcReadResult> {
+  const notes: string[] = [...(options.notes ?? [])]
+  if (isZip(bytes)) onProgress(0.01, 'Unpacking the archive')
+  const ifc = await ifcFileBytes(bytes, note => notes.push(note))
+  return readIfc(api, ifc, onProgress, { ...options, notes })
 }
 
 /** The buffers of a result, to hand back from a worker without copying. */

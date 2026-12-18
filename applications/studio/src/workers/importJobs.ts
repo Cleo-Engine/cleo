@@ -25,7 +25,7 @@ import { objPbrOf, objAsParseResult } from 'cleo/graphics/utils/objMaterials'
 import { decodeRadianceHdr } from '../utils/hdri/rgbe'
 import { decodeExr, isExr } from '../utils/hdri/exr'
 import { equirectToCubeFaces } from '../utils/hdri/equirectToCube'
-import { readIfc, ifcResultTransferables, type IfcReader, type IfcReadResult } from '../utils/ifcRead'
+import { readIfcFile, ifcResultTransferables, type IfcReader, type IfcReadResult } from '../utils/ifcRead'
 import { readerSlot } from '../utils/ifcReaders'
 // The IFC reader (web-ifc) and its WebAssembly: loaded only by an IFC import.
 import { startWebIfc } from '../utils/startWebIfc'
@@ -292,7 +292,7 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
     case 'parseIfc': {
       onProgress(0.02, 'Starting the IFC reader')
       const bytes = new Uint8Array(await job.file.arrayBuffer())
-      const read = await ifcReader.run(api => readIfc(api, bytes, onProgress))
+      const read = await ifcReader.run(api => readIfcFile(api, bytes, onProgress))
       onProgress(1, 'Read')
       return { result: { kind: 'parseIfc', read }, transfer: ifcResultTransferables(read) }
     }
