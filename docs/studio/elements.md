@@ -12,7 +12,9 @@ It is the **CAD & BIM models** feature (Project ▸ Features ▸ Data).
    parts into batches (each part keeping its own colour), and makes a model of it in the folder you are in. A file
    over 300 MB is read with coarser curves, and Studio warns first; a file over 1 GB is better converted on a server
    (`applications/studio/tools/elementConvert.ts`) and shown from its element file. Cancel on the import's progress
-   stops the read.
+   stops the read. Studio reads with web-ifc; when web-ifc cannot read a file, or makes no geometry for a fifth of its
+   elements, it reads it again with IFClite and keeps the better, and the import report says which read it and why
+   (IFClite does not read systems or type names yet). A published application reads IFC with web-ifc alone.
 2. **Place the model** in the scene like any other.
 3. **Bind it to data**: a [Data Binding](data.md#data-binding) under it, **Writes to** ▸ Matching nodes, **Match in** ▸
    Elements of a model, matching each record's key to an element's GlobalId (**Element id**), type, type name, material,

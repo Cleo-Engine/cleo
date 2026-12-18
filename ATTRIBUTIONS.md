@@ -104,7 +104,7 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 | [dockview-react](https://github.com/mathuo/dockview) (with dockview-core) | 7.0.4 | MIT | © mathuo | app-kit, Studio, Creator | The docking layout |
 | [javascript-obfuscator](https://github.com/javascript-obfuscator/javascript-obfuscator) | 4.2.2 | BSD-2-Clause | © Timofey Kachalov | Studio | Obfuscating scripts when publishing |
 | [lip-sync-engine](https://github.com/biolimbo/lip-sync-engine), a WebAssembly build of [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) with [PocketSphinx](https://github.com/cmusphinx/pocketsphinx) and its English models | 2.0.1 | MIT (the build and Rhubarb Lip Sync); BSD-style (PocketSphinx and its models) | © 2025 lip-sync-engine contributors; © Daniel S. Wolf (Rhubarb Lip Sync); © Carnegie Mellon University (PocketSphinx) | Studio | Lip sync: baking a dialogue line's mouth shapes from its voice |
-| [jszip](https://github.com/Stuk/jszip) | 3.10.1 | MIT (chosen from MIT OR GPL-3.0-or-later) | © 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso | Studio | Project archives |
+| [jszip](https://github.com/Stuk/jszip) | 3.10.2 | MIT (chosen from MIT OR GPL-3.0-or-later) | © 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso | Studio | Project archives, and .ifczip files |
 | [marked](https://github.com/markedjs/marked) | 18.2.0 | MIT, plus the Markdown licence | © 2018+ MarkedJS; © 2011-2018 Christopher Jeffrey; Markdown © 2004 John Gruber | app-kit | The docs viewer (Help ▸ Documentation) |
 | [mediabunny](https://github.com/Vanilagy/mediabunny) | 1.65.2 | MPL-2.0 | © Vanilagy | Studio, Creator | Writing MP4 and WAV (Movie render) and reading video (Motion Creator) |
 | [monaco-editor](https://github.com/microsoft/monaco-editor) | 0.52.2 | MIT | © 2016-present Microsoft Corporation | app-kit, Studio | The script editor |
@@ -113,11 +113,12 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 | [tailwind-merge](https://github.com/dcastil/tailwind-merge) | 3.6.0 | MIT | © 2021 Dany Castillo | app-kit, Studio | Class names |
 | [xatlasjs](https://github.com/repalash/xatlas.js), the WebAssembly build of [xatlas](https://github.com/jpcy/xatlas) | 0.2.0 | MIT | © 2018-2020 Jonathan Young (xatlas); by Palash Bansal (the build) | Studio | Lightmap uvs for baked occlusion maps |
 | [web-ifc](https://github.com/ThatOpen/engine_web-ifc) | 0.0.81 | MPL-2.0 | © That Open Company and contributors | Studio | Reading IFC files (building and plant models) into Element Models, in the import worker |
+| [IFClite](https://github.com/LTplus-AG/ifc-lite) (`@ifc-lite/geometry`, `@ifc-lite/parser`) | 10.1.0, 11.4.3 | MPL-2.0 (its WebAssembly also carries the third-party code its `THIRD_PARTY_NOTICES.txt` lists) | © Louis True and contributors | Studio | Reading IFC files web-ifc cannot read, in the import worker (never shipped with an application) |
 | [laz-perf](https://github.com/hobuinc/laz-perf) | 0.0.7 | Apache-2.0 | © Hobu, Inc. and contributors | Studio | Reading LAZ files (compressed point clouds) into Point Cloud assets, in the import worker |
 | [@cornerstonejs/codec-openjpeg](https://github.com/cornerstonejs/codecs), the WebAssembly build of [OpenJPEG](https://github.com/uclouvain/openjpeg) | 1.3.6 | MIT (the build); BSD-2-Clause (OpenJPEG) | © Chris Hafey and the Cornerstone contributors (the build); © 2002-2014 Université catholique de Louvain and the OpenJPEG authors | Studio | Decoding JPEG 2000 DICOM images into volume scans, in the import worker |
 | [@cornerstonejs/codec-charls](https://github.com/cornerstonejs/codecs), the WebAssembly build of [CharLS](https://github.com/team-charls/charls) | 1.2.7 | MIT (the build); BSD-3-Clause (CharLS) | © 2020 Chris Hafey (the build); © 2007 Jan de Vaan and Victor Derks (CharLS) | Studio | Decoding JPEG-LS DICOM images into volume scans, in the import worker |
 
-mediabunny and web-ifc are used unmodified, as npm packages; their sources are available at the links above, as MPL-2.0 asks.
+mediabunny, web-ifc and IFClite are used unmodified, as npm packages; their sources are available at the links above, as MPL-2.0 asks.
 
 ### Vendored code
 
@@ -187,20 +188,23 @@ each package counted once.
 | MIT | 23 packages, among them the direct dependencies listed above |
 | Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `ts-interface-checker@0.1.13` |
 
-**Studio, Creator and app-kit**: 304 packages in all.
+**Studio, Creator and app-kit**: 332 packages in all.
 
 | Licence | Packages |
 |---|---|
-| MIT | 262 packages, among them the direct dependencies listed above |
+| MIT | 272 packages, among them the direct dependencies listed above |
 | ISC | `d3-color@3.1.0`, `d3-dispatch@3.0.1`, `d3-drag@3.0.0`, `d3-interpolate@3.0.1`, `d3-selection@3.0.0`, `d3-timer@3.0.1`, `d3-transition@3.0.1`, `d3-zoom@3.0.0`, `inherits@2.0.4`, `minimatch@3.1.5`, `picocolors@1.1.1`, `semver@7.8.5`, `yaml@1.10.3` |
 | BSD-2-Clause | `@javascript-obfuscator/escodegen@2.3.1`, `@javascript-obfuscator/estraverse@5.4.0`, `eslint-scope@8.4.0`, `esprima@4.0.1`, `esrecurse@4.3.0`, `estraverse@5.3.0`, `esutils@2.0.3`, `javascript-obfuscator@4.2.2`, `json-schema-typed@8.0.2` |
 | BSD-3-Clause | `charenc@0.0.2`, `crypt@0.0.2`, `d3-ease@3.0.1`, `fast-uri@3.1.5`, `hoist-non-react-statics@3.3.2`, `md5@2.3.0`, `source-map@0.5.7`, `source-map@0.6.1` |
-| Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `@mediapipe/tasks-vision@0.10.35`, `class-variance-authority@0.7.1`, `comlink@4.4.2`, `eslint-visitor-keys@4.2.1`, `reflect-metadata@0.2.2`, `ts-interface-checker@0.1.13` |
-| (MIT AND Zlib) | `pako@1.0.11` |
+| Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `@mediapipe/tasks-vision@0.10.35`, `class-variance-authority@0.7.1`, `comlink@4.4.2`, `eslint-visitor-keys@4.2.1`, `lerc@3.0.0`, `reflect-metadata@0.2.2`, `ts-interface-checker@0.1.13`, `web-worker@1.5.0` |
+| (Apache-2.0 OR MIT) | `@tauri-apps/api@2.13.0` |
+| (MIT AND Zlib) | `pako@1.0.11`, `pako@2.2.0` |
+| (MIT AND BSD-3-Clause) | `zstddec@0.2.0` |
 | (MIT OR CC0-1.0) | `type-fest@5.8.0` |
-| (MIT OR GPL-3.0-or-later) | `jszip@3.10.1` |
+| CC0-1.0 | `xml-utils@1.10.2` |
+| (MIT OR GPL-3.0-or-later) | `jszip@3.10.2` |
 | 0BSD | `tslib@2.8.1` |
-| MPL-2.0 | `mediabunny@1.65.2`, `web-ifc@0.0.81` |
+| MPL-2.0 | `@ifc-lite/data@7.2.1`, `@ifc-lite/encoding@2.5.1`, `@ifc-lite/geo@0.2.1`, `@ifc-lite/geometry@10.1.0`, `@ifc-lite/ifcx@4.8.1`, `@ifc-lite/load-trace@0.4.1`, `@ifc-lite/mutations@4.2.3`, `@ifc-lite/parser@11.4.3`, `@ifc-lite/pointcloud@0.16.0`, `@ifc-lite/regex-guard@0.3.1`, `@ifc-lite/wasm@16.0.0`, `@ifc-lite/wasm-lifecycle@0.3.0`, `mediabunny@1.65.2`, `web-ifc@0.0.81` |
 
 **Desktop app (packaging and updates)**: 182 packages in all.
 

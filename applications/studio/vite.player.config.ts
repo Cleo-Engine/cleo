@@ -262,6 +262,8 @@ const EDITOR_ONLY: { test: RegExp; what: string; onlyIn?: string }[] = [
   { test: /[\\/]src[\\/]core[\\/]scripting[\\/]sucraseTranspiler\.ts$/, what: 'the script compiler' },
   { test: /[\\/]node_modules[\\/](sucrase|monaco-editor)[\\/]/, what: 'an editor-only library' },
   { test: /[\\/]node_modules[\\/]web-ifc[\\/]/, what: 'the IFC reader', onlyIn: 'remote-content-worker' },
+  // Studio's fallback IFC reader: 11 MB of WebAssembly, never shipped with an application (utils/ifcBackends.ts).
+  { test: /[\\/]node_modules[\\/]@ifc-lite[\\/]/, what: 'IFClite, Studio\'s fallback IFC reader' },
   { test: /[\\/]node_modules[\\/]laz-perf[\\/]/, what: 'the LAZ decompressor', onlyIn: 'remote-content-worker' },
   // meshoptimizer's decoder is the player's (a published game.bin's meshes, player/chunkDecode.ts); the rest of it
   // (the encoder, the simplifier) is Studio's.
