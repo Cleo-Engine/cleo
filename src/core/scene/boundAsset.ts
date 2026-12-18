@@ -12,7 +12,7 @@ import type { ContentAuth } from '../assets/httpRanges';
 import type { UrlUp } from '../assets/remotePayloads';
 
 /** @experimental The kinds of parent a binding can load content into. */
-export type BoundAssetKind = 'model' | 'pointCloud' | 'splat' | 'volumeScan' | 'sound' | 'sprite' | 'elementModel';
+export type BoundAssetKind = 'model' | 'pointCloud' | 'splat' | 'volumeScan' | 'sound' | 'sprite' | 'elementModel' | 'decal';
 
 /** @experimental How a bound model's parts are made ready: the processing a binding script chooses. */
 export interface BoundModelOptions {
@@ -75,6 +75,34 @@ export interface BoundElementOptions {
      * file only; an IFC file is read whole either way).
      */
     reveal?: 'ready' | 'progressive';
+}
+
+/**
+ * @experimental A texture shown in one slot of its parent's material: a Model's (all its materials, or one) or a
+ * Decal's. The request's `asset` is an image or KTX2 file at an address, or a texture of the project. The node shows
+ * it through a copy of its material made for it; the material itself, and what is saved, stay as they were.
+ */
+export interface BoundTextureOptions {
+    /** The material slot: `baseColorTexture`, `normalMap`, `emissiveMap`, `roughnessMap`, `metallicMap`, ... */
+    slot: string;
+    /** A Model's material to change, by its index (every one when absent). */
+    materialIndex?: number;
+    /**
+     * `ready` (the default): the texture showing stays until the new one can be drawn (a KTX2 file: its small levels;
+     * the larger ones follow). `progressive`: the slot takes the new texture at once, drawn as it arrives.
+     */
+    reveal?: 'ready' | 'progressive';
+    /**
+     * The largest side it is shown at, in texels: a larger image is scaled down as it is decoded, a KTX2 file's larger
+     * levels are never read. 2048 when absent (1024 on phones and tablets).
+     */
+    maxSize?: number;
+}
+
+/** @experimental The texture slot `request` asks for, when it asks for one (a {@link BoundTextureOptions} request). */
+export function boundTextureSlot(request: BoundAssetRequest<unknown>): string | null {
+    const slot = (request?.options as Partial<BoundTextureOptions> | undefined)?.slot;
+    return typeof slot === 'string' && slot ? slot : null;
 }
 
 /** @experimental How a bound sound sample is used. */

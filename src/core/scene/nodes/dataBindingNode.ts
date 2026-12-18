@@ -113,6 +113,12 @@ export class DataBindingNode extends Node {
      * {@link onRecord}, which has the parent show the asset it names (a model, a point cloud, splats, a volume scan, a sound's sample or a sprite's image).
      */
     public mode: DataBindingMode = 'property';
+    /**
+     * Asset mode, under a Model or a Decal: the slot of its material the record's texture shows in (`baseColorTexture`,
+     * `normalMap`, ...); empty, the parent shows the asset itself (a Model: a whole model). What the default
+     * {@link onRecord} asks for; a script names its own (`options.slot`).
+     */
+    public textureSlot: string = '';
 
     /** Run bindings while the scene is edited too (Studio's Live data preview, which puts every value back after). */
     public static previewInStudio = false;
@@ -165,6 +171,8 @@ export class DataBindingNode extends Node {
         this._bindVersion = -1;
         this._bindElementModel = null;
         this._bindTargetsWritten = null;
+        // Asset mode: the last record goes to onRecord again, so a changed slot shows (an unchanged request loads nothing).
+        this._assetRecord = null;
     }
 
     public update(delta: number, time: number): void {
@@ -187,7 +195,9 @@ export class DataBindingNode extends Node {
      */
     public onRecord(record: DataRecord, binding: DataBindingContext): void | Promise<void> {
         const asset = this.field ? record.values[this.field] : undefined;
-        if (typeof asset === 'string' && asset) binding.request({ asset }).catch(() => { /* reported by the binding */ });
+        if (typeof asset !== 'string' || !asset) return;
+        const request = this.textureSlot ? { asset, options: { slot: this.textureSlot } } : { asset };
+        binding.request(request).catch(() => { /* reported by the binding */ });
     }
 
     /** Asset mode: hand the newest record to {@link onRecord}, once per record. */
@@ -221,7 +231,7 @@ export class DataBindingNode extends Node {
         const asset = typeof request?.asset === 'string' ? request.asset : '';
         if (recordSignal.aborted) return Promise.reject(new BoundAssetCancelled(asset));
         const parent = this._assetParent;
-        if (!parent) return this._refuse(new Error(`${this.name}: its parent cannot show a bound asset (a Model, Point Cloud, Gaussian Splats, Volume Scan, Sound or Sprite can, when its feature is installed)`));
+        if (!parent) return this._refuse(new Error(`${this.name}: its parent cannot show a bound asset (a Model, Decal, Point Cloud, Gaussian Splats, Volume Scan, Sound or Sprite can, when its feature is installed)`));
         if (!asset) return this._refuse(new Error(`${this.name}: a request names no asset`));
         const key = this._requestKey(request);
         if (key === this._pendingKey && this._pending) return this._pending;
@@ -489,6 +499,7 @@ export class DataBindingNode extends Node {
             matchVariable: this.matchVariable, property: this.property, mapping: this.mapping, smoothing: this.smoothing,
             staleMode: this.staleMode, staleValue: this.staleValue, enabled: this.enabled,
             ...(this.mode !== 'property' ? { mode: this.mode } : {}),
+            ...(this.textureSlot ? { textureSlot: this.textureSlot } : {}),
         };
     }
 
@@ -511,6 +522,7 @@ export class DataBindingNode extends Node {
         if ('staleValue' in json) node.staleValue = json.staleValue;
         if (typeof json.enabled === 'boolean') node.enabled = json.enabled;
         if (DATA_BINDING_MODES.includes(json.mode)) node.mode = json.mode;
+        node.textureSlot = str(json.textureSlot, node.textureSlot);
     }
 
     public static parse(parent: Node, json: any): void {

@@ -19,7 +19,9 @@ import type { SkinnedCloth } from "../../../physics/cloth/skinnedCloth";
 import { featureFactory } from "../../features/registry";
 import type { NodeType } from "./nodeType";
 import { ContentReveal } from "./contentSource";
-import type { BoundAssetAccess, BoundAssetRequest, BoundAssetState, BoundAssetTarget, BoundModelOptions } from "../boundAsset";
+import { boundTextureSlot, type BoundAssetAccess, type BoundAssetRequest, type BoundAssetState, type BoundAssetTarget, type BoundModelOptions } from "../boundAsset";
+import { BoundTextureSlots } from "../boundTextureSlots";
+import type { Material } from "../../../graphics/material";
 
 /** What the parts a Data Binding shows in a Model node are named (runtime children: never saved, not listed in Studio's tree). */
 export const URL_PART_PREFIX = '__content_part__';
@@ -166,7 +168,8 @@ export class ModelNode extends Node implements BoundAssetTarget {
     }
 
     protected _serializePayload(): any {
-            const model = this._model.serialize()
+            // Its own materials, never the copies a bound texture shows through.
+            const model = this._boundTextureSlots ? this._boundTextureSlots.withOriginals(() => this._model.serialize()) : this._model.serialize();
             let animationMappings: AnimationMapping[] | null = null;
             let stateMachine: AnimationStateMachine | null = null;
             if (this._animator) {
@@ -614,13 +617,30 @@ export class ModelNode extends Node implements BoundAssetTarget {
 
     /** Load the model a binding asked for and show it (see BoundAssetTarget). Loaded on demand. */
     public applyBoundAsset(request: BoundAssetRequest<unknown>, signal: AbortSignal, access?: BoundAssetAccess): Promise<void> {
+        // A texture for a slot of its material (BoundTextureOptions), else a model shown as its parts.
+        if (boundTextureSlot(request)) {
+            if (this._boundParts.length) this.replaceBoundParts([]);
+            return import('../../../remote/boundTextureContent').then(m => m.applyBoundTexture(this, request, signal, access));
+        }
+        this._boundTextureSlots?.clear();
         return import('../../../remote/boundModelContent').then(m => m.applyBoundModel(this, request as BoundAssetRequest<BoundModelOptions>, signal, access));
     }
 
     public clearBoundAsset(): void {
         this._boundState = null;
         this.replaceBoundParts([]);
+        this._boundTextureSlots?.clear();
     }
+
+    private _boundTextureSlots: BoundTextureSlots | null = null;
+
+    /** @internal What a binding shows in a slot of its materials (src/remote/boundTextureContent.ts). */
+    public get boundTextureSlots(): BoundTextureSlots {
+        return this._boundTextureSlots ??= new BoundTextureSlots(() => this._model.materials, m => { this._model.materials = m; });
+    }
+
+    /** @internal Its materials as it shows them, for a bound texture. */
+    public boundMaterials(): Material[] { return this._model.materials; }
 
     /** @internal Its bound content's state (src/remote/boundModelContent.ts). */
     public setBoundState(state: BoundAssetState | null): void { this._boundState = state; }

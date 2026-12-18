@@ -66,7 +66,7 @@ const MERGE_GAP = 64 * 1024;
 const MIB = 1024 * 1024;
 
 /** A phone or tablet, by what the browser says: the smaller default budgets. */
-function isHandheld(): boolean {
+export function isHandheld(): boolean {
     if (typeof navigator === 'undefined') return false;
     const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
     if (nav.userAgentData?.mobile) return true;
@@ -85,6 +85,8 @@ interface Entry {
     readonly bases: readonly number[];
     /** Its preview base: the finest of {@link bases} whose longer side is at most PREVIEW_SIZE, else the coarsest. */
     readonly previewBase: number;
+    /** The finest base it ever holds: 0, or the finest within its `maxSize`. */
+    readonly finestBase: number;
     /** The base its storage starts at now; `index.levelCount` while it holds nothing. */
     base: number;
     /** The base a change in flight goes to, or null. */
@@ -148,7 +150,7 @@ export class TextureStreamer {
      * read from `source`. `onFirst` is told when its preview is drawn, or that it cannot be.
      */
     public add(id: string, texture: Texture, index: Ktx2Index, source: Ktx2RangeSource, stored: StreamedFormat,
-               onFirst: (ok: boolean) => void): void {
+               onFirst: (ok: boolean) => void, options: { maxSize?: number } = {}): void {
         this.remove(texture);
         const levels = index.levelCount;
         const bases: number[] = [];
@@ -158,11 +160,16 @@ export class TextureStreamer {
             if (!stored.format || !compressedSizeError(stored.format, w, h)) bases.push(b);
         }
         if (!bases.length) { onFirst(false); return; }
-        const fits = bases.filter(b => Math.max(index.width >> b, index.height >> b) <= PREVIEW_SIZE);
-        const previewBase = fits.length ? fits[0] : bases[bases.length - 1];
+        const longest = (b: number) => Math.max(index.width >> b, index.height >> b);
+        const coarsest = bases[bases.length - 1];
+        // The finest base it may ever hold: its whole chain, or the part of it within `maxSize`.
+        const maxSize = options.maxSize ?? Infinity;
+        const finestBase = bases.find(b => longest(b) <= maxSize) ?? coarsest;
+        // Its preview: the finest at most PREVIEW_SIZE, and never finer than the cap.
+        const previewBase = Math.max(bases.find(b => longest(b) <= PREVIEW_SIZE) ?? coarsest, finestBase);
         const bytesAt = Array.from({ length: levels + 1 }, (_, b) => b >= levels ? 0 : chainBytes(stored, index, b));
         const entry: Entry = {
-            id, texture, index, source, stored, bases, previewBase, bytesAt,
+            id, texture, index, source, stored, bases, previewBase, finestBase, bytesAt,
             base: levels, job: null, metadata: null, held: new Map(), heldBytes: 0, failed: false, onFirst,
         };
         this._entries.set(texture, entry);
@@ -186,7 +193,7 @@ export class TextureStreamer {
 
     public stats(): TextureStreamStats {
         let wanted = 0;
-        for (const entry of this._order) wanted += entry.bytesAt[0];
+        for (const entry of this._order) wanted += entry.bytesAt[entry.finestBase];
         return {
             textures: this._order.length, residentBytes: this._resident, wantedBytes: wanted, heldBytes: this._held,
             inFlight: this._inFlight, ready: this._ready.length, reads: this._reads, evictions: this._evictions,
@@ -249,13 +256,13 @@ export class TextureStreamer {
         }
         if (this.previewsOnly) return;
         // Then whole chains, the textures drawn most recently first; those never drawn last, in the order added.
-        const wanting = this._order.filter(e => !e.failed && e.job === null && e.base <= e.previewBase && e.base > 0);
+        const wanting = this._order.filter(e => !e.failed && e.job === null && e.base <= e.previewBase && e.base > e.finestBase);
         if (!wanting.length) return;
         wanting.sort((a, b) => b.texture.lastDrawn - a.texture.lastDrawn);
         let growth = this._pendingGrowth();
         for (const entry of wanting) {
             if (this._inFlight >= JOBS_IN_FLIGHT) return;
-            const need = entry.bytesAt[0] - entry.bytesAt[entry.base];
+            const need = entry.bytesAt[entry.finestBase] - entry.bytesAt[entry.base];
             if (this._resident + growth + need > this.budget) {
                 // Room is made only for a texture in view, and only from ones out of view for a while.
                 if (entry.texture.lastDrawn < frame - KEEP_DRAWN_FRAMES || entry.texture.lastDrawn < 0) continue;
@@ -263,7 +270,7 @@ export class TextureStreamer {
                 if (this._resident + growth + need > this.budget) continue;   // waits for room
             }
             growth += need;
-            this._start(entry, 0);
+            this._start(entry, entry.finestBase);
         }
     }
 

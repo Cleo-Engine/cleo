@@ -30,6 +30,21 @@ function writing(decl: PropertyDeclaration<DataBindingNode>): PropertyDeclaratio
 }
 const writes = (decls: PropertyDeclaration<DataBindingNode>[]) => refresh(decls.map(d => (d.key === 'key' ? d : writing(d))));
 
+/**
+ * What an asset binding's record shows in: its parent itself, or a slot of its parent's material (a Model's or a
+ * Decal's). A script can name any slot; these are the ones the card offers.
+ */
+const TEXTURE_SLOTS: readonly { slot: string; label: string }[] = [
+    { slot: '', label: 'The parent itself' },
+    { slot: 'baseColorTexture', label: 'Base colour' },
+    { slot: 'emissiveMap', label: 'Emissive' },
+    { slot: 'normalMap', label: 'Normal' },
+    { slot: 'roughnessMap', label: 'Roughness' },
+    { slot: 'metallicMap', label: 'Metallic' },
+    { slot: 'occlusionMap', label: 'Occlusion' },
+    { slot: 'maskMap', label: 'Mask' },
+];
+
 const TARGET_LABELS: Record<DataBindingTarget, string> = { parent: 'Its parent', node: 'A node', match: 'Matching nodes' };
 const MAPPING_LABELS: Record<DataMappingKind, string> = {
     direct: 'As it is', linear: 'Range', gradient: 'Gradient', steps: 'Steps', map: 'Lookup', text: 'Text',
@@ -53,6 +68,10 @@ declareProperties(DataBindingNode, 'Data Binding', [
         { key: 'source', label: 'Source', type: DataSourceName },
         { key: 'mode', label: 'Binds', type: Choice([...DATA_BINDING_MODES], ['A property', 'An asset its parent shows']) },
         { key: 'field', label: 'Field', type: DataFieldName },
+        {
+            key: 'textureSlot', label: 'Shows in', when: n => n.mode === 'asset',
+            type: Choice([...TEXTURE_SLOTS.map(s => s.slot)], TEXTURE_SLOTS.map(s => s.label)),
+        },
         writing({ key: 'property', label: 'Property', type: PropertyPath }),
         { key: 'enabled', type: Boolean },
     ]) },

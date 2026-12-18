@@ -182,6 +182,19 @@ describe('TextureStreamer budget', () => {
         expect(texture.chainBase).toBe(0);
     });
 
+    it('never reads levels larger than its size cap', async () => {
+        const streamer = new TextureStreamer(() => transcoder, { handheld: false });
+        const texture = bc7Texture();
+        const source = memorySource();
+        streamer.add('capped', texture, INDEX, source, BC7, () => {}, { maxSize: 64 });
+        await pump(streamer, 10);
+        // 64 texels a side is level 2 (64x32); the preview (level 1) is larger, so the cap wins over it too.
+        expect(texture.chainBase).toBe(2);
+        expect(texture.width).toBe(64);
+        expect(source.reads.every(([offset]) => offset < INDEX.levels[1].offset)).toBe(true);
+        expect(streamer.stats().wantedBytes).toBe(streamer.stats().residentBytes);
+    });
+
     it('holds read levels within its budget, keeping the metadata', async () => {
         const streamer = new TextureStreamer(() => transcoder, { heldBudget: 0, handheld: false });
         const texture = bc7Texture();

@@ -47,8 +47,10 @@ export function DataBindingEditor({ node }: { node: DataBindingNode }) {
         <div className='w-full p-2'>
           {sources.length === 0 && <Hint className='mb-2'>The project has no data source yet: make one in Options ▸ Project ▸ Data.</Hint>}
           {node.source && !source && <Hint className='mb-2'>Its source is not in the project any more.</Hint>}
-          {asset && !isBoundAssetTarget(node.parent) && <Hint className='mb-2'>Put it under the node that shows the asset: a Model, Point Cloud, Gaussian Splats, Volume Scan, Sound or Sprite.</Hint>}
-          {asset && <Hint className='mb-2'>Each new record's Field names the asset its parent shows: an address, or a template, asset or texture of the project. A script on it can choose instead (its onRecord).</Hint>}
+          {asset && !isBoundAssetTarget(node.parent) && <Hint className='mb-2'>Put it under the node that shows the asset: a Model, Decal, Point Cloud, Gaussian Splats, Volume Scan, Sound or Sprite.</Hint>}
+          {asset && !node.textureSlot && <Hint className='mb-2'>Each new record's Field names the asset its parent shows: an address, or a template, asset or texture of the project. A script on it can choose instead (its onRecord).</Hint>}
+          {asset && !!node.textureSlot && <Hint className='mb-2'>Each new record's Field names a texture its parent's material shows in that slot: an image or KTX2 file at an address, or a texture of the project. The material itself is not changed.</Hint>}
+          {asset && !!node.textureSlot && isBoundAssetTarget(node.parent) && node.parent.boundAssetKind !== 'model' && node.parent.boundAssetKind !== 'decal' && <Hint className='mb-2'>Only a Model or a Decal shows a texture in a slot of its material.</Hint>}
           {!asset && !node.property && <Hint className='mb-2'>Pick the Property it writes: what changes with the reading.</Hint>}
           {!asset && node.target === 'parent' && !node.parent?.parent && <Hint className='mb-2'>Put it under the node it changes.</Hint>}
           <DeclaredSections node={node} onChange={() => bump(x => x + 1)} />

@@ -4,6 +4,8 @@ import { Logger } from "../../logger";
 import { Node } from "./node";
 import { Material } from "../../../graphics/material";
 import { clamp01, finiteOr, finiteOrUndefined } from '../../math';
+import { boundTextureSlot, type BoundAssetAccess, type BoundAssetRequest, type BoundAssetState, type BoundAssetTarget } from "../boundAsset";
+import { BoundTextureSlots } from "../boundTextureSlots";
 
 /** The one shading model a decal can project, as a literal: the material type enum is not exported. */
 const PBR_TYPE = 'pbr';
@@ -245,7 +247,14 @@ const color = (v: unknown, fallback: DecalColor): DecalColor =>
  * - An **editor-only** decal (`markEditorOnly`) skips both and is drawn as unlit chrome in the overlay
  *   layer. That is what the landscape brush is.
  */
-export class DecalNode extends Node {
+export class DecalNode extends Node implements BoundAssetTarget {
+    /**
+     * @experimental A Data Binding under it shows a texture in a slot of its material (BoundTextureOptions): an image or
+     * KTX2 file at an address, or a texture of the project, live. Its material, and what it saves, stay its own.
+     */
+    public readonly boundAssetKind = 'decal' as const;
+    private _boundState: BoundAssetState | null = null;
+    private _boundTextureSlots: BoundTextureSlots | null = null;
     private _size: [number, number, number];
     private _material: Material | null = null;
     private _opacity: number;
@@ -305,6 +314,36 @@ export class DecalNode extends Node {
         }
         this._material = m;
     }
+
+    /** @experimental Where the texture a binding asked for is. */
+    public get boundAssetState(): BoundAssetState | null { return this._boundState; }
+
+    /** @experimental Show the texture `request` names in its slot of the decal's material. */
+    public applyBoundAsset(request: BoundAssetRequest<unknown>, signal: AbortSignal, access?: BoundAssetAccess): Promise<void> {
+        if (!boundTextureSlot(request))
+            return Promise.reject(new Error(`${this._name}: a decal shows a texture in a slot of its material; name the slot (options.slot)`));
+        if (!this._material)
+            return Promise.reject(new Error(`${this._name} has no material to show a texture in`));
+        return import('../../../remote/boundTextureContent').then(m => m.applyBoundTexture(this, request, signal, access));
+    }
+
+    /** @experimental Its own material again. */
+    public clearBoundAsset(): void {
+        this._boundState = null;
+        this._boundTextureSlots?.clear();
+    }
+
+    /** @internal Where its bound texture is (src/remote/boundTextureContent.ts). */
+    public setBoundState(state: BoundAssetState | null): void { this._boundState = state; }
+
+    /** @internal What a binding shows in a slot of its material. */
+    public get boundTextureSlots(): BoundTextureSlots {
+        return this._boundTextureSlots ??= new BoundTextureSlots(() => (this._material ? [this._material] : []),
+                                                                 m => { this._material = m[0] ?? null; });
+    }
+
+    /** @internal Its material as it shows it, for a bound texture. */
+    public boundMaterials(): Material[] { return this._material ? [this._material] : []; }
 
     /** Overall coverage multiplier, 0..1. */
     public get opacity(): number { return this._opacity; }
@@ -491,7 +530,10 @@ export class DecalNode extends Node {
                     curve: r.curve, exponent: r.exponent, falloff: r.falloff, shape: r.shape,
                     ringColor: [...r.ringColor], ringWidthPx: r.ringWidthPx, emissive: r.emissive,
                 },
-                material: this._material ? this._material.serialize() : null,
+                // Its own material, never the copy a bound texture shows through.
+                material: this._boundTextureSlots
+                    ? this._boundTextureSlots.withOriginals(() => this._material?.serialize() ?? null)
+                    : this._material ? this._material.serialize() : null,
                 ...(this._albedoOpacity !== 1 ? { albedoOpacity: this._albedoOpacity } : {}),
                 ...(this._flipbook ? { flipbook: { ...this._flipbook } } : {}),
             },

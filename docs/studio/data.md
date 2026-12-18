@@ -59,6 +59,7 @@ A Data Binding writes one field of a source into a property of a node, every tim
 | **Source** | The data source it reads. |
 | **Binds** | **A property** (the usual case): it writes the reading into a property. **An asset its parent shows**: each record names content its parent loads and shows ([Assets from data](#assets-from-data)). |
 | **Field** | The value it writes, or, binding an asset, the field naming the asset. |
+| **Shows in** | Binding an asset under a Model or a Decal: the slot of its material the record's texture shows in, or **The parent itself** for its whole content ([Textures from data](#textures-from-data)). |
 | **Property** | What it writes into, by its path: `visible`, `position`, `light.intensity`, `model.material.properties.baseColor`, a UI Text's `text`, a variable's `variables.temp.value`. Writing to elements: `color`, `visible`, `highlight` or `ghost`, or a live property of each element, `properties.Set.Name` (`properties.Work.Status`), which it then holds like its own. |
 | **Enabled** | It writes. Off: it leaves the nodes as they are. |
 | **Writes to** | **Its parent** (where it is put, the usual case), **A node** it names, or **Matching nodes**: every node whose name or variable equals a record's key, each written from its own record. |
@@ -104,7 +105,8 @@ empty Element Model.
 | **Gaussian Splats** | The address of a Cleo-built splat file, or of a `.ply`, `.splat` or `.spz` capture; or a splat asset's id. | The capture, read as the view needs it. |
 | **Volume Scan** | The address of a Cleo-built volume scan file, or a volume scan asset's id. | The scan, or a [sequence](volume-scans.md#the-volume-scan-card) of them. |
 | **Sound** | The address of an audio file, or a sound's id. | The sample it plays; voices playing start again with it. |
-| **Sprite** | The address of an image, or a texture's id. | The whole image, in place of its tile. |
+| **Sprite** | The address of an image or a KTX2 file, or a texture's id. | The whole image, in place of its tile. |
+| **Model** or **Decal**, with **Shows in** set | The address of an image (PNG, JPEG, WebP, GIF) or a KTX2 file, or a texture's id. | The texture in that slot of its material ([Textures from data](#textures-from-data)). |
 | **Element Model** | The address of an element file (`.cleoelements`, **Export element file**) or of an `.ifc` file, or the name or id of a template holding an Element Model. | The BIM model, batch by batch when progressive; its elements' looks and live values carried over by GlobalId ([CAD and BIM models](elements.md#models-from-live-data)). |
 
 Only the latest record's asset shows. A new record cancels one still loading, the same asset again loads nothing, and
@@ -152,9 +154,47 @@ export default class PartModel extends DataBindingNode {
 }
 ```
 
-What `options` holds depends on the parent: a Model's `reveal`, `material` and `process`; a Point Cloud's or Gaussian
+What `options` holds depends on the parent: a Model's `reveal`, `material` and `process`, or for a texture its `slot`,
+`materialIndex`, `reveal` and `maxSize` ([Textures from data](#textures-from-data)); a Point Cloud's or Gaussian
 Splats node's `reveal`, and for a raw file at an address its `up` axis (`'auto'`, `'y'`, `'z'`, `'-y'`) and `centre`; a
 Volume Scan's `reveal`, `sequence` (the scans to animate through), `scansPerSecond` and `loop`; a Sound's `play`
 (start playing once it is in). `binding.request()` resolves once the content shows and rejects with why it could not. The
 node's own `boundAssetState` says where its bound content is (`loading`, `ready` or `failed`, its progress and
 message).
+
+### Textures from data
+
+Under a Model or a Decal, a binding can change one texture of its parent's material instead of its whole content: a
+camera's latest still on a screen, a heat map on a floor, the label of the part on the line. Set **Shows in** to the
+slot (**Base colour**, **Emissive**, **Normal**, **Roughness**, **Metallic**, **Occlusion** or **Mask**); each record's
+**Field** then names the texture: an image or KTX2 file at an address, or a texture of the project by id.
+
+The node shows it through a copy of its material, with that one slot changed. The material asset itself, every other
+node that uses it, and what the node saves stay as they were, and the node's own material comes back when the binding
+goes. A Model with several materials changes them all, unless a script names one (`materialIndex`).
+
+- **An image** (PNG, JPEG, WebP, GIF) is read whole and decoded by the browser. One larger than the cap (2048 pixels a
+  side, 1024 on phones and tablets, or the request's `maxSize`) is scaled down as it is decoded.
+- **A KTX2 file** (Basis Universal, ETC1S or UASTC) is read by range and converted to the GPU's own compressed format,
+  the way a published application's textures are: its small levels first, its larger ones as the memory budget allows,
+  and none larger than the cap. Encode it flipped vertically, as Cleo's publish does (`basisu -y_flip`, or `toktx
+  --lower_left_maps_to_s0t0`), or it shows upside down.
+- By default the texture showing stays until the new one can be drawn (for a KTX2 file, its small levels). With
+  `reveal: 'progressive'` the slot takes the new one at once; should it fail, the previous one comes back.
+
+A texture read from an address is the node's: it goes when the next one replaces it or the binding goes. Its server
+must allow it as for any address (see **Sign-in** above), with `Content-Range` exposed for a KTX2 file read by range.
+
+```ts
+import { DataBindingNode, type DataBindingContext, type DataRecord, type ModelNode } from 'cleo'
+
+export default class LatestStill extends DataBindingNode {
+  onRecord(record: DataRecord, binding: DataBindingContext<ModelNode>) {
+    binding.request({
+      asset: `https://cams.example.com/${record.values.camera}/latest.jpg`,
+      options: { slot: 'emissiveMap', materialIndex: 0, maxSize: 1024 },
+    })
+  }
+}
+```
+

@@ -234,10 +234,11 @@ export class TextureManager {
      * ktx2/ktx2Index.ts) says what it is, so the id is usable at once. `loaded` resolves true once its preview (its
      * levels up to 128 texels) is drawn, which is all a first frame waits for; its finer levels follow, as the
      * streamer's budget allows, and may be given back when it is out of view. False when it cannot be read at all
-     * (it is then dropped, with a warning).
+     * (it is then dropped, with a warning). `options.maxSize`: its levels larger than this many texels a side are
+     * never read (a texture read from an address someone else chose).
      */
-    public addStreamedTexture(index: Ktx2Index, source: Ktx2RangeSource, config?: TextureConfig, id?: string):
-        { id: string; loaded: Promise<boolean> } {
+    public addStreamedTexture(index: Ktx2Index, source: Ktx2RangeSource, config?: TextureConfig, id?: string,
+                              options: { maxSize?: number } = {}): { id: string; loaded: Promise<boolean> } {
         const identifier = id || uuidv4();
         const made = this._compressedTextureFor(index, config, identifier);
         if (!made) return { id: identifier, loaded: Promise.resolve(false) };
@@ -246,7 +247,7 @@ export class TextureManager {
         this._beginLoad();
         const loaded = new Promise<boolean>(resolve => {
             this.streamer.add(identifier, texture, index, source,
-                              { format: blocks ? choice.format : null, target: choice.basis }, resolve);
+                              { format: blocks ? choice.format : null, target: choice.basis }, resolve, options);
         }).then(ok => {
             if (!ok && this._textures.get(identifier) === texture) { this._textures.delete(identifier); texture.delete(); }
             if (ok) this._imageRevision++;

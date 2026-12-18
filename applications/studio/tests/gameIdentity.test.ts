@@ -111,9 +111,9 @@ describe('the game in game.bin', () => {
     // the Start Point (`startPoint`); 97 a splat capture's detail levels; 98 volume scans; 99 scans and models read from
     // an address while the application runs; 100 that content moved into Data Bindings that bind an asset, and Volume
     // Scan sequences; 101 an Element Model's shading and ghosts; 102 its element states, range colours and bound
-    // models; 103 a template's tilemaps shipped as Tile Stamp nodes; 104 textures shipped as KTX2. The application's
-    // identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(104);
+    // models; 103 a template's tilemaps shipped as Tile Stamp nodes; 104 textures shipped as KTX2; 105 a binding's texture
+    // shown in a slot of its parent's material. The application's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(105);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

@@ -10,7 +10,6 @@ import { spriteQuadInto } from "../../math";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
 import { TextureManager } from "../../../graphics/systems/textureManager";
-import { fetchBytes } from "../../assets/httpRanges";
 import {
     BoundAssetCancelled, isAssetAddress, throwIfCancelled,
     type BoundAssetAccess, type BoundAssetRequest, type BoundAssetState, type BoundAssetTarget,
@@ -137,13 +136,15 @@ export class SpriteNode extends Node implements BoundAssetTarget {
         let loaded: { id: string; owned: boolean } | null = null;
         try {
             if (isAssetAddress(asset)) {
-                const bytes = await fetchBytes(asset, {
-                    auth: access.auth, signal,
-                    onProgress: (done, total) => { if (total > 0) set({ phase: 'loading', asset, progress: 0.9 * done / total, message: null }); },
+                // An image read whole (scaled down past `maxSize`), or a KTX2 file streamed (src/remote/boundTextureContent.ts).
+                const { startBoundTexture } = await import('../../../remote/boundTextureContent');
+                const maxSize = (request.options as { maxSize?: number } | undefined)?.maxSize;
+                const made = await startBoundTexture(asset, {
+                    auth: access.auth, signal, maxSize,
+                    onProgress: share => set({ phase: 'loading', asset, progress: share, message: null }),
                 });
-                throwIfCancelled(signal, asset);
-                const made = textures.addTextureFromBlob(new Blob([bytes as BlobPart]));
                 loaded = { id: made.id, owned: true };
+                throwIfCancelled(signal, asset);
                 if (!await made.loaded) throw new Error(`${asset} is not an image that can be read`);
             } else {
                 if (!textures.getTexture(asset)) throw new Error(`There is no texture '${asset}' in the project`);
