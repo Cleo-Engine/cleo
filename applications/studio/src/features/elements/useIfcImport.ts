@@ -6,7 +6,7 @@ import { useAssetLibrary } from '../AssetLibraryContext'
 import { parseIfcFile } from '../../workers/importClient'
 import { buildModelAsset } from '../../utils/models'
 import { landingFolder, placeAssetsIn } from '../../utils/vfsPlacements'
-import type { IfcReadResult } from '../../utils/ifcRead'
+import { HUGE_IFC_BYTES, LARGE_IFC_BYTES, type IfcReadResult } from '../../utils/ifcRead'
 
 // An IFC file (a building or plant from a BIM tool) into the project as a model whose root is an Element Model
 // (docs/studio/elements.md): read in the import worker (utils/ifcRead.ts), its parts merged into batches by place, each
@@ -20,6 +20,17 @@ export function elementModelDataOf(read: IfcReadResult, fileName: string): Eleme
 
 const baseName = (name: string) => name.replace(/\.[^.]+$/, '') || 'Model'
 
+const megabytes = (bytes: number) => `${Math.round(bytes / 1048576).toLocaleString()} MB`
+
+/** What to tell the user before reading a file this large, or null. */
+export function sizeWarning(name: string, bytes: number): string | null {
+  if (bytes > HUGE_IFC_BYTES) {
+    return `${name} is ${megabytes(bytes)}: more than a browser tab is likely to read. If it fails, convert it on a server with tools/elementConvert.ts and bind the element file instead.`
+  }
+  if (bytes > LARGE_IFC_BYTES) return `${name} is ${megabytes(bytes)}: it is read with coarser curves, and may take a while.`
+  return null
+}
+
 /** Import IFC files, one model each. */
 export function useIfcImport(): (files: File[]) => Promise<void> {
   const { addModel } = useAssetLibrary()
@@ -30,6 +41,8 @@ export function useIfcImport(): (files: File[]) => Promise<void> {
         const file = files[i]
         task.setStep(i, { status: 'running', detail: 'Reading' })
         try {
+          const warning = sizeWarning(file.name, file.size)
+          if (warning) toast.warning(warning)
           const read = await parseIfcFile(file, (fraction, stage) => task.setStep(i, { status: 'running', detail: stage, progress: fraction }))
           if (!read.batches.length) throw new Error('it holds no geometry')
           const node = new ElementModelNode(baseName(file.name))

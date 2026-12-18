@@ -103,3 +103,8 @@ at once (programVariants.ts `readsOwnVertexInput`).
 - **Picking** stays on the CPU (a BVH a batch); a GPU id buffer would serve hover at no cost.
 - **Small items while moving**, and occlusion culling inside a batch, are not done.
 - **IFC at runtime** is read whole and parsed in one go; an element file is what streams.
+- **Reading a large IFC file.** The reader's pieces go straight into an `ElementBatcher`, which lets each go once its
+  batch holds a copy, rather than a list held until every batch is built: `tools/elementBatchMemory.ts` measures 170 MB
+  held against 252 MB for 200k elements (a third less). The IFC reader's own memory (the whole file, parsed) is still
+  needed, and a file over 300 MB is read with curves of 8 segments a circle instead of 12. Studio warns before reading
+  one; over 1 GB, `tools/elementConvert.ts` on a server is the way.

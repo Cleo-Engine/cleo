@@ -9,7 +9,9 @@ hidden or highlighted on its own: what a digital twin shows a reading, an alarm 
 It is the **CAD & BIM models** feature (Project ▸ Features ▸ Data).
 
 1. **Import the .ifc file**: drop it on the Assets panel, or Import. Studio reads it in the background, merges nearby
-   parts into batches (each part keeping its own colour), and makes a model of it in the folder you are in.
+   parts into batches (each part keeping its own colour), and makes a model of it in the folder you are in. A file
+   over 300 MB is read with coarser curves, and Studio warns first; a file over 1 GB is better converted on a server
+   (`applications/studio/tools/elementConvert.ts`) and shown from its element file.
 2. **Place the model** in the scene like any other.
 3. **Bind it to data**: a [Data Binding](data.md#data-binding) under it, **Writes to** ▸ Matching nodes, **Match in** ▸
    Elements of a model, matching each record's key to an element's GlobalId (**Element id**), type, type name or a property

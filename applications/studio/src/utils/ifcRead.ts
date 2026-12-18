@@ -7,7 +7,7 @@
 // test in Node), so it runs off the main thread. Geometry comes from the reader already in metres, Y up, moved to
 // the origin; `origin` says where that origin was in the file's coordinates. The parts it reads are in utils/ifc/.
 
-import { batchElements, type ElementBatch, type ElementPiece } from 'cleo/elements/batchElements'
+import { ElementBatcher, type ElementBatch } from 'cleo/elements/batchElements'
 import type { ElementTable } from 'cleo/elements/elementData'
 import { ImportIssues, type ImportReport } from 'cleo/elements/importReport'
 import type { ElementGeoref } from 'cleo/elements/georef'
@@ -19,7 +19,7 @@ import { readStoreys, type IfcSpatialNode } from './ifc/spatial'
 
 /** The part of web-ifc's IfcAPI this reads. */
 export interface IfcReader {
-  OpenModel(data: Uint8Array, settings?: { COORDINATE_TO_ORIGIN?: boolean }): number
+  OpenModel(data: Uint8Array, settings?: IfcLoaderSettings): number
   CloseModel(modelID: number): void
   GetModelSchema(modelID: number): string
   StreamAllMeshes(modelID: number, cb: (mesh: { expressID: number; geometries: { size(): number; get(i: number): IfcPlaced } }, index: number, total: number) => void): void
@@ -35,6 +35,24 @@ export interface IfcReader {
   GetVersion?(): unknown
   properties: { getSpatialStructure(modelID: number, includeProperties?: boolean): Promise<IfcSpatialNode> }
 }
+
+/** The reader's settings this passes (web-ifc's LoaderSettings). */
+export interface IfcLoaderSettings {
+  COORDINATE_TO_ORIGIN?: boolean
+  CIRCLE_SEGMENTS?: number
+  MEMORY_LIMIT?: number
+  TAPE_SIZE?: number
+}
+
+export interface IfcReadOptions {
+  /** Segments a full circle is drawn with: fewer, fewer triangles. Default 12, 8 for a file over LARGE_IFC_BYTES. */
+  circleSegments?: number
+}
+
+/** A file this large is read with coarser curves (and Studio warns before reading it). */
+export const LARGE_IFC_BYTES = 300 * 1024 * 1024
+/** A file this large is more than a browser tab is likely to read: convert it on a server (tools/elementConvert.ts). */
+export const HUGE_IFC_BYTES = 1024 * 1024 * 1024
 
 interface IfcPlaced {
   color: { x: number; y: number; z: number; w: number }
@@ -74,9 +92,18 @@ function readerName(api: IfcReader): string {
   return version ? `web-ifc ${version}` : 'web-ifc'
 }
 
-export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fraction: number, stage: string) => void = () => {}): Promise<IfcReadResult> {
+export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fraction: number, stage: string) => void = () => {},
+                              options: IfcReadOptions = {}): Promise<IfcReadResult> {
   const issues = new ImportIssues()
-  const modelID = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: true })
+  const large = bytes.byteLength > LARGE_IFC_BYTES
+  const circleSegments = options.circleSegments ?? (large ? 8 : 12)
+  if (large && options.circleSegments === undefined) {
+    issues.note('coarse-curves', 'info', `A file this large is read with curves of ${circleSegments} segments a circle, to fit in memory.`)
+  }
+  // Pieces go straight into the batcher, which lets each go once its batch holds a copy (batchElements.ts).
+  const batcher = new ElementBatcher()
+  const modelID = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: true, CIRCLE_SEGMENTS: circleSegments })
+  let read: Omit<IfcReadResult, 'batches'>
   try {
     const schema = api.GetModelSchema(modelID)
     const lines = new IfcLines(api, modelID, issues, bytes)
@@ -93,8 +120,7 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
     }
 
     onProgress(0.05, 'Reading the geometry')
-    const pieces: ElementPiece[] = []
-    const { linesOnly, triangles } = streamGeometry(api, modelID, issues, element, piece => pieces.push(piece), onProgress)
+    const { linesOnly, triangles } = streamGeometry(api, modelID, issues, element, piece => batcher.add(piece), onProgress)
     const drawn = expressIds.length
 
     // Elements with no triangles: an assembly whose parts carry the geometry, a sensor or a system's part not drawn,
@@ -151,11 +177,9 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
 
     const georef = readGeoref(lines)
 
-    onProgress(0.97, 'Batching')
     if (!drawn) issues.note('nothing-drawn', 'error', 'The file holds no geometry the reader could make.')
-    return {
+    read = {
       schema,
-      batches: batchElements(pieces),
       elements: {
         globalIds, names, types, storey: storeys.of, storeys: storeys.names, properties,
         ...(typeNames.some(Boolean) ? { typeNames } : {}),
@@ -169,6 +193,9 @@ export async function readIfc(api: IfcReader, bytes: Uint8Array, onProgress: (fr
   } finally {
     api.CloseModel(modelID)
   }
+  // Batched once the reader has let go of the model.
+  onProgress(0.97, `Batching ${batcher.vertices.toLocaleString('en-US')} vertices`)
+  return { ...read, batches: batcher.finish() }
 }
 
 /** The buffers of a result, to hand back from a worker without copying. */

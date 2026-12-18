@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batchElements, packColor, unpackColor, type ElementPiece } from '../src/elements/batchElements';
+import { batchElements, ElementBatcher, packColor, unpackColor, type ElementPiece } from '../src/elements/batchElements';
 
 // An Element Model's batches made by place (src/elements/batchElements.ts): every element's triangles kept once, each
 // batch within its size, glass apart, and each element's run carrying its own colour.
@@ -46,5 +46,20 @@ describe('batching elements by place', () => {
         expect(glass.color[3]).toBeCloseTo(0.4);
         expect(Array.from(glass.ranges)).toEqual([1, 0, 36]);
         expect(packColor([0.2, 0.4, 0.9, 0.4])).toBe(glass.colors[0]);
+    });
+});
+
+describe('batching pieces as a reader makes them', () => {
+    it('makes the batches batchElements makes, and is empty after', () => {
+        const pieces = Array.from({ length: 300 }, (_, i) => box(i, (i % 15) * 3, Math.floor(i / 15) * 3, [0.2, (i % 5) / 5, 0.5, i % 7 ? 1 : 0.4]));
+        const batcher = new ElementBatcher({ maxVertices: 8 * 40 });
+        for (const p of pieces) batcher.add(p);
+        batcher.add({ ...box(999, 0, 0), indices: new Uint32Array(0) });
+        expect(batcher.pieces).toBe(300);
+        expect(batcher.vertices).toBe(2400);
+        const streamed = batcher.finish();
+        expect(streamed).toEqual(batchElements(pieces, { maxVertices: 8 * 40 }));
+        expect(batcher.pieces).toBe(0);
+        expect(batcher.finish()).toEqual([]);
     });
 });

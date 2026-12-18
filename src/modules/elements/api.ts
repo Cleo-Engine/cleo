@@ -7,7 +7,7 @@ export type { ElementLook, ElementKeyBy, ElementShading } from "../../core/scene
 export { encodeRanges, decodeRanges, parseElementTable, elementProperty, elementPropertyUnit, elementAtIndex } from "../../elements/elementData";
 export type { ElementTable, ElementModelData, ElementInfo, ElementProperties, ElementPropertyValue } from "../../elements/elementData";
 export { encodeWords, decodeWords } from "../../elements/elementData";
-export { batchElements, packColor, unpackColor } from "../../elements/batchElements";
+export { batchElements, ElementBatcher, packColor, unpackColor } from "../../elements/batchElements";
 export type { ElementPiece, ElementBatch, BatchOptions } from "../../elements/batchElements";
 export { elementModelDataFromBatches } from "../../elements/fromBatches";
 export { batchesOfElementData } from "../../elements/fromBatches";

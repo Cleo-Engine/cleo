@@ -463,6 +463,7 @@
     "EffectRack": "class runtime",
     "ElementAlignment": "interface feature",
     "ElementBatch": "interface feature",
+    "ElementBatcher": "class feature",
     "ElementFileBatch": "interface feature",
     "ElementFileToc": "interface feature",
     "ElementGeoref": "interface feature",
