@@ -190,9 +190,17 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   setScreenAssets(options.screenAssets ?? { ...CLEO_LOGO_FILES, font: CLEO_BRAND_FONT.font });
   setBaseScreenStyle((splash.style ?? null) as LoadingScreenStyle | null);
   setBaseStartCards((splash.cards ?? null) as SplashCard[] | null, { madeWithCleo: !!splash.madeWithCleo });
+  // Textures encoded for the GPU (KTX2, features/publish/ktx2Textures.ts) are transcoded by a part of the player's
+  // own, loaded only when some texture is one. Installed before anything asks for a texture's image.
+  if ((data.textures ?? []).some(t => t.mime === 'image/ktx2'))
+    await import('./ktx2Transcoder').then(m => m.installKtx2Transcoder(),
+      e => Logger.warn(`The KTX2 transcoder did not load, so textures encoded for the GPU are not drawn: ${e?.message ?? e}`, 'Player'));
   setImageResolver(async id => {
     const t = packedTextures.get(id);
-    return t ? URL.createObjectURL(await readTexture(t)) : null;
+    if (!t) return null;
+    // A KTX2 texture is shown as a PNG of its level 0: no browser decodes KTX2.
+    const blob = t.mime === 'image/ktx2' ? await TextureManager.Instance.decodableBlob(id, await readTexture(t)) : await readTexture(t);
+    return blob ? URL.createObjectURL(blob) : null;
   });
   // Script modules (shared code scripts import), keyed by module id: a published application's precompiled, a pack that
   // kept its sources' (Play in window) registered too. Evaluated lazily on first import and kept for the whole
@@ -337,12 +345,18 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
 
   // Textures are global and referenced by id, so every one is registered here, at once, so a scene parsed
   // while they load finds them; their images are read and decoded a few at a time.
+  // A KTX2 texture is allocated from its index in the manifest and filled when its file is read.
   const textureJobs: { t: { o: number; l: number; mime: string }; give: (b: Blob) => void; fail: (e: unknown) => void; loaded: Promise<boolean> }[] = [];
   for (const t of (data.textures ?? [])) {
     if (TextureManager.Instance.getTexture(t.id)) continue;
     let give!: (b: Blob) => void, fail!: (e: unknown) => void;
     const blob = new Promise<Blob>((resolve, reject) => { give = resolve; fail = reject; });
-    try { textureJobs.push({ t, give, fail, loaded: TextureManager.Instance.addTextureFromBlob(blob, t.config, t.id).loaded }); }
+    try {
+      const { loaded } = t.mime === 'image/ktx2' && t.ktx2
+        ? TextureManager.Instance.addCompressedTexture(blob.then(async b => new Uint8Array(await b.arrayBuffer())), t.config, t.id, t.ktx2)
+        : TextureManager.Instance.addTextureFromBlob(blob, t.config, t.id);
+      textureJobs.push({ t, give, fail, loaded });
+    }
     catch { /* skip a bad texture */ }
   }
   let texturesDone = 0;

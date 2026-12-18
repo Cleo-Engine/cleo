@@ -6,6 +6,10 @@ import JSZip from 'jszip';
 import { packGameBinCompressed, packGameBinForPlay } from '../features/publish/pack';
 import { encodeChunk } from '../features/publish/chunkCodec';
 import { convertTexturesToWebp, type WebpCache } from '../features/publish/losslessTextures';
+import { convertTexturesToKtx2, ktx2ContextOf, loadBasisEncoder, type Ktx2Cache, type Ktx2Outcome } from '../features/publish/ktx2Textures';
+// The Basis Universal encoder (features/publish/basis/), fetched the first time a publish has a texture to encode.
+import basisEncoderJsUrl from '../features/publish/basis/basis_encoder.js?url';
+import basisEncoderWasmUrl from '../features/publish/basis/basis_encoder.wasm?url';
 import { obfuscateScripts } from '../features/publish/obfuscate';
 import { idbSet, idbStoreGet, idbStorePrune, idbStoreSet, PUBLISH_CACHE_STORE } from '@cleo/app-kit/utils/idb';
 import { putPlaySession } from '../features/playWindow/sessionStore';
@@ -144,11 +148,17 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>, progres
   const warnings: string[] = [];
   const notes: string[] = [];
 
-  // A publish ships compressed, losslessly: opaque PNG textures as lossless WebP when that is smaller and decodes
-  // to the same pixels (publish/losslessTextures.ts), then every chunk of game.bin compressed on its own
-  // (pack.ts, version 2). Scripts were already stripped from `data` by the caller (extractScripts). Both steps
-  // mutate `data` (texture bytes, geometry -> refs), which is safe: it is the worker's own structured-clone copy.
+  // A publish ships compressed: textures the GPU samples as KTX2 (Basis Universal, publish/ktx2Textures.ts, each
+  // per its Compression setting), what is left of the PNGs as lossless WebP when that is smaller and decodes to the
+  // same pixels (publish/losslessTextures.ts), then every chunk of game.bin compressed on its own (pack.ts,
+  // version 2). Scripts were already stripped from `data` by the caller (extractScripts). Every step mutates `data`
+  // (texture bytes, geometry -> refs), which is safe: it is the worker's own structured-clone copy.
   const textures = Array.isArray(job.data?.textureBytes) ? job.data.textureBytes : [];
+  const ktx2 = await convertTexturesToKtx2(textures, ktx2ContextOf(job.data), publishKtx2Cache(),
+    () => loadBasisEncoder(basisEncoderJsUrl, basisEncoderWasmUrl),
+    (done, total) => progress?.(`Encoding textures for the GPU (${done}/${total})`))
+    .catch((e: unknown) => { warnings.push(`Textures were not encoded for the GPU, so they ship as images: ${(e as Error)?.message ?? e}`); return null; });
+  if (ktx2?.encoded) notes.push(ktx2Note(ktx2));
   const webpSaved = await convertTexturesToWebp(textures, publishWebpCache(),
     (done, total) => progress?.(`Compressing textures (${done}/${total})`)).catch(() => 0);
   progress?.('Compressing meshes and data');
@@ -196,38 +206,56 @@ const ZIP_STORE = { compression: 'STORE' } as const;
 /** A splash file's archive entry: stored when it is compressed already (an image), DEFLATEd otherwise (a font, a licence). */
 const zipOptionsFor = (file: string) => (/\.(png|jpe?g|webp|gif|avif|ico)$/i.test(file) ? ZIP_STORE : ZIP_TEXT);
 
-/** A cached WebP is forgotten once no publish has used it for this long. */
-const WEBP_CACHE_DAYS = 60;
+/** A cached encoding is forgotten once no publish has used it for this long. */
+const PUBLISH_CACHE_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** One remembered conversion: the WebP (null: the PNG does not convert) and when a publish last used it. */
-interface CachedWebp { webp: Uint8Array | null; used: number }
+/**
+ * One remembered conversion, under the field of its kind (`webp`, `ktx2`): the bytes (null: the texture does not
+ * convert) and when a publish last used it. Both kinds share one store; their keys never collide (ktx2CacheKey ends in
+ * the encoder's version).
+ */
+type CachedEncoding<F extends string> = { [K in F]: Uint8Array | null } & { used: number };
+
+/** Prunes the shared store at most once per publish, whichever cache is read first. */
+let prunedAt = 0;
 
 /**
- * The lossless-WebP cache of publishes, in IndexedDB: a texture is encoded once, not on every publish. An entry is
- * re-stamped when used at most once a day, and entries unused for {@link WEBP_CACHE_DAYS} are dropped once per
- * publish. Any failure (no IndexedDB in this context, quota) only means encoding again.
+ * A publish cache in IndexedDB: a texture is encoded once, not on every publish. An entry is re-stamped when used at
+ * most once a day, and entries unused for {@link PUBLISH_CACHE_DAYS} are dropped once per publish. Any failure (no
+ * IndexedDB in this context, quota) only means encoding again.
  */
-function publishWebpCache(): WebpCache {
+function publishCache<F extends string>(field: F): { get(key: string): Promise<Uint8Array | null | undefined>; set(key: string, value: Uint8Array | null): Promise<void> } {
   const now = Date.now();
-  let pruned = false;
   const prune = () => {
-    if (pruned) return;
-    pruned = true;
-    void idbStorePrune(PUBLISH_CACHE_STORE, v => !((v as CachedWebp)?.used > now - WEBP_CACHE_DAYS * DAY_MS)).catch(() => {});
+    if (prunedAt > now - 60_000) return;
+    prunedAt = now;
+    void idbStorePrune(PUBLISH_CACHE_STORE, v => !(((v as { used?: number })?.used ?? 0) > now - PUBLISH_CACHE_DAYS * DAY_MS)).catch(() => {});
   };
   return {
     async get(key) {
       prune();
-      const hit = await idbStoreGet<CachedWebp>(PUBLISH_CACHE_STORE, key);
-      if (!hit || !('webp' in hit)) return undefined;
+      const hit = await idbStoreGet<CachedEncoding<F>>(PUBLISH_CACHE_STORE, key);
+      if (!hit || !(field in hit)) return undefined;
       if (hit.used < now - DAY_MS) await idbStoreSet(PUBLISH_CACHE_STORE, key, { ...hit, used: now }).catch(() => {});
-      return hit.webp;
+      return hit[field];
     },
-    async set(key, webp) {
-      await idbStoreSet(PUBLISH_CACHE_STORE, key, { webp, used: now } satisfies CachedWebp);
+    async set(key, value) {
+      await idbStoreSet(PUBLISH_CACHE_STORE, key, { [field]: value, used: now });
     },
   };
+}
+
+/** The lossless-WebP cache of publishes. */
+const publishWebpCache = (): WebpCache => publishCache('webp');
+/** The KTX2 cache of publishes: a 2048 texture takes seconds to encode. */
+const publishKtx2Cache = (): Ktx2Cache => publishCache('ktx2');
+
+/** The log line of what GPU encoding did: how many textures, and their size against the images they replaced. */
+function ktx2Note(outcome: Ktx2Outcome): string {
+  const mb = (n: number) => `${(n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 2 : 1)} MB`;
+  const s = outcome.encoded === 1 ? '' : 's';
+  return `${outcome.encoded} texture${s} encoded for the GPU (KTX2): ${mb(outcome.ktx2Bytes)} in place of ${mb(outcome.imageBytes)} of images`;
 }
 
 /** The log line of what compression saved: game.bin's size against its uncompressed size, and the WebP share. */

@@ -8,6 +8,8 @@ import { isSafePlayerPath, playerFeaturesFor, playerFilesFor, withModulePreloads
 import { selectShaders, type ShaderLibraryJson } from './shaderSelection';
 import { withGameHead, type GameIconFiles } from './gameIcons';
 import { cleoLogoFiles, type SplashFiles } from './splashFiles';
+import { ktx2ContextOf, planKtx2 } from './ktx2Textures';
+import type { TextureBytes } from './losslessTextures';
 
 // Re-exported so callers keep importing the publish types from the publish module.
 export type { PublishFiles } from '../../workers/projectJobs';
@@ -81,7 +83,7 @@ const STALE_PLAYER_HINT =
 // vite.player.config.ts and playerManifest.ts.
 // public/player/ is git-ignored and no build step depends on it, so a bundle can silently drift behind
 // the packer; the contract check stops the publish instead. See pack.ts PLAYER_CONTRACT.
-async function loadPlayerTemplates(config: any): Promise<PlayerTemplates & { build: PlayerBuild }> {
+async function loadPlayerTemplates(config: any, game: { ktx2?: boolean } = {}): Promise<PlayerTemplates & { build: PlayerBuild }> {
   let htmlRes: Response, buildRes: Response;
   try {
     [htmlRes, buildRes] = await Promise.all([fetch('player/index.html'), fetch('player/build.json')]);
@@ -103,7 +105,7 @@ async function loadPlayerTemplates(config: any): Promise<PlayerTemplates & { bui
       `emits (terrain shape, animation fields). ${STALE_PLAYER_HINT}`
     );
 
-  const wanted = playerFilesFor(build, playerFeaturesFor(config, build));
+  const wanted = playerFilesFor(build, playerFeaturesFor(config, build, game));
   const unsafe = wanted.find(f => !isSafePlayerPath(f));
   if (unsafe) throw new Error(`The player's build.json names an unexpected file "${unsafe}". ${STALE_PLAYER_HINT}`);
   // An application published with Options ▸ Project ▸ Embedding on also ships the script its embedding page loads
@@ -147,7 +149,12 @@ async function loadShaderLibrary(build: PlayerBuild, config: any): Promise<Shade
  * so the packer's mutations never reach the caller's object.
  */
 async function assemble(data: any, zip: boolean, extras: PublishExtras = {}) {
-  const { build, ...loaded } = await loadPlayerTemplates(data?.config);
+  // Whether some texture will be encoded for the GPU, which ships the transcoder part. Decided before encoding (the
+  // worker's), so a texture that then fails to encode leaves the part shipped and unused, never the other way.
+  const context = ktx2ContextOf(data);
+  const ktx2 = (Array.isArray(data?.textureBytes) ? data.textureBytes : [])
+    .some((t: TextureBytes) => !!t?.bytes?.length && !!planKtx2(t, context));
+  const { build, ...loaded } = await loadPlayerTemplates(data?.config, { ktx2 });
   // The page as this application's: its title, its icon when it ships one, and its splash (the start-up screen it shows
   // before anything has loaded, src/core/screens/cleoPage.ts), with the images that splash shows.
   const icons = extras.icons ?? undefined;

@@ -123,6 +123,8 @@ export class TextureManager {
     public setRetention(retention: TextureRetention | null): void { this._retention = retention; }
 
     private _transcoder: Ktx2Transcoder | null = null;
+    /** Compressed textures whose file was encoded flipped (see addCompressedTexture). */
+    private _ktx2Flipped = new Set<string>();
 
     /**
      * What turns KTX2 textures into GPU blocks: the host's (a Basis worker pool, ktx2/basisWorkerPool.ts), set once
@@ -139,16 +141,22 @@ export class TextureManager {
      *
      * The file's orientation and mips were baked in when it was encoded, so `config.flipY` and `config.mipMap` are
      * overridden: nothing is flipped, and the chain is the file's. No pixels are kept: such a texture has no `data`
-     * and no `source`, so nothing reads it back.
+     * and no `source`; with a {@link setRetention} policy, {@link ensureImage} decodes its level 0 for a reader.
+     *
+     * `bytes` may be a promise (a published application reading game.bin) when `index` says what the file is: the
+     * texture is then registered and allocated at once, and filled when the bytes land.
      */
-    public addCompressedTexture(bytes: Uint8Array, config?: TextureConfig, id?: string): { id: string; loaded: Promise<boolean> } {
+    public addCompressedTexture(bytes: Uint8Array | Promise<Uint8Array>, config?: TextureConfig, id?: string,
+                                index?: Ktx2Index): { id: string; loaded: Promise<boolean> } {
         const identifier = id || uuidv4();
-        let index: Ktx2Index;
-        try {
-            index = readKtx2Index(bytes);
-        } catch (err) {
-            Logger.warn(`Could not read KTX2 texture "${identifier}": ${(err as Error).message}`, 'Texture');
-            return { id: identifier, loaded: Promise.resolve(false) };
+        if (!index) {
+            try {
+                if (!(bytes instanceof Uint8Array)) throw new Error('its index is needed when its bytes are still on the way');
+                index = readKtx2Index(bytes);
+            } catch (err) {
+                Logger.warn(`Could not read KTX2 texture "${identifier}": ${(err as Error).message}`, 'Texture');
+                return { id: identifier, loaded: Promise.resolve(false) };
+            }
         }
         let choice: TranscodeChoice | null = chooseTranscodeTarget(index, device.capabilities.compressedFormats,
                                                                     { preferBC: prefersBC() });
@@ -170,6 +178,9 @@ export class TextureManager {
         });
         this._textures.set(identifier, texture);
         if (blocks) texture.allocateCompressed(index.width, index.height, index.levelCount);
+        // The encoder baked the flip in (TextureConfig.flipY false: flipped), so an image decoded back for a reader
+        // is upside down by the same rows (ensureImage).
+        if (config?.flipY !== true) this._ktx2Flipped.add(identifier); else this._ktx2Flipped.delete(identifier);
 
         this._beginLoad();
         const transcoder = this._transcoder;
@@ -178,7 +189,9 @@ export class TextureManager {
         const levels = blocks ? [...Array(index.levelCount).keys()].reverse() : [0];
         const loaded = (async () => {
             if (!transcoder) throw new Error('no texture transcoder is set (TextureManager.setTranscoder)');
-            const out = await transcoder.transcode({ file: bytes, levels, target });
+            const file = await bytes;
+            if (this._textures.get(identifier) !== texture) return false;
+            const out = await transcoder.transcode({ file, levels, target });
             if (this._textures.get(identifier) !== texture) return false;   // removed or replaced meanwhile
             if (blocks) {
                 for (const level of out) texture.writeCompressedLevel(level.level, level.data);
@@ -432,12 +445,14 @@ export class TextureManager {
     public ensureImage(id: string): Promise<boolean> {
         const texture = this._textures.get(id);
         if (!texture) return Promise.resolve(false);
-        if (!texture.released) return Promise.resolve(!!texture.data);
+        // A compressed texture never had an image to let go; its file's level 0 is decoded instead.
+        if (!texture.released && !(texture.compressed && !texture.data)) return Promise.resolve(!!texture.data);
         const pending = this._reloading.get(id);
         if (pending) return pending;
         const retention = this._retention;
         if (!retention) return Promise.resolve(false);
         const job = retention.reload(id)
+            .then(blob => (blob ? this.decodableBlob(id, blob) : null))
             .then(blob => (blob ? decodeBlob(blob) : null))
             .then(decoded => {
                 if (!decoded) return false;
@@ -453,6 +468,21 @@ export class TextureManager {
             .finally(() => this._reloading.delete(id));
         this._reloading.set(id, job);
         return job;
+    }
+
+    /**
+     * Texture `id`'s encoded file as an image a browser shows: as it is, or for a KTX2 file a PNG of its level 0,
+     * the right way up (null without a transcoder). What a page showing a compressed texture as an <img> needs.
+     */
+    public async decodableBlob(id: string, blob: Blob): Promise<Blob | null> {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        if (!isKtx2(bytes)) return blob;
+        if (!this._transcoder) return null;
+        const level = await ktx2ToRgba(this._transcoder, bytes);
+        const rows = new Uint8ClampedArray(level.data.buffer, level.data.byteOffset, level.data.byteLength);
+        if (this._ktx2Flipped.has(id)) flipRows(rows, level.width, level.height);
+        const png = await rgbaToPng(rows, level.width, level.height);
+        return png ? new Blob([png as BlobPart], { type: 'image/png' }) : null;
     }
 
     public addTextureFromFile(file: File, config?: TextureConfig, id?: string): string | undefined {
@@ -644,6 +674,7 @@ export class TextureManager {
         // Release the blob: URL only. The GPU texture is left alone — other holders may still draw it.
         this._textures.get(id)?.revokeObjectUrl();
         this._textures.delete(id);
+        this._ktx2Flipped.delete(id);
     }
 
     /**
@@ -655,6 +686,7 @@ export class TextureManager {
         for (const [id, texture] of [...this._textures]) {
             if (keep.has(id)) continue;
             this._textures.delete(id);
+            this._ktx2Flipped.delete(id);
             texture.delete();
         }
         this._imageRevision++;
@@ -662,5 +694,16 @@ export class TextureManager {
 
     public get textures(): Map<string, Texture> {
         return this._textures;
+    }
+}
+
+/** Reverse the row order of an RGBA8 image in place. */
+function flipRows(rgba: Uint8ClampedArray, width: number, height: number): void {
+    const stride = width * 4;
+    const row = new Uint8ClampedArray(stride);
+    for (let top = 0, bottom = height - 1; top < bottom; top++, bottom--) {
+        row.set(rgba.subarray(top * stride, top * stride + stride));
+        rgba.copyWithin(top * stride, bottom * stride, bottom * stride + stride);
+        rgba.set(row, bottom * stride);
     }
 }

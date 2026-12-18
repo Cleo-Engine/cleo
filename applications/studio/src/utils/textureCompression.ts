@@ -25,6 +25,19 @@ const DATA_SLOTS = new Set(['metallicMap', 'roughnessMap', 'occlusionMap', 'meta
   'heightMap', 'maskMap', 'opacityMap', 'specularMap', 'aoMap'])
 const NORMAL_SLOTS = new Set(['normalMap', 'normalTexture', 'clearcoatNormalMap', 'detailNormalMap'])
 
+/** The role a texture bound to material slot `slot` plays: null for a slot that is not a texture's. */
+export function slotRole(slot: string): TextureRole | null {
+  if (NORMAL_SLOTS.has(slot)) return 'normal'
+  if (DATA_SLOTS.has(slot)) return 'data'
+  return /(Texture|Map)$/.test(slot) ? 'color' : null
+}
+
+/** The stronger of two roles for one texture: a normal map anywhere wins, then data, then colour. */
+export function strongerRole(a: TextureRole | null | undefined, b: TextureRole): TextureRole {
+  const rank = { color: 0, data: 1, normal: 2 } as const
+  return a && rank[a] >= rank[b] ? a : b
+}
+
 /**
  * The role of texture `id` across `materials` (slot name to texture id): a normal map anywhere makes it 'normal', a
  * data slot 'data', else colour. Unbound, the authored colour space decides: Data reads as 'data'.

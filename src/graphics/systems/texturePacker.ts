@@ -453,6 +453,8 @@ export class TexturePacker {
             const texture = TextureManager.Instance.getTexture(source.textureId);
             // width is 0 until the image decodes (TextureManager registers the id synchronously).
             if (!texture || texture.width === 0 || texture.height === 0) return null;
+            // A compressed texture has its size before its levels: a bake now would keep the blank levels for good.
+            if (texture.compressed && texture.residentLevel > 0) return null;
             if (!sources.includes(source.textureId)) sources.push(source.textureId);
         }
         if (sources.length === 0) return null; // an all-constant spec has nothing worth a texture

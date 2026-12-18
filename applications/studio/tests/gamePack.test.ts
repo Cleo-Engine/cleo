@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { packGameBin, PACK_HEADER_BYTES, PLAYER_CONTRACT } from '../src/features/publish/pack';
 import { unpackGameBin, inflateSceneGeometry, inflateTerrainData } from '../src/player/unpack';
 
@@ -141,6 +143,21 @@ describe('game.bin round-trip', () => {
     expect(textures[0].mime).toBe('image/png');
     expect(textures[0].config).toEqual({ flipY: true, wrapping: 'repeat' });
     expect(Array.from(textures[0].bytes)).toEqual(Array.from(png));
+  });
+
+  it('ships a KTX2 texture with its level index, and its bytes as they were', () => {
+    const ktx2 = new Uint8Array(readFileSync(path.join(__dirname, '../../../tests/fixtures/ktx2/gradient-uastc.ktx2')));
+    const { buffer } = packGameBin(gameWith([model(cube())], [
+      { id: 'tex-k', mime: 'image/ktx2', config: { wrapping: 'repeat' }, bytes: ktx2 },
+      // Named KTX2 but not one: no index, so the player treats it as any image.
+      { id: 'tex-x', mime: 'image/ktx2', config: {}, bytes: new Uint8Array([1, 2, 3, 4]) },
+    ]));
+    const { textures, manifest } = unpackGameBin(buffer);
+    const packed = manifest.textures.find(t => t.id === 'tex-k')!;
+    expect(packed.ktx2).toMatchObject({ width: 256, height: 128, levelCount: 9, mode: 'uastc' });
+    expect(packed.ktx2!.levels[0].offset + packed.ktx2!.levels[0].length).toBe(ktx2.byteLength);
+    expect(manifest.textures.find(t => t.id === 'tex-x')!.ktx2).toBeUndefined();
+    expect(Array.from(textures.find(t => t.id === 'tex-k')!.bytes)).toEqual(Array.from(ktx2));
   });
 
   it('narrows indices to 16 bits, and widens to 32 only when a mesh needs it', () => {

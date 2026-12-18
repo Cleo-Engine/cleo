@@ -15,6 +15,8 @@ import { packPayloads, type GeometryRecord, type PayloadSink } from '../../utils
 // Types only: the encoder (meshoptimizer's, with its WASM) is handed in by the publish job, because the player
 // imports this module for the format's constants and must not carry it (vite.player.config.ts).
 import type { ChunkKind, EncodedChunk } from './chunkCodec';
+// Pure (no engine, no DOM): what the player needs of a KTX2 file to allocate it before its bytes arrive.
+import { isKtx2, readKtx2Index, type Ktx2Index } from 'cleo/graphics/ktx2/ktx2Index';
 
 /** Compresses one chunk: publish/chunkCodec.ts's encodeChunk. */
 export type ChunkEncoder = (view: ArrayBufferView, how: ChunkKind) => Promise<EncodedChunk>;
@@ -87,6 +89,11 @@ export interface PackedTexture {
   config: any;
   o: number;
   l: number;
+  /**
+   * A KTX2 texture's (mime `image/ktx2`) index: its size, encoding and where each level is in the file. The player
+   * registers and allocates the texture from it before the bytes are read (TextureManager.addCompressedTexture).
+   */
+  ktx2?: Ktx2Index;
 }
 
 /** One shipped sound: its original compressed bytes plus the settings the sample was authored with. */
@@ -647,7 +654,8 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     if (!t?.bytes || t.bytes.length === 0) continue;
     const bytes: Uint8Array = t.bytes instanceof Uint8Array ? t.bytes : new Uint8Array(t.bytes);
     const ref = addChunk(bytes);
-    textures.push(own({ id: t.id, mime: t.mime || 'image/png', config: t.config, o: 0, l: 0 }, ref));
+    const ktx2 = t.mime === 'image/ktx2' && isKtx2(bytes) ? readKtx2Index(bytes) : undefined;
+    textures.push(own({ id: t.id, mime: t.mime || 'image/png', config: t.config, o: 0, l: 0, ...(ktx2 ? { ktx2 } : {}) }, ref));
   }
 
   // --- Sounds: original compressed bytes, exactly like the textures above -------------------------

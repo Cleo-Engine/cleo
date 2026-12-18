@@ -132,8 +132,10 @@ describe.skipIf(!built)('the published player build', () => {
     // and its WebAssembly inline), past what it shares with the elements feature.
     const shared = new Set(build.features['elements']?.files ?? []);
     const ifcReader = (build.features['ifc-reader']?.files ?? []).filter(f => !shared.has(f)).reduce((sum, f) => sum + (report[f]?.bytes ?? 0), 0);
+    // Nor the KTX2 transcoder (its own part, 'ktx2-transcoder': the Basis transcoder and its WebAssembly inline).
+    const ktx2Transcoder = build.features['ktx2-transcoder']?.bytes ?? 0;
     const codeBytes = Object.values(report).reduce((sum, c) => sum + c.bytes, 0) - build.features['physics-rapier'].bytes - build.features['physics-jolt'].bytes
-      - remoteWorker - ifcReader;
+      - remoteWorker - ifcReader - ktx2Transcoder;
     expect(codeBytes).toBeLessThan(4.5e6);
     expect(Object.keys(library).length).toBeGreaterThan(100);
     expect(Object.keys(build.shaders!.modules).sort()).toEqual(Object.keys(library).sort());
@@ -246,6 +248,18 @@ describe('choosing the player files a game ships', () => {
     expect(own.length).toBeGreaterThan(0)
     for (const f of own) { expect(files).toContain(f); expect(html).not.toContain(`href="${f}"`) }
     for (const f of real.features['elements'].files) expect(html).toContain(`href="${f}"`)
+  });
+
+  it('ships the KTX2 transcoder only with textures encoded for the GPU, and preloads it', () => {
+    const real: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'))
+    expect(playerFeaturesFor({}, real)).not.toContain('ktx2-transcoder')
+    const parts = playerFeaturesFor({}, real, { ktx2: true })
+    expect(parts).toContain('ktx2-transcoder')
+    const files = playerFilesFor(real, parts)
+    const html = withModulePreloads('<head><!--CLEO_PRELOADS--></head>', real, files)
+    // The boot waits on it, so it is fetched with the core rather than after.
+    for (const f of real.features['ktx2-transcoder'].files) { expect(files).toContain(f); expect(html).toContain(`href="${f}"`) }
+    expect(real.core.some(f => real.features['ktx2-transcoder'].files.includes(f))).toBe(false)
   });
 
   it('accepts only plain relative module paths', () => {

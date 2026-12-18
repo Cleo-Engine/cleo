@@ -452,15 +452,7 @@ export function collectSceneRefs(node: any, manifest: PackManifest, options: {
   return refs;
 }
 
-/** The texture ids UI image nodes in the tree at `node` show (the published player keeps those decoded). */
-export function collectUiTextureIds(node: any, out: Set<string> = new Set()): Set<string> {
-  if (!node || typeof node !== 'object') return out;
-  // Any node whose `ui` payload names a texture, as the publish walk reads it (utils/references.ts): a uiImage.
-  const id = node.ui?.textureId;
-  if (typeof id === 'string' && id) out.add(id);
-  for (const child of (node.children ?? [])) collectUiTextureIds(child, out);
-  return out;
-}
+export { collectUiTextureIds } from '../features/publish/uiTextureIds';
 
 /** One scene's chunks, read: what its JSON is inflated from, and its GI bakes. */
 export interface ChunkSet extends ChunkLookup {

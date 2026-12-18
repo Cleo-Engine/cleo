@@ -56,6 +56,9 @@ export const PLAYER_FEATURES: Record<string, (moduleId: string) => boolean> = {
   // The IFC reader (web-ifc and its WebAssembly, src/player/remote/remoteIfc.ts), which the remote content worker loads
   // for an Element Model bound to an IFC file: shipped only with the CAD & BIM models feature.
   'ifc-reader': id => id.replace(/\\/g, '/').endsWith('/src/player/remote/remoteIfc.ts'),
+  // The KTX2 transcoder (Basis Universal and its WebAssembly, src/player/ktx2Transcoder.ts), for an application whose
+  // textures were encoded for the GPU at publish (features/publish/ktx2Textures.ts).
+  'ktx2-transcoder': id => id.replace(/\\/g, '/').endsWith('/src/player/ktx2Transcoder.ts'),
 }
 
 /** The feature ids src/modules/loaders.ts can load. */

@@ -37,6 +37,9 @@ export const BOUNDARY_ALLOWED: Readonly<Record<string, readonly string[]>> = {
     'src/cleoCore.ts': ['backendImport', 'setGLContext'],
     // Ambient declarations branding WebGL's handle types.
     'src/webglHandles.d.ts': ['WebGLType'],
+    // Studio's publish worker reads an image's pixels before encoding it as KTX2, with no engine there and so no device:
+    // a 2D canvas would premultiply and zero the colour of transparent texels, so it uploads and reads back once.
+    'applications/studio/src/features/publish/straightPixels.ts': ['gl', 'getContext', 'WebGLType'],
 };
 
 const REPO = join(__dirname, '..', '..');

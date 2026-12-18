@@ -1350,9 +1350,11 @@ export class WebGPUDevice implements Device {
     private _createGpuTexture(descriptor: TextureDescriptor): GPUTexture {
         const dimension = descriptor.dimension ?? '2d';
         // Clamped to 1: `graphics/texture.ts` creates every texture at 0x0, and WebGPU rejects a zero
-        // extent ASYNCHRONOUSLY — a wall of uncaptured validation errors that buries the real one.
-        const width = Math.max(1, descriptor.width);
-        const height = Math.max(1, descriptor.height);
+        // extent ASYNCHRONOUSLY — a wall of uncaptured validation errors that buries the real one. A block format's
+        // placeholder is one whole block, the smallest extent it accepts.
+        const block = TEXTURE_FORMAT_INFO[descriptor.format]?.block;
+        const width = Math.max(block?.width ?? 1, descriptor.width);
+        const height = Math.max(block?.height ?? 1, descriptor.height);
         return this._device.createTexture({
             label: descriptor.label ?? 'texture',
             format: gpuTextureFormat(descriptor.format),

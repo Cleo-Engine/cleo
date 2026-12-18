@@ -199,6 +199,15 @@ The line below says what it will be, and roughly what it costs on the GPU and to
 whose sides are not multiples of 4 are padded when they are encoded. A `.ktx2` file you import is
 kept as a PNG of its full-size level, and so is a glTF image stored as KTX2 (`KHR_texture_basisu`).
 
+Some images always ship as they are, whatever the setting: those a UI image shows, the splash's
+pictures, and colour-grading LUT strips, which the page or the CPU reads as pixels. A game with any
+compressed texture also ships the converter (about 1.5 MB, loaded before the first scene); one with
+none does not.
+
+Encoding is slow: a 2048 x 2048 texture takes several seconds, so the first publish of a project
+with many textures can take minutes. Each result is remembered in the browser, and a later publish
+encodes only the textures that changed. Play and Play in window never encode: they use the images.
+
 ## Missing assets
 
 The **Audit** button opens the explorer audit, which reports two problems and repairs both:

@@ -3,9 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import {
-  encodeKtx2, planKtx2, blockAligned, isLutShaped, ktx2CacheKey, convertTexturesToKtx2,
-  type BasisEncoderModule, type DecodedImage, type Ktx2Cache,
+  encodeKtx2, planKtx2, blockAligned, isLutShaped, ktx2CacheKey, convertTexturesToKtx2, ktx2ContextOf,
+  type BasisEncoderModule, type DecodedImage, type Ktx2Cache, type Ktx2Context,
 } from '../src/features/publish/ktx2Textures'
+import type { TextureRole } from '../src/utils/textureCompression'
 import { DEFAULT_TEXTURE_SETTINGS, toTextureConfig } from '../src/utils/textureAssets'
 import type { TextureBytes } from '../src/features/publish/losslessTextures'
 import { readKtx2Index } from '../../../src/graphics/ktx2/ktx2Index'
@@ -46,28 +47,55 @@ function gradient(alpha = false): DecodedImage {
 const texture = (id: string, settings = {}, mime = 'image/png'): TextureBytes =>
   ({ id, mime, bytes: new Uint8Array([1, 2, 3, id.length]), config: toTextureConfig({ ...DEFAULT_TEXTURE_SETTINGS, ...settings }) })
 
+const ctx = ({ shown = [] as string[], roles = {} as Record<string, TextureRole> } = {}): Ktx2Context =>
+  ({ shownAsImages: new Set(shown), roles: new Map(Object.entries(roles)) })
+
 describe('planKtx2', () => {
   it('encodes colour small and data faithfully, as Auto decides', () => {
-    expect(planKtx2(texture('albedo'), new Set())?.mode).toBe('etc1s')
-    expect(planKtx2(texture('normal', { colorSpace: 'linear' }), new Set())?.mode).toBe('uastc')
-    expect(planKtx2(texture('hero', { compression: 'uastc' }), new Set())?.mode).toBe('uastc')
+    expect(planKtx2(texture('albedo'), ctx())?.mode).toBe('etc1s')
+    expect(planKtx2(texture('normal', { colorSpace: 'linear' }), ctx())?.mode).toBe('uastc')
+    expect(planKtx2(texture('hero', { compression: 'uastc' }), ctx())?.mode).toBe('uastc')
+  })
+
+  it('takes a bound texture\'s role from its slots, whatever its colour space says', () => {
+    expect(planKtx2(texture('n'), ctx({ roles: { n: 'normal' } }))?.mode).toBe('uastc')
+    expect(planKtx2(texture('r'), ctx({ roles: { r: 'data' } }))?.mode).toBe('uastc')
+    expect(planKtx2(texture('c', { colorSpace: 'linear' }), ctx({ roles: { c: 'color' } }))?.mode).toBe('etc1s')
   })
 
   it('keeps UI images, Off, pixel art, float, cubemap faces and undecodable files as they are', () => {
-    expect(planKtx2(texture('hud'), new Set(['hud']))).toBeNull()
-    expect(planKtx2(texture('off', { compression: 'none' }), new Set())).toBeNull()
-    expect(planKtx2(texture('pixels', { magFilter: 'nearest', mipMap: false }), new Set())).toBeNull()
-    expect(planKtx2(texture('height', { precision: 'high' }), new Set())).toBeNull()
-    expect(planKtx2({ ...texture('sky'), config: { ...texture('sky').config, target: 'cubemap' } }, new Set())).toBeNull()
-    expect(planKtx2(texture('raw', {}, 'image/tiff'), new Set())).toBeNull()
-    expect(planKtx2(texture('tiny'), new Set(), 8, 8)).toBeNull()
+    expect(planKtx2(texture('hud'), ctx({ shown: ['hud'] }))).toBeNull()
+    expect(planKtx2(texture('off', { compression: 'none' }), ctx())).toBeNull()
+    expect(planKtx2(texture('pixels', { magFilter: 'nearest', mipMap: false }), ctx())).toBeNull()
+    expect(planKtx2(texture('height', { precision: 'high' }), ctx())).toBeNull()
+    expect(planKtx2({ ...texture('sky'), config: { ...texture('sky').config, target: 'cubemap' } }, ctx())).toBeNull()
+    expect(planKtx2(texture('raw', {}, 'image/tiff'), ctx())).toBeNull()
+    expect(planKtx2(texture('tiny'), ctx(), 8, 8)).toBeNull()
   })
 
   it('bakes the upload flip and the mip chain into the encoding', () => {
     // Studio's default Flip Y (positive) is what every image upload did; the KTX2 is uploaded as stored.
-    expect(planKtx2(texture('a'), new Set())!.options).toMatchObject({ flipY: true, mipmaps: true, srgb: true })
-    expect(planKtx2(texture('b', { flipY: false, mipMap: false, colorSpace: 'linear' }), new Set())!.options)
+    expect(planKtx2(texture('a'), ctx())!.options).toMatchObject({ flipY: true, mipmaps: true, srgb: true })
+    expect(planKtx2(texture('b', { flipY: false, mipMap: false, colorSpace: 'linear' }), ctx())!.options)
       .toMatchObject({ flipY: false, mipmaps: false, srgb: false })
+  })
+})
+
+describe('ktx2ContextOf', () => {
+  it('reads each texture\'s role off the slots naming it anywhere in the data, the strongest winning', () => {
+    const data = {
+      assets: [{ kind: 'material', data: { baseColorTexture: 'wall', normalMap: 'wallN', roughnessMap: 'wallR' } }],
+      scenes: { main: { scene: { children: [
+        { material: { baseColorTexture: 'both', emissiveMap: 'glow' } },
+        { layers: [{ normalMap: 'both' }] },
+        { ui: { textureId: 'hud' } },
+      ] } } },
+      splash: { style: { backgroundImage: 'splashBg' } },
+      textureBytes: [{ id: 'x', bytes: new Uint8Array(4), normalMap: 'ignored' }],
+    }
+    const { roles, shownAsImages } = ktx2ContextOf(data)
+    expect(Object.fromEntries(roles)).toEqual({ wall: 'color', wallN: 'normal', wallR: 'data', both: 'normal', glow: 'color' })
+    expect([...shownAsImages].sort()).toEqual(['hud', 'splashBg'])
   })
 })
 
@@ -131,7 +159,7 @@ describe('convertTexturesToKtx2', () => {
     const cache = memoryCache()
     let loads = 0
     const progress: string[] = []
-    const out = await convertTexturesToKtx2(textures, new Set(['hud']), cache, async () => { loads++; return encoder }, (d, t) => progress.push(`${d}/${t}`), decode)
+    const out = await convertTexturesToKtx2(textures, ctx({ shown: ['hud'] }), cache, async () => { loads++; return encoder }, (d, t) => progress.push(`${d}/${t}`), decode)
     expect(out.encoded).toBe(2)
     expect(textures.map(t => t.mime)).toEqual(['image/ktx2', 'image/ktx2', 'image/png', 'image/png'])
     expect(readKtx2Index(textures[0].bytes).mode).toBe('etc1s')
@@ -143,7 +171,7 @@ describe('convertTexturesToKtx2', () => {
 
     // Published again: the cache answers, the encoder is never loaded.
     const again = [texture('albedo'), texture('normal', { colorSpace: 'linear' })]
-    const second = await convertTexturesToKtx2(again, new Set(), cache, async () => { throw new Error('not needed') }, undefined, decode)
+    const second = await convertTexturesToKtx2(again, ctx(), cache, async () => { throw new Error('not needed') }, undefined, decode)
     expect(second.encoded).toBe(2)
     expect(again[0].bytes).toEqual(textures[0].bytes)
   })
@@ -154,5 +182,7 @@ describe('convertTexturesToKtx2', () => {
     const keys = new Set([base, { ...base, mode: 'uastc' as const }, { ...base, mipmaps: false }, { ...base, srgb: false }, { ...base, flipY: false }]
       .map(o => ktx2CacheKey(bytes, o)))
     expect(keys.size).toBe(5)
+    // Entries made before the decode kept colour under zero alpha are never reused.
+    expect(ktx2CacheKey(bytes, base)).toMatch(/:d2$/)
   })
 })

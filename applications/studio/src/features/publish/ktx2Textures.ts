@@ -15,7 +15,9 @@
 // the image's content and the encoding settings: a project encodes each texture once.
 
 import { pngKey, type TextureBytes } from './losslessTextures'
-import { resolveCompression, type ResolvedCompression } from '../../utils/textureCompression'
+import { resolveCompression, slotRole, strongerRole, type ResolvedCompression, type TextureRole } from '../../utils/textureCompression'
+import { uiTextureIdsOf } from './uiTextureIds'
+import { pixelsOf } from './straightPixels'
 import { fromTextureConfig } from '../../utils/textureAssets'
 
 /** The parts of the Basis encoder module (`await BASIS()`) this file uses. */
@@ -121,17 +123,48 @@ export interface Ktx2Plan {
   options: Ktx2EncodeOptions
 }
 
+/** What a game says about its textures that their own settings do not. */
+export interface Ktx2Context {
+  /** Textures a page shows as images (a UI image, the splash): they ship as images. */
+  shownAsImages: ReadonlySet<string>
+  /** Each texture's role, from the material slots it is bound to (normal, data or colour). */
+  roles: ReadonlyMap<string, TextureRole>
+}
+
 /**
- * The encoding for `texture`, or null when it ships as its image. `uiTextureIds`: textures a UI image node shows.
- * Size-dependent rules (tiny images, LUT strips) are applied once the image is decoded: see {@link convertTexturesToKtx2}.
+ * The {@link Ktx2Context} of a game's publish data: the textures shown as images, and each bound texture's role,
+ * read off every slot that names it anywhere in the data (materials, terrain layers, decals), by the slot's name.
  */
-export function planKtx2(texture: TextureBytes, uiTextureIds: ReadonlySet<string>, width = 1024, height = 1024): Ktx2Plan | null {
-  if (uiTextureIds.has(texture.id)) return null
+export function ktx2ContextOf(data: any): Ktx2Context {
+  const roles = new Map<string, TextureRole>()
+  const seen = new Set<object>()
+  const walk = (value: unknown): void => {
+    if (!value || typeof value !== 'object' || ArrayBuffer.isView(value) || value instanceof ArrayBuffer || seen.has(value)) return
+    seen.add(value)
+    if (Array.isArray(value)) { for (const v of value) walk(v); return }
+    for (const [key, v] of Object.entries(value)) {
+      if (typeof v === 'string') {
+        const role = v ? slotRole(key) : null
+        if (role) roles.set(v, strongerRole(roles.get(v), role))
+      } else walk(v)
+    }
+  }
+  for (const [key, value] of Object.entries(data ?? {})) if (key !== 'textureBytes') walk(value)
+  return { shownAsImages: uiTextureIdsOf(data), roles }
+}
+
+/**
+ * The encoding for `texture`, or null when it ships as its image. Size-dependent rules (tiny images, LUT strips) are
+ * applied once the image is decoded: see {@link convertTexturesToKtx2}.
+ */
+export function planKtx2(texture: TextureBytes, context: Ktx2Context, width = 1024, height = 1024): Ktx2Plan | null {
+  if (context.shownAsImages.has(texture.id)) return null
   if (!/^image\/(png|jpeg|webp|gif|bmp)$/.test(texture.mime || '')) return null
   const config = (texture.config ?? {}) as { target?: string; flipY?: boolean; mipMap?: boolean }
   if (config.target && config.target !== 'texture2D') return null
   const settings = fromTextureConfig(config)
-  const role = settings.colorSpace === 'linear' ? 'data' : 'color'
+  // Bound, its slots say; unbound, its colour space (a Data texture reads as data).
+  const role = context.roles.get(texture.id) ?? (settings.colorSpace === 'linear' ? 'data' : 'color')
   const decision = resolveCompression(settings, role, width, height)
   if (decision.mode === 'none') return null
   return {
@@ -146,9 +179,15 @@ export interface Ktx2Cache {
   set(key: string, value: Uint8Array | null): Promise<void>
 }
 
+/**
+ * How images are read before encoding, in the cache key: a change that alters the pixels encoded misses every entry
+ * made before it. 2: colour kept under zero alpha (read through WebGL 2, not a premultiplying 2D canvas).
+ */
+const DECODE_VERSION = 2
+
 /** A cache key: the image's content, and every option that changes the bytes. */
 export function ktx2CacheKey(bytes: Uint8Array, options: Ktx2EncodeOptions): string {
-  return `${pngKey(bytes)}:${options.mode}:${+options.mipmaps}${+options.srgb}${+options.flipY}:basis-2.50`
+  return `${pngKey(bytes)}:${options.mode}:${+options.mipmaps}${+options.srgb}${+options.flipY}:basis-2.50:d${DECODE_VERSION}`
 }
 
 /** An image decoded to RGBA8 rows, top-down, at a block-aligned size. */
@@ -176,12 +215,8 @@ export async function decodeForKtx2(bytes: Uint8Array, mime: string): Promise<De
     bitmap = await createImageBitmap(blob, { ...plain, resizeWidth: width, resizeHeight: height, resizeQuality: 'high' })
   }
   try {
-    const canvas = new OffscreenCanvas(width, height)
-    const context = canvas.getContext('2d', { willReadFrequently: true })
-    if (!context) return null
-    context.drawImage(bitmap, 0, 0)
-    const data = context.getImageData(0, 0, width, height).data
-    return { rgba: new Uint8Array(data.buffer, data.byteOffset, data.byteLength), width, height, sourceWidth, sourceHeight }
+    const rgba = pixelsOf(bitmap, width, height)
+    return rgba ? { rgba, width, height, sourceWidth, sourceHeight } : null
   } finally {
     bitmap.close()
   }
@@ -214,17 +249,17 @@ export interface Ktx2Outcome {
  * that cannot be decoded or encoded stays as it was. `basis` is loaded only when some texture needs it.
  */
 export async function convertTexturesToKtx2(
-  textures: TextureBytes[], uiTextureIds: ReadonlySet<string>, cache: Ktx2Cache | null,
+  textures: TextureBytes[], context: Ktx2Context, cache: Ktx2Cache | null,
   basis: () => Promise<BasisEncoderModule>, onProgress?: (done: number, total: number) => void,
   decode: typeof decodeForKtx2 = decodeForKtx2,
 ): Promise<Ktx2Outcome> {
   const outcome: Ktx2Outcome = { encoded: 0, imageBytes: 0, ktx2Bytes: 0 }
-  const candidates = textures.filter(t => t.bytes?.length && planKtx2(t, uiTextureIds))
+  const candidates = textures.filter(t => t.bytes?.length && planKtx2(t, context))
   let done = 0
   let module: Promise<BasisEncoderModule> | null = null
   for (const texture of candidates) {
     onProgress?.(done++, candidates.length)
-    const coarse = planKtx2(texture, uiTextureIds)!
+    const coarse = planKtx2(texture, context)!
     const key = ktx2CacheKey(texture.bytes, coarse.options)
     let ktx2 = await cache?.get(key).catch(() => undefined)
     if (ktx2 === undefined) {
@@ -233,7 +268,7 @@ export async function convertTexturesToKtx2(
         const image = await decode(texture.bytes, texture.mime)
         // The size rules, now that the size is known: a LUT strip stays an image, and so does a tiny one.
         const plan = image && !isLutShaped(image.sourceWidth, image.sourceHeight)
-          ? planKtx2(texture, uiTextureIds, image.sourceWidth, image.sourceHeight) : null
+          ? planKtx2(texture, context, image.sourceWidth, image.sourceHeight) : null
         if (image && plan) ktx2 = encodeKtx2(await (module ??= basis()), image.rgba, image.width, image.height, plan.options)
       } catch {
         ktx2 = null

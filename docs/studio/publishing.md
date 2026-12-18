@@ -63,20 +63,22 @@ back on.
 
 ### Compression
 
-A publish compresses `game.bin` **losslessly**: the application reads back exactly the bytes it would read from an
-uncompressed build, so nothing looks or plays different. Each part is compressed on its own, so an application still reads
-only the parts it needs, from any host.
+A publish compresses `game.bin` **losslessly**, with one exception: textures encoded for the GPU, each by its
+[Compression](assets.md#compression) setting. Everything else reads back exactly the bytes an uncompressed build would.
+Each part is compressed on its own, so an application still reads only the parts it needs, from any host.
 
 | What | How it ships |
 |---|---|
+| Textures whose Compression is Auto, Small or Quality | KTX2 (Basis Universal), converted on load to the GPU's block format: a quarter to an eighth of the GPU memory, and a smaller download. Lossy |
 | Meshes | Indices and vertex attributes through meshoptimizer's index and vertex codecs, then DEFLATE |
 | Animation clips, skins, the scene data and the rest of the manifest | DEFLATE |
 | PNG textures with no transparency, 8 bits a channel and no colour profile | Lossless WebP, when that is at least 3% smaller and decodes to exactly the same pixels |
 | Other textures (JPEG, WebP, PNG with alpha, 16-bit), sounds, GI bakes, landscape and tilemap data | As they are: they are compressed already |
 
-A part that compression would not make at least 5% smaller ships as it is. Converting a texture to WebP takes a
-moment, so the result is remembered in the browser's storage and the next publish reuses it; a texture no publish
-has used for 60 days is forgotten.
+The WebP and image rows are for the textures left as images. A part that compression would not make at least 5%
+smaller ships as it is. Encoding a texture as KTX2 takes seconds and converting one to WebP a moment, so each result is
+remembered in the browser's storage and the next publish reuses it; a texture no publish has used for 60 days is
+forgotten.
 
 The browser's `.zip` DEFLATEs the page and the scripts, and stores `game.bin` and the images as they are.
 

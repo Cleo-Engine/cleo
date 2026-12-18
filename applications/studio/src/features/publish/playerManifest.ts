@@ -36,7 +36,7 @@ export interface PlayerBuild {
  * optional features it was built with (`config.features`) that have code of their own in this player. A feature
  * with none (screen-space reflections, WebGL 2 fallback: shaders and data only) has no part.
  */
-export function playerFeaturesFor(config: any, build?: Pick<PlayerBuild, 'features'>): string[] {
+export function playerFeaturesFor(config: any, build?: Pick<PlayerBuild, 'features'>, game: { ktx2?: boolean } = {}): string[] {
   const out: string[] = [];
   // The backend the player will run: a config naming none (or one this build lacks) runs on the default, Jolt,
   // so it needs Jolt's part as much as one that names it.
@@ -52,6 +52,8 @@ export function playerFeaturesFor(config: any, build?: Pick<PlayerBuild, 'featur
   }
   // The page bridge (src/player/embed/bridge.ts), for an application published with Options ▸ Project ▸ Embedding on.
   if (build && config?.embed?.enabled === true && build.features['embed']) out.push('embed');
+  // The KTX2 transcoder (src/player/ktx2Transcoder.ts), for an application with textures encoded for the GPU.
+  if (build && game.ktx2 && build.features['ktx2-transcoder']) out.push('ktx2-transcoder');
   return out;
 }
 

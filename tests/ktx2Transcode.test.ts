@@ -219,6 +219,33 @@ describe('TextureManager.addCompressedTexture', () => {
         TextureManager.Instance.removeTexture(alpha.id);
     });
 
+    it('allocates from a known index while the bytes are still on the way', async () => {
+        const bytes = fixture('gradient-uastc.ktx2');
+        let give!: (b: Uint8Array) => void;
+        const later = new Promise<Uint8Array>(resolve => { give = resolve; });
+        const { id, loaded } = TextureManager.Instance.addCompressedTexture(later, undefined, 'ktx2-later', readKtx2Index(bytes));
+        const texture = TextureManager.Instance.getTexture(id)!;
+        expect(texture.format).toBe('bc7-rgba-unorm');
+        expect(texture.width).toBe(256);
+        give(bytes);
+        expect(await loaded).toBe(true);
+        expect(texture.residentLevel).toBe(0);
+        TextureManager.Instance.removeTexture(id);
+    });
+
+    it('refuses bytes on the way with no index to say what they are', async () => {
+        const { id, loaded } = TextureManager.Instance.addCompressedTexture(Promise.resolve(fixture('gradient-uastc.ktx2')), undefined, 'ktx2-blind');
+        expect(await loaded).toBe(false);
+        expect(TextureManager.Instance.getTexture(id)).toBeUndefined();
+    });
+
+    it('drops a texture whose bytes never arrive', async () => {
+        const index = readKtx2Index(fixture('gradient-uastc.ktx2'));
+        const { id, loaded } = TextureManager.Instance.addCompressedTexture(Promise.reject(new Error('gone')), undefined, 'ktx2-gone', index);
+        expect(await loaded).toBe(false);
+        expect(TextureManager.Instance.getTexture(id)).toBeUndefined();
+    });
+
     it('drops a file it cannot read, with no texture left behind', async () => {
         const { id, loaded } = TextureManager.Instance.addCompressedTexture(new Uint8Array(64), undefined, 'not-ktx2');
         expect(await loaded).toBe(false);
