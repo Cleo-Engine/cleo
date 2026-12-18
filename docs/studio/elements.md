@@ -65,7 +65,7 @@ is about, or the floor a sensor reports from, without it being imported into the
   binding's script asking for `reveal: 'progressive'`, each batch shows as it arrives; by default the model showing
   stays until the new one is read whole.
 - **An IFC file** (`.ifc`): read whole and parsed in the background. A published application downloads the IFC reader
-  (about 2 MB) only when it first reads one.
+  (about 6 MB) only when it first reads one.
 - **A template** of the project holding an Element Model.
 
 A new model keeps what the data did to the old one: colours, hidden, highlighted and ghosted elements, and live values,
