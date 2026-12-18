@@ -20,7 +20,8 @@ import { WebGL2PassTimer } from './webgl2PassTimer';
 import type { RenderPassDescriptor } from '../types';
 import type { Buffer, Texture } from '../resources';
 import type { BufferUsageFlags, TextureFormat, TextureDimension, TextureUsageFlags, SamplerDescriptor, AddressMode, TextureConfigureDescriptor } from '../types';
-import { textureByteSize, TEXTURE_FORMAT_INFO, isDepthFormat } from '../types';
+import { textureByteSize, TEXTURE_FORMAT_INFO, isDepthFormat, isCompressedFormat, compressedLevelLayout,
+         compressedSizeError } from '../types';
 import type { ShaderProgram, ShaderProgramDescriptor } from '../shaderProgram';
 import { Shader } from './webgl2Shader';
 import { device } from '../deviceHandle';
@@ -625,6 +626,7 @@ export class WebGL2Device implements Device {
     private _checkReadable(view: WebGL2TextureView): void {
         const format = view.texture.format;
         if (isDepthFormat(format)) throw new Error(`readPixels cannot read the depth format ${format}`);
+        if (isCompressedFormat(format)) throw new Error(`readPixels cannot read the block-compressed format ${format}`);
         if (TEXTURE_FORMAT_INFO[format].bytesPerTexel !== 4)
             throw new Error(`readPixels needs an 8-bit colour target on WebGL2; this one is ${format}`);
     }
@@ -960,6 +962,7 @@ export class WebGL2Texture implements Texture {
      * built on them reports an unusable format through createRenderTarget's completeness check anyway.
      */
     public upload2D(image: TexImageSource | null, width: number, height: number, mipMap: boolean): void {
+        this._requireUncompressed('upload2D');
         this.bindForUpload();
         if (image) this._clearPendingErrors();
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, this._flipY);
@@ -1026,6 +1029,7 @@ export class WebGL2Texture implements Texture {
     }
 
     public uploadRegion(x: number, y: number, width: number, height: number, data: Uint8Array): void {
+        this._requireUncompressed('uploadRegion');
         this.bindForUpload();
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.texSubImage2D(this.target, 0, x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
@@ -1039,6 +1043,7 @@ export class WebGL2Texture implements Texture {
      */
     public write(data: ArrayBufferView, width: number, height: number,
                  mipLevel: number, arrayLayer: number, x: number = 0, y: number = 0): void {
+        this._requireUncompressed('write');
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         switch (this.dimension) {
             case 'cube':
@@ -1148,8 +1153,66 @@ export class WebGL2Texture implements Texture {
         this.unbind();
     }
 
+    /**
+     * Immutable block-compressed storage: `texStorage2D` with every level, so a level can be filled later (streamed)
+     * without re-specifying the texture. Immutable storage cannot be re-specified either, so a second allocation
+     * takes a new GL texture; nothing above the RHI holds the handle, and every bind reads it fresh.
+     */
+    public allocateCompressed(width: number, height: number, levels: number): void {
+        const sizeError = compressedSizeError(this.format, width, height);
+        if (sizeError) throw new Error(`Texture "${this.label}": ${sizeError}`);
+        if (this.dimension !== '2d') throw new Error(`Texture "${this.label}": compressed storage is 2D only`);
+        if (this._immutable) {
+            gl.deleteTexture(this.handle);
+            this._handle = gl.createTexture();
+        }
+        const internalFormat = glTextureFormat(this.format).internalFormat;
+        const mipLevelCount = Math.max(1, levels);
+        this.bindForUpload();
+        this._clearPendingErrors();
+        gl.texStorage2D(this.target, mipLevelCount, internalFormat, width, height);
+        this._immutable = true;
+        this._applySamplerState();
+        this.checkForErrors();
+        this.unbind();
+        this.setSize(width, height, 1, mipLevelCount);
+    }
+
+    public writeCompressedLevel(level: number, data: ArrayBufferView): void {
+        if (!this._immutable || !isCompressedFormat(this.format))
+            throw new Error(`Texture "${this.label}": writeCompressedLevel needs storage from allocateCompressed`);
+        if (level < 0 || level >= this._mipLevelCount)
+            throw new Error(`Texture "${this.label}": no mip ${level} (it has ${this._mipLevelCount})`);
+        const layout = compressedLevelLayout(this.format, this._width, this._height, level);
+        if (data.byteLength !== layout.byteLength)
+            throw new Error(`Texture "${this.label}": mip ${level} of ${this.format} is ${layout.byteLength} bytes, ` +
+                            `not ${data.byteLength}`);
+        this.bindForUpload();
+        // A compressed upload with UNPACK_FLIP_Y set is an INVALID_OPERATION: the blocks were flipped when encoded.
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        this._clearPendingErrors();
+        // The level's real size, not its whole-block size: GL takes the level's dimensions and rounds up itself.
+        gl.compressedTexSubImage2D(this.target, level, 0, 0,
+                                   Math.max(1, this._width >> level), Math.max(1, this._height >> level),
+                                   glTextureFormat(this.format).internalFormat, data);
+        this.checkForErrors();
+        this.unbind();
+    }
+
+    /** Set once {@link allocateCompressed} gave this texture immutable storage. */
+    private _immutable = false;
+
+    // Pixels cannot be written into block storage: they would have to be encoded first, which is the encoder's job.
+    private _requireUncompressed(operation: string): void {
+        if (isCompressedFormat(this.format))
+            throw new Error(`Texture "${this.label}": ${operation} writes pixels, and ${this.format} holds blocks; ` +
+                            'use writeCompressedLevel');
+    }
+
     /** The encoder argument is WebGPU's; `gl.generateMipmap` is immediate-mode and already ordered. */
     public generateMipmaps(): void {
+        if (isCompressedFormat(this.format))
+            throw new Error(`Texture "${this.label}": a ${this.format} texture cannot build its own mips; upload every level`);
         this.bindForUpload();
         gl.generateMipmap(this.target);
         this.unbind();

@@ -10,7 +10,7 @@ import {
     gpuTextureFormat, rhiTextureFormat, gpuTextureDimension, gpuViewDimension, layersForDimension,
     gpuBufferUsage, gpuTextureUsage, gpuAddressMode, gpuFilterMode, gpuCompare,
     gpuBlendFactor, gpuBlendOperation, gpuCullMode, gpuFrontFace, gpuTopology, gpuIndexFormat,
-    gpuVertexFormat, gpuStepMode, gpuLoadOp, gpuStoreOp, gpuColorWriteMask,
+    gpuVertexFormat, gpuStepMode, gpuLoadOp, gpuStoreOp, gpuColorWriteMask, COMPRESSION_FEATURES,
 } from './webgpuEnums';
 import type { BindGroupEntry,
     Device, DeviceCapabilities, BackendKind, BufferDescriptor, TextureDescriptor,
@@ -33,7 +33,8 @@ import type { PrimitiveTopology,
 import { resolveSampler, samplerKey } from '../samplerState';
 import { nativeApiName } from '../gpuName';
 import { TEXTURE_FORMAT_INFO, textureByteSize, isDepthFormat, TextureUsage,
-         isTriangleTopology } from '../types';
+         isTriangleTopology, isCompressedFormat, compressedLevelLayout, compressedSizeError,
+         COMPRESSED_TEXTURE_FORMATS } from '../types';
 
 const SCOPE = 'WebGPU';
 
@@ -289,6 +290,7 @@ class WebGPUTexture implements Texture {
     public upload2D(image: TexImageSource | null, width: number, height: number, mipMap: boolean): void {
         // A null image means "allocate, do not fill", which `setSize` has already done.
         if (!image) return this._requireSize(width, height, 'upload2D(null)');
+        this._requireUncompressed('upload2D');
         this._copyExternal(image, width, height, 0, 0);
         if (mipMap && this.mipLevelCount > 1) this.generateMipmaps();
     }
@@ -319,6 +321,7 @@ class WebGPUTexture implements Texture {
     }
 
     public uploadRegion(x: number, y: number, width: number, height: number, data: Uint8Array): void {
+        this._requireUncompressed('uploadRegion');
         this._queue.writeTexture(
             { texture: this.handle, mipLevel: 0, origin: { x, y, z: 0 } },
             data as ArrayBufferView<ArrayBuffer>,
@@ -356,6 +359,13 @@ class WebGPUTexture implements Texture {
                         `texture is ${this.width}x${this.height} - call setSize before uploading`);
     }
 
+    // Pixels cannot be written into block storage: they would have to be encoded first, which is the encoder's job.
+    private _requireUncompressed(operation: string): void {
+        if (isCompressedFormat(this.format))
+            throw new Error(`${this.label}: ${operation} writes pixels, and ${this.format} holds blocks; ` +
+                            'use writeCompressedLevel');
+    }
+
     /** Recorded, not applied: a comparison sampler is a SAMPLER here, for the bind group to pair with. */
     public setCompareMode(enabled: boolean): void {
         this._compare = enabled;
@@ -363,8 +373,41 @@ class WebGPUTexture implements Texture {
     private _compare = false;
     public get compareEnabled(): boolean { return this._compare; }
 
+    /**
+     * Block-compressed storage. A GPUTexture is immutable, so this IS `setSize` with the level count, behind the
+     * checks a block format needs: whole blocks at level 0, and a usage that never renders into it (WebGPU refuses
+     * RENDER_ATTACHMENT and STORAGE_BINDING on every compressed format).
+     */
+    public allocateCompressed(width: number, height: number, levels: number): void {
+        const sizeError = compressedSizeError(this.format, width, height);
+        if (sizeError) throw new Error(`${this.label}: ${sizeError}`);
+        if (this.usage & (TextureUsage.RENDER_ATTACHMENT | TextureUsage.STORAGE_BINDING))
+            throw new Error(`${this.label}: a ${this.format} texture can only be sampled; create it without ` +
+                            'RENDER_ATTACHMENT or STORAGE_BINDING usage');
+        this.setSize(width, height, 1, Math.max(1, levels));
+    }
+
+    public writeCompressedLevel(level: number, data: ArrayBufferView): void {
+        if (!isCompressedFormat(this.format))
+            throw new Error(`${this.label}: writeCompressedLevel needs a block-compressed format, not ${this.format}`);
+        if (level < 0 || level >= this.mipLevelCount)
+            throw new Error(`${this.label}: no mip ${level} (it has ${this.mipLevelCount})`);
+        const layout = compressedLevelLayout(this.format, this.width, this.height, level);
+        if (data.byteLength !== layout.byteLength)
+            throw new Error(`${this.label}: mip ${level} of ${this.format} is ${layout.byteLength} bytes, ` +
+                            `not ${data.byteLength}`);
+        // The extent is the level in WHOLE blocks: a 2x2 tail level is copied as the 4x4 block that holds it.
+        this._queue.writeTexture(
+            { texture: this.handle, mipLevel: level, origin: { x: 0, y: 0, z: 0 } },
+            data as ArrayBufferView<ArrayBuffer>,
+            { offset: 0, bytesPerRow: layout.bytesPerRow, rowsPerImage: layout.blocksHigh },
+            { width: layout.physicalWidth, height: layout.physicalHeight, depthOrArrayLayers: 1 });
+    }
+
     /** Build this texture's mip chain by rendering each level from the one above. */
     public generateMipmaps(encoder?: CommandEncoder): void {
+        if (isCompressedFormat(this.format))
+            throw new Error(`${this.label}: a ${this.format} texture cannot build its own mips; upload every level`);
         if (!this._mips)
             throw new Error(`${this.label}: no mip generator — this texture was not created by the device`);
         this._mips.generate(this, encoder ? (encoder as WebGPUCommandEncoder).raw : null);
@@ -1748,6 +1791,8 @@ export class WebGPUDevice implements Device {
     public writeTexture(texture: Texture, data: ArrayBufferView, width: number, height: number,
                         mipLevel: number = 0, arrayLayer: number = 0, x: number = 0, y: number = 0): void {
         const tex = texture as WebGPUTexture;
+        if (isCompressedFormat(tex.format))
+            throw new Error(`writeTexture writes texels; ${tex.label} is ${tex.format} - use writeCompressedLevel`);
         const bytesPerTexel = TEXTURE_FORMAT_INFO[tex.format].bytesPerTexel;
         this._device.queue.writeTexture(
             { texture: tex.handle, mipLevel, origin: { x, y, z: arrayLayer } },
@@ -1853,6 +1898,8 @@ export class WebGPUDevice implements Device {
         const format = source.texture.format;
         if (isDepthFormat(format))
             throw new Error(`readPixels cannot read the depth format ${format}`);
+        if (isCompressedFormat(format))
+            throw new Error(`readPixels cannot read the block-compressed format ${format}`);
 
         const bytesPerTexel = TEXTURE_FORMAT_INFO[format].bytesPerTexel;
         const tightBytesPerRow = width * bytesPerTexel;
@@ -1928,7 +1975,20 @@ const OPTIONAL_FEATURES: GPUFeatureName[] = [
     'float32-filterable',
     'timestamp-query',
     'depth32float-stencil8',
+    // Block-compressed sampling, by family. A device has whichever its GPU has: BC on desktops, ETC2 and ASTC on
+    // phones and Apple; the texture loader picks among what is enabled (DeviceCapabilities.compressedFormats).
+    ...Object.values(COMPRESSION_FEATURES),
 ];
+
+/** The compressed formats a device can sample: every format of each family whose feature it enabled. */
+function enabledCompressedFormats(device: GPUDevice): Set<TextureFormat> {
+    const formats = new Set<TextureFormat>();
+    for (const format of COMPRESSED_TEXTURE_FORMATS) {
+        const family = TEXTURE_FORMAT_INFO[format].block!.family;
+        if (device.features.has(COMPRESSION_FEATURES[family])) formats.add(format);
+    }
+    return formats;
+}
 
 // How many bind groups the engine's shaders declare: 0 textures, 1 uniforms, 2 probe cubes, and 3 for
 // the per-frame lighting — the shadow maps and the clustered light grid, which SHARE it. See
@@ -2012,6 +2072,7 @@ export async function acquireWebGPUDevice(
         hasIndirectDraw: true,
         hasOcclusionQuery: true,
         hasTimestampQuery: device.features.has('timestamp-query'),
+        compressedFormats: enabledCompressedFormats(device),
         // WebGPU has no anisotropy limit query; 16 is the ceiling every implementation accepts.
         maxAnisotropy: 16,
         preferredCanvasFormat,

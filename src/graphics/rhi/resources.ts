@@ -75,6 +75,21 @@ export interface Texture extends GpuResource {
      */
     allocateArray(width: number, height: number, layers: number, levels: number): void;
 
+    /**
+     * Allocate immutable 2D storage in this texture's BLOCK-COMPRESSED format: `width` x `height`, `levels` mips,
+     * whole blocks at level 0 (see `compressedSizeError`). Nothing is filled: {@link writeCompressedLevel} fills a
+     * level at a time, and until a level is written the sampler must not reach it (`lodMinClamp` in
+     * {@link configure}). Never flipped and never mip-generated: block data is uploaded as it was encoded.
+     * Throws for an uncompressed format, and on WebGPU for a texture whose usage asks to be rendered into.
+     */
+    allocateCompressed(width: number, height: number, levels: number): void;
+
+    /**
+     * Write mip `level` whole, as tightly packed rows of blocks (`compressedLevelLayout` says how many bytes).
+     * The storage must come from {@link allocateCompressed}.
+     */
+    writeCompressedLevel(level: number, data: ArrayBufferView): void;
+
     /** Turn the comparison sampler on or off. Reading a shadow texture without it is undefined. */
     setCompareMode(enabled: boolean): void;
 

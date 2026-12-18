@@ -1,5 +1,7 @@
 import type { DeviceCapabilities } from '../device';
+import type { TextureFormat } from '../types';
 import { parseRendererName } from '../gpuName';
+import { GL_COMPRESSION_EXTENSIONS } from './glEnums';
 
 // Read the WebGL2 device's real limits back, once, at boot. Takes its context by injection: this runs
 // while the context is being acquired, before the `gl` live binding is published.
@@ -29,6 +31,20 @@ export function anisotropyExtension(gl: WebGL2RenderingContext): any {
  */
 export function parallelShaderCompileExtension(gl: WebGL2RenderingContext): KHR_parallel_shader_compile | null {
     return gl.getExtension('KHR_parallel_shader_compile');
+}
+
+/**
+ * Ask for every compressed-texture extension and report the formats they enable. Asking is what enables them: a
+ * compressed internal format is an INVALID_ENUM until its extension was fetched. ASTC also needs its LDR profile,
+ * which every implementation of the extension has.
+ */
+export function enableCompressedFormats(gl: WebGL2RenderingContext): Set<TextureFormat> {
+    const formats = new Set<TextureFormat>();
+    for (const [name, enabled] of Object.entries(GL_COMPRESSION_EXTENSIONS)) {
+        if (gl.getExtension(name) === null) continue;
+        for (const format of enabled) formats.add(format);
+    }
+    return formats;
 }
 
 export function detectWebGL2Capabilities(gl: WebGL2RenderingContext): DeviceCapabilities {
@@ -65,6 +81,7 @@ export function detectWebGL2Capabilities(gl: WebGL2RenderingContext): DeviceCapa
         // Core in WebGL2 (ANY_SAMPLES_PASSED_CONSERVATIVE); no extension to ask for.
         hasOcclusionQuery: true,
         parallelShaderCompile: parallelShaderCompileExtension(gl) != null,
+        compressedFormats: enableCompressedFormats(gl),
 
         maxAnisotropy,
         // WebGL2 always presents through the canvas's own RGBA8 buffer; no format to negotiate.

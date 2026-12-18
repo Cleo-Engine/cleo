@@ -3,7 +3,7 @@
 
 import {
     BufferUsage, TextureUsage, ShaderStage,
-    type TextureFormat, type TextureDimension, type BufferUsageFlags, type TextureUsageFlags,
+    type TextureFormat, type TextureDimension, type CompressionFamily, type BufferUsageFlags, type TextureUsageFlags,
     type ShaderStageFlags, type AddressMode, type FilterMode, type CompareFunction,
     type BlendFactor, type BlendOperation, type CullMode, type FrontFace,
     type PrimitiveTopology, type IndexFormat, type VertexFormat, type LoadOp, type StoreOp,
@@ -25,6 +25,24 @@ const TEXTURE_FORMAT: Readonly<Record<TextureFormat, GPUTextureFormat>> = {
     'rgba32float': 'rgba32float',
     'depth24plus': 'depth24plus',
     'depth32float': 'depth32float',
+    'bc1-rgba-unorm': 'bc1-rgba-unorm',
+    'bc3-rgba-unorm': 'bc3-rgba-unorm',
+    'bc4-r-unorm': 'bc4-r-unorm',
+    'bc5-rg-unorm': 'bc5-rg-unorm',
+    'bc6h-rgb-ufloat': 'bc6h-rgb-ufloat',
+    'bc7-rgba-unorm': 'bc7-rgba-unorm',
+    'etc2-rgb8unorm': 'etc2-rgb8unorm',
+    'etc2-rgba8unorm': 'etc2-rgba8unorm',
+    'eac-r11unorm': 'eac-r11unorm',
+    'eac-rg11unorm': 'eac-rg11unorm',
+    'astc-4x4-unorm': 'astc-4x4-unorm',
+};
+
+/** The optional device feature each compression family needs. Requested only where the adapter has it. */
+export const COMPRESSION_FEATURES: Readonly<Record<CompressionFamily, GPUFeatureName>> = {
+    bc: 'texture-compression-bc',
+    etc2: 'texture-compression-etc2',
+    astc: 'texture-compression-astc',
 };
 export function gpuTextureFormat(format: TextureFormat): GPUTextureFormat { return TEXTURE_FORMAT[format]; }
 
