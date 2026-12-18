@@ -76,6 +76,25 @@ interface CacheEntry {
      * padded copy of the previous image.
      */
     source?: Texture;
+    /**
+     * Its sources' residency when baked ({@link residencyOf}): a streamed source taking finer levels, or giving them
+     * back, makes the bake stale, and it is baked again from what the source holds now.
+     */
+    residency?: string;
+}
+
+/** A key part that moves whenever one of `textures` changes the levels it holds (a streamed KTX2). */
+function residencyOf(textures: readonly (Texture | null | undefined)[]): string {
+    let key = '';
+    for (const t of textures) key += (t?.compressed ? t.residencyVersion : 0) + ',';
+    return key;
+}
+
+/** Whether a bake can read `texture`: decoded, or compressed with its levels written. */
+function readable(texture: Texture | null | undefined): texture is Texture {
+    if (!texture || texture.width === 0 || texture.height === 0) return false;
+    // A compressed texture has its size before its levels: a bake now would keep the blank levels.
+    return !(texture.compressed && texture.residentLevel > 0);
 }
 
 interface Binding {
@@ -220,7 +239,7 @@ export class TexturePacker {
         }
         // Quantised, so a slider drag re-bakes in steps rather than on every pixel of travel.
         const key = `dilate:${base}|${mask ?? '@alpha'}|${Math.round(cutoff * 100)}`;
-        const cached = this._freshDilation(key, base);
+        const cached = this._freshDilation(key, base, mask);
         if (cached) {
             cached.lastFrame = frame;
             if (this._dilations.get(material) === key && material.textures.get(DILATED_BASE_SLOT) === cached.id) return;
@@ -251,10 +270,12 @@ export class TexturePacker {
     }
 
     /** A cached dilation of `sourceId`, or null — dropping one whose source was replaced under its id. */
-    private _freshDilation(key: string, sourceId: string): CacheEntry | null {
+    private _freshDilation(key: string, sourceId: string, maskId?: string | null): CacheEntry | null {
         const entry = this._cache.get(key);
         if (!entry) return null;
-        if (entry.source === TextureManager.Instance.getTexture(sourceId)) return entry;
+        const source = TextureManager.Instance.getTexture(sourceId);
+        const mask = maskId ? TextureManager.Instance.getTexture(maskId) : source;
+        if (entry.source === source && entry.residency === residencyOf([source, mask])) return entry;
         entry.texture.delete();
         TextureManager.Instance.removeTexture(entry.id);
         this._cache.delete(key);
@@ -266,7 +287,7 @@ export class TexturePacker {
                           frame: number): string | null {
         const base = TextureManager.Instance.getTexture(baseId);
         const mask = maskId ? TextureManager.Instance.getTexture(maskId) : base;
-        if (!base || !mask || base.width === 0 || base.height === 0 || mask.width === 0 || mask.height === 0) return null;
+        if (!readable(base) || !readable(mask)) return null;
 
         const shader = this._ensureDilateShader();
         const quad = this._ensureQuad();
@@ -309,7 +330,7 @@ export class TexturePacker {
 
         const id = PACKED_ID_PREFIX + cyrb53(key);
         TextureManager.Instance.addTexture(output, id);
-        this._cache.set(key, { id, texture: output, lastFrame: frame, source: base });
+        this._cache.set(key, { id, texture: output, lastFrame: frame, source: base, residency: residencyOf([base, mask]) });
         return id;
     }
 
@@ -406,7 +427,8 @@ export class TexturePacker {
         if (bound && bound.key === key && bound.slot === slot) {
             const entry = this._cache.get(key);
             if (entry) entry.lastFrame = frame;   // a cached bake stays alive while it is in use
-            if (entry || material.textures.has(slot)) {
+            const stale = !!entry && entry.residency !== this._specResidency(spec);
+            if (!stale && (entry || material.textures.has(slot))) {
                 for (const [name, value] of Object.entries(flags)) material.properties.set(name, value);
                 return;
             }
@@ -444,7 +466,9 @@ export class TexturePacker {
     public resolve(spec: PackSpec, frame: number): string | null {
         const key = this._specKey(spec);
         const hit = this._cache.get(key);
-        if (hit) { hit.lastFrame = frame; return hit.id; }
+        if (hit && hit.residency === this._specResidency(spec)) { hit.lastFrame = frame; return hit.id; }
+        // Baked from levels a streamed source has since changed: baked again, under the same id.
+        if (hit) this._drop(key, hit);
 
         const channels = [spec.r, spec.g, spec.b, spec.a];
         const sources: string[] = [];
@@ -452,9 +476,7 @@ export class TexturePacker {
             if ('constant' in source) continue;
             const texture = TextureManager.Instance.getTexture(source.textureId);
             // width is 0 until the image decodes (TextureManager registers the id synchronously).
-            if (!texture || texture.width === 0 || texture.height === 0) return null;
-            // A compressed texture has its size before its levels: a bake now would keep the blank levels for good.
-            if (texture.compressed && texture.residentLevel > 0) return null;
+            if (!readable(texture)) return null;
             if (!sources.includes(source.textureId)) sources.push(source.textureId);
         }
         if (sources.length === 0) return null; // an all-constant spec has nothing worth a texture
@@ -465,6 +487,21 @@ export class TexturePacker {
             'constant' in source ? source.ignored === true : source.channel === i)) return sources[0];
 
         return this._bake(key, spec, sources, frame);
+    }
+
+    /** The residency of `spec`'s sources ({@link residencyOf}). */
+    private _specResidency(spec: PackSpec): string {
+        const textures: (Texture | undefined)[] = [];
+        for (const source of [spec.r, spec.g, spec.b, spec.a])
+            if (!('constant' in source)) textures.push(TextureManager.Instance.getTexture(source.textureId));
+        return residencyOf(textures);
+    }
+
+    /** Forget a cached bake and free its texture. */
+    private _drop(key: string, entry: CacheEntry): void {
+        entry.texture.delete();
+        TextureManager.Instance.removeTexture(entry.id);
+        this._cache.delete(key);
     }
 
     /**
@@ -541,7 +578,7 @@ export class TexturePacker {
 
         const id = PACKED_ID_PREFIX + cyrb53(key);
         TextureManager.Instance.addTexture(output, id);
-        this._cache.set(key, { id, texture: output, lastFrame: frame });
+        this._cache.set(key, { id, texture: output, lastFrame: frame, residency: this._specResidency(spec) });
         return id;
     }
 

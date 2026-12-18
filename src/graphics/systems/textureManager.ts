@@ -10,6 +10,7 @@ import { readKtx2Index, isKtx2, type Ktx2Index } from '../ktx2/ktx2Index';
 import { rgbaToPng } from '../utils/pngEncode';
 import { chooseTranscodeTarget, prefersBC, RGBA8_CHOICE, type TranscodeChoice } from '../ktx2/formatSelect';
 import { ktx2ToRgba, type Ktx2Transcoder } from '../ktx2/transcoder';
+import { TextureStreamer, type Ktx2RangeSource } from '../streaming/textureStreamer';
 
 /**
  * Decode an encoded image through a blob: URL into an `HTMLImageElement` (never an ImageBitmap: see
@@ -158,29 +159,11 @@ export class TextureManager {
                 return { id: identifier, loaded: Promise.resolve(false) };
             }
         }
-        let choice: TranscodeChoice | null = chooseTranscodeTarget(index, device.capabilities.compressedFormats,
-                                                                    { preferBC: prefersBC() });
-        // A file not padded to whole blocks cannot be allocated compressed on every device: decoded instead.
-        if (choice && choice !== RGBA8_CHOICE && compressedSizeError(choice.format, index.width, index.height))
-            choice = index.mode === 'uastc-hdr' ? null : RGBA8_CHOICE;
-        if (!choice) {
-            Logger.warn(`KTX2 texture "${identifier}" is ${index.mode}, which this device cannot sample`, 'Texture');
-            return { id: identifier, loaded: Promise.resolve(false) };
-        }
-
-        const blocks = choice !== RGBA8_CHOICE;
-        const texture = new Texture({
-            ...config,
-            // TextureConfig.flipY reads backwards (see there): true uploads as stored, which the encoder already flipped.
-            flipY: true,
-            mipMap: index.levelCount > 1 || !blocks,
-            ...(blocks ? { format: choice.format } : { format: undefined, precision: 'low' as const, channels: 'rgba' as const }),
-        });
+        const made = this._compressedTextureFor(index, config, identifier);
+        if (!made) return { id: identifier, loaded: Promise.resolve(false) };
+        const { texture, choice, blocks } = made;
         this._textures.set(identifier, texture);
         if (blocks) texture.allocateCompressed(index.width, index.height, index.levelCount);
-        // The encoder baked the flip in (TextureConfig.flipY false: flipped), so an image decoded back for a reader
-        // is upside down by the same rows (ensureImage).
-        if (config?.flipY !== true) this._ktx2Flipped.add(identifier); else this._ktx2Flipped.delete(identifier);
 
         this._beginLoad();
         const transcoder = this._transcoder;
@@ -205,6 +188,69 @@ export class TextureManager {
             Logger.warn(`Failed to transcode KTX2 texture "${identifier}": ${err?.message ?? err}`, 'Texture');
             if (this._textures.get(identifier) === texture) { this._textures.delete(identifier); texture.delete(); }
             return false;
+        }).finally(() => this._endLoad());
+        return { id: identifier, loaded };
+    }
+
+    /**
+     * The texture a KTX2 file of `index` is uploaded into, in the best format this device samples it as (ktx2/
+     * formatSelect.ts; RGBA8 with GPU mips where it has no block format for it), nothing allocated. Null, with a
+     * warning, when the device cannot sample it at all.
+     */
+    private _compressedTextureFor(index: Ktx2Index, config: TextureConfig | undefined, identifier: string):
+        { texture: Texture; choice: TranscodeChoice; blocks: boolean } | null {
+        let choice: TranscodeChoice | null = chooseTranscodeTarget(index, device.capabilities.compressedFormats,
+                                                                    { preferBC: prefersBC() });
+        // A file not padded to whole blocks cannot be allocated compressed on every device: decoded instead.
+        if (choice && choice !== RGBA8_CHOICE && compressedSizeError(choice.format, index.width, index.height))
+            choice = index.mode === 'uastc-hdr' ? null : RGBA8_CHOICE;
+        if (!choice) {
+            Logger.warn(`KTX2 texture "${identifier}" is ${index.mode}, which this device cannot sample`, 'Texture');
+            return null;
+        }
+        const blocks = choice !== RGBA8_CHOICE;
+        const texture = new Texture({
+            ...config,
+            // TextureConfig.flipY reads backwards (see there): true uploads as stored, which the encoder already flipped.
+            flipY: true,
+            mipMap: index.levelCount > 1 || !blocks,
+            ...(blocks ? { format: choice.format } : { format: undefined, precision: 'low' as const, channels: 'rgba' as const }),
+        });
+        // The encoder baked the flip in (TextureConfig.flipY false: flipped), so an image decoded back for a reader
+        // is upside down by the same rows (ensureImage).
+        if (config?.flipY !== true) this._ktx2Flipped.add(identifier); else this._ktx2Flipped.delete(identifier);
+        return { texture, choice, blocks };
+    }
+
+    /**
+     * The streamer of KTX2 textures registered by {@link addStreamedTexture}: their levels read as they are wanted,
+     * under its memory budget (graphics/streaming/textureStreamer.ts). The renderer pumps it once a frame.
+     */
+    public readonly streamer = new TextureStreamer(() => this._transcoder,
+        { alive: (id, texture) => this._textures.get(id) === texture });
+
+    /**
+     * Register a texture whose KTX2 file is read from `source` a range at a time: `index` (the file's, from
+     * ktx2/ktx2Index.ts) says what it is, so the id is usable at once. `loaded` resolves true once its preview (its
+     * levels up to 128 texels) is drawn, which is all a first frame waits for; its finer levels follow, as the
+     * streamer's budget allows, and may be given back when it is out of view. False when it cannot be read at all
+     * (it is then dropped, with a warning).
+     */
+    public addStreamedTexture(index: Ktx2Index, source: Ktx2RangeSource, config?: TextureConfig, id?: string):
+        { id: string; loaded: Promise<boolean> } {
+        const identifier = id || uuidv4();
+        const made = this._compressedTextureFor(index, config, identifier);
+        if (!made) return { id: identifier, loaded: Promise.resolve(false) };
+        const { texture, choice, blocks } = made;
+        this._textures.set(identifier, texture);
+        this._beginLoad();
+        const loaded = new Promise<boolean>(resolve => {
+            this.streamer.add(identifier, texture, index, source,
+                              { format: blocks ? choice.format : null, target: choice.basis }, resolve);
+        }).then(ok => {
+            if (!ok && this._textures.get(identifier) === texture) { this._textures.delete(identifier); texture.delete(); }
+            if (ok) this._imageRevision++;
+            return ok;
         }).finally(() => this._endLoad());
         return { id: identifier, loaded };
     }
@@ -672,7 +718,9 @@ export class TextureManager {
 
     public removeTexture(id: string): void {
         // Release the blob: URL only. The GPU texture is left alone — other holders may still draw it.
-        this._textures.get(id)?.revokeObjectUrl();
+        const texture = this._textures.get(id);
+        texture?.revokeObjectUrl();
+        if (texture) this.streamer.remove(texture);
         this._textures.delete(id);
         this._ktx2Flipped.delete(id);
     }
@@ -685,6 +733,7 @@ export class TextureManager {
     public clearExcept(keep: ReadonlySet<string>): void {
         for (const [id, texture] of [...this._textures]) {
             if (keep.has(id)) continue;
+            this.streamer.remove(texture);
             this._textures.delete(id);
             this._ktx2Flipped.delete(id);
             texture.delete();

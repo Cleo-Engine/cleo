@@ -191,8 +191,14 @@ export class BindGroupCache {
      * recreated `GPUTexture` must invalidate the group naming it. WebGL2's `generation` is constant,
      * so a resize correctly does not invalidate there.
      */
+    /** The frame being drawn, which {@link textureGroup} stamps on each texture it binds: the renderer sets it. */
+    public drawFrame = 0;
+
     public textureGroup(pipeline: RenderPipeline, group: number, textures: Texture[],
                               bindings?: readonly number[], owner?: object): BindGroup {
+        // Every texture a draw binds is stamped with the frame, which is how the texture streamer tells the textures in
+        // view from the rest (Texture.lastDrawn).
+        for (let i = 0; i < textures.length; i++) textures[i].lastDrawn = this.drawFrame;
         // `bindings` is not compared: every caller derives it from the pipeline's own resources, so the
         // pipeline and group index already decide it.
         const last = owner ? this._lastGroupOf(owner, pipeline, group) : null;

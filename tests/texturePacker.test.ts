@@ -66,3 +66,55 @@ describe('terrain states its wrap mode rather than inheriting it', () => {
         expect(normalPackSpec(surface).wrapping).toBe('repeat');
     });
 });
+
+describe('a pack of streamed textures', () => {
+    it('is baked again once a source takes finer levels, and never from one with no levels yet', async () => {
+        const { NullDevice } = await import('../src/graphics/rhi/null/nullDevice');
+        const { device, setDevice } = await import('../src/graphics/rhi/deviceHandle');
+        const { Texture } = await import('../src/graphics/texture');
+        const { TextureManager } = await import('../src/graphics/systems/textureManager');
+        const saved = device;
+        setDevice(new NullDevice());
+        try {
+            const chain = (t: InstanceType<typeof Texture>, base: number) => t.setCompressedChain(64, 64, base,
+                Array.from({ length: 5 - base }, (_, i) => new Uint8Array(Math.max(1, (64 >> (base + i)) / 4) ** 2 * 16)));
+            const rough = new Texture({ format: 'bc7-rgba-unorm', mipMap: true });
+            const metal = new Texture({ format: 'bc7-rgba-unorm', mipMap: true });
+            TextureManager.Instance.addTexture(rough, 'stream-rough');
+            TextureManager.Instance.addTexture(metal, 'stream-metal');
+            const spec: PackSpec = {
+                r: { constant: 1, ignored: true }, g: { textureId: 'stream-rough', channel: 0 },
+                b: { textureId: 'stream-metal', channel: 0 }, a: { constant: 1, ignored: true },
+            };
+            const packer = TexturePacker.Instance as any;
+            const bakes: string[] = [];
+            const realBake = packer._bake;
+            // The bake itself needs a GPU; what is under test is when it happens.
+            packer._bake = function (key: string, s: PackSpec, _sources: string[], frame: number) {
+                const texture = new Texture({ mipMap: false });
+                bakes.push(key);
+                TextureManager.Instance.addTexture(texture, 'packed-test');
+                this._cache.set(key, { id: 'packed-test', texture, lastFrame: frame, residency: this._specResidency(s) });
+                return 'packed-test';
+            };
+            try {
+                rough.allocateCompressed(64, 64, 5);   // sized, nothing written
+                chain(metal, 2);
+                expect(TexturePacker.Instance.resolve(spec, 1)).toBeNull();
+                chain(rough, 2);
+                expect(TexturePacker.Instance.resolve(spec, 2)).toBe('packed-test');
+                expect(TexturePacker.Instance.resolve(spec, 3)).toBe('packed-test');
+                expect(bakes).toHaveLength(1);
+                chain(rough, 0);   // the whole chain arrived
+                expect(TexturePacker.Instance.resolve(spec, 4)).toBe('packed-test');
+                expect(bakes).toHaveLength(2);
+            } finally {
+                packer._bake = realBake;
+                packer._cache.clear();
+                for (const id of ['stream-rough', 'stream-metal', 'packed-test']) TextureManager.Instance.removeTexture(id);
+            }
+        } finally {
+            setDevice(saved as never);
+        }
+    });
+});

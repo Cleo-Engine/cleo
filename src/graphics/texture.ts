@@ -286,6 +286,13 @@ export class Texture {
 
     private _residentLevel = 0;
     private _residencyVersion = 0;
+    private _allocated = false;
+
+    /**
+     * The renderer's frame when a bind group last named this texture (render/bindGroups.ts stamps it); -1 never. What
+     * a streamer reads to tell the textures in view from the rest.
+     */
+    public lastDrawn = -1;
 
     /** Whether this texture holds block-compressed levels rather than pixels. */
     public get compressed(): boolean { return isCompressedFormat(this._resolvedFormat); }
@@ -314,7 +321,8 @@ export class Texture {
         this._gpu.allocateCompressed(width, height, levels);
         this._residentLevel = levels;
         this._residencyVersion++;
-        TEXTURE_TALLY.add({ textures: 1 });
+        if (!this._allocated) TEXTURE_TALLY.add({ textures: 1 });
+        this._allocated = true;
     }
 
     /**
@@ -328,6 +336,32 @@ export class Texture {
             this._residencyVersion++;
             this._applyResidentClamp();
         }
+    }
+
+    private _chainBase = 0;
+
+    /**
+     * The level of the file the storage's level 0 is (a streamed texture holds levels `chainBase` and coarser of a
+     * chain whose level 0 is larger); 0 for a texture holding its whole chain.
+     */
+    public get chainBase(): number { return this._chainBase; }
+
+    /**
+     * Replace the storage with levels `base` and coarser of a chain whose level 0 is `fileWidth` x `fileHeight`, and
+     * write them all at once: `levels[i]` is the file's level `base + i`. What a streamer does to add finer levels or
+     * give memory back. The sides at `base` must be whole blocks. The texture's width and height become those of
+     * level `base`; sampling sees a complete chain throughout, since nothing is drawn between the two steps.
+     */
+    public setCompressedChain(fileWidth: number, fileHeight: number, base: number, levels: readonly ArrayBufferView[]): void {
+        if (!levels.length) throw new Error('setCompressedChain needs at least one level');
+        const width = Math.max(1, fileWidth >> base), height = Math.max(1, fileHeight >> base);
+        if (width !== this._width || height !== this._height || levels.length !== this._gpu.mipLevelCount || !this._allocated)
+            this.allocateCompressed(width, height, levels.length);
+        for (let i = levels.length - 1; i >= 0; i--) this._gpu.writeCompressedLevel(i, levels[i]);
+        this._chainBase = base;
+        this._residentLevel = 0;
+        this._residencyVersion++;
+        this._applyResidentClamp();
     }
 
     /**

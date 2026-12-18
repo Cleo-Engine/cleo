@@ -1304,6 +1304,10 @@ export class Renderer {
         this._passes.scope('prepare.textures');
         // Wrinkled faces first: a model's material copy is made there, and must be packed like any other this frame.
         this._wrinkles.update(scene.modelsExceptTerrain, this._view.frameIndex);
+        // Streamed textures take their finer levels, or give them back, before anything binds them this frame; the
+        // packer then rebakes from a source whose levels changed.
+        this._bindGroups.drawFrame = this._view.frameIndex;
+        TextureManager.Instance.streamer.update(this._view.frameIndex);
         this._ensurePackedTextures(scene);
 
         this._passes.scope('prepare.view');
