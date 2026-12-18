@@ -344,28 +344,45 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   });
 
   // Textures are global and referenced by id, so every one is registered here, at once, so a scene parsed
-  // while they load finds them; their images are read and decoded a few at a time.
-  // A KTX2 texture is allocated from its index in the manifest and filled when its file is read.
+  // while they load finds them; their images are read and decoded a few at a time. A KTX2 texture is streamed instead
+  // (TextureManager.addStreamedTexture): allocated from its index in the manifest, its preview read as one range of
+  // game.bin (from disk on desktop, by HTTP Range on the web), its finer levels after the first frame, as the
+  // streamer's budget allows.
+  // Until the entry scene has started, previews alone: the finer levels would share the connection with the scene.
+  TextureManager.Instance.streamer.previewsOnly = true;
   const textureJobs: { t: { o: number; l: number; mime: string }; give: (b: Blob) => void; fail: (e: unknown) => void; loaded: Promise<boolean> }[] = [];
+  const streamed: Promise<boolean>[] = [];
   for (const t of (data.textures ?? [])) {
     if (TextureManager.Instance.getTexture(t.id)) continue;
-    let give!: (b: Blob) => void, fail!: (e: unknown) => void;
-    const blob = new Promise<Blob>((resolve, reject) => { give = resolve; fail = reject; });
     try {
-      const { loaded } = t.mime === 'image/ktx2' && t.ktx2
-        ? TextureManager.Instance.addCompressedTexture(blob.then(async b => new Uint8Array(await b.arrayBuffer())), t.config, t.id, t.ktx2)
-        : TextureManager.Instance.addTextureFromBlob(blob, t.config, t.id);
-      textureJobs.push({ t, give, fail, loaded });
+      if (t.mime === 'image/ktx2' && t.ktx2) {
+        const at = header.blobStart + t.o;
+        streamed.push(TextureManager.Instance.addStreamedTexture(t.ktx2, { read: (offset, length) => source.read(at + offset, length) },
+                                                                 t.config, t.id).loaded);
+        continue;
+      }
+      let give!: (b: Blob) => void, fail!: (e: unknown) => void;
+      const blob = new Promise<Blob>((resolve, reject) => { give = resolve; fail = reject; });
+      textureJobs.push({ t, give, fail, loaded: TextureManager.Instance.addTextureFromBlob(blob, t.config, t.id).loaded });
     }
     catch { /* skip a bad texture */ }
   }
+  // For the browser's console and automated checks, beside window.CLEO_GAME_SOURCE: what the streamer holds and reads.
+  (window as any).CLEO_TEXTURE_STREAM = () => TextureManager.Instance.streamer.stats();
+  const textureCount = textureJobs.length + streamed.length;
   let texturesDone = 0;
-  const texturesLoaded = pool(textureJobs, ASSET_READS, async job => {
-    try { job.give(await readTexture(job.t)); } catch (e) { job.fail(e); }
-    await job.loaded;
+  const textureDone = () => {
     ++texturesDone;
-    setBootProgress('textures', texturesDone / textureJobs.length, `Loading textures ${texturesDone} / ${textureJobs.length}`);
-  });
+    setBootProgress('textures', texturesDone / textureCount, `Loading textures ${texturesDone} / ${textureCount}`);
+  };
+  const texturesLoaded = Promise.all([
+    pool(textureJobs, ASSET_READS, async job => {
+      try { job.give(await readTexture(job.t)); } catch (e) { job.fail(e); }
+      await job.loaded;
+      textureDone();
+    }),
+    ...streamed.map(loaded => loaded.then(textureDone)),
+  ]);
 
   // Sounds are global and referenced by id, exactly like textures — and registered BEFORE any scene is
   // parsed, so a SoundNode resolving `sampleId` on the entry scene finds its sample present. Each keeps no
@@ -603,29 +620,38 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
       throw new Error('This game.bin carries no content hash, which a NetSync host checks players against. Publish it again.');
     setLoadingText('Joining…');
     const { NetSyncClient } = await import('cleo/netsync/index');
-    const [client] = await Promise.all([
-      NetSyncClient.join({
-        endpoint: net.endpoint, connectOptions: net.connectOptions, name: net.name, token: net.token, contentHash,
-        conditions: net.conditions,
-        physics: engine.physics,
-        loadScene: async (name, prepare) => {
-          const start = await startScene((name && resolve(name)) || currentId, undefined, prepare, true);
-          const scene = engine.scene;
-          // Every texture in before joining: decoding them holds the page's thread, and the host waits only so long
-          // for a joining player to speak.
-          await texturesLoaded;
-          if (!start || !scene || engine.scene !== scene) throw new Error('The requested scene is unavailable while joining the host.');
-          return { scene, start };
-        },
-      }),
-      texturesLoaded,
-    ]);
+    let client: Awaited<ReturnType<typeof NetSyncClient.join>>;
+    try {
+      [client] = await Promise.all([
+        NetSyncClient.join({
+          endpoint: net.endpoint, connectOptions: net.connectOptions, name: net.name, token: net.token, contentHash,
+          conditions: net.conditions,
+          physics: engine.physics,
+          loadScene: async (name, prepare) => {
+            const start = await startScene((name && resolve(name)) || currentId, undefined, prepare, true);
+            const scene = engine.scene;
+            // Every texture in before joining: decoding them holds the page's thread, and the host waits only so long
+            // for a joining player to speak.
+            await texturesLoaded;
+            if (!start || !scene || engine.scene !== scene) throw new Error('The requested scene is unavailable while joining the host.');
+            return { scene, start };
+          },
+        }),
+        texturesLoaded,
+      ]);
+    } finally {
+      TextureManager.Instance.streamer.previewsOnly = false;
+    }
     Logger.info(`joined a NetSync host as peer ${client.session.peerId} over ${client.session.linkKind}`, 'Player');
     // For the browser's console and automated checks (the NetSync debugger panel reads the same client).
     (window as any).CLEO_NETSYNC = client;
     net.onJoined?.(client);
     return { engine, currentSceneName: () => table[currentId]?.name ?? '' };
   }
-  await Promise.all([texturesLoaded, startScene(currentId, (fraction, stage) => setBootProgress('scene', fraction, stage))]);
+  try {
+    await Promise.all([texturesLoaded, startScene(currentId, (fraction, stage) => setBootProgress('scene', fraction, stage))]);
+  } finally {
+    TextureManager.Instance.streamer.previewsOnly = false;
+  }
   return { engine, currentSceneName: () => table[currentId]?.name ?? '' };
 }

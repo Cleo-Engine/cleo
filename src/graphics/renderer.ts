@@ -1002,6 +1002,17 @@ export class Renderer {
     }
 
     /** Draw one frame. */
+    /**
+     * Let streamed textures take or give back levels (graphics/streaming/textureStreamer.ts), and stamp this frame on
+     * the textures bound from here on. Part of every render; the engine calls it alone on a frame with no scene to
+     * draw, so a player loading its textures before its first scene is not waiting on a frame that never comes.
+     * Only where no pass is open.
+     */
+    public pumpTextures(): void {
+        this._bindGroups.drawFrame = this._view.frameIndex;
+        TextureManager.Instance.streamer.update(this._view.frameIndex);
+    }
+
     public render(scene: Scene): void {
         // A shader sweep (prepareShaders) draws ITS scene on the frames it asks for, whichever scene is showing:
         // Studio sweeps the open scene while a restored asset tab is in front.
@@ -1306,8 +1317,7 @@ export class Renderer {
         this._wrinkles.update(scene.modelsExceptTerrain, this._view.frameIndex);
         // Streamed textures take their finer levels, or give them back, before anything binds them this frame; the
         // packer then rebakes from a source whose levels changed.
-        this._bindGroups.drawFrame = this._view.frameIndex;
-        TextureManager.Instance.streamer.update(this._view.frameIndex);
+        this.pumpTextures();
         this._ensurePackedTextures(scene);
 
         this._passes.scope('prepare.view');

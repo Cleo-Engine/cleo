@@ -113,6 +113,12 @@ export class TextureStreamer {
     public budget: number;
     /** File bytes held on the CPU between changes of chain. */
     public heldBudget: number;
+    /**
+     * Read previews only, and no whole chain: what a player sets while it boots, so its first frame does not wait on
+     * levels it can draw without, read over the same connection as the scene it does need. Off, the whole chains
+     * follow.
+     */
+    public previewsOnly = false;
 
     private _entries = new Map<Texture, Entry>();
     private _order: Entry[] = [];
@@ -224,8 +230,9 @@ export class TextureStreamer {
             this._resident += entry.bytesAt[base] - entry.bytesAt[entry.base];
             if (base > entry.base) this._evictions++;
             entry.base = base;
-            // Finer levels than it holds are not read again soon: let their bytes go.
-            this._dropHeld(entry, level => level < base);
+            // Only its preview's levels are worth holding: what it goes back to under pressure, small, and read with
+            // the metadata. A finer level is read again should it be wanted again.
+            this._dropHeld(entry, level => level < entry.previewBase);
             entry.onFirst?.(true);
             entry.onFirst = null;
         }
@@ -240,6 +247,7 @@ export class TextureStreamer {
             if (this._inFlight >= JOBS_IN_FLIGHT) return;
             if (!entry.failed && entry.job === null && entry.base > entry.previewBase) this._start(entry, entry.previewBase);
         }
+        if (this.previewsOnly) return;
         // Then whole chains, the textures drawn most recently first; those never drawn last, in the order added.
         const wanting = this._order.filter(e => !e.failed && e.job === null && e.base <= e.previewBase && e.base > 0);
         if (!wanting.length) return;

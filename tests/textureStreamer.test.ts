@@ -84,6 +84,9 @@ describe('TextureManager.addStreamedTexture', () => {
         expect(source.reads).toHaveLength(2);
         expect(source.reads[1]).toEqual([INDEX.levels[0].offset, INDEX.levels[0].length]);
         expect(streamer.stats().residentBytes).toBe(texture.byteSize);
+        // Held afterwards: the preview's levels alone, what it would go back to.
+        const previewBytes = INDEX.levels.slice(1).reduce((sum, level) => sum + level.length, 0);
+        expect(streamer.stats().heldBytes).toBe(previewBytes);
 
         TextureManager.Instance.removeTexture(id);
         expect(streamer.has(texture)).toBe(false);
@@ -163,6 +166,20 @@ describe('TextureStreamer budget', () => {
         expect(texture.width).toBe(256);
         expect(texture.format).toBe('rgba8unorm');
         globals.ImageData = saved;
+    });
+
+    it('reads previews alone while asked to, and the whole chains once let', async () => {
+        const streamer = new TextureStreamer(() => transcoder, { handheld: false });
+        streamer.previewsOnly = true;
+        const texture = bc7Texture();
+        const source = memorySource();
+        streamer.add('booting', texture, INDEX, source, BC7, () => {});
+        await pump(streamer, 8);
+        expect(texture.chainBase).toBe(1);
+        expect(source.reads).toHaveLength(1);
+        streamer.previewsOnly = false;
+        await pump(streamer, 8, 8);
+        expect(texture.chainBase).toBe(0);
     });
 
     it('holds read levels within its budget, keeping the metadata', async () => {

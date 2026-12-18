@@ -500,6 +500,9 @@ export class CleoEngine {
       if (render && this._scene === scene) this._renderer?.render(scene);
       if (this._closed) return;
       renderMs = performance.now() - mark;
+    } else {
+      // Nothing to draw, but textures may be streaming in for the scene to come (a player's boot waits on them).
+      this._renderer?.pumpTextures();
     }
 
     this.onUpdate(deltaTime, this._timeSinceStart);

@@ -240,6 +240,13 @@ and compiling shaders, the textures, and building the first scene. The intro car
 over it while loading goes on behind them. Options ▸ Project ▸ Published application ▸ **Splash and loading** restyles it,
 and a startup script can restyle or replace it: see [Loading screens and intro cards](../scripting/loading-screens.md).
 
+A texture encoded for the GPU loads in two steps. Its small mip levels, up to 128 pixels a side, are read during
+start-up, and the first frame waits only for those. Its full-size levels are read after the first frame, from
+`game.bin` on disk in a desktop application and by HTTP range requests on the web, so the scene may look soft for a few
+seconds on a slow connection. A texture out of view for a while can give its full-size levels back when the textures
+together would pass the memory budget (512 MB on desktops, 192 MB on phones and tablets), and reads them again when it
+comes back into view. The dungeon example, over a 50 Mbit/s connection, drew its first frame after 24 s instead of 38 s.
+
 A desktop installer is written with its update files beside it: `latest.yml` (`latest-mac.yml`,
 `latest-linux.yml`) and the installer's `.blockmap`. Nothing reads them yet; they are what an update of the
 application will be offered from. See [Application updates](../design/game-updates.md) for the plan: full updates and content
