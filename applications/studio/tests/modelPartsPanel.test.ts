@@ -50,8 +50,9 @@ describe('the viewport in a model tab', () => {
   })
 
   it('shows no gizmo while a sub-mesh is selected', () => {
-    // (and none while an Instanced Model's placing tool is on; on selected instances it hangs on their proxy)
-    expect(VIEW).toContain('selectedNodeId={editingShape || partGizmoOff || instanceToolNode ? null : (instanceGizmo.proxyId ?? pivotProxyId ?? selectedNode)}')
+    // (and none while an Instanced Model's placing tool is on, nor on a locked part of a placed template selected by a
+    // second click into it; on selected instances it hangs on their proxy)
+    expect(VIEW).toContain('selectedNodeId={editingShape || partGizmoOff || instanceToolNode || lockedPart ? null : (instanceGizmo.proxyId ?? pivotProxyId ?? selectedNode)}')
   })
 
   it('reads a selection made elsewhere back into parts, letting its own through', () => {

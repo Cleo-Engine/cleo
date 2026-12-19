@@ -17,6 +17,13 @@ export interface NodeDescription {
   editableChildren?: boolean;
   /** Inside such a copy, a node its template made: it keeps its name and place. */
   fromTemplate?: boolean;
+  /**
+   * Inside a copy whose children are locked, shown because a part of it is selected (a second click into the copy in
+   * the viewport): greyed, never renamed, dragged or dropped onto.
+   */
+  inLockedCopy?: boolean;
+  /** Such a copy's root, its locked insides shown below it. */
+  openedCopy?: boolean;
   scriptId?: string;
   children: NodeDescription[];
 }

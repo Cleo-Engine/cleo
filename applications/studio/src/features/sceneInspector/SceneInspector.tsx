@@ -30,7 +30,7 @@ import { liveGame, useLiveGame } from '../playWindow/liveGame';
 import SceneGraphView, { type GraphMove } from './SceneGraphView';
 import { useSceneNodeActions } from './useSceneNodeActions';
 import { selectSet, setPanelSelection, subscribePanelSelection } from './panelSelection';
-import { addChildRefusal, copyLockApplies, hasEditableChildren, isLockedInCopy, isTemplateNode, restructureRefusal, EDITABLE_CHILDREN_VAR } from '../../utils/copyEditing';
+import { addChildRefusal, copyLockApplies, hasEditableChildren, isLockedInCopy, isTemplateNode, lockedCopiesAround, restructureRefusal, EDITABLE_CHILDREN_VAR } from '../../utils/copyEditing';
 
 /** The panel's two views of one hierarchy. The choice is kept across sessions. */
 type SceneView = 'tree' | 'graph';
@@ -124,9 +124,11 @@ function SceneRowBody({ data, level, open, onToggle, name }: {
       </span>
       {/* Dormant nodes (spawnOnStart off) read as "present but asleep": the row is dimmed, but stays fully
           interactive — it is still authored here, and the only way to select it. */}
-      <div className={`flex items-center min-w-0 flex-1 ${data.spawnOnStart === false || offFeature ? 'opacity-50' : ''}`}
+      {/* A locked copy's insides, shown while a part of it is selected, are greyed too: selectable, nothing more. */}
+      <div className={`flex items-center min-w-0 flex-1 ${data.spawnOnStart === false || offFeature || data.inLockedCopy ? 'opacity-50' : ''}`}
            title={[offFeature ? `Not shipped: the ${offFeature.label} feature is off for this project (Project ▸ Features)`
              : data.spawnOnStart === false ? 'Dormant until a script spawns it' : '',
+             data.inLockedCopy ? 'Inside a placed template: it is as its template has it. Change it in the template, or turn on Editable Children' : '',
              data.fromTemplate ? 'From its template: it keeps its name and place in the copy' : '',
              experimental ? experimentalTitle(experimental) : ''].filter(Boolean).join(String.fromCharCode(10)) || undefined}>
         <NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} role={plainNodeRole(level === 0, data.children.length)}
@@ -271,26 +273,39 @@ export default function SceneInspector() {
     templateRootId ? editorScene.getNodeById(templateRootId) : editorScene.root,
     [editorScene, templateRootId]);
 
-  const generateNodeList = useCallback(function build(node: Node): NodeDescription {
-    // Template instance roots collapse to a single leaf row in scene mode, unless their Editable Children is on. The
-    // mode guard is essential: in template mode the tree is rooted at the template's own instance root, which carries
-    // the marker.
-    const templateId = editorMode === 'scene' ? node.getVariable(TEMPLATE_ID_VAR) : undefined;
-    const editableChildren = !!templateId && hasEditableChildren(node);
-    return {
-      id: node.id,
-      name: node.name,
-      type: node.nodeType,
-      visible: node.visible,
-      spawnOnStart: node.spawnOnStart,
-      locked: isLockedSelf(node),
-      templateId,
-      editableChildren,
-      fromTemplate: editorMode === 'scene' && isTemplateNode(node),
-      scriptId: getScriptIdOf(node),
-      children: templateId && !editableChildren ? [] : shownChildren(node).map(build),
-    }
-  }, [editorMode]);
+  // The placed copies the selection is inside of, by a second click into one in the viewport (copyEditing.ts
+  // pickTarget): their locked insides show, greyed and fixed, down to the selected part. As a key, so the tree is
+  // rebuilt only when it moves into, out of or between copies, not on every selection.
+  const selectedObject = selectedNode ? editorScene?.getNodeById(selectedNode) ?? null : null;
+  const openCopiesKey = editorMode === 'scene' ? lockedCopiesAround(selectedObject).map(n => n.id).join(',') : '';
+
+  const generateNodeList = useCallback((top: Node): NodeDescription => {
+    const openCopies = new Set(openCopiesKey ? openCopiesKey.split(',') : []);
+    const build = (node: Node, inLockedCopy: boolean): NodeDescription => {
+      // Template instance roots collapse to a single leaf row in scene mode, unless their Editable Children is on, or
+      // the selection is inside them. The mode guard is essential: in template mode the tree is rooted at the
+      // template's own instance root, which carries the marker.
+      const templateId = editorMode === 'scene' ? node.getVariable(TEMPLATE_ID_VAR) : undefined;
+      const editableChildren = !!templateId && hasEditableChildren(node);
+      const opened = !!templateId && !editableChildren && openCopies.has(node.id);
+      return {
+        id: node.id,
+        name: node.name,
+        type: node.nodeType,
+        visible: node.visible,
+        spawnOnStart: node.spawnOnStart,
+        locked: isLockedSelf(node),
+        templateId,
+        editableChildren,
+        fromTemplate: editorMode === 'scene' && isTemplateNode(node),
+        scriptId: getScriptIdOf(node),
+        ...(inLockedCopy ? { inLockedCopy } : {}),
+        ...(opened ? { openedCopy: true } : {}),
+        children: templateId && !editableChildren && !opened ? [] : shownChildren(node).map(c => build(c, inLockedCopy || opened)),
+      }
+    };
+    return build(top, false);
+  }, [editorMode, openCopiesKey]);
 
   useEffect(() => {
     const rebuild = () => {
@@ -635,7 +650,17 @@ export default function SceneInspector() {
   handleDeleteRef.current = handleDelete;
 
   // The graph's rename gate: the tree's `disableEdit`, inverted.
-  const canEditNode = (id: string) => !(isPlayMode || structureLocked || id === rootId);
+  const canEditNode = (id: string) => !(isPlayMode || structureLocked || id === rootId || insideOpenCopy(id));
+  /** Whether `id` is a row of a locked copy's insides, shown because a part of it is selected. */
+  const insideOpenCopy = (id: string): boolean => {
+    const find = (d: NodeDescription | null): NodeDescription | null => {
+      if (!d) return null;
+      if (d.id === id) return d;
+      for (const c of d.children) { const hit = find(c); if (hit) return hit; }
+      return null;
+    };
+    return !!find(nodes)?.inLockedCopy;
+  };
 
   // --- the right-click menu -------------------------------------------------------------------------
 
@@ -930,8 +955,11 @@ export default function SceneInspector() {
                 onMove={handleMove}
                 onRename={handleRename}
                 onDelete={handleDelete}
-                disableEdit={(d) => isPlayMode || structureLocked || d.id === rootId}
+                disableEdit={(d) => isPlayMode || structureLocked || d.id === rootId || !!d.inLockedCopy}
+                // A locked copy's insides, shown while a part of it is selected: they stand where the template puts them.
+                disableDrag={(d) => !!d.inLockedCopy}
                 disableDrop={({ parentNode, dragNodes }) => isPlayMode || structureLocked || !editorScene?.getNodeById(parentNode.id)
+                  || !!parentNode.data.inLockedCopy || !!parentNode.data.openedCopy
                   // ONTO a placed copy (it shows no children, so any drop in it is onto it): its template takes them. A copy
                   // whose children are editable takes them itself.
                   || (!!parentNode.data.templateId && !parentNode.data.editableChildren && !!actionsRef.current?.addToTemplateWhy(dragNodes.map(d => d.id), parentNode.id))}

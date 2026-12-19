@@ -60,12 +60,14 @@ export function pickGroundNode(scene: Scene, ray: Ray): Node | null {
  * The node a click at (`x`, `y`) of the view selects (CSS pixels from the top-left of the view the active camera draws
  * into, `width` by `height`): null for empty space, undefined when there is no camera to pick through or the pointer is
  * on a crowd's "+n" badge (it fans out under the pointer, and its icons are clicked then). In scene mode a placed
- * template copy behaves as one object: a hit on any of its children is its root, unless its Editable Children is on.
+ * template copy behaves as one object: a hit on any of its children is its root, unless its Editable Children is on,
+ * or the copy (or a part of it) is `selected` already: then the part itself (copyEditing.ts pickTarget).
  */
-export function pickNodeAt(instance: CleoEngine, scene: Scene, mode: string, x: number, y: number, width: number, height: number): ViewportPick | undefined {
+export function pickNodeAt(instance: CleoEngine, scene: Scene, mode: string, x: number, y: number, width: number, height: number,
+  selected?: Node | null): ViewportPick | undefined {
   const camera = instance.scene?.activeCamera?.camera
   if (!camera) return undefined
-  const asPicked = (node: Node) => (mode === 'scene' ? pickTarget(node) : node)
+  const asPicked = (node: Node) => (mode === 'scene' ? pickTarget(node, selected) : node)
   // A viewport icon first: icons draw over the scene, so the one under the pointer is what was clicked. It is how a
   // volume, the sky, a light or a sound is picked (utils/viewportPick.ts). A locked node (utils/nodeLock.ts) is never
   // picked: the click goes through to what is behind it.

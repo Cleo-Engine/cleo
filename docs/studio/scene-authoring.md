@@ -428,7 +428,11 @@ scale shows itself even with the grid hidden. In a split view it sits in the pan
 
 **Selection:** click to select, click empty space (the sky included) to deselect. Template instances
 select as one object (unless their [Editable children](#editable-children) is on), and the outline goes round all of it: every model and sprite in the instance, so
-a template made of two models is outlined as one shape. Terrain and tilemaps use analytic pickers — a
+a template made of two models is outlined as one shape. Click a selected instance again to select the part under the
+pointer, and then any other part of it with one click; the hover card names the parts too while the instance or one
+of its parts is selected. A part selected this way can be looked at, not changed: its properties are read-only, it
+gets no move gizmo, and the Scene panel opens the instance down to it, its insides greyed (they cannot be renamed,
+dragged or dropped onto). A click outside the instance selects instances whole again. Terrain and tilemaps use analytic pickers — a
 tilemap only registers a hit where a tile is actually painted — and a sprite is picked only where its image
 is drawn, so a click on its empty corners goes through to what is behind it.
 

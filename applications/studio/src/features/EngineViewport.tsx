@@ -53,7 +53,7 @@ import { Select, useContextMenu } from "@cleo/app-kit/ui";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
 import { actionTargets, clickedSelection, selectSet, subscribePanelSelection } from "./sceneInspector/panelSelection";
 import { instantiateTemplate } from "../utils/templates";
-import { copyLockApplies, isLockedInCopy, pickTarget } from "../utils/copyEditing";
+import { copyAround, copyLockApplies, isLockedInCopy, pickTarget } from "../utils/copyEditing";
 import { placeAt, placeNewAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky, setViewCentreSource } from "./viewportPlacement";
 import type { MaterialAsset } from "../utils/materials";
 import { SOURCE_ASSET_MIME, decodeSourceDrag } from "./assetSources/dragPayload";
@@ -177,6 +177,10 @@ export default function EngineViewport() {
     const selectedNodeObject = selectedNode && editorScene ? editorScene.getNodeById(selectedNode) : null;
     const editingShape = collisionShapes && !isPlayMode && !!collisionSelection && collisionSelection.nodeId === selectedNode
         && !(editorMode === 'scene' && isLockedInCopy(selectedNodeObject));
+    // A part of a placed copy whose children are locked, selected by a second click into it: it stands where its
+    // template puts it, so it gets no move gizmo (its Transform card is read-only for the same reason).
+    const lockedPart = copyLockApplies(editorMode, editingTemplate) && !isSimulating && !!copyAround(selectedNodeObject)
+        && isLockedInCopy(selectedNodeObject);
     const viewportRef = useRef<HTMLDivElement>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
@@ -262,13 +266,16 @@ export default function EngineViewport() {
         /**
          * The node a click at the pointer selects, null for empty space, undefined when there is no camera to
          * pick through (viewport/pickNodeAt.ts, which the hover card shares). In scene mode a placed template
-         * instance behaves as one object: a hit on any of its children is its root.
+         * instance behaves as one object: a hit on any of its children is its root, and a second click, with the copy
+         * (or one of its parts) selected, the part.
          */
         const pickAt = (event: MouseEvent): Node | null | undefined => {
             if (!instance.scene || !instance.scene.activeCamera) return undefined;
             // The view the active camera draws into: the editing pane of a split viewport.
             const rect = viewRectOf(instance, viewportRef.current)!;
-            const picked = pickNodeAt(instance, inspectedScene, editorMode, event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height);
+            const selected = selectedIdRef.current ? inspectedScene.getNodeById(selectedIdRef.current) ?? null : null;
+            const picked = pickNodeAt(instance, inspectedScene, editorMode, event.clientX - rect.left, event.clientY - rect.top,
+                rect.width, rect.height, selected);
             pickedInstanceRef.current = picked?.instance ?? null;
             return picked?.node;
         };
@@ -1275,7 +1282,7 @@ export default function EngineViewport() {
                 )}
             </div>}
             {showGizmo && <TransformGizmo
-                selectedNodeId={editingShape || partGizmoOff || instanceToolNode ? null : (instanceGizmo.proxyId ?? pivotProxyId ?? selectedNode)}
+                selectedNodeId={editingShape || partGizmoOff || instanceToolNode || lockedPart ? null : (instanceGizmo.proxyId ?? pivotProxyId ?? selectedNode)}
                 onTransformChange={handleTransformChange}
                 viewportRef={viewportRef}
                 duplicates

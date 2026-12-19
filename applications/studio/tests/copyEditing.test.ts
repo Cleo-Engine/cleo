@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { Node, Scene } from 'cleo'
 import { instantiateTemplate, type Template } from '../src/utils/templates'
 import {
-  addChildRefusal, copyAround, copyIdsDerived, copyLockApplies, hasEditableChildren, isLockedInCopy, isTemplateNode, pickTarget,
+  addChildRefusal, copyAround, copyIdsDerived, copyLockApplies, hasEditableChildren, isLockedInCopy, isTemplateNode, lockedCopiesAround, pickTarget,
   restructureRefusal, setEditableChildren, EDITABLE_CHILDREN_VAR,
 } from '../src/utils/copyEditing'
 import { buildGameData } from '../src/features/publish/buildGameData'
@@ -83,6 +83,35 @@ describe('what a copy allows', () => {
       setEditableChildren(copy, false)
       expect(copy.variables.has(EDITABLE_CHILDREN_VAR)).toBe(false)
       expect(isLockedInCopy(bulb)).toBe(true)
+    } finally { scene.dispose() }
+  })
+
+  it('lets a second click into a selected copy select its part, and keeps it there', () => {
+    const { scene, copy, pole, bulb } = placed()
+    try {
+      // Nothing selected, or something else: the copy.
+      expect(pickTarget(bulb, null)).toBe(copy)
+      expect(pickTarget(bulb, scene.root)).toBe(copy)
+      // The copy selected: the part under the pointer.
+      expect(pickTarget(bulb, copy)).toBe(bulb)
+      // A part selected: another part of the same copy, directly.
+      expect(pickTarget(pole, bulb)).toBe(pole)
+      // Another copy's part selected: this copy, as a first click.
+      const { scene: other, bulb: elsewhere } = placed()
+      try { expect(pickTarget(bulb, elsewhere)).toBe(copy) } finally { other.dispose() }
+    } finally { scene.dispose() }
+  })
+
+  it('opens the locked copies a selected part is inside of, and not a selected copy itself', () => {
+    const { scene, copy, pole, bulb } = placed()
+    try {
+      expect(lockedCopiesAround(bulb)).toEqual([copy])
+      expect(lockedCopiesAround(pole)).toEqual([copy])
+      expect(lockedCopiesAround(copy)).toEqual([])
+      expect(lockedCopiesAround(null)).toEqual([])
+      // A copy whose children are editable shows them anyway: nothing to open.
+      setEditableChildren(copy, true)
+      expect(lockedCopiesAround(bulb)).toEqual([])
     } finally { scene.dispose() }
   })
 

@@ -109,7 +109,9 @@ export default function NodeHoverCard({ viewportRef }: { viewportRef: React.RefO
       const scene = e.inspectedScene
       let node: Node | null | undefined
       try {
-        node = pickNodeAt(instance, scene, e.editorMode, x, y, rect.width, rect.height)?.node
+        // With a placed copy (or a part of it) selected, the part under the pointer: what a click there would select.
+        const selected = e.selectedNode ? scene.getNodeById(e.selectedNode) ?? null : null
+        node = pickNodeAt(instance, scene, e.editorMode, x, y, rect.width, rect.height, selected)?.node
       } catch {
         return
       }

@@ -164,6 +164,9 @@ export function NodeControls({ data }: { data: NodeDescription }) {
     if (target) target.visible = !target.visible;
   };
 
+  // A locked copy's insides (shown while a part is selected) take no edits: no eye, padlock or script button.
+  if (data.inLockedCopy) return null;
+
   return (
     <div className='flex flex-row items-center shrink-0 gap-1 pl-1'>
       { showScript &&

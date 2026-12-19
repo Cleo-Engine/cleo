@@ -12,6 +12,10 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Select a part of a placed template.** Clicking a selected template instance again selects the part under the
+  pointer, and the hover card names the parts while the instance is selected. The Scene panel opens the instance down
+  to the selected part, its insides greyed and fixed; the part's properties are read-only and it gets no move gizmo.
+
 - **Camera preview.** Selecting a camera shows a card beside it in the viewport with what it sees, drawn as the
   application will draw it: its lens and shape (the viewport's when you last played, or the Play window's), render
   and light layers, post chain and screen materials, its own exposure and sun shadow, and none of Studio's helpers.
