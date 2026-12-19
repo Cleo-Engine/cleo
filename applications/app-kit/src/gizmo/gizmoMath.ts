@@ -144,6 +144,22 @@ export interface GizmoCameraView {
 }
 
 /**
+ * The gizmo's size on screen, as a fraction of the viewport's height, whatever the camera or the distance
+ * ({@link gizmoWorldScale}). Its handles reach half of it from the centre through a perspective camera, all of it
+ * through an orthographic one ({@link gizmoReachPixels}).
+ */
+export const GIZMO_SCREEN_SIZE = 0.18;
+
+/**
+ * How far the gizmo reaches from its centre on a view `viewHeight` pixels tall, in pixels: its handles and their
+ * heads, for what must stay clear of it (the camera preview card beside a selected camera).
+ */
+export function gizmoReachPixels(viewHeight: number, orthographic: boolean): number {
+    // The handles are HANDLE_LENGTH (1) long in gizmo units, their heads and the rotate ring a little past.
+    return viewHeight * GIZMO_SCREEN_SIZE * (orthographic ? 1 : 0.5) * 1.15;
+}
+
+/**
  * World size the gizmo must be drawn at to cover a fixed fraction of the viewport, whatever the camera.
  *
  * Perspective uses view DEPTH, not the euclidean distance to the camera. The projected pixel length of a

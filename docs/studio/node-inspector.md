@@ -150,6 +150,27 @@ screen material dropped from Assets) appends a [Screen-mode material](models-and
 and **Reset to default order** returns to the renderer's order. Motion blur, auto-exposure and the
 final tonemap are fixed: they run before and after this list.
 
+**Camera preview** — while a camera is selected, a card beside it in the viewport shows what it sees, drawn as the
+application will draw it. The card sits clear of the camera's gizmo, and while the camera is off screen it waits in
+the view's bottom-right corner. Its title bar names the camera and the shape it is drawn at: the shape of the
+viewport the last time you played, or the Play window's size (Options ▸ Publish) when Play runs in a window of its
+own. Switch it off with the eye menu's **Camera preview** row; its Runtime switch shows it in Simulate too.
+
+The card has the camera's lens and shape, its render layers and the lights it is lit by, its post chain and screen
+materials, its own exposure (metered from its own picture, with the exposure volumes round the camera) and its own
+sun shadow. Studio's grid, icons, gizmos and helpers are left out. It differs from Play in these ways:
+
+- It draws nothing that keeps a history from frame to frame: no clouds, volumetric fog, fluid volumes, screen-space
+  reflections or SSIL, and no TAA or motion blur. It is smoothed with FXAA instead.
+- Its sun shadow is one map over the whole view, coarser than the cascades Play draws.
+- Detail levels, terrain detail, texture streaming and the spot and point shadows follow the editing view, so an
+  object only the camera sees can show at lower detail. Foliage follows the camera's own view.
+- It shows the scene, not the application's screen UI. World-space UI panels show.
+- Nodes hidden with **Hide** or **Isolate** stay hidden.
+
+Each card costs about one more scene render a frame while a camera is selected: its `cameraPreview.*` rows in
+Options ▸ Engine ▸ Performance show what.
+
 #### Camera Rig
 
 Drives its child camera's position and rotation every frame, so edit the boom here rather than moving the

@@ -355,7 +355,9 @@ export class ForwardPass {
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
         // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree,
-        // or the parts Studio selected, and the part under its pointer.
+        // or the parts Studio selected, and the part under its pointer. Not in the camera preview card, which shows
+        // the application's picture (FrameView.feed).
+        if (this._view.feed) return;
         const selection = this._sys.overlays.selectionToDraw(scene);
         this._passes.scope('outlineMask');
         this._sys.overlays.renderSelectionMask(selection.primary, selection.others, selection.hover);
@@ -499,7 +501,8 @@ export class ForwardPass {
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
         // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree,
-        // or the parts Studio selected, and the part under its pointer.
+        // or the parts Studio selected, and the part under its pointer. Not in the camera preview card (FrameView.feed).
+        if (this._view.feed) return;
         const selection = this._sys.overlays.selectionToDraw(scene);
         this._sys.overlays.renderSelectionMask(selection.primary, selection.others, selection.hover);
     }

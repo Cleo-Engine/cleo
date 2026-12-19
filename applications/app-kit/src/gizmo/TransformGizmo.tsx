@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { vec3, mat4, quat } from 'gl-matrix';
 import { Raycaster, type CleoEngine, type Node, type Scene } from 'cleo';
 import { captureViewport, releaseViewport, isViewportCaptured } from '../utils/pointerCapture';
-import { gizmoWorldScale, effectiveGizmoSpace } from './gizmoMath';
+import { gizmoWorldScale, effectiveGizmoSpace, GIZMO_SCREEN_SIZE } from './gizmoMath';
 import { buildPickShapes, pickHandle, type GizmoFrame, type HandleId } from './gizmoPick';
 import { buildHandles, placeHandles, tintHandles, thickenHandles, type GizmoHandle } from './gizmoHandles';
 import type { GizmoMode, GizmoSpace } from './types';
@@ -78,9 +78,6 @@ export interface TransformGizmoViewProps {
 }
 
 const plainCall = <T,>(fn: () => T): T => fn();
-
-/** Fraction of the viewport's height the gizmo spans, whatever the camera or the distance. */
-const GIZMO_SCREEN_SIZE = 0.18;
 
 export default function TransformGizmoView({
     instance, scene: editorScene, bus: eventEmitter, selectedNodeId, mode: gizmoMode, space: gizmoSpace,

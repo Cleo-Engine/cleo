@@ -612,8 +612,9 @@ export class EditorOverlays {
      */
     public renderEditorOverlay(scene: Scene, helperNodes: ModelNode[], gizmoNodes: ModelNode[]): void {
         // A capture wants the asset and nothing else. `_applyPostProcessing` also returns before the
-        // composite node is ever built, so this is belt and braces — but it is the cheap half.
-        if (this._host.thumbnailMode) return;
+        // composite node is ever built, so this is belt and braces — but it is the cheap half. Nor the camera
+        // preview card, which shows what the application will draw (FrameView.feed): no grid, icon or gizmo.
+        if (this._host.thumbnailMode || this._view.feed) return;
 
         // The overlay buffer is DISPLAY-referred (composited after the post chain), so the programs it
         // shares with the scene — basic, sprites — draw here at pre-exposure 1, not the frame's.

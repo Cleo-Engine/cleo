@@ -632,6 +632,15 @@ export class PostEffects {
      * focus across the whole frame on the exact frame something despawned.
      */
     private _resolveFocusDistance(scene: Scene): number {
+        // Studio's camera preview card focuses as its own camera does, at once: the memo below is the main view's.
+        const feed = this._view.feed;
+        if (feed) {
+            const target = feed.focusTargetId ? feed.focusTarget : null;
+            if (!target) return this.dofFocusDistance;
+            const v = this._view.camera.viewMatrix;
+            const distance = focusDistanceToTarget(this._view.camera.position, vec3.fromValues(-v[2], -v[6], -v[10]), target.worldPosition);
+            return distance > 0.01 ? distance : this.dofFocusDistance;
+        }
         const node = scene.activeCamera;
         const targetId = node?.focusTargetId ?? null;
         if (!targetId) {

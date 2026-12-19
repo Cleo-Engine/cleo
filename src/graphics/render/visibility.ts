@@ -177,10 +177,11 @@ export class Visibility {
     /**
      * Whether the view being drawn leaves `node` out by its render layers: they do not meet the view's render
      * mask (FrameView.renderMask, its camera's Renders). Every draw family asks this where it collects its draws,
-     * and the shadow casters where they are gathered.
+     * and the shadow casters where they are gathered. Studio's camera preview card (FrameView.feed) also leaves out
+     * every editor-owned node: it shows what the application will draw, and the application has none.
      */
     public layerHidden(node: Node): boolean {
-        return (node.renderLayers & this._view.renderMask) === 0;
+        return (node.renderLayers & this._view.renderMask) === 0 || (this._view.feed !== null && node.isEditorOwned);
     }
 
     /**

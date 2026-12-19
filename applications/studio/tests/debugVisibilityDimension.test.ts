@@ -8,11 +8,11 @@ import { overlayDimensionOf } from '../src/utils/sceneDimension';
 import { box2DCategory } from '../src/utils/editorHelpers';
 
 // The viewport's eye menu offers the rows that mean something for the scene on screen. A 2D scene drawn by
-// the flat 2D frame has no skeletons, animation cards, foliage or wind; everything else (collision, triggers, icons,
+// the flat 2D frame has no skeletons, animation cards, camera preview, foliage or wind; everything else (collision, triggers, icons,
 // bounds, particles, UI, the grid) is shared. A 3D scene has no tile collision
 // or light occluders (its tilemaps are drawn by the 3D pipeline and collide in 3D; it has no 2D shadows).
 
-const THREE_D_ONLY: DebugCategory[] = ['skeleton', 'animation', 'foliageColliders', 'windField'];
+const THREE_D_ONLY: DebugCategory[] = ['skeleton', 'animation', 'cameraPreview', 'foliageColliders', 'windField'];
 const TWO_D_ONLY: DebugCategory[] = ['tileCollision', 'lightOccluders'];
 const allOn = (): DebugVisibility => {
     const v = defaultDebugVisibility();
@@ -53,7 +53,10 @@ describe('debug overlay rows by dimension', () => {
         expect(effectiveDebugVisibility(defaults, '3D').lightOccluders).toEqual({ editor: false, runtime: false });
         defaults.lightOccluders = { editor: false, runtime: false };
         expect(effectiveDebugVisibility(defaults, '3D')).toBe(defaults);
+        // The 3D rows on by default (foliage colliders, the camera preview) are off in a flat 2D scene.
+        expect(effectiveDebugVisibility(defaults, '2D').cameraPreview).toEqual({ editor: false, runtime: false });
         defaults.foliageColliders = { editor: false, runtime: false };
+        defaults.cameraPreview = { editor: false, runtime: false };
         expect(effectiveDebugVisibility(defaults, '2D')).toBe(defaults);
     });
 
@@ -91,6 +94,11 @@ describe('rows of a running game alone', () => {
     it('leaves the other rows both switches, but Runtime where it means nothing', () => {
         expect(switchesFor(meta('colliders'))).toEqual({ editor: true, runtime: true });
         expect(switchesFor(meta('particles'))).toEqual({ editor: true, runtime: false });
+    });
+    it('shows the selected camera\'s preview card while editing unless switched off, and in Simulate only when asked', () => {
+        expect(meta('cameraPreview').label).toBe('Camera preview');
+        expect(switchesFor(meta('cameraPreview'))).toEqual({ editor: true, runtime: true });
+        expect(defaultDebugVisibility().cameraPreview).toEqual({ editor: true, runtime: false });
     });
 });
 

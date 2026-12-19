@@ -335,6 +335,7 @@ export type { BackendKind, DeviceCapabilities } from "./graphics/rhi/device";
 export { readHardwareInfo, type HardwareInfo } from "./graphics/rhi/hardwareInfo";
 export { Renderer, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "./graphics/renderer";
 export type { SkeletonOverlay, RenderSettings, QualityPreset, ToneMapper, Pipeline2D } from "./graphics/renderer";
+export type { CameraPreviewSpec, CameraPreviewView } from "./graphics/render/cameraPreview";
 export { Skybox } from "./graphics/skybox";
 export { Texture } from "./graphics/texture";
 // Studio authors these: a texture asset's settings compile down to a TextureConfig.

@@ -12,6 +12,12 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Camera preview.** Selecting a camera shows a card beside it in the viewport with what it sees, drawn as the
+  application will draw it: its lens and shape (the viewport's when you last played, or the Play window's), render
+  and light layers, post chain and screen materials, its own exposure and sun shadow, and none of Studio's helpers.
+  It leaves out clouds, volumetric fog, fluids, SSR, SSIL and TAA, as the split viewport's camera panes do. The eye
+  menu's **Camera preview** row switches it off, or on in Simulate. Engine: `Renderer.setCameraPreview` *(experimental)*.
+
 - **Move a camera to the view.** A camera's Transform card has **Move to View**, which puts the camera where the
   viewport is, looking the same way, so a shot is framed by flying the view there. It copies the focused pane's view,
   position and rotation only, and it is undone like any transform edit.

@@ -260,9 +260,10 @@ export const PASS_LABEL_TO_SCOPE: Readonly<Record<string, RenderPass>> = {
 
 /**
  * The views whose passes report apart from the main view's, by the prefix their labels and scopes carry while they
- * render (Device.timedPassPrefix, PassEncoder.setViewScope): `preview:geometry` is the `preview.geometry` row.
+ * render (Device.timedPassPrefix, PassEncoder.setViewScope): `preview:geometry` is the `preview.geometry` row. `preview`
+ * is a split viewport's panes, `cameraPreview` Studio's camera preview card.
  */
-export const VIEW_SCOPES = ['preview'] as const;
+export const VIEW_SCOPES = ['preview', 'cameraPreview'] as const;
 export type ViewScope = typeof VIEW_SCOPES[number];
 
 /** The scope a pass label reports under, or a `pass:` row of its own when there is no honest scope. */

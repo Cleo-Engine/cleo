@@ -787,7 +787,8 @@ export class ShadowPasses {
         // Cloud shadows ride the directional term, so every program that shades with the sun gets them. Only when
         // that is the sky's sun: the clouds shadow the light they are lit by, not a view's IR flood.
         this._shaderManager.setUniform('u_cloudShadowSun',
-                                       probe || this._view.sun === this._view.skySun ? this._cloudShadowSun : ShadowPasses._NO_CLOUD_SHADOW);
+                                       (probe && !this._view.feed) || this._view.sun === this._view.skySun
+                                           ? this._cloudShadowSun : ShadowPasses._NO_CLOUD_SHADOW);
         this._shaderManager.setUniform('u_cloudShadowSlab', this._cloudShadowSlab);
         this._shaderManager.setUniform('u_cloudShadowShape', this._cloudShadowShape);
         this._shaderManager.setUniform('u_cloudShadowWind', this._cloudShadowWind);
@@ -1069,8 +1070,9 @@ export class ShadowPasses {
      */
     private _ensureShadowCasters(scene: Scene): void {
         // A probe capture sees every layer; a view casts what it draws (FrameView.renderMask): an object it does not
-        // show casts no shadow into it either. `shadowOnly` nodes, which no view draws, cast into every view.
-        const mask = this._captureCasters ? -1 : this._view.renderMask;
+        // show casts no shadow into it either. `shadowOnly` nodes, which no view draws, cast into every view. A capture
+        // drawing for a view (the camera preview card's map) casts what that view draws.
+        const mask = this._captureCasters ? this._captureMask : this._view.renderMask;
         // And per sun: each caster's reach is along it (a view lit by other layers can have another).
         if (this._castersFrame === this._view.frameIndex && this._castersScene === scene && this._castersMask === mask
             && this._castersLight === this.shadowLight) return;
@@ -2331,6 +2333,8 @@ export class ShadowPasses {
     public static readonly PROBE_SHADOW_MARGIN = 20;
     /** Gathering casters for a probe capture: none are dropped for the main camera's occlusion volumes. */
     private _captureCasters: boolean = false;
+    /** The render layers a capture's casters are gathered on: every one for a probe, a view's for the preview card. */
+    private _captureMask: number = -1;
 
     /** The cascade array the lighting binds: the probe's own map while a capture reads it. */
     public get cascadeTexture(): Texture {
@@ -2362,13 +2366,13 @@ export class ShadowPasses {
      */
     public renderProbeShadows(scene: Scene, centre: ArrayLike<number>, radius: number,
                               map: ProbeShadowMap = this._probeMap, resolution: number = this.probeShadowResolution,
-                              terrain: 'blocks' | 'finest' = 'blocks'): boolean {
+                              terrain: 'blocks' | 'finest' = 'blocks', light?: LightNode | null, casterMask: number = -1): boolean {
         if (this._activeProbeMap === map) this._activeProbeMap = null;
         map.ready = false;
         if (!this.shadowsEnabled || this.shadowsSuppressed || !this._host.deviceReady) return false;
         // Only a light that bakes is captured into probes (LightNode.bake, on the Default layer), its shadow with
-        // it: the bake's sun (render/viewSun.ts), when it casts.
-        const sun = resolveBakeSun(scene.lights);
+        // it: the bake's sun (render/viewSun.ts), when it casts. A view's map is drawn for the sun it names.
+        const sun = light === undefined ? resolveBakeSun(scene.lights) : light;
         if (!sun || !sun.castShadows) return false;
         const size = Math.max(256, Math.min(4096, 1 << Math.round(Math.log2(Math.max(1, resolution)))));
         map.fbo ??= new LayeredDepthFramebuffer();
@@ -2377,6 +2381,7 @@ export class ShadowPasses {
         const previous = this.shadowLight;
         this.shadowLight = sun;
         this._captureCasters = true;
+        this._captureMask = casterMask;
         this._castersFrame = -1;
         try {
             this._ensureShadowCasters(scene);
@@ -2405,12 +2410,55 @@ export class ShadowPasses {
         } finally {
             this._layerLodMode = 'camera';
             this._captureCasters = false;
+            this._captureMask = -1;
             // The frame's cascades gather their own casters again, through the camera's occlusion volumes.
             this._castersFrame = -1;
             this.shadowLight = previous;
         }
         return true;
     }
+
+    // ---- The camera preview card's sun shadow ---------------------------------------------------
+    // Studio's camera preview card (Renderer.setCameraPreview) looks from somewhere the cascades were not fit to, and
+    // refitting them for it would cost the editing view its staggered cascades every frame (they would all have to be
+    // drawn again for it). So the card draws one map of its own, the probe captures' way: one layer fit round the part
+    // of its view the shadows reach, for its own sun, of what it draws. Coarser than the cascades Play draws.
+
+    /** The camera preview card's sun shadow map. */
+    private readonly _viewMap = new ProbeShadowMap();
+    /** Texels on a side of the camera preview card's map. */
+    public viewShadowResolution: number = 2048;
+
+    /**
+     * Draw the camera preview card's sun shadow, `sun` round `centre` (`radius` metres), of the casters on its render
+     * layers (FrameView.renderMask), and make the lighting read it until {@link endViewShadows}. False, and nothing
+     * read, when there is nothing to draw: no casting sun, or shadows off.
+     */
+    public beginViewShadows(scene: Scene, sun: LightNode, centre: ArrayLike<number>, radius: number): boolean {
+        this._viewMapPrevious = this._activeProbeMap;
+        const drawn = this.renderProbeShadows(scene, centre, radius, this._viewMap, this.viewShadowResolution, 'finest', sun,
+                                              this._view.renderMask);
+        if (!drawn) return false;
+        this._activeProbeMap = this._viewMap;
+        return true;
+    }
+
+    /** The lighting reads what it read before {@link beginViewShadows} again: the card is drawn. */
+    public endViewShadows(): void {
+        if (this._activeProbeMap === this._viewMap) this._activeProbeMap = this._viewMapPrevious;
+        this._viewMapPrevious = null;
+    }
+    /** The map the lighting read when the card began, put back by {@link endViewShadows}. */
+    private _viewMapPrevious: ProbeShadowMap | null = null;
+
+    /** Free the camera preview card's map: the card is closed. */
+    public releaseViewShadows(): void {
+        if (this._activeProbeMap === this._viewMap) this._activeProbeMap = null;
+        this._viewMap.delete();
+    }
+
+    /** The camera preview card's map, once drawn (tests, the memory estimate). */
+    public get viewShadowFBO(): LayeredDepthFramebuffer | null { return this._viewMap.fbo; }
 
     /** Read `map` (the light probes' by default), as its last `renderProbeShadows` drew it. True when it did. */
     public activateProbeShadows(map: ProbeShadowMap = this._probeMap): boolean {

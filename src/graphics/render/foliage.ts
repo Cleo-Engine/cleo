@@ -551,20 +551,27 @@ export class FoliagePasses {
      * own frustum sees. A preview inherits the editing view's detail choices the way it inherits model LOD:
      * those live on the cells and nodes, and an orthographic preview has no distance to choose by. Writes
      * nothing the editing view keeps: no `cell.visible`, `cell.lod`, `sortEye` or `layer.buckets`.
+     *
+     * Studio's camera preview card (FrameView.feed) admits by its OWN eye instead (the frame put it in `lodEye`):
+     * every cell within the layer's draw distance of its camera, as the application will draw from there, whether
+     * or not the editing view, which can stand far off, admitted it.
      */
     public preparePreview(scene: Scene): void {
         // Drawing the editing view's own batches: nothing to cull or pack.
         if (this._mirrorsEditing()) return;
         const visibility = this._sys.visibility;
+        const ownEye = this._view.feed !== null;
         for (const layer of this._layers(scene, 2, false, true)) {
             let buckets = this._previewBuckets.get(layer);
             if (!buckets) { buckets = []; this._previewBuckets.set(layer, buckets); }
             buckets.length = 0;
-            const bands = this._foliageBands.get(layer);
+            const cullDistance = foliageEffectiveCull(layer, this.foliageCullDistance);
+            const maxD2 = cullDistance > 0 ? cullDistance * cullDistance : Infinity;
+            const bands = this._foliageBands.get(layer) ?? (ownEye ? foliageLodBands(layer, cullDistance) : undefined);
             if (layer.count === 0 || !layer.initialized || !bands) continue;
             const billboardBucket = layer.levels.length;
             for (const cell of layer.cells) {
-                if (!cell.visible) continue;
+                if (ownEye ? visibility.aabbDistSq(this._view.lodEye, cell.min, cell.max) > maxD2 : !cell.visible) continue;
                 if (visibility.frustumCulling && !visibility.frustum.intersectsAABB(cell.min, cell.max)) continue;
                 // The editing view's detail eye: a preview frame leaves `lodEye` as that view set it.
                 this._placeCell(buckets, bands, billboardBucket, this._view.lodEye, cell);

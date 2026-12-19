@@ -1,5 +1,6 @@
 import { mat4, vec3 } from 'gl-matrix';
 import type { Camera } from '../../core/camera';
+import type { CameraNode } from '../../core/scene/nodes/cameraNode';
 import type { LightNode } from '../../core/scene/nodes/lightNode';
 import type { Scene } from '../../core/scene/scene';
 import type { PaneCulling } from './viewLayout';
@@ -39,6 +40,14 @@ export interface FrameView {
      * `PaneCulling`), or null. Visibility, foliage and the light grid read it; null outside a preview.
      */
     previewCulling: PaneCulling | null;
+    /**
+     * While Studio's camera preview card renders (Renderer.setCameraPreview), the camera node it shows: a preview
+     * (`preview` is set too) drawn as the application will draw it, not as an editing view. It takes that camera's
+     * post chain, screen materials, exposure (its own metering and adaptation), sun shadow (a map of its own) and
+     * detail eye, and draws nothing of Studio's: no editor-owned node, grid, icon, gizmo or selection outline. Null
+     * for every other view.
+     */
+    feed: CameraNode | null;
     /**
      * The point this frame measures detail from (LOD, draw distance, foliage admission and dissolve): the
      * camera, or for an orthographic one `Camera.detailDistance` ahead of it. Set by the frame for the
@@ -184,6 +193,7 @@ export function createFrameView(): FrameView {
         preview: false,
         mainPane: true,
         previewCulling: null,
+        feed: null,
         lodEye: vec3.create(),
         cubeFace: false,
         taaJitterActive: false,

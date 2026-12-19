@@ -122,10 +122,11 @@ describe('the preview path', () => {
         // The radiance copy (render/sceneRadiance.ts); `capture` names more than one method.
         const radiance = readFileSync(join(__dirname, '..', 'src', 'graphics', 'render', 'sceneRadiance.ts'), 'utf-8');
         expect(methodBody('capture', radiance)).toContain('this._view.preview) return;');
-        expect(methodBody('_meterScene')).toContain('this._view.preview) return;');
+        // A pane borrows the editing view's exposure; the camera preview card meters its own (tests/cameraPreview).
+        expect(methodBody('_meterScene')).toContain('(this._view.preview && !this._view.feed)) return;');
         expect(methodBody('_renderDeferred')).toContain("!this._view.preview && this._passes.beginPass('ssr')");
         expect(methodBody('renderForwardOverlay')).toContain("!this._view.preview && !this._sky.cloudSkyActive(scene)");
-        expect(methodBody('_applyPostProcessing')).toContain('if (!this._view.preview) this._autoExposure.resolveExposure();');
+        expect(methodBody('_applyPostProcessing')).toContain('if (!this._view.preview || this._view.feed) this._autoExposure.resolveExposure();');
     });
 
     it('draws no gizmo handles in a preview', () => {

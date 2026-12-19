@@ -6,6 +6,7 @@ import { Scene } from '../core/scene/scene';
 import { LightNode } from '../core/scene/nodes/lightNode';
 import type { LightProbeNode } from '../core/scene/nodes/lightProbeNode';
 import type { Node } from '../core/scene/nodes/node';
+import type { CameraNode } from '../core/scene/nodes/cameraNode';
 import { type ExposureCurveKey, REFERENCE_ILLUMINANCE } from './lighting';
 import { lightFlickerClock } from './lightFlicker';
 import { Mesh } from './mesh';
@@ -57,7 +58,8 @@ import { ViewProjection } from './render/viewProjection';
 import { QUALITY_TIERS, FXAA_SEARCH_STEPS, clampFinite } from './render/settingsTypes';
 import type { DebugView, OcclusionMode, QualityPreset, ToneMapper, RenderSettings, TaaHistoryFilter, FxaaQuality, SkeletonOverlay, Pipeline2D, ReferenceBackdrop } from './render/settingsTypes';
 import { TemporalPasses } from './render/temporal';
-import { AutoExposure } from './render/autoExposure';
+import { AutoExposure, ExposureViewState } from './render/autoExposure';
+import { cameraPreviewShadowSphere, cameraPreviewTargetSize, type CameraPreviewSpec } from './render/cameraPreview';
 import { PostEffects, type PostStage } from './render/postEffects';
 import type { VolumetricCloudPasses } from './render/clouds';
 import type { DecalPasses } from './render/decals';
@@ -1556,12 +1558,17 @@ export class Renderer {
         // The preview panes of a split viewport, after everything the editing view stamps for its next frame
         // and before the frame counter moves, so every "written last frame" check it makes still sees its own.
         this._renderPreviews(scene);
+        // Studio's camera preview card, the same way, and over the panes.
+        this._renderCameraPreview(scene);
 
         // Sacrificial trailing scope: whichever query is LAST in a frame absorbs the driver's
         // end-of-frame drain, which would otherwise be charged to `present`.
         this._passes.scope('frameEnd');
 
         this._autoExposure.readExposureSample();
+        // The camera preview card's meter, into its own exposure.
+        if (this._cameraPreviewDrawn)
+            this._autoExposure.withViewState(this._cameraPreviewExposure, () => this._autoExposure.readExposureSample());
 
         // Close the last open GPU scope and read back whichever earlier frames have resolved. Must be
         // the final thing in the frame: results are collected from frames already retired, never waited
@@ -1719,9 +1726,12 @@ export class Renderer {
             const mat = landscape.terrain.material;
             if (mat instanceof CustomMaterial) ensureCustomShader(mat);
         }
-        // Screen-space post-process materials live on the active camera, not on meshes.
+        // Screen-space post-process materials live on the active camera, not on meshes; and on the camera Studio's
+        // preview card shows.
         const screenMats = scene.activeCamera?.screenMaterials;
         if (screenMats) for (const mat of screenMats) ensureCustomShader(mat);
+        const cardMats = this._cameraPreview?.camera.screenMaterials;
+        if (cardMats) for (const mat of cardMats) ensureCustomShader(mat);
     }
 
     private _ensurePackedTextures(scene: Scene): void {
@@ -1766,6 +1776,8 @@ export class Renderer {
         for (const node of scene.landscapes) this._ensurePanoramaCubes(node.terrain.material);
         const screenMats = scene.activeCamera?.screenMaterials;
         if (screenMats) for (const mat of screenMats) this._ensurePanoramaCubes(mat);
+        const cardMats = this._cameraPreview?.camera.screenMaterials;
+        if (cardMats) for (const mat of cardMats) this._ensurePanoramaCubes(mat);
         this._sky.panoramas.sweep(this._view.frameIndex);
     }
 
@@ -2042,6 +2054,107 @@ export class Renderer {
         return this._panesLive ? this._paneRects[0].h : this._canvas.clientHeight;
     }
 
+    // --- Studio's camera preview card (render/cameraPreview.ts) -------------------------------------
+
+    /** The card Studio asked for, or null. */
+    private _cameraPreview: CameraPreviewSpec | null = null;
+    /** Its picture, larger than it shows and with a mip chain (`cameraPreviewTargetSize`). Null until first drawn. */
+    private _cameraPreviewTarget: Framebuffer | null = null;
+    /** Its post chain's buffers: its camera's chain, not the panes' or the editing view's. */
+    private readonly _cameraPreviewPostPool = new FramebufferPool();
+    /**
+     * Its exposure: metered and adapted to what its camera sees, apart from the editing view's. Replaced, not reset,
+     * for another camera: a readback still in flight lands in the old one.
+     */
+    private _cameraPreviewExposure = new ExposureViewState();
+    /** The sphere its sun shadow is fit round, reused. */
+    private readonly _cameraPreviewSphere = { center: vec3.create(), radius: 0 };
+    /** Whether the card was drawn this frame: its meter is read at the end of it. */
+    private _cameraPreviewDrawn = false;
+
+    /**
+     * Show `spec.camera`'s picture on Studio's camera preview card, or nothing (`null`). Each frame, after the editing
+     * view and any split panes, the renderer asks `spec.place` where the card goes, draws the camera there as the
+     * application will draw it (its aspect, render and light layers, post chain and screen materials, its own exposure
+     * and sun shadow; no editor-owned node or Studio chrome), and puts the picture on the canvas. It leaves out what
+     * keeps history (TAA, motion blur, clouds, volumetric fog, SSR and SSIL accumulation, fluids) as the panes do, and
+     * takes the editing view's model and terrain detail, texture streaming and spot and point shadows.
+     * @experimental
+     */
+    public setCameraPreview(spec: CameraPreviewSpec | null): void {
+        const was = this._cameraPreview;
+        this._cameraPreview = spec;
+        if (spec && was && spec.camera === was.camera) return;
+        // Another camera, or none: its exposure starts over, and a closed card frees what it held.
+        for (const fbo of this._cameraPreviewExposure.exposureFBOs) fbo.destroy();
+        this._cameraPreviewExposure = new ExposureViewState();
+        if (!spec) {
+            this._cameraPreviewTarget?.destroy();
+            this._cameraPreviewTarget = null;
+            this._cameraPreviewPostPool.destroy();
+            this._shadows.releaseViewShadows();
+        }
+    }
+
+    /**
+     * The camera the card shows, or null.
+     * @experimental
+     */
+    public get cameraPreviewCamera(): CameraNode | null { return this._cameraPreview?.camera ?? null; }
+
+    /**
+     * The camera preview card (`setCameraPreview`), after the panes: placed by Studio in the editing view, drawn through
+     * the preview path as its camera's application view (FrameView.feed), and put on the canvas there.
+     */
+    private _renderCameraPreview(scene: Scene): void {
+        this._cameraPreviewDrawn = false;
+        const spec = this._cameraPreview;
+        if (!spec || this._thumbnailMode || this._movie.active || this._view.capturing || this._capture.presentTarget) return;
+        const node = spec.camera;
+        // Not a camera of another scene, nor the one the editing view already looks through.
+        if (node.scene !== scene || node.markForRemoval || node === scene.activeCamera) return;
+        const width = Math.round(spec.width), height = Math.round(spec.height);
+        if (!(width > 0 && height > 0)) return;
+        // Where it goes, with the matrices the editing view was drawn with this frame (restored after any pane).
+        const view = this._panesLive && this._layout ? this._paneRects[this._layout.primary]
+            : { x: 0, y: 0, w: this._canvas.width, h: this._canvas.height };
+        if (!view) return;
+        let at: { x: number; y: number } | null = null;
+        try {
+            at = spec.place({ width: view.w, height: view.h, viewProj: this._view.viewProj });
+        } catch (e) {
+            Logger.error(e, 'Renderer');
+        }
+        if (!at || width > view.w || height > view.h) return;
+
+        const [tw, th] = cameraPreviewTargetSize(width, height, this._renderWidth, this._renderHeight);
+        let target = this._cameraPreviewTarget;
+        if (!target) target = this._cameraPreviewTarget = new Framebuffer({ colorTextureOptions: { mipMap: true }, depth: false });
+        if (target.width !== tw || target.height !== th) target.create(tw, th);
+
+        // As before a pane: what the frame recorded goes first, so this view's queue writes land after its draws.
+        this._passes.flushFrameEncoder(true);
+        this._passes.setViewScope('cameraPreview');
+        try {
+            this._withPreviewState(scene, node.camera, target, null, false, () => this._renderPreviewView(scene), node);
+        } finally {
+            this._passes.endScope();
+            this._passes.setViewScope(null);
+        }
+        this._cameraPreviewDrawn = true;
+        this._passes.generateMipsAfterRender(target.colors[0]);
+
+        // Onto the canvas at its place in the editing view, kept inside it.
+        const x = Math.round(view.x + Math.min(Math.max(at.x, 0), view.w - width));
+        const y = Math.round(view.y + Math.min(Math.max(at.y, 0), view.h - height));
+        const screen = this._passes.screenTarget();
+        const pass = this._passes.beginFullscreenPass(screen, 'paneBlit', false);
+        pass.setViewport(...paneViewport({ x, y, w: width, h: height }, screen.height, device.capabilities.conventions.originTopLeft));
+        this._fullscreen.bind(pass, 'screen', ScreenProgram, [target.colors[0]]);
+        this._passes.drawFullscreen(pass);
+        this._passes.endFullscreenPass(pass);
+    }
+
     // --- Split viewport (render/viewLayout.ts) ----------------------------------------------------
 
     /** The split Studio asked for, or null for one view filling the canvas. */
@@ -2119,15 +2232,23 @@ export class Renderer {
      * back a frame or more after the view that asked for them.
      */
     private static readonly CULL_SETTLE_FRAMES = 3;
+    /** The editing view's detail eye, kept across the camera preview card, which draws from its own. */
+    private readonly _previewSavedEye = vec3.create();
     /** The editing view's matrices, kept across a preview. */
     private readonly _previewSaved = {
         viewProj: mat4.create(), invViewProj: mat4.create(), invStable: mat4.create(),
         jitteredCam: mat4.create(), jitteredView: mat4.create(),
     };
 
-    /** What the split viewport's own buffers hold, for the memory estimate: the pane images and the previews' post pool. */
+    /**
+     * What the split viewport's own buffers hold, for the memory estimate: the pane images and the previews' post pool;
+     * and the camera preview card's image, post pool and shadow map.
+     */
     private _viewBytes(): number {
-        let bytes = this._previewPostPool.byteSize;
+        let bytes = this._previewPostPool.byteSize + this._cameraPreviewPostPool.byteSize;
+        if (this._cameraPreviewTarget) for (const c of this._cameraPreviewTarget.colors) bytes += c.byteSize;
+        const cardShadow = this._shadows.viewShadowFBO;
+        if (cardShadow) bytes += cardShadow.texture.byteSize;
         for (const fbo of this._paneTargets) {
             if (!fbo) continue;
             for (const c of fbo.colors) bytes += c.byteSize;
@@ -2252,9 +2373,12 @@ export class Renderer {
 
     /**
      * Swap the frame view to a preview camera for `body`, and back, with everything it must not keep.
-     * `culling` is what of the editing view's culling the preview shows (FrameView.previewCulling).
+     * `culling` is what of the editing view's culling the preview shows (FrameView.previewCulling). `feed` is the camera
+     * node Studio's camera preview card shows (FrameView.feed), drawn as the application will draw it: its own exposure
+     * (`_cameraPreviewExposure`, metered and adapted apart from the editing view's), its detail eye, its sun shadow.
      */
-    private _withPreviewState(scene: Scene, camera: Camera, target: Framebuffer, culling: PaneCulling | null, main: boolean, body: () => void): void {
+    private _withPreviewState(scene: Scene, camera: Camera, target: Framebuffer, culling: PaneCulling | null, main: boolean, body: () => void,
+                              feed: CameraNode | null = null): void {
         const view = this._view, saved = this._previewSaved;
         const editingCamera = view.camera, editingMain = view.mainPane;
         const hadPrev = view.hasPrevViewProj, jitter = view.taaJitterActive;
@@ -2262,6 +2386,9 @@ export class Renderer {
         const renderMask = view.renderMask, lightMask = view.lightMask, sun = view.sun;
         const baked = view.bakedLighting, sky = view.skyLighting;
         const shadowLight = this._shadows.shadowLight, shadowsActive = this._shadows.shadowsActive;
+        // The card's: the editing view's exposure and detail eye, which it replaces with its own.
+        const exposure = view.exposure;
+        vec3.copy(this._previewSavedEye, view.lodEye);
         mat4.copy(saved.viewProj, view.viewProj);
         mat4.copy(saved.invViewProj, view.invViewProj);
         mat4.copy(saved.invStable, view.invViewProjStable);
@@ -2273,11 +2400,29 @@ export class Renderer {
         view.camera = camera;
         view.hasPrevViewProj = false;
         view.taaJitterActive = false;
+        view.feed = feed;
         this._applyViewLayers(scene, camera);
         this._previewTarget = target;
         try {
-            body();
+            if (feed) {
+                // Its exposure: where it last stood, or the editing view's the first time, until its own meter reads.
+                const state = this._cameraPreviewExposure;
+                if (state.exposureFBOs.length === 0) {
+                    state.exposureFBOs = [new Framebuffer({ colorTextureOptions: { mipMap: false } }),
+                                          new Framebuffer({ colorTextureOptions: { mipMap: false } })];
+                    for (const fbo of state.exposureFBOs) fbo.create(1, 1);
+                    state.lastSceneExposure = exposure;
+                }
+                view.exposure = state.lastSceneExposure;
+                this._autoExposure.withViewState(state, body);
+            } else {
+                body();
+            }
         } finally {
+            if (feed) this._shadows.endViewShadows();
+            view.exposure = exposure;
+            vec3.copy(view.lodEye, this._previewSavedEye);
+            view.feed = null;
             view.renderMask = renderMask;
             view.lightMask = lightMask;
             view.sun = sun;
@@ -2301,10 +2446,16 @@ export class Renderer {
         }
     }
 
-    /** One preview pane, under `_withPreviewState`: the 3D frame's per-camera half, with nothing temporal. */
+    /**
+     * One preview pane, or the camera preview card, under `_withPreviewState`: the 3D frame's per-camera half, with
+     * nothing temporal.
+     */
     private _renderPreviewView(scene: Scene): void {
         const camera = this._view.camera;
-        camera.resize(this._renderWidth, this._renderHeight);
+        // The card is drawn at its own aspect (the application's), into the frame's buffers: its present resizes it.
+        const card = this._view.feed ? this._cameraPreview : null;
+        if (card) camera.resize(card.width, card.height);
+        else camera.resize(this._renderWidth, this._renderHeight);
         // No TAA phase (`taaJitterActive` is off), so the jitter is the identity and the raster matrices
         // are the camera's own.
         this._projection.updateJitter();
@@ -2325,14 +2476,24 @@ export class Renderer {
         this._temporal.velocityProducedThisFrame = false;
         this._overlays.overlayDrawn = false;
 
-        // The plants the editing view admitted, as this frustum sees them, packed before any pass opens.
+        // The card measures detail (foliage admission, its dissolves) from its own camera.
+        if (card) this._updateLodEye();
+        // The plants the editing view admitted, as this frustum sees them, packed before any pass opens. The card's:
+        // the ones its own camera admits.
         this._foliage.preparePreview(scene);
         // The cascades, refit around this camera for ITS sun (its Lit by layers may pick another light than the
         // editing view's): the lighting pass picks a layer by THIS view's depth.
         const shadowLight = this._viewShadowLight();
         this._shadows.shadowLight = shadowLight;
         this._shadows.shadowsActive = false;
-        if (shadowLight && this._shadows.shadowsEnabled && this._passes.beginPass('shadows.cascades')) {
+        if (card) {
+            // The card's sun shadow: one map of its own, round the part of its view shadows reach (ShadowPasses
+            // beginViewShadows), so the editing view keeps its staggered cascades.
+            if (shadowLight && this._shadows.shadowsEnabled && this._passes.beginPass('shadows.cascades')) {
+                const sphere = cameraPreviewShadowSphere(camera, camera.ratio, this._shadows.shadowDistance, this._cameraPreviewSphere);
+                this._shadows.beginViewShadows(scene, shadowLight, sphere.center, sphere.radius);
+            }
+        } else if (shadowLight && this._shadows.shadowsEnabled && this._passes.beginPass('shadows.cascades')) {
             this._shadows.requestFullUpdate();
             this._shadows.renderCascades(scene, shadowLight);
             this._shadows.shadowsActive = true;
@@ -2592,6 +2753,7 @@ export class Renderer {
         // resize hands back uninitialized memory" contract above true of the chain buffers too.
         this._postPool.destroy();
         this._previewPostPool.destroy();
+        this._cameraPreviewPostPool.destroy();
         // Every pane's image is now framed for the old size; redraw them all.
         this.markViewsDirty();
     }
@@ -2746,8 +2908,9 @@ export class Renderer {
         // BEFORE the thumbnail branch below, so an offscreen capture gets the authored exposure rather
         // than the scene's last metered one. See `_autoExposure.resolveExposure`. Not for a preview pane:
         // it shows the editing view's exposure, and resolving at its eye would re-read the exposure
-        // volumes there and could re-seed the adaptation.
-        if (!this._view.preview) this._autoExposure.resolveExposure();
+        // volumes there and could re-seed the adaptation. The camera preview card resolves its own, into its own
+        // view state (`_withPreviewState`).
+        if (!this._view.preview || this._view.feed) this._autoExposure.resolveExposure();
 
         // Thumbnail capture resolves straight into the offscreen target and stops — no post chain at
         // all. Those passes hard-write alpha=1, which would destroy the transparency below.
@@ -2780,7 +2943,8 @@ export class Renderer {
         // gates agree by construction; `tests/postEffectDefaults` is what keeps them agreeing.
         // A preview pane runs its chain from a pool of its own: sharing the editing view's would reshape
         // its slots every frame, and trimming it could destroy buffers that view's commands still use.
-        const pool = this._view.preview ? this._previewPostPool : this._postPool;
+        // The camera preview card has one of its own too: its chain is its camera's, unlike the panes'.
+        const pool = this._view.feed ? this._cameraPreviewPostPool : this._view.preview ? this._previewPostPool : this._postPool;
         graph.execute(pool, scope => this._passes.beginPass(scope as RenderPass));
         // Whatever the chain stopped asking for is released rather than left resident — the point of
         // pooling these instead of allocating one buffer per effect up front.
@@ -2850,8 +3014,9 @@ export class Renderer {
         // that through would snap the exposure in one frame instead of easing. Not under a movie's clock,
         // whose step is exact (renderClock.ts).
         // Not in a preview pane, which shows the editing view's exposure: easing again would advance the
-        // adaptation twice a frame, and its clock would hand the editing view's next ease a zero step.
-        if (!this._view.preview) {
+        // adaptation twice a frame, and its clock would hand the editing view's next ease a zero step. The camera
+        // preview card eases its own (its own clock, in its own view state).
+        if (!this._view.preview || this._view.feed) {
             const nowMs = renderNow();
             const exposureCap = renderClockOverridden() ? Infinity : 0.25;
             const dt = Math.min(exposureCap, Math.max(0, (nowMs - this._autoExposure.lastExposureMs) / 1000));
@@ -2866,10 +3031,12 @@ export class Renderer {
         // Skipped whole on a preview surface: `src` never advances, so the head the scene was composed
         // into is what `present` resolves, and no effect buffer is ever asked for — the pool allocates
         // nothing rather than allocating and then not drawing into it.
-        // Skipped in a preview pane too: the chain is the ACTIVE camera's, and its DoF keeps a focus memo.
-        const materials = this._postProcessingAllowed && !this._view.preview ? (scene.activeCamera?.screenMaterials ?? []) : [];
-        const chain = this._postProcessingAllowed && !this._view.preview
-            ? resolvePostChain(scene.activeCamera?.postChain, materials.length) : [];
+        // Skipped in a preview pane too: the chain is the ACTIVE camera's, and its DoF keeps a focus memo. The camera
+        // preview card runs ITS camera's chain, as the application will (its DoF focuses at once, PostEffects).
+        const postCamera = this._view.feed ?? (this._view.preview ? null : scene.activeCamera);
+        const materials = this._postProcessingAllowed && postCamera ? (postCamera.screenMaterials ?? []) : [];
+        const chain = this._postProcessingAllowed && postCamera
+            ? resolvePostChain(postCamera.postChain, materials.length) : [];
         // A shader sweep frame (prepareShaders) runs the effects the project can switch on whatever their settings,
         // so their pipelines are built before the scene opens: one turned on in play (depth of field when aiming)
         // would otherwise compile on the spot. Any other effect, switched on later, has its pipelines built off the
@@ -3064,8 +3231,9 @@ export class Renderer {
                     this._debugViews.blitDebugView();
                     return;
                 }
-                // Composite the selection outline over the final image on the way to the screen.
-                if (this._post.outlineActive) { this._post.outlinePass(ctx.read(result), paneTarget); return; }
+                // Composite the selection outline over the final image on the way to the screen. Not on the camera
+                // preview card, which shows the application's picture.
+                if (this._post.outlineActive && !this._view.feed) { this._post.outlinePass(ctx.read(result), paneTarget); return; }
                 this._post.presentPass(ctx.read(result), paneTarget);
             },
         });
@@ -3559,8 +3727,8 @@ export class Renderer {
      * scene's camera to whatever the capture was looking at.
      */
     private _meterScene(): void {
-        // Nor a preview pane, which borrows the editing view's exposure.
-        if (this._thumbnailMode || this._subsystems.capture.presentTarget || this._view.preview) return;
+        // Nor a preview pane, which borrows the editing view's exposure. The camera preview card meters, into its own.
+        if (this._thumbnailMode || this._subsystems.capture.presentTarget || (this._view.preview && !this._view.feed)) return;
         if (!this._autoExposure.meteringActive()) return;
         if (!this._passes.beginPass('exposure')) return;
         this._autoExposure.meterPass();

@@ -46,6 +46,7 @@ import PlayFullscreenButton, { canPlayFullscreen } from "./PlayFullscreenButton"
 import PreviewShapeSwitch from './PreviewShapeSwitch';
 import DebugSkeletonOverlay from "./DebugSkeletonOverlay";
 import AnimationCardsOverlay from "./AnimationCardsOverlay";
+import CameraPreviewOverlay from "./CameraPreviewOverlay";
 import NodeHoverCard from "./viewport/NodeHoverCard";
 
 import { Select, useContextMenu } from "@cleo/app-kit/ui";
@@ -1232,6 +1233,9 @@ export default function EngineViewport() {
             {/* A card over each model that plays an animation, while the application runs and the eye menu's
                 Animation cards Runtime switch is on. Self-gates. */}
             <AnimationCardsOverlay />
+            {/* A card beside the selected camera showing what it shows, as the application will draw it (the eye
+                menu's Camera preview). Self-gates. */}
+            {overRender && <CameraPreviewOverlay />}
             {/* The pointer resting on a node in the scene or a template outlines it and opens a card on it
                 (Options ▸ Studio ▸ Viewport ▸ Hover cards). */}
             {overRender && !isPlayMode && (editorMode === 'scene' || editorMode === 'template') && prefs.hoverCards

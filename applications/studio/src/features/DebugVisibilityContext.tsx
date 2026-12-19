@@ -14,6 +14,7 @@ export type DebugCategory =
   | 'boundingBoxes'
   | 'skeleton'
   | 'animation'
+  | 'cameraPreview'
   | 'foliageColliders'
   | 'windField'
   | 'tileCollision'
@@ -65,6 +66,10 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   // blend space plays. Animations play only while the application runs, so only its Runtime switch does anything; it
   // can be set beforehand.
   { key: 'animation', label: 'Animation cards', runtimeAvailable: true, only: '3D', whileRunning: true },
+  // A card beside the selected camera showing what it shows, as the application will draw it (CameraPreviewOverlay.tsx,
+  // Renderer.setCameraPreview). On by default in Studio; its Runtime switch is Simulate's, where the view is Studio's
+  // camera too (in Play the viewport already looks through the application's).
+  { key: 'cameraPreview', label: 'Camera preview', runtimeAvailable: true, only: '3D' },
   // The colliders foliage props get in Play, drawn on the scattered instances near the camera — the same
   // disc and cap the physics uses — so a trunk collider can be checked against the trunks it stands on.
   { key: 'foliageColliders', label: 'Foliage colliders', runtimeAvailable: true, only: '3D' },
@@ -130,7 +135,7 @@ export function effectiveDebugVisibility(v: DebugVisibility, dim: OverlayDimensi
 
 // These categories default to Editor-on; every other overlay defaults off and is opted into. Runtime is
 // off for all.
-const EDITOR_ON_BY_DEFAULT = new Set<DebugCategory>(['colliders', 'triggers', 'icons', 'foliageColliders', 'lightOccluders', 'particles', 'grid']);
+const EDITOR_ON_BY_DEFAULT = new Set<DebugCategory>(['colliders', 'triggers', 'icons', 'cameraPreview', 'foliageColliders', 'lightOccluders', 'particles', 'grid']);
 
 /**
  * The rows `icons` replaced, one per kind of marker. A blob saved before it has these instead: the one

@@ -298,11 +298,12 @@ export class MaterialBinder {
     private _camHoleLayers = 0;
 
     public updateCameraHole(scene: Scene): void {
-        const see = scene.activeCamera?.seeThrough;
+        // Studio's camera preview card cuts its own camera's hole, as the application will (FrameView.feed).
+        const see = (this._view.feed ?? scene.activeCamera)?.seeThrough;
         // Kept whether or not this view cuts the hole, so a mesh's per-object record does not churn with it.
         this._camHoleLayers = see?.active ? see.layers : 0;
         // Not in Studio's own views, not in captures and thumbnails: only the application camera has a player.
-        if (!see || !see.active || see.strength <= 0 || see.radius <= 0 || this._view.capturing || this._view.preview
+        if (!see || !see.active || see.strength <= 0 || see.radius <= 0 || this._view.capturing || (this._view.preview && !this._view.feed)
             || this._host.thumbnailMode()) {
             this._camHoleStrength = 0;
             return;
