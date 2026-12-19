@@ -59,6 +59,12 @@ for its box is shown shorter (fewer decimals, then `1.2e6`); point at it for the
 Where the node is, relative to its parent, and the world pose that gives it. **Reset** puts it back at the
 origin, unrotated, at scale 1.
 
+On a camera, **Move to View** puts the camera where the viewport is, looking the same way: fly the view until it
+frames the shot, select the camera, and press it. **Ctrl+Z** puts the camera back. It copies the view of the focused
+pane in a split viewport, and only its position and rotation: the camera keeps its own field of view, so the two frame
+the same shot only when their fields of view match. It is unavailable in Play, where the viewport looks through the
+application's camera. In Simulate it works, and like any edit made then it lasts until Stop.
+
 | Field | Meaning |
 |---|---|
 | **Position** | From the parent, in metres. |

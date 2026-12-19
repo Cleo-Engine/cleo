@@ -12,6 +12,10 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Move a camera to the view.** A camera's Transform card has **Move to View**, which puts the camera where the
+  viewport is, looking the same way, so a shot is framed by flying the view there. It copies the focused pane's view,
+  position and rotation only, and it is undone like any transform edit.
+
 - **Video: screens in the world, video in the UI, and cutscenes** *(experimental)*. Import `.mp4`, `.webm`, `.mov`,
   `.m4v` and `.mkv` files, with captions from a `.vtt` or `.srt` file. **Add ▸ Audio & Video ▸ Video Screen** places
   a screen (a quad and a Video node that shows the picture as its glow, its sound coming from the screen); dropping a

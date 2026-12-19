@@ -189,6 +189,15 @@ export function editorCameraOf(instance: CleoEngine | null | undefined): CameraN
   return camera instanceof CameraNode && camera.isEditorOwned ? camera : null
 }
 
+/**
+ * Put `camera` where `view` stands, turned the same way, whatever `camera`'s parent is (the Transform card's Move to
+ * View). Only the pose: the camera keeps its own lens.
+ */
+export function placeAtView(camera: CameraNode, view: CameraNode): void {
+  camera.setWorldPosition(view.worldPosition)
+  camera.setWorldQuaternion(view.worldQuaternion)
+}
+
 const motionOn = () => typeof document === 'undefined' || document.documentElement.dataset.cleoMotion !== 'off'
 
 /** Keep the editing camera's view under `slot` of `scope`. False when there is no Studio camera to keep. */
