@@ -9019,6 +9019,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // puts them back — a script that changed the exposure, or a scene switch, must not leave its look on
   // the scene being edited (whose next save reads the live renderer).
   const playRenderRef = useRef<RenderSettings | null>(null);
+  /**
+   * The shared geometry made before the session started (SharedGeometry.epoch): Stop lets go of what the session made
+   * after it, never what Studio's own scenes still draw (an Element Model's batches share theirs with their ghosts).
+   */
+  const playGeometryEpochRef = useRef(0);
 
   /**
    * Release a play scene being thrown away. Guarded twice on purpose: only the scene this ref is holding
@@ -9369,6 +9374,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     playEntrySceneIdRef.current = openSceneIdRef.current;
     currentPlaySceneIdRef.current = openSceneIdRef.current;
     playRenderRef.current = instance.renderer.getRenderSettings();
+    playGeometryEpochRef.current = SharedGeometry.epoch;
     // A fresh session evaluates every script module afresh: edits made since the last Play apply, and no
     // module state leaks from one session into the next.
     resetScriptModules();
@@ -9473,8 +9479,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance.physics.clear();
     releasePlayScene();
     // Every play scene is gone (setGameHost(null) let go of the preloaded ones): whatever geometry a script's
-    // removed-but-never-disposed model still held goes with them.
-    SharedGeometry.clear();
+    // removed-but-never-disposed model still held goes with them. Only what the session made: clearing it all
+    // destroyed the meshes of the Studio scene's Element Models, which then drew nothing (and their shadows drew a
+    // mesh that was gone).
+    SharedGeometry.clear(playGeometryEpochRef.current);
     resetScriptModules();
     clearAutoloads();
     // The session's globals and scene memory end with it; its saves stay, in the project's Play saves.

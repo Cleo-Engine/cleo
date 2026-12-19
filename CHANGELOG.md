@@ -60,6 +60,13 @@ Sections written before that are generated commit lists.
 
 ### Fixes
 
+- **Element Models stay drawn after Play.** Stop let go of every shared mesh, the editor scene's included, and an
+  Element Model shares its batches' meshes that way: after Play it drew nothing, and its shadow drew a mesh that was
+  gone ("Cannot read properties of null (reading 'handle')", then WebGPU errors). Stop now lets go only of what the
+  session made. A draw of a mesh that was already let go now draws nothing, reported once with where it came from; a
+  frame that throws part-way is dropped rather than submitted with a pass still open; and the Logger's error rows carry
+  their stack.
+
 - **Two directional lights shade, shadow and light the sky with the same one.** A view shaded with the last
   directional light in the scene while it shadowed and lit the sky with the first. Each camera now has one sun: of
   the directional lights it is lit by, the first with Cast Shadows, else the first; the sky follows the light that

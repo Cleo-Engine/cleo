@@ -116,6 +116,30 @@ describe('the shared geometry registry', () => {
         expect(SharedGeometry.hasMesh('g', 'position,uv')).toBe(true);
     });
 
+    it('clears only what was made after a mark: Stop keeps what Studio\'s own scene still draws', () => {
+        // An Element Model in Studio's scene shares each batch with its ghost by key, made before Play.
+        SharedGeometry.acquire('element:batch', () => parseGeometry(cubeArrays()));
+        const studioMesh = SharedGeometry.acquireMesh('element:batch', 'position,normal,uv', () => new Mesh());
+        const kept = vi.spyOn(studioMesh, 'dispose');
+        const mark = SharedGeometry.epoch;
+        // What the play session made, and a script never let go of.
+        SharedGeometry.acquire('play:rock', () => parseGeometry(cubeArrays()));
+        const playMesh = SharedGeometry.acquireMesh('play:rock', 'position,normal,uv', () => new Mesh());
+        const dropped = vi.spyOn(playMesh, 'dispose');
+
+        SharedGeometry.clear(mark);
+        expect(dropped).toHaveBeenCalledTimes(1);
+        expect(SharedGeometry.has('play:rock')).toBe(false);
+        expect(kept).not.toHaveBeenCalled();
+        expect(SharedGeometry.has('element:batch')).toBe(true);
+        expect(SharedGeometry.hasMesh('element:batch', 'position,normal,uv')).toBe(true);
+
+        // With no mark, everything goes.
+        SharedGeometry.clear();
+        expect(kept).toHaveBeenCalledTimes(1);
+        expect(SharedGeometry.stats.geometries).toBe(0);
+    });
+
     it('keys equal content equally, whatever arrays carry it, and different content differently', () => {
         const a = cubeArrays();
         const b = cubeArrays();

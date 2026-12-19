@@ -1081,9 +1081,11 @@ export class Renderer {
             this._visibility.sweeping = true;
             sweep.warmup?.beforeFrame(1 / 60);
         }
+        let drawn = false;
         try {
             if (flat) this._renderFrame2D(scene);
             else this._renderFrame(scene);
+            drawn = true;
         } finally {
             if (sweep) {
                 this._visibility.frustumCulling = culling;
@@ -1092,8 +1094,11 @@ export class Renderer {
                 sweep.rendered++;
             }
             // `finally`, because `_renderFrame` can throw: an encoder left open would leak every pass
-            // recorded into it and the next frame would start on a stale one.
-            this._passes.flushFrameEncoder();
+            // recorded into it and the next frame would start on a stale one. A frame that threw is dropped, not
+            // submitted: the throw can leave a pass open, and submitting an encoder with an open pass invalidates
+            // everything in it ("Command buffer recording ended before ... was ended").
+            if (drawn) this._passes.flushFrameEncoder();
+            else this._passes.discardFrameEncoder();
         }
     }
 

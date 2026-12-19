@@ -30,9 +30,15 @@ interface Entry {
     holds: number;
     /** The uploaded mesh per vertex layout (attribute names, in order): two programs interleave differently. */
     meshes: Map<string, SharedMeshEntry>;
+    /** When it was made ({@link SharedGeometry.epoch} after): what {@link SharedGeometry.clear} since a mark let go. */
+    born: number;
 }
 
 const entries = new Map<string, Entry>();
+/** Entries made so far: each new one's `born`. */
+let births = 0;
+
+const newEntry = (): Entry => ({ geometry: null, make: null, users: 0, holds: 0, meshes: new Map(), born: ++births });
 
 /** What a scene build holds while it runs: every key it counts on, kept resident until {@link release}. */
 export interface SharedGeometryHold {
@@ -69,7 +75,7 @@ export const SharedGeometry = {
             if (held.has(key)) continue;
             held.add(key);
             let entry = entries.get(key);
-            if (!entry) entries.set(key, entry = { geometry: null, make: null, users: 0, holds: 0, meshes: new Map() });
+            if (!entry) entries.set(key, entry = newEntry());
             entry.holds++;
         }
         let released = false;
@@ -111,7 +117,7 @@ export const SharedGeometry = {
             return entry.geometry;
         }
         if (!inline) return null;
-        if (!entry) entries.set(key, entry = { geometry: null, make: null, users: 0, holds: 0, meshes: new Map() });
+        if (!entry) entries.set(key, entry = newEntry());
         entry.geometry = inline();
         entry.users++;
         return entry.geometry;
@@ -160,13 +166,21 @@ export const SharedGeometry = {
         return { geometries: entries.size, meshes };
     },
 
+    /** A mark: what {@link clear} given it lets go is what was made after it (a play session's). */
+    get epoch(): number { return births; },
+
     /**
-     * Forget everything, destroying every mesh: for a host whose every scene is gone (Studio's Stop), so a model
-     * some script removed without disposing cannot keep its geometry for the rest of the session.
+     * Forget what was made after `since` (an {@link epoch} read earlier; 0, everything), destroying its meshes: for a
+     * host whose scenes of that time are all gone (Studio's Stop, every play scene), so a model some script removed
+     * without disposing cannot keep its geometry for the rest of the session. What was made before stays: the
+     * scenes still open draw it (an Element Model shares its batches with their ghosts by key).
      */
-    clear(): void {
-        for (const entry of entries.values()) for (const m of entry.meshes.values()) m.mesh.dispose();
-        entries.clear();
+    clear(since: number = 0): void {
+        for (const [key, entry] of entries) {
+            if (entry.born <= since) continue;
+            for (const m of entry.meshes.values()) m.mesh.dispose();
+            entries.delete(key);
+        }
     },
 };
 

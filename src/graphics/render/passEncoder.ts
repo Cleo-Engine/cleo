@@ -232,6 +232,14 @@ export class PassEncoder {
      * Submit whatever the frame has recorded so far. Anything that must OBSERVE the frame's work has
      * to call this first — a readback cannot see commands still in an unsubmitted encoder.
      */
+    /**
+     * Drop what the frame recorded, unsubmitted: a frame that threw part-way, perhaps inside a pass it never ended.
+     * Its queue writes have happened; its passes never run.
+     */
+    public discardFrameEncoder(): void {
+        this.frameEncoder = null;
+    }
+
     public flushFrameEncoder(reopen: boolean = false): void {
         if (!this.frameEncoder) return;
         const encoder = this.frameEncoder;
@@ -335,6 +343,7 @@ export class PassEncoder {
      */
     public recordDraw(pass: RenderPassEncoder, mesh: Mesh, firstIndex: number, indexCount: number,
                         lod: number = -1, firstInstance: number = 0): void {
+        if (PassEncoder._disposed(mesh)) return;
         const level = lod >= 0 && indexCount === 0 && firstIndex === 0 && mesh.hasLods ? lod : -1;
         const indices = level >= 0 ? mesh.lodIndexBuffer(level) : mesh.activeIndexBuffer;
         if (mesh.isAnimated && (!mesh.boneIndicesBuffer || !mesh.boneWeightsBuffer)) {
@@ -375,13 +384,29 @@ export class PassEncoder {
     private static _warnedBoneless = false;
 
     /**
+     * Whether `mesh` was let go (Mesh.dispose: its buffers are gone): it draws nothing. Something still listing a
+     * disposed mesh is a bug of its own, so the first one is reported with where it was drawn from; reading its
+     * missing buffer instead threw mid-pass and left the pass open, which invalidated the whole frame.
+     */
+    private static _disposed(mesh: Mesh): boolean {
+        if (mesh.vertexBuffer) return false;
+        if (!PassEncoder._warnedDisposed) {
+            PassEncoder._warnedDisposed = true;
+            Logger.warn(new Error('A draw of a mesh that was already let go was skipped'), 'Renderer');
+        }
+        return true;
+    }
+
+    private static _warnedDisposed = false;
+
+    /**
      * Record `count` instances of `mesh` with no per-instance buffer, for a program that derives each
      * instance from `instance_index` alone (the GI probe overlay, a sprite batch): its vertices in slot 0,
      * its active index level when it has one. `firstInstance` starts `instance_index` there: a batch reads
      * the per-object records first..first+count-1 (no instance-rate buffer, so both backends allow it).
      */
     public recordDrawInstances(pass: RenderPassEncoder, mesh: Mesh, count: number, firstInstance: number = 0): void {
-        if (count <= 0) return;
+        if (count <= 0 || PassEncoder._disposed(mesh)) return;
         pass.setVertexBuffer(0, mesh.vertexBuffer);
         const indices = mesh.activeIndexBuffer;
         if (indices) {
@@ -399,7 +424,7 @@ export class PassEncoder {
      */
     public recordInstancedDraw(pass: RenderPassEncoder, mesh: Mesh, instances: Buffer, count: number,
                                instanceOffset: number = 0): void {
-        if (count <= 0) return;
+        if (count <= 0 || PassEncoder._disposed(mesh)) return;
         pass.setVertexBuffer(0, mesh.vertexBuffer);
         pass.setVertexBuffer(1, instances, instanceOffset);
         const indices = mesh.activeIndexBuffer;
