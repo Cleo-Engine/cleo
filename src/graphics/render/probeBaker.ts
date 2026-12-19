@@ -25,6 +25,7 @@ import type { FullscreenPasses } from './fullscreenPasses';
 import type { RenderSubsystems } from './subsystems';
 import { ShaderManager } from '../systems/shaderManager';
 import { renderNow } from './renderClock';
+import { lightBakes, resolveBakeSun } from './viewSun';
 
 /** What the probe baker reads from the renderer. */
 export interface ProbeBakerHost {
@@ -172,8 +173,8 @@ export class ProbeBaker {
         this._adoptCaptures(scene);
         // Probes that follow the sun relight once it has turned far enough: whatever turned it (a sequence, a
         // script), reflections and fill keep up with no code of their own.
-        let sun: ArrayLike<number> | null = null;
-        for (const light of scene.lights) if (light.type === 'directional') { sun = light.worldForward; break; }
+        // The sun the probes are lit by (render/viewSun.ts): of the lights that bake, the one a view would shade with.
+        const sun: ArrayLike<number> | null = resolveBakeSun(scene.lights)?.worldForward ?? null;
         for (const probe of probesToRelightForSun(scene.lightProbes, sun, this._litWithSun)) probe.relight();
         // Probes lit by the GI Volumes relight once a volume within their reach has relit (the sun moved, a lamp
         // changed, its bake landed): their capture's indirect light is the volumes' as it was when they were lit.
@@ -508,7 +509,7 @@ export class ProbeBaker {
     private _prepareForwardForCapture(scene: Scene): void {
         const lighting = this._lighting;
         lighting.resetForwardLighting(scene);
-        for (const light of scene.lights) if (light.bake) lighting.setDirectionalOnForward(light);
+        lighting.setSunOnForward(resolveBakeSun(scene.lights));
         lighting.bindShadowsToForwardShaders();
         lighting.bindEnvToForwardShaders(scene);
         lighting.uploadLightGridToForwardShaders();
@@ -592,6 +593,6 @@ function inCapture(node: ModelNode): boolean {
  */
 export function bakedLightSnapshots(scene: Scene, probe: LightProbeNode): Map<string, LightBakeSnapshot> {
     const out = new Map<string, LightBakeSnapshot>();
-    for (const light of scene.lights) if (light.bake && lightReachesProbe(light, probe)) out.set(light.id, light.bakeSnapshot());
+    for (const light of scene.lights) if (lightBakes(light) && lightReachesProbe(light, probe)) out.set(light.id, light.bakeSnapshot());
     return out;
 }

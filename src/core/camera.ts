@@ -48,6 +48,25 @@ export class Camera {
    * the same size on the screen.
    */
   public viewmodelDepth: number = 1;
+  /**
+   * The render layers this camera draws (src/core/renderLayers.ts), as a bit mask: a node is drawn in its view when
+   * the node's `renderLayers` meet it. -1, the default, is every layer. Its inspector row is Renders.
+   */
+  public renderMask: number = -1;
+  /**
+   * The render layers whose LIGHTS light this camera's view: a light lights it when the light node's
+   * `renderLayers` meet this. -1, the default, is every layer. Its inspector row is Lit by. Of the directional
+   * lights it accepts, the view shades and shadows with one, its sun (render/viewSun.ts).
+   */
+  public lightMask: number = -1;
+  /**
+   * 0..1, how much of the BAKED lighting this view sees: the light probes' light and reflections, the GI Volumes'
+   * and baked lightmaps. Only Default-layer lights bake, so a view lit by other layers (night vision under an IR
+   * flood) turns down what the visible lights baked. 1, the default, is all of it.
+   */
+  public bakedLighting: number = 1;
+  /** 0..1, how much of the sky's light (the sky light and the scene's ambient fill) this view sees. 1, the default, is all of it. */
+  public skyLighting: number = 1;
   private readonly _viewmodelMatrix: mat4 = mat4.create();
 
   /**

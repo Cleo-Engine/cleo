@@ -78,6 +78,13 @@ export const anyCulling = (c: PaneCulling): boolean => PANE_CULLING_KEYS.some(k 
 /** One pane's settings. */
 export interface PaneSettings {
   preset: PanePreset;
+  /**
+   * The id of a camera authored into the scene this pane looks through instead of its own (`preset`'s), with that
+   * camera's render layers, sun and post chain: what the application's camera shows. Null or absent: its own.
+   * Such a pane is a preview only; the editing pane is another. Kept while the camera is missing (another scene is
+   * open), the pane showing its own camera meanwhile.
+   */
+  camera?: string | null;
   /** Redraw every frame while not the editing pane; otherwise only when something changes. */
   realtime: boolean;
   /** The editing pane's culling, shown here while this pane is a preview. */
@@ -142,6 +149,7 @@ export function sanitizePaneState(raw: unknown): PaneState {
       // Pane 0 is the app's own camera (Studio's 2D/3D switch rigs it): it stays perspective.
       if (i > 0 && isPreset(p.preset)) out.panes[i].preset = p.preset;
       if (typeof p.realtime === 'boolean') out.panes[i].realtime = p.realtime;
+      if (i > 0 && typeof p.camera === 'string' && p.camera) out.panes[i].camera = p.camera;
       const culling = p.culling as Record<string, unknown> | undefined;
       if (culling && typeof culling === 'object') {
         for (const key of PANE_CULLING_KEYS) if (typeof culling[key] === 'boolean') out.panes[i].culling[key] = culling[key] as boolean;

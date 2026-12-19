@@ -1045,6 +1045,8 @@ class TimestampCollector {
 
     /** True when a pass should be given `timestampWrites`. */
     public get active(): boolean { return this._enabled; }
+    /** See Device.timedPassPrefix. */
+    public prefix = '';
     public get querySet(): GPUQuerySet | null { return this._querySet; }
 
     public setEnabled(enabled: boolean, sink: (label: string, ms: number) => void): void {
@@ -1228,7 +1230,7 @@ class WebGPUCommandEncoder implements CommandEncoder {
         const queryIndex = this._timedPasses.length * 2;
         const timed = timestamps?.active && timestamps.querySet !== null
                       && queryIndex + 1 < TIMESTAMP_QUERY_CAPACITY;
-        if (timed) this._timedPasses.push(descriptor.label);
+        if (timed) this._timedPasses.push(timestamps!.prefix + (descriptor.label ?? 'render-pass'));
 
         const queries = descriptor.occlusionQuerySet as WebGPUOcclusionQuerySet | undefined;
         return new WebGPURenderPassEncoder(this._encoder.beginRenderPass({
@@ -1872,6 +1874,9 @@ export class WebGPUDevice implements Device {
 
     /** See {@link Device.collectTimestamps}. */
     public collectTimestamps(): void { this._timestamps.collect(); }
+
+    public get timedPassPrefix(): string { return this._timestamps.prefix; }
+    public set timedPassPrefix(value: string) { this._timestamps.prefix = value; }
 
     /**
      * Read a colour attachment back to the CPU. Rows must start on 256-byte boundaries, the copy must

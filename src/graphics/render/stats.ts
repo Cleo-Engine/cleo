@@ -4,6 +4,8 @@ import { Framebuffer } from '../framebuffer';
 import { FramebufferPool } from '../renderGraph/pool';
 import { frameStats } from '../renderStats';
 import { TextureManager } from '../systems/textureManager';
+import { cpuProfiler } from '../cpuProfiler';
+import { gpuProfiler, type PassTiming } from '../gpuProfiler';
 import type { FrameTargets } from './frameTargets';
 import type { TemporalPasses } from './temporal';
 import type { PostEffects } from './postEffects';
@@ -25,6 +27,11 @@ export interface RenderStatsHost {
     readonly renderWidth: number;
     /** The per-object table's texture (graphics/objectTable.ts). */
     readonly objectTableBytes: number;
+    /**
+     * A split viewport's own buffers: each preview pane's image, and the post chain buffers the previews share
+     * (Renderer `_paneTargets`, `_previewPostPool`). Bytes; 0 unsplit.
+     */
+    readonly viewBytes: number;
 }
 
 /**
@@ -134,7 +141,18 @@ export class RenderStats {
             renderHeight: this._host.renderHeight,
             renderScale: this._host.renderScale,
             gpuBytes: this._estimateGpuBytes(),
+            // What the split viewport's previews cost, apart from the editing view (their `preview.*` profiler rows):
+            // the price of one more view of the scene, per frame, averaged. GPU 0 where passes are not timed.
+            previewCpuMs: RenderStats._viewMs(cpuProfiler.passes, 'preview.'),
+            previewGpuMs: RenderStats._viewMs(gpuProfiler.passes, 'preview.'),
         };
+    }
+
+    /** The averaged milliseconds of the rows a view's prefix names (gpuProfiler VIEW_SCOPES). */
+    private static _viewMs(passes: readonly PassTiming[], prefix: string): number {
+        let ms = 0;
+        for (const p of passes) if (p.name.startsWith(prefix)) ms += p.avgMs;
+        return ms;
     }
 
     /** Rough GPU memory estimate: the renderer's own render-target framebuffers + registered asset
@@ -179,6 +197,7 @@ export class RenderStats {
         addFbo(this._decals.dBufferFBO ?? undefined); addFbo(this._decals.gBufferCopyFBO ?? undefined);
         addFbo(this._decals.decalReceiverFBO ?? undefined); addFbo(this._decals.decalExclusionFBO ?? undefined);
         bytes += this._host.postPool.byteSize;
+        bytes += this._host.viewBytes;
         bytes += this._host.objectTableBytes;
         for (const tex of TextureManager.Instance.textures.values()) bytes += tex.byteSize;
         return bytes;

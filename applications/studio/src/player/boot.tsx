@@ -1,4 +1,4 @@
-import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef, adoptResidentMeshes, uploadSceneMeshes, setDataSourceConfig, setWorkerFactory } from 'cleo';
+import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef, adoptResidentMeshes, uploadSceneMeshes, setDataSourceConfig, setWorkerFactory, setRenderLayerNames } from 'cleo';
 import { REMOTE_CONTENT_WORKER, installRawScanBuilders } from './remote/rawScans';
 import { installRemoteModels } from './remote/remoteModels';
 import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard, FaceDef, PreparedScene } from 'cleo';
@@ -255,6 +255,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   faceLibrary.set((Array.isArray(data?.config?.faces) ? data.config.faces : []).map(parseFaceDef).filter((f: FaceDef | null): f is FaceDef => !!f));
   // The application's live data sources (`config.data.sources`, the Live data feature), before a binding reads one.
   setDataSourceConfig(data?.config?.data?.sources ?? []);
+  // The render layers' names (the engine's renderLayers.ts), which its scripts find layers by. Absent: none named.
+  setRenderLayerNames(Array.isArray(data?.config?.renderLayers) ? data.config.renderLayers : null);
   const masterVolume = data?.config?.audio?.masterVolume;
   if (typeof masterVolume === 'number') AudioManager.Instance.mixer.masterVolume = masterVolume;
   const title = data?.config?.window?.title;

@@ -12,6 +12,17 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Render layers: each camera chooses what it draws and what lights it.** The project names 32 render layers
+  (Options ▸ Project ▸ Layers), apart from its collision layers. A node is on its parent's layers unless it sets its
+  own (Node Information ▸ **Render layers**); a camera **Renders** some layers and is **Lit by** some (the Camera
+  card's **Layers**), with **Baked Lighting** and **Sky Lighting** shares for the light only Default-layer lights
+  bake. A night-vision camera can show an IR beam and be lit by an IR flood that no other camera sees. Panes of the
+  split viewport can look through a camera authored into the scene. Scripts: `node.renderLayers`,
+  `inheritRenderLayers()`, `camera.renderMask` / `lightMask` / `bakedLighting` / `skyLighting`,
+  `renderLayer('IR')`, `renderLayerMask(...)` and the `RenderLayerMask` field type (`@experimental`). A split
+  viewport's previews now report their cost under `preview.*` rows of the profiler, apart from the editing view's,
+  and the memory estimate counts their buffers. Player contract 106.
+
 - **Textures compressed for the GPU, and streamed.** A publish encodes each texture as KTX2 with Basis Universal,
   per its new **Compression** setting (Auto, Small, Quality, Off; Auto picks Quality for a texture bound as a normal
   or data map). The player converts each on load to the GPU's own format (BC, ASTC or ETC2, else RGBA8), for a
@@ -34,6 +45,12 @@ Sections written before that are generated commit lists.
   (`VOLUME_TRANSFER_PRESETS`, and `GradientInput`'s `presets`).
 
 ### Fixes
+
+- **Two directional lights shade, shadow and light the sky with the same one.** A view shaded with the last
+  directional light in the scene while it shadowed and lit the sky with the first. Each camera now has one sun: of
+  the directional lights it is lit by, the first with Cast Shadows, else the first; the sky follows the light that
+  **Drives the Sky** (a new Light row), else the Default layer's sun. The Light card says when a directional light
+  lights no camera.
 
 - **Gradient bars fill their row and open on a click.** A gradient property's bar had shrunk to a sliver, so its
   editor was hard to open; it now spans the row, and shows its colours solid above its opacity, so faint opacities

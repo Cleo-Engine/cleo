@@ -86,6 +86,12 @@ export class CameraNode extends Node {
             top: json.camera.top
         }), json.id);
         if (typeof json.camera.viewmodelFov === 'number') node._camera.viewmodelFov = json.camera.viewmodelFov;
+        // Absent in saves from before render layers: every layer, all the baked and sky light.
+        const c = json.camera;
+        if (typeof c.renderMask === 'number' && Number.isFinite(c.renderMask)) node._camera.renderMask = c.renderMask | 0;
+        if (typeof c.lightMask === 'number' && Number.isFinite(c.lightMask)) node._camera.lightMask = c.lightMask | 0;
+        if (typeof c.bakedLighting === 'number') node.bakedLighting = c.bakedLighting;
+        if (typeof c.skyLighting === 'number') node.skyLighting = c.skyLighting;
         Node.finishParse(node, parent, json);
     }
 
@@ -117,6 +123,11 @@ export class CameraNode extends Node {
                         bottom: this._camera.bottom,
                         top: this._camera.top,
                         ...(this._camera.viewmodelFov > 0 ? { viewmodelFov: this._camera.viewmodelFov } : {}),
+                        // Each omitted at its default, so a camera nobody set serializes what it did before.
+                        ...(this._camera.renderMask !== -1 ? { renderMask: this._camera.renderMask } : {}),
+                        ...(this._camera.lightMask !== -1 ? { lightMask: this._camera.lightMask } : {}),
+                        ...(this._camera.bakedLighting !== 1 ? { bakedLighting: this._camera.bakedLighting } : {}),
+                        ...(this._camera.skyLighting !== 1 ? { skyLighting: this._camera.skyLighting } : {}),
                     },
                     active: this._active,
                     screenMaterials: this._screenMaterials.map(m => m.serialize()),
@@ -138,6 +149,22 @@ export class CameraNode extends Node {
   /** The share of its true distance a viewmodel is drawn at, 0.05..1. Runtime state: a script sets it each frame. */
   public get viewmodelDepth(): number { return this._camera.viewmodelDepth; }
   public set viewmodelDepth(v: number) { this._camera.viewmodelDepth = Math.min(1, Math.max(0.05, +v || 1)); }
+  /**
+   * The render layers this camera draws (Renders), as a bit mask; -1 is every layer. See {@link Camera.renderMask}.
+   *
+   *   this.renderMask = renderLayerMask('Default', 'IR')   // night vision: the world and the IR beams
+   */
+  public get renderMask(): number { return this._camera.renderMask; }
+  public set renderMask(v: number) { this._camera.renderMask = Number.isFinite(v) ? v | 0 : -1; }
+  /** The render layers whose lights light this camera (Lit by), as a bit mask; -1 is every layer. See {@link Camera.lightMask}. */
+  public get lightMask(): number { return this._camera.lightMask; }
+  public set lightMask(v: number) { this._camera.lightMask = Number.isFinite(v) ? v | 0 : -1; }
+  /** 0..1, how much of the baked lighting this view sees (probes, GI Volumes, lightmaps). See {@link Camera.bakedLighting}. */
+  public get bakedLighting(): number { return this._camera.bakedLighting; }
+  public set bakedLighting(v: number) { this._camera.bakedLighting = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 1)); }
+  /** 0..1, how much of the sky's light this view sees (the sky light and the ambient fill). See {@link Camera.skyLighting}. */
+  public get skyLighting(): number { return this._camera.skyLighting; }
+  public set skyLighting(v: number) { this._camera.skyLighting = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 1)); }
     public get active(): boolean { return this._active; }
     public set active(value: boolean) { this._active = value; }
     public get screenMaterials(): CustomMaterial[] { return this._screenMaterials; }

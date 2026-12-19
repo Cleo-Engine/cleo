@@ -45,6 +45,7 @@ import { DEPTH_WRITE, shadowCasterDepth } from './pipelineCache';
 import type { RenderSubsystems } from './subsystems';
 import { shelterMatrix, footprintKey, type ShelterFootprint } from './weatherPack';
 import { unitDirection } from '../../core/math';
+import { lightBakes, lightInView, resolveBakeSun } from './viewSun';
 import type { FoliageSubsystem } from './featureSubsystems';
 
 /**
@@ -323,6 +324,10 @@ export class ShadowPasses {
     /** The frame and scene `_casterRecords` were gathered for. */
     private _castersFrame: number = -1;
     private _castersScene: Scene | null = null;
+    /** The render mask the casters were gathered for (FrameView.renderMask): a view on other layers gathers again. */
+    private _castersMask: number = -1;
+    /** And the sun they were gathered along (`shadowLight`). */
+    private _castersLight: LightNode | null = null;
 
     /** The casters one layer draws, picked from `_casterRecords` by `_selectLayerCasters`. */
     private readonly _layerCasters: ShadowCasterRecord[] = [];
@@ -689,6 +694,9 @@ export class ShadowPasses {
     /** Beyond this the fixed tap count bands rather than softens. Measured, not principled. */
     private static readonly MAX_SUN_PENUMBRA_SCALE = 8;
 
+    /** `u_cloudShadowSun` with no strength: no cloud shadow (a view whose sun is not the sky's). */
+    private static readonly _NO_CLOUD_SHADOW = [0, 0, 0, 0];
+
     // Cloud-shadow uniforms (chunks/shadows.wgsl `cleoCloudShadow`), refreshed once per frame.
     private readonly _cloudShadowSun = [0, 0, 0, 0];
     private readonly _cloudShadowSlab = [0, 0, 0, 0];
@@ -713,10 +721,8 @@ export class ShadowPasses {
         const clouds = scene.volumetricClouds;
         if (this._host.thumbnailMode || !skyLight || !skyLight.cloudShadows || skyLight.cloudShadowStrength <= 0
             || !clouds || !clouds.enabled || clouds.opacity <= 0 || clouds.coverage <= 0) return;
-        let light: LightNode | null = null;
-        for (const node of scene.lights) {
-            if (node.type === 'directional') { light = node; break; }
-        }
+        // The sky's sun (render/viewSun.ts): the clouds are the sky's, and shadow the light the sky is lit by.
+        const light = this._sys.lighting.skySunOf(scene);
         if (!light) return;
         // The key light's direction: at night the clouds shadow the moonlight.
         const f = this._sys.lighting.dirOf(light);
@@ -778,8 +784,10 @@ export class ShadowPasses {
         this._shaderManager.setUniform('u_farCascadeDepthScale', this._farCascadeDepthScale);
         this._shaderManager.setUniform('u_farCascadeTexelSize', this._farCascadeTexelSize);
 
-        // Cloud shadows ride the directional term, so every program that shades with the sun gets them.
-        this._shaderManager.setUniform('u_cloudShadowSun', this._cloudShadowSun);
+        // Cloud shadows ride the directional term, so every program that shades with the sun gets them. Only when
+        // that is the sky's sun: the clouds shadow the light they are lit by, not a view's IR flood.
+        this._shaderManager.setUniform('u_cloudShadowSun',
+                                       probe || this._view.sun === this._view.skySun ? this._cloudShadowSun : ShadowPasses._NO_CLOUD_SHADOW);
         this._shaderManager.setUniform('u_cloudShadowSlab', this._cloudShadowSlab);
         this._shaderManager.setUniform('u_cloudShadowShape', this._cloudShadowShape);
         this._shaderManager.setUniform('u_cloudShadowWind', this._cloudShadowWind);
@@ -852,6 +860,9 @@ export class ShadowPasses {
     public renderGodRays(scene: Scene, scratch: Framebuffer, target: Framebuffer): void {
         const node = scene.skyAtmosphere;
         if (!node || !node.godRaysEnabled) return;
+        // The shafts are the sky sun's light through the air: a view lit by another sun (night vision under an IR
+        // flood) has none of it to show.
+        if (this._view.sun !== this._view.skySun) return;
 
         // The key light: the sun by day, the moon at night.
         const key = this._sys.lighting.keyLight;
@@ -864,12 +875,8 @@ export class ShadowPasses {
         if (key) {
             lightColor = [key.color[0], key.color[1], key.color[2]];
         } else if (node.useSceneSun) {
-            for (const light of scene.lights) {
-                if (light.type === 'directional') {
-                    lightColor = [light.light.diffuse[0], light.light.diffuse[1], light.light.diffuse[2]];
-                    break;
-                }
-            }
+            const light = this._sys.lighting.skySunOf(scene);
+            if (light) lightColor = [light.light.diffuse[0], light.light.diffuse[1], light.light.diffuse[2]];
         }
         // Pass A: raymarch at half resolution into the scratch buffer the graph handed us. Blend off:
         // plain write. Who else may use that storage is the pool's question now, not a comment's.
@@ -1061,9 +1068,16 @@ export class ShadowPasses {
      * caster's shadow volume (see `shadowReach`).
      */
     private _ensureShadowCasters(scene: Scene): void {
-        if (this._castersFrame === this._view.frameIndex && this._castersScene === scene) return;
+        // A probe capture sees every layer; a view casts what it draws (FrameView.renderMask): an object it does not
+        // show casts no shadow into it either. `shadowOnly` nodes, which no view draws, cast into every view.
+        const mask = this._captureCasters ? -1 : this._view.renderMask;
+        // And per sun: each caster's reach is along it (a view lit by other layers can have another).
+        if (this._castersFrame === this._view.frameIndex && this._castersScene === scene && this._castersMask === mask
+            && this._castersLight === this.shadowLight) return;
         this._castersFrame = this._view.frameIndex;
         this._castersScene = scene;
+        this._castersMask = mask;
+        this._castersLight = this.shadowLight;
 
         const sun = this.shadowLight;
         const d = sun ? unitDirection(this._sys.lighting.dirOf(sun), this.shadowLightUnit)
@@ -1083,6 +1097,7 @@ export class ShadowPasses {
             // A node added this frame has no mesh yet: shadows render BEFORE the geometry pass that calls
             // `initializeModel`, so its `Mesh` is still the empty one the constructor made.
             if (!node.visible || !node.initialized || isEditorOnlyNode(node)) continue;
+            if ((node.renderLayers & mask) === 0 && !node.shadowOnly) continue;
             // A viewmodel is drawn at its own depth under the player's eye: neither a shadow of its real place in the
             // world nor part of the floor the shadow volume is fitted to. (A material's castShadow cannot be the switch:
             // the ModelNode.visible setter rewrites it.)
@@ -1129,7 +1144,7 @@ export class ShadowPasses {
 
         this._terrainSets.length = 0;
         for (const landscape of landscapes) {
-            if (!landscape.visible) continue;
+            if (!landscape.visible || (landscape.renderLayers & mask) === 0) continue;
             const set = this._terrainCasters(landscape, key);
             this._terrainSets.push(set);
             for (const record of set.records) records[count++] = record;
@@ -1587,6 +1602,8 @@ export class ShadowPasses {
         if (this.shadowsEnabled && this.spotShadowsEnabled) {
             for (const node of scene.lights) {
                 if (!castsSpotShadow(node) || !node.castShadows || node.index < 0) continue;
+                // A light the view is not lit by (Camera.lightMask) lights nothing in it: its map would go unread.
+                if (!lightInView(node, this._view.lightMask)) continue;
                 // As the point lights are filtered: a spot whose cone is off screen, or whose whole reach
                 // is hidden behind what is on screen, shadows nothing anyone can see.
                 const spot = node.light as Spotlight | AreaLight;
@@ -1743,6 +1760,7 @@ export class ShadowPasses {
         if (this.shadowsEnabled && this.pointShadowsEnabled) {
             for (const node of scene.lights) {
                 if (!castsPointShadow(node) || !node.castShadows) continue;
+                if (!lightInView(node, this._view.lightMask)) continue;
                 // Index -1 is a light past `MAX_LIGHTS`, which has no record in the light grid and so
                 // cannot be addressed at all. Six shadow passes for it would be six nothing reads.
                 if (node.index < 0) continue;
@@ -2348,12 +2366,10 @@ export class ShadowPasses {
         if (this._activeProbeMap === map) this._activeProbeMap = null;
         map.ready = false;
         if (!this.shadowsEnabled || this.shadowsSuppressed || !this._host.deviceReady) return false;
-        let sun: LightNode | null = null;
-        for (const node of scene.lights) {
-            // Only a light set to bake is captured into probes (LightNode.bake), its shadow with it.
-            if (node.castShadows && node.type === 'directional' && node.bake) { sun = node; break; }
-        }
-        if (!sun) return false;
+        // Only a light that bakes is captured into probes (LightNode.bake, on the Default layer), its shadow with
+        // it: the bake's sun (render/viewSun.ts), when it casts.
+        const sun = resolveBakeSun(scene.lights);
+        if (!sun || !sun.castShadows) return false;
         const size = Math.max(256, Math.min(4096, 1 << Math.round(Math.log2(Math.max(1, resolution)))));
         map.fbo ??= new LayeredDepthFramebuffer();
         if (map.fbo.size !== size) map.fbo.create(size, 1, true);
@@ -2472,7 +2488,8 @@ export class ShadowPasses {
         const candidates: ProbeShadowCandidate[] = [];
         const byId = new Map<string, LightNode>();
         for (const node of scene.lights) {
-            if (!node.bake || !node.castShadows || node.index < 0) continue;
+            // Only what the bake lights with (render/viewSun.ts): set to bake, on the Default layer.
+            if (!lightBakes(node) || !node.castShadows || node.index < 0) continue;
             const spot = castsSpotShadow(node), point = castsPointShadow(node);
             if (!(spot && this.spotShadowsEnabled) && !(point && this.pointShadowsEnabled)) continue;
             if (!reaches(node)) continue;

@@ -52,6 +52,7 @@ import { GiCaptureMemory, type RememberedCapture } from './giCaptureMemory';
 import { foliageInReach, instancesInReach, reachBox } from './giSignatureScope';
 import { OcclusionMaps, type OcclusionStatus } from './occlusionMaps';
 import { renderNow } from '../renderClock';
+import { lightBakes, resolveBakeSun } from '../viewSun';
 import { decodeRGBE } from '../../shProject';
 import {
     GiSweepState, hashNumbers, isLightJump, nearestUncaptured, needsRelight, needsShadowRender,
@@ -1584,8 +1585,8 @@ export class GiSystem {
     }
 
     private _lightInputs(scene: Scene): GiLightInputs {
-        let sun: LightNode | null = null;
-        for (const node of scene.lights) if (node.type === 'directional' && node.bake) { sun = node; break; }
+        // The bake's sun (render/viewSun.ts): of the lights that bake (on the Default layer), the one a view would shade with.
+        const sun: LightNode | null = resolveBakeSun(scene.lights);
         const sunDir = sun ? this._lighting.dirOf(sun) as unknown as number[] : null;
         const sunIntensity = sun ? (this._lighting.keyLight && sun === this._lighting.keyLightNode
             ? this._lighting.keyLight.intensity : (sun.light as any).internalIntensity ?? 0) : 0;
@@ -1593,7 +1594,7 @@ export class GiSystem {
         const skyL0 = scene.skyLight && sh ? (sh[0] + sh[1] + sh[2]) * scene.skyLight.intensity : 0;
         const values: number[] = [];
         for (const node of scene.lights) {
-            if (node.type === 'directional' || !node.bake) continue;
+            if (node.type === 'directional' || !lightBakes(node)) continue;
             const p = node.worldPosition;
             const l = node.light as any;
             values.push(p[0], p[1], p[2], l.internalIntensity ?? 0, l.color?.[0] ?? 0, l.color?.[1] ?? 0, l.color?.[2] ?? 0, l.range ?? 0);
@@ -1726,7 +1727,7 @@ export class GiSystem {
         for (const node of scene.lights) {
             if (node.type === 'directional' || node.index < 0) continue;
             const i = index++;
-            if (!node.bake || n >= 32 || (areaOnly && node.type !== 'area')) continue;
+            if (!lightBakes(node) || n >= 32 || (areaOnly && node.type !== 'area')) continue;
             const p = node.worldPosition;
             const range = (node.light as any).range ?? 0;
             if (p[0] + range < box.min[0] || p[0] - range > box.max[0] || p[1] + range < box.min[1] || p[1] - range > box.max[1]

@@ -45,6 +45,7 @@ import { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from 
 
 import { ScreenProgram } from './render/programs';
 import { createFrameView, type FrameView } from './render/frameView';
+import { resolveSkySun, resolveViewSun } from './render/viewSun';
 import type { NodeQualityOverride } from './render/nodeQuality';
 import { FrameTargets } from './render/frameTargets';
 import { PassEncoder } from './render/passEncoder';
@@ -654,6 +655,7 @@ export class Renderer {
             get renderScale() { return renderer._renderScale; },
             get renderWidth() { return renderer._renderWidth; },
             get objectTableBytes() { return renderer._objects.gpuBytes; },
+            get viewBytes() { return renderer._viewBytes(); },
         }, this._targets, this._temporal, this._post, this._clouds, this._decals, this._shadows, this._ssil, this._sky, this._debugViews,
            this._fluids, this._ssr, this._radiance);
         Object.assign(this._subsystems, {
@@ -1282,6 +1284,9 @@ export class Renderer {
         if (!scene.activeCamera) return;
         this._view.camera = scene.activeCamera.camera;
         this._view.camera.resize(this._renderWidth, this._renderHeight);
+        // What this view draws and is lit by, and its sun; the sky's sun, once for every view of the frame.
+        this._view.skySun = resolveSkySun(scene.lights);
+        this._applyViewLayers(scene, this._view.camera);
         this._updateLodEye();
         this._materials.updateCameraHole(scene);
         // Kept for per-draw lookups (forward light-probe selection) that don't receive the scene.
@@ -1453,14 +1458,9 @@ export class Renderer {
         frameStats.volumeCulledNodes = this._visibility.volumeFrameStats.culledNodes;
         const _statsT0 = performance.now();
 
-        // Shadow map depth pass, shared by both pipelines. The caster is the FIRST directional light
-        // flagged to cast, in traversal order — not whichever the light Set happens to yield last.
-        let shadowLight: LightNode | null = null;
-        for (const node of scene.lights) {
-            if (!node.castShadows || node.type !== 'directional') continue;
-            shadowLight = node;
-            break;
-        }
+        // Shadow map depth pass, shared by both pipelines. The caster is the view's sun when it casts
+        // (render/viewSun.ts): the light it shades with, so shading and shadows can never follow two lights.
+        const shadowLight = this._viewShadowLight();
         this._shadows.shadowLight = shadowLight; // post passes (volumetric god rays) need the sun
         this._shadows.prepareCloudShadow(scene);
 
@@ -1548,7 +1548,7 @@ export class Renderer {
 
         // The preview panes of a split viewport, after everything the editing view stamps for its next frame
         // and before the frame counter moves, so every "written last frame" check it makes still sees its own.
-        this._renderPreviews(scene, shadowLight);
+        this._renderPreviews(scene);
 
         // Sacrificial trailing scope: whichever query is LAST in a frame absorbs the driver's
         // end-of-frame drain, which would otherwise be charged to `present`.
@@ -1580,6 +1580,9 @@ export class Renderer {
         if (!scene.activeCamera) return;
         this._view.camera = scene.activeCamera.camera;
         this._view.camera.resize(this._renderWidth, this._renderHeight);
+        // What this view draws and is lit by, and its sun; the sky's sun, once for every view of the frame.
+        this._view.skySun = resolveSkySun(scene.lights);
+        this._applyViewLayers(scene, this._view.camera);
         this._view.scene = scene;
         // Display-referred: pre-exposure 1 (and the exposure 1, `AutoExposure.resolveExposure`).
         this._autoExposure.beginFrame(true);
@@ -1687,7 +1690,7 @@ export class Renderer {
     /** Original forward pipeline: light all four material shaders and draw everything in one pass. */
     private _renderForward(scene: Scene, shadowLight: LightNode | null): void {
         this._lighting.resetForwardLighting(scene);
-        for (const light of scene.lights) this._lighting.setDirectionalOnForward(light);
+        this._lighting.setSunOnForward(this._view.sun);
         this._lighting.bindShadowsToForwardShaders();
         this._lighting.bindEnvToForwardShaders(scene);
         this._forward.renderScene(scene);
@@ -2113,6 +2116,17 @@ export class Renderer {
         jitteredCam: mat4.create(), jitteredView: mat4.create(),
     };
 
+    /** What the split viewport's own buffers hold, for the memory estimate: the pane images and the previews' post pool. */
+    private _viewBytes(): number {
+        let bytes = this._previewPostPool.byteSize;
+        for (const fbo of this._paneTargets) {
+            if (!fbo) continue;
+            for (const c of fbo.colors) bytes += c.byteSize;
+            if (fbo.depth) bytes += fbo.depth.byteSize;
+        }
+        return bytes;
+    }
+
     private _ensurePaneTarget(index: number, width: number, height: number): Framebuffer {
         let fbo = this._paneTargets[index];
         if (!fbo) {
@@ -2139,7 +2153,7 @@ export class Renderer {
      * fluids, SSR or SSIL accumulation; no metering; the editing view's exposure, LOD and foliage choices).
      * The cascades are refit for each preview camera and redrawn whole at the editing view's next frame.
      */
-    private _renderPreviews(scene: Scene, shadowLight: LightNode | null): void {
+    private _renderPreviews(scene: Scene): void {
         const layout = this._layout;
         if (!this._panesLive || !layout || this._thumbnailMode || this._movie.active || this._view.capturing) return;
         const now = renderNow();
@@ -2193,8 +2207,15 @@ export class Renderer {
             // editing view's under its own recorded draws, and a buffer grown here would be destroyed
             // while those draws still reference it.
             this._passes.flushFrameEncoder(true);
-            this._withPreviewState(camera, target, layout.panes[i].culling ?? null, i === mainPaneOf(layout),
-                () => this._renderPreviewView(scene, shadowLight));
+            // Its cost on rows of its own (`preview.*` in the profiler), apart from the editing view's.
+            this._passes.setViewScope('preview');
+            try {
+                this._withPreviewState(scene, camera, target, layout.panes[i].culling ?? null, i === mainPaneOf(layout),
+                    () => this._renderPreviewView(scene));
+            } finally {
+                this._passes.endScope();
+                this._passes.setViewScope(null);
+            }
             this._paneHasImage[i] = true;
             this._paneDrawnAt[i] = now;
         }
@@ -2224,10 +2245,14 @@ export class Renderer {
      * Swap the frame view to a preview camera for `body`, and back, with everything it must not keep.
      * `culling` is what of the editing view's culling the preview shows (FrameView.previewCulling).
      */
-    private _withPreviewState(camera: Camera, target: Framebuffer, culling: PaneCulling | null, main: boolean, body: () => void): void {
+    private _withPreviewState(scene: Scene, camera: Camera, target: Framebuffer, culling: PaneCulling | null, main: boolean, body: () => void): void {
         const view = this._view, saved = this._previewSaved;
         const editingCamera = view.camera, editingMain = view.mainPane;
         const hadPrev = view.hasPrevViewProj, jitter = view.taaJitterActive;
+        // The editing view's layers and sun, and its sun's shadow state: a preview draws and lights by its own camera's.
+        const renderMask = view.renderMask, lightMask = view.lightMask, sun = view.sun;
+        const baked = view.bakedLighting, sky = view.skyLighting;
+        const shadowLight = this._shadows.shadowLight, shadowsActive = this._shadows.shadowsActive;
         mat4.copy(saved.viewProj, view.viewProj);
         mat4.copy(saved.invViewProj, view.invViewProj);
         mat4.copy(saved.invStable, view.invViewProjStable);
@@ -2239,10 +2264,18 @@ export class Renderer {
         view.camera = camera;
         view.hasPrevViewProj = false;
         view.taaJitterActive = false;
+        this._applyViewLayers(scene, camera);
         this._previewTarget = target;
         try {
             body();
         } finally {
+            view.renderMask = renderMask;
+            view.lightMask = lightMask;
+            view.sun = sun;
+            view.bakedLighting = baked;
+            view.skyLighting = sky;
+            this._shadows.shadowLight = shadowLight;
+            this._shadows.shadowsActive = shadowsActive;
             view.preview = false;
             view.mainPane = editingMain;
             view.previewCulling = null;
@@ -2260,7 +2293,7 @@ export class Renderer {
     }
 
     /** One preview pane, under `_withPreviewState`: the 3D frame's per-camera half, with nothing temporal. */
-    private _renderPreviewView(scene: Scene, shadowLight: LightNode | null): void {
+    private _renderPreviewView(scene: Scene): void {
         const camera = this._view.camera;
         camera.resize(this._renderWidth, this._renderHeight);
         // No TAA phase (`taaJitterActive` is off), so the jitter is the identity and the raster matrices
@@ -2285,10 +2318,16 @@ export class Renderer {
 
         // The plants the editing view admitted, as this frustum sees them, packed before any pass opens.
         this._foliage.preparePreview(scene);
-        // The cascades, refit around this camera: the lighting pass picks a layer by THIS view's depth.
-        if (this._shadows.shadowsActive && shadowLight && this._passes.beginPass('shadows.cascades')) {
+        // The cascades, refit around this camera for ITS sun (its Lit by layers may pick another light than the
+        // editing view's): the lighting pass picks a layer by THIS view's depth.
+        const shadowLight = this._viewShadowLight();
+        this._shadows.shadowLight = shadowLight;
+        this._shadows.shadowsActive = false;
+        if (shadowLight && this._shadows.shadowsEnabled && this._passes.beginPass('shadows.cascades')) {
             this._shadows.requestFullUpdate();
             this._shadows.renderCascades(scene, shadowLight);
+            this._shadows.shadowsActive = true;
+            this._shadows.shadowMapsDirty = true;
         }
         this._passes.scope('lightGrid');
         this._lighting.buildLightGrid(scene);
@@ -2401,10 +2440,42 @@ export class Renderer {
      * no threshold separates a teleport from a fast dolly far from the origin. Both tests are
      * scale-free — a view-direction jump, and camera movement as a fraction of a reference distance.
      */
+    /**
+     * The view being drawn takes `camera`'s render layers: what it draws (`FrameView.renderMask`), what lights it
+     * (`lightMask`), the sun it shades with (render/viewSun.ts) and how much baked and sky light it sees.
+     */
+    private _applyViewLayers(scene: Scene, camera: Camera): void {
+        const view = this._view;
+        // A shader sweep draws everything the scene can, on every layer, so each material asks for its pipeline.
+        view.renderMask = this._visibility.sweeping ? -1 : camera.renderMask;
+        view.lightMask = camera.lightMask;
+        view.sun = resolveViewSun(scene.lights, view.lightMask);
+        view.bakedLighting = camera.bakedLighting;
+        view.skyLighting = camera.skyLighting;
+    }
+
+    /** The view's sun when it casts and shadows are on, else null: what the cascades are rendered for. */
+    private _viewShadowLight(): LightNode | null {
+        const sun = this._view.sun;
+        return sun && sun.castShadows ? sun : null;
+    }
+
     private _detectTemporalCut(scene: Scene): void {
         if (this._view.camera !== this._lastTemporalCamera) {
             // The commonest cut there is: switching cameras in Studio, or to a cutscene camera.
             this._lastTemporalCamera = this._view.camera;
+            this._lastTemporalLayers[0] = this._view.renderMask;
+            this._lastTemporalLayers[1] = this._view.lightMask;
+            this.invalidateTemporalHistory();
+            this._captureTemporalCameraState();
+            return;
+        }
+        // So is the same camera changing what it draws or is lit by: night-vision goggles going on relight the whole
+        // picture, and every history would ghost the old one into it.
+        const layers = this._lastTemporalLayers;
+        if (layers[0] !== this._view.renderMask || layers[1] !== this._view.lightMask) {
+            layers[0] = this._view.renderMask;
+            layers[1] = this._view.lightMask;
             this.invalidateTemporalHistory();
             this._captureTemporalCameraState();
             return;
@@ -2438,6 +2509,9 @@ export class Renderer {
 
         this._captureTemporalCameraState();
     }
+
+    /** The render and light masks the temporal cut last saw (see `_detectTemporalCut`). */
+    private readonly _lastTemporalLayers: [number, number] = [-1, -1];
 
     private _captureTemporalCameraState(): void {
         const pos = this._view.camera.position;

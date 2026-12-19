@@ -93,10 +93,13 @@ export class FoliagePasses {
 
     /**
      * The layers one loop of these passes walks (collectFoliageLayers), in a scratch list of that loop's own
-     * (`slot`): one loop can call into another, and a shared list would be refilled under the first.
+     * (`slot`): one loop can call into another, and a shared list would be refilled under the first. `drawn` keeps
+     * only those on render layers the view being drawn draws (FrameView.renderMask): every pass that draws or
+     * shadows asks for that; uploads, admission and captures walk them all, so a preview on other layers finds its
+     * plants uploaded and admitted.
      */
-    private _layers(scene: Scene, slot: number, authored = false): FoliageLayer[] {
-        return collectFoliageLayers(scene, this._layerLists[slot] ??= [], authored);
+    private _layers(scene: Scene, slot: number, authored = false, drawn = false): FoliageLayer[] {
+        return collectFoliageLayers(scene, this._layerLists[slot] ??= [], authored, drawn ? this._view.renderMask : -1);
     }
     private readonly _layerLists: FoliageLayer[][] = [];
 
@@ -211,6 +214,8 @@ export class FoliagePasses {
             live.add(key);
             const level0 = group.children[0];
             if (!group.impostorActive || !group.visible || !level0) continue;
+            // On render layers the view does not draw: neither drawn nor shadowing (Visibility.layerHidden).
+            if (vis.layerHidden(group)) continue;
             if (!looks.has(key)) looks.set(key, group);
             const inst = { impostor: group.impostor, matrix: level0.worldTransform };
             all.push(inst);
@@ -551,7 +556,7 @@ export class FoliagePasses {
         // Drawing the editing view's own batches: nothing to cull or pack.
         if (this._mirrorsEditing()) return;
         const visibility = this._sys.visibility;
-        for (const layer of this._layers(scene, 2)) {
+        for (const layer of this._layers(scene, 2, false, true)) {
             let buckets = this._previewBuckets.get(layer);
             if (!buckets) { buckets = []; this._previewBuckets.set(layer, buckets); }
             buckets.length = 0;
@@ -644,7 +649,7 @@ export class FoliagePasses {
         const d = this._sys.shadows.shadowLightUnit;
         let hash = HASH_SEED;
 
-        for (const layer of this._layers(scene, 3)) {
+        for (const layer of this._layers(scene, 3, false, true)) {
             if (!this._foliageCastsShadows(layer)) continue;
 
             // Each cell's shadow volume must reach this cascade's sphere and, past cascade 0, its
@@ -928,7 +933,7 @@ export class FoliagePasses {
     public foliageShadowPass(scene: Scene, lightSpace: mat4, cascade: number,
                                pass: RenderPassEncoder): void {
         this._drawLodImpostorShadows(lightSpace, pass);
-        for (const layer of this._layers(scene, 4)) {
+        for (const layer of this._layers(scene, 4, false, true)) {
             if (!this._foliageCastsShadows(layer)) continue;
             // Packed by `prepareFoliageShadow` before this pass opened, in chunks small enough to
             // keep one submission bounded.
@@ -1321,7 +1326,7 @@ export class FoliagePasses {
 
     /** Whether any visible landscape has a foliage layer with a model `forwardFoliagePass` draws. */
     public hasForwardFoliage(scene: Scene): boolean {
-        for (const layer of this._layers(scene, 7)) {
+        for (const layer of this._layers(scene, 7, false, true)) {
             if (layer.kind === 'billboard' || this._bucketsOf(layer).length === 0) continue;
             for (const level of layer.levels) for (const model of level.models)
                 if (FoliagePasses.drawsForward(model)) return true;
@@ -1336,7 +1341,7 @@ export class FoliagePasses {
      * interaction, variation, weather). The far billboard or impostor of such a layer stays deferred.
      */
     public forwardFoliagePass(scene: Scene, pass: RenderPassEncoder): void {
-        for (const layer of this._layers(scene, 8)) {
+        for (const layer of this._layers(scene, 8, false, true)) {
             if (layer.kind === 'billboard') continue;
             const layerBuckets = this._bucketsOf(layer);
             if (layerBuckets.length === 0) continue;
@@ -1384,7 +1389,7 @@ export class FoliagePasses {
 
     public foliagePass(scene: Scene, pass: RenderPassEncoder): void {
         this._drawLodImpostors(pass);
-        for (const layer of this._layers(scene, 9)) {
+        for (const layer of this._layers(scene, 9, false, true)) {
             const layerBuckets = this._bucketsOf(layer);
             if (layerBuckets.length === 0) continue;
 

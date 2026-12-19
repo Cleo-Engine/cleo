@@ -293,6 +293,33 @@ a capture, but it casts its shadow for the sun and for spot and point lights as 
 the camera is at its eyes: the body is gone from the view it would fill, and its shadow stays on the ground.
 Reference: `examples/sandbox/Assets/Characters/Player/Scripts/SandboxCamera.ts`.
 
+## Render layers
+
+```ts
+get renderLayers: number ; set renderLayers(mask)   // the render layers this node and its children are on
+get renderLayersInherited: boolean                   // true while it is on its parent's
+inheritRenderLayers(): void                          // follow the parent again
+```
+
+A bit mask of the project's [render layers](../studio/scene-authoring.md#render-layers): a camera draws the node when
+its `renderMask` meets it, and a light lights a camera when the light's layers meet the camera's `lightMask`. A node
+is on its parent's layers until it sets its own (the root is on Default, `DEFAULT_RENDER_LAYER`). Find layers by
+the names the project gives them:
+
+```ts
+import { renderLayer, renderLayerMask } from 'cleo'
+
+this.renderLayers = renderLayer('IR')                       // a beam only night vision shows
+camera.renderMask = renderLayerMask('Default', 'IR')        // CameraNode: what it draws (-1: every layer)
+camera.lightMask = renderLayer('IR')                        // ... and which lights light it
+camera.bakedLighting = 0.1                                  // 0..1 of the probes', GI Volumes' and lightmaps' light
+camera.skyLighting = 0.2                                    // 0..1 of the sky light and the ambient fill
+```
+
+`renderLayer(name)` is 0 for a name the project does not have; "Layer 7" names layer 7 whatever it is called. A
+script field typed `RenderLayerMask` is picked from the project's render layers in the inspector. Changing a camera's
+masks resets the picture's history (TAA, reflections), as a cut does.
+
 ## Draw distance
 
 ```ts

@@ -820,7 +820,8 @@ markDirty(): void ; markProjected(): void
 The scene's flat ambient (`Scene.ambientLight`, lux) is added to every shaded pixel and does not
 darken with the sky. With a sky light in the scene, the renderer scales it by `ambientScale`: `ambient`
 always, and `nightAmbient` faded in by `nightFactor` of the sun's elevation (full from about 8° below
-the horizon). The sun is the Sky Atmosphere's baked sun, or else the first directional light. Set
+the horizon). The sun is the Sky Atmosphere's baked sun, or else the sky sun (the directional light that Drives the
+Sky, else the first on the Default render layer, one with Cast Shadows first). Set
 `nightAmbient` near 0 and a moonless night goes almost black while the day keeps its fill. A scene with
 a Sky Atmosphere but no sky light fades the flat ambient the same way, by `DEFAULT_NIGHT_AMBIENT`; a
 scene with no sky at all (a dungeon) keeps it.

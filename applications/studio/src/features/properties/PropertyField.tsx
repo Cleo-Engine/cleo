@@ -17,6 +17,7 @@ import NodeRefInput from '../nodeInspector/NodeRefInput'
 import { pickChoices, PICK_LABEL, PICK_ONLY, type PickContext } from '../nodeInspector/scriptEditor/pickSources'
 import SurfacePicker from '../surfaces/SurfacePicker'
 import { LayerDropdown, LayerMaskDropdown } from '../nodeInspector/physicsEditors/layerPickers'
+import { RenderLayerMaskDropdown } from '../nodeInspector/renderLayerPickers'
 import { useAssetDrop } from '../../utils/useAssetDrop'
 import { SPRITE_EFFECT_DRAG_MIME } from '../../utils/spriteEffects'
 import type { ScriptAsset } from '../../utils/scripts'
@@ -256,6 +257,7 @@ export default function PropertyField(props: PropertyFieldProps) {
       return <NodeField type={type} value={value} onChange={onChange} node={node} accepts={props.nodeFilter} />
     case 'layers': {
       const bits = typeof value === 'number' ? value : (defaultOf(type) as number)
+      if (type.table === 'render') return <RenderLayerMaskDropdown value={bits} onChange={onChange} />
       return type.mask
         ? <LayerMaskDropdown value={bits} onChange={onChange} />
         : <LayerDropdown value={bits} onChange={onChange} />

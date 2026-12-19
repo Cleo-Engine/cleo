@@ -34,6 +34,7 @@ export class LightNode extends Node {
     private _index: number;
     private _castShadows: boolean;
     private _bake: boolean = true;
+    private _drivesSky: boolean = false;
 
     constructor(name: string, light: Light, castShadows: boolean = false, id: string = uuidv4()) {
         super(name, 'light', id);
@@ -108,6 +109,7 @@ export class LightNode extends Node {
             light: lightData,
             castShadows: this._castShadows,
             bake: this._bake,
+            ...(this._drivesSky ? { drivesSky: true } : {}),
         };
     }
 
@@ -134,6 +136,7 @@ export class LightNode extends Node {
         const node = new LightNode(json.name, light, castShadows, json.id);
         // Absent in saves from before the flag: every light was baked into the probes then.
         node._bake = json.bake !== false;
+        node._drivesSky = json.drivesSky === true;
         Node.finishParse(node, parent, json);
     }
 
@@ -175,6 +178,16 @@ export class LightNode extends Node {
      */
     public get bake(): boolean { return this._bake; }
     public set bake(value: boolean) { this._bake = !!value; }
+
+    /**
+     * Whether this directional light is the scene's SKY sun (render/viewSun.ts): the one the sky atmosphere, the sky
+     * light, the clouds and their shadows, the night and the moon follow in every view, whichever sun a view is lit
+     * by. Off for every light, the default, the sky follows the first directional light on the Default layer. Only a
+     * light on the Default layer can drive the sky: one on other layers lights the views that are lit by them, never
+     * the sky everyone sees.
+     */
+    public get drivesSky(): boolean { return this._drivesSky; }
+    public set drivesSky(value: boolean) { this._drivesSky = !!value; }
 
     /**
      * In a 2D scene: how far in front of the picture the light hangs, its z (the art lies at 0, the camera looks

@@ -154,6 +154,7 @@ export class SplatPasses {
             const gpu = this._nodes.get(node);
             // A node that waits for its content to be complete (Show while streaming off) is not drawn before.
             if (!node.visible || !node.contentShown || !gpu || (!gpu.sortedOnGpu && gpu.drawCount === 0)) continue;
+            if (visibility.layerHidden(node)) continue;
             const box = node.getBoundingBox();
             if (visibility.frustumCulling && !visibility.frustum.intersectsAABB(box.min, box.max)) continue;
             out.push(node);

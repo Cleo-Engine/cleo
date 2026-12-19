@@ -551,6 +551,12 @@ export {
     layerBit, singleLayerOf, isAllLayers, storedMask, layerLabel, normalizeLayerNames, layerByName, layerLabelsOf,
     layersCollide,
 } from "./physics/collisionLayers";
+export {
+    RENDER_LAYER_COUNT, ALL_RENDER_LAYERS, DEFAULT_RENDER_LAYER, DEFAULT_RENDER_LAYER_NAMES, RENDER_LAYER_NAME_MAX,
+    renderLayerBit, isAllRenderLayers, renderLayersMeet, storedRenderMask, renderLayerLabel, normalizeRenderLayerNames,
+    renderLayerByName, renderLayerLabelsOf, setRenderLayerNames, renderLayerNames, renderLayer, renderLayerMask,
+} from "./core/renderLayers";
+export { lightInView, lightBakes, resolveViewSun, resolveBakeSun, resolveSkySun, ignoredSuns } from "./graphics/render/viewSun";
 export type { CameraProbeLayers } from "./physics/cameraRayFilter";
 export { migrateCameraLayersTree, legacyFoliageCollisionLayer } from "./core/scene/nodes/cameraLayersLegacy";
 export type { CameraLayersMigration } from "./core/scene/nodes/cameraLayersLegacy";
@@ -644,7 +650,7 @@ export { logScriptError } from "./core/scripting/scriptErrors";
 // the engine classes themselves (Material, Texture, Sound, Tileset, every Node) -- assets and nodes.
 export {
     SOUNDS_GROUP, ownedSoundsGroup,
-    Color, ColorAlpha, Vec2, Vec3, Vec4, CollisionLayer, CollisionMask,
+    Color, ColorAlpha, Vec2, Vec3, Vec4, CollisionLayer, CollisionMask, RenderLayerMask,
     ClipName, SoundName, SocketName, TemplateName, NodeName, TriggerName, SpriteClipName, ActionName, SceneName, LayerName, ParamName, SliceName,
     SurfaceName, DataSourceName, DataFieldName, PropertyPath,
 } from "./core/scripting/fieldTypes";

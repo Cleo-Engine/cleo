@@ -17,6 +17,7 @@ import { isNameChanged } from '../../../utils/copyReference'
 import OverrideMark from '../OverrideMark'
 import { useInspectorLock } from '../inspectorLock';
 import { copyLockApplies, restructureRefusal } from '../../../utils/copyEditing'
+import { RenderLayerMaskDropdown } from '../renderLayerPickers'
 
 // Node.processMode, as the select names them.
 export const PROCESS_MODE_OPTIONS: { value: ProcessMode; label: string }[] = [
@@ -53,6 +54,7 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
   const [viewmodel, setViewmodel] = useState(props.node.viewmodel);
   const [shadowOnly, setShadowOnly] = useState(props.node.shadowOnly);
   const [drawDistance, setDrawDistance] = useState(props.node.drawDistance);
+  const [renderLayers, setRenderLayers] = useState({ mask: props.node.renderLayers, inherited: props.node.renderLayersInherited });
   const [groups, setGroupsText] = useState(groupsText(props.node));
   const [processMode, setProcessMode] = useState<ProcessMode>(props.node.processMode);
   const [converting, setConverting] = useState(false);
@@ -64,6 +66,7 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
     setViewmodel(props.node.viewmodel);
     setShadowOnly(props.node.shadowOnly);
     setDrawDistance(props.node.drawDistance);
+    setRenderLayers({ mask: props.node.renderLayers, inherited: props.node.renderLayersInherited });
     setGroupsText(groupsText(props.node));
     setProcessMode(props.node.processMode);
   }, [props.node]);
@@ -116,6 +119,18 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
   const handleProcessModeChange = (value: ProcessMode) => {
     setProcessMode(value);
     props.node.processMode = value;
+    eventEmitter.emit('SCENE_CHANGED');
+  }
+
+  // Not a fan-out either: the children that set none of their own follow it (Node.renderLayers).
+  const handleRenderLayersChange = (mask: number) => {
+    props.node.renderLayers = mask;
+    setRenderLayers({ mask: props.node.renderLayers, inherited: false });
+    eventEmitter.emit('SCENE_CHANGED');
+  }
+  const handleRenderLayersInherit = () => {
+    props.node.inheritRenderLayers();
+    setRenderLayers({ mask: props.node.renderLayers, inherited: true });
     eventEmitter.emit('SCENE_CHANGED');
   }
 
@@ -271,6 +286,13 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
                 onChange={(e) => handleProcessModeChange(e.target.value as ProcessMode)}>
                 {PROCESS_MODE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
+            </PropertyRow>
+          }
+          {props.node.name !== 'root' &&
+            <PropertyRow label='Render layers' divider={false}
+              hint='The render layers this node and everything under it is on (Options ▸ Project ▸ Layers ▸ Render layers): a camera draws it when its Renders holds one of them, and a light lights a camera when its Lit by holds one of the light’s. As its parent unless set here; a child that sets its own keeps it. A light only one camera is lit by (an IR flood for night vision) goes on a layer of its own, and only lights on Default bake into probes and GI Volumes.'>
+              <RenderLayerMaskDropdown value={renderLayers.mask} inherited={renderLayers.inherited} disabled={props.readOnly}
+                onChange={handleRenderLayersChange} onInherit={handleRenderLayersInherit} />
             </PropertyRow>
           }
           {props.node.name !== 'root' && hasGeometry &&

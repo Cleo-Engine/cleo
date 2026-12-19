@@ -123,7 +123,7 @@ describe('every pre-exposure site', () => {
         const forward = baker.slice(baker.indexOf('private _prepareForwardForCapture('), baker.indexOf('private _drawForwardOnly('));
         const reset = forward.indexOf('lighting.resetForwardLighting(scene);');
         expect(reset).toBeGreaterThan(-1);
-        expect(forward.indexOf('setDirectionalOnForward')).toBeGreaterThan(reset);
+        expect(forward.indexOf('setSunOnForward')).toBeGreaterThan(reset);
     });
 
     it('never touches the custom-material prelude chunks', () => {

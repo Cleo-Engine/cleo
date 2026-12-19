@@ -1,6 +1,6 @@
 // The cameras' declared properties (see declare.ts): Camera and Camera Rig.
 
-import { Vec3, CollisionMask } from '../core/scripting/fieldTypes';
+import { Vec3, CollisionMask, RenderLayerMask } from '../core/scripting/fieldTypes';
 import { Choice } from '../core/properties/types';
 import { Node } from '../core/scene/nodes/node';
 import { CameraNode } from '../core/scene/nodes/cameraNode';
@@ -31,6 +31,13 @@ declareProperties(CameraNode, 'Camera', [
         { key: 'camera.right', label: 'Right', type: Number, when: ortho },
         { key: 'camera.bottom', label: 'Bottom', type: Number, when: ortho },
         { key: 'camera.top', label: 'Top', type: Number, when: ortho },
+    ] },
+    // What this camera draws and is lit by (src/core/renderLayers.ts), and how much baked and sky light it sees.
+    { title: 'Layers', props: [
+        { key: 'renderMask', label: 'Renders', type: RenderLayerMask },
+        { key: 'lightMask', label: 'Lit by', type: RenderLayerMask, divider: true },
+        { key: 'bakedLighting', label: 'Baked Lighting', type: Number, min: 0, max: 1, step: 0.01 },
+        { key: 'skyLighting', label: 'Sky Lighting', type: Number, min: 0, max: 1, step: 0.01 },
     ] },
 ], 'camera');
 

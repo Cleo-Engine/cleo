@@ -258,8 +258,20 @@ export const PASS_LABEL_TO_SCOPE: Readonly<Record<string, RenderPass>> = {
     paneBlit: 'present',
 };
 
+/**
+ * The views whose passes report apart from the main view's, by the prefix their labels and scopes carry while they
+ * render (Device.timedPassPrefix, PassEncoder.setViewScope): `preview:geometry` is the `preview.geometry` row.
+ */
+export const VIEW_SCOPES = ['preview'] as const;
+export type ViewScope = typeof VIEW_SCOPES[number];
+
 /** The scope a pass label reports under, or a `pass:` row of its own when there is no honest scope. */
 export function scopeForPassLabel(label: string): string {
+    const colon = label.indexOf(':');
+    if (colon > 0) {
+        const view = label.slice(0, colon);
+        if ((VIEW_SCOPES as readonly string[]).includes(view)) return `${view}.${scopeForPassLabel(label.slice(colon + 1))}`;
+    }
     return PASS_LABEL_TO_SCOPE[label] ?? `pass:${label}`;
 }
 

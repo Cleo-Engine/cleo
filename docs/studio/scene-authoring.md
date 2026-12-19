@@ -585,6 +585,11 @@ the same size. The split viewport's buttons are icons: hover one for its name.
   an orthographic **Top**, **Bottom**, **Front**, **Back**, **Left** or **Right** view, drawn as a cube with
   the face it looks at filled. In an orthographic pane, drag with either button to pan (the scene stays
   under the cursor) and scroll to zoom.
+- **A scene camera:** the same menu lists the cameras authored into the scene. A pane set to one looks through
+  it with everything that camera says: what it [renders and is lit by](#render-layers), its sun and shadows, its
+  Baked and Sky Lighting and its post chain, so two panes show what two cameras of the application will. Such a pane
+  is a preview only: clicking it leaves the editing pane where it was, since editing through it would move the
+  application's camera. It shows its own camera while the scene camera is missing (another scene is open).
 - **Realtime:** a preview redraws when the scene, the selection or its camera changes, and once a second
   regardless. The pulse button turns on **Realtime**, which redraws it every frame (animation, particles and
   wind keep moving there), at the cost of a full extra scene pass each frame.
@@ -622,6 +627,42 @@ outlined by its own wireframe; a landscape chunk, a skinned model or a very dens
 hits — terrain, then the tilemap plane, then geometry, then the ground plane, and failing all of
 that, ten units in front of the camera. A model dropped with **Alt** held goes down as an
 [instance](#instanced-models) instead.
+
+## Render layers
+
+A camera can choose what it draws and which lights light what it sees. The project names up to 32 **render layers**
+(Options ▸ Project ▸ Layers ▸ Render layers), apart from its collision layers: a collision layer says what a body
+touches, a render layer what a camera shows. The first is **Default**, which every node is on unless it says
+otherwise.
+
+- **A node is on render layers:** Node Information ▸ **Render layers**. A node is on its parent's layers unless it
+  sets its own, so putting a model's holder on a layer puts all its meshes there. A child that sets its own keeps it.
+- **A camera renders some layers:** the Camera card's **Layers** ▸ **Renders**. A node is in the camera's view when
+  it is on one of them; its shadow is too. A Shadow only node casts in every view.
+- **A camera is lit by some layers:** **Lit by**. A light lights the camera's view when the light is on one of
+  them. A point, spot or area light it is not lit by lights nothing in it, and casts no shadow there.
+- **One sun per camera.** A camera shades with one directional light, its sun: of the directional lights it is lit
+  by, the first in the scene tree with Cast Shadows on, else the first. Shading and shadows always follow the same
+  light. The Light card says when a directional light is no camera's sun.
+- **The sky is everyone's.** The sky atmosphere, the sky light, the clouds and their shadows, the night and the moon
+  follow one light in every camera: the directional light with **Drives the Sky** on, else the Default layer's sun.
+  God rays show only in a camera whose sun is that light.
+- **Only Default bakes.** Light probes and GI Volumes are shared by every camera, so only lights on the Default layer
+  go into them. A camera lit by other layers turns **Baked Lighting** down to see less of the visible light the bakes
+  hold, and **Sky Lighting** for the sky light and the ambient fill.
+
+Everything is on Default and every camera renders and is lit by every layer until you say otherwise, so a project that
+never names a layer draws as it always has. Studio's own view renders and is lit by every layer: a pane set to a scene
+camera ([split viewport](#split-viewport)) shows what that camera sees.
+
+**Night vision.** Name a render layer *IR*. Put the visible lights (a moon with Drives the Sky) on Default, and an IR
+flood light, a directional light with Cast Shadows, on IR alone: it does not bake. Split the illuminator: its housing
+on Default, a glowing beam or lens mesh on IR. The player's camera renders Default and is lit by Default. The
+night-vision camera renders Default and IR, is lit by IR, and turns Baked Lighting and Sky Lighting down (0.1 and 0.2,
+starlight through the tube); a green-phosphor screen material, bloom, film grain and a vignette in its post chain give
+the look. The crate is lit by the moon in one camera and by the IR flood, with the flood's shadows, in the other; only
+the night-vision camera sees the beam. As goggles, a script switches the player's camera between the two settings:
+the picture's history is reset when it does, so nothing ghosts.
 
 ## Instanced Models
 

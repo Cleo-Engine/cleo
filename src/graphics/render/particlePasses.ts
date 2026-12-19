@@ -254,7 +254,8 @@ export class ParticlePasses {
     }
 
     private readonly _hiddenByVolume = (node: ParticleSystemNode) =>
-        this._sys.visibility.volumeCulled(node) || this._sys.visibility.previewVolumeDrops(node);
+        this._sys.visibility.layerHidden(node)
+        || this._sys.visibility.volumeCulled(node) || this._sys.visibility.previewVolumeDrops(node);
     private readonly _particleViewProj: mat4 = mat4.create();
     /** Scratch for `ambientAt`: read by the particle renderer before its next call. */
     private readonly _probeAmbient: number[] = [0, 0, 0];

@@ -199,6 +199,8 @@ export class ForwardPass {
                 ((node as any).isGizmo ? gizmoNodes : helperNodes).push(node);
                 continue;
             }
+            // On render layers this view does not draw: not in it, selected or not (Visibility.layerHidden).
+            if (this._visibility.layerHidden(node)) continue;
             // A selected node bypasses the frustum test below, as `_forwardPass` also does: the
             // outline mask re-draws it, and its silhouette must not vanish off-screen.
             const selected = this._host.selectedNodeIds.has(node.id);
@@ -226,7 +228,7 @@ export class ForwardPass {
                             || gizmoNodes.length > 0 || helperNodes.length > 0 || forwardFoliage;
         if (needForward) {
             this._lighting.resetForwardLighting(scene);
-            for (const light of scene.lights) this._lighting.setDirectionalOnForward(light);
+            this._lighting.setSunOnForward(this._view.sun);
             this._lighting.bindShadowsToForwardShaders();
             this._lighting.bindEnvToForwardShaders(scene);
         }
@@ -432,6 +434,8 @@ export class ForwardPass {
             if (isEditorOnlyNode(node)) {
                 ((node as any).isGizmo ? gizmoNodes : helperNodes).push(node);
             }
+            // On render layers this view does not draw: not in it, selected or not (Visibility.layerHidden).
+            else if (this._visibility.layerHidden(node)) continue;
             // Check if this node is selected
             else if (this._host.selectedNodeIds.has(node.id)) {
                 selectedNodes.push(node);

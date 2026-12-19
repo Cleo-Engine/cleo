@@ -206,6 +206,15 @@ export interface ProjectSettings {
    * picker shows them; an application's scripts find layers by them (`physics.layer('Enemies')`).
    */
   collisionLayers: string[];
+  /**
+   * The names of the project's 32 RENDER layers (the engine's renderLayers.ts), index 0 being layer 1: what a node
+   * is on, what a camera draws (Renders) and is lit by (Lit by), apart from the collision layers (Options ▸ Project ▸
+   * Layers). The first is the engine's and fixed: Default. An empty name shows as "Layer N". The render layer
+   * pickers show them; an application's scripts find layers by them (`renderLayer('Night vision')`). Absent until one
+   * is named, and kept absent by the parse when the file does not say it, so a project saved before render layers
+   * opens with nothing to write back: read it through {@link renderLayersOf}.
+   */
+  renderLayers?: string[];
   /** Read tolerantly: a project from before NetSync reads as offline with the defaults. */
   netsync: ProjectNetSyncSettings;
   /**
@@ -431,6 +440,30 @@ export function parseCollisionLayers(raw: unknown): string[] {
   });
 }
 
+export const RENDER_LAYER_COUNT = 32;
+/** Longest name a render layer may have (the engine's RENDER_LAYER_NAME_MAX). */
+export const RENDER_LAYER_NAME_MAX = 32;
+
+/** A stored render layer table, read tolerantly: always 32 names, the first "Default" (the engine's renderLayers.ts). */
+export function parseRenderLayers(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return Array.from({ length: RENDER_LAYER_COUNT }, (_, i) => {
+    if (i === 0) return 'Default';
+    const v = list[i];
+    return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, RENDER_LAYER_NAME_MAX) : '';
+  });
+}
+
+/** Whether a render layer table names nothing but Default: a project that never named one saves and publishes none. */
+export function renderLayersUnnamed(names: readonly string[]): boolean {
+  return names.every((name, i) => i === 0 || !name?.trim());
+}
+
+const DEFAULT_RENDER_LAYERS: readonly string[] = Object.freeze(parseRenderLayers(null));
+
+/** The project's render layer names (see ProjectSettings.renderLayers): Default and 31 unnamed until one is named. */
+export const renderLayersOf = (s: { renderLayers?: string[] }): readonly string[] => s.renderLayers ?? DEFAULT_RENDER_LAYERS;
+
 /** The addons a project from before addons had: the Claude Code panel and its agent link were always there. */
 export const LEGACY_ADDONS: readonly string[] = ['mcp-server', 'claude-code'];
 
@@ -597,6 +630,8 @@ export function parseProjectSettings(raw: unknown): ProjectSettings {
       : {}),
     // Only when the file has it (see ProjectSettings.twoD).
     ...(o.twoD !== undefined ? { twoD: parseTwoDSettings(o.twoD) } : {}),
+    // Likewise (see ProjectSettings.renderLayers).
+    ...(o.renderLayers !== undefined ? { renderLayers: parseRenderLayers(o.renderLayers) } : {}),
     // Kept as written; the engine reads it tolerantly when it is applied (setUITheme).
     ...(o.uiTheme !== undefined ? { uiTheme: (o.uiTheme && typeof o.uiTheme === 'object' ? o.uiTheme : {}) as UITheme } : {}),
     // Likewise (setUIStrings).
@@ -632,6 +667,9 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
       layers: [...s.collisionLayers],
     },
     runtime: { maxFrameDelta: s.engine.maxFrameDelta },
+    // The render layers' names, for the scripts that find layers by them (the engine's renderLayers.ts): only once
+    // one is named, so an application that never named one carries nothing new.
+    ...(renderLayersUnnamed(renderLayersOf(s)) ? {} : { renderLayers: parseRenderLayers(renderLayersOf(s)) }),
     audio: { masterVolume: s.engine.masterVolume },
     // SaveGame: the version every save records, and (web) the namespace saves are kept under. An empty one
     // falls back to the window title in the player.

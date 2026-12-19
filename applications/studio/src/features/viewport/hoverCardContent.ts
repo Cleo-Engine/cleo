@@ -21,8 +21,8 @@ export const MAX_EXPOSED_ROWS = 6
 export interface ValueNames {
   /** An asset's name by its kind and id, or null when the project has no such asset. */
   asset(kind: string, id: string): string | null
-  /** A collision layer (`mask` false: one bit) or a set of them, in the project's names. */
-  layers(value: number, mask: boolean): string
+  /** A collision layer (`mask` false: one bit) or a set of them, in the project's names; with `render`, a set of render layers. */
+  layers(value: number, mask: boolean, render?: boolean): string
 }
 
 export interface HoverCardContext {
@@ -146,7 +146,7 @@ export function exposedValueText(row: ShownRow, value: unknown, names: ValueName
       const named = (value as { name?: unknown }).name
       return { text: typeof named === 'string' && named ? named : 'Set' }
     }
-    case 'layers': return { text: typeof value === 'number' ? names.layers(value, !!type.mask) : String(value) }
+    case 'layers': return { text: typeof value === 'number' ? names.layers(value, !!type.mask, type.table === 'render') : String(value) }
     case 'list': {
       const n = Array.isArray(value) ? value.length : 0
       return { text: n === 1 ? '1 item' : `${n} items` }

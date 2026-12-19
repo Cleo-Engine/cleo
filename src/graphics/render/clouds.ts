@@ -238,14 +238,13 @@ export class VolumetricCloudPasses {
         let sunDir: any = node.sunDirection;
         let sunColor: any = node.sunColor;
         if (node.useSceneSun) {
-            for (const light of scene.lights) {
-                if (light.type === 'directional') {
-                    // The key light: at night that is the moon, in the moon's colour.
-                    sunDir = this._sys.lighting.dirOf(light);
-                    const key = light === this._sys.lighting.keyLightNode ? this._sys.lighting.keyLight : null;
-                    sunColor = key?.isMoon ? key.color : light.light.diffuse;
-                    break;
-                }
+            // The sky's sun (render/viewSun.ts), in every view: the clouds are the sky's.
+            const light = this._sys.lighting.skySunOf(scene);
+            if (light) {
+                // The key light: at night that is the moon, in the moon's colour.
+                sunDir = this._sys.lighting.dirOf(light);
+                const key = light === this._sys.lighting.keyLightNode ? this._sys.lighting.keyLight : null;
+                sunColor = key?.isMoon ? key.color : light.light.diffuse;
             }
         }
         const { sunColor: effSunColor, sunIntensity: effSunIntensity, ambientColor: effAmbientColor,

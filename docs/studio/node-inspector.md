@@ -7,8 +7,9 @@ Every selection is composed the same way:
 1. **Node Information** — name, ID, node type, child count, **Spawn on start** (when off, the node
    stays dormant until a script calls `spawn()` on it), **Groups** (names it shares with other nodes, comma
    separated: see [Groups](../scripting/node-api.md#groups)), **While paused** (its
-   [process mode](../scripting/lifecycle.md#process-mode-what-runs-while-paused)), **Motion blur** on nodes with
-   geometry, and Delete. Whether a camera rig sees through a node is decided by the collision layer of the Collider it
+   [process mode](../scripting/lifecycle.md#process-mode-what-runs-while-paused)), **Render layers** (the
+   [render layers](scene-authoring.md#render-layers) it and its children are on: As its parent unless set), **Motion
+   blur** on nodes with geometry, and Delete. Whether a camera rig sees through a node is decided by the collision layer of the Collider it
    is in (see [Camera Rig](#cameras)).
 2. **Transform** — position, rotation (degrees), scale. Hidden for screen-space UI, which has no
    meaningful transform.
@@ -125,6 +126,17 @@ controls the FOV, the field shows the rig's value instead.
 | **Focus Target** | The node depth of field focuses on, measured along the view axis, in place of the renderer's focus distance. A target that despawns holds the last focus distance. |
 | **Left** / **Right** / **Bottom** / **Top** | An orthographic camera's box, in world units from its centre. |
 
+**Layers** — what the camera draws and what lights it, by [render layer](scene-authoring.md#render-layers), and how
+much of the baked and sky light it sees. A night-vision camera renders Default and an IR layer, is lit by the IR
+layer alone, and turns its Baked and Sky Lighting down, so the moonlit bounce does not show under the IR flood.
+
+| Field | Meaning |
+|---|---|
+| **Renders** | The render layers this camera draws: a node is in its view when the node is on one of them. All layers by default. |
+| **Lit by** | The render layers whose lights light its view: a light lights it when the light is on one of them. Of the directional lights it is lit by, it shades with one, its sun: the first that casts shadows, else the first. All layers by default. |
+| **Baked Lighting** | 0 to 1, how much of the baked light it sees: the light probes' light and reflections, the GI Volumes' and the baked lightmaps'. Only Default-layer lights bake, so a camera lit by other layers turns this down. |
+| **Sky Lighting** | 0 to 1, how much of the sky's light it sees: the sky light and the scene's ambient fill. |
+
 **Post-Processing** — the camera's post chain: the built-in effects and its screen materials, run top
 to bottom. Each pass switches on or off and moves up or down; a built-in can only be switched off,
 never removed, so there is always a row to switch it back on from. **Add screen material…** (or a
@@ -231,8 +243,9 @@ starts at 1500 lm, brightened the same way.
   0.15–0.25, a candle 0.1, a lamp 0), and **Flicker Speed**, roughly how many swells a second. Each light
   wanders on a beat of its own. It changes the intensity only, so a shadowed light keeps its cached shadow
   map. Flames and particle systems that follow the light (**Follow Light**) swell on the same beat.
-- **Shadows** — **Cast Shadows**. The first directional light with it on is the scene's sun, and the
-  renderer fits its shadow cascades around the camera. Spot and point lights get shadow maps of their
+- **Shadows** — **Cast Shadows**. A camera shades with one directional light, its sun: of the directional
+  lights it is lit by (its **Lit by** [render layers](scene-authoring.md#render-layers)), the first with Cast
+  Shadows on, else the first. The renderer fits that sun's shadow cascades around the camera. Spot and point lights get shadow maps of their
   own, reaching as far as the light's range, a few at a time
   ([Spot shadows](rendering.md#spot-shadows), [Point shadows](rendering.md#point-shadows)); any
   beyond that cap go unshadowed. In a 2D scene it casts [2D shadows](tilemap-2d.md#2d-shadows) instead: the
@@ -254,7 +267,9 @@ starts at 1500 lm, brightened the same way.
   the light.
 - **Source** — directional lights: **Angular Radius**, the sun's apparent radius in radians (the
   real sun is 0.00465). It sets how broad the sun's reflection is on smooth surfaces, and softens
-  shadow edges in proportion.
+  shadow edges in proportion. **Drives the Sky** makes this light the one the sky atmosphere, the sky light,
+  the clouds, their shadows and the night follow, in every camera; off on every light, the sky follows the
+  Default layer's sun. Only a light on the Default layer can drive the sky.
 - **2D** — in a 2D scene, point and spot lights: **Height**, how far in front of the art the light hangs, in
   units. A light low over the art rakes across a normal map's bumps and reaches a small circle; a high one lights
   a wider circle more evenly. Lights added in a 2D view start 1.5 in front of the art. Baking does not apply in
@@ -269,8 +284,8 @@ starts at 1500 lm, brightened the same way.
 | **Source Radius** | How big the bulb is, in metres. It spreads the highlight into an image of the source, dimming its peak as much as it widens it: dramatic on polished surfaces, invisible on rough ones. |
 | **Flicker** | How far the intensity wanders, as a share of it: a torch about 0.15 to 0.25, a candle 0.1, a lamp 0. |
 | **Flicker Speed** | Roughly how many swells a second the slowest layer of the flicker makes; faster layers ride on top. |
-| **Cast Shadows** | The first directional light with it on is the scene's sun, whose cascades follow the camera. Spot and point lights get shadow maps of their own (a few at a time, Options ▸ Engine ▸ Renderer). A one-sided area light casts through a spot light's map facing its emitting side, a two-sided one through a point light's cube. In a 2D scene, the Light Occluder 2Ds block the light instead ([2D shadows](tilemap-2d.md#2d-shadows)). |
-| **Bake** | Captured into the light probes. Off, the light still lights the scene live, but no probe sees it: a flashlight, a muzzle flash, a light that moves or switches. |
+| **Cast Shadows** | A camera's sun is the first directional light it is lit by with this on (else the first it is lit by), and its cascades follow the camera. Spot and point lights get shadow maps of their own (a few at a time, Options ▸ Engine ▸ Renderer). A one-sided area light casts through a spot light's map facing its emitting side, a two-sided one through a point light's cube. In a 2D scene, the Light Occluder 2Ds block the light instead ([2D shadows](tilemap-2d.md#2d-shadows)). |
+| **Bake** | Captured into the light probes. Off, the light still lights the scene live, but no probe sees it: a flashlight, a muzzle flash, a light that moves or switches. Only a light on the Default render layer bakes: a light on other layers lights only the cameras lit by them. |
 | **Inner Angle** | The spot light's full-brightness half-angle, in degrees. |
 | **Outer Angle** | The half-angle where it reaches nothing, in degrees; always a little wider than the inner one. Narrowing the cone does not brighten the light. |
 | **Shape** | A rectangle (a ceiling panel, a window, a screen) or a disk (a round downlight), across the light's local X and Y. |
@@ -278,6 +293,7 @@ starts at 1500 lm, brightened the same way.
 | **Height** | Along an area light's local Y, in metres. In a 2D scene, how far in front of the art a point or spot light hangs, in units (its position's Z). |
 | **Two-sided** | Both faces glow, half the lumens each: a hanging tube or a lantern pane. Off, only the front face (the light's forward) does. |
 | **Angular Radius** | The sun's apparent radius in radians (the real sun is 0.00465): how broad its reflection is, and how soft its shadow edges. |
+| **Drives the Sky** | This directional light is the one the sky, the sky light, the clouds and the night follow in every camera. Off on every light, the first directional light on the Default layer drives it (one with Cast Shadows first). Only a Default-layer light can. |
 
 #### Light Probe
 
@@ -526,7 +542,7 @@ A physically based sky, baked to a cubemap whenever the sun moves, with air and 
 
 | Field | Meaning |
 |---|---|
-| **Use Scene Directional Light** | The sun follows the scene's first directional light. Off, you point it with **Sun Direction**. |
+| **Use Scene Directional Light** | The sun follows the scene's sky sun: the directional light that Drives the Sky, else the first on the Default render layer (one with Cast Shadows first). Off, you point it with **Sun Direction**. |
 | **Sun Direction** | The direction toward the sun, when it does not follow the scene's light. |
 | **Sun Color** | The sun's colour in the sky. |
 | **Physical Units** | Light the sky with the scene light's own lux, so the sky, the sun disc and their reflections share one scale with what the sun lights. |
@@ -649,7 +665,7 @@ Raymarched clouds: on or off, their opacity, and the groups below, with cloud **
 | **Curl / Turbulence** | How much the detail swirls. |
 | **Anvil Bias** | How much the tops of tall clouds spread out into anvils. |
 | **Haze Distance** | Metres over which far clouds fade into the sky. |
-| **Use Scene Directional Light** | The clouds are lit by the scene's sun. Off, by a direction and colour of their own. |
+| **Use Scene Directional Light** | The clouds are lit by the scene's sky sun (the directional light that Drives the Sky, else the Default layer's), in every camera. Off, by a direction and colour of their own. |
 | **Sun Direction** | The direction toward the clouds' own sun. |
 | **Sun Color** | The colour of the clouds' own sun. |
 | **Sun Intensity** | How strongly the sun lights the clouds. |

@@ -402,6 +402,13 @@ export interface Device {
     setTimestampCollection(enabled: boolean, sink: (label: string, ms: number) => void): void;
 
     /**
+     * Prefixed to the label of every render pass TIMED from now on (and to nothing else): '' for the frame's own
+     * view, `preview:` while a split viewport's preview renders, so the profiler files a second view's passes apart
+     * (gpuProfiler.scopeForPassLabel).
+     */
+    timedPassPrefix: string;
+
+    /**
      * Deliver whatever timings have come back and start reading what is newly finished. NEVER waits on
      * the GPU, so results arrive one to three frames late and an empty call is the ordinary case.
      */

@@ -15,6 +15,7 @@ import type { SpriteNode } from '../../core/scene/nodes/spriteNode';
 import type { ParticleSystemNode } from '../../core/scene/nodes/particleSystemNode';
 import type { DecalNode } from '../../core/scene/nodes/decalNode';
 import type { FluidVolumeNode } from '../../core/scene/nodes/fluidVolumeNode';
+import type { Node } from '../../core/scene/nodes/node';
 import { OcclusionReuseKey } from '../occlusion/occlusionReuse';
 import { TerrainOccluder } from '../occlusion/terrainOccluder';
 import type { OccluderGrid } from '../occlusion/terrainOccluder';
@@ -165,11 +166,21 @@ export class Visibility {
             if (!node.animator) continue;
             const s = node.getBoundingSphere();
             // A model its occlusion volume hid LAST frame counts as off screen too: the stamp is one frame
-            // stale anyway, and this runs before this frame's volumes are decided.
-            node.cameraVisible = !this.frustumCulling
-                || (this.frustum.intersectsSphere(s.center[0], s.center[1], s.center[2], s.radius) && !this.volumeCulled(node));
+            // stale anyway, and this runs before this frame's volumes are decided. So does one on render layers
+            // the camera does not draw.
+            node.cameraVisible = !this.layerHidden(node) && (!this.frustumCulling
+                || (this.frustum.intersectsSphere(s.center[0], s.center[1], s.center[2], s.radius) && !this.volumeCulled(node)));
             node.cameraDistance = Math.max(0, vec3.distance(eye, s.center) - s.radius);
         }
+    }
+
+    /**
+     * Whether the view being drawn leaves `node` out by its render layers: they do not meet the view's render
+     * mask (FrameView.renderMask, its camera's Renders). Every draw family asks this where it collects its draws,
+     * and the shadow casters where they are gathered.
+     */
+    public layerHidden(node: Node): boolean {
+        return (node.renderLayers & this._view.renderMask) === 0;
     }
 
     /**
@@ -182,6 +193,9 @@ export class Visibility {
      * {@link culled} is the counting variant.
      */
     public outsideFrustum(node: ModelNode): boolean {
+        // Not culling but what the view is: a node on render layers its camera does not draw is never in it, with
+        // culling off too (a sweep frame draws every layer, FrameView.renderMask).
+        if (this.layerHidden(node)) return true;
         if (!this.frustumCulling) return false;
         // A viewmodel is drawn with its own projection, at its own depth: the world's frustum and
         // occluders say nothing about it.
@@ -415,6 +429,8 @@ export class Visibility {
      * most once per frame or the HUD double-counts.
      */
     public culled(node: ModelNode): boolean {
+        // Left out by its render layers is not a saving the HUD reports: the view never had it.
+        if (this.layerHidden(node)) return true;
         const outside = this.outsideFrustum(node);
         if (outside) {
             frameStats.culledObjects++;

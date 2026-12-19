@@ -54,6 +54,14 @@ export const CollisionLayer: PropertyToken = propertyToken({ kind: 'layers' });
 /** A set of collision layers (the declaration token for {@link CollisionMask}). */
 export const CollisionMask: PropertyToken = propertyToken({ kind: 'layers', mask: true });
 
+/**
+ * @experimental A set of render layers, as a bit mask (-1 is every layer): what a node is on, what a camera draws or is lit by
+ * (src/core/renderLayers.ts). Picked from the project's named render layers, apart from the collision layers.
+ */
+export type RenderLayerMask = number & { readonly __type?: "renderLayerMask" };
+/** @experimental A set of render layers (the declaration token for {@link RenderLayerMask}). */
+export const RenderLayerMask: PropertyToken = propertyToken({ kind: 'layers', mask: true, table: 'render' });
+
 /* -------------------------------------------------------------------------- */
 /* Names                                                                       */
 /* -------------------------------------------------------------------------- */

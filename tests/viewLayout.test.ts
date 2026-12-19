@@ -76,7 +76,7 @@ describe('the preview path', () => {
 
     it('runs inside the frame, after the editing view stamps its next frame, before the counter moves', () => {
         const frame = methodBody('_renderFrame');
-        const at = frame.indexOf('this._renderPreviews(scene, shadowLight);');
+        const at = frame.indexOf('this._renderPreviews(scene);');
         expect(at).toBeGreaterThan(frame.indexOf('this._temporal.capturePrevTransforms(scene);'));
         expect(at).toBeGreaterThan(frame.indexOf('this._view.hasPrevViewProj = true;'));
         expect(at).toBeLessThan(frame.indexOf('this._view.frameIndex++;'));
@@ -105,6 +105,16 @@ describe('the preview path', () => {
         expect(swap).toContain('view.hasPrevViewProj = false;');
         expect(swap).toContain('view.taaJitterActive = false;');
         expect(swap).toMatch(/finally \{[\s\S]*view\.preview = false;[\s\S]*view\.camera = editingCamera;/);
+    });
+
+    it("draws and lights by its own camera's render layers and sun, and gives the editing view its own back", () => {
+        const swap = methodBody('_withPreviewState');
+        expect(swap).toContain('this._applyViewLayers(scene, camera);');
+        expect(swap).toMatch(/finally \{[\s\S]*view\.renderMask = renderMask;[\s\S]*view\.lightMask = lightMask;[\s\S]*view\.sun = sun;/);
+        expect(swap).toMatch(/finally \{[\s\S]*this\._shadows\.shadowLight = shadowLight;/);
+        // Its cascades are fitted for ITS sun, not the editing view's.
+        expect(view).toContain('const shadowLight = this._viewShadowLight();');
+        expect(view.indexOf('this._viewShadowLight()')).toBeLessThan(view.indexOf('renderCascades('));
     });
 
     it('is gated wherever a subsystem keeps per-camera history', () => {

@@ -46,7 +46,7 @@ const view: any = {
     capturing: false, frameIndex: 0, preExposure: 1,
     camera: { position: [0, 0, 5], viewMatrix: mat4.create(), projectionMatrix: mat4.perspective(mat4.create(), 1, 1, 0.1, 100), type: 'perspective' },
 };
-const sys: any = { visibility: { frustumCulling: false } };
+const sys: any = { visibility: { frustumCulling: false, layerHidden: () => false } };
 
 beforeEach(() => {
     buffersMade = 0;

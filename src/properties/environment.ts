@@ -48,6 +48,7 @@ declareProperties(LightNode, 'Light', [
     ] },
     { title: 'Source', when: directional, props: [
         { key: 'light.angularRadius', label: 'Angular Radius', type: Number, min: 0, max: 0.1, step: 0.001 },
+        { key: 'drivesSky', label: 'Drives the Sky', type: Boolean, when: n => !flat(n) },
     ] },
 ], 'light');
 

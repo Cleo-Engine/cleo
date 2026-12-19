@@ -77,6 +77,8 @@ export class ElementEdgePasses {
         out.length = 0;
         for (const node of scene.models) {
             if (!(node as ModelNode & ElementEdgeMarked).elementEdges || !node.visible || !node.initialized || !node.model) continue;
+            // On render layers the view does not draw (Visibility.layerHidden, FrameView.renderMask).
+            if ((node.renderLayers & this._view.renderMask) === 0) continue;
             if (!edgeRanges(node).length) continue;
             out.push(node);
         }

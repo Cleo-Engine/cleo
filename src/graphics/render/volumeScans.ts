@@ -128,7 +128,7 @@ export class VolumeScanPasses {
         const out: VolumeScanNode[] = [];
         const visibility = this._sys.visibility;
         for (const node of scene.volumeScanNodes) {
-            if (!node.visible || !this._nodes.has(node)) continue;
+            if (!node.visible || !this._nodes.has(node) || visibility.layerHidden(node)) continue;
             const box = node.getBoundingBox();
             if (visibility.frustumCulling && !visibility.frustum.intersectsAABB(box.min, box.max)) continue;
             out.push(node);
@@ -270,8 +270,9 @@ export class VolumeScanPasses {
     private _light(scene: Scene): { colour: number[]; dir: number[]; ambient: number[] } {
         const colour = [0, 0, 0], dir = [0, 1, 0];
         let ambient = [0, 0, 0];
-        for (const node of scene.lights) {
-            if (node.type !== 'directional') continue;
+        // The view's sun (render/viewSun.ts).
+        const node = this._sys.lighting.viewSunOf(scene);
+        if (node) {
             const light = node.light as DirectionalLight;
             const key = node === this._sys.lighting.keyLightNode ? this._sys.lighting.keyLight : null;
             const k = key ? key.intensity : light.internalIntensity;
@@ -279,7 +280,6 @@ export class VolumeScanPasses {
             colour[0] = c[0] * k; colour[1] = c[1] * k; colour[2] = c[2] * k;
             const f = this._sys.lighting.dirOf(node);
             dir[0] = -f[0]; dir[1] = -f[1]; dir[2] = -f[2];
-            break;
         }
         ambient = [...this._sys.lighting.internalAmbient(scene)];
         const skyNode = scene.skyLight;

@@ -26,6 +26,7 @@ import type { CleoEvent } from "../../events/event";
 import type { Emitter, EventListenerFn, ListenOptions } from "../../events/emitter";
 import { decomposeTRS, eulerFromQuatDeg } from "../../math";
 import { asksLooseSeeThrough } from "./cameraLayersLegacy";
+import { DEFAULT_RENDER_LAYER, storedRenderMask } from "../../renderLayers";
 import type { FaceController } from "../../../animation/faceController";
 // Type-only: actionMap is a pure leaf with no imports of its own, so this closes no cycle.
 import type { ActionState } from "../../../input/actionMap";
@@ -224,6 +225,11 @@ export class Node {
 
   // See shadowOnly: drawn into shadow maps alone.
   protected _shadowOnly = false;
+
+  // See renderLayers. `_renderLayersOwn` is what this node set itself (null: as its parent), `_renderLayers` what it
+  // is on, kept current down the tree so a per-view test is one AND.
+  protected _renderLayersOwn: number | null = null;
+  protected _renderLayers: number = DEFAULT_RENDER_LAYER;
 
   // See SocketAttachment. Read by the scene's late socket pass.
   protected _socketAttachment: SocketAttachment | null = null;
@@ -501,6 +507,8 @@ export class Node {
     else this._children.splice(index, 0, node);
     // A child attached under a distance-culled node (a weapon spawned into a far enemy) is hidden with it.
     if (this._drawCullDepth) node._shiftDrawCull(this._drawCullDepth);
+    // And on its new parent's render layers, unless it sets its own.
+    node._refreshRenderLayers();
 
     // Scene FIRST, then the handlers: onStart routinely calls this.after/this.every, which go through
     // `this.scene`, and start() below reads `scene.spawnRulesEnabled`.
@@ -592,6 +600,7 @@ export class Node {
     node.scene = null;
     this._children.splice(index, 1);
     if (this._drawCullDepth) node._shiftDrawCull(-this._drawCullDepth);
+    node._refreshRenderLayers();
     // The detach half of a re-parent is flagged so a recorder can ignore it — the addChild that follows
     // describes the same move in full.
     engineEventBus.emit('SCENE_CHANGED', {
@@ -1178,6 +1187,7 @@ export class Node {
       ...(this._motionBlur !== 'full' ? { motionBlur: this._motionBlur } : {}),
       ...(this._viewmodel ? { viewmodel: true } : {}),
       ...(this._shadowOnly ? { shadowOnly: true } : {}),
+      ...(this._renderLayersOwn !== null ? { renderLayers: this._renderLayersOwn } : {}),
       ...(this._drawDistance > 0 ? { drawDistance: this._drawDistance } : {}),
       ...(this._processMode !== 'inherit' ? { processMode: this._processMode } : {}),
       ...(this._groups?.length ? { groups: [...this._groups] } : {}),
@@ -1300,6 +1310,12 @@ export class Node {
     if (asksLooseSeeThrough(json) && Node._colliderParseDepth === 0 && !parent.collider) Node._warnLooseSeeThrough(json.name);
     if (json.viewmodel === true) node._viewmodel = true;
     if (json.shadowOnly === true) node._shadowOnly = true;
+    // Absent: as its parent, which is every save from before render layers. Taken as what it is on until the
+    // trailing addChild below puts it under its parent.
+    if (typeof json.renderLayers === 'number' && Number.isFinite(json.renderLayers)) {
+      node._renderLayersOwn = storedRenderMask(json.renderLayers);
+      node._renderLayers = node._renderLayersOwn;
+    }
     if (typeof json.drawDistance === 'number' && json.drawDistance > 0) node._drawDistance = json.drawDistance;
     if (PROCESS_MODES.includes(json.processMode)) node._processMode = json.processMode;
     if (Array.isArray(json.groups)) {
@@ -1752,6 +1768,41 @@ export class Node {
     this._shadowOnly = !!value;
     for (const child of this._children) child.shadowOnly = value;
     if (prev !== this._shadowOnly) this._notifyChange('component', 'shadowOnly', prev, this._shadowOnly);
+  }
+
+  /**
+   * The render layers this node is on (src/core/renderLayers.ts), as a bit mask: a camera draws it when this meets
+   * the camera's Renders mask (`Camera.renderMask`), and a light lights a camera when its own layers meet that
+   * camera's Lit by mask (`Camera.lightMask`). As its parent's unless set here, so putting a model holder on a layer
+   * puts its meshes there; the root, and a node with no parent, are on Default. Setting it on a node stops it
+   * following its parent; {@link inheritRenderLayers} makes it follow again.
+   *
+   *   this.renderLayers = renderLayer('IR')     // only cameras that render IR draw this beam
+   */
+  public get renderLayers(): number { return this._renderLayers; }
+  public set renderLayers(value: number) {
+    const prev = this._renderLayersOwn;
+    this._renderLayersOwn = storedRenderMask(value);
+    this._refreshRenderLayers();
+    if (prev !== this._renderLayersOwn) this._notifyChange('component', 'renderLayers', prev, this._renderLayersOwn);
+  }
+  /** Whether this node is on its parent's render layers (it sets none of its own). */
+  public get renderLayersInherited(): boolean { return this._renderLayersOwn === null; }
+  /** Follow the parent's render layers again (see {@link renderLayers}). */
+  public inheritRenderLayers(): void {
+    const prev = this._renderLayersOwn;
+    if (prev === null) return;
+    this._renderLayersOwn = null;
+    this._refreshRenderLayers();
+    this._notifyChange('component', 'renderLayers', prev, null);
+  }
+
+  /** Recompute what this node is on from its own and its parent's, and pass a change down to the children that follow it. */
+  protected _refreshRenderLayers(): void {
+    const next = this._renderLayersOwn ?? this._parent?._renderLayers ?? DEFAULT_RENDER_LAYER;
+    if (next === this._renderLayers) return;
+    this._renderLayers = next;
+    for (const child of this._children) if (child._renderLayersOwn === null) child._refreshRenderLayers();
   }
 
   /** The socket this node is pinned to, or null. See {@link SocketAttachment}. */

@@ -254,6 +254,7 @@ export class NullDevice implements Device {
     }
 
     public setTimestampCollection(_enabled: boolean, _sink: (label: string, ms: number) => void): void { /* no timestamps */ }
+    public timedPassPrefix = '';
     public collectTimestamps(): void { /* no timestamps */ }
     public destroy(): void { /* nothing held */ }
 }

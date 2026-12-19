@@ -22,7 +22,7 @@ import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../ut
 import { isEditorOwnedChange } from "../utils/editorOwned";
 import { clearStampPreview, syncStampPreview } from "../utils/tileStamps";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
-import { setDataSourceConfig, setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
+import { setRenderLayerNames, setDataSourceConfig, setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
 import type { SaveDocument, AnimationStateMachine, PreparedScene, ExtractClipOptions } from "cleo";
 import { SharedGeometry, adoptResidentMeshes, uploadSceneMeshes, parseRuntimeSceneSliced } from "cleo";
 import { keyPlayGeometry } from "../utils/playGeometryKeys";
@@ -164,7 +164,7 @@ import { stackMaterials } from "../utils/terrainAccess";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
 import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
-import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf, dataSourcesOf } from "./options/projectSettings";
+import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf, dataSourcesOf, renderLayersOf } from "./options/projectSettings";
 import { apply2DGrid, reset2DGrid, sceneArtPpu, view2DContext } from "./viewport/view2D";
 import { cursorZoomContext } from "./viewport/zoomPick";
 import StudioMaterialEditorHost from "./materials/StudioMaterialEditorHost";
@@ -1674,6 +1674,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const engine = instanceRef.current;
     if (engine) applyCollisionLayers(engine as any, projectSettings.collisionLayers);
   }, [projectSettings.collisionLayers]);
+  // And the render layers' names (Options ▸ Project ▸ Layers), which scripts look render layers up by: every engine in
+  // the page shares them (the engine's renderLayers.ts).
+  useEffect(() => { setRenderLayerNames(renderLayersOf(projectSettings)); }, [projectSettings.renderLayers]);
   // And the UI theme (Options ▸ Project ▸ UI theme): every styled element redraws with it, in Studio and in Play.
   useEffect(() => { setUITheme(projectSettings.uiTheme ?? null); }, [projectSettings.uiTheme]);
   // And the live data sources (Options ▸ Project ▸ Data), which Play's Data Bindings and scripts read.

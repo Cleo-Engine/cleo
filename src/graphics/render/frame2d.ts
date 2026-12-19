@@ -128,13 +128,13 @@ export class Frame2DPasses {
             this._passes.scope('lightGrid');
             this._lighting.buildLightGrid(scene);
             this._lighting.resetForwardLighting(scene);
-            for (const light of scene.lights) this._lighting.setDirectionalOnForward(light);
+            this._lighting.setSunOnForward(this._view.sun);
             this._lighting.bindShadowsToForwardShaders();
             this._lighting.bindEnvToForwardShaders(scene);
         }
         // The occluders' edges, for the lights that Cast Shadows, over what this view shows: only when anything is
         // lit, else the lit programs (a 3D frame's sprites too) are told there are none.
-        if (lit2D) this._lighting.occluders2D.build(scene.lightOccluders2D, scene.lights, this._worldViewRect());
+        if (lit2D) this._lighting.occluders2D.build(scene.lightOccluders2D, scene.lights, this._worldViewRect(), this._view.sun);
         else this._lighting.occluders2D.clear();
         // The editor-only decals (none in a 2D scene) the overlay draws, so last frame's never linger.
         this._decals.collectDecals(scene);

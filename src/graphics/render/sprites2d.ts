@@ -251,11 +251,13 @@ export class Sprite2DPasses {
         // too, and they belong to the overlay layer — see `EditorOverlays.renderEditorOverlay`. Not one
         // inside an occlusion volume the camera cannot see.
         for (const node of scene.sprites)
-            if (node.visible && !isEditorOnlyNode(node) && !this._sys.visibility.volumeCulled(node)) this._addSprite(node, BLEND_ALPHA);
+            if (node.visible && !isEditorOnlyNode(node) && !this._sys.visibility.layerHidden(node)
+                && !this._sys.visibility.volumeCulled(node)) this._addSprite(node, BLEND_ALPHA);
 
         const tilemaps: TilemapNode[] = [];
         // A template's tilemap that Studio shows stamped onto its host draws through the host (Tilemap.editorPreview).
-        for (const node of scene.tilemaps) if (node.visible && !node.editorStamp) tilemaps.push(node);
+        for (const node of scene.tilemaps)
+            if (node.visible && !node.editorStamp && !this._sys.visibility.layerHidden(node)) tilemaps.push(node);
 
         // Whether the scene's particles draw here rather than in their own pass (a 2D scene, or an
         // orthographic view over tilemaps): then they join the list, sorted with everything else.

@@ -63,6 +63,15 @@ describe('sanitizePaneState', () => {
     expect(sanitizePaneState({ panes: [{ preset: 'top' }] }).panes[0].preset).toBe('perspective');
   });
 
+  it('keeps the scene camera a pane looks through, by id, never for pane 0', () => {
+    const s = sanitizePaneState({ panes: [{ camera: 'main' }, { camera: 'nv-cam' }, { camera: 7 }, { camera: '' }] });
+    expect(s.panes[0].camera).toBeUndefined();
+    expect(s.panes[1].camera).toBe('nv-cam');
+    expect(s.panes[2].camera).toBeUndefined();
+    expect(s.panes[3].camera).toBeUndefined();
+    expect(sanitizePaneState(JSON.parse(JSON.stringify(s))).panes[1].camera).toBe('nv-cam');
+  });
+
   it('clamps the focus into the layout', () => {
     expect(sanitizePaneState({ layout: 'columns', focused: 3 }).focused).toBe(0);
     expect(sanitizePaneState({ layout: 'columns', focused: 1 }).focused).toBe(1);

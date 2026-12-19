@@ -525,7 +525,7 @@ strings are part of the project's settings and are published with the applicatio
 
 ### Layers
 
-The names of the project's [collision layers](physics.md#layers).
+The names of the project's [collision layers](physics.md#layers) and [render layers](scene-authoring.md#render-layers).
 
 **Collision layers** — the names of its 16 layers, one table for its 3D and its 2D physics alike. They are what every layer picker shows: a Collider's, a Trigger's or a 2D body's **Layer** and **Collides
 with**, a camera rig's **Blocked by** and **See through**, foot placement's **Trace layers**, and what a 2D AI
@@ -536,3 +536,12 @@ in a 2D scene.
   say otherwise), **Ragdoll**, **See Through** and **No Camera**.
 - An unnamed layer shows as *Layer N*.
 - Renaming a layer changes no body: bodies store the layer, not its name.
+
+**Render layers** — the names of its 32 render layers: what a node is on (Node Information ▸ Render layers) and what
+a camera draws (**Renders**) and is lit by (**Lit by**). The render layer pickers show them, and scripts find layers
+by them: `renderLayer('Night vision')`.
+
+- The first is the engine's and cannot be renamed: **Default**, which every node is on unless it says otherwise, and
+  the only layer whose lights bake into light probes and GI Volumes.
+- An unnamed layer shows as *Layer N*. A picker lists the named layers and the next unnamed one.
+- Renaming a layer changes no node: nodes and cameras store the layers, not their names.

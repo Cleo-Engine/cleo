@@ -2,7 +2,7 @@ import { zeroVertexBuffer } from './zeroVertexBuffer';
 import { MORPH_RESULT_STRIDE, MORPH_SLOT, PREV_MORPH_SLOT } from '../rhi/vertexLayouts';
 import { device } from '../rhi/deviceHandle';
 import { countFullscreenPass, frameStats, setViewportSize } from '../renderStats';
-import type { RenderPass } from '../gpuProfiler';
+import type { RenderPass, ViewScope } from '../gpuProfiler';
 import { cpuProfiler } from '../cpuProfiler';
 import type { Mesh } from '../mesh';
 import type { Texture } from '../texture';
@@ -310,8 +310,18 @@ export class PassEncoder {
      * `scopeForPassLabel` files its label under the scope that contains it, so the rows pair up.
      */
     public scope(name: RenderPass | string): void {
-        cpuProfiler.beginPass(name);
+        cpuProfiler.beginPass(this._viewScope ? `${this._viewScope}.${name}` : name);
     }
+
+    /**
+     * Report what is recorded from now on as a view of its own (gpuProfiler VIEW_SCOPES): its CPU scopes and its
+     * GPU passes under `<view>.<scope>` rows, apart from the main view's. Null: the main view again.
+     */
+    public setViewScope(view: ViewScope | null): void {
+        this._viewScope = view;
+        device.timedPassPrefix = view ? `${view}:` : '';
+    }
+    private _viewScope: ViewScope | null = null;
 
     /** Close the open scope. */
     public endScope(): void {

@@ -84,6 +84,7 @@
     "core/features/registry.ts: revision",
     "core/logger.ts: static _instance",
     "core/properties/types.ts: isNodeClass",
+    "core/renderLayers.ts: projectNames",
     "core/save/playerPrefs.ts: prefs",
     "core/save/playerPrefs.ts: timer",
     "core/save/saveGame.ts: gameVersion",

@@ -107,6 +107,8 @@ export class WebGL2Device implements Device {
 
     /** Per-render-pass GPU timing — see {@link setTimestampCollection}. */
     private readonly _timer: WebGL2PassTimer;
+    /** See Device.timedPassPrefix. */
+    public timedPassPrefix = '';
 
     constructor(context: WebGL2RenderingContext) {
         this.capabilities = detectWebGL2Capabilities(context);
@@ -245,7 +247,7 @@ export class WebGL2Device implements Device {
      */
     public beginRenderPass(target: WebGL2RenderTarget, descriptor: RenderPassDescriptor): void {
         // First, so the load ops below are inside the timed span as they are in WebGPU's.
-        this._timer.beginPass(descriptor.label ?? 'render-pass');
+        this._timer.beginPass(this.timedPassPrefix + (descriptor.label ?? 'render-pass'));
         target.bind();
 
         // Render into ONE layer of an array depth target, by re-pointing the depth attachment.

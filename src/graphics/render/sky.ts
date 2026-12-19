@@ -565,12 +565,11 @@ export class SkyPasses {
     public atmosphereSunDir(scene: Scene, node: SkyAtmosphereNode): [number, number, number] {
         let s: [number, number, number] = [node.sunDirection[0], node.sunDirection[1], node.sunDirection[2]];
         if (node.useSceneSun) {
-            for (const light of scene.lights) {
-                if (light.type === 'directional') {
-                    const f = light.worldForward; // light travels along +forward, so the sun is at -forward
-                    s = [-f[0], -f[1], -f[2]];
-                    break;
-                }
+            // The sky's sun (render/viewSun.ts), whichever sun a view is lit by.
+            const light = this._lighting.skySunOf(scene);
+            if (light) {
+                const f = light.worldForward; // light travels along +forward, so the sun is at -forward
+                s = [-f[0], -f[1], -f[2]];
             }
         }
         const len = Math.hypot(s[0], s[1], s[2]) || 1;
@@ -578,19 +577,17 @@ export class SkyPasses {
     }
 
     /**
-     * Sun direction + screen-space UV + visibility fade for the scene's sun: the first directional
-     * light (negated travel direction), else the SkyAtmosphere sun. `visible` is 0 when there is no
+     * Sun direction + screen-space UV + visibility fade for the view's sun (render/viewSun.ts; negated travel
+     * direction), else the SkyAtmosphere sun. `visible` is 0 when there is no
      * sun or it is behind the camera, fading to 0 as it leaves the viewport. Shared by the god-rays
      * pass and the camera's screen-space material passes (u_sunDir/u_sunUV/u_sunVisible).
      */
     public sunScreenInfo(scene: Scene): { dir: [number, number, number], uv: [number, number], visible: number } {
         let dir: [number, number, number] | null = null;
-        for (const light of scene.lights) {
-            if (light.type === 'directional') {
-                const f = this._lighting.dirOf(light); // light travels along +forward, so the sun is at -forward
-                dir = [-f[0], -f[1], -f[2]];
-                break;
-            }
+        const sun = this._lighting.viewSunOf(scene);
+        if (sun) {
+            const f = this._lighting.dirOf(sun); // light travels along +forward, so the sun is at -forward
+            dir = [-f[0], -f[1], -f[2]];
         }
         if (!dir && scene.skyAtmosphere) dir = this.atmosphereSunDir(scene, scene.skyAtmosphere);
         if (!dir) return { dir: [0, 0, 0], uv: [0, 0], visible: 0 };
@@ -675,9 +672,8 @@ export class SkyPasses {
      */
     public sceneSunIlluminance(scene: Scene, node: SkyAtmosphereNode): number | null {
         if (!node.useSceneSun) return null;
-        for (const light of scene.lights)
-            if (light.type === 'directional') return (light.light as DirectionalLight).internalIntensity;
-        return null;
+        const light = this._lighting.skySunOf(scene);
+        return light ? (light.light as DirectionalLight).internalIntensity : null;
     }
 
     /** The moon-to-sun ratio the night sky is drawn at, as of the last `updateSkyAtmosphere`. */
@@ -692,11 +688,8 @@ export class SkyPasses {
         if (node.usesLegacyMoonRatio) return node.moonlightIntensity;
         let sunLux = REFERENCE_ILLUMINANCE;
         if (node.useSceneSun) {
-            for (const light of scene.lights) {
-                if (light.type !== 'directional') continue;
-                sunLux = (light.light as DirectionalLight).internalIntensity * REFERENCE_ILLUMINANCE;
-                break;
-            }
+            const light = this._lighting.skySunOf(scene);
+            if (light) sunLux = (light.light as DirectionalLight).internalIntensity * REFERENCE_ILLUMINANCE;
         }
         return sunLux > 0 ? node.moonLux(sunLux) / sunLux : 0;
     }

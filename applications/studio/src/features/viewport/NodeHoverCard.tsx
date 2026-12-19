@@ -10,6 +10,8 @@ import { getEditorPrefs } from '../options/editorPrefs'
 import { NodeTypeGlyph, ScriptIcon, plainNodeRole } from '../sceneInspector/sceneNodeParts'
 import { TemplateIcon } from '../sceneInspector/nodeIcons'
 import { layerMaskSummary } from '../nodeInspector/physicsEditors/layerPickers'
+import { renderLayerMaskSummary } from '../nodeInspector/renderLayerPickers'
+import { renderLayersOf } from '../options/projectSettings'
 import { getInstanceTool } from '../instancedModels/instanceStore'
 import { changeCount } from '../../utils/copyReference'
 import { pickNodeAt } from './pickNodeAt'
@@ -75,7 +77,8 @@ export default function NodeHoverCard({ viewportRef }: { viewportRef: React.RefO
             : kind === 'tileset' ? pick(e.tilesets, id)
             : kind === 'spriteEffect' ? pick(e.spriteEffects, id)
             : null,
-          layers: (value, mask) => {
+          layers: (value, mask, render) => {
+            if (render) return renderLayerMaskSummary(renderLayersOf(e.projectSettings), value)
             const names = e.projectSettings.collisionLayers
             if (mask) return layerMaskSummary(names, value)
             const index = singleLayerOf(value)

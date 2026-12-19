@@ -46,8 +46,11 @@ export type PropertyType =
      * class of a project script, whose nodes are the ones running it.
      */
     | { kind: 'node'; className: string; script?: true }
-    /** A collision layer (one bit), or a set of them (`mask`): the project's named layers. */
-    | { kind: 'layers'; mask?: true }
+    /**
+     * A collision layer (one bit), or a set of them (`mask`): the project's named layers. With `table: 'render'`
+     * the project's RENDER layers instead (src/core/renderLayers.ts): what a node is on, what a camera draws.
+     */
+    | { kind: 'layers'; mask?: true; table?: 'render' }
     | { kind: 'list'; of: PropertyType };
 
 /** A runtime stand-in for a type, for declarations written in code: `{ key: 'albedo', type: Color }`. */
@@ -143,6 +146,7 @@ const NAMED: Record<string, PropertyType> = {
     datasourcename: { kind: 'name', name: 'dataSource' }, datafieldname: { kind: 'name', name: 'dataField' },
     propertypath: { kind: 'name', name: 'propertyPath' },
     collisionlayer: { kind: 'layers' }, collisionmask: { kind: 'layers', mask: true },
+    renderlayermask: { kind: 'layers', mask: true, table: 'render' },
     material: { kind: 'asset', asset: 'material' }, texture: { kind: 'asset', asset: 'texture' },
     sound: { kind: 'asset', asset: 'sound' }, tileset: { kind: 'asset', asset: 'tileset' },
     spriteeffect: { kind: 'asset', asset: 'spriteEffect' },
@@ -245,7 +249,7 @@ export function propertyTypeLabel(type: PropertyType): string {
         case 'name': return NAME_LABEL[type.name];
         case 'asset': return ASSET_LABEL[type.asset];
         case 'node': return type.className;
-        case 'layers': return type.mask ? 'CollisionMask' : 'CollisionLayer';
+        case 'layers': return type.table === 'render' ? 'RenderLayerMask' : type.mask ? 'CollisionMask' : 'CollisionLayer';
         case 'list': {
             const item = propertyTypeLabel(type.of);
             return type.of.kind === 'choice' ? `(${item})[]` : `${item}[]`;

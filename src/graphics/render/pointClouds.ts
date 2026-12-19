@@ -178,7 +178,8 @@ export class PointCloudPasses {
                 // Its content is complete once every node its view needs is read and on the GPU; until then a node
                 // that waits for it (Show while streaming off) is not drawn.
                 if (!node.contentReveal.revealed && node.cutComplete && gpu.draw.length === chosen.length) node.contentReveal.reveal(node);
-                if (gpu.draw.length > 0 && node.contentShown) {
+                // Prepared as the editing view chose, drawn only where the view draws its render layers.
+                if (gpu.draw.length > 0 && node.contentShown && !visibility.layerHidden(node)) {
                     this._drawn.push(node);
                     if (node.edlStrength > 0) this._edl = true;
                 }

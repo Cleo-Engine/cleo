@@ -23,7 +23,7 @@ beforeAll(() => {
 function batch(mark: unknown, options: { visible?: boolean; initialized?: boolean; submeshes?: { start: number; count: number }[] } = {}) {
     const submeshes = options.submeshes ?? [];
     return {
-        elementEdges: mark, visible: options.visible ?? true, initialized: options.initialized ?? true,
+        elementEdges: mark, visible: options.visible ?? true, initialized: options.initialized ?? true, renderLayers: 1,
         drawnTransform: (out: mat4) => mat4.identity(out),
         model: {
             material: { type: 'pbr' }, mesh: { id: 'mesh' }, hasSubmeshes: submeshes.length > 0 || options.submeshes !== undefined,
@@ -43,7 +43,7 @@ function passes(width = 64, height = 32) {
         recordDraw: (_p: unknown, _m: unknown, start: number, count: number) => { draws.push([start, count]); },
     };
     const view = {
-        capturing: false, exposure: 2, preExposure: 1, invViewProj: mat4.create(),
+        capturing: false, exposure: 2, preExposure: 1, invViewProj: mat4.create(), renderMask: -1,
         camera: { viewMatrix: mat4.create(), projectionMatrix: mat4.create(), position: [1, 2, 3] },
     };
     const targets = { scene: { renderTarget: {} }, sceneDepth: { depth: {} } };

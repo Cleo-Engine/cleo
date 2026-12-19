@@ -112,8 +112,9 @@ describe('the game in game.bin', () => {
     // an address while the application runs; 100 that content moved into Data Bindings that bind an asset, and Volume
     // Scan sequences; 101 an Element Model's shading and ghosts; 102 its element states, range colours and bound
     // models; 103 a template's tilemaps shipped as Tile Stamp nodes; 104 textures shipped as KTX2; 105 a binding's texture
-    // shown in a slot of its parent's material. The application's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(105);
+    // shown in a slot of its parent's material; 106 render layers on nodes, cameras and lights, and one sun per view.
+    // The application's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(106);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

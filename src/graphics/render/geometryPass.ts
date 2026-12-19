@@ -162,12 +162,9 @@ export class GeometryPass {
 
     public geometryPass(scene: Scene): void {
         // Refreshed here, at the one point in this pass that still has the scene. See `_view.sunDirection`.
-        this._view.sunDirection = [0, 0, 0];
-        for (const node of scene.lights) {
-            if (node.type !== 'directional') continue;
-            this._view.sunDirection = this._lighting.dirOf(node) as unknown as number[];
-            break;
-        }
+        // The view's sun (render/viewSun.ts), the one its lighting pass shades with.
+        const sun = this._lighting.viewSunOf(scene);
+        this._view.sunDirection = sun ? this._lighting.dirOf(sun) as unknown as number[] : [0, 0, 0];
 
         // One pass for every node: the target and its clear belong to the pass, while the per-draw
         // state (which program, which cull mode, which textures) belongs to the pipelines and bind
