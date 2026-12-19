@@ -6,12 +6,13 @@ import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/s
 import { mountVirtualControls } from './virtualControls';
 import { collectUiTextureIds, type GameHeader } from './unpack';
 import { buildGameScene, installGameContent } from './gameContent';
+import { installVideoSources } from './videoSources';
 import type { GameSource } from './gameSource';
 import { pool } from './byteSpans';
 import { showError, setLoadingText, setBootProgress, setStartupView } from './pageStatus';
 // The page status helpers, for the pages that import them from here (session.tsx).
 export { showError, setLoadingText, hideLoadingWhenSmooth } from './pageStatus';
-import { PLAYER_CONTRACT } from '../features/publish/pack';
+import { PLAYER_CONTRACT, type PackManifest } from '../features/publish/pack';
 import { physicsBackendOverride, physicsWorkerOverride } from '../features/options/projectSettings';
 
 // The data-driven runtime for a packed Cleo game (game.bin: every scene, mesh and texture), shared by the
@@ -402,6 +403,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // A template's GI bakes stay registered for the session; a scene's come and go with it (startScene).
   const content = { source, header, claimed };
   const permanentBakes = await installGameContent(content);
+  // The videos stay where they are in game.bin until one plays (videoSources.ts).
+  installVideoSources(content, header.manifest as PackManifest);
   let sceneBakes: string[] = [];
   /** The GI bakes of each scene built ahead of time (App.preloadScene), kept until it is entered or let go. */
   const preparedBakes = new Map<Scene, string[]>();

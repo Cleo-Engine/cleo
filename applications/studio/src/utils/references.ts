@@ -1,4 +1,4 @@
-import { Scene, CameraNode, isDerivedTextureId, isInlineTilesetId, isBuiltinTextureId, particleSystemReferences, allTerrainFoliageRules, isAssetRef, SpriteEffectNode, spriteEffectTextureIds, parseSpriteEffect } from 'cleo'
+import { Scene, CameraNode, isDerivedTextureId, isInlineTilesetId, isBuiltinTextureId, particleSystemReferences, allTerrainFoliageRules, isAssetRef, SpriteEffectNode, spriteEffectTextureIds, parseSpriteEffect, isVideoTextureId, videoIdOfTexture } from 'cleo'
 import type { AssetFieldKind } from 'cleo'
 import { getNodeMaterial, getMaterialIdsOf, MaterialAsset } from './materials'
 import { getScreenMaterialIds } from './screenMaterials'
@@ -419,6 +419,30 @@ export function collectReferencedVolumeScanIds(scene: Scene | null | undefined):
   return set
 }
 
+/**
+ * VIDEO asset ids a scene plays or shows: its Video and UI Video nodes' videos, and every video a material slot (or any
+ * other texture slot the scene reads) names as its texture, `video:<id>`. Linked by id: nothing of the video is copied.
+ */
+export function collectReferencedVideoIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  if (!scene) return set
+  for (const node of scene.nodes) {
+    if (node.isEditorOwned || node.nodeType !== 'video') continue
+    const id = (node as unknown as { videoId?: string | null }).videoId
+    if (id) set.add(id)
+  }
+  for (const node of scene.uiNodes) {
+    if (node.nodeType !== 'uiVideo') continue
+    const id = (node as unknown as { videoId?: string | null }).videoId
+    if (id) set.add(id)
+  }
+  for (const textureId of collectSceneTextureIds(scene)) {
+    const id = videoIdOfTexture(textureId)
+    if (id) set.add(id)
+  }
+  return set
+}
+
 /** DIALOGUE asset ids a scene's Dialogue nodes link (each embeds a copy; this is about the links). */
 export function collectReferencedDialogueIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -742,7 +766,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 13: sprite effect links (`spriteEffectIds`).
 // 14: scan links (`pointCloudIds`, `splatIds`): what Point Cloud and Gaussian Splats nodes show.
 // 15: volume scan links (`volumeScanIds`).
-export const SCENE_REFS_VERSION = 15
+// 16: video links (`videoIds`): Video and UI Video nodes, and `video:<id>` texture slots, which `textureIds` leaves out.
+export const SCENE_REFS_VERSION = 16
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -787,6 +812,7 @@ export function buildSceneRefs(
     pointCloudIds: [...collectReferencedPointCloudIds(scene)],
     splatIds: [...collectReferencedSplatIds(scene)],
     volumeScanIds: [...collectReferencedVolumeScanIds(scene)],
+    videoIds: [...collectReferencedVideoIds(scene)],
     scriptIds: [...collectReferencedScriptIds(scene)],
     animationFieldIds: [...collectReferencedAnimationFieldIds(scene)],
     animControllerIds: [...collectReferencedAnimControllerIds(scene)],
@@ -794,7 +820,8 @@ export function buildSceneRefs(
     poseAssetIds: [...collectReferencedPoseAssetIds(scene)],
     // The LUT and the lens-dirt mask live in RenderSettings, where no node walk can reach them. They were
     // never recorded at save time before, so a scene's grading LUT looked orphaned once the scene closed.
-    textureIds: [...collectSceneTextureIds(scene, [settings?.colorGradingLut, settings?.lensDirtTexture])],
+    // A slot showing a video names `video:<id>`, a texture with no bytes of its own: the video is in `videoIds`.
+    textureIds: [...collectSceneTextureIds(scene, [settings?.colorGradingLut, settings?.lensDirtTexture])].filter(id => !isVideoTextureId(id)),
     // Kept separate from `modelIds` so the viewer can say WHY a model is referenced — placed as a node, or
     // scattered as foliage. They are genuinely different relationships.
     foliageModelIds: [...collectSceneFoliageModelIds(scene)],
@@ -832,6 +859,8 @@ export type SceneRefsShape = {
   splatIds?: string[]
   /** Absent in refs from before volume scans (version < 15). */
   volumeScanIds?: string[]
+  /** Absent in refs from before videos (version < 16). */
+  videoIds?: string[]
   textureIds: string[]
   scriptIds: string[]
   animationFieldIds: string[]

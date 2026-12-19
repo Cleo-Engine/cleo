@@ -71,6 +71,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
     const fillRef = useRef<HTMLDivElement | null>(null);
     const knobRef = useRef<HTMLDivElement | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
+    const mediaRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
         if (!boxRef.current) return;
@@ -82,6 +83,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
             fill: fillRef.current,
             knob: knobRef.current,
             input: inputRef.current,
+            media: mediaRef.current,
             // -1 so the first sync always writes: the node's versions may be past 0 by the time React
             // commits.
             lastLayout: -1,
@@ -201,6 +203,9 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
 
     if (isUI(node, 'uiImage'))
         return <div {...common}><img ref={imageRef} alt='' draggable={false} />{children}</div>;
+
+    if (isUI(node, 'uiVideo'))
+        return <div {...common}><div ref={mediaRef} />{children}</div>;
 
     if (isUI(node, 'uiText') || isUI(node, 'uiButton') || isUI(node, 'uiKeyCapture'))
         return <div {...common}><span ref={labelRef} />{children}</div>;

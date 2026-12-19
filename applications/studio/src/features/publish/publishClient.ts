@@ -8,6 +8,7 @@ import { isSafePlayerPath, playerFeaturesFor, playerFilesFor, withModulePreloads
 import { selectShaders, type ShaderLibraryJson } from './shaderSelection';
 import { withGameHead, type GameIconFiles } from './gameIcons';
 import { cleoLogoFiles, type SplashFiles } from './splashFiles';
+import { MEDIA_WORKER_FILE, MEDIA_WORKER_SOURCE } from './mediaWorker';
 import { ktx2ContextOf, planKtx2 } from './ktx2Textures';
 import type { TextureBytes } from './losslessTextures';
 
@@ -160,7 +161,9 @@ async function assemble(data: any, zip: boolean, extras: PublishExtras = {}) {
   const icons = extras.icons ?? undefined;
   const splash: SplashFiles = extras.splash ?? { page: { name: extras.title?.trim() || 'Cleo Game', version: '' }, images: await cleoLogoFiles() };
   const indexHtml = fillGamePage(withGameHead(loaded.indexHtml, { title: extras.title, icon: !!icons }), splash.page);
-  const templates = { ...loaded, indexHtml };
+  // An application that plays videos ships the media worker a web build plays them through (mediaWorker.ts).
+  const files = Array.isArray(data?.videos) && data.videos.length ? { ...loaded.files, [MEDIA_WORKER_FILE]: MEDIA_WORKER_SOURCE } : loaded.files;
+  const templates = { ...loaded, files, indexHtml };
   // Into the pack's manifest (pack.ts): the player's shaders read it.
   data.shaderLibrary = await loadShaderLibrary(build, data?.config);
   const { scripts, paths, modules } = extractScripts(data); // strips node scripts and modules out of `data`

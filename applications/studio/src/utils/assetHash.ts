@@ -22,6 +22,7 @@ import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
 import type { AnimationFieldAsset } from './animationFields'
 import { isTupleBuffer } from './binaryPayload'
+import type { VideoAsset } from './videoAssets'
 
 // Content hashes let a closed scene decide, on its next open, whether each asset it references actually
 // changed — so an unchanged model or template is not re-instantiated, which would churn node ids and drop
@@ -207,6 +208,11 @@ export interface AssetLibs {
   spriteEffects?: SpriteEffectAsset[]
   /** Motion databases: embedded into animation states (re-embedded on Apply, on save and on resync). Carried and not hashed. */
   motionDatabases?: MotionDatabaseAsset[]
+  /**
+   * Videos: named by id (a Video node's `videoId`, a material slot's `video:<id>`) and shipped whole with their
+   * captions. Carried and not hashed: nothing embeds one.
+   */
+  videoAssets?: VideoAsset[]
 }
 
 /** The hash-map key for an asset of a given kind. Kept in one place so save and resync agree. */

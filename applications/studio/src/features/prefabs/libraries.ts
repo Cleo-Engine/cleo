@@ -8,11 +8,11 @@ import type { PrefabStamp } from './manifest'
 // Pure; no engine.
 
 /**
- * Every kind a prefab can carry: all but scenes (a prefab is assets, never a level) and scans. A scan's payload is
- * hundreds of megabytes of one place's points, which a prefab's bundle does not carry; its record alone would install
- * as a node showing nothing.
+ * Every kind a prefab can carry: all but scenes (a prefab is assets, never a level), scans and videos. A scan's payload
+ * is hundreds of megabytes of one place's points, and a video's file is as large, which a prefab's bundle does not
+ * carry; its record alone would install as a node showing nothing.
  */
-export type PackKind = Exclude<AssetKind, 'scene' | 'pointCloud' | 'splats' | 'volumeScan'>
+export type PackKind = Exclude<AssetKind, 'scene' | 'pointCloud' | 'splats' | 'volumeScan' | 'video'>
 
 export const LIBRARY_OF: Record<PackKind, keyof BundleLibraries> = {
   image: 'images',
@@ -93,8 +93,8 @@ export function fallbackFileName(kind: PackKind, rec: AnyRecord, mime?: string):
 /** Ids Studio mints at random (32 hex digits), as opposed to the readable ones textures and sounds may keep. */
 export const isRandomId = (id: string) => /^[0-9a-f]{32}$/.test(id)
 
-/** The `Remaps` tables a prefab fills: every one but the scans', which a prefab never carries (see {@link PackKind}). */
-type PackRemap = Exclude<keyof Remaps, 'pointCloud' | 'splats' | 'volumeScan'>
+/** The `Remaps` tables a prefab fills: every one but the scans' and the videos', which a prefab never carries (see {@link PackKind}). */
+type PackRemap = Exclude<keyof Remaps, 'pointCloud' | 'splats' | 'volumeScan' | 'video'>
 
 /** The table of bundleMerge's `Remaps` each kind's re-minted ids go in (images and textures share one: an image id IS a texture id). */
 export const REMAP_OF: Record<PackKind, PackRemap> = {

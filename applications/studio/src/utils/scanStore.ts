@@ -1,16 +1,19 @@
-// The home for scan payloads: each point cloud's octree and each splat capture's parts, ONE Blob per asset, keyed
+// The home for scan payloads: each point cloud's octree, each splat capture's parts and each video asset's file, ONE
+// Blob per asset (a video's keeps its MIME type), keyed
 // `p:<project>:<assetId>` in their own object store. IndexedDB keeps a Blob on disk, and slicing one reads only
 // that range, so a node that asks for one octree node reads its few hundred kilobytes and nothing else: a scan of a
 // gigabyte is never in memory whole.
 //
 // Studio's payload resolver (installScanResolvers) hands the engine a source over the stored Blob for an asset id
-// (engine core/assets/payloadSources.ts); Play in Studio reads through the same one.
+// (engine core/assets/payloadSources.ts); Play in Studio reads through the same one. A video is played from an object
+// URL over its Blob instead (installVideoResolver, videoSources.ts).
 
-import { setPayloadResolver, resetPayloadSource, containerPayloadSource, blobRangeReader } from 'cleo'
+import { setPayloadResolver, resetPayloadSource, containerPayloadSource, blobRangeReader, setVideoSourceResolver } from 'cleo'
 import { openDB, SCAN_STORE } from '@cleo/app-kit/utils/idb'
 import { projectPrefix } from './projectScope'
 import { folderStoreListener } from './folderStoreEvents'
 import { SCAN_MAGIC, type ScanKind } from './scanAssets'
+import { forgetVideoFile, resolveStudioVideo } from './videoSources'
 
 export type StoredScan = {
   id: string
@@ -48,8 +51,11 @@ export async function putScan(id: string, kind: ScanKind, blob: Blob, projectId?
   const prefix = projectPrefix(projectId)
   const owner = projectId ?? prefix.slice(2, -1)
   await writeTx(store => { store.put({ id, kind, blob, projectId: owner } satisfies StoredScan, prefix + id) })
+  // A video's URL is over the Blob it replaces: let it go whichever project wrote it (the ids are the asset's own, so
+  // another project's write forgets nothing the open one plays).
+  if (kind === 'video') forgetVideoFile(id)
   if (projectId === undefined) {
-    resetPayloadSource(kind, id)
+    if (kind !== 'video') resetPayloadSource(kind, id)
     folderStoreListener()?.scanPut?.(id, kind, blob)
   }
 }
@@ -83,6 +89,7 @@ export async function deleteScans(ids: string[], projectId?: string): Promise<vo
   if (!ids.length) return
   const prefix = projectPrefix(projectId)
   await writeTx(store => { for (const id of ids) store.delete(prefix + id) })
+  for (const id of ids) forgetVideoFile(id)
   if (projectId === undefined) {
     for (const id of ids) { resetPayloadSource('pointCloud', id); resetPayloadSource('splats', id); resetPayloadSource('volumeScan', id) }
     folderStoreListener()?.scansDeleted?.(ids)
@@ -115,4 +122,16 @@ export function installScanResolvers(): void {
       return containerPayloadSource(SCAN_MAGIC[kind], blobRangeReader(row.blob))
     })
   }
+}
+
+/**
+ * Let the engine play the open project's videos: a Video node asks for its asset by id and is given an object URL
+ * over the stored file, with the captions of its record (videoSources.ts). Call once at startup; like the scan
+ * resolvers it follows the open project by itself.
+ */
+export function installVideoResolver(): void {
+  setVideoSourceResolver(id => resolveStudioVideo(id, async videoId => {
+    const row = await getScan(videoId)
+    return row && row.kind === 'video' ? row.blob : null
+  }))
 }

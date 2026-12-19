@@ -271,6 +271,13 @@ export const FEATURES: readonly FeatureDef[] = [
         nodeTypes: ['sequence'],
         apiNames: ['SequenceNode', 'SequencePlayer'],
     },
+    {
+        id: 'video', label: 'Video', group: 'cinematic',
+        description: 'Video nodes: video files playing on screens in the world, in boxes of the UI and as cutscenes over the whole application, their sound through the mixer.',
+        nodeTypes: ['video', 'uiVideo'],
+        experimental: true,
+        experimentalNote: 'It is new and still changing: streams, cameras and transparent video come later, and its settings may change.',
+    },
 
     // --- Data ------------------------------------------------------------------------------------------------
     {

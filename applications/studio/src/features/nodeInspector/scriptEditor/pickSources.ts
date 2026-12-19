@@ -36,6 +36,10 @@ export type PickContext = {
   surfaces?: readonly { id: string; name: string }[]
   /** The project's live data sources (a `DataSourceName` holds the id, shown by name), with the fields each declares. */
   dataSources?: readonly { id: string; name: string; fields: readonly { name: string }[] }[]
+  /** The mixer's buses (a `BusName` holds the id, shown by name). */
+  buses?: readonly { id: string; name: string }[]
+  /** The project's videos (a `VideoName` holds the id, shown by name). */
+  videos?: readonly { id: string; name: string }[]
 }
 
 const isHelper = (n: Node) => isEditorOwnedName(n.name)
@@ -225,6 +229,8 @@ export function pickChoices(kind: NameKind, node: Node, ctx: PickContext): PickC
     case 'dataSource': return (ctx.dataSources ?? []).map(s => ({ value: s.id, label: s.name }))
     case 'dataField': return unique(dataFieldChoices(node, ctx))
     case 'propertyPath': return unique(propertyPathChoices(node))
+    case 'bus': return (ctx.buses ?? []).map(b => ({ value: b.id, label: b.name }))
+    case 'video': return (ctx.videos ?? []).map(v => ({ value: v.id, label: v.name }))
   }
 }
 
@@ -269,10 +275,11 @@ export const PICK_LABEL: Record<NameKind, string> = {
   clip: 'clip', sound: 'sound cue', socket: 'socket', template: 'template', node: 'node', trigger: 'animator trigger',
   spriteClip: 'sprite clip', param: 'animator parameter', action: 'input action', scene: 'scene', layer: 'collision layer',
   slice: 'sound slice', surface: 'surface', dataSource: 'data source', dataField: 'data field', propertyPath: 'property',
+  bus: 'mixer bus', video: 'video',
 }
 
 /** Names only those the project declares can be: picked from the list, never typed. */
-export const PICK_ONLY: ReadonlySet<NameKind> = new Set<NameKind>(['trigger', 'action', 'scene', 'layer', 'surface', 'dataSource'])
+export const PICK_ONLY: ReadonlySet<NameKind> = new Set<NameKind>(['trigger', 'action', 'scene', 'layer', 'surface', 'dataSource', 'bus', 'video'])
 
 /** What an animator fires of its own on the animation channel, besides its clips' markers. */
 const ANIMATION_EVENTS = ['StateEnter', 'StateExit', 'ActionFinished', 'ClipFinished', 'TriggerStarted', 'TriggerEnded'] as const

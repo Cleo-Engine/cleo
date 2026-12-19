@@ -70,6 +70,7 @@
     "core/assets/payloadSources.ts: urlOpener",
     "core/assets/payloadSources.ts: version",
     "core/assets/remotePayloads.ts: previewCount",
+    "core/assets/videoSources.ts: resolver",
     "core/data/dataConfig.ts: hub",
     "core/data/dataConfig.ts: sources",
     "core/engine.ts: static _instance",
@@ -216,6 +217,7 @@
     "splats/sorter.ts: static gpu",
     "splats/splatSortWorker.ts: scratch",
     "terrain/heightmapIO.ts: CRC_TABLE",
+    "video/cutscene.ts: current",
     "water/bake/bakeNode.ts: forgotten"
   ]
 }

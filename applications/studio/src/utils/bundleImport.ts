@@ -43,8 +43,16 @@ function audioToRecords(audio: BundleData['audio']): StoredAudio[] {
   }))
 }
 
-/** A scan's payload as the scan store keeps it: the Blob it came as, or one over the bytes read back. */
-const scanBlob = (s: BundleScan): Blob => (s.bytes instanceof Blob ? s.bytes : new Blob([s.bytes]))
+/**
+ * A scan's payload as the scan store keeps it: the Blob it came as, or one over the bytes read back. A video's is typed
+ * as its record says (`types`, by asset id): the bytes read back from a bundle have lost the type they were stored with.
+ */
+const scanBlob = (s: BundleScan, types?: ReadonlyMap<string, string>): Blob =>
+  (s.bytes instanceof Blob ? s.bytes : new Blob([s.bytes], s.kind === 'video' && types?.get(s.id) ? { type: types.get(s.id) } : undefined))
+
+/** Each video record's MIME type, by asset id. */
+const videoTypes = (videos: readonly { id: string; source?: { format?: string } }[] | undefined): Map<string, string> =>
+  new Map((videos ?? []).flatMap(v => (v.source?.format ? [[v.id, v.source.format] as [string, string]] : [])))
 
 function texturesToRecords(textures: BundleData['textures']): StoredTexture[] {
   return textures.map(t => ({
@@ -89,6 +97,7 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
     ['audioSources', libs.audioSources ?? []], ['soundSamples', libs.soundSamples ?? []],
     ['pointClouds', libs.pointClouds ?? []], ['splatAssets', libs.splatAssets ?? []],
     ['volumeScanAssets', libs.volumeScanAssets ?? []],
+    ['videoAssets', libs.videoAssets ?? []],
   ]
   const libStep = load.step('libraries').start()
   for (let i = 0; i < libraryWrites.length; i++) {
@@ -171,7 +180,8 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
 
   // Scan payloads: the same wipe-and-rewrite, one at a time (each may be hundreds of megabytes).
   await deleteScans((await listScans(pid)).map(s => s.id), pid)
-  for (const s of bundle.scans ?? []) await putScan(s.id, s.kind, scanBlob(s), pid)
+  const types = videoTypes(libs.videoAssets)
+  for (const s of bundle.scans ?? []) await putScan(s.id, s.kind, scanBlob(s, types), pid)
 
   Logger.info(`Imported ${isProject ? 'project' : 'asset pack'} (replace)`, 'Studio')
 }
@@ -198,7 +208,7 @@ export async function applyBundleAsNewProject(
 
 /** Read the local state a merge needs to detect id/path/name collisions. */
 async function readLocalState(): Promise<LocalState> {
-  const [materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, animControllers, boneMasks, poseAssets, vfs, meta, storedTex, audioSources, soundSamples, storedAudio, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, faces, spriteEffects, motionDatabases, pointClouds, splatAssets, volumeScanAssets] = await Promise.all([
+  const [materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, animControllers, boneMasks, poseAssets, vfs, meta, storedTex, audioSources, soundSamples, storedAudio, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, faces, spriteEffects, motionDatabases, pointClouds, splatAssets, volumeScanAssets, videoAssets] = await Promise.all([
     idbGet<any[]>(libKey('materials')),
     idbGet<any[]>(libKey('terrainMaterials')),
     idbGet<any[]>(libKey('templates')),
@@ -231,6 +241,7 @@ async function readLocalState(): Promise<LocalState> {
     idbGet<any[]>(libKey('pointClouds')),
     idbGet<any[]>(libKey('splatAssets')),
     idbGet<any[]>(libKey('volumeScanAssets')),
+    idbGet<any[]>(libKey('videoAssets')),
   ])
   const textures = new Map<string, { size: number; mime: string }>()
   for (const t of storedTex) textures.set(t.id, { size: t.blob.size, mime: t.mime })
@@ -260,6 +271,7 @@ async function readLocalState(): Promise<LocalState> {
     pointCloudIds: new Set((pointClouds ?? []).map(p => p.id)),
     splatIds: new Set((splatAssets ?? []).map(s => s.id)),
     volumeScanIds: new Set((volumeScanAssets ?? []).map(v => v.id)),
+    videoIds: new Set((videoAssets ?? []).map(v => v.id)),
     animControllerIds: new Set((animControllers ?? []).map(c => c.id)),
     boneMaskIds: new Set((boneMasks ?? []).map(m => m.id)),
     poseAssetIds: new Set((poseAssets ?? []).map(p => p.id)),
@@ -306,6 +318,7 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
     ['audioSources', plan.audioSources], ['soundSamples', plan.soundSamples],
     ['pointClouds', plan.pointClouds], ['splatAssets', plan.splatAssets],
     ['volumeScanAssets', plan.volumeScanAssets],
+    ['videoAssets', plan.videoAssets],
   ]
   const libStep = load.step('libraries').start()
   for (let i = 0; i < appends.length; i++) {
@@ -342,7 +355,8 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
   await putAudio(audioToRecords(plan.audio))
   audioStep.done(`${plan.audio.length} written`)
   // Scan payloads, under their records' ids (re-minted where they collided).
-  for (const s of plan.scans) await putScan(s.id, s.kind, scanBlob(s))
+  const types = videoTypes(plan.videoAssets)
+  for (const s of plan.scans) await putScan(s.id, s.kind, scanBlob(s, types))
 
   // VFS: union folders, append remapped entries.
   const vfs = (await idbGet<VfsIndex>(vfsKey())) ?? EMPTY_VFS

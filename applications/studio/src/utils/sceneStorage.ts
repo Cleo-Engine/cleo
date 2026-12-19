@@ -64,6 +64,8 @@ export interface SceneRefs {
   splatIds?: string[];
   /** Volume Scan node links (`volumeId`). Added at SCENE_REFS_VERSION 15. */
   volumeScanIds?: string[];
+  /** Video links: Video and UI Video nodes (`videoId`), and `video:<id>` texture slots. Added at SCENE_REFS_VERSION 16. */
+  videoIds?: string[];
   /** Animated Sprite links (`animationSetId`). Added at SCENE_REFS_VERSION 10. */
   spriteAnimIds?: string[];
   /**

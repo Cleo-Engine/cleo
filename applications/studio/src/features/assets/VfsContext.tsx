@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { CleoEngine, Logger, TextureManager, AudioManager, isDerivedTextureId } from 'cleo'
+import { CleoEngine, Logger, TextureManager, AudioManager, isDerivedTextureId, isVideoTextureId } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { idbGet, idbSet } from '@cleo/app-kit/utils/idb'
@@ -28,9 +28,10 @@ import { externalRootsOf, landingFolderFor } from '../../utils/assetRoots'
 // Built-in textures the explorer must never show. `__packed__` ids are engine-derived channel packs,
 // rebuilt from the source maps on demand, so they are not assets and have no bytes to store. `__uiComposite:` ids are
 // a running application's pictures of its world panels (the engine's uiComposite.ts), made and dropped as it plays:
-// filed as assets, every Play wrote a texture file per panel into the project.
+// filed as assets, every Play wrote a texture file per panel into the project. `video:` ids are a playing Video node's
+// picture (engine core/assets/videoSources.ts): the video asset is the asset, and its texture has no bytes of its own.
 export function isUserTexture(id: string): boolean {
-  return !(id.includes('__editor__') || id.includes('__debug__') || id.startsWith('__uiComposite:')
+  return !(id.includes('__editor__') || id.includes('__debug__') || id.startsWith('__uiComposite:') || isVideoTextureId(id)
     || isDerivedTextureId(id) || isLodTextureId(id) || id === 'Null')
 }
 
@@ -99,7 +100,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     assetsLoaded,
     materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
     particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
-    pointClouds, splatAssets, volumeScanAssets,
+    pointClouds, splatAssets, volumeScanAssets, videoAssets,
     images, textures, addImage, addTextureAsset, updateTextureAsset,
     audioSources, soundSamples, addAudioSource, addSoundSample,
   } = useAssetLibrary()
@@ -230,17 +231,17 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const libs: LibSnapshot = useMemo(
     // LOD twins are left out of what the explorer indexes — including the records minted for them before
     // they were hidden, which the reconcile then prunes from the tree (the records themselves stay).
-    () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, pointClouds, splatAssets, volumeScanAssets, scenes: sceneList,
+    () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, pointClouds, splatAssets, volumeScanAssets, videoAssets, scenes: sceneList,
       images: images.filter(i => !isLodTextureId(i.id)), textures: textures.filter(t => !isLodTextureId(t.id)),
       audioSources, soundSamples, textureIds }),
-    [materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, pointClouds, splatAssets, volumeScanAssets, sceneList, images, textures, audioSources, soundSamples, textureIds],
+    [materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, pointClouds, splatAssets, volumeScanAssets, videoAssets, sceneList, images, textures, audioSources, soundSamples, textureIds],
   )
 
   const depsRef = useRef<AssetDeps>(null as any)
   depsRef.current = {
     materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
     particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
-    pointClouds, splatAssets, volumeScanAssets,
+    pointClouds, splatAssets, volumeScanAssets, videoAssets,
     images, textures, audioSources, soundSamples,
     scenes: sceneList,
     addImage: engine.addImage,
@@ -324,6 +325,9 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     addVolumeScanAsset: engine.addVolumeScanAsset,
     updateVolumeScanAsset: engine.updateVolumeScanAsset,
     removeVolumeScanAsset: engine.removeVolumeScanAsset,
+    addVideoAsset: engine.addVideoAsset,
+    updateVideoAsset: engine.updateVideoAsset,
+    removeVideoAsset: engine.removeVideoAsset,
     addAnimController: engine.addAnimController,
     updateAnimController: engine.updateAnimController,
     removeAnimController: engine.removeAnimController,
@@ -411,7 +415,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const librariesPopulated = !!(materials.length || terrainMaterials.length || templates.length
     || models.length || scriptAssets.length || animationFields.length || animations.length || tilesets.length
     || aiBrains.length || particleSystems.length || spriteEffects.length || motionDatabases.length || sequences.length || surfaces.length || faces.length || musicAssets.length || dialogueAssets.length || spriteAnimAssets.length || landscapeGeometries.length || animControllers.length || boneMasks.length || poseAssets.length
-    || pointClouds.length || splatAssets.length || volumeScanAssets.length)
+    || pointClouds.length || splatAssets.length || volumeScanAssets.length || videoAssets.length)
 
   useEffect(() => {
     if (!vfsLoaded) return

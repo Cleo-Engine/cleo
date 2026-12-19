@@ -12,8 +12,8 @@ export interface FolderStoreListener {
   audioDeleted?(ids: string[]): void
   bakePut?(id: string, bytes: Uint8Array): void
   bakesDeleted?(ids: string[]): void
-  /** A scan payload (a point cloud, a splat capture) stored whole as a Blob (scanStore.ts). */
-  scanPut?(id: string, kind: 'pointCloud' | 'splats' | 'volumeScan', blob: Blob): void
+  /** A scan payload (a point cloud, a splat capture, a volume scan, a video's file) stored whole as a Blob (scanStore.ts). */
+  scanPut?(id: string, kind: 'pointCloud' | 'splats' | 'volumeScan' | 'video', blob: Blob): void
   scansDeleted?(ids: string[]): void
   sceneSaved?(id: string, data: unknown): void
   sceneDeleted?(id: string): void

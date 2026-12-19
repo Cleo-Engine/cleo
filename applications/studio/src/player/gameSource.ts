@@ -17,6 +17,8 @@ export interface GameSource {
   readonly kind: 'range' | 'blob' | 'buffer';
   /** The file's length in bytes. */
   readonly size: number;
+  /** Where a range source reads it from (relative to the page, as it was opened); absent for the others. */
+  readonly url?: string;
   /**
    * True when every read hands back bytes of its own (an exact-size buffer at offset 0); false for the buffer
    * source, whose reads are views onto the one resident copy of the file.
@@ -143,6 +145,7 @@ export function rangeSource(url: string, size: number, etag: string | null): Gam
   return {
     kind: 'range',
     size,
+    url,
     stats,
     ownsReads: true,
     readMany,

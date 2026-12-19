@@ -40,6 +40,7 @@ export const DEFAULT_FOLDERS: Record<string, string> = {
   pointCloud: '/Scans',
   splats: '/Scans',
   volumeScan: '/Scans',
+  video: '/Video',
 }
 
 export function explorerKind(kind: string): AssetKind {

@@ -8,7 +8,7 @@ export const ADD_TYPES = {
     gameplay: ['empty', 'character', 'controller', 'startPoint', 'face', 'sequence', 'navMesh'],
     cameras: ['perspectiveCamera', 'orthographicCamera', 'cameraRig'],
     lights: ['directionalLight', 'pointLight', 'spotlight', 'areaLight', 'skyLight'],
-    audio: ['spatialSound', 'ambientSound', 'reverbZone', 'footsteps', 'music', 'dialogue'],
+    audio: ['spatialSound', 'ambientSound', 'videoScreen', 'video', 'reverbZone', 'footsteps', 'music', 'dialogue'],
     // Studio's "2D" category (its value is still `sprites`).
     sprites: ['sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'lightOccluder2D'],
     primitives: ['cube', 'roundedCube', 'sphere', 'geodesicSphere', 'hemisphere', 'capsule', 'cylinder', 'cone', 'frustum', 'torus',
@@ -21,14 +21,14 @@ export const ADD_TYPES = {
     simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'joint', 'cloth'],
     data: ['dataBinding', 'pointCloud', 'splats', 'boundModel', 'boundElementModel', 'volumeScan'],
     ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
-        'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
+        'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar', 'uiVideo'],
 };
 
 /**
  * The Add-catalog ids whose feature is experimental (src/modules/catalog.ts FeatureDef.experimental): they work,
  * but their settings and look may still change between versions. Studio's suite checks the list against it.
  */
-export const EXPERIMENTAL_TYPES = ['waterVolume', 'cloth'];
+export const EXPERIMENTAL_TYPES = ['waterVolume', 'cloth', 'videoScreen', 'video', 'uiVideo'];
 
 /** The types a 2D scene is built from (its physics, camera and world). 3D meshes are not drawn there; lights light its lit sprites and layers. */
 export const TYPES_2D = ['camera2D', 'sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'body2D', 'lightOccluder2D', 'room2D', 'parallaxLayer', 'trigger',
@@ -51,6 +51,8 @@ export const ASSET_KINDS = [
     'spriteAnim', 'face',
     // Scans: listed and read (their summary and size), never written: their points come only from an import.
     'pointCloud', 'splats', 'volumeScan',
+    // Videos: listed and read (size, length, codecs, captions), never written: the file comes only from an import.
+    'video',
 ];
 
 /**

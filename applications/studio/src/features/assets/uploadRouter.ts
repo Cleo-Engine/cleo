@@ -3,6 +3,7 @@ import { groupImportFiles, isModelFile, isMotionFile } from '../../utils/importG
 import { AUDIO_EXTS } from '../../utils/vfs'
 import { plyHoldsMesh } from '../../utils/scans/ply'
 import { sniffDicom, volumeFileKind } from '../../utils/scans/volume/volumeImport'
+import { isCaptionFileName, isVideoFileName } from '../../utils/videoAssets'
 
 // Routes a batch of OS files dropped on (or picked from) the asset explorer to the right ingestion path.
 // SVAR's built-in <Uploader> is not used: it never records a dropped file's relative path, and
@@ -82,6 +83,40 @@ export function isAudioFile(file: File): boolean {
 }
 
 /**
+ * Whether a file has a picture: what decides a `.webm`, which is an audio extension too. Read with mediabunny, the
+ * container's headers only; a file it cannot read has none.
+ */
+export async function hasVideoTrack(file: Blob): Promise<boolean> {
+  try {
+    const { ALL_FORMATS, BlobSource, Input } = await import('mediabunny')
+    const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
+    try { return !!(await input.getPrimaryVideoTrack()) } finally { input.dispose() }
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The videos among `files` (features/video/videoImport.ts): every .mp4, .m4v, .mov and .mkv, and each .webm that has a
+ * picture (one with only sound stays audio). With them, the captions files (.vtt, .srt) named as one of them is
+ * (`talk.mp4` with `talk.vtt` or `talk.en.srt`), which become its captions.
+ */
+export async function videoFilesOf(files: readonly File[], hasVideo: (file: File) => Promise<boolean> = hasVideoTrack): Promise<File[]> {
+  const videos: File[] = []
+  for (const file of files) {
+    if (!isVideoFileName(file.name)) continue
+    if (extOf(file.name) === '.webm' && !(await hasVideo(file))) continue
+    videos.push(file)
+  }
+  if (!videos.length) return videos
+  const stem = (name: string) => name.replace(/\.[^.]+$/, '').toLowerCase()
+  const stems = new Set(videos.map(v => stem(v.name)))
+  const captions = files.filter(f => isCaptionFileName(f.name)
+    && (stems.has(stem(f.name)) || stems.has(stem(f.name).replace(/\.[a-z]{2,3}(?:-[a-z]{2,4})?$/, ''))))
+  return [...videos, ...captions]
+}
+
+/**
  * Register one image file as a texture, keyed by its filename.
  *
  * The Image and Texture ASSET records are not minted here. `reconcileTextureAssets` derives both from
@@ -138,6 +173,11 @@ export type UploadDeps = {
   importScans?: (files: File[]) => Promise<unknown>
   /** Where volume scans go (NIfTI, NRRD, DICOM series): their review (features/volumeScans/useVolumeImport.ts). Unset, ignored. */
   importVolumes?: (files: File[]) => Promise<unknown>
+  /**
+   * Where videos go, with the captions files named as they are (features/video/videoImport.ts). Unset, ignored: a
+   * `.webm` with a picture is not taken for audio either way.
+   */
+  importVideos?: (files: File[]) => Promise<unknown>
 }
 
 /**
@@ -147,6 +187,14 @@ export type UploadDeps = {
  */
 export async function runUpload(files: File[], deps: UploadDeps): Promise<void> {
   if (!files.length) return
+
+  // Videos before audio: a `.webm` is either, and only one with a picture is a video. Nothing else claims them.
+  const videos = await videoFilesOf(files)
+  if (videos.length) {
+    if (deps.importVideos) await deps.importVideos(videos)
+    files = files.filter(f => !videos.includes(f))
+    if (!files.length) return
+  }
 
   // Audio is routed first and independently of everything else: no import bundle ever claims a sound
   // file, so it can never be double-registered by the model path below.

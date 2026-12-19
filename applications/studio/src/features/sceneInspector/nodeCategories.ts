@@ -14,7 +14,7 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   // Logic (the `gameplay` category)
   node: 'gameplay', character: 'gameplay', controller: 'gameplay', startPoint: 'gameplay', navMesh: 'gameplay',
   // Cameras & cinematics
-  camera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics',
+  camera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics', video: 'cinematics',
   // Lights
   light: 'light',
   // Animation
@@ -43,6 +43,7 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   // UI
   uiRoot: 'ui', uiPanel: 'ui', uiText: 'ui', uiImage: 'ui', uiButton: 'ui', uiStack: 'ui', uiSpacer: 'ui', uiGrid: 'ui',
   uiScroll: 'ui', uiList: 'ui', uiProgressBar: 'ui', uiSlider: 'ui', uiToggle: 'ui', uiTextInput: 'ui', uiKeyCapture: 'ui',
+  uiVideo: 'ui',
 }
 
 /** A node type's category; a type this build does not know (an old save, a feature's) reads as Logic. */
@@ -66,6 +67,8 @@ export const ADD_ITEM_CATEGORY: Readonly<Record<string, IconCategory>> = {
   wind: 'environment',
   weather: 'environment',
   sequence: 'cinematics',
+  video: 'cinematics',
+  videoScreen: 'cinematics',
   trigger: 'physics',
   pointCloud: 'geometry',
   splats: 'geometry',

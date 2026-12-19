@@ -30,6 +30,7 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [Live data](data.md) | `Data`: the application's data sources, their latest readings, each new one as it arrives |
 | [Embedding](embedding.md) | A web page that embeds the application and drives it: `cleo-embed.js`, the `page` event channel |
 | [Audio](audio.md) | Playing sound |
+| [Video](video.md) | Playing videos on screens and in the UI, and cutscenes |
 | [Rendering](rendering.md) | Materials, lights, cameras, post-processing |
 | [Terrain and tilemaps](terrain-tilemap.md) | Querying and editing at runtime |
 | [Math and utilities](math-and-utils.md) | Vectors, easing, raycasting, logging |

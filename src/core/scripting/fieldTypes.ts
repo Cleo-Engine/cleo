@@ -110,6 +110,10 @@ export type DataSourceName = string & { readonly __pick?: "dataSource" };
 export type DataFieldName = string & { readonly __pick?: "dataField" };
 /** A property of a node by dotted path (`light.intensity`, `model.material.properties.baseColor`). */
 export type PropertyPath = string & { readonly __pick?: "propertyPath" };
+/** @experimental One of the mixer's buses, by id (`sfx`, `music`, a bus of the project's own): where a sound plays. */
+export type BusName = string & { readonly __pick?: "bus" };
+/** @experimental One of the project's videos, by id: what `playCutscene` and a Video node's `videoId` take. */
+export type VideoName = string & { readonly __pick?: "video" };
 /**
  * The trigger names a project's animators declare, one key each. Empty here, so a trigger is any string;
  * Studio augments it for a project's scripts (a generated `.cleo/types/project.d.ts`), which turns
@@ -166,6 +170,10 @@ export const DataSourceName: PropertyToken = propertyToken({ kind: 'name', name:
 export const DataFieldName: PropertyToken = propertyToken({ kind: 'name', name: 'dataField' });
 /** A node property's dotted path (the declaration token for {@link PropertyPath}). */
 export const PropertyPath: PropertyToken = propertyToken({ kind: 'name', name: 'propertyPath' });
+/** @experimental A mixer bus's id (the declaration token for {@link BusName}). */
+export const BusName: PropertyToken = propertyToken({ kind: 'name', name: 'bus' });
+/** @experimental A video asset's id (the declaration token for {@link VideoName}). */
+export const VideoName: PropertyToken = propertyToken({ kind: 'name', name: 'video' });
 /** An animator trigger name (the declaration token for {@link TriggerName}). */
 export const TriggerName: PropertyToken = propertyToken({ kind: 'name', name: 'trigger' });
 /** An input action name (the declaration token for {@link ActionName}). */

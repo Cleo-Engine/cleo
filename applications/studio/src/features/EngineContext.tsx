@@ -86,6 +86,8 @@ import { detachDialogue, type DialogueAsset } from "../utils/dialogueAssets";
 import { detachSpriteAnim, readSpriteAnimAsset, type SpriteAnimAsset } from "../utils/spriteAnimAssets";
 import { rebaseLinkedLandscapes, type LandscapeGeometryAsset } from "../utils/landscapeGeometry";
 import type { ScanAsset } from "../utils/scanAssets";
+import type { VideoAsset } from "../utils/videoAssets";
+import { changedVideoCaptions, setVideoRecords, videoCaptionsChanged } from "../utils/videoSources";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
 import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
 import { isWindowPlayActive, windowPlay } from "./playWindow/windowPlay";
@@ -765,6 +767,12 @@ const EngineContext = createContext<{
   addVolumeScanAsset: (a: ScanAsset) => void;
   updateVolumeScanAsset: (id: string, a: ScanAsset) => void;
   removeVolumeScanAsset: (id: string) => void;
+  // Videos (`.video`): the records only, a name, a poster frame, a summary and the captions. Each file lives in the
+  // scan store like a scan's payload, which the asset explorer's delete clears with the record.
+  videoAssets: VideoAsset[];
+  addVideoAsset: (a: VideoAsset) => void;
+  updateVideoAsset: (id: string, a: VideoAsset) => void;
+  removeVideoAsset: (id: string) => void;
   // Animation controller assets (a shared state machine: parameters, layers, slots)
   animControllers: AnimControllerAsset[];
   addAnimController: (c: AnimControllerAsset) => void;
@@ -1209,6 +1217,10 @@ const EngineContext = createContext<{
     addVolumeScanAsset: () => {},
     updateVolumeScanAsset: () => {},
     removeVolumeScanAsset: () => {},
+    videoAssets: [],
+    addVideoAsset: () => {},
+    updateVideoAsset: () => {},
+    removeVideoAsset: () => {},
     animControllers: [],
     addAnimController: () => {},
     removeAnimController: () => {},
@@ -2655,6 +2667,37 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const updateVolumeScanAsset = (id: string, a: ScanAsset) => setVolumeScanAssets(prev => prev.map(x => x.id === id ? a : x));
   const removeVolumeScanAsset = (id: string) => setVolumeScanAssets(prev => prev.filter(x => x.id !== id));
 
+  // VIDEOS. A video's record, persisted like the scans' (its file is in the scan store, under the asset's id). The
+  // resolver Video nodes play through (utils/videoSources.ts) reads the live list for the captions, and is told when a
+  // video's captions change so a node playing it picks them up.
+  const [videoAssets, setVideoAssets] = useState<VideoAsset[]>([]);
+  const videoAssetsLoadedRef = useRef(false);
+  const videoAssetsRef = useRef<VideoAsset[]>([]);
+  videoAssetsRef.current = videoAssets;
+  /** The list the captions were last compared against. */
+  const videoCaptionsSeenRef = useRef<VideoAsset[]>([]);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<VideoAsset[]>(libKey('videoAssets'));
+        if (list && list.length) setVideoAssets(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load videos:', e); }
+      finally { videoAssetsLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('videoAssets'), videoAssets, videoAssetsLoadedRef);
+  useEffect(() => {
+    setVideoRecords(() => videoAssetsRef.current);
+    return () => setVideoRecords(null);
+  }, []);
+  useEffect(() => {
+    for (const id of changedVideoCaptions(videoCaptionsSeenRef.current, videoAssets)) videoCaptionsChanged(id);
+    videoCaptionsSeenRef.current = videoAssets;
+  }, [videoAssets]);
+  const addVideoAsset = (a: VideoAsset) => setVideoAssets(prev => [...prev, a]);
+  const updateVideoAsset = (id: string, a: VideoAsset) => setVideoAssets(prev => prev.map(x => x.id === id ? a : x));
+  const removeVideoAsset = (id: string) => setVideoAssets(prev => prev.filter(x => x.id !== id));
+
   // Animation controllers, bone masks and pose assets: plain JSON records, persisted like the brains. A
   // ModelNode embeds a resolved copy of what it uses (controllerId / maskId / poseRef record the source),
   // so deleting a library entry leaves every character playing what it already copied.
@@ -3244,7 +3287,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
       audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, spriteAnimAssetsLoadedRef, landscapeGeometriesLoadedRef, animControllersLoadedRef,
       boneMasksLoadedRef, poseAssetsLoadedRef, facesLoadedRef, spriteEffectsLoadedRef, motionDatabasesLoadedRef,
-      pointCloudsLoadedRef, splatAssetsLoadedRef, volumeScanAssetsLoadedRef];
+      pointCloudsLoadedRef, splatAssetsLoadedRef, volumeScanAssetsLoadedRef, videoAssetsLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
       const ready = flags.filter(f => f.current).length;
@@ -3811,6 +3854,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     rigs: rigsRef.current,
     animControllers: animControllersRef.current, boneMasks: boneMasksRef.current, poseAssets: poseAssetsRef.current,
     animationFields: animationFieldsRef.current,
+    videoAssets: videoAssetsRef.current,
   });
 
   // Open (or focus) a template editor tab. Each template tab owns its own throwaway edit scene.
@@ -9695,6 +9739,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addPointCloud, removePointCloud, updatePointCloud,
     addSplatAsset, removeSplatAsset, updateSplatAsset,
     addVolumeScanAsset, removeVolumeScanAsset, updateVolumeScanAsset,
+    addVideoAsset, removeVideoAsset, updateVideoAsset,
     addAnimController, removeAnimController, updateAnimController,
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
@@ -9706,11 +9751,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
     particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
-    pointClouds, splatAssets, volumeScanAssets,
+    pointClouds, splatAssets, volumeScanAssets, videoAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
        particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
-       pointClouds, splatAssets, volumeScanAssets,
+       pointClouds, splatAssets, volumeScanAssets, videoAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -10085,6 +10130,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       addVolumeScanAsset,
       updateVolumeScanAsset,
       removeVolumeScanAsset,
+      videoAssets,
+      addVideoAsset,
+      updateVideoAsset,
+      removeVideoAsset,
       animControllers,
       addAnimController,
       removeAnimController,
@@ -10201,7 +10250,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         re-render from context at all. */}
     <EngineHostProvider value={engineHostValue}>
     <EventBusContext.Provider value={eventEmitter.current}>
-     <StudioMaterialEditorHost bus={eventEmitter.current}>
+     <StudioMaterialEditorHost bus={eventEmitter.current} videos={videoAssets}>
       <SelectionContext.Provider value={selectionValue}>
         <PlaybackContext.Provider value={playbackValue}>
          <DebugVisibilityContext.Provider value={debugVisibilityValue}>

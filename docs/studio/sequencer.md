@@ -75,7 +75,7 @@ actors.
 | **Foliage** | Changes a landscape's foliage layers live (all of them, or the ones ticked): **Density** thins them, **Draw distance** and **Impostor distance** bring their distances in, as multipliers on each layer's own (1 = as authored), and **Shadows** switches their shadow casting. A thinned layer draws a share of every cell, spread evenly and nested, so going from 0.1 back to 1 fills the field in without one plant swapping for another; what is thinned out of sight no longer collides either. |
 | **Script** | Calls a method of the director (the Sequence node's own script) or of a slot's node over each section: as it is entered, every frame inside it and as it is left. A section can hold the playback at its end until the script lets it go. See [Script tracks](#script-tracks). |
 | **Animation** | Plays a clip on a slot's animator over each section, as an action over whatever its controller does, its clip time locked to the timeline. See [Animation tracks](#animation-tracks). |
-| **Audio** | Plays a slot's Sound node over each section, from an offset into its sample, at a keyed volume. See [Audio tracks](#audio-tracks). |
+| **Audio** | Plays a slot's Sound or Video node over each section, from an offset into its sample, at a keyed volume. See [Audio tracks](#audio-tracks). |
 | **Spawn** | Instantiates a template over each section and removes it after, optionally filling a slot so the other tracks drive the new node. See [Spawn tracks](#spawn-tracks). |
 | **Control** | Makes a slot's controller control the character in another slot over each section, and hands back what it had after. See [Control tracks](#control-tracks). |
 
@@ -212,6 +212,10 @@ joins the sample at the moment the timeline is at. When the timeline leaves a se
 Splitting a section starts the second half's sample at the cut (**Offset** + the seconds into the section),
 the volume keys split like any curve; trimming the start skips that much of the sample. Sounds stay quiet
 while you edit, so an audio track is heard in Play only.
+
+A slot holding a [Video](video.md) node (or a UI Video) takes an audio track too: the track plays the video from
+**Offset** seconds, fades its sound with the keys, and seeks it back into step when it drifts more than a fifth of a
+second from the timeline.
 
 ### Spawn tracks
 

@@ -5,8 +5,12 @@
 //
 // The record never carries the payload, so a library save, a JSON clone or an undo snapshot never touches it.
 
-/** The scan kinds, as the asset explorer names them (utils/vfs.ts AssetKind). */
-export type ScanKind = 'pointCloud' | 'splats' | 'volumeScan'
+/**
+ * The kinds whose payload lives in the scan store, as the asset explorer names them (utils/vfs.ts AssetKind): the
+ * three scans, and a video asset's file (utils/videoAssets.ts), which is kept there for the same reason, one big Blob
+ * read a range at a time.
+ */
+export type ScanKind = 'pointCloud' | 'splats' | 'volumeScan' | 'video'
 
 /** What an import learnt of a scan, for the explorer, the node's card and its hover card. */
 export interface ScanSummary {
@@ -47,11 +51,14 @@ export const POINT_CLOUD_DRAG_MIME = 'text/cleo-point-cloud'
 export const SPLATS_DRAG_MIME = 'text/cleo-splats'
 export const VOLUME_SCAN_DRAG_MIME = 'text/cleo-volume-scan'
 
-/** The payload container magic of each kind (engine src/pointClouds/container.ts, src/splats/container.ts). */
-export const SCAN_MAGIC: Readonly<Record<ScanKind, string>> = { pointCloud: 'CLEOPTS1', splats: 'CLEOSPL1', volumeScan: 'CLEOVOL1' }
+/**
+ * The payload container magic of each kind (engine src/pointClouds/container.ts, src/splats/container.ts). None for a
+ * video: its payload is the movie file as it came, not a container.
+ */
+export const SCAN_MAGIC: Readonly<Record<ScanKind, string>> = { pointCloud: 'CLEOPTS1', splats: 'CLEOSPL1', volumeScan: 'CLEOVOL1', video: '' }
 
 /** The payload's file extension in a project folder (`Scans/<id><ext>`). */
-export const SCAN_FILE_EXT: Readonly<Record<ScanKind, string>> = { pointCloud: '.cgpts', splats: '.cgspl', volumeScan: '.cgvol' }
+export const SCAN_FILE_EXT: Readonly<Record<ScanKind, string>> = { pointCloud: '.cgpts', splats: '.cgspl', volumeScan: '.cgvol', video: '.cgvid' }
 
 /** A readable size: "1.2 GB", "340 MB". */
 export function formatBytes(bytes: number): string {

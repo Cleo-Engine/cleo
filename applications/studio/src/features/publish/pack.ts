@@ -189,6 +189,12 @@ export interface PackManifest {
    */
   scans?: PackedScan[];
   /**
+   * The videos the scenes play (Video and UI Video nodes, and material slots that name a video's texture), by asset
+   * id: each one's file as it was imported, one chunk stored as it is, which the player plays from where it lies in
+   * game.bin (player/videoSources.ts), with its captions. Player contract 107.
+   */
+  videos?: PackedVideo[];
+  /**
    * A compressed pack's payloads (layout version 2): the one chunk every payload marker in the manifest points
    * into, read with the manifest. Absent from version 1 and when nothing was big enough to move.
    */
@@ -205,6 +211,34 @@ export interface PackedScan {
   id: string;
   header: unknown;
   parts: ChunkRef[];
+}
+
+/** A video in game.bin: its file's MIME type, where it lies, and its captions (WebVTT), when it has some. */
+export interface PackedVideo {
+  id: string;
+  mime: string;
+  o: number;
+  l: number;
+  captions?: string;
+}
+
+/** A video as the application data hands it to the packer: its stored file, still a Blob (utils/scanStore.ts). */
+export interface VideoPayloadSource {
+  id: string;
+  blob: Blob;
+  mime: string;
+  captions?: string;
+}
+
+/** Read each video of `data` (`data.videos`, Blobs) into its bytes, in place, for the packer to lay out. */
+async function readVideoBytes(data: any): Promise<void> {
+  const sources: VideoPayloadSource[] = Array.isArray(data?.videos) ? data.videos : [];
+  const out: { id: string; mime: string; captions?: string; bytes: Uint8Array }[] = [];
+  for (const v of sources) {
+    if (!v?.blob || !v.blob.size) continue;
+    out.push({ id: v.id, mime: v.mime || v.blob.type || 'video/mp4', ...(v.captions ? { captions: v.captions } : {}), bytes: new Uint8Array(await v.blob.arrayBuffer()) });
+  }
+  data.videos = out;
 }
 
 /** A scan as the application data hands it to the packer: the stored payload, still a Blob (utils/scanStore.ts). */
@@ -391,6 +425,7 @@ export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats 
  */
 export async function packGameBinCompressed(data: any, encode: ChunkEncoder): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
   await readScanParts(data);
+  await readVideoBytes(data);
   const { manifest, writer, finish, counter } = assemble(data);
   // The bulk payloads left in the manifest (now plain arrays and strings, see assemble) move into one chunk, which
   // the player reads, and inflates, once: thousands of small chunks would each cost a read and a decompressor.
@@ -687,6 +722,15 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     scans.push({ kind: s.kind, id: s.id, header: s.header, parts: s.parts.map((p: Uint8Array) => addChunk(p)) });
   }
 
+  // --- Videos: each file one chunk, stored as it is, so the bytes in game.bin ARE the file (a <video> plays them) ---
+
+  const videos: PackedVideo[] = [];
+  for (const v of (data?.videos ?? [])) {
+    if (!v?.bytes || !v.bytes.length) continue;
+    const ref = addChunk(v.bytes, { kind: 'store' });
+    videos.push(own({ id: v.id, mime: v.mime, o: 0, l: 0, ...(v.captions ? { captions: v.captions } : {}) }, ref));
+  }
+
   // --- Assemble ---------------------------------------------------------------------------------
 
   const manifest: PackManifest = {
@@ -712,6 +756,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     sounds,
     ...(giBakes.length ? { giBakes } : {}),
     ...(scans.length ? { scans } : {}),
+    ...(videos.length ? { videos } : {}),
   };
 
   // Last line of defence before the manifest becomes text. Anything still holding a typed array —

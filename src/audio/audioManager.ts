@@ -361,6 +361,14 @@ export class AudioManager {
         this._mixer.frame(now, dt, this._mixer.config.ducking.some(r => r.enabled) ? this._voiceLevels() : undefined);
     }
 
+    /** Whether the application is paused, as the last audio pass saw it (what pauses the buses that pause with it). */
+    public get gamePaused(): boolean { return this._gamePaused; }
+
+    /** Whether what plays on `bus` pauses with the application: its chain to master has a bus marked to. */
+    public busPausesWithGame(bus: string): boolean {
+        return this._mixer.pausingBuses().has(this._mixer.routeOf(bus));
+    }
+
     /** The reverb the listener hears now: the reverb zones that reach it over the project's default environment. */
     public get place(): EnvironmentParams { return this._place; }
 

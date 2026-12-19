@@ -29,6 +29,7 @@ import type { SoundSampleAsset } from './soundSamples'
 import type { ImageAsset } from './images'
 import type { TextureAsset } from './textureAssets'
 import type { ScanAsset, ScanKind } from './scanAssets'
+import type { VideoAsset } from './videoAssets'
 import type { ChunkRef } from '@cleo/app-kit/utils/chunkBlob'
 import type { InputMap } from 'cleo'
 
@@ -97,6 +98,8 @@ export interface BundleLibraries {
   pointClouds?: ScanAsset[]
   splatAssets?: ScanAsset[]
   volumeScanAssets?: ScanAsset[]
+  /** The video records. Optional, so a bundle written before videos still reads; each file is a `BundleData.scans` entry. */
+  videoAssets?: VideoAsset[]
   spriteAnimAssets?: SpriteAnimAsset[]
   /** Optional, so a bundle written before controllers, bone masks and pose assets existed still reads. */
   animControllers?: AnimControllerAsset[]

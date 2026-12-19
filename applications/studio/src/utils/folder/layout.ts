@@ -6,7 +6,8 @@
 //   Derived/                      records that ship but have no explorer entry (LOD twins)
 //   Blobs/ab/<sha256>.bin         content-addressed payloads, shared project-wide
 //   Baked/<bakeId>.bake           GI and water bakes
-//   Scans/<assetId>.cgpts|.cgspl  scan payloads: a point cloud's octree, a splat capture's parts
+//   Scans/<assetId>.cgpts|.cgspl|.cgvol|.cgvid  scan payloads: a point cloud's octree, a splat capture's parts, a
+//                                 volume scan's voxels, a video's file as it was imported
 //   .cleo/                        regenerable, never committed
 //
 // The VFS path <-> file mapping is BIJECTIVE on every platform: a segment is %-encoded where a file system
@@ -170,9 +171,10 @@ export function bakeIdOfRel(rel: string): string | null {
 }
 
 /**
- * A scan asset's payload in a folder: 'Scans/<id>.cgpts' (a point cloud) or '.cgspl' (Gaussian splats). Named by
- * the asset's id, as a bake is: the asset's record, which the explorer names, is its `.pointcloud` or `.splats` file
- * in Assets/.
+ * A scan asset's payload in a folder: 'Scans/<id>.cgpts' (a point cloud), '.cgspl' (Gaussian splats), '.cgvol' (a
+ * volume scan) or '.cgvid' (a video's file, byte for byte as it was imported). Named by the asset's id, as a bake is:
+ * the asset's record, which the explorer names, is its `.pointcloud`, `.splats`, `.volumescan` or `.video` file in
+ * Assets/.
  */
 export const scanRel = (id: string, kind: ScanKind): string => `${SCANS_DIR}/${encodeSegment(id)}${SCAN_FILE_EXT[kind]}`
 

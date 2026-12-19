@@ -10,7 +10,7 @@ A single toolbar row:
 | Control | Does |
 |---|---|
 | **+ Add ▾** | Material, Landscape Material, Template, Script, Tileset, **AI Brain (Machine)**, **AI Brain (Goals)**, **Particle System**, **Sequence**, **Animator**, Sound, Animation, Scene, Folder. The menu opens upward, over the viewport. |
-| **Import** | Picks models, scans (point clouds, Gaussian splats and volume scans), textures and sounds from disk and imports them, as dropping them on the panel does. Reads **Importing…** while it works. |
+| **Import** | Picks models, scans (point clouds, Gaussian splats and volume scans), textures, sounds and videos (with their `.vtt` or `.srt` captions) from disk and imports them, as dropping them on the panel does. Reads **Importing…** while it works. |
 | **Creator** | Opens Cleo Creator in its own window. Assets you save there appear here under `/Creator` while the project is linked to the Creator, and follow your edits; a broken link on the button means it is not. See [Creator assets](#creator-assets). |
 | **Search** | Filters by name. |
 | **Audit** | Flags assets a library holds but the explorer is not showing, and orphan entries pointing at deleted assets. Carries a warning badge when either exists. |
@@ -81,6 +81,7 @@ between them. Search covers the root you are browsing.
 | **Point Cloud** | `.pointcloud` | Import / drop of a `.las`, `.laz` or `.ply` file | *no editor*: its look is each node's own | [Point Cloud nodes](point-clouds.md) |
 | **Gaussian Splats** | `.splats` | Import / drop of a splat `.ply`, `.splat` or `.spz` file | *no editor*: its look is each node's own | [Gaussian Splats nodes](splats.md) |
 | **Volume Scan** | `.volumescan` | Import / drop of NIfTI, NRRD or DICOM files (a series' folder), with their labels | *no editor*: its look is each node's own | [Volume Scan nodes](volume-scans.md) |
+| **Video** | `.video` | Import / drop of an `.mp4`, `.m4v`, `.mov`, `.mkv` or `.webm` file (a `.webm` with only sound is audio); a `.vtt` or `.srt` file of the same name becomes its captions | Opening it shows the video playing, what the file holds (size, length, frame rate, codecs, sound) and its captions, which can be added from a `.vtt` or `.srt` file, replaced or removed | [Video Screens, Video and UI Video nodes](video.md); a material slot, as the texture `video:<id>` |
 | **Audio source** | real | Import / drop | *no editor* | backs Sound samples |
 | **Sound sample** | `.sound` | **+ Add**, or derived | [Sound mode](audio.md) | sound nodes |
 
@@ -227,6 +228,8 @@ to acquire either.
 | A model | Viewport or tree | Places it |
 | A template | Viewport or tree | Places an instance |
 | A point cloud, Gaussian splats or a volume scan | Viewport or tree | Adds a node showing it |
+| A video | Viewport or tree | Adds a Video Screen as wide as the video is, playing it, where it was dropped; in UI mode, or on a UI element in the tree, a UI Video |
+| A video | A texture slot | Shows the video's picture there (the slot names `video:<id>`) |
 | A material | A model node's material slot | Assigns it |
 | A material | A model in the viewport | Assigns it to the material slot under the cursor |
 | A texture | A texture slot | Assigns it |

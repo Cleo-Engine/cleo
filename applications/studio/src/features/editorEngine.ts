@@ -5,7 +5,8 @@ import { installPhysicsWorker } from '../workers/physicsWorkerHost';
 import { installSplatSortWorker } from '../workers/splatSortWorkerHost';
 import { installKtx2Transcoder } from '../workers/ktx2TranscoderHost';
 import { installRemoteContent } from './remoteContent/remoteContentHost';
-import { installScanResolvers } from '../utils/scanStore';
+import { installScanResolvers, installVideoResolver } from '../utils/scanStore';
+import { forgetVideoFile } from '../utils/videoSources';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { registerViewportIcons, viewportIconStackTextures } from './viewportIcons';
 import { EDITOR_CLEAR_COLOR } from './engineContextTypes';
@@ -72,6 +73,8 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
   // Point Cloud and Gaussian Splats nodes read their scans out of the scan store, a range at a time. Once for the
   // session: the resolvers ask the store of whichever project is open at each read.
   installScanResolvers();
+  // Video nodes play the open project's videos from object URLs over their stored files, with their captions.
+  installVideoResolver();
   // A node may read its content from a URL: capture files are built in a worker of their own.
   installRemoteContent();
   pristineRenderSettings = next.renderer.getRenderSettings();
@@ -127,6 +130,8 @@ export async function resetEngineProjectState(): Promise<void> {
   GiBakeRegistry.clear();
   // The scan sources the closed project's nodes opened hold its stored Blobs: the next project's nodes ask afresh.
   resetPayloadSources();
+  // The closed project's video URLs are over its Blobs: revoked, and the next project's nodes ask afresh.
+  forgetVideoFile();
   clearTemplates();
   resetScriptModules();
 }

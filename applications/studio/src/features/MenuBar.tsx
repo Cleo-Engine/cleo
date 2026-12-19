@@ -125,7 +125,7 @@ function Transport({ title, disabled, active, accent, activeClass, onClick, pair
 const LOGO = `${import.meta.env.BASE_URL}brand/logo.png`;
 
 export default function MenuBar() {
-  const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, editingTemplate, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, spriteEffects, sceneDimension, viewDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
+  const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, editingTemplate, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, spriteEffects, videoAssets, sceneDimension, viewDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
   const history = useHistory();
   // What the project's features allow (Project ▸ Features): the palette offers no mode or node of one left out.
   const features = useProjectFeatures();
@@ -260,7 +260,8 @@ export default function MenuBar() {
   const projectMeta = () => ({ version: 2 as const, mainSceneId, openSceneId, scenes: sceneList });
   // The input map travels only when it differs from the default — see BundleLibraries.inputMap.
   // The image and texture records travel too, so names, settings and pack specs survive (bundle.ts).
-  const libraries = () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures,
+  // Videos travel with their files (each a scan payload of kind 'video', read from the scan store by exportBundle).
+  const libraries = () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, videoAssets,
     inputMap: isDefaultInputMap(inputMap) ? null : inputMap,
     projectSettings: isDefaultProjectSettings(projectSettings) ? null : projectSettings,
     audioSettings: isDefaultAudioProjectSettings(audioSettings) ? null : audioSettings });

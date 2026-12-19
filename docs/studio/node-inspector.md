@@ -1034,6 +1034,9 @@ heightmap import/export. The brushes are in [Landscape mode](terrain.md), not he
 its **Falloff**. The sample's own settings (loudness, loop points, fades, bus, effects) live in the
 [sample editor](audio.md). See [Sound nodes](audio.md#sound-nodes).
 
+**Video** — the video it plays and a **Preview**, where it shows its picture on its parent, playback, its
+**Sound** (bus, volume, spatial) and **Falloff**. See [The Video card](video.md#the-video-card).
+
 ### UI
 
 One editor for every UI type, in three parts: the element's own fields (titled **Canvas** on a root,

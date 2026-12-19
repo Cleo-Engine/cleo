@@ -89,7 +89,7 @@ import {
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
   CanvasIcon, WorldUIIcon, PanelIcon, StackIcon, SpacerIcon, GridIcon, ScrollIcon, ListIcon, TextIcon, ImageIcon,
-  ButtonIcon, ProgressIcon, SliderIcon, ToggleIcon, TextInputIcon, KeyCaptureIcon,
+  ButtonIcon, ProgressIcon, SliderIcon, ToggleIcon, TextInputIcon, KeyCaptureIcon, UIVideoIcon,
 } from './uiIcons'
 import {
   CubeIcon, RoundedCubeIcon, SphereIcon, GeodesicSphereIcon, HemisphereIcon, CylinderIcon, CapsuleIcon, ConeIcon,
@@ -107,7 +107,9 @@ import {
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
   InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon, PointCloudIcon, SplatsIcon, VolumeScanIcon, ModelIcon, ElementModelIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
+  VideoIcon, VideoScreenIcon,
 } from './nodeIcons'
+import { uiVideoFor, videoNodeFor, videoScreenFor } from '../video/videoNodes'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
 import { isLockedInCopy } from '../../utils/copyEditing'
 import { defaultDecalMaterial } from '../../utils/materials'
@@ -129,7 +131,7 @@ export const ADD_CATEGORIES: { value: AddCategory, label: string, doc: string }[
   { value: 'gameplay', label: 'Logic', doc: 'studio/scene-authoring#logic' },
   { value: 'cameras', label: 'Cameras', doc: 'studio/scene-authoring#cameras' },
   { value: 'lights', label: 'Lights', doc: 'studio/scene-authoring#lights' },
-  { value: 'audio', label: 'Audio', doc: 'studio/scene-authoring#audio' },
+  { value: 'audio', label: 'Audio & Video', doc: 'studio/scene-authoring#audio-and-video' },
   // 'sprites' is the 2D category (its value kept: the values are internal, and renaming one invalidates the
   // stored cleo.addnew.category preference). In a 3D scene it holds the sprites and tilemaps 3D also draws.
   { value: 'sprites', label: '2D', doc: 'studio/scene-authoring#2d' },
@@ -676,6 +678,18 @@ export const ADD_ITEMS: AddItem[] = [
     create: async () => new SoundNode('ambient sound', { mode: 'ambient', area: { size: [10, 4, 10], blendDistance: 2 } }),
   },
   {
+    // A screen in the world (a TV, a billboard): a quad whose glow is the video, the Video under it playing it, heard
+    // from the screen. Picked in the Video card, or made by dropping a video from the Assets panel.
+    id: 'videoScreen', label: 'Video Screen', icon: VideoScreenIcon, category: 'audio', dimension: '3D',
+    create: async () => videoScreenFor(null),
+  },
+  {
+    // A video alone: its picture a texture any material names (`video:<id>`), its sound heard everywhere, a cutscene's
+    // soundtrack. Not placed: where it is matters only when its sound is set to come from it.
+    id: 'video', label: 'Video', icon: VideoIcon, category: 'audio', placeable: false,
+    create: async () => videoNodeFor(null),
+  },
+  {
     // A place's reverb: while the listener is inside the box, the environment rings as the zone says. Placeable and
     // sized with the box gizmo's face handles, like an exposure volume; starts as a room.
     id: 'reverbZone', label: 'Reverb Zone', icon: ReverbZoneIcon, category: 'audio',
@@ -955,6 +969,11 @@ export const ADD_ITEMS: AddItem[] = [
   {
     id: 'uiButton', label: 'Button', icon: ButtonIcon, category: 'uiCore', placeable: false,
     create: async () => new UIButtonNode('button'),
+  },
+  {
+    // No video yet: it shows nothing until one is picked in its Element card or dropped on it.
+    id: 'uiVideo', label: 'Video', icon: UIVideoIcon, category: 'uiCore', placeable: false,
+    create: async () => uiVideoFor(null),
   },
 
   {

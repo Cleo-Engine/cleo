@@ -31,6 +31,7 @@ Two options come with a new folder:
 | `*.meta` | Every asset file has one beside it, holding the asset's identity. See [Metadata](#metadata). |
 | `Blobs/` | Mesh, animation, terrain and tilemap data, in files named by their content. Never edited by hand. |
 | `Baked/` | Baked GI and water. |
+| `Scans/` | The points of point clouds, the splats of Gaussian splats, the voxels of volume scans and the files of videos (each as it was imported), named by the asset's id. Never edited by hand. |
 | `Derived/` | Generated data that ships but has no place in the Assets panel (a model's LOD textures). |
 | `ProjectSettings/` | Project settings, input bindings and (once changed from the defaults) the mixer, in `audio.json`. |
 | `tests/` | Script unit tests (see [Scripts](#scripts-and-npm)). |
@@ -75,7 +76,7 @@ Only one Cleo writes a folder at a time: a project already open in another Cleo 
 ## Git
 
 `.gitattributes` keeps text files (scenes, assets, metas, scripts) with LF line endings and sends binary files —
-images, audio, `Blobs/`, `Baked/`, `Derived/` — through [Git LFS](https://git-lfs.com). Run `git lfs install`
+images, audio, `Blobs/`, `Baked/`, `Scans/`, `Derived/` — through [Git LFS](https://git-lfs.com). Run `git lfs install`
 once per machine before committing or cloning. A clone without LFS shows its binary files as **Unreadable
 files**: run `git lfs pull`.
 

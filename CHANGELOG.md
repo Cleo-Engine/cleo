@@ -12,6 +12,20 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Video: screens in the world, video in the UI, and cutscenes** *(experimental)*. Import `.mp4`, `.webm`, `.mov`,
+  `.m4v` and `.mkv` files, with captions from a `.vtt` or `.srt` file. **Add ▸ Audio & Video ▸ Video Screen** places
+  a screen (a quad and a Video node that shows the picture as its glow, its sound coming from the screen); dropping a
+  video from the Assets panel places one playing it. A Video node's picture is the texture `video:<id>`, which any
+  material slot can show; it is written once per new frame, and only while something draws it. **Add ▸ UI — Elements
+  ▸ Video** plays one in a box of the UI. Sound goes through the mixer on a bus (spatial for screens), videos pause
+  with the application unless their process mode keeps them running, and captions go to the player's captions.
+  Scripts: `VideoNode` and `UIVideoNode` play like a Sound node (`play`, `pause`, `seek`, `playhead`, `onEnded`), a
+  Sequencer audio track drives either, `playCutscene(videoId, { skip })` plays one over the whole application, and
+  `VideoName` and `BusName` are field types. A published application carries each video in `game.bin` as its file
+  and reads it as it plays: from disk on desktop, through a small service worker (`cleo-media.js`) on the web.
+  Uploading a video frame on WebGL 2 now writes into the texture it has, and Firefox's WebGPU, whose copy takes no
+  video, copies it through a canvas. Player contract 107.
+
 - **Render layers: each camera chooses what it draws and what lights it.** The project names 32 render layers
   (Options ▸ Project ▸ Layers), apart from its collision layers. A node is on its parent's layers unless it sets its
   own (Node Information ▸ **Render layers**); a camera **Renders** some layers and is **Lit by** some (the Camera

@@ -51,6 +51,8 @@ export const KEYS = {
   pointClouds: 'cleo_point_clouds',
   splatAssets: 'cleo_splat_assets',
   volumeScanAssets: 'cleo_volume_scan_assets',
+  /** Video records (utils/videoAssets.ts). Each file stays in the `scans` object store too, never in this array. */
+  videoAssets: 'cleo_video_assets',
   /**
    * The two halves of the image/texture split. Metadata only — image BYTES stay in the `textures`
    * IndexedDB object store, keyed by image id (see textureStore.ts), never in these arrays.
@@ -76,14 +78,14 @@ export const KEYS = {
 } as const;
 
 /** The asset libraries, as `usePersistedLibrary` and the bundle importer address them. */
-export type LibName = 'materials' | 'terrainMaterials' | 'templates' | 'models' | 'scripts' | 'animationFields' | 'animations' | 'rigs' | 'tilesets' | 'aiBrains' | 'animControllers' | 'boneMasks' | 'poseAssets' | 'images' | 'textures' | 'audioSources' | 'soundSamples' | 'particleSystems' | 'sequences' | 'surfaces' | 'musicAssets' | 'dialogueAssets' | 'spriteAnimAssets' | 'landscapeGeometries' | 'faces' | 'spriteEffects' | 'motionDatabases' | 'pointClouds' | 'splatAssets' | 'volumeScanAssets';
+export type LibName = 'materials' | 'terrainMaterials' | 'templates' | 'models' | 'scripts' | 'animationFields' | 'animations' | 'rigs' | 'tilesets' | 'aiBrains' | 'animControllers' | 'boneMasks' | 'poseAssets' | 'images' | 'textures' | 'audioSources' | 'soundSamples' | 'particleSystems' | 'sequences' | 'surfaces' | 'musicAssets' | 'dialogueAssets' | 'spriteAnimAssets' | 'landscapeGeometries' | 'faces' | 'spriteEffects' | 'motionDatabases' | 'pointClouds' | 'splatAssets' | 'volumeScanAssets' | 'videoAssets';
 
 export const LIB_NAMES: readonly LibName[] = [
   'materials', 'terrainMaterials', 'templates', 'models', 'scripts', 'animationFields', 'animations', 'rigs', 'tilesets',
   'aiBrains', 'animControllers', 'boneMasks', 'poseAssets', 'images', 'textures', 'audioSources', 'soundSamples',
   'particleSystems', 'sequences', 'surfaces', 'musicAssets', 'dialogueAssets', 'spriteAnimAssets', 'landscapeGeometries', 'faces', 'spriteEffects', 'motionDatabases',
   'pointClouds', 'splatAssets',
-  'volumeScanAssets',
+  'volumeScanAssets', 'videoAssets',
 ];
 
 /**

@@ -160,7 +160,7 @@ export const anyCase = (ext: string) => '*.' + [...ext].map(c => (/[a-z]/i.test(
 export const LFS_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tga', 'tiff', 'ktx2', 'hdr', 'exr', 'avif',
   'wav', 'mp3', 'ogg', 'm4a', 'flac', 'aac', 'opus', 'webm']
 export const TEXT_EXTS = ['cleo', 'json', 'meta', 'ts', 'mat', 'mati', 'tmat', 'tpl', 'model', 'scene', 'blendspace', 'anim', 'rig',
-  'tileset', 'brain', 'animator', 'mask', 'pose', 'vfx', 'sequence', 'surface', 'face', 'music', 'dialogue', 'spriteanim', 'landscape', 'pointcloud', 'splats', 'volumescan', 'tex', 'sound']
+  'tileset', 'brain', 'animator', 'mask', 'pose', 'vfx', 'sequence', 'surface', 'face', 'music', 'dialogue', 'spriteanim', 'landscape', 'pointcloud', 'splats', 'volumescan', 'video', 'tex', 'sound']
 
 export const GITATTRIBUTES = [
   '# Cleo: text stays LF everywhere; binaries go through Git LFS (git lfs install, once per machine).',
@@ -189,7 +189,7 @@ A Cleo project. Open this folder in Cleo (Project ▸ Open Folder…, or double-
 | \`*.meta\` | Each asset's identity. Keep a meta with its file: moving or renaming both keeps every reference to the asset. |
 | \`Blobs/\` | Mesh, animation and terrain data, named by content. Never edit by hand. |
 | \`Baked/\` | Baked lighting and water. |
-| \`Scans/\` | The points of point clouds and the splats of Gaussian splats, named by asset. Never edit by hand. |
+| \`Scans/\` | The points of point clouds, the splats of Gaussian splats, the voxels of volume scans and the files of videos, named by asset. Never edit by hand. |
 | \`ProjectSettings/\` | Project settings and input bindings. |
 | \`tests/\` | Script unit tests (\`npm test\`). |
 

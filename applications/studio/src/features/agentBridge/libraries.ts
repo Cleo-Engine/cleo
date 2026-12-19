@@ -1,5 +1,7 @@
 import { BASE_CLASS } from '../../utils/scripts'
 import { formatBytes, formatCount, type ScanAsset } from '../../utils/scanAssets'
+import { videoSummaryLine } from '../../utils/videoAssets'
+import { openVideoDetails } from '../video/videoDetailsStore'
 import type { BridgeHost } from './bridgeHost'
 
 // The project's asset libraries by the kind names the tools use (applications/mcp/src/catalog.mjs
@@ -46,6 +48,7 @@ export const LIBRARIES: Record<string, (e: Engine) => LibraryItem[]> = {
   pointCloud: e => e.pointClouds.map(a => ({ id: a.id, name: a.name, note: scanNote(a, 'points') })),
   splats: e => e.splatAssets.map(a => ({ id: a.id, name: a.name, note: scanNote(a, 'splats') })),
   volumeScan: e => e.volumeScanAssets.map(a => ({ id: a.id, name: a.name, note: `${a.summary.volume?.dims.join(' x ') ?? formatCount(a.summary.count)} voxels${a.summary.volume?.labels ? `, ${a.summary.volume.labels} labels` : ''}, ${formatBytes(a.bytes)}` })),
+  video: e => e.videoAssets.map(a => ({ id: a.id, name: a.name, note: `${videoSummaryLine(a.summary)}${a.captions ? ', captions' : ''}, ${formatBytes(a.bytes)}` })),
   spriteAnim: e => e.spriteAnimAssets.map(a => ({ id: a.id, name: a.name, note: `${a.set.clips.length} clip${a.set.clips.length === 1 ? '' : 's'}${a.set.machine ? `, ${a.set.machine.states.length} states` : ''}` })),
 }
 
@@ -76,4 +79,6 @@ export const OPENERS: Record<string, (e: Engine, id: string) => void> = {
   pointCloud: noTab('point cloud', 'pointCloud', 'pointCloudId'),
   splats: noTab('Gaussian splats asset', 'splats', 'splatsId'),
   volumeScan: noTab('volume scan', 'volumeScan', 'volumeId'),
+  // No tab: its details window (the video, what the file holds, its captions), as opening it in the Assets panel does.
+  video: (_e, id) => openVideoDetails(id),
 }

@@ -72,8 +72,8 @@ describe('where a feature shows in Studio', () => {
 });
 
 describe('experimental features', () => {
-  it('flags only water and cloth, as a label: they stay on by default and keep their Add items', () => {
-    expect(FEATURES.filter(f => f.experimental).map(f => f.id)).toEqual(['water', 'cloth']);
+  it('flags only water, cloth and video, as a label: they stay on by default and keep their Add items', () => {
+    expect(FEATURES.filter(f => f.experimental).map(f => f.id)).toEqual(['water', 'cloth', 'video']);
     expect(enabledFeatures([]).has('water')).toBe(true);
     expect(experimentalFeatureOfAddItem('waterVolume')?.id).toBe('water');
     expect(experimentalFeatureOfAddItem('cube')).toBeUndefined();

@@ -2,6 +2,7 @@ import { device } from '../rhi/deviceHandle';
 import type { BindGroup, RenderPipeline } from '../rhi/resources';
 import { Texture } from '../texture';
 import { TextureManager } from '../systems/textureManager';
+import { isVideoTextureId } from '../../core/assets/videoSources';
 import { DILATED_BASE_SLOT } from '../systems/texturePacker';
 import { WRINKLED_NORMAL_SLOT } from '../systems/wrinkleMaps';
 import type { Material, CustomMaterial } from '../material';
@@ -96,6 +97,9 @@ export class BindGroupCache {
 
     /** 1x1 white 2D texture, bound wherever a material declares a map it does not have. */
     public fallbackTexture!: Texture;
+
+    /** 1x1 black 2D texture, bound for a video's picture no Video node is writing (a screen that is off). */
+    public fallbackBlack!: Texture;
 
     /**
      * The cubes a custom material's cubemap uniforms bind, wrapped from the panoramas they name
@@ -318,7 +322,7 @@ export class BindGroupCache {
             const dilatedTexture = dilated ? TextureManager.Instance.getTexture(dilated) : null;
             const id = material.textures.get(field);
             const texture = dilatedTexture ?? (id ? TextureManager.Instance.getTexture(id) : null);
-            textures.push(texture ?? this.fallbackTexture);
+            textures.push(texture ?? (id && isVideoTextureId(id) ? this.fallbackBlack ?? this.fallbackTexture : this.fallbackTexture));
         }
         return this.textureGroup(pipeline, 0, textures, slots.bindings, material);
     }

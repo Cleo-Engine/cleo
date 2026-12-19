@@ -2,7 +2,8 @@
 // asset_import's bytes. Studio runs in a browser (or the desktop app's) and cannot read the user's disk or fetch
 // any URL, so the MCP server reads what the agent names (a file or a folder on this machine, a URL, or base64 it
 // was handed) and sends the bytes over the bridge with the call (applications/studio/src/features/agentBridge/
-// imports.ts ingests them as a drop on the Assets explorer would). Only asset files go: images, audio, models and
+// imports.ts ingests them as a drop on the Assets explorer would). Only asset files go: images, audio, videos (and the
+// captions files beside them), models and
 // what a model brings with it; at most MAX_IMPORT_BYTES in all, under the bridge's 64 MB message.
 
 import fs from 'node:fs';
@@ -11,7 +12,9 @@ import path from 'node:path';
 export const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.bmp', '.tga', '.webp', '.tiff', '.gif'];
 export const AUDIO_EXTS = ['.wav', '.mp3', '.ogg', '.m4a', '.flac', '.aac', '.opus', '.webm'];
 export const MODEL_EXTS = ['.gltf', '.glb', '.obj', '.fbx', '.bin', '.mtl'];
-export const IMPORT_EXTS = [...IMAGE_EXTS, ...AUDIO_EXTS, ...MODEL_EXTS];
+/** Videos, and their captions (Studio: utils/videoAssets.ts VIDEO_EXTS, CAPTION_EXTS). A .webm is audio or video. */
+export const VIDEO_EXTS = ['.mp4', '.m4v', '.mov', '.mkv', '.vtt', '.srt'];
+export const IMPORT_EXTS = [...IMAGE_EXTS, ...AUDIO_EXTS, ...MODEL_EXTS, ...VIDEO_EXTS];
 
 /** Raw bytes in one call (base64 grows them by a third; the bridge takes 64 MB a message). */
 export const MAX_IMPORT_BYTES = 40 * 1024 * 1024;
@@ -35,7 +38,7 @@ export async function readImport(args, opts = {}) {
     if (given.length !== 1) throw new Error('asset_import takes one of path (a file or folder on this machine), url, base64 or source.');
     if (args.base64) {
         const { name, data } = args.base64;
-        if (!allowed(name)) throw new Error(`"${name}": asset_import takes images, audio and models (${IMPORT_EXTS.join(' ')}).`);
+        if (!allowed(name)) throw new Error(`"${name}": asset_import takes images, audio and models, and videos with their captions (${IMPORT_EXTS.join(' ')}).`);
         const bytes = Buffer.byteLength(data, 'base64');
         if (bytes > MAX_IMPORT_BYTES) throw new Error(`${name} is ${mb(bytes)}: at most ${mb(MAX_IMPORT_BYTES)} in one call.`);
         return [{ name: path.basename(name), data }];
@@ -54,7 +57,7 @@ function readPath(target) {
     /** @type {{ abs: string, rel: string }[]} */
     const picked = [];
     if (st.isFile()) {
-        if (!allowed(target)) throw new Error(`"${path.basename(target)}": asset_import takes images, audio and models (${IMPORT_EXTS.join(' ')}).`);
+        if (!allowed(target)) throw new Error(`"${path.basename(target)}": asset_import takes images, audio and models, and videos with their captions (${IMPORT_EXTS.join(' ')}).`);
         picked.push({ abs: target, rel: path.basename(target) });
     } else if (st.isDirectory()) {
         const visit = (/** @type {string} */ dir, /** @type {number} */ depth) => {
@@ -67,7 +70,7 @@ function readPath(target) {
             }
         };
         visit(target, 0);
-        if (!picked.length) throw new Error(`No images, audio or models under ${target}.`);
+        if (!picked.length) throw new Error(`No images, audio, models or videos under ${target}.`);
     } else throw new Error(`${target} is not a file or folder.`);
     let total = 0;
     for (const p of picked) total += fs.statSync(p.abs).size;
@@ -80,6 +83,7 @@ const TYPE_EXT = {
     'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'image/bmp': '.bmp',
     'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/mpeg': '.mp3', 'audio/ogg': '.ogg', 'audio/flac': '.flac',
     'model/gltf-binary': '.glb', 'model/gltf+json': '.gltf',
+    'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov', 'video/x-matroska': '.mkv',
 };
 
 /** @param {string} url @param {typeof fetch} doFetch @returns {Promise<ImportFile>} */
@@ -94,7 +98,7 @@ async function fetchOne(url, doFetch) {
     let name = decodeURIComponent(path.posix.basename(u.pathname)) || 'download';
     if (!allowed(name)) {
         const ext = TYPE_EXT[(res.headers.get('content-type') ?? '').split(';')[0].trim()];
-        if (!ext) throw new Error(`${url} is not an image, audio or model file (${res.headers.get('content-type') ?? 'no content type'}).`);
+        if (!ext) throw new Error(`${url} is not an image, audio or model file, or a video (${res.headers.get('content-type') ?? 'no content type'}).`);
         name = `${name.replace(/\.[^.]*$/, '')}${ext}`;
     }
     const buf = Buffer.from(await res.arrayBuffer());

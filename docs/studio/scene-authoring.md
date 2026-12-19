@@ -198,14 +198,16 @@ The lights of a scene, in real units (lux and lumens). The sky's own light is th
 | **Area** | A glowing panel, facing down as a ceiling light does: soft light from a whole rectangle, with soft shadows. |
 | **Sky Light** | Lights the scene with the sky itself, so a surface facing up takes the zenith's colour and one facing a sunset its glow. Scene-wide, so it is not placed. See [Sky Light](node-inspector.md#sky-light). |
 
-### Audio
+### Audio and video
 
-Sound in the world, the music and the spoken lines. See [Audio](audio.md).
+Sound in the world, the music and the spoken lines, and video. See [Audio](audio.md) and [Video](video.md).
 
 | Entry | What you get |
 |---|---|
 | **Spatial Sound** | A sound that comes from where it stands: heard louder near it and from its side. See [Sound nodes](audio.md#sound-nodes). |
 | **Ambient Sound** | A sound that fills a `10 × 4 × 10` area, heard the same everywhere inside it and fading over 2 m at its edge: a forest, a room's hum. See [Area](audio.md#area). |
+| **Video Screen** | A screen 1 m tall, 16:9, standing where you drop it: a quad whose glow is a video, with a Video under it that plays it and whose sound comes from the screen. Pick its video in the Video card, or drop a video from the Assets panel to make one already playing it. See [Video screens](video.md#video-screens). |
+| **Video** | A video playing on its own: its picture a texture any material can show, its sound heard the same everywhere (a cutscene's soundtrack). Not placed. See [The Video card](video.md#the-video-card). |
 | **Reverb Zone** | A `10 × 4 × 10` box whose echo every sound heard inside takes on: a room, a cave, a hall. See [Reverb zones](audio.md#reverb-zones). |
 | **Footsteps** | Plays the steps of the characters under it, the sound picked by the surface each foot lands on. See [Footsteps](surfaces.md#footsteps-node). |
 | **Music** | Plays a music asset's tracks and moves between them as the application asks. Scene-wide, so it is not placed. See [The Music node](music.md#the-music-node). |
@@ -380,6 +382,7 @@ The visible pieces of a UI.
 | **Text** | A line or block of text. See [Text](ui.md#text). |
 | **Image** | A picture. See [Image](ui.md#image). |
 | **Button** | A control to press, which calls its node's `onPress`. See [Button](ui.md#button). |
+| **Video** | A video playing in a `320 × 180` box: a menu's moving background, a clip in a tutorial. See [Video](ui.md#video). |
 
 ### UI — Widgets
 

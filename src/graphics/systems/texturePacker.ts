@@ -8,6 +8,7 @@ import { screenQuadLayout } from '../rhi/vertexLayouts';
 import { Mesh } from "../mesh";
 import { ShaderManager } from "./shaderManager";
 import { TextureManager } from "./textureManager";
+import { isVideoTextureId } from "../../core/assets/videoSources";
 import { setViewportSize } from "../renderStats";
 import { Logger } from "../../core/logger";
 import { cyrb53 } from "../material";
@@ -230,7 +231,8 @@ export class TexturePacker {
         const base = material.textures.get('baseColorTexture');
         const mask = masksCutout(material) ? material.textures.get('maskMap') : undefined;
         const cutoff = Number(material.properties.get('alphaCutoff') ?? 0);
-        if (!base || !(cutoff > 0) || isDerivedTextureId(base)) {
+        // A video's picture changes every frame: a padded copy baked once would freeze it, so it draws as it is.
+        if (!base || !(cutoff > 0) || isDerivedTextureId(base) || isVideoTextureId(base)) {
             if (this._dilations.has(material) || material.textures.has(DILATED_BASE_SLOT)) {
                 this._dilations.delete(material);
                 material.textures.delete(DILATED_BASE_SLOT);

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cleo video probe</title>
+<style>
+  body { font: 13px/1.45 system-ui, sans-serif; margin: 16px; background: #15161a; color: #e6e6e6; }
+  h1 { font-size: 16px; margin: 0 0 8px; }
+  button { font: inherit; padding: 4px 10px; margin-right: 6px; }
+  table { border-collapse: collapse; margin: 10px 0; }
+  td, th { border: 1px solid #333; padding: 3px 8px; text-align: left; vertical-align: top; }
+  th { background: #22242a; }
+  .muted { color: #9a9a9a; }
+  pre { background: #0e0f12; padding: 8px; overflow: auto; max-height: 260px; }
+</style>
+</head>
+<body>
+<h1>Cleo video probe</h1>
+<p class="muted">
+  Phase 0 of the render targets, video and layers plan (reports/Cleo render targets video and layers.md): what one
+  picture upload costs on each backend, and the platform questions the plan left open. Open this page in every browser
+  and in the desktop app, run it, and copy the JSON. Nothing is sent anywhere.
+</p>
+<p>
+  <button id="run">Run</button>
+  <label>Optional video file (an alpha WebM, an HEVC or AV1 file): <input id="file" type="file" accept="video/*"></label>
+</p>
+<table id="results"><thead><tr><th>Probe</th><th>Result</th></tr></thead><tbody></tbody></table>
+<pre id="json"></pre>
+<script type="module" src="./probe.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { Scene, TextureManager, AudioManager, GiBakeRegistry, FEATURES, featureApiNames } from 'cleo'
+import { Scene, TextureManager, AudioManager, GiBakeRegistry, FEATURES, featureApiNames, isVideoTextureId, videoIdOfTexture } from 'cleo'
 import type { RenderSettings, InputMap, AudioProjectSettings } from 'cleo'
 import { isDefaultInputMap, isDefaultAudioProjectSettings, parseSurface, surfaceSampleIds } from 'cleo'
 import { projectSettingsConfig, excludedScenesOf, splashOf, splashScreenSpec, splashTextureIds } from '../options/projectSettings'
@@ -13,6 +13,7 @@ import { featureUsage, disabledFeatureUses, type FeatureUsage } from './featureU
 import { collectPublishedTextureIds, collectPublishedSoundIds, collectGiBakeIds } from '../../utils/references'
 import { getScan } from '../../utils/scanStore'
 import type { ScanKind } from '../../utils/scanAssets'
+import type { VideoPayloadSource } from './pack'
 import { collectPrograms } from './collectProgramUsage'
 import { extractNodeState } from '../../utils/projectStorage'
 import { migrateScenePhysics } from '../../utils/physicsMigration'
@@ -234,6 +235,9 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   // The splash's images (its logo, background and intro cards), which no node references either: the player reads
   // them from game.bin when the page did not bring them (Play in window).
   if (splash) for (const id of splashTextureIds(splash)) wanted.add(id)
+  // A video's picture is a texture with no bytes (`video:<id>`, written by the node playing it): what ships is the
+  // video itself, below.
+  for (const id of wanted) if (isVideoTextureId(id)) wanted.delete(id)
 
   let textureBytes: any[] = []
   try {
@@ -296,6 +300,21 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     if (stored && stored.kind === kind) scans.push({ kind, id, blob: stored.blob })
   }
   if (scans.length) out.scans = scans
+  // The videos the scenes and templates play, and those their materials name as a texture, as their stored files
+  // with their captions: the packer stores each whole (pack.ts readVideoBytes). A node whose video is missing shows
+  // black.
+  const wantedVideos = new Set<string>()
+  for (const entry of Object.values(scenes)) collectVideoIds(entry.scene, wantedVideos)
+  collectVideoIds(templates, wantedVideos)
+  if (assets) collectVideoIds(assets, wantedVideos)
+  const videos: VideoPayloadSource[] = []
+  for (const id of wantedVideos) {
+    const stored = await getScan(id)
+    if (!stored || stored.kind !== 'video') continue
+    const asset = (src.libs.videoAssets ?? []).find(v => v.id === id)
+    videos.push({ id, blob: stored.blob, mime: asset?.source?.format || stored.blob.type || 'video/mp4', ...(asset?.captions ? { captions: asset.captions } : {}) })
+  }
+  if (videos.length) out.videos = videos
   if (animations.length) { out.animations = animations; out.modelAnimations = modelAnimations }
   // One config for the whole application. `render` is per-project here even though a scene blob carries its
   // own copy; `input` is project-wide by design and has no per-scene form at all.
@@ -368,6 +387,24 @@ export function collectScanIds(value: unknown, out: Map<string, ScanKind>, depth
   for (const key of Object.keys(node)) {
     const v = node[key]
     if (v && typeof v === 'object' && !ArrayBuffer.isView(v)) collectScanIds(v, out, depth + 1)
+  }
+}
+
+/**
+ * Every video a serialized tree plays, by asset id, into `out`: what its Video and UI Video nodes play (`videoId`),
+ * and what its materials and textures name as a video's picture (`video:<id>`, a screen another node plays it on).
+ */
+export function collectVideoIds(value: unknown, out: Set<string>, depth = 0): void {
+  if (!value || typeof value !== 'object' || depth > 512 || ArrayBuffer.isView(value)) return
+  if (Array.isArray(value)) { for (const v of value) collectVideoIds(v, out, depth + 1); return }
+  const node = value as Record<string, unknown>
+  for (const key of Object.keys(node)) {
+    const v = node[key]
+    if (typeof v === 'string') {
+      const shown = videoIdOfTexture(v)
+      if (shown) out.add(shown)
+      else if (key === 'videoId' && v) out.add(v)
+    } else if (v && typeof v === 'object') collectVideoIds(v, out, depth + 1)
   }
 }
 

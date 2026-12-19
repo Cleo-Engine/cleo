@@ -291,6 +291,21 @@ export const VolumeScanIcon = () => (
     <path d="M3.5 7.5 12 11.5l8.5-4L12 3.5z" fill="currentColor" fillOpacity="0.18" opacity="0.7" />
   </S>
 );
+/** Video: a frame of film, its play mark in the middle. */
+export const VideoIcon = () => (
+  <S>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor" stroke="none" />
+  </S>
+);
+/** Video Screen: a screen on its stand, a picture on it. */
+export const VideoScreenIcon = () => (
+  <S>
+    <rect x="2.5" y="4" width="19" height="12.5" rx="1.5" />
+    <path d="M10.2 7.6v5.2l4.4-2.6z" fill="currentColor" stroke="none" />
+    <path d="M8.5 20h7M12 16.5V20" />
+  </S>
+);
 /** Gaussian Splats: soft ellipses overlapping, each a blob of colour, together the captured thing. */
 export const SplatsIcon = () => (
   <S>

@@ -51,6 +51,15 @@ export interface TextureRetention {
     reload(id: string): Promise<Blob | null>;
 }
 
+/**
+ * Something that writes a texture each frame from outside the draws: a Video node's picture. Pumped by the renderer
+ * before anything binds a texture (TextureManager.addLiveSource).
+ */
+export interface LiveTextureSource {
+    /** Write this frame's picture, if there is a new one and anything still draws it. `frame`: the renderer's counter. */
+    pump(frame: number): void;
+}
+
 export class TextureManager {
     private static _instance: TextureManager | null = null;
     private _textures: Map<string, Texture>;
@@ -67,9 +76,27 @@ export class TextureManager {
     private _bytesOnlyDepth = 0;
     /** Textures registered for their bytes alone: never decoded, never uploaded. */
     private readonly _bytesOnly = new WeakSet<Texture>();
+    /** What writes a texture each frame from outside the draws (a video's picture). See {@link addLiveSource}. */
+    private readonly _liveSources = new Set<LiveTextureSource>();
 
     private constructor() {
         this._textures = new Map<string, Texture>();
+    }
+
+    /**
+     * Have `source` pumped once a frame, before anything binds a texture (Renderer.pumpTextures): a Video node writes
+     * its newest picture there, so every view of the frame shows the same one. Until {@link removeLiveSource}.
+     */
+    public addLiveSource(source: LiveTextureSource): void { this._liveSources.add(source); }
+    public removeLiveSource(source: LiveTextureSource): void { this._liveSources.delete(source); }
+
+    /** Pump every live source (see {@link addLiveSource}). `frame` is the renderer's frame counter. */
+    public pumpLiveSources(frame: number): void {
+        if (this._liveSources.size === 0) return;
+        // Copied: a source may leave (its node removed) from inside its pump.
+        for (const source of [...this._liveSources]) {
+            try { source.pump(frame); } catch (e) { console.warn('A live texture source failed:', e); }
+        }
     }
 
     public static get Instance(): TextureManager {

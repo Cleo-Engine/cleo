@@ -171,7 +171,7 @@ font, an image's texture, a button's label, a widget's range and value. The type
 
 **Layout** — Canvas, World UI, Column, Row, Spacer, Grid, Scroll, List.
 
-**Elements** — Panel, Text, Image, Button.
+**Elements** — Panel, Text, Image, Button, Video.
 
 **Widgets** — Progress, Slider, Toggle, Text Input, Key Capture.
 
@@ -214,6 +214,36 @@ application's own sprites show it.
 | **Fit** | How the image fills its rect: **Fill** stretches, **Contain** fits inside, **Cover** fills and crops, **Tile** repeats it at its own size. |
 | **UV rect** | The part of the image it shows, `x`, `y`, `width`, `height` from `0` to `1`: one frame of a sheet. `0, 0, 1, 1` is all of it. |
 | **Slice** | Nine-slice borders in the image's pixels, left, top, right, bottom: the corners keep their size and the edges and middle stretch (or repeat, with **Tile**), so one small frame image makes a panel of any size. All `0`: none. |
+
+### Video
+
+A video playing in its rectangle. The page shows it as a video element in the box, so the browser decodes and draws it
+with the rest of the UI, and in a world panel laid flat it turns with the panel. A panel set to **Hidden by the world**
+draws its elements into the frame as a picture, which a playing video cannot be part of yet: put a [Video
+Screen](video.md#video-screens) in the world instead. Pick its video at the top of the card, or drop one from the
+Assets panel; **Play** previews it while you build, as the application plays it on its own when it starts. It pauses
+with the application unless its process mode keeps it running (a pause menu's background: **Always**). Scripts play,
+pause and seek it like a Video node: see [Video](../scripting/video.md) in the scripting guide.
+
+| Field | Meaning |
+|---|---|
+| **Video** | The video it plays, from the project's videos. |
+| **Preview** | Plays it here, with its sound, and stops it. |
+| **Fit** | How the picture fills its rect: **Contain** shows all of it, letterboxed; **Cover** fills it and crops; **Fill** stretches it. |
+| **Play on start** | Start playing when the scene starts. |
+| **Loop** | Start again at the end. |
+| **Speed** | How fast it plays: `1` as recorded, `0.5` half speed. |
+| **Captions** | Show the video's captions while it plays, when the player has captions on. |
+
+#### Sound
+
+How the video's sound is heard, through the mixer.
+
+| Field | Meaning |
+|---|---|
+| **Muted** | Silent. |
+| **Volume** | Its level in dB, before its bus. |
+| **Bus** | The mixer bus its sound plays on: **UI** by default, so the UI's fader and ducking apply. |
 
 ### Button
 

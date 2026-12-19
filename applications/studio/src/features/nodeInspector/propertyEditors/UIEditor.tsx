@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { UINode, UIRootNode, UIStackNode, UIGridNode, declarationOf } from 'cleo';
+import { UINode, UIRootNode, UIStackNode, UIGridNode, declarationOf, type UIVideoNode } from 'cleo';
 import { offsetsKeepingRect } from '../../../utils/uiWrap';
 import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import { UI_ICONS, CanvasIcon } from '../../sceneInspector/uiIcons';
@@ -12,6 +12,7 @@ import { uiAuthoring, useUIAuthoring } from '../../gameUi/uiAuthoring';
 import type { UIForcedState } from '../../gameUi/uiSync';
 import { SegmentedControl, Select } from '@cleo/app-kit/ui';
 import { lintText, MIN_READABLE_PX } from '../../gameUi/uiLint';
+import { VideoPicker, VideoPreview } from '../../video/VideoEditor';
 
 /**
  * A Text's readability, as its card warns of it: too small on the screen it is laid out for, or too close in colour to
@@ -318,7 +319,9 @@ export default function UIEditor({ node }: { node: UINode }) {
     const focusable = node.nodeType === 'uiButton' || node.acceptsFocus;
     const mark = useStyleMark(node, bump);
     const body = <div className='w-full p-2'>
+        {node.nodeType === 'uiVideo' && <><VideoPicker node={node as UIVideoNode} onChange={bump} /><VideoPreview node={node as UIVideoNode} /></>}
         {payload && <DeclaredSection node={node} title='' mark={mark} />}
+        {node.nodeType === 'uiVideo' && <DeclaredSection node={node} title='Sound' mark={mark} />}
         {node.nodeType === 'uiText' && <TextLintNote node={node} />}
         {focusable && <PreviewState node={node} />}
     </div>;

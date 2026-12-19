@@ -445,10 +445,38 @@ class WebGPUTexture implements Texture {
 
     private _copyExternal(source: TexImageSource, width: number, height: number,
                           mipLevel: number, layer: number): void {
-        this._queue.copyExternalImageToTexture(
-            { source: source as GPUCopyExternalImageSource, flipY: this._config?.flipY ?? true },
+        const video = typeof HTMLVideoElement !== 'undefined' && source instanceof HTMLVideoElement;
+        const copy = (from: TexImageSource) => this._queue.copyExternalImageToTexture(
+            { source: from as GPUCopyExternalImageSource, flipY: this._config?.flipY ?? true },
             { texture: this.handle, mipLevel, origin: { x: 0, y: 0, z: layer } },
             { width, height, depthOrArrayLayers: 1 });
+        if (!video || this._videoCopies !== false) {
+            try { copy(source); if (video) this._videoCopies = true; return; }
+            catch (e) {
+                // Firefox's copy takes no <video> yet (Mozilla bug 1922098) and says so with a TypeError: from then on
+                // this texture's frames go through a canvas, drawn from the video first.
+                if (!video || this._videoCopies === true) throw e;
+                this._videoCopies = false;
+            }
+        }
+        copy(this._drawnFrame(source as HTMLVideoElement, width, height));
+    }
+
+    /** Whether a <video> copies straight in (null until the first one tried). */
+    private _videoCopies: boolean | null = null;
+    private _frameCanvas: OffscreenCanvas | HTMLCanvasElement | null = null;
+
+    /** `video`'s current frame drawn into a canvas of this texture's own, for a copy that takes no video. */
+    private _drawnFrame(video: HTMLVideoElement, width: number, height: number): OffscreenCanvas | HTMLCanvasElement {
+        let canvas = this._frameCanvas;
+        if (!canvas) {
+            canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(width, height) : document.createElement('canvas');
+            this._frameCanvas = canvas;
+        }
+        if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+        const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+        ctx?.drawImage(video, 0, 0, width, height);
+        return canvas;
     }
 
     public get byteSize(): number {

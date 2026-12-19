@@ -1,4 +1,4 @@
-import { isBuiltinTextureId, isDerivedTextureId, isInlineTilesetId, isAssetRef, particleSystemReferences, STANDARD_FACE_ID, parseSpriteEffect, spriteEffectTextureIds } from 'cleo'
+import { isBuiltinTextureId, isDerivedTextureId, isInlineTilesetId, isAssetRef, particleSystemReferences, STANDARD_FACE_ID, parseSpriteEffect, spriteEffectTextureIds, videoIdOfTexture } from 'cleo'
 import type { AssetRef } from 'cleo'
 import { isBinaryPayload } from './binaryPayload'
 import type { AssetKind } from './vfs'
@@ -40,6 +40,10 @@ function push(out: EdgeSpec[], kind: AssetKind, id: any, field: string): void {
   // The engine's own sprites (rain, snow) are generated, not assets.
   if (kind === 'texture' && isBuiltinTextureId(id)) return
   if (kind === 'tileset' && isInlineTilesetId(id)) return
+  // A slot that shows a video names its picture, `video:<id>`: a texture with no bytes of its own, written by the
+  // Video node playing it. What it depends on is the video asset.
+  const video = kind === 'texture' ? videoIdOfTexture(id) : null
+  if (video !== null) { if (video) out.push({ to: ref('video', video), field }); return }
   out.push({ to: ref(kind, id), field })
 }
 
@@ -136,6 +140,8 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     if (key === 'volumeId') { push(out, 'volumeScan', val, key); continue }
     // The scans a Volume Scan animates through.
     if (key === 'volumeSequence' && Array.isArray(val)) { val.forEach((x, i) => push(out, 'volumeScan', x, `volumeSequence[${i}]`)); continue }
+    // A Video's and a UI Video's video, by id (the texture slots showing one go through `push` above).
+    if (key === 'videoId') { push(out, 'video', val, key); continue }
     // What a collider, water, a landscape surface or a Footsteps node is made of: a sound surface, by id. Only a
     // string: a water column's `surface` is its height.
     if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {
@@ -383,10 +389,11 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
     case 'landscapeGeometry':
       push(out, 'terrainMaterial', asset.defaultMaterialId, 'defaultMaterialId')
       break
-    // A scan is its own points or splats: it names no other asset.
+    // A scan is its own points or splats: it names no other asset. Nor does a video: its captions are its own text.
     case 'pointCloud':
     case 'splats':
     case 'volumeScan':
+    case 'video':
       break
     case 'terrainMaterial':
       walkRefs(asset.material, out)
@@ -496,6 +503,7 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.pointCloudIds, 'pointCloud', SCENE_LINK_FIELD.pointCloud)
   each(refs.splatIds, 'splats', SCENE_LINK_FIELD.splats)
   each(refs.volumeScanIds, 'volumeScan', SCENE_LINK_FIELD.volumeScan)
+  each(refs.videoIds, 'video', SCENE_LINK_FIELD.video)
   each(refs.textureIds, 'texture', SCENE_LINK_FIELD.texture)
   each(refs.scriptIds, 'script', SCENE_LINK_FIELD.script)
   each(refs.animationFieldIds, 'animationField', SCENE_LINK_FIELD.animationField)
@@ -541,6 +549,7 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   pointCloud: 'pointCloudId',
   splats: 'splatsId',
   volumeScan: 'volumeId',
+  video: 'videoId',
   animationField: 'state.fieldId',
   motionDatabase: 'state.motion.databaseId',
   animController: 'stateMachine.controllerId',

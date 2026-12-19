@@ -208,6 +208,9 @@ export class SkyPasses {
         // would render every untextured object invisible rather than merely unmapped.
         this._bindGroups.fallbackTexture = new Texture({ mipMap: false });
         this._bindGroups.fallbackTexture.createFromData(new Uint8Array([255, 255, 255, 255]), 1, 1);
+        // Black: a slot naming a video's picture (`video:<id>`) that no Video node is playing is a screen that is off.
+        this._bindGroups.fallbackBlack = new Texture({ mipMap: false });
+        this._bindGroups.fallbackBlack.createFromData(new Uint8Array([0, 0, 0, 255]), 1, 1);
     }
 
     private _renderBRDFLUT(): void {

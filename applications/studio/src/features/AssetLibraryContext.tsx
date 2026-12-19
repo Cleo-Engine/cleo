@@ -29,6 +29,7 @@ export type AssetLibraryContextValue = Pick<EngineValue,
   | 'pointClouds' | 'addPointCloud' | 'removePointCloud' | 'updatePointCloud'
   | 'splatAssets' | 'addSplatAsset' | 'removeSplatAsset' | 'updateSplatAsset'
   | 'volumeScanAssets' | 'addVolumeScanAsset' | 'removeVolumeScanAsset' | 'updateVolumeScanAsset'
+  | 'videoAssets' | 'addVideoAsset' | 'removeVideoAsset' | 'updateVideoAsset'
   | 'particleSystems' | 'addParticleSystem' | 'removeParticleSystem' | 'updateParticleSystem'
   | 'spriteEffects' | 'addSpriteEffect' | 'removeSpriteEffect' | 'updateSpriteEffect'
   | 'motionDatabases' | 'addMotionDatabase' | 'removeMotionDatabase' | 'updateMotionDatabase'

@@ -32,6 +32,7 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
            'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
            'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
   sequencer: ['sequence'],
+  video: ['videoScreen', 'video', 'uiVideo'],
 }
 
 /** New asset menu entries (assets/AssetsExplorer.tsx labels) by the feature that owns them. */

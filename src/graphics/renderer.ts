@@ -1014,6 +1014,8 @@ export class Renderer {
     public pumpTextures(): void {
         this._bindGroups.drawFrame = this._view.frameIndex;
         TextureManager.Instance.streamer.update(this._view.frameIndex);
+        // Pictures written from outside the draws (a Video node's newest frame), once, before any view binds them.
+        TextureManager.Instance.pumpLiveSources(this._view.frameIndex);
     }
 
     public render(scene: Scene): void {
@@ -1590,6 +1592,8 @@ export class Renderer {
         this._wind.advanceWindTime();
         this._wind.prepareWindField(scene);
         lightFlickerClock.time = this._view.windTime;
+        // Streamed levels and live pictures (a video on a sprite), as the 3D frame takes them, before anything binds one.
+        this.pumpTextures();
 
         this._passes.scope('prepare.view');
         this._view.taaJitterActive = false;

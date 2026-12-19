@@ -652,7 +652,7 @@ export {
     SOUNDS_GROUP, ownedSoundsGroup,
     Color, ColorAlpha, Vec2, Vec3, Vec4, CollisionLayer, CollisionMask, RenderLayerMask,
     ClipName, SoundName, SocketName, TemplateName, NodeName, TriggerName, SpriteClipName, ActionName, SceneName, LayerName, ParamName, SliceName,
-    SurfaceName, DataSourceName, DataFieldName, PropertyPath,
+    SurfaceName, DataSourceName, DataFieldName, PropertyPath, BusName, VideoName,
 } from "./core/scripting/fieldTypes";
 export type { ProjectTriggers, ProjectActions } from "./core/scripting/fieldTypes";
 export {
@@ -694,6 +694,12 @@ export {
     type UrlContentOptions,
 } from "./core/assets/remotePayloads";
 export { setUrlPayloadOpener, URL_PAYLOAD_PREFIX } from "./core/assets/payloadSources";
+// Where a video asset plays from (the host resolves its URL and captions), and the texture id its picture shows under.
+export {
+    setVideoSourceResolver, resolveVideoSource, resetVideoSource, parseWebVtt, cueAt,
+    VIDEO_TEXTURE_PREFIX, videoTextureId, isVideoTextureId, videoIdOfTexture,
+    type VideoCue, type ResolvedVideo, type VideoSourceResolver,
+} from "./core/assets/videoSources";
 // A model a Data Binding reads from an address: its file parsed off the page's thread by the host's parser.
 export { setGltfFileParser, gltfFileParser, type GltfFileParser } from "./core/assets/gltfParser";
 export { setIfcFileParser, ifcFileParser, type IfcFileParser, type IfcParseResult } from "./core/assets/ifcParser";

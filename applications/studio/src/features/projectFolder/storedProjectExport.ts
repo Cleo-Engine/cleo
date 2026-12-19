@@ -20,7 +20,7 @@ import { exportBundleJob } from '../../workers/workerClient'
 const ARRAY_LIBS: LibName[] = [
   'materials', 'terrainMaterials', 'templates', 'scripts', 'animationFields', 'animations', 'rigs', 'tilesets',
   'aiBrains', 'particleSystems', 'spriteEffects', 'motionDatabases', 'sequences', 'surfaces', 'faces', 'musicAssets', 'dialogueAssets', 'spriteAnimAssets', 'landscapeGeometries', 'animControllers', 'boneMasks', 'poseAssets', 'audioSources',
-  'soundSamples', 'images', 'textures', 'pointClouds', 'splatAssets', 'volumeScanAssets',
+  'soundSamples', 'images', 'textures', 'pointClouds', 'splatAssets', 'volumeScanAssets', 'videoAssets',
 ]
 
 /** Everything one stored project holds, as an export bundle. */

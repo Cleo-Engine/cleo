@@ -5,6 +5,8 @@ import { Raycaster, Node, Vec, Logger, SequenceNode, SpriteEffectNode, ModelNode
 import { LANDSCAPE_GEOMETRY_DRAG_MIME, landscapeConfigFor, linkLandscape } from "../utils/landscapeGeometry";
 import { SPRITE_EFFECT_DRAG_MIME } from "../utils/spriteEffects";
 import { carriesScan, scanNodeFor, scanOfDrop } from "../utils/scanNodes";
+import { carriesVideo, videoOfDrop } from "./video/videoNodes";
+import { nodeForDroppedVideo } from "./video/videoDrop";
 import { assignLandscapeMaterial } from "../utils/terrainMaterials";
 import { arrangeTargets, clientToUI, endUINudge, nudgeUI, placeUIAt } from "./gameUi/uiArrange";
 import { uiAuthoring } from "./gameUi/uiAuthoring";
@@ -59,7 +61,7 @@ import { placePrefab } from "./prefabs/placePrefab";
 import { committedVfs } from "./assets/VfsContext";
 import { PLACE_SOURCE_ASSET, type SourceDragPayload } from "./assetSources/dragPayload";
 import { toast } from "@cleo/app-kit/feedback/toastStore";
-import { NEW_NODE_MIME, addItemTo, findAddItem } from "./sceneInspector/addCatalog";
+import { NEW_NODE_MIME, addItemTo, findAddItem, resolveUIParent } from "./sceneInspector/addCatalog";
 import { noteAdded } from "./sceneInspector/addPrefs";
 import { captureViewport, releaseViewport, capturePointer2D, releasePointer2D } from "@cleo/app-kit/utils/pointerCapture";
 import { GizmoMode, GizmoSpace, MODE_RENDERS_VIEWPORT, EditorMode } from "./EngineContext";
@@ -136,7 +138,7 @@ export default function EngineViewport() {
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode, spriteEffects, linkSpriteEffectToNode,
             mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings, tilesets, addTileset,
-            terrainMaterials, landscapeGeometries, setProjectSettings, rigs, pointClouds, splatAssets, volumeScanAssets } = useCleoEngine();
+            terrainMaterials, landscapeGeometries, setProjectSettings, rigs, pointClouds, splatAssets, volumeScanAssets, videoAssets } = useCleoEngine();
     // Images dropped on the 2D view are asked about (texture, sprite, sheet) on their way in, as in Assets.
     const importImages = useImageImport();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
@@ -943,7 +945,7 @@ export default function EngineViewport() {
         if (types.includes('text/cleo-template') || types.includes('text/cleo-model') || types.includes(NEW_NODE_MIME)
             || types.includes('text/cleo-sequence') || types.includes('text/cleo-material') || types.includes(SOURCE_ASSET_MIME)
             || types.includes(LANDSCAPE_GEOMETRY_DRAG_MIME) || types.includes('text/cleo-terrain-material')
-            || types.includes('text/cleo-tileset') || types.includes(SPRITE_EFFECT_DRAG_MIME) || carriesScan(types) || twoD) {
+            || types.includes('text/cleo-tileset') || types.includes(SPRITE_EFFECT_DRAG_MIME) || carriesScan(types) || carriesVideo(types) || twoD) {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
         }
@@ -1081,6 +1083,29 @@ export default function EngineViewport() {
             if (!asset) return;
             const node = scanNodeFor(scan.kind, asset.id, asset.name);
             dropParent.addChild(node);
+            eventEmitter.emit('SCENE_CHANGED');
+            eventEmitter.emit('SELECT_NODE', node.id);
+            return;
+        }
+
+        // A video: a Video Screen of its shape standing where it is dropped, playing it. In UI mode a UI Video instead,
+        // at the cursor in the UI it went into, as a UI element from the Add section lands.
+        const videoId = videoOfDrop(e.dataTransfer);
+        if (videoId) {
+            e.preventDefault();
+            const asset = videoAssets.find(v => v.id === videoId);
+            if (!asset) return;
+            const intoUi = editorMode === 'ui';
+            const node = nodeForDroppedVideo(asset, intoUi);
+            if (intoUi) {
+                resolveUIParent(dropParent, { editorScene, eventEmitter, treeRoot: dropParent, copiesLock: copyLockApplies(editorMode, editingTemplate),
+                                              dimension: viewDimension, twoD: twoDOf(projectSettings) }, node).addChild(node);
+                const at = clientToUI(e.clientX, e.clientY);
+                if (at && node instanceof UINode) placeUIAt(node, at.x, at.y);
+            } else {
+                dropParent.addChild(node);
+                if (point) placeNewAt(node, point, dropParent);
+            }
             eventEmitter.emit('SCENE_CHANGED');
             eventEmitter.emit('SELECT_NODE', node.id);
             return;

@@ -832,6 +832,12 @@ export class WebGL2Texture implements Texture {
     private _flipY: boolean = false;
     private _isDepth: boolean = false;
     private _boundSlot: number = 0;
+    /**
+     * The size of the last picture {@link upload2D} specified level 0 with ("640x360"), or null once anything else
+     * has: a picture of that size again (a video's next frame, a canvas drawn again) is written into the storage the
+     * texture already has.
+     */
+    private _pictureSize: string | null = null;
 
     constructor(descriptor: TextureDescriptor, onDestroy: () => void) {
         this.label = descriptor.label ?? 'texture';
@@ -966,13 +972,24 @@ export class WebGL2Texture implements Texture {
     public upload2D(image: TexImageSource | null, width: number, height: number, mipMap: boolean): void {
         this._requireUncompressed('upload2D');
         this.bindForUpload();
-        if (image) this._clearPendingErrors();
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, this._flipY);
+        const size = `${width}x${height}`;
+        // The same size as the picture already there: written over it (texSubImage2D), with no re-specification and
+        // no getError round trips, which is what makes a video's frame a quarter of the cost or less. The first
+        // upload at a size took the checked path below, so the format is known to be good.
+        if (image && this._pictureSize === size) {
+            gl.texSubImage2D(this.target, 0, 0, 0, this._glFormat, this._type, image);
+            if (mipMap) gl.generateMipmap(this.target);
+            this.unbind();
+            return;
+        }
+        this._pictureSize = null;
+        if (image) this._clearPendingErrors();
         if (image) gl.texImage2D(this.target, 0, this._internalFormat, this._glFormat, this._type, image);
         else gl.texImage2D(this.target, 0, this._internalFormat, width, height, 0, this._glFormat, this._type, null);
         this._applySamplerState();
         if (mipMap) gl.generateMipmap(this.target);
-        if (image) this.checkForErrors();
+        if (image && this.checkForErrors()) this._pictureSize = size;
         this.unbind();
     }
 
@@ -1019,6 +1036,7 @@ export class WebGL2Texture implements Texture {
      */
     public uploadBytes(data: Uint8Array, width: number, height: number, wrapping: AddressMode): void {
         this.bindForUpload();
+        this._pictureSize = null;
         this._clearPendingErrors();
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.texImage2D(this.target, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
@@ -1229,11 +1247,13 @@ export class WebGL2Texture implements Texture {
     }
 
     /** Report a GL error raised since {@link _clearPendingErrors}, attributed to this texture. */
-    public checkForErrors(): void {
+    /** Log the upload's GL error, if it made one. True when it made none. */
+    public checkForErrors(): boolean {
         const error = gl.getError();
-        if (error !== gl.NO_ERROR)
-            Logger.error('Error creating texture: ' + error + ' with format ' + this.format +
-                         ', internal format ' + this._internalFormat + ', gl format ' + this._glFormat, 'Texture');
+        if (error === gl.NO_ERROR) return true;
+        Logger.error('Error creating texture: ' + error + ' with format ' + this.format +
+                     ', internal format ' + this._internalFormat + ', gl format ' + this._glFormat, 'Texture');
+        return false;
     }
 
     /** The underlying WebGL object. Temporary, for the same reason as {@link WebGL2Buffer.handle}. */

@@ -25,6 +25,8 @@ export interface UIBinding {
     /** Slider knob. */
     knob?: HTMLElement | null;
     input?: HTMLInputElement | null;
+    /** Where a UI Video's own <video> goes: a layer filling its box, under its children. */
+    media?: HTMLElement | null;
     lastLayout: number;
     lastRevision: number;
     /** An image node whose texture had no image to show at its last sync (loading, or released after upload). */
@@ -508,6 +510,30 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
             style.backgroundPosition = region
                 ? `${uw < 1 ? (u / (1 - uw)) * 100 : 0}% ${vh < 1 ? (v / (1 - vh)) * 100 : 0}%` : '';
         }
+        style.opacity = String(node.tint[3] * numberOf(look.opacity, node.opacity));
+        return;
+    }
+
+    if (isUI(node, 'uiVideo')) {
+        // The node's own <video> (it plays it, sound, pause and captions included), put in its box: again when the node
+        // opens another video, which is another element.
+        const slot = binding.media;
+        const video = node.element;
+        if (slot) {
+            if (slot.firstChild !== video || slot.childNodes.length > (video ? 1 : 0)) slot.replaceChildren(...(video ? [video] : []));
+            slot.style.position = 'absolute';
+            slot.style.inset = '0';
+            slot.style.overflow = 'hidden';
+            slot.style.pointerEvents = 'none';
+            slot.style.borderRadius = radiusCss(look);
+        }
+        if (video) {
+            video.style.display = 'block';
+            video.style.width = '100%';
+            video.style.height = '100%';
+            video.style.objectFit = node.fit;
+        }
+        applyBorder(style, node, look);
         style.opacity = String(node.tint[3] * numberOf(look.opacity, node.opacity));
         return;
     }

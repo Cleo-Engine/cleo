@@ -29,6 +29,7 @@ import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
 import type { ScanAsset } from './scanAssets'
+import type { VideoAsset } from './videoAssets'
 import { deepClone } from '@cleo/app-kit/utils/deepClone'
 import { isBinaryPayload } from './binaryPayload'
 
@@ -68,6 +69,8 @@ export interface LocalState {
   pointCloudIds?: Set<string>
   splatIds?: Set<string>
   volumeScanIds?: Set<string>
+  /** Optional: a caller from before videos has none, and nothing re-mints. */
+  videoIds?: Set<string>
   animControllerIds: Set<string>
   boneMaskIds: Set<string>
   poseAssetIds: Set<string>
@@ -106,7 +109,8 @@ export interface MergeResult {
   pointClouds: ScanAsset[]
   splatAssets: ScanAsset[]
   volumeScanAssets: ScanAsset[]
-  /** The scans' payloads, under their records' (possibly re-minted) ids. */
+  videoAssets: VideoAsset[]
+  /** The scans' payloads and the videos' files, under their records' (possibly re-minted) ids. */
   scans: BundleScan[]
   spriteAnimAssets: SpriteAnimAsset[]
   animControllers: AnimControllerAsset[]
@@ -150,6 +154,7 @@ export type Remaps = {
   pointCloud?: Map<string, string>
   splats?: Map<string, string>
   volumeScan?: Map<string, string>
+  video?: Map<string, string>
   spriteAnim: Map<string, string>
   ctrl: Map<string, string>
   mask: Map<string, string>
@@ -160,6 +165,18 @@ export type Remaps = {
 
 const sub = (m: ReadonlyMap<string, string>, v: any): any => (typeof v === 'string' && m.has(v) ? m.get(v)! : v)
 const NO_REMAP: ReadonlyMap<string, string> = new Map()
+
+/** What a video's picture is named in a texture slot (engine core/assets/videoSources.ts VIDEO_TEXTURE_PREFIX). */
+const VIDEO_TEXTURE = 'video:'
+
+/** A texture slot's id through the re-mints: `video:<id>` follows its video's, any other id its texture's. */
+function subTexture(r: Remaps, v: any): any {
+  if (typeof v === 'string' && v.startsWith(VIDEO_TEXTURE)) {
+    const id = v.slice(VIDEO_TEXTURE.length)
+    return r.video?.has(id) ? VIDEO_TEXTURE + r.video.get(id)! : v
+  }
+  return sub(r.tex, v)
+}
 
 /**
  * Recursively rewrite every id reference inside a serialized object (asset record or scene tree) using
@@ -177,15 +194,16 @@ export function remapDeep(obj: any, r: Remaps): void {
   for (const key of Object.keys(obj)) {
     const val = obj[key]
     if (isBinaryPayload(val)) continue
+    // A slot showing a video names `video:<id>`, which follows the video's re-mint (subTexture).
     if (key === 'textures' && val && typeof val === 'object' && !Array.isArray(val)) {
-      for (const slot of Object.keys(val)) val[slot] = sub(r.tex, val[slot])
+      for (const slot of Object.keys(val)) val[slot] = subTexture(r, val[slot])
       continue
     }
     // A lit particle emitter's normal and ORM maps sit beside its `textureId`.
     if (key === 'textureId' || key === 'displacementMap' || key === 'normalTextureId' || key === 'ormTextureId'
         || key === 'sixWayPositiveTextureId' || key === 'sixWayNegativeTextureId'
         // A sprite effect's surface atlas, and its stain's colour atlas.
-        || key === 'albedoTextureId' || key === 'colorTextureId') { obj[key] = sub(r.tex, val); continue }
+        || key === 'albedoTextureId' || key === 'colorTextureId') { obj[key] = subTexture(r, val); continue }
     if (key === 'materialId') { obj[key] = sub(r.tmat, val); continue } // terrain layer → terrain material
     // A landscape-material SLOT's link to the plain Material asset its surface came from. A key of its
     // own precisely because `materialId` above means a TERRAIN material.
@@ -199,7 +217,7 @@ export function remapDeep(obj: any, r: Remaps): void {
     if (key === 'instance' && val && typeof val === 'object' && typeof val.parentMaterialId === 'string') {
       val.parentMaterialId = sub(r.mat, val.parentMaterialId)
       for (const k of Object.keys(val.overrides ?? {}))
-        if (k.startsWith('textures.')) val.overrides[k] = sub(r.tex, val.overrides[k])
+        if (k.startsWith('textures.')) val.overrides[k] = subTexture(r, val.overrides[k])
       continue
     }
     if (key === 'materialIds' && Array.isArray(val)) { obj[key] = val.map((x: any) => sub(r.mat, x)); continue }
@@ -234,6 +252,8 @@ export function remapDeep(obj: any, r: Remaps): void {
     if (key === 'splatsId') { obj[key] = sub(r.splats ?? NO_REMAP, val); continue }
     if (key === 'volumeId') { obj[key] = sub(r.volumeScan ?? NO_REMAP, val); continue }
     if (key === 'volumeSequence' && Array.isArray(val)) { obj[key] = val.map(id => sub(r.volumeScan ?? NO_REMAP, id)); continue }
+    // A Video's and a UI Video's video, by id.
+    if (key === 'videoId') { obj[key] = sub(r.video ?? NO_REMAP, val); continue }
     // An Animated Sprite's link to the `.spriteanim` asset it copied, and that copy's own id (the asset's).
     if (key === 'animationSetId') { obj[key] = sub(r.spriteAnim, val); continue }
     if (key === 'animationSet' && val && typeof val === 'object' && typeof (val as any).id === 'string') {
@@ -399,7 +419,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
     manifest: bundle.manifest, scenes: bundle.scenes, libraries: bundle.libraries, vfs: bundle.vfs,
   }) as Omit<BundleData, 'textures'>
   // Textures are deliberately left out of that clone; keep the originals and remap their ids apart.
-  const r: Remaps = { tex: new Map(), mat: new Map(), tmat: new Map(), tpl: new Map(), model: new Map(), script: new Map(), afield: new Map(), anim: new Map(), rig: new Map(), tileset: new Map(), brain: new Map(), vfx: new Map(), sfx: new Map(), mdb: new Map(), seq: new Map(), surface: new Map(), face: new Map(), music: new Map(), dialogue: new Map(), landscapeGeometry: new Map(), pointCloud: new Map(), splats: new Map(), volumeScan: new Map(), spriteAnim: new Map(), ctrl: new Map(), mask: new Map(), pose: new Map(), audio: new Map(), sound: new Map() }
+  const r: Remaps = { tex: new Map(), mat: new Map(), tmat: new Map(), tpl: new Map(), model: new Map(), script: new Map(), afield: new Map(), anim: new Map(), rig: new Map(), tileset: new Map(), brain: new Map(), vfx: new Map(), sfx: new Map(), mdb: new Map(), seq: new Map(), surface: new Map(), face: new Map(), music: new Map(), dialogue: new Map(), landscapeGeometry: new Map(), pointCloud: new Map(), splats: new Map(), volumeScan: new Map(), video: new Map(), spriteAnim: new Map(), ctrl: new Map(), mask: new Map(), pose: new Map(), audio: new Map(), sound: new Map() }
 
   // 1) Textures first, so their remaps are known before rewriting references.
   const textures: BundleTexture[] = []
@@ -445,6 +465,8 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   for (const s of data.libraries.splatAssets ?? []) if (local.splatIds?.has(s.id)) splatRemap.set(s.id, cryptoRandomId())
   const volumeScanRemap = r.volumeScan!
   for (const v of data.libraries.volumeScanAssets ?? []) if (local.volumeScanIds?.has(v.id)) volumeScanRemap.set(v.id, cryptoRandomId())
+  const videoRemap = r.video!
+  for (const v of data.libraries.videoAssets ?? []) if (local.videoIds?.has(v.id)) videoRemap.set(v.id, cryptoRandomId())
   for (const a of data.libraries.spriteAnimAssets ?? []) if (local.spriteAnimIds?.has(a.id)) r.spriteAnim.set(a.id, cryptoRandomId())
   for (const c of data.libraries.animControllers ?? []) if (local.animControllerIds.has(c.id)) r.ctrl.set(c.id, cryptoRandomId())
   for (const m of data.libraries.boneMasks ?? []) if (local.boneMaskIds.has(m.id)) r.mask.set(m.id, cryptoRandomId())
@@ -492,7 +514,12 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   const pointClouds = (data.libraries.pointClouds ?? []).map(p => ({ ...p, id: sub(pointCloudRemap, p.id) }))
   const splatAssets = (data.libraries.splatAssets ?? []).map(s => ({ ...s, id: sub(splatRemap, s.id) }))
   const volumeScanAssets = (data.libraries.volumeScanAssets ?? []).map(v => ({ ...v, id: sub(volumeScanRemap, v.id) }))
-  const scans = (bundle.scans ?? []).map(s => ({ ...s, id: sub(s.kind === 'splats' ? splatRemap : s.kind === 'volumeScan' ? volumeScanRemap : pointCloudRemap, s.id) }))
+  // A video names nothing either; its file is a scan payload of kind 'video'.
+  const videoAssets = (data.libraries.videoAssets ?? []).map(v => ({ ...v, id: sub(videoRemap, v.id) }))
+  const scans = (bundle.scans ?? []).map(s => ({
+    ...s,
+    id: sub(s.kind === 'splats' ? splatRemap : s.kind === 'volumeScan' ? volumeScanRemap : s.kind === 'video' ? videoRemap : pointCloudRemap, s.id),
+  }))
   // A sprite animation's set carries its id too, and its tileset link follows through the `tilesetId` branch.
   const spriteAnimAssets = (data.libraries.spriteAnimAssets ?? []).map(a => {
     const id = sub(r.spriteAnim, a.id)
@@ -590,6 +617,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
       : e.kind === 'pointCloud' ? pointCloudRemap
       : e.kind === 'splats' ? splatRemap
       : e.kind === 'volumeScan' ? volumeScanRemap
+      : e.kind === 'video' ? videoRemap
       : e.kind === 'spriteAnim' ? r.spriteAnim
       : e.kind === 'animController' ? r.ctrl
       : e.kind === 'boneMask' ? r.mask
@@ -608,5 +636,5 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
     vfsEntries.push({ ...e, path, assetId })
   }
 
-  return { materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, pointClouds, splatAssets, volumeScanAssets, scans, animControllers, boneMasks, poseAssets, scenes, textures, audio, audioSources, soundSamples, vfsFolders, vfsEntries }
+  return { materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, pointClouds, splatAssets, volumeScanAssets, videoAssets, scans, animControllers, boneMasks, poseAssets, scenes, textures, audio, audioSources, soundSamples, vfsFolders, vfsEntries }
 }

@@ -14,11 +14,11 @@
 export type NameKind =
     | 'clip' | 'sound' | 'socket' | 'template' | 'node' | 'trigger' | 'spriteClip'
     | 'action' | 'scene' | 'layer' | 'param' | 'slice' | 'surface'
-    | 'dataSource' | 'dataField' | 'propertyPath';
+    | 'dataSource' | 'dataField' | 'propertyPath' | 'bus' | 'video';
 
 export const NAME_KINDS: readonly NameKind[] = [
     'clip', 'sound', 'socket', 'template', 'node', 'trigger', 'spriteClip', 'action', 'scene', 'layer', 'param', 'slice',
-    'surface', 'dataSource', 'dataField', 'propertyPath',
+    'surface', 'dataSource', 'dataField', 'propertyPath', 'bus', 'video',
 ];
 
 /**
@@ -144,7 +144,7 @@ const NAMED: Record<string, PropertyType> = {
     paramname: { kind: 'name', name: 'param' }, slicename: { kind: 'name', name: 'slice' },
     surfacename: { kind: 'name', name: 'surface' },
     datasourcename: { kind: 'name', name: 'dataSource' }, datafieldname: { kind: 'name', name: 'dataField' },
-    propertypath: { kind: 'name', name: 'propertyPath' },
+    propertypath: { kind: 'name', name: 'propertyPath' }, busname: { kind: 'name', name: 'bus' }, videoname: { kind: 'name', name: 'video' },
     collisionlayer: { kind: 'layers' }, collisionmask: { kind: 'layers', mask: true },
     renderlayermask: { kind: 'layers', mask: true, table: 'render' },
     material: { kind: 'asset', asset: 'material' }, texture: { kind: 'asset', asset: 'texture' },
@@ -233,7 +233,7 @@ const NAME_LABEL: Record<NameKind, string> = {
     clip: 'ClipName', sound: 'SoundName', socket: 'SocketName', template: 'TemplateName', node: 'NodeName',
     trigger: 'TriggerName', spriteClip: 'SpriteClipName', action: 'ActionName', scene: 'SceneName',
     layer: 'LayerName', param: 'ParamName', slice: 'SliceName', surface: 'SurfaceName',
-    dataSource: 'DataSourceName', dataField: 'DataFieldName', propertyPath: 'PropertyPath',
+    dataSource: 'DataSourceName', dataField: 'DataFieldName', propertyPath: 'PropertyPath', bus: 'BusName', video: 'VideoName',
 };
 const ASSET_LABEL: Record<AssetFieldKind, string> = { material: 'Material', texture: 'Texture', sound: 'Sound', tileset: 'Tileset', spriteEffect: 'SpriteEffect' };
 

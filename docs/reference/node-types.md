@@ -14,9 +14,9 @@ type NodeType =
   | 'particleSystem' | 'spriteEffect' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
   | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
-  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'startPoint'
+  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'startPoint' | 'video'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
-  | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput';
+  | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiVideo';
 ```
 
 `isUINodeType(type: string): boolean` tells you whether a type belongs to the UI family — the
@@ -1159,6 +1159,30 @@ listener within the frame's ray budget and eases its voices to the result. Area 
 
 > `play()` is a silent no-op when `scene.soundsEnabled === false`; `audition()` is not.
 
+### VideoNode — `'video'` *(experimental)*
+
+A video asset playing in the scene (the `video` feature, [Video](../studio/video.md)). Its picture is the texture
+`video:<videoId>` (`textureId`), which a material slot names to show it; with `showIn` set it shows itself in its parent
+Model's or Decal's material.
+
+```ts
+play(options?: { offset?: number }): void   // from offset seconds, else where it is (the start once ended)
+audition(options?): void        // play whatever the scene's sound setting (Studio's Preview)
+stop(): void ; pause(): void ; resume(): void ; seek(seconds: number): void
+get playhead: number ; get duration: number ; get isPlaying: boolean ; get ready: boolean
+get videoSize: [number, number] ; get textureId: string | null
+onEnded(fn: () => void): () => void   // each time it plays to its end (not when it loops); returns the unsubscribe
+gain: number                    // runtime multiplier on volume (a sequence's fades); not saved
+```
+
+Properties: `videoId`, `playOnStart`, `loop`, `muted`, `volume` (0..1), `playbackRate` (0.0625..16), `bus`
+(default `'sfx'`), `spatial`, plus `distanceModel`, `refDistance`, `maxDistance`, `rolloffFactor`; `showIn`
+(`'none' | 'emission' | 'baseColor'`), `pauseWhenUnseen`, `captions`. Saved as `video: { videoId, … }`, only what
+differs from the defaults. It pauses with the application unless its `processMode` keeps it running. One node writes a
+video's picture at a time: the one that last started playing it.
+
+> `play()` is a silent no-op when `scene.soundsEnabled === false`; `audition()` is not.
+
 ### ReverbZoneNode — `'reverbZone'`
 
 A box with a sound of its own: while the LISTENER is inside, the place's reverb (the environment aux) becomes the
@@ -1408,6 +1432,7 @@ reads what shows. The theme itself: `setUITheme`, `uiTheme`, `resolveUIStyle`, `
 | `UIScrollNode` | `uiScroll` | `vertical`, `horizontal`; `scroll` (runtime), `scrollBy(dx, dy)`, `scrollIntoView(node)`, readouts `maxScroll`, `contentSize` |
 | `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em); `textKey` (a key of the project's strings) and `displayText` (what shows); `richText`; `overflow` (`'visible'`, `'clip'`, `'ellipsis'`), `maxLines`, `shrinkToFit`, `minFontSize`; `announce` (a live region) |
 | `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'`, `uvRect` (the region shown), `slice` (nine-slice borders) |
+| `UIVideoNode` | `uiVideo` | *(experimental, the `video` feature)* `videoId`, `fit: 'contain' \| 'cover' \| 'fill'`, `playOnStart`, `loop`, `muted`, `volume`, `playbackRate`, `bus` (default `'ui'`), `captions`; `play({ offset? })`, `audition()`, `pause()`, `resume()`, `stop()`, `seek(seconds)`, `playhead`, `duration`, `isPlaying`, `ready`, `onEnded(fn)`, `gain` |
 | `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (laid over `tint` while hovered or held); handler **`onPress()`**; `press()`; sends `ui:Pressed` |
 | `UIProgressBarNode` | `uiProgressBar` | `min`, `max`, `value`, `fillTint`, `direction: 'ltr' \| 'rtl' \| 'btt' \| 'ttb'`, `smoothing`, `get fraction` |
 | `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)`, `nudge(steps)` (what Navigate left/right does while it holds the focus); sends `ui:ValueChanged` |

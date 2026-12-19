@@ -96,6 +96,7 @@ fallback) keep their state.
 ## Cinematic
 
 - **Cinematics** — sequences: timed camera cuts, animation and events.
+- **Video** — video files on screens in the world, in the UI and as cutscenes, their sound through the mixer. See [Video](video.md). *Experimental.*
 
 ## Platform
 

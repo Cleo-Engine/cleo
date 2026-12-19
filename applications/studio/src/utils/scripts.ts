@@ -29,7 +29,7 @@ export type ScriptBaseType =
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiKeyCapture'
   | 'tilemap' | 'navMesh' | 'decal' | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume'
   | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps'
-  | 'music' | 'dialogue' | 'face' | 'sequence' | 'vehicle' | 'wheel' | 'startPoint'
+  | 'music' | 'dialogue' | 'face' | 'sequence' | 'vehicle' | 'wheel' | 'startPoint' | 'video' | 'uiVideo'
 
 /** The exported base class name for each script base type (what the generated class extends). */
 export const BASE_CLASS: Record<ScriptBaseType, string> = {
@@ -97,6 +97,8 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
   vehicle: 'VehicleNode',
   wheel: 'WheelNode',
   startPoint: 'StartPointNode',
+  video: 'VideoNode',
+  uiVideo: 'UIVideoNode',
 }
 
 export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
@@ -115,7 +117,7 @@ export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
   waterVolume: 'Water', occlusionVolume: 'Occlusion Volume', exposureVolume: 'Exposure Volume',
   volumetricFog: 'Volumetric Fog', fluidVolume: 'Fluid Volume', cloth: 'Cloth', giVolume: 'GI Volume',
   reverbZone: 'Reverb Zone', footsteps: 'Footsteps', face: 'Face', music: 'Music', dialogue: 'Dialogue', sequence: 'Sequence',
-  vehicle: 'Vehicle', wheel: 'Wheel', startPoint: 'Start Point',
+  vehicle: 'Vehicle', wheel: 'Wheel', startPoint: 'Start Point', video: 'Video', uiVideo: 'UI Video',
 }
 
 /**

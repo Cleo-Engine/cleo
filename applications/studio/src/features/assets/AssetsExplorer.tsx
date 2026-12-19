@@ -45,9 +45,11 @@ import { exportScanFile } from '../remoteContent/exportScan'
 import { useVolumeImport } from '../volumeScans/useVolumeImport'
 import { addLabelsToVolumeScan, pickLabelFiles } from '../volumeScans/addVolumeLabels'
 import { useProjectName } from '../projects/useProjectName'
+import { useVideoImport } from '../video/videoImport'
+import VideoDetailsModal from '../video/VideoDetailsModal'
 
-/** What the toolbar's Import button takes: models, textures and sounds. */
-const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.bvh,.ifc,.ifczip,.ply,.las,.laz,.splat,.spz,.nii,.gz,.nrrd,.nhdr,.raw,.dcm,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus'
+/** What the toolbar's Import button takes: models, textures, sounds, and videos with their captions. */
+const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.bvh,.ifc,.ifczip,.ply,.las,.laz,.splat,.spz,.nii,.gz,.nrrd,.nhdr,.raw,.dcm,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus,.mp4,.m4v,.mov,.webm,.mkv,.vtt,.srt'
 
 // The bottom bar's single "Assets" tab: one file-manager view over all five asset libraries, with real
 // folders. Folder layout lives in VfsContext, SVAR's store owns what is on screen, useFileManagerBridge
@@ -98,6 +100,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   const importIfc = useIfcImport()
   const importScans = useScanImport()
   const importVolumes = useVolumeImport()
+  const importVideos = useVideoImport()
   const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
   const features = useProjectFeatures()
   // The tree's root reads "<project> Files" rather than SVAR's "My files".
@@ -202,6 +205,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
         importIfc,
         importScans,
         importVolumes,
+        importVideos,
       })
     } catch (err) {
       Logger.error('Import failed: ' + err, 'Studio')
@@ -209,7 +213,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       importingRef.current = false
       setImporting(false)
     }
-  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio, importAnimationFiles, importIfc, importScans, importVolumes])
+  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio, importAnimationFiles, importIfc, importScans, importVolumes, importVideos])
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : []
@@ -463,7 +467,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     menuDuplicateRef.current = mode === 'multiselect'
       ? [...(state?.panels?.[state.activePanel ?? 0]?.selected ?? [])]
       : item ? [item.id] : []
-    const isScan = (p: string) => { const k = pathIndexRef.current.get(p)?.kind; return k === 'pointCloud' || k === 'splats' }
+    const isScan = (p: string) => { const k = pathIndexRef.current.get(p)?.kind; return k === 'pointCloud' || k === 'splats' || k === 'video' }
     const duplicable = menuDuplicateRef.current.some(p => p !== '/' && !externalRootsRef.current.includes(p) && !isScan(p))
     const extra: IFileMenuOption[] = []
     if (menuTemplateRef.current) extra.push({ id: 'cleo-create-variant', icon: 'wxi-plus', text: 'Create Variant' })
@@ -584,7 +588,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       toolbarStart={<>
         <AddMenu items={addItems} />
         <ImportButton accept={IMPORT_ACCEPT} onFiles={runImport} busy={importing}
-          title='Import models, textures and sounds' />
+          title='Import models, textures, sounds and videos' />
         <CreatorButton />
 
         {/* Audio. Routed through the same `runUpload` as everything else — the importer branches on the
@@ -679,5 +683,6 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       </>}
     />
     {graphOpen && <AssetGraphModal onClose={() => setGraphOpen(false)} />}
+    <VideoDetailsModal />
   </>)
 }

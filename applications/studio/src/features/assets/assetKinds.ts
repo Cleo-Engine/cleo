@@ -24,6 +24,9 @@ import { SPRITE_ANIM_DRAG_MIME, type SpriteAnimAsset } from '../../utils/spriteA
 import { FACE_DRAG_MIME, type FaceAsset } from '../../utils/faces'
 import { POINT_CLOUD_DRAG_MIME, SPLATS_DRAG_MIME, type ScanAsset } from '../../utils/scanAssets'
 import { VOLUME_SCAN_DRAG_MIME } from '../../utils/scanAssets'
+import type { VideoAsset } from '../../utils/videoAssets'
+import { VIDEO_DRAG_MIME } from '../video/videoNodes'
+import { openVideoDetails } from '../video/videoDetailsStore'
 import { deleteScans } from '../../utils/scanStore'
 import { renderParticleSystemThumbnail } from '../../utils/particleThumbnails'
 import { SPRITE_EFFECT_DRAG_MIME, toRuntimeEffect, type SpriteEffectAsset } from '../../utils/spriteEffects'
@@ -83,6 +86,8 @@ export type AssetDeps = {
   pointClouds: ScanAsset[]
   splatAssets: ScanAsset[]
   volumeScanAssets: ScanAsset[]
+  /** The video records (utils/videoAssets.ts); each file lives in the scan store, never here. */
+  videoAssets: VideoAsset[]
   scenes: SceneMeta[]
 
   addMaterial: (m: MaterialAsset) => void
@@ -175,6 +180,9 @@ export type AssetDeps = {
   addVolumeScanAsset: (a: ScanAsset) => void
   updateVolumeScanAsset: (id: string, a: ScanAsset) => void
   removeVolumeScanAsset: (id: string) => void
+  addVideoAsset: (a: VideoAsset) => void
+  updateVideoAsset: (id: string, a: VideoAsset) => void
+  removeVideoAsset: (id: string) => void
   createScene: (name?: string) => Promise<string>
   renameScene: (sceneId: string, name: string) => void
   deleteScene: (sceneId: string) => Promise<string | null>
@@ -209,7 +217,7 @@ export type AssetDeps = {
   emit: (event: string, payload?: any) => void
 }
 
-type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | MotionDatabaseAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset | FaceAsset | SpriteEffectAsset | ScanAsset
+type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | MotionDatabaseAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset | FaceAsset | SpriteEffectAsset | ScanAsset | VideoAsset
 
 /** The asset record behind an entry, or undefined. Every kind has one now, textures included. */
 export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsset | undefined {
@@ -245,6 +253,7 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'pointCloud': return deps.pointClouds.find(p => p.id === id)
     case 'splats': return deps.splatAssets.find(s => s.id === id)
     case 'volumeScan': return deps.volumeScanAssets.find(v => v.id === id)
+    case 'video': return deps.videoAssets.find(v => v.id === id)
   }
 }
 
@@ -272,6 +281,8 @@ export function sizeOfAsset(kind: AssetKind, id: string, deps: AssetDeps): numbe
   if (kind === 'soundSample') return undefined
   // A scan's record is a name and a thumbnail; its size is the payload's, which the record states.
   if (kind === 'pointCloud' || kind === 'splats' || kind === 'volumeScan') return (findAsset(kind, id, deps) as ScanAsset | undefined)?.bytes || undefined
+  // A video's is its file's, kept as it came.
+  if (kind === 'video') return deps.videoAssets.find(v => v.id === id)?.bytes || undefined
   const asset = findAsset(kind, id, deps)
   if (!asset) return undefined
   // Walked, not stringified: a model asset carries its vertex buffers, and building the text of one is
@@ -456,6 +467,11 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       if (a) deps.updateVolumeScanAsset(id, { ...a, name: stem })
       break
     }
+    case 'video': {
+      const a = deps.videoAssets.find(v => v.id === id)
+      if (a) deps.updateVideoAsset(id, { ...a, name: stem })
+      break
+    }
     // The set keeps its own name too (what a sprite's embedded copy shows): both follow.
     case 'spriteAnim': {
       const a = deps.spriteAnimAssets.find(x => x.id === id)
@@ -510,6 +526,8 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     case 'pointCloud': deps.removePointCloud(id); void deleteScans([id]); break
     case 'splats': deps.removeSplatAsset(id); void deleteScans([id]); break
     case 'volumeScan': deps.removeVolumeScanAsset(id); void deleteScans([id]); break
+    // The file goes with the record, as a scan's payload does (the store's delete lets go of its URL too).
+    case 'video': deps.removeVideoAsset(id); void deleteScans([id]); break
     case 'scene': {
       void deps.deleteScene(id)
       break
@@ -763,6 +781,8 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
     case 'pointCloud':
     case 'splats':
     case 'volumeScan':
+    // Nor a video: the same file twice. Two screens can play one video.
+    case 'video':
       return null
     case 'texture': {
       const a = deps.textures.find(t => t.id === id)
@@ -927,6 +947,8 @@ export async function regenerateThumbnail(
     case 'pointCloud':
     case 'splats':
     case 'volumeScan':
+    // A video's poster frame is taken by its import, from the file.
+    case 'video':
       return false
   }
 }
@@ -964,6 +986,8 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
     case 'splats':
     case 'volumeScan':
       return false
+    // A video opens its details: the picture, what the file holds, and its captions (features/video/VideoDetailsModal).
+    case 'video': openVideoDetails(id); return true
     // Raw bytes have nothing to author, so an image opens the preview pane instead. What makes an image
     // usable — wrap, filters, mipmaps — belongs to a texture, and that is what has an editor.
     case 'image': return false
@@ -1032,6 +1056,7 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'pointCloud': return 'Point Cloud nodes showing it go empty; its points are deleted'
     case 'splats': return 'Gaussian Splats nodes showing it go empty; its splats are deleted'
     case 'volumeScan': return 'Volume Scan nodes showing it go empty; its voxels are deleted'
+    case 'video': return 'Video nodes and screens showing it go black; its file is deleted'
     case 'scene': return 'the project switches to another scene'
     case 'texture': return 'materials and tilesets using it show no texture'
     case 'image': return 'textures sourcing it lose their pixels'
@@ -1069,6 +1094,7 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'pointCloud': return [[POINT_CLOUD_DRAG_MIME, assetId]]
     case 'splats': return [[SPLATS_DRAG_MIME, assetId]]
     case 'volumeScan': return [[VOLUME_SCAN_DRAG_MIME, assetId]]
+    case 'video': return [[VIDEO_DRAG_MIME, assetId]]
     case 'scene': return [['text/cleo-scene', assetId], ['text/plain', assetId]]
     // Deliberately NOT the texture payload: dropping raw bytes into a material slot must not appear to
     // work, because a slot needs a texture's sampling, not just an image.
@@ -1124,7 +1150,7 @@ export const ASSET_CATEGORY: Record<AssetKind, IconCategory> = {
   volumeScan: 'geometry',
   particleSystem: 'effects', spriteEffect: 'effects',
   script: 'gameplay', aiBrain: 'gameplay',
-  sequence: 'cinematics',
+  sequence: 'cinematics', video: 'cinematics',
   animation: 'animation', animationField: 'animation', motionDatabase: 'animation', animController: 'animation', rig: 'animation',
   boneMask: 'animation', pose: 'animation', face: 'animation',
   tileset: 'twoD', spriteAnim: 'twoD',
@@ -1180,6 +1206,8 @@ const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
   pointCloud: glyph('geometry', c => `<circle cx="4" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="8" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="12" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="16" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="20" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="6" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="10" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="14" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="18" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="8" cy="10" r="1.1" fill="${c}" fill-opacity=".7" stroke="none"/><circle cx="12" cy="10" r="1.1" fill="${c}" fill-opacity=".7" stroke="none"/><circle cx="16" cy="10" r="1.1" fill="${c}" fill-opacity=".7" stroke="none"/><circle cx="10" cy="5.5" r="1" fill="${c}" fill-opacity=".55" stroke="none"/><circle cx="14" cy="5.5" r="1" fill="${c}" fill-opacity=".55" stroke="none"/>`),
   // A volume scan: a stack of slices, the scan they build up between them.
   volumeScan: glyph('geometry', c => `<path d="M3.5 16.5 12 20.5l8.5-4L12 12.5z" fill="${c}" fill-opacity=".45"/><path d="M3.5 12 12 16l8.5-4L12 8z" fill="${c}" fill-opacity=".3" stroke-opacity=".85"/><path d="M3.5 7.5 12 11.5l8.5-4L12 3.5z" fill="${c}" fill-opacity=".18" stroke-opacity=".7"/>`),
+  // A video: a screen with the play mark on it (the scene tree's VideoIcon).
+  video: glyph('cinematics', c => `<rect x="3" y="5" width="18" height="14" rx="2" fill="${c}" fill-opacity=".2"/><path d="M10 9.2v5.6l4.8-2.8z" fill="${c}" fill-opacity=".7"/>`),
   // Gaussian splats: soft ellipses overlapping, each a blob of colour, together the captured thing.
   splats: glyph('geometry', c => `<ellipse cx="9" cy="9.5" rx="6" ry="3.8" transform="rotate(-25 9 9.5)" fill="${c}" fill-opacity=".2" stroke-opacity=".6"/><ellipse cx="15.5" cy="12.5" rx="5.5" ry="3.4" transform="rotate(22 15.5 12.5)" fill="${c}" fill-opacity=".25" stroke-opacity=".8"/><ellipse cx="10" cy="16.5" rx="4.2" ry="2.6" transform="rotate(-8 10 16.5)" fill="${c}" fill-opacity=".35"/>`),
   // A dialogue: two speech bubbles, one answering the other.

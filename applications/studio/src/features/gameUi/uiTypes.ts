@@ -1,7 +1,7 @@
 import type {
   UIRootNode, UIImageNode, UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode, UITextNode,
   UIKeyCaptureNode,
-  UISpacerNode, UIColor, UINode, UIScrollNode, UIGridNode, UIListNode,
+  UISpacerNode, UIColor, UINode, UIScrollNode, UIGridNode, UIListNode, UIVideoNode,
 } from 'cleo'
 
 /** Each UI node type, by the class it parses to. */
@@ -19,6 +19,7 @@ interface UINodeTypes {
   uiTextInput: UITextInputNode
   uiKeyCapture: UIKeyCaptureNode
   uiText: UITextNode
+  uiVideo: UIVideoNode
 }
 
 /**

@@ -18,6 +18,8 @@ import { defaultScanChoice, scanImportOpen } from '../scans/scanImport'
 import { volumeFilesOf } from '../assets/uploadRouter'
 import { runVolumeImport, type VolumeLibrary } from '../volumeScans/useVolumeImport'
 import { defaultVolumeChoice, volumeImportOpen } from '../volumeScans/volumeImportRequest'
+import { videoFilesOf } from '../assets/uploadRouter'
+import { runVideoImport, type VideoLibrary } from '../video/videoImport'
 
 // asset_import: content from outside the project. Files the MCP server read for the agent (a path on this machine,
 // a URL, or bytes it was handed: applications/mcp/src/importFiles.mjs) arrive here as base64 and go through Studio's
@@ -185,22 +187,38 @@ async function importVolumes(h: BridgeHost, files: File[], p: any): Promise<stri
   return ids.map(id => `volume scan asset ${id} (scene_edit create {type:"volumeScan", volumeId} places it)`)
 }
 
+/**
+ * Videos (.mp4 .m4v .mov .mkv, a .webm with a picture), each stored as it came, with the captions files (.vtt .srt)
+ * named as it is. `p.name` names a single video.
+ */
+async function importVideos(h: BridgeHost, files: File[], p: any): Promise<string[]> {
+  const folder = folderFor('video', p.folder)
+  const ids = await runVideoImport(files, () => h.engine as unknown as VideoLibrary, () => folder, p.name ? String(p.name) : undefined)
+  if (!ids.length) throw new Error('The video import made nothing (logs_read {scope:"Import"} says why).')
+  return ids.map(id => `video asset ${id} in ${folder} (a Video Screen or a Video node plays it: its videoId; a material slot shows it as texture "video:${id}")`)
+}
+
 export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal, progress?: ProgressReporter): Promise<CommandResult> {
   const h = ready(getHost)
   if (p.source) return importFromSource(h, getHost, p, signal, progress)
   const files: InFile[] = p.files ?? []
   if (!files.length) throw new Error('asset_import needs path, url, base64 or source.')
-  const all = files.map(toFile)
+  let all = files.map(toFile)
+  // Videos, and their captions: before audio, as a .webm is either (only one with a picture is a video).
+  const videos = await videoFilesOf(all)
+  const videoLines = videos.length ? await importVideos(h, videos, p) : []
+  all = all.filter(f => !videos.includes(f))
+  if (!all.length) return { text: `Imported:\n  ${videoLines.join('\n  ')}\nNot an undo step (as in Studio): asset_files delete removes an import.` }
   // Volume scans: their files go together (a series' slices, a scan and its labels).
   const volumes = await volumeFilesOf(all)
   if (volumes.length) {
-    const lines = await importVolumes(h, volumes, p)
+    const lines = [...videoLines, ...await importVolumes(h, volumes, p)]
     return { text: `Imported:\n  ${lines.join('\n  ')}\nNot an undo step (as in Studio): asset_files delete removes an import.` }
   }
   // A PLY with faces is a model; any other is a scan.
   const scans = await scanFilesOf(all)
   const models = all.filter(f => isModelFile(f) && !scans.includes(f))
-  const lines: string[] = []
+  const lines: string[] = [...videoLines]
   if (scans.length) {
     lines.push(...await importScans(h, scans, p))
   } else if (models.length) {
@@ -210,7 +228,7 @@ export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal
     const images = all.filter(f => isImage(f.name))
     const sounds = all.filter(f => isAudio(f.name))
     const other = all.filter(f => !isImage(f.name) && !isAudio(f.name))
-    if (other.length) throw new Error(`Not images, audio or models: ${other.map(f => f.name).join(', ')}.`)
+    if (other.length) throw new Error(`Not images, audio, models or videos: ${other.map(f => f.name).join(', ')}.`)
     if (images.length) lines.push(...await importTextures(h, getHost, images, folderFor('texture', p.folder), !!p.pixelArt, signal))
     if (sounds.length) lines.push(...await importSounds(h, getHost, sounds, p.folder, p.audio, signal))
   }

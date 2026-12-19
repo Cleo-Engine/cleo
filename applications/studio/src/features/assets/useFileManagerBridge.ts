@@ -41,7 +41,7 @@ import {
   collectReferencedAnimationFieldIds,
   collectReferencedTilesetIds,
   collectReferencedAiBrainIds, collectReferencedParticleSystemIds, collectReferencedSpriteEffectIds, collectReferencedSequenceIds, collectReferencedSurfaceIds, collectReferencedFaceIds, collectReferencedMusicIds, collectReferencedDialogueIds, collectReferencedSpriteAnimIds, collectReferencedLandscapeGeometryIds,
-  collectReferencedPointCloudIds, collectReferencedSplatIds, collectReferencedVolumeScanIds,
+  collectReferencedPointCloudIds, collectReferencedSplatIds, collectReferencedVolumeScanIds, collectReferencedVideoIds,
   collectReferencedAnimControllerIds, collectReferencedBoneMaskIds, collectReferencedPoseAssetIds,
 } from '../../utils/references'
 
@@ -163,6 +163,8 @@ export function useFileManagerBridge() {
       case 'pointCloud': return collectReferencedPointCloudIds(scene).has(entry.assetId)
       case 'splats': return collectReferencedSplatIds(scene).has(entry.assetId)
       case 'volumeScan': return collectReferencedVolumeScanIds(scene).has(entry.assetId)
+      // Video and UI Video nodes, and material slots showing it (`video:<id>`).
+      case 'video': return collectReferencedVideoIds(scene).has(entry.assetId)
       case 'animController': return collectReferencedAnimControllerIds(scene).has(entry.assetId)
       case 'boneMask': return collectReferencedBoneMaskIds(scene).has(entry.assetId)
       case 'pose': return collectReferencedPoseAssetIds(scene).has(entry.assetId)

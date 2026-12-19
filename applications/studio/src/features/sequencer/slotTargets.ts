@@ -51,8 +51,9 @@ export interface TrackOffer { label: string; track: Omit<SequenceTrack, 'id'>; u
 
 /**
  * The tracks a slot's node can take beyond Path and Property: presets for a node with a preset list, foliage for
- * a landscape, a script track on any node, animation for one with an animator (or below it), audio for a sound,
- * control for a controller. An unbound slot is judged by its node type hint.
+ * a landscape, a script track on any node, animation for one with an animator (or below it), audio for a sound or a
+ * video (played and kept in step as a sound is), control for a controller. An unbound slot is judged by its node type
+ * hint.
  */
 export function slotTrackOffers(node: SequenceNode, slot: SequenceSlot): TrackOffer[] {
   const bound = node.resolveSlot(slot.id)
@@ -64,7 +65,7 @@ export function slotTrackOffers(node: SequenceNode, slot: SequenceSlot): TrackOf
   if (type === 'landscape') offer('Foliage', { type: 'foliage', layers: 'all' })
   offer('Script', { type: 'script' })
   if (bound ? animatorNodeOf(bound) : type === 'model' || type === 'character') offer('Animation', { type: 'animation' })
-  if (type === 'sound') offer('Audio', { type: 'audio' })
+  if (type === 'sound' || type === 'video' || type === 'uiVideo') offer('Audio', { type: 'audio' })
   if (type === 'controller') offer('Control', { type: 'control' })
   return out
 }

@@ -1,7 +1,7 @@
 import { GainSlider, dbToGain, gainToDb } from '@cleo/app-kit/audio'
 import * as Cleo from 'cleo'
 import {
-  Node, assetRef, defaultOf, isAssetRef, isNodePathRef, nodeAtRelativePath, nodePathRef, relativeNodePath,
+  AudioManager, Node, assetRef, defaultOf, isAssetRef, isNodePathRef, nodeAtRelativePath, nodePathRef, relativeNodePath,
   type AssetFieldKind, type NameKind, type PropertyType,
 } from 'cleo'
 import {
@@ -55,13 +55,15 @@ export interface PropertyFieldProps {
 
 /** What the name lists read, from Studio's state. */
 export function usePickContext(): PickContext {
-  const { editorScene, rigs, animations, templates, animControllers, inputMap, sceneList, projectSettings, surfaces } = useCleoEngine()
+  const { editorScene, rigs, animations, templates, animControllers, inputMap, sceneList, projectSettings, surfaces, videoAssets } = useCleoEngine() as ReturnType<typeof useCleoEngine> & { videoAssets?: readonly { id: string; name: string }[] }
   const actions: string[] = []
   for (const map of inputMap?.maps ?? []) for (const a of map.actions) if (!actions.includes(a.name)) actions.push(a.name)
   return {
     sceneRoot: editorScene?.root, rigs, animations, templates, animControllers,
     actions, scenes: (sceneList ?? []).map(s => s.name), layers: projectSettings?.collisionLayers ?? [], surfaces,
     dataSources: dataSourcesOf(projectSettings),
+    buses: AudioManager.Instance.mixer.config.buses.map(b => ({ id: b.id, name: b.name })),
+    videos: videoAssets ?? [],
   }
 }
 
