@@ -83,6 +83,30 @@ export interface FolderDelta {
  * Which files a delta needs read: every new or changed file, a meta's asset when only the meta moved (its
  * identity or record may have changed), and an asset whose meta disappeared (it must be identified again).
  */
+/**
+ * The files the cache state remembers whose ASSET the cache does not hold: `held(kind, guid)` says false. Their state
+ * entries (the asset file's and its meta's) are what the caller forgets, so the open reads them again as new.
+ *
+ * The state is a note of what Studio last agreed was on disk, and it is written when the FOLDER takes a write, not
+ * when the cache does. When the cache's write failed (an animation library too large to store as one value), the two
+ * disagreed: the files were on disk and in the state, the open read nothing (nothing had changed on disk), and Studio
+ * came up without those assets, then offered to delete the files. `held` returns undefined for a library it cannot
+ * tell, and such files are left alone. Scenes are not assets of a library and are never named.
+ */
+export function filesMissingFromCache(
+  previous: ReadonlyMap<string, CachedFile>,
+  held: (kind: AssetKind, guid: string) => boolean | undefined,
+): string[] {
+  const out: string[] = []
+  for (const [rel, f] of previous) {
+    if (roleOfRel(rel) !== 'asset' || !f.kind || !f.guid || f.kind === 'scene') continue
+    if (held(f.kind, f.guid) !== false) continue
+    out.push(rel)
+    if (previous.has(metaRelOf(rel))) out.push(metaRelOf(rel))
+  }
+  return out
+}
+
 export function filesToRead(listing: ListedFile[], previous: Map<string, CachedFile>): string[] {
   const now = new Map(listing.map(f => [f.rel, f]))
   const out = new Set<string>()

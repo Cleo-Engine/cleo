@@ -178,8 +178,8 @@ async function copyProjectKeys(from: string | null, toPrefix: string): Promise<v
     const value = await idbGet<any>(fromPrefix + name);
     if (value !== null && value !== undefined) await idbSet(toPrefix + name, value);
   }
-  // Scene blobs and model assets are one key each, so they are found by prefix rather than enumerated.
-  for (const prefix of [KEYS.scenePrefix, KEYS.modelPrefix]) {
+  // Scene blobs, model assets and animation assets are one key each, so they are found by prefix rather than enumerated.
+  for (const prefix of [KEYS.scenePrefix, KEYS.modelPrefix, KEYS.animationPrefix]) {
     for (const key of await idbKeysByPrefix(fromPrefix + prefix)) {
       // Only same-level keys; an unscoped scan also matches every project's already-scoped blobs.
       if (fromPrefix === '' && key.startsWith('p:')) continue;
@@ -197,7 +197,7 @@ async function hasLegacyWorkspace(): Promise<boolean> {
     const value = await idbGet<any>(name);
     if (Array.isArray(value) ? value.length > 0 : !!value) return true;
   }
-  const perKey = [...await idbKeysByPrefix(KEYS.scenePrefix), ...await idbKeysByPrefix(KEYS.modelPrefix)];
+  const perKey = [...await idbKeysByPrefix(KEYS.scenePrefix), ...await idbKeysByPrefix(KEYS.modelPrefix), ...await idbKeysByPrefix(KEYS.animationPrefix)];
   return perKey.some(k => !k.startsWith('p:'));
 }
 
@@ -227,7 +227,7 @@ async function migrateWorkspace(existing?: ProjectRecord): Promise<ProjectRecord
   await writeActiveId(record.id);
 
   for (const name of MIGRATABLE_KEYS) await idbDelete(name);
-  for (const prefix of [KEYS.scenePrefix, KEYS.modelPrefix]) {
+  for (const prefix of [KEYS.scenePrefix, KEYS.modelPrefix, KEYS.animationPrefix]) {
     for (const key of await idbKeysByPrefix(prefix)) {
       if (!key.startsWith('p:')) await idbDelete(key);
     }

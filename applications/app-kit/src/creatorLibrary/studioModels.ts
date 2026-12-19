@@ -9,8 +9,9 @@
 //                                            rigId, provenance, thumbnail
 //             p:<project>:cleo_textures     TextureAsset[]: a texture id -> the image holding its bytes
 //             p:<project>:cleo_materials    MaterialAsset[]: the library materials parts link
-//             p:<project>:cleo_rigs         RigAsset[]; p:<project>:cleo_animations  AnimationAsset[]: the clips on
-//                                            the model's own skeleton
+//             p:<project>:cleo_rigs         RigAsset[]
+//             p:<project>:cleo_animation:<id>  one AnimationAsset: the clips on the model's own skeleton (a project
+//                                            Studio has not opened since keeps them as one cleo_animations array)
 //   textures  p:<project>:<imageId>         { blob, mime, config }: an image's bytes
 //
 // It runs where that database is: the Creator's own page when it shares Studio's origin (the desktop app, the dev
@@ -75,6 +76,7 @@ export const studioKeys = {
   project: (pid: string) => `p:${pid}:`,
   modelPrefix: (pid: string) => `p:${pid}:cleo_model:`,
   model: (pid: string, id: string) => `p:${pid}:cleo_model:${id}`,
+  animationPrefix: (pid: string) => `p:${pid}:cleo_animation:`,
   library: (pid: string, name: 'textures' | 'materials' | 'rigs' | 'animations') => `p:${pid}:cleo_${name}`,
   image: (pid: string, imageId: string) => `p:${pid}:${imageId}`,
 };
@@ -179,11 +181,23 @@ export function clipsOnRig(rigId: string | undefined, animations: readonly Json[
   return out;
 }
 
+/**
+ * A project's animation assets: one record per key, as Studio stores them, or the single array of a project Studio has
+ * not opened since it began doing so.
+ */
+async function readStudioAnimations(projectId: string): Promise<Json[]> {
+  const keys = await idbKeysByPrefix(studioKeys.animationPrefix(projectId));
+  if (!keys.length) return (await idbGet<Json[]>(studioKeys.library(projectId, 'animations'))) ?? [];
+  const out: Json[] = [];
+  for (const key of keys) { const a = await idbGet<Json>(key); if (a) out.push(a); }
+  return out.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+
 /** Every model of a Studio project, or those of `ids`. Empty when it has none (or is not in this origin's storage). */
 export async function listStudioModels(projectId: string, ids?: readonly string[]): Promise<StudioModelSummary[]> {
   const keys = ids ? ids.map(id => studioKeys.model(projectId, id)) : await idbKeysByPrefix(studioKeys.modelPrefix(projectId));
   if (!keys.length) return [];
-  const animations = (await idbGet<Json[]>(studioKeys.library(projectId, 'animations'))) ?? [];
+  const animations = await readStudioAnimations(projectId);
   const out: StudioModelSummary[] = [];
   for (const key of keys) {
     const asset = await idbGet<Json>(key);
@@ -217,7 +231,7 @@ export async function readStudioModel(projectId: string, modelId: string): Promi
     if (stored?.blob instanceof Blob) textures.push({ id, ...(typeof name === 'string' && name ? { name } : {}), blob: stored.blob,
                                                       mime: String(stored.mime || stored.blob.type || 'image/png'), ...(stored.config ? { config: stored.config } : {}) });
   }
-  const animations = (await idbGet<Json[]>(studioKeys.library(projectId, 'animations'))) ?? [];
+  const animations = await readStudioAnimations(projectId);
   const clips = clipsOnRig(asset.rigId, animations);
   return { summary: summariseStudioModel(asset, clips.length), nodeJson: asset.nodeJson, textures, materials, clips };
 }

@@ -1,6 +1,7 @@
 import { Logger, parseInputMap, parseAudioProjectSettings } from 'cleo'
 import { idbGet, idbSet, idbDelete, idbKeysByPrefix } from '@cleo/app-kit/utils/idb'
 import { readModelLibrary, replaceModelLibrary, appendModelLibrary } from './modelStore'
+import { readAnimationLibrary, replaceAnimationLibrary, appendAnimationLibrary } from './animationStore'
 import { VfsIndex, EMPTY_VFS, withAncestors, repairVfs } from './vfs'
 import { ProjectMeta } from './sceneStorage'
 import { audioSettingsKey, inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, scenePrefix, vfsKey } from './storageKeys'
@@ -90,7 +91,7 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
   const libs = bundle.libraries
   const libraryWrites: [string, unknown][] = [
     ['materials', libs.materials], ['terrainMaterials', libs.terrainMaterials], ['templates', libs.templates],
-    ['scripts', libs.scripts ?? []], ['animationFields', libs.animationFields ?? []], ['animations', libs.animations ?? []],
+    ['scripts', libs.scripts ?? []], ['animationFields', libs.animationFields ?? []],
     ['rigs', libs.rigs ?? []], ['tilesets', libs.tilesets ?? []], ['aiBrains', libs.aiBrains ?? []],
     ['particleSystems', libs.particleSystems ?? []], ['spriteEffects', libs.spriteEffects ?? []], ['motionDatabases', libs.motionDatabases ?? []], ['sequences', libs.sequences ?? []], ['surfaces', libs.surfaces ?? []], ['faces', libs.faces ?? []], ['musicAssets', libs.musicAssets ?? []], ['dialogueAssets', libs.dialogueAssets ?? []], ['spriteAnimAssets', libs.spriteAnimAssets ?? []], ['landscapeGeometries', libs.landscapeGeometries ?? []], ['animControllers', libs.animControllers ?? []],
     ['boneMasks', libs.boneMasks ?? []], ['poseAssets', libs.poseAssets ?? []],
@@ -107,9 +108,10 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
   }
   libStep.done()
   const modelStep = load.step('models').start()
-  // One record per asset — see modelStore.
+  // One record per asset — see modelStore. Animations the same way (animationStore), under the libraries' step.
   await replaceModelLibrary(libs.models, pid, (done, total) => modelStep.progress(done, total))
   if (libs.models.length) modelStep.done(); else modelStep.skip('none')
+  await replaceAnimationLibrary(libs.animations ?? [], pid)
 
   if (isProject) {
     // Drop every existing scene blob, then write the bundle's. Must stay scoped: an unscoped scan wipes
@@ -215,7 +217,7 @@ async function readLocalState(): Promise<LocalState> {
     readModelLibrary(),
     idbGet<any[]>(libKey('scripts')),
     idbGet<any[]>(libKey('animationFields')),
-    idbGet<any[]>(libKey('animations')),
+    readAnimationLibrary(),
     idbGet<any[]>(libKey('rigs')),
     idbGet<any[]>(libKey('tilesets')),
     idbGet<any[]>(libKey('aiBrains')),
@@ -311,7 +313,7 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
   }
   const appends: [string, any[]][] = [
     ['materials', plan.materials], ['terrainMaterials', plan.terrainMaterials], ['templates', plan.templates],
-    ['scripts', plan.scripts], ['animationFields', plan.animationFields], ['animations', plan.animations],
+    ['scripts', plan.scripts], ['animationFields', plan.animationFields],
     ['rigs', plan.rigs], ['tilesets', plan.tilesets], ['aiBrains', plan.aiBrains],
     ['particleSystems', plan.particleSystems], ['spriteEffects', plan.spriteEffects], ['motionDatabases', plan.motionDatabases], ['sequences', plan.sequences], ['surfaces', plan.surfaces], ['faces', plan.faces], ['musicAssets', plan.musicAssets], ['dialogueAssets', plan.dialogueAssets], ['spriteAnimAssets', plan.spriteAnimAssets], ['landscapeGeometries', plan.landscapeGeometries], ['animControllers', plan.animControllers],
     ['boneMasks', plan.boneMasks], ['poseAssets', plan.poseAssets],
@@ -329,6 +331,7 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
   const modelStep = load.step('models').start()
   await appendModelLibrary(plan.models, undefined, (done, total) => modelStep.progress(done, total))
   if (plan.models.length) modelStep.done(); else modelStep.skip('none')
+  await appendAnimationLibrary(plan.animations)
 
   // Scenes (project bundles): write each blob, append its meta.
   const sceneStep = load.step('scenes').start()

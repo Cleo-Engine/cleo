@@ -196,7 +196,8 @@ import { startTask, StepStatus } from "@cleo/app-kit/feedback/progressStore";
 import { invalidateNavSoup, reconcileEditorHelpers } from "../utils/editorHelpers";
 import { deepClone } from '@cleo/app-kit/utils/deepClone';
 import { ImportStage, IMPORT_STAGES, AnimImportStage, ANIM_IMPORT_STAGES } from './importStages';
-import { usePersistedLibrary, usePersistedModelLibrary } from './persistLibrary';
+import { usePersistedLibrary, usePersistedModelLibrary, usePersistedAnimationLibrary } from './persistLibrary';
+import { readAnimationLibrary, writeAnimationLibrary } from '../utils/animationStore';
 import { useAssetThumbnails } from './hooks/useAssetThumbnails';
 import { useSaving } from './hooks/useSaving';
 import { stopSequencePreviews } from './sequencer/previewRegistry';
@@ -1975,10 +1976,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    */
   const ANIMATION_ASSET_MIGRATION = 4;
   const animationsLoadedRef = useRef(false);
+  /** What IndexedDB already holds, so a save writes only the animations that changed. Seeded by the load. */
+  const persistedAnimationsRef = useRef<AnimationAsset[]>([]);
   useEffect(() => {
     (async () => {
       try {
-        const list = (await idbGet<AnimationAsset[]>(libKey('animations'))) ?? [];
+        // One record per asset; readAnimationLibrary migrates a project still on the single `cleo_animations`
+        // array. See utils/animationStore for why it is sharded.
+        const list = await readAnimationLibrary();
+        persistedAnimationsRef.current = list;
         // Lift clips embedded in model assets into shared ones, stamped in kv, and only after both
         // libraries have been read. Clip NAMES are preserved: state machines and field samples reference
         // clips by name. The model library as it was before each pass is kept under a backup key.
@@ -2016,7 +2022,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
               persistedModelsRef.current = v4.models; // storage now holds these; don't re-write them
               setModels(prev => (prev.length ? v4.models.map(flattenModelAsset) : prev));
             }
-            await idbSet(libKey('animations'), g.animations);
+            await writeAnimationLibrary(g.animations, list);
+            persistedAnimationsRef.current = g.animations; // storage now holds these; don't re-write them
             if (v4.rigs.length) await idbSet(libKey('rigs'), v4.rigs);
             if (v4.repointed) await idbSet(libKey('animationFields'), v4.fields);
             if (r.extracted || r.shared) {
@@ -2060,7 +2067,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       finally { animationsLoadedRef.current = true; }
     })();
   }, []);
-  usePersistedLibrary(libKey('animations'), animations, animationsLoadedRef);
+  usePersistedAnimationLibrary(animations, animationsLoadedRef, persistedAnimationsRef);
 
   // Mirror for the import/save paths, which run off-render — see the library-mirror block below.
   const animationsRef = useRef<AnimationAsset[]>([]);

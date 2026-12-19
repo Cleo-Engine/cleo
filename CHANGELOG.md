@@ -84,6 +84,13 @@ Sections written before that are generated commit lists.
 
 ### Fixes
 
+- **A large animation library is saved again.** Studio stored every animation clip of a project as one record, and
+  long motion capture made it larger than the browser's storage takes: from then on nothing was saved, and clips
+  imported after that point were gone on the next reload. Each animation is now its own record, as models are, so a
+  change writes only the clips it touched. In a folder project the clips were still on disk, but Studio came up
+  without them and offered to delete their files; opening the project now reads again any file whose asset Studio's
+  cache is missing, so those clips come back.
+
 - **Element Models stay drawn after Play.** Stop let go of every shared mesh, the editor scene's included, and an
   Element Model shares its batches' meshes that way: after Play it drew nothing, and its shadow drew a mesh that was
   gone ("Cannot read properties of null (reading 'handle')", then WebGPU errors). Stop now lets go only of what the

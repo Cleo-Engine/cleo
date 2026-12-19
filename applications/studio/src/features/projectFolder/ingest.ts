@@ -15,7 +15,8 @@ import { idbDelete, idbGet, idbSet } from '@cleo/app-kit/utils/idb'
 import {
   audioSettingsKey, folderPendingKey, inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, vfsKey, type LibName,
 } from '../../utils/storageKeys'
-import { readModelLibrary, writeModelLibrary } from '../../utils/modelStore'
+import { modelLibraryIds, readModelLibrary, writeModelLibrary } from '../../utils/modelStore'
+import { animationLibraryIds, readAnimationLibrary, writeAnimationLibrary } from '../../utils/animationStore'
 import { putTextures, deleteTextures } from '../../utils/textureStore'
 import { putAudio, deleteAudio } from '../../utils/audioStore'
 import { putGiBake, deleteGiBakes } from '../../utils/giBakeStore'
@@ -40,6 +41,33 @@ export interface IngestResult {
 }
 
 const byPathOrder = (a: DecodedEntry, b: DecodedEntry) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0)
+
+/**
+ * The libraries kept one record per key (utils/shardedLibrary.ts), each read and written through its store. Written as
+ * one array, a big one failed to store at all, and the cache then held none of what the folder had just given it.
+ */
+const SHARDED: Record<string, {
+  read: (pid?: string) => Promise<any[]>
+  write: (next: any[], prev: any[], pid?: string) => Promise<void>
+  ids: (pid?: string) => Promise<string[]>
+}> = {
+  models: { read: readModelLibrary, write: writeModelLibrary, ids: modelLibraryIds },
+  animations: { read: readAnimationLibrary, write: writeAnimationLibrary, ids: animationLibraryIds },
+}
+
+/**
+ * The asset ids the cache holds for one project, per library: a sharded one's from its keys (no record is read), the
+ * rest from their arrays. What the open checks the folder state against (`filesMissingFromCache`).
+ */
+export async function cachedAssetIds(pid: string): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>()
+  for (const name of new Set<string>(Object.values(LIB_OF_KIND))) {
+    const store = SHARDED[name]
+    const ids = store ? await store.ids(pid) : ((await idbGet<any[]>(libKey(name as LibName, pid))) ?? []).map(r => r?.id)
+    out.set(name, new Set(ids.filter((id): id is string => typeof id === 'string')))
+  }
+  return out
+}
 
 /** Keep the cached thumbnail of a record the folder gave back without one. Overwrites in place. */
 function keepThumbnail(record: any, cached: any): void {
@@ -78,7 +106,7 @@ export async function writeDeltaIntoCache(pid: string, delta: FolderDelta, opts:
   const allLibs = new Set<string>([...upsertsByLib.keys(), ...removedByLib.keys()])
   if (opts.cold) for (const name of Object.values(LIB_OF_KIND)) allLibs.add(name)
   for (const name of allLibs) {
-    if (name === 'models') continue
+    if (name in SHARDED) continue
     const before = await readLib(name)
     const gone = removedByLib.get(name) ?? new Set<string>()
     const up = upsertsByLib.get(name) ?? []
@@ -93,14 +121,15 @@ export async function writeDeltaIntoCache(pid: string, delta: FolderDelta, opts:
     dirty.add(name)
   }
 
-  // Models: one record per key, in the order the cache had them (or that the records say).
-  const modelUps = upsertsByLib.get('models') ?? []
-  const modelGone = removedByLib.get('models') ?? new Set<string>()
-  if (opts.cold || modelUps.length || modelGone.size) {
-    const prev: ModelAsset[] = opts.cold ? [] : await readModelLibrary(pid)
+  // Models and animations: one record per key, in the order the cache had them (or that the records say).
+  for (const [name, store] of Object.entries(SHARDED)) {
+    const ups = upsertsByLib.get(name) ?? []
+    const gone = removedByLib.get(name) ?? new Set<string>()
+    if (!opts.cold && !ups.length && !gone.size) continue
+    const prev: ModelAsset[] = opts.cold ? [] : await store.read(pid)
     const byId = new Map(prev.map(m => [m.id, m]))
-    let next = prev.filter(m => !modelGone.has(m.id))
-    for (const e of modelUps) {
+    let next = prev.filter(m => !gone.has(m.id))
+    for (const e of ups) {
       keepThumbnail(e.record, byId.get(e.guid))
       const at = next.findIndex(m => m.id === e.guid)
       if (at >= 0) next[at] = e.record; else next.push(e.record)
@@ -109,7 +138,7 @@ export async function writeDeltaIntoCache(pid: string, delta: FolderDelta, opts:
     // to itself (utils/modelStore.ts) have one. The rest keep the folder's order.
     if (opts.cold) next = next.map((m, i) => [m, i] as const)
       .sort(([a, i], [b, j]) => ((a as any).order ?? 1e9) - ((b as any).order ?? 1e9) || i - j).map(([m]) => m)
-    await writeModelLibrary(next, prev, pid)
+    await store.write(next, prev, pid)
   }
 
   // A raw file dropped in from outside has a record now, but nothing that USES it: an image gets a texture

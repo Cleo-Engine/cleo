@@ -27,7 +27,10 @@ export const KEYS = {
   modelPrefix: 'cleo_model:',
   scripts: 'cleo_scripts',
   animationFields: 'cleo_animation_fields',
+  /** Pre-sharding single array of animation assets. Still READ, to migrate it; never written again. */
   animations: 'cleo_animations',
+  /** Animation assets are one key each, `cleo_animation:<id>` — see animationStore for why. */
+  animationPrefix: 'cleo_animation:',
   rigs: 'cleo_rigs',
   tilesets: 'cleo_tilesets',
   aiBrains: 'cleo_ai_brains',
@@ -121,6 +124,11 @@ export function modelPrefix(projectId?: string): string {
 
 export function modelKey(id: string, projectId?: string): string {
   return modelPrefix(projectId) + id;
+}
+
+/** `p:<project>:cleo_animation:` — the prefix an animation-shard scan (idbKeysByPrefix) must use. */
+export function animationPrefix(projectId?: string): string {
+  return scoped(KEYS.animationPrefix, projectId);
 }
 
 export function vfsKey(projectId?: string): string {

@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Logger } from "cleo";
 import { ModelAsset } from "../utils/models";
 import { writeModelLibrary } from "../utils/modelStore";
+import { writeAnimationLibrary } from "../utils/animationStore";
+import type { AnimationAsset } from "../utils/animationAssets";
 import { saveToStorage } from "../workers/workerClient";
 import { scheduleProjectWrite } from "../utils/projectLifecycle";
 
@@ -37,17 +39,40 @@ export function usePersistedModelLibrary(
   loaded: React.MutableRefObject<boolean>,
   persisted: React.MutableRefObject<ModelAsset[]>,
 ): void {
+  usePersistedShardedLibrary(writeModelLibrary, 'model', models, loaded, persisted);
+}
+
+/**
+ * The animation library, persisted one record per asset (utils/animationStore), for the reason the models are:
+ * long motion capture made the whole-library value too large for IndexedDB, and from then on nothing was saved.
+ * `persisted` is seeded by the load, as the models' is.
+ */
+export function usePersistedAnimationLibrary(
+  animations: AnimationAsset[],
+  loaded: React.MutableRefObject<boolean>,
+  persisted: React.MutableRefObject<AnimationAsset[]>,
+): void {
+  usePersistedShardedLibrary(writeAnimationLibrary, 'animation', animations, loaded, persisted);
+}
+
+function usePersistedShardedLibrary<T extends { id: string }>(
+  write: (next: T[], prev: T[]) => Promise<void>,
+  noun: string,
+  items: T[],
+  loaded: React.MutableRefObject<boolean>,
+  persisted: React.MutableRefObject<T[]>,
+): void {
   useEffect(() => {
     if (!loaded.current) return;
     return scheduleProjectWrite(400, () => {
       const prev = persisted.current;
       // Claim the write BEFORE awaiting: a second edit landing mid-write must diff against what this pass
       // is persisting, not against the state before it, or its changes are never written at all.
-      persisted.current = models;
-      return writeModelLibrary(models, prev).catch(e => {
+      persisted.current = items;
+      return write(items, prev).catch(e => {
         persisted.current = prev; // failed — the next pass must retry these assets
-        Logger.error(`Failed to save the model library: ${e}`, 'Studio');
+        Logger.error(`Failed to save the ${noun} library: ${e}`, 'Studio');
       });
     });
-  }, [models, loaded, persisted]);
+  }, [items, loaded, persisted, write, noun]);
 }

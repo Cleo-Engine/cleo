@@ -8,6 +8,7 @@ import { idbGet } from '@cleo/app-kit/utils/idb'
 import { BUNDLE_FORMAT_VERSION, type BundleData } from '../../utils/bundle'
 import { audioSettingsKey, inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, vfsKey, type LibName } from '../../utils/storageKeys'
 import { readModelLibrary } from '../../utils/modelStore'
+import { readAnimationLibrary } from '../../utils/animationStore'
 import { getAllTextures } from '../../utils/textureStore'
 import { getAllAudio } from '../../utils/audioStore'
 import { getAllGiBakes } from '../../utils/giBakeStore'
@@ -18,7 +19,7 @@ import type { ProjectRecord } from '../../utils/projects'
 import { exportBundleJob } from '../../workers/workerClient'
 
 const ARRAY_LIBS: LibName[] = [
-  'materials', 'terrainMaterials', 'templates', 'scripts', 'animationFields', 'animations', 'rigs', 'tilesets',
+  'materials', 'terrainMaterials', 'templates', 'scripts', 'animationFields', 'rigs', 'tilesets',
   'aiBrains', 'particleSystems', 'spriteEffects', 'motionDatabases', 'sequences', 'surfaces', 'faces', 'musicAssets', 'dialogueAssets', 'spriteAnimAssets', 'landscapeGeometries', 'animControllers', 'boneMasks', 'poseAssets', 'audioSources',
   'soundSamples', 'images', 'textures', 'pointClouds', 'splatAssets', 'volumeScanAssets', 'videoAssets',
 ]
@@ -30,6 +31,7 @@ export async function readStoredBundle(record: ProjectRecord): Promise<BundleDat
   const libraries: any = {}
   for (const name of ARRAY_LIBS) libraries[name] = (await idbGet<any[]>(libKey(name, pid))) ?? []
   libraries.models = await readModelLibrary(pid)
+  libraries.animations = await readAnimationLibrary(pid)
   libraries.inputMap = (await idbGet(inputMapKey(pid))) ?? null
   libraries.projectSettings = (await idbGet(projectSettingsKey(pid))) ?? null
   libraries.audioSettings = (await idbGet(audioSettingsKey(pid))) ?? null

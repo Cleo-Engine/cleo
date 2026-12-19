@@ -10,9 +10,10 @@ import { cryptoRandomId } from '../../utils/ids'
 import { ensureFolderRecord, recordOfFolder, renameProject, type NewProjectOptions } from '../../utils/projects'
 import type { BundleData } from '../../utils/bundle'
 import { readAssetJson } from '../../utils/folder/codec'
-import { filesToRead, readFolderDelta, type CachedFile, type FolderDelta } from '../../utils/folder/folderDelta'
+import { filesMissingFromCache, filesToRead, readFolderDelta, type CachedFile, type FolderDelta } from '../../utils/folder/folderDelta'
 import { bundleToFolder, FOLDER_FORMAT, parseProjectFile, projectFileText, type FolderSnapshot } from '../../utils/folder/projectCodec'
 import { ASSETS_DIR, PROJECT_FILE, SETTINGS_REL, kindOfFileName, metaRelOf, nameOfRel, roleOfRel } from '../../utils/folder/layout'
+import { LIB_OF_KIND } from '../../utils/folder/projectCodec'
 import { parseMeta } from '../../utils/folder/meta'
 import { isRawByteKind } from '../../utils/vfs'
 import { toJsonText } from '../../utils/folder/jsonText'
@@ -22,7 +23,7 @@ import { getProjectBridge, requireProjectBridge, MAX_BATCH_BYTES, type FileStat,
 import { beginFolderSession, loadFolderState, loadJournal, saveFolderState, saveJournal } from './folderSession'
 import { idbGet } from '@cleo/app-kit/utils/idb'
 import { sceneKey } from '../../utils/storageKeys'
-import { writeDeltaIntoCache } from './ingest'
+import { cachedAssetIds, writeDeltaIntoCache } from './ingest'
 import { writeProjectScaffold } from './scaffold'
 
 /** Files already in memory for a folder just written (an example install), so the open need not read them back. */
@@ -91,6 +92,16 @@ export async function syncCacheFromFolder(pid: string, root: string, load?: Load
   const sizes = new Map(opened.files.map(f => [f.rel, f.size]))
   const previous = await loadFolderState(pid)
   const cold = previous.size === 0
+  // Files the state says are on disk, whose asset the cache does not hold (a cache write that failed while the folder's
+  // succeeded): forgotten, so they are read again below instead of the folder looking as if Studio had deleted them.
+  if (!cold) {
+    const held = await cachedAssetIds(pid)
+    const missing = filesMissingFromCache(previous, (kind, guid) =>
+      held.get((LIB_OF_KIND as Record<string, string>)[kind])?.has(guid))
+    for (const rel of missing) previous.delete(rel)
+    const assets = missing.filter(rel => roleOfRel(rel) === 'asset').length
+    if (assets) Logger.warn(`${assets} file${assets === 1 ? '' : 's'} of the project folder ${assets === 1 ? 'was' : 'were'} missing from Studio's cache, and ${assets === 1 ? 'is' : 'are'} read again`, 'Studio')
+  }
 
   const wanted = filesToRead(listing, previous)
   // project.cleo is always read: it is small, and the session needs what it says (the project's uid).
