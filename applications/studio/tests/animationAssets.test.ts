@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  storeSkin, loadSkin, buildAnimationAsset, clipFingerprint, assetFingerprint,
+  storeSkin, loadSkin, buildAnimationAsset, clipFingerprint, assetFingerprint, assetShape,
   findEquivalentAnimation, withAnimationRef, withoutAnimationRef, extractEmbeddedClips,
   type StoredClip,
 } from '../src/utils/animationAssets';
@@ -189,5 +189,57 @@ describe('assetFingerprint', () => {
   it('treats clips as a set', () => {
     expect(assetFingerprint({ clips: [clipOf('a', 1), clipOf('b', 2)] }))
       .toBe(assetFingerprint({ clips: [clipOf('b', 2), clipOf('a', 1)] }));
+  });
+});
+
+// The duplicate check of an import reads the library by SHAPE first, so it no longer turns every key of every clip in
+// the project into a string for each file of a batch (that froze Studio for seconds). A shape must never tell two
+// equivalent assets apart, or a re-import would store a second copy.
+describe('assetShape — the duplicate check without reading the keys', () => {
+  const longer = (name: string): StoredClip => ({
+    name,
+    samplers: [{ input: [0, 1, 2], output: [0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }],
+    channels: [{ samplerIndex: 0, targetNodeIndex: 3, targetPath: 'rotation' }],
+  });
+
+  it('is the same wherever the fingerprint is: renamed, channels reordered, clips reordered', () => {
+    const a = clipOf('a', 1);
+    const b: StoredClip = {
+      ...a,
+      samplers: [a.samplers[0], { input: [0], output: [1, 1, 1], interpolation: 'LINEAR' }],
+      channels: [{ samplerIndex: 1, targetNodeIndex: 4, targetPath: 'scale' }, a.channels[0]],
+    };
+    const bReordered: StoredClip = { ...b, name: 'other', channels: [b.channels[1], b.channels[0]] };
+    expect(assetShape({ clips: [b, clipOf('c', 2)] })).toBe(assetShape({ clips: [clipOf('d', 2), bReordered] }));
+    expect(assetFingerprint({ clips: [b, clipOf('c', 2)] })).toBe(assetFingerprint({ clips: [clipOf('d', 2), bReordered] }));
+  });
+
+  it('differs for another key count, bone, curve or value at the keys it samples, and reads no others', () => {
+    expect(assetShape({ clips: [clipOf('a')] })).not.toBe(assetShape({ clips: [longer('a')] }));
+    expect(assetShape({ clips: [clipOf('a')] })).not.toBe(assetShape({ clips: [{ ...clipOf('a'), channels: [{ samplerIndex: 0, targetNodeIndex: 5, targetPath: 'rotation' }] }] }));
+    const face = (curve: string) => ({ name: 'f', samplers: [], channels: [], curves: [{ name: curve, input: [0, 1], output: [0, 1], interpolation: 'LINEAR' as const }] })
+    expect(assetShape({ clips: [face('blink')] })).not.toBe(assetShape({ clips: [face('smile')] }));
+    // Other values at the keys it samples (first, middle, last) are another shape: two takes of one length on one
+    // skeleton. Keys between them are left to the fingerprint, which only a same-shape asset gets.
+    const last = (v: number): StoredClip => ({ ...clipOf('a'), samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, v], interpolation: 'LINEAR' }] });
+    expect(assetShape({ clips: [last(1)] })).not.toBe(assetShape({ clips: [last(0.9)] }));
+    expect(assetShape({ clips: [clipOf('a', 0)] })).toBe(assetShape({ clips: [clipOf('a', 0.5)] }));
+    expect(assetFingerprint({ clips: [clipOf('a', 0)] })).not.toBe(assetFingerprint({ clips: [clipOf('a', 0.5)] }));
+    // Rounded as the fingerprint rounds: a float32 round trip is still the same shape.
+    expect(assetShape({ clips: [last(0.1)] })).toBe(assetShape({ clips: [last(Math.fround(0.1))] }));
+  });
+
+  it('findEquivalentAnimation still finds the same clips and only those, in a library of other shapes', () => {
+    const library = [
+      buildAnimationAsset('long', [longer('x')], null),
+      buildAnimationAsset('walk', [clipOf('a', 1), clipOf('b', 2)], null),
+      buildAnimationAsset('same shape, other keys', [clipOf('c', 5), clipOf('d', 6)], null),
+    ];
+    expect(findEquivalentAnimation(library, [clipOf('renamed', 2), clipOf('too', 1)])).toBe(library[1]);
+    expect(findEquivalentAnimation(library, [clipOf('a', 1), clipOf('b', 3)])).toBeUndefined();
+    expect(findEquivalentAnimation(library, [longer('y')])).toBe(library[0]);
+    // A record copied for another field keeps its clip list, and still matches.
+    const moved = { ...library[1], rigId: 'r' };
+    expect(findEquivalentAnimation([moved], [clipOf('a', 1), clipOf('b', 2)])).toBe(moved);
   });
 });

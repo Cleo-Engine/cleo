@@ -12,6 +12,16 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Import a batch of animation files in one review.** Every file of a selection is reviewed at once,
+  grouped by the skeleton it was exported from. Files from the same character are one group even when each export
+  numbers its bones differently. A group whose bones a skeleton asset already has (the character's own first) goes
+  onto that skeleton, so ten Mixamo files no longer make ten skeleton assets. Otherwise the group is retargeted onto
+  the character's skeleton at import, adding no skeleton at all; it can make one new skeleton instead.
+  Adding the clips no longer freezes Studio: the review closes at once, each file's progress shows as it is stored,
+  and Cancel stops after the current file, keeping the files already done. Checking a file against the clips already
+  in the project no longer reads every keyframe in the library, and linking a clip no longer retargets every other
+  clip on the skeleton again.
+
 - **Select a part of a placed template.** Clicking a selected template instance again selects the part under the
   pointer, and the hover card names the parts while the instance is selected. The Scene panel opens the instance down
   to the selected part, its insides greyed and fixed; the part's properties are read-only and it gets no move gizmo.

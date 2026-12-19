@@ -23,7 +23,7 @@ import { isEditorOwnedChange } from "../utils/editorOwned";
 import { clearStampPreview, syncStampPreview } from "../utils/tileStamps";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
 import { setRenderLayerNames, setDataSourceConfig, setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
-import type { SaveDocument, AnimationStateMachine, PreparedScene, ExtractClipOptions } from "cleo";
+import type { SaveDocument, AnimationStateMachine, PreparedScene, ExtractClipOptions, Animation, Skin } from "cleo";
 import { SharedGeometry, adoptResidentMeshes, uploadSceneMeshes, parseRuntimeSceneSliced } from "cleo";
 import { keyPlayGeometry } from "../utils/playGeometryKeys";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
@@ -71,7 +71,8 @@ import { pushExternalSource } from "./scriptWorkspace/externalSourceStore";
 import { AnimationAsset, buildAnimationAsset, storeSkin, findEquivalentAnimation, withAnimationRef, withoutAnimationRef, extractEmbeddedClips } from "../utils/animationAssets";
 import type { StoredClip, StoredSkin } from "../utils/animationAssets";
 import { cutStoredClip, freeClipName } from "../utils/clipExtract";
-import { modelAssetSkin, applyModelAnimations, modelAnimationIds, invalidateAnimationCache, resolveAnimationAsset, registerRigResolver, registerPoseAssetResolver } from "../utils/animationResolve";
+import { modelAssetSkin, applyModelAnimations, modelAnimationIds, invalidateAnimationCache, resolveAnimationAsset, registerRigResolver, registerPoseAssetResolver, skinOfStored, warmModelAnimation } from "../utils/animationResolve";
+import { groupBySkeleton, reindexClips, rigHolding, type ParsedAnimationFile } from "../utils/animationImportBatch";
 import { AnimationFieldAsset, firstSkinnedModelNode, modelAssetIsSkinned, reembedFields, machineUsesField } from "../utils/animationFields";
 import { TilesetAsset, reembedTilesets, detachTileset, normalizeTilesetAsset } from "../utils/tilesets";
 import { AiBrainAsset, AiBrainKind, buildAiBrainAsset, reembedBrains, detachBrain } from "../utils/aiBrains";
@@ -126,7 +127,7 @@ import { readModelLibrary, writeModelLibrary } from "../utils/modelStore";
 import { generateLodLevel, hasSkinnedPart, subtreeTriangles } from "../utils/lodGenerate";
 import { registerFoliageSourceResolver, foliageRuleModels } from "../utils/foliageRules";
 import { bakeOctahedralFromModels, octahedralNormalTextureId, OCTAHEDRAL_ATLAS_SIZE } from "../utils/octahedralImpostorBake";
-import { findEquivalentRig, buildRigAsset, runtimeSockets, overridesFromMapping, withOverrides, type RigAsset } from "../utils/rigAssets";
+import { findEquivalentRig, buildRigAsset, runtimeSockets, overridesFromMapping, withOverrides, onlyClipLinksChanged, type RigAsset } from "../utils/rigAssets";
 import { extractRigs, moveClipsToRigs } from "../utils/rigMigration";
 import { decimateGeometry } from "../workers/workerClient";
 import { cancelAllImports, ImportCancelled, parseAnimationFiles } from "../workers/importClient";
@@ -186,7 +187,7 @@ import { activeProjectAllowsLegacyImport, loadProjects, setProjectCover, touchPr
 import { coverCardImage } from "./options/coverCapture";
 import { activeProjectId } from "../utils/projectScope";
 import { installGameScreens, runStartupScript } from "./loading/gameScreens";
-import { scheduleProjectWrite, trackProjectWrite, onProjectUnload } from "../utils/projectLifecycle";
+import { scheduleProjectWrite, trackProjectWrite, onProjectUnload, onProjectClose } from "../utils/projectLifecycle";
 import { acquireEditorEngine, editorEngine, releaseEngineProject } from "./editorEngine";
 import { preloadTextures, persistTextures, adoptLegacyTextures, referencedTextureIds, legacyTexturesOf, deleteTextures } from "../utils/textureStore";
 import { preloadAudio, persistAudio } from "../utils/audioStore";
@@ -224,7 +225,7 @@ import {
 } from './engineContextTypes';
 import type {
   PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, PendingAnimationImportView, PendingRigPickView,
-  AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace, TemplateMode, RigView,
+  AnimationImportDecision, AnimationImportDestination, EditorMode, GizmoMode, GizmoSpace, TemplateMode, RigView,
   SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState, PartRecorder, SaveModelPartsOptions,
 } from './engineContextTypes';
 import { currentOrNoop } from './loading/bootLoad';
@@ -2067,6 +2068,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   // Mirrored eagerly, so a caller can link it to a rig or open it in the same tick (a Face tab's New face clip).
   const addAnimation = (a: AnimationAsset) => { animationsRef.current = [...animationsRef.current, a]; setAnimations(prev => [...prev, a]); };
+  /** Several at once: one render and one library write for a whole batch import. */
+  const addAnimations = (list: AnimationAsset[]) => {
+    if (!list.length) return;
+    animationsRef.current = [...animationsRef.current, ...list];
+    setAnimations(prev => [...prev, ...list]);
+  };
   const updateAnimation = (id: string, a: AnimationAsset) =>
     setAnimations(prev => prev.map(x => x.id === id ? a : x));
   const removeAnimation = (id: string) => {
@@ -2107,14 +2114,19 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const addRig = (r: RigAsset) => setRigs(prev => [...prev, r]);
   const updateRig = (id: string, r: RigAsset) => {
     setRigs(prev => prev.map(x => x.id === id ? r : x));
-    // The retarget cache is keyed by (animation, model) and reads the rig's skeleton, so a rig edit — a
-    // bone-name backfill, an IK change — invalidates every mapping built from it. Without this the old
-    // index-matched mapping survives and the character animates subtly wrongly, with nothing logged.
+    const before = rigsRef.current.find(x => x.id === id);
     // From the REF, not the `rigs` render value: two updates in one handler (an import linking several
     // files) would otherwise each start from the pre-handler list and the second would drop the first.
     rigsRef.current = rigsRef.current.map(x => x.id === id ? r : x);
-    invalidateAnimationCache();
-    syncRigSockets(r);
+    // The retarget cache is keyed by (animation, model) and reads the rig's skeleton, so a rig edit — a
+    // bone-name backfill, an IK change — invalidates every mapping built from it. Without this the old
+    // index-matched mapping survives and the character animates subtly wrongly, with nothing logged.
+    // A link or an unlink is the exception: no retarget reads the clip list, and nothing the skins carry changed. Clearing
+    // the cache for one re-retargeted every clip the skeleton plays, on every link.
+    if (!before || !onlyClipLinksChanged(before, r)) {
+      invalidateAnimationCache();
+      syncRigSockets(r);
+    }
     eventEmitter.current.emit('ANIM_CLIPS_CHANGED');
   };
   const removeRig = (id: string) => {
@@ -4383,23 +4395,36 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
   };
 
-  /** Link a shared `.anim` to a RIG. Every model on that rig gains its clips. */
-  const linkAnimationToRig = (rigId: string, animationId: string) => {
+  /**
+   * Link shared `.anim`s to a RIG, in ONE update: every model on that rig gains their clips, re-resolved once.
+   * `fresh` names assets a batch import has just made and already retargeted (`warmModelAnimation`): their cache is
+   * kept. A batch used to link file by file, and each link re-resolved every clip of the skeleton.
+   */
+  const linkAnimationsToRig = (rigId: string, animationIds: string[], opts?: { fresh?: ReadonlySet<string> }) => {
     const rig = rigsRef.current.find(r => r.id === rigId);
-    const anim = animationsRef.current.find(a => a.id === animationId);
     // Logged, not silent: the model equivalent used to return here whenever the model had just been
     // adopted, and a drag that did nothing at all left no way to tell why.
     if (!rig) { Logger.warn(`Cannot link an animation: rig ${rigId} is not in the library`, 'Studio'); return; }
-    if (!anim) { Logger.warn(`Cannot link animation ${animationId}: it is not in the library`, 'Studio'); return; }
-    const linked = withAnimationRef(rig, animationId);
-    if (linked === rig) return; // already linked
+    let linked = rig;
+    const names: string[] = [];
+    for (const animationId of animationIds) {
+      const anim = animationsRef.current.find(a => a.id === animationId);
+      if (!anim) { Logger.warn(`Cannot link animation ${animationId}: it is not in the library`, 'Studio'); continue; }
+      const next = withAnimationRef(linked, animationId);
+      if (next === linked) continue; // already linked
+      linked = next;
+      names.push(anim.name);
+      if (!opts?.fresh?.has(animationId)) invalidateAnimationCache(animationId);
+    }
+    if (linked === rig) return;
     updateRig(rigId, linked);
-    invalidateAnimationCache(animationId);
     applyRigLinks(rigId);
     eventEmitter.current.emit('ANIM_CLIPS_CHANGED');
     eventEmitter.current.emit('SCENE_CHANGED');
-    Logger.info(`Linked "${anim.name}" to rig "${rig.name}"`, 'Studio');
+    Logger.info(names.length === 1 ? `Linked "${names[0]}" to rig "${rig.name}"` : `Linked ${names.length} animations to rig "${rig.name}"`, 'Studio');
   };
+  /** Link a shared `.anim` to a RIG. Every model on that rig gains its clips. */
+  const linkAnimationToRig = (rigId: string, animationId: string) => linkAnimationsToRig(rigId, [animationId]);
 
   const extractAnimationClip = (animationId: string, clipName: string, opts: ExtractClipOptions): string | null => {
     const source = animationsRef.current.find(a => a.id === animationId);
@@ -4463,9 +4488,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     eventEmitter.current.emit('ANIM_CLIPS_CHANGED');
   };
 
-  // Import animation clips into the model being edited in the Animation Editor: parse, build a bone
-  // MAPPING onto the model's skeleton, review it in the modal, then store the accepted clips as a shared
-  // asset and show them on the preview clone, the source node, the model asset and every placement.
+  // Import animation clips onto a character: parse every file, group them by skeleton, build one bone MAPPING per
+  // group onto the character's skeleton, review the whole batch in ONE modal, then store the accepted clips as shared
+  // assets (one per file) and show them on the preview clone, the source node, the model asset and every placement.
   //
   // ONE IMPORT PER FILE, via the same splitter the model importer uses. This is not a nicety: assimp's
   // `ConvertFileList` treats the first file as the scene and every file after it as a sidecar to resolve
@@ -4541,27 +4566,25 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // none yet, so an import never has to fall back to a per-model link.
     const targetRigId = ensureRigForModel(targetModel.id);
     if (!targetRigId) { task.finish(); return; }
+    // The character's OWN skeleton: where its bone corrections live, and where clips baked onto it are stored (also
+    // while it plays another skeleton's clips, see ModelAsset.nativeRigId).
+    const nativeRigId = targetModel.nativeRigId ?? targetRigId;
 
     try {
-      let imported = 0;
-
+      // --- 1. Every file parsed, before anything is asked ----------------------------------------------------------
+      // In the import worker, one after another: for an .fbx each is an uninterruptible assimp WASM call.
+      type Parsed = ParsedAnimationFile & { step: number };
+      const parsedFiles: Parsed[] = [];
       for (let i = 0; i < bundles.length; i++) {
         const bundle = bundles[i];
         const fileName = bundle.files.find(f => /\.(gltf|glb|fbx|bvh)$/i.test(f.name))?.name ?? bundle.files[0]?.name ?? bundle.name;
-
-        // Checked between files: a parse is one long JS task and cannot be interrupted mid-flight, so
-        // "Cancel" honestly means "stop after the current file".
+        // Checked between files: a parse cannot be interrupted mid-flight, so "Cancel" means "stop after this file".
         if (task.cancelled) { setStage(i, 'skipped', 'Cancelled before it started'); continue; }
-
-        // Parsed in the import worker: for an .fbx this is an uninterruptible assimp WASM call.
         let parsed: { animations: any[]; skin: any };
         setStage(i, 'parsing', `Reading ${fileName}`);
         try { parsed = await parseAnimationFiles(bundle.files, (_fraction, stage) => setStage(i, 'parsing', stage || undefined)); }
         catch (e) {
-          if (e instanceof ImportCancelled || task.cancelled) {
-            setStage(i, 'skipped', 'Cancelled');
-            Logger.info('Animation import cancelled', 'Studio'); continue;
-          }
+          if (e instanceof ImportCancelled || task.cancelled) { setStage(i, 'skipped', 'Cancelled'); continue; }
           setStage(i, 'failed', undefined, String(e));
           Logger.error(`Failed to parse ${fileName}: ${e}`, 'Studio'); continue;
         }
@@ -4573,116 +4596,200 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           setStage(i, 'failed', 'No skeleton to match against');
           Logger.warn(`${fileName} has no skeleton to match against`, 'Studio'); continue;
         }
-        const sourceSkin = parsed.skin;
+        parsedFiles.push({ name: fileName, skin: parsed.skin, clips: parsed.animations, step: i });
+        setStage(i, 'review', `${parsed.animations.length} clip${parsed.animations.length === 1 ? '' : 's'}`);
+      }
+      if (!parsedFiles.length) return;
+      if (task.cancelled) { for (const p of parsedFiles) setStage(p.step, 'skipped', 'Cancelled'); return; }
+      // The last file's step painted before the matching below runs and the review opens.
+      await yieldToPaint();
 
-        // ONE mapping for the whole file — every clip in it shares the source skeleton, so matching is done
-        // once and each clip's report is derived cheaply from it (and re-derived as the user edits rows in
-        // the modal).
-        const mapping = buildBoneMapping(parsed.animations, sourceSkin, targetSkin);
-
-        // Diagnostic (scope 'Retarget'): one structured snapshot per import. Includes each key bone's bind
-        // rotation from both the inverse bind matrix and the node transforms — their disagreement is the
-        // tell-tale for an animated glTF whose node transforms are its frame-0 pose, not its bind pose.
-        try { Logger.print('debug', [describeRetarget(parsed.animations, sourceSkin, targetSkin, mapping)], 'Retarget'); }
+      // --- 2. Grouped by skeleton, each group onto the skeleton it will be stored on -------------------------------
+      // Files exported one by one from one character number their nodes differently: they are still one skeleton
+      // (utils/animationImportBatch.ts), so they share one mapping, one review and one skeleton asset. A group whose
+      // bones a skeleton asset already holds (the character's own first) is moved onto it now, so the review, the
+      // mapping and every later retarget read that skeleton's bones; otherwise onto the group's own largest skeleton.
+      const groups = groupBySkeleton(parsedFiles).map(group => {
+        const existing = rigHolding(rigsRef.current, group.skin, [nativeRigId, targetRigId], skinOfStored);
+        const skin: Skin = existing ? (skinOfStored(existing.skin) ?? group.skin) : group.skin;
+        let dropped = 0;
+        const files = group.files.map(f => {
+          const file = parsedFiles[f];
+          const moved = reindexClips(file.clips, file.skin, skin);
+          dropped += moved.dropped;
+          return { ...file, clips: moved.clips };
+        });
+        if (dropped) Logger.warn(`${dropped} curve${dropped === 1 ? '' : 's'} of ${files.map(f => f.name).join(', ')} named a node `
+          + `the skeleton does not have, and ${dropped === 1 ? 'was' : 'were'} left out`, 'Studio');
+        const clips = files.flatMap(f => f.clips);
+        // ONE mapping for the whole group: every clip in it is on the same skeleton now, so matching is done once
+        // and each clip's report is derived cheaply from it (and re-derived as the user edits rows in the modal).
+        const mapping = buildBoneMapping(clips, skin, targetSkin);
+        // Diagnostic (scope 'Retarget'): one structured snapshot per group. Includes each key bone's bind rotation
+        // from both the inverse bind matrix and the node transforms — their disagreement is the tell-tale for an
+        // animated glTF whose node transforms are its frame-0 pose, not its bind pose.
+        try { Logger.print('debug', [describeRetarget(clips, skin, targetSkin, mapping)], 'Retarget'); }
         catch (e) { Logger.warn('Retarget diagnostics failed: ' + e, 'Retarget'); }
+        const newName = animationTargetName(files[0].name);
+        // The first is the one the review starts on: a skeleton the project has with these bones, else the character's
+        // own, so an import adds no skeleton asset unless it is asked for.
+        const destinations: AnimationImportDestination[] = existing
+          ? [{ kind: 'existing', rigId: existing.id, rigName: existing.name }, { kind: 'bake' }]
+          : [{ kind: 'bake' }, { kind: 'new', name: newName }];
+        return { files, skin, mapping, destinations };
+      });
 
-        // Bone lists for the mapping table: the source bones the clips actually animate (mapping order), and
-        // every target joint for the dropdowns.
-        const nameOf = (skin: any, node: number): string => skin.nodeNames?.get(node) ?? `node ${node}`;
-        const sourceBones = mapping.entries.map(e => ({ node: e.sourceNode, name: e.sourceName ?? `node ${e.sourceNode}` }));
-        const targetBones = targetSkin.joints.map((j: any) => ({ node: j.nodeIndex, name: nameOf(targetSkin, j.nodeIndex) }));
+      // Groups needing attention first: those with animated bones nothing on the character matches.
+      const unmatched = (g: { mapping: { entries: { targetNode: number | null }[] } }) => g.mapping.entries.filter(e => e.targetNode === null).length;
+      groups.sort((a, b) => unmatched(b) - unmatched(a));
 
-        setStage(i, 'review', `${parsed.animations.length} clip${parsed.animations.length === 1 ? '' : 's'} — awaiting review`);
-        const decision = await new Promise<AnimationImportDecision | null>(resolve => {
-          pendingAnimResolverRef.current = resolve;
-          setPendingAnimationImport({
-            fileName,
-            clips: parsed.animations.map(clip => ({
+      // --- 3. One review for the whole batch --------------------------------------------------------------------
+      const nameOf = (skin: any, node: number): string => skin.nodeNames?.get(node) ?? `node ${node}`;
+      const targetBones = targetSkin.joints.map((j: any) => ({ node: j.nodeIndex, name: nameOf(targetSkin, j.nodeIndex) }));
+      const decision = await new Promise<AnimationImportDecision | null>(resolve => {
+        pendingAnimResolverRef.current = resolve;
+        setPendingAnimationImport({
+          files: parsedFiles.map(p => p.name),
+          groups: groups.map(g => ({
+            files: g.files.map(f => f.name),
+            clips: g.files.flatMap(f => f.clips.map(clip => ({
+              file: f.name,
               name: clip.name,
-              report: mappingReport(clip, sourceSkin, targetSkin, mapping),
+              report: mappingReport(clip, g.skin, targetSkin, g.mapping),
               animatedNodes: [...new Set(clip.channels.map((ch: any) => ch.targetNodeIndex))] as number[],
-            })),
-            mapping, sourceBones, targetBones, sourceSkin, targetSkin, targetName: targetModel.name,
-          });
+            }))),
+            mapping: g.mapping,
+            sourceBones: g.mapping.entries.map(e => ({ node: e.sourceNode, name: e.sourceName ?? `node ${e.sourceNode}` })),
+            sourceSkin: g.skin,
+            destinations: g.destinations,
+            destination: g.destinations[0],
+          })),
+          targetBones, targetSkin, targetName: targetModel.name,
         });
-        if (!decision) {
-          setStage(i, 'skipped', 'Cancelled at review');
-          Logger.info(`Import of ${fileName} cancelled`, 'Studio'); continue;
-        }
-        // `decision.mapping` carries the user's re-points. Clips are stored in source-rig space and
-        // `resolveAnimationAsset` rebuilds the automatic mapping on every retarget, so the re-points are
-        // saved below as overrides on the TARGET skeleton, keyed by the source skeleton, and replayed.
-
-        // The clips are stored in the file's OWN rig space, exactly as parsed — no retarget is baked in. That
-        // is what lets one stored walk serve every character sharing the rig, and it is why the source skin is
-        // stored beside them: `buildBoneMapping` needs both sides, at every later use.
-        setStage(i, 'retargeting', 'Storing clips');
-        const kept = parsed.animations.filter((_: any, n: number) => decision.include[n]);
-        if (!kept.length) {
-          setStage(i, 'skipped', 'Nothing selected');
-          Logger.info(`No animation clips selected from ${fileName}`, 'Studio'); continue;
-        }
-        // The modal seeds each box with `clipNameFromFile`, so a placeholder name arrives here already
-        // replaced by the file's; this only applies whatever the user left in the box.
-        const namedClips = kept.map((clip: any) => {
-          const n = parsed.animations.indexOf(clip);
-          const typed = (decision.names?.[n] ?? '').trim();
-          return typed && typed !== clip.name ? { ...clip, name: typed } : clip;
-        });
-
-        // A second import of the same file should link the existing asset, not make a byte-identical twin —
-        // matched on clip CONTENT, since the same download is routinely renamed between imports.
-        const existing = findEquivalentAnimation(animationsRef.current, namedClips as any);
-        // Give the source skeleton an identity at IMPORT, not only in the migration. The v1->v2 lesson is
-        // written into the comment above: a one-shot pass while the importer keeps producing the old shape
-        // just means another migration a release later.
-        // Only when a NEW asset is actually stored: re-importing a file whose clips are already in the
-        // library must not leave a freshly-minted rig behind that nothing references.
-        const animAsset = existing ?? {
-          ...buildAnimationAsset(
-            namedClips[0]?.name || fileName.replace(/\.[^.]+$/, ''),
-            namedClips as any, storeSkin(sourceSkin), fileName,
-          ),
-          rigId: ensureRig(storeSkin(sourceSkin), animationTargetName(fileName))?.id,
-        };
-        if (existing) Logger.info(`"${existing.name}" already holds these clips — linked it instead of storing a copy`, 'Studio');
-        else {
-          // Mirrored eagerly: linkAnimationToRig looks the asset up in the ref, which is a render mirror.
-          animationsRef.current = [...animationsRef.current, animAsset];
-          addAnimation(animAsset);
-        }
-
-        setStage(i, 'saving', 'Linking to the skeleton');
-        // Save the reviewed re-points before linking, so the first resolve already honours them.
-        if (animAsset.rigId) {
-          const overrides = overridesFromMapping(mapping, decision.mapping, targetSkin.nodeNames);
-          // Onto the model's OWN skeleton's rig — the bones they name are its bones, also while it plays
-          // another skeleton's clips (see ModelAsset.nativeRigId).
-          const correctionRigId = targetModel.nativeRigId ?? targetRigId;
-          const targetRig = rigsRef.current.find(r => r.id === correctionRigId);
-          if (overrides.length && targetRig) updateRig(correctionRigId, withOverrides(targetRig, animAsset.rigId, overrides));
-        }
-        // The link lives on the SKELETON, so every character built on it picks the clips up — this re-resolves
-        // every placement, the node Studio was opened from included.
-        linkAnimationToRig(targetRigId, animAsset.id);
-        invalidateAnimationCache(animAsset.id);
-
-        // The Animation Editor's preview clone carries no model link of its own; give it the clips directly
-        // unless the re-resolve above already reached it.
-        if (cloneModel && !cloneModel.animations.some(a => a.assetId === animAsset.id)) {
-          for (const clip of resolveAnimationAsset(animAsset, targetSkin, targetModel.id, targetModel.nativeRigId ?? targetRigId)) cloneModel.addAnimation({ ...clip });
-        }
-
-        const added = namedClips.length;
-        imported += added;
-        Logger.info(`Imported ${added} animation clip${added === 1 ? '' : 's'} from ${fileName} into "${targetModel.name}"`, 'Studio');
-        setStage(i, 'done', `Imported ${added} clip${added === 1 ? '' : 's'}`);
+      });
+      if (!decision) {
+        for (const p of parsedFiles) setStage(p.step, 'skipped', 'Cancelled at review');
+        Logger.info('Animation import cancelled', 'Studio'); return;
       }
 
-      if (imported > 0) {
-        if (rt?.sourceTabId) markTabDirty(rt.sourceTabId, 'animation-import');
-        eventEmitter.current.emit('ANIM_CLIPS_CHANGED');
-      }
+      // --- 4. Each group stored where the review put it -------------------------------------------------------
+      // Between paints, file by file: the review closes at once, each file's step moves on screen and Cancel works
+      // between files. It all ran in one block before, and with every file's duplicate check and link costing more than
+      // the last, a batch froze Studio for seconds with the review still up.
+      await yieldToPaint();
+      let closed = false;
+      const stopOnClose = onProjectClose(() => { closed = true; });
+      try {
+        // (a) Where each group goes, and the character's corrections for its skeleton, before any file is retargeted:
+        // a correction changes how the clips retarget, and writing one clears the whole retarget cache.
+        const plans = groups.map((group, g) => {
+          const choice = decision.groups[g];
+          if (!choice) { group.files.forEach(file => setStage(file.step, 'skipped', 'Not reviewed')); return null; }
+          // The group's clips in the review's order (file by file), and what the review kept of each, named as typed.
+          let n = 0;
+          const perFile = group.files.map(file => file.clips.map(clip => {
+            const at = n++;
+            if (!choice.include[at]) return null;
+            const typed = (choice.names?.[at] ?? '').trim();
+            return typed && typed !== clip.name ? { ...clip, name: typed } : clip;
+          }).filter((c): c is Animation => !!c));
+          // Nothing kept: no skeleton is made for it either.
+          if (!perFile.some(clips => clips.length)) {
+            group.files.forEach(file => setStage(file.step, 'skipped', 'Nothing selected'));
+            return null;
+          }
+
+          // Which skeleton the stored clips are on, and which skeleton's clips the character's corrections are kept for.
+          const destination = choice.destination;
+          let sourceRig: RigAsset | null = null;
+          if (destination.kind === 'existing') sourceRig = rigsRef.current.find(r => r.id === destination.rigId) ?? null;
+          else if (destination.kind === 'new') {
+            const name = destination.name.trim() || animationTargetName(group.files[0].name);
+            sourceRig = ensureRig(storeSkin(group.skin), name);
+          } else {
+            sourceRig = rigsRef.current.find(r => r.id === nativeRigId) ?? null;
+          }
+          if (!sourceRig) {
+            group.files.forEach(file => setStage(file.step, 'failed', 'Its skeleton could not be stored'));
+            Logger.error(`The skeleton for ${group.files.map(f => f.name).join(', ')} could not be stored`, 'Studio');
+            return null;
+          }
+
+          // The reviewed re-points, saved on the character's own skeleton for the group's skeleton, so the first resolve
+          // already honours them. Not for clips baked onto it: those carry them already.
+          if (destination.kind !== 'bake') {
+            const overrides = overridesFromMapping(group.mapping, choice.mapping, targetSkin.nodeNames);
+            const targetRig = rigsRef.current.find(r => r.id === nativeRigId);
+            if (overrides.length && targetRig) updateRig(nativeRigId, withOverrides(targetRig, sourceRig.id, overrides));
+          }
+          return { group, choice, perFile, sourceRig };
+        });
+
+        // (b) File by file: baked if asked, matched against what the project (and this batch) already holds, and
+        // retargeted onto the character now, into the cache the link at the end reads.
+        type Stored = { asset: AnimationAsset; fresh: boolean; step: number; file: string; clips: number; where: string };
+        const stored: Stored[] = [];
+        for (const plan of plans) {
+          if (!plan) continue;
+          const { group, choice, perFile, sourceRig } = plan;
+          const destination = choice.destination;
+          for (let f = 0; f < group.files.length; f++) {
+            const file = group.files[f];
+            let clips = perFile[f];
+            if (!clips.length) { setStage(file.step, 'skipped', 'Nothing selected'); continue; }
+            if (closed) { setStage(file.step, 'skipped', 'The project was closed'); continue; }
+            if (task.cancelled) { setStage(file.step, 'skipped', 'Cancelled'); continue; }
+            setStage(file.step, 'retargeting', `Retargeting onto ${targetModel.name}`);
+            // Baked: retargeted now, through the reviewed mapping, into the character's own bones, and stored on its
+            // skeleton. Otherwise stored as they are, on the group's skeleton, and retargeted whenever they are used.
+            if (destination.kind === 'bake') clips = clips.map(clip => retargetAnimation(clip, group.skin, targetSkin, choice.mapping));
+            const storedSkin = destination.kind === 'bake' ? storeSkin(targetSkin) : storeSkin(group.skin);
+
+            // A second import of the same file links the existing asset rather than making a byte-identical twin:
+            // matched on clip CONTENT, since the same download is routinely renamed between imports. This batch's own
+            // assets count too: they are not in the library until the end.
+            const existing = findEquivalentAnimation([...animationsRef.current, ...stored.filter(s => s.fresh).map(s => s.asset)], clips as any);
+            const asset = existing ?? {
+              ...buildAnimationAsset(clips[0]?.name || file.name.replace(/\.[^.]+$/, ''), clips as any, storedSkin, file.name),
+              rigId: sourceRig.id,
+            };
+            if (existing) Logger.info(`"${existing.name}" already holds these clips — linked it instead of storing a copy`, 'Studio');
+            // The character as it is NOW: ensureRigForModel may have given it its rig since the import began.
+            warmModelAnimation(modelsRef.current.find(m => m.id === targetModel.id) ?? targetModel, asset);
+            const where = destination.kind === 'existing' ? ` on the skeleton "${sourceRig.name}"`
+              : destination.kind === 'bake' ? `, retargeted onto its skeleton` : ` on a new skeleton "${sourceRig.name}"`;
+            stored.push({ asset, fresh: !existing, step: file.step, file: file.name, clips: clips.length, where });
+            setStage(file.step, 'saving');
+            await yieldToPaint();
+          }
+        }
+        if (closed || !stored.length) return;
+
+        // (c) The whole batch added and linked in one update. The link lives on the SKELETON, so every character built
+        // on it picks the clips up — this re-resolves every placement, the node Studio was opened from included, and
+        // reads each new clip's retarget from the cache filled above.
+        const fresh = stored.filter(s => s.fresh).map(s => s.asset);
+        addAnimations(fresh);
+        const ids = [...new Set(stored.map(s => s.asset.id))];
+        linkAnimationsToRig(targetRigId, ids, { fresh: new Set(fresh.map(a => a.id)) });
+
+        let imported = 0;
+        for (const s of stored) {
+          // The Animation Editor's preview clone carries no model link of its own; give it the clips directly
+          // unless the re-resolve above already reached it.
+          if (cloneModel && !cloneModel.animations.some(a => a.assetId === s.asset.id)) {
+            for (const clip of resolveAnimationAsset(s.asset, targetSkin, targetModel.id, nativeRigId)) cloneModel.addAnimation({ ...clip });
+          }
+          imported += s.clips;
+          Logger.info(`Imported ${s.clips} animation clip${s.clips === 1 ? '' : 's'} from ${s.file} into "${targetModel.name}"${s.where}`, 'Studio');
+          setStage(s.step, 'done', `Imported ${s.clips} clip${s.clips === 1 ? '' : 's'}`);
+        }
+
+        if (imported > 0) {
+          if (rt?.sourceTabId) markTabDirty(rt.sourceTabId, 'animation-import');
+          eventEmitter.current.emit('ANIM_CLIPS_CHANGED');
+        }
+      } finally { stopOnClose(); }
     } finally { task.finish(); }
   };
 
@@ -4732,6 +4839,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (link) {
       updateModel(link.id, assetWithBoneNames(link.asset, srcNames));
       propagateModelClips(link.id, m => { if (m.skin) applyTo(m.skin); }, src);
+      // Its retargets were matched by node index; with names they match by name. A rig edit clears the cache for the
+      // same reason (updateRig), and a link no longer does, so this must.
+      invalidateAnimationCache();
     }
 
     if (rt?.sourceTabId) markTabDirty(rt.sourceTabId, 'animation-skeleton');

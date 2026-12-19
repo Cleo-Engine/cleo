@@ -169,16 +169,32 @@ now. Add a Data Binding under the node, and a data source whose records name the
 Clips are shared assets (`.anim`), stored in their **source rig's space** and retargeted when used.
 One walk cycle can therefore drive several different characters.
 
-**+ Add ▸ Animation**, pick a `.fbx`/`.glb`/`.gltf` or a `.bvh` motion-capture file, then:
+**+ Add ▸ Animation**, pick one or more `.fbx`/`.glb`/`.gltf` or `.bvh` motion-capture files, then:
 
-1. **Character picker**: which character are these clips for? Its skeleton is what the clips are
-   matched and linked to, so every character built on it plays them. The clips themselves stay in the
-   file's own skeleton space, so they can be linked to other skeletons later.
-2. **Skeleton**: a one-line summary of the bone match, and **Map bones…**, which opens the
-   [bone mapper](#the-bone-mapper). Whatever you change there is saved on the character's skeleton, so
-   every later clip from the same source skeleton is matched the same way.
-3. **Clip list**: check the clips you want and rename them. Mixamo's `mixamo.com` and glTF's
-   `Animation` are auto-named from the filename, because those names are useless.
+1. **Character picker**: which character are these clips for? Asked once for the whole selection. Its
+   skeleton is what the clips are matched and linked to, so every character built on it plays them.
+2. **One review for every file.** The files are grouped by the skeleton they were exported from: files
+   from the same character are one group even when each export numbers its bones differently (the same
+   bone names, under the same parents, at the same rest). Each group has:
+   - **Skeleton**: a one-line summary of the bone match, and **Map bones…**, which opens the
+     [bone mapper](#the-bone-mapper). Whatever you change there is saved on the character's skeleton,
+     so every later clip from the same source skeleton is matched the same way.
+   - **Store on**: where the group's clips are kept.
+     - **A skeleton already in the project** that has the same bones (the character's own first): the
+       clips go onto it, and no skeleton asset is added. This is the choice whenever there is one.
+     - **The character's skeleton, retargeted now**: the clips are converted to the character's bones,
+       your bone mapping included, and no skeleton asset is added. Other characters then play them
+       through the character's skeleton. This is the choice when no skeleton in the project has the
+       group's bones.
+     - **A new skeleton** (when there is none), named in the box beside it: one for the whole group, not
+       one per file. The clips stay in their own skeleton's space, so they can be linked to other
+       characters later and retargeted afresh for each.
+   - **Clip list**: check the clips you want (**All** / **None**) and rename them. Mixamo's
+     `mixamo.com` and glTF's `Animation` are auto-named from the filename, because those names are
+     useless. Groups with bones that match nothing on the character come first.
+
+**Add** stores each file as one `.anim` asset. A file whose clips are already in the project links the
+existing asset instead of storing a copy.
 
 A `.bvh` dropped on Assets goes straight to this import. It holds one take and the skeleton it was captured on; its
 rest is the file's zero pose (every bone's offset with no rotation), and its clip is named after the file. A skeleton

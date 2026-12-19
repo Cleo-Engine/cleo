@@ -87,20 +87,44 @@ export type ModelImportDecision = {
 
 /** A bone the mapping table lists in a target-joint dropdown: its node index and display name. */
 export type RetargetBoneOption = { node: number; name: string };
-// Animation clips parsed from a file, each with a compatibility report vs the target skeleton, plus the
-// bone mapping (retarget) the user can inspect and correct — all awaiting review in the import modal.
-export type PendingAnimationImportView = {
-  fileName: string;
-  /** `animatedNodes` are the source bones THIS clip drives, so the modal can recount matched/missing
-   *  against the edited mapping. */
-  clips: { name: string; report: AnimationCompatibility; animatedNodes: number[] }[];
-  /** The source→target bone mapping the reports were computed from. Edited in the modal. */
+/**
+ * Where an import group's clips are stored (utils/animationImportBatch.ts): on a skeleton asset the project already has
+ * that holds their bones, on a new skeleton asset made from theirs, or retargeted now onto the character's skeleton.
+ */
+export type AnimationImportDestination =
+  | { kind: 'existing'; rigId: string; rigName: string }
+  | { kind: 'new'; name: string }
+  | { kind: 'bake' };
+
+/**
+ * The files of a batch that share one skeleton, awaiting review: their clips, already moved onto the group's skeleton,
+ * each with a compatibility report against the character's, and the one bone mapping they share.
+ */
+export type AnimationImportGroupView = {
+  /** The files in the group, by name. */
+  files: string[];
+  /** `file` is which of them the clip came from. `animatedNodes` are the group-skeleton bones THIS clip drives, so
+   *  the modal can recount matched/missing against the edited mapping. */
+  clips: { file: string; name: string; report: AnimationCompatibility; animatedNodes: number[] }[];
+  /** The group-skeleton→character bone mapping the reports were computed from. Edited in the modal. */
   mapping: BoneMapping;
-  /** Source bones the clips animate (the mapping's left column), and every target joint (the dropdowns). */
+  /** Group bones the clips animate (the mapping's left column). */
   sourceBones: RetargetBoneOption[];
-  targetBones: RetargetBoneOption[];
-  /** Both skeletons, for the bone mapper's side-by-side view. */
+  /** The group's skeleton, for the bone mapper's side-by-side view. */
   sourceSkin: Skin;
+  /** Where the clips can go, and where they go unless changed (one of `destinations`). */
+  destinations: AnimationImportDestination[];
+  destination: AnimationImportDestination;
+};
+
+// A batch of animation files awaiting one review: grouped by skeleton (see AnimationImportGroupView), against the
+// character they are being imported onto.
+export type PendingAnimationImportView = {
+  /** Every file of the batch that parsed, by name. */
+  files: string[];
+  groups: AnimationImportGroupView[];
+  /** Every joint of the character (the dropdowns), and its skeleton, for the bone mapper. */
+  targetBones: RetargetBoneOption[];
   targetSkin: Skin;
   /** The character the clips are being imported onto. */
   targetName: string;
@@ -108,7 +132,8 @@ export type PendingAnimationImportView = {
 /** The rig picker's data: which skinned models the animation could be retargeted onto. */
 export type PendingRigPickView = { fileName: string; models: { id: string; name: string }[] };
 
-export type AnimationImportDecision = {
+/** What the review decided for one group, parallel to {@link PendingAnimationImportView.groups}. */
+export type AnimationImportGroupDecision = {
   include: boolean[];
   mapping: BoneMapping;
   /**
@@ -116,7 +141,11 @@ export type AnimationImportDecision = {
    * Rename HERE: a later rename rewrites state-machine references but not Animation Field samples.
    */
   names?: string[];
+  /** Where the group's clips are stored; a new skeleton carries the name typed for it. */
+  destination: AnimationImportDestination;
 };
+
+export type AnimationImportDecision = { groups: AnimationImportGroupDecision[] };
 
 export type { ShapeDescription } from '@cleo/app-kit/gizmo/shapeDescription';
 

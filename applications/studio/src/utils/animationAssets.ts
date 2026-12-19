@@ -156,8 +156,9 @@ export function buildAnimationAsset(name: string, clips: StoredClip[], sourceSki
  * fork the asset the moment anyone mirrored a clip, and hand the artist a silent duplicate. Save/dirty
  * tracking does see edits: `assetHash.ts` hashes the whole record.
  */
+const q = (n: number) => (Math.abs(n) < 1e-6 ? 0 : Math.round(n * 1e5) / 1e5)
+
 export function clipFingerprint(clip: StoredClip): string {
-  const q = (n: number) => (Math.abs(n) < 1e-6 ? 0 : Math.round(n * 1e5) / 1e5)
   const samplers = clip.samplers.map(s => `${s.interpolation}|${s.input.map(q).join(',')}|${s.output.map(q).join(',')}`)
   const channels = clip.channels
     .map(c => `${c.samplerIndex}:${c.targetNodeIndex}:${c.targetPath}`)
@@ -173,10 +174,52 @@ export function assetFingerprint(asset: Pick<AnimationAsset, 'clips'>): string {
   return asset.clips.map(clipFingerprint).sort().join('||')
 }
 
-/** An existing asset holding exactly these clips, or undefined. Used to avoid a second copy on re-import. */
+/**
+ * What a clip's fingerprint covers, read at a few keys only: its channels, each sampler's interpolation, key counts,
+ * last key time and first, middle and last values, its curves' names and key counts. Two clips with the same
+ * fingerprint always have the same shape (the values are rounded as the fingerprint rounds them), so a different
+ * shape rules a match out without reading every key. The values are what tell apart two takes of one length on one
+ * skeleton, which would otherwise all have one shape.
+ */
+function clipShape(clip: StoredClip): string {
+  const channels = clip.channels.map(c => `${c.samplerIndex}:${c.targetNodeIndex}:${c.targetPath}`).sort()
+  const at = (a: number[], i: number) => (a.length ? q(a[Math.min(a.length - 1, Math.max(0, i))]) : '')
+  const samplers = clip.samplers.map(s =>
+    `${s.interpolation}:${s.input.length}:${s.output.length}:${at(s.input, s.input.length - 1)}:${at(s.output, 0)}:${at(s.output, s.output.length >> 1)}:${at(s.output, s.output.length - 1)}`)
+  const curves = (clip.curves ?? []).map(c => `${c.name}:${c.interpolation}:${c.input.length}:${c.output.length}`).sort()
+  return `${channels.join(';')}#${samplers.join(';')}${curves.length ? `#${curves.join(';')}` : ''}`
+}
+
+/** {@link clipShape} of a whole asset, its clips as a set like {@link assetFingerprint}. */
+export function assetShape(asset: Pick<AnimationAsset, 'clips'>): string {
+  return asset.clips.map(clipShape).sort().join('||')
+}
+
+// Keyed on the asset's clip LIST, which a record keeps until its clips change: an edit writes a new record with a new
+// list (`editSharedClip`), and a record copied for another field (`{ ...asset, rigId }`) keeps the list and its prints.
+const shapes = new WeakMap<readonly StoredClip[], string>()
+const prints = new WeakMap<readonly StoredClip[], string>()
+const cached = (map: WeakMap<readonly StoredClip[], string>, clips: StoredClip[], make: (a: { clips: StoredClip[] }) => string) => {
+  let v = map.get(clips)
+  if (v === undefined) { v = make({ clips }); map.set(clips, v) }
+  return v
+}
+
+/**
+ * An existing asset holding exactly these clips, or undefined. Used to avoid a second copy on re-import.
+ *
+ * Compared by shape first: a fingerprint reads every key of every clip, and building one for each asset in the
+ * library, for every file of a batch, was what froze Studio for seconds after a batch import's Add. Only an asset of
+ * the same shape is fingerprinted, once, and the files' own fingerprint only when there is such an asset.
+ */
 export function findEquivalentAnimation(assets: AnimationAsset[], clips: StoredClip[]): AnimationAsset | undefined {
-  const want = assetFingerprint({ clips })
-  return assets.find(a => assetFingerprint(a) === want)
+  const shape = cached(shapes, clips, assetShape)
+  let want: string | undefined
+  return assets.find(a => {
+    if (cached(shapes, a.clips, assetShape) !== shape) return false
+    want ??= cached(prints, clips, assetFingerprint)
+    return cached(prints, a.clips, assetFingerprint) === want
+  })
 }
 
 /**

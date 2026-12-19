@@ -165,7 +165,8 @@ describe('the import routes keep their fixes', () => {
     const source = read('src/features/animation/AnimationImportModal.tsx');
 
     expect(source).toContain("from '../../utils/clipNaming'");
-    expect(source).toContain('clipNameFromFile(c.name, pendingAnimationImport.fileName)');
+    // Each clip by the file it came from: one review holds every file of the selection.
+    expect(source).toContain('clipNameFromFile(c.name, c.file)');
     // The old local copy knew only `mixamo.com` and `Animation`, and could not be shared with the model
     // route — which is how the two doors came to name the same download differently.
     expect(source).not.toContain('function defaultClipName');

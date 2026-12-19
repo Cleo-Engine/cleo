@@ -396,6 +396,18 @@ export function withOverrides(rig: RigAsset, sourceRigId: string, overrides: Ret
   return next
 }
 
+/**
+ * Whether `next` is `prev` with only its clip list (`animationIds`) changed: a link or an unlink. Every other field
+ * must be the very same value, as `withAnimationRef` leaves it. No retarget reads the clip list, so such an edit keeps
+ * the retarget cache (see `updateRig`).
+ */
+export function onlyClipLinksChanged(prev: RigAsset, next: RigAsset): boolean {
+  if (prev === next) return false
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof RigAsset>
+  for (const key of keys) if (key !== 'animationIds' && prev[key] !== next[key]) return false
+  return true
+}
+
 /** Every override on `rig` cleared for one source rig — the "back to automatic" button. */
 export function withoutOverrides(rig: RigAsset, sourceRigId: string): RigAsset {
   if (!rig.retargets?.[sourceRigId]) return rig

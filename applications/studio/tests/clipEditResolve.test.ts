@@ -4,7 +4,7 @@ import { join } from 'path'
 import { mat4, quat } from 'gl-matrix'
 import { buildBoneMapping, resetClipEditWarnings } from 'cleo'
 import type { Skin } from 'cleo'
-import { registerRigResolver, registerPoseAssetResolver, resolveAnimationAsset, invalidateAnimationCache, postureBonesFor } from '../src/utils/animationResolve'
+import { registerRigResolver, registerPoseAssetResolver, resolveAnimationAsset, resolveModelAnimations, warmModelAnimation, invalidateAnimationCache, postureBonesFor } from '../src/utils/animationResolve'
 import { buildRigAsset, withPosture } from '../src/utils/rigAssets'
 import { edgesOfAsset } from '../src/utils/assetEdges'
 import { remapDeep, type Remaps } from '../src/utils/bundleMerge'
@@ -65,6 +65,29 @@ const chanFor = (clips: any[], node: number) =>
 beforeEach(() => {
   invalidateAnimationCache()
   resetClipEditWarnings()
+})
+
+// A batch import retargets each file onto the character between paints (`warmModelAnimation`), and links the whole
+// batch at the end, where `resolveModelAnimations` must then find every retarget in the cache rather than redo them in
+// one block. That only holds while the two read the same skeleton under the same key, so it is pinned here.
+describe('warmModelAnimation — a retarget made ahead of the link', () => {
+  const rig = () => ({ ...buildRigAsset('mannequin', STORED_SKIN, undefined, 'rig-1'), animationIds: ['anim-1'] })
+  const model = { id: 'hero', nodeJson: { model: { skin: STORED_SKIN } }, rigId: 'rig-1' }
+
+  it('fills the very entry the link reads', () => {
+    registerRigResolver(() => rig())
+    const asset = assetOf([leftArmClip()])
+    expect(warmModelAnimation(model, asset)).toBe(true)
+    const warmed = resolveAnimationAsset(asset, liveSkin(), model.id, model.rigId)
+    const linked = resolveModelAnimations(model, [asset])
+    // The same clip objects: read from the cache, not retargeted again.
+    expect(linked[0]).toBe(warmed[0] as any)
+  })
+
+  it('reports a model with no skeleton and caches nothing for it', () => {
+    registerRigResolver(() => rig())
+    expect(warmModelAnimation({ id: 'prop', nodeJson: { model: {} }, rigId: 'rig-1' }, assetOf([leftArmClip()]))).toBe(false)
+  })
 })
 
 describe('the edit stack in resolveAnimationAsset', () => {

@@ -12,7 +12,7 @@ import {
   AnimatedModel, buildBoneMapping, retargetAnimation, applyManualMapping, applyClipEdits, applyPoseOffset, Logger,
   type Animation, type BoneMapping, type ClipEdit, type Node, type PoseBone, type Skin,
 } from 'cleo'
-import { loadSkin, type AnimationAsset, type StoredClip } from './animationAssets'
+import { loadSkin, type AnimationAsset, type StoredClip, type StoredSkin } from './animationAssets'
 import { nodeByName, overridesFor, postureFor, type RetargetOverride, type RigAsset } from './rigAssets'
 import { posesForRig, resolvedPoseFor, type PoseAsset } from './poseAssets'
 import { skinnedModelJsonOf } from './modelClips'
@@ -22,6 +22,11 @@ const toMat4 = (a: number[]) => {
   const m = mat4.create()
   for (let i = 0; i < 16 && i < a.length; i++) m[i] = a[i]
   return m
+}
+
+/** A stored skeleton (a rig's, an asset's) as a live skin, or null. */
+export function skinOfStored(stored: StoredSkin | null | undefined): Skin | null {
+  return stored ? (loadSkin(stored, toMat4) as Skin) : null
 }
 
 /**
@@ -265,13 +270,29 @@ export function resolveModelAnimations(
   for (const id of ids) {
     const asset = animations.find(a => a.id === id)
     if (!asset) continue
-    // Corrections are read from the model's OWN skeleton's rig, which they map onto — `nativeRigId` when
-    // the model plays another skeleton. Passing `rigId` there would look the foreign rig's corrections up
-    // against itself, which is always empty.
-    const targetRigId = modelAsset.nativeRigId ?? modelAsset.rigId
-    out.push(...(resolveAnimationAsset(asset, skin, modelAsset.id, targetRigId) as unknown as StoredClip[]))
+    out.push(...(resolveAnimationAsset(asset, skin, modelAsset.id, correctionRigOf(modelAsset)) as unknown as StoredClip[]))
   }
   return out
+}
+
+// Corrections are read from the model's OWN skeleton's rig, which they map onto — `nativeRigId` when the model plays
+// another skeleton. Passing `rigId` there would look the foreign rig's corrections up against itself, which is always
+// empty.
+const correctionRigOf = (modelAsset: { rigId?: string; nativeRigId?: string }) => modelAsset.nativeRigId ?? modelAsset.rigId
+
+/**
+ * Retarget one animation asset onto a model asset NOW, into the cache {@link resolveModelAnimations} reads: the same
+ * skeleton, the same key and the same corrections, so linking the asset later costs no retarget. A batch import calls
+ * this file by file, between paints, instead of retargeting the whole batch in one block when it links. False when the
+ * model has no skeleton.
+ */
+export function warmModelAnimation(
+  modelAsset: { id: string; nodeJson: any; rigId?: string; nativeRigId?: string }, asset: AnimationAsset,
+): boolean {
+  const skin = modelAssetSkin(modelAsset)
+  if (!skin) return false
+  resolveAnimationAsset(asset, skin, modelAsset.id, correctionRigOf(modelAsset))
+  return true
 }
 
 /**
