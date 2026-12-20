@@ -357,8 +357,8 @@ manifest contract is newer than itself.
 | 62 | Sound surfaces (`config.audio.surfaces`, `config.audio.defaultSurface`), `FootstepsNode` (`footsteps`), a collider's `surface` and `impactSounds`, water's and a landscape material's sound surfaces, and impact sounds *(a v61 player has no surfaces: it loads every Footsteps node as a plain node, so characters walk in silence, and nothing knocks when it falls)* |
 | 63 | `MusicNode` (`music`: adaptive music, an embedded piece of music) and the `audio` event channel *(a v62 player loads every Music node as a plain node: the game plays no music, and no `@onMusicEvent` ever fires)* |
 | 64 | `DialogueNode` (`dialogue`), captions (`config.audio.captions`, a sample's `caption`, the player's choice in save slot `player-prefs`) *(a v63 player loads every Dialogue node as a plain node: nothing is said, and no caption ever shows)* |
-| … | Contracts 65 to 107 are described in `applications/studio/src/features/publish/playerContract.json`'s `_comment` |
-| **109** | Layout version 3: game.bin is an index whose scenes, templates, asset table, clips and shader library are records read as needed, each scene and the boot set list what they need (`deps`), and a publish keeps the data in pack files (`packs`). v108 is the motion database's tag spans *(a v107 player refuses version 3: "Unsupported application pack version 3")* |
+| … | Contracts 65 to 109 are described in `applications/studio/src/features/publish/playerContract.json`'s `_comment` |
+| **110** | Layout version 3: game.bin is an index whose scenes, templates, asset table, clips and shader library are records read as needed, each scene and the boot set list what they need (`deps`), and a publish keeps the data in pack files (`packs`) *(a v109 player refuses version 3: "Unsupported application pack version 3")* |
 
 ### What a build strips
 

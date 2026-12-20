@@ -14,7 +14,9 @@
 //     compares `JSON.stringify` output, so reordering an object's keys changes every model's and template's
 //     content hash and resyncs every placement on first open.
 //  2. Inflate restores the ORIGINAL JSON — plain `number[]` or typed arrays as they went in, base64
-//     strings, data URLs, in their original key order. A round trip must be byte-identical.
+//     strings, data URLs, in their original key order. A round trip must be byte-identical. One deliberate
+//     exception: a clip's keys always come back plain, because plain is what they are in every file; a typed
+//     run is only how Studio's library holds them in memory (animationStore.ts `typedAnimationKeys`).
 //  3. Float width is chosen per array by `narrowest`, never fixed: forcing f32 rewrites float64 values
 //     (animation samplers, baked foliage geometry), forcing f64 doubles the largest payload for nothing.
 //
@@ -303,18 +305,36 @@ export async function packPayloads<R>(roots: unknown[], sink: PayloadSink<R>): P
       if (Array.isArray(entry) && isNumberArray(entry[1])) replace(entry, 1, floats(entry[1]))
   }
 
+  /**
+   * A run of clip keys. Always packed as the plain numbers it holds, typed or not: a clip's keys are plain arrays in
+   * every file (the loaders and `toStoredClip` write them so), and Studio holds a library's keys in typed arrays only
+   * to keep them off the JavaScript heap (animationStore.ts `typedAnimationKeys`). So no `t` flag, and a short typed
+   * run is put back as a plain array where it stands, as a short plain one is left.
+   */
+  const keys = (owner: any, slot: string): void => {
+    const values = owner[slot]
+    if (!isNumberArray(values)) return
+    const array = narrowest(values)
+    if (array.byteLength < min) {
+      if (ArrayBuffer.isView(values)) owner[slot] = plainArray(values as unknown as ArrayLike<number>)
+      return
+    }
+    const ref = refOf(array)
+    owner[slot] = array instanceof Float64Array ? { $f64: ref } : { $f32: ref }
+  }
+
   /** One animation clip: the sampler keyframe times and values, the largest payload of all. */
   const packClip = (clip: any): void => {
     for (const sampler of (clip?.samplers ?? [])) {
       if (!sampler || typeof sampler !== 'object') continue
-      if (isNumberArray(sampler.input)) replace(sampler, 'input', floats(sampler.input))
-      if (isNumberArray(sampler.output)) replace(sampler, 'output', floats(sampler.output))
+      keys(sampler, 'input')
+      keys(sampler, 'output')
     }
     // Named curves (morph weights): keys like a sampler's.
     for (const curve of (clip?.curves ?? [])) {
       if (!curve || typeof curve !== 'object') continue
-      if (isNumberArray(curve.input)) replace(curve, 'input', floats(curve.input))
-      if (isNumberArray(curve.output)) replace(curve, 'output', floats(curve.output))
+      keys(curve, 'input')
+      keys(curve, 'output')
     }
   }
 

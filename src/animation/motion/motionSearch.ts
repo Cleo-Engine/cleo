@@ -11,9 +11,16 @@ import { BOX_LARGE, BOX_SMALL } from './motionBake';
 export interface MotionSearchOptions {
     /** Only frames sharing a tag with this mask; 0 allows every frame. */
     tagMask?: number;
+    /**
+     * Only frames of the databases in this mask, bits over `MotionTable.databaseNames` (a merged set's); 0 allows every
+     * database.
+     */
+    databaseMask?: number;
     /** Frames in [skipFrom, skipTo] are left out (the stretch being played, around where it is). */
     skipFrom?: number;
     skipTo?: number;
+    /** More frame windows `[from, to]` left out: what played a moment ago (a motion player's reselect history). */
+    skips?: readonly (readonly [number, number])[];
     /** A cost to beat: frames no better than this are not returned. */
     bestCost?: number;
     /**
@@ -108,11 +115,30 @@ function boxBound(min: Float32Array, max: Float32Array, box: number, dims: numbe
     return c;
 }
 
+/**
+ * Whether frame `f` keeps the tags in `mask` for the table's tag tail: a stretch tag ending within it is no frame to
+ * switch to, as the last moments of a stretch are not. Searchable frames are that far from their stretch's end, so the
+ * frame looked at is in the same stretch.
+ */
+function tagsHold(table: MotionTable, f: number, mask: number): boolean {
+    const ahead = f + (table.tagTail ?? 0);
+    return (table.frameTags[ahead < table.frames ? ahead : table.frames - 1] & mask) !== 0;
+}
+
+/** Whether frame `f` lies in one of the windows. */
+function skipped(skips: readonly (readonly [number, number])[], f: number): boolean {
+    for (const w of skips) if (f >= w[0] && f <= w[1]) return true;
+    return false;
+}
+
 /** The nearest searchable frame to `query` that the options allow. */
 export function searchMotion(table: MotionTable, query: ArrayLike<number>, opts: MotionSearchOptions = {}): MotionMatch {
     const { dims, frames, features: F, searchable, frameTags, boxes } = table;
     const mask = opts.tagMask ?? 0;
+    const dbMask = table.frameDatabases && table.databaseNames?.length ? (opts.databaseMask ?? 0) : 0;
+    const frameDatabases = table.frameDatabases;
     const skipFrom = opts.skipFrom ?? -1, skipTo = opts.skipTo ?? -2;
+    const skips = opts.skips?.length ? opts.skips : null;
     let best = opts.bestCost ?? Infinity;
     let bestFrame = -1;
     // A bias or an attribute adds to a frame's cost, and to a box's least cost: none (the usual case) costs nothing.
@@ -120,18 +146,19 @@ export function searchMotion(table: MotionTable, query: ArrayLike<number>, opts:
     const attrs = opts.attributes;
     const largeCount = Math.ceil(frames / BOX_LARGE);
     for (let L = 0; L < largeCount; L++) {
-        if (!boxes.largeSearchable[L] || (mask && !(boxes.largeTags[L] & mask))) continue;
+        if (!boxes.largeSearchable[L] || (mask && !(boxes.largeTags[L] & mask)) || (dbMask && !(boxes.largeDatabases[L] & dbMask))) continue;
         const lx = extra ? boxExtra(table, boxes.largeBias, boxes.largeValues, L, attrs) : 0;
         if (lx + boxBound(boxes.largeMin, boxes.largeMax, L, dims, query, best - lx) >= best) continue;
         const smallFrom = L * (BOX_LARGE / BOX_SMALL);
         const smallTo = Math.min(Math.ceil(frames / BOX_SMALL), smallFrom + BOX_LARGE / BOX_SMALL);
         for (let S = smallFrom; S < smallTo; S++) {
-            if (!boxes.smallSearchable[S] || (mask && !(boxes.smallTags[S] & mask))) continue;
+            if (!boxes.smallSearchable[S] || (mask && !(boxes.smallTags[S] & mask)) || (dbMask && !(boxes.smallDatabases[S] & dbMask))) continue;
             const sx = extra ? boxExtra(table, boxes.smallBias, boxes.smallValues, S, attrs) : 0;
             if (sx + boxBound(boxes.smallMin, boxes.smallMax, S, dims, query, best - sx) >= best) continue;
             const fTo = Math.min(frames, (S + 1) * BOX_SMALL);
             for (let f = S * BOX_SMALL; f < fTo; f++) {
-                if (!searchable[f] || (mask && !(frameTags[f] & mask)) || (f >= skipFrom && f <= skipTo)) continue;
+                if (!searchable[f] || (mask && (!(frameTags[f] & mask) || !tagsHold(table, f, mask))) || (f >= skipFrom && f <= skipTo)) continue;
+                if ((dbMask && !(frameDatabases[f] & dbMask)) || (skips && skipped(skips, f))) continue;
                 const o = f * dims;
                 let c = extra ? frameExtra(table, f, attrs) : 0;
                 for (let d = 0; d < dims; d++) {
@@ -149,10 +176,12 @@ export function searchMotion(table: MotionTable, query: ArrayLike<number>, opts:
 /** The same search over every frame with no pruning: what {@link searchMotion} must agree with. */
 export function searchMotionBrute(table: MotionTable, query: ArrayLike<number>, opts: MotionSearchOptions = {}): MotionMatch {
     const mask = opts.tagMask ?? 0;
+    const dbMask = table.databaseNames?.length ? (opts.databaseMask ?? 0) : 0;
     const skipFrom = opts.skipFrom ?? -1, skipTo = opts.skipTo ?? -2;
     let best = opts.bestCost ?? Infinity, bestFrame = -1;
     for (let f = 0; f < table.frames; f++) {
-        if (!table.searchable[f] || (mask && !(table.frameTags[f] & mask)) || (f >= skipFrom && f <= skipTo)) continue;
+        if (!table.searchable[f] || (mask && (!(table.frameTags[f] & mask) || !tagsHold(table, f, mask))) || (f >= skipFrom && f <= skipTo)) continue;
+        if ((dbMask && !(table.frameDatabases[f] & dbMask)) || (opts.skips && skipped(opts.skips, f))) continue;
         const c = frameCost(table, query, f) + frameExtra(table, f, opts.attributes);
         if (c < best) { best = c; bestFrame = f; }
     }
@@ -170,7 +199,7 @@ export function motionTagMask(table: Pick<MotionTable, 'tags'>, names: readonly 
  * Write the trajectory part of a query, in place: `positions` and `directions` are `[x, z]` per trajectory time in
  * the character's frame (x across, z ahead), raw; they are centred and scaled as the table's are.
  */
-export function setQueryTrajectory(table: MotionTable, query: Float32Array, positions: ArrayLike<number>, directions: ArrayLike<number>): void {
+export function setQueryTrajectory(table: MotionTable, query: Float32Array, positions: ArrayLike<number>, directions: ArrayLike<number>, history?: ArrayLike<number>): void {
     const T = table.settings.trajectory.times.length;
     const o = table.trajectoryOffset;
     for (let i = 0; i < 2 * T; i++) {
@@ -178,4 +207,9 @@ export function setQueryTrajectory(table: MotionTable, query: Float32Array, posi
         const j = o + 2 * T + i;
         query[j] = ((directions[i] ?? 0) - table.mean[j]) * table.scale[j];
     }
+    // Where it was (x, z per second back, furthest first); without one known, the frame's own stays in the query.
+    const h = table.historyOffset ?? -1;
+    if (h < 0 || !history) return;
+    const H = 2 * table.settings.trajectory.history.length;
+    for (let i = 0; i < H && i < history.length; i++) query[h + i] = (history[i] - table.mean[h + i]) * table.scale[h + i];
 }

@@ -20,6 +20,9 @@ console.log(`%cCLEO ENGINE%c ${VERSION_LABEL}`, 'font-weight:600;letter-spacing:
 // application's.
 const docsKeysEnabled = () => !InputSystem.instance.preventDefault;
 
+// The code arrived and runs: index.html's guard may count afresh the next time a load fails.
+try { sessionStorage.removeItem('cleo:boot-retries'); } catch { /* storage refused: the guard counts nothing */ }
+
 const rootElement = document.getElementById('root');
 if (rootElement) {
     const root = ReactDOM.createRoot(rootElement);

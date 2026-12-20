@@ -3,7 +3,7 @@ import type { Animation, Skin } from '../animatedModel';
 import { humanoidRigOf } from '../animationRetarget';
 import { clipDuration, mirrorClip, rootMotionNodeOf } from '../clipEdit';
 import { findKey } from '../keyframes';
-import { entryBiasAt, entrySpans, entryValueAt, inSpans, motionDatabaseKey, motionSettings, motionTags, type MotionDatabase, type MotionDatabaseEntry, type MotionJump, type MotionSettings, type MotionTraverse } from './motionDatabase';
+import { MAX_MOTION_TAGS, entryBiasAt, entrySpans, entryValueAt, inSpans, mirroredTag, motionDatabaseKey, motionDatabaseNames, motionSettings, motionTags, type MotionDatabase, type MotionDatabaseEntry, type MotionJump, type MotionSettings, type MotionTraverse } from './motionDatabase';
 
 // ---------------------------------------------------------------------------
 // Baking a motion database: every frame of every stretch it names, measured on the skeleton that plays it.
@@ -32,10 +32,15 @@ export interface MotionRange {
     /** Its first frame's index, and how many frames it has. */
     first: number;
     count: number;
-    /** Its tags, as a mask over {@link MotionTable.tags}. */
+    /**
+     * Its tags, as a mask over {@link MotionTable.tags}: every tag any of its frames carries (its entry's, and the
+     * stretch tags covering any part of it). What each frame carries is {@link MotionTable.frameTags}.
+     */
     tags: number;
     /** Whether it is the mirror image of its clip. */
     mirrored: boolean;
+    /** Its database, as a bit over {@link MotionTable.databaseNames}: 0 in a database of its own. */
+    databases: number;
     /** The obstacle it vaults or climbs, from its database entry. */
     traverse?: MotionTraverse;
     /** The jump it makes, from its database entry. */
@@ -55,6 +60,12 @@ export interface MotionTable {
     groups: MotionGroup[];
     /** Where the trajectory starts in a frame's features: positions (x, z per time), then directions. */
     trajectoryOffset: number;
+    /** Where the path history starts (x, z per second back, furthest first); -1 without one. */
+    historyOffset: number;
+    /** The databases a merged set's frames come from (`mergeMotionDatabases`); empty for a database of its own. */
+    databaseNames: string[];
+    /** Per frame, its database as a bit over {@link databaseNames} (0 for a database of its own). */
+    frameDatabases: Uint32Array;
     /** The clips frames play from: the database's, then their mirror images. */
     clips: Animation[];
     ranges: MotionRange[];
@@ -62,6 +73,11 @@ export interface MotionTable {
     frameRange: Uint32Array;
     frameTags: Uint32Array;
     searchable: Uint8Array;
+    /**
+     * Frames ahead of a frame a search under tags may switch to that must carry one of them too: the stretch's
+     * last moments are never switched to (`searchable`), and neither are a stretch tag's.
+     */
+    tagTail: number;
     /** Per frame, the smoothed character frame in model space: x, z, yaw (radians, 0 faces +Z). */
     root: Float32Array;
     /**
@@ -83,7 +99,10 @@ export interface MotionTable {
     /** The attributes the frames carry (the database's, in order), and frames × attributes of their values. */
     attributes: string[];
     values: Float32Array;
+    /** The tags a frame's mask names, bit `i` being `tags[i]`: the database's first {@link MAX_MOTION_TAGS}. */
     tags: string[];
+    /** The database's tags past {@link MAX_MOTION_TAGS}: no frame carries them, and no state can search them. */
+    droppedTags: string[];
     /** The node carrying the clips' travel, and the static model transform of the nodes above it. */
     rootNode: number | null;
     rootParent: mat4;
@@ -99,8 +118,9 @@ export interface MotionBoxes {
     /** Per box: the least bias of its frames, and per attribute the span of their values (attributes × 2: min, max). */
     smallBias: Float32Array; largeBias: Float32Array;
     smallValues: Float32Array; largeValues: Float32Array;
-    /** Per box: the union of its frames' tags, and whether any of them is searchable. */
+    /** Per box: the union of its frames' tags and databases, and whether any of them is searchable. */
     smallTags: Uint32Array; largeTags: Uint32Array;
+    smallDatabases: Uint32Array; largeDatabases: Uint32Array;
     smallSearchable: Uint8Array; largeSearchable: Uint8Array;
 }
 
@@ -112,6 +132,48 @@ const ROOT_SMOOTHING = 0.4;
 
 /** Suffix naming a mirrored clip in {@link MotionTable.clips}. */
 export const MIRROR_SUFFIX = ' (mirror)';
+
+/**
+ * Mirror images made, per skeleton, by the keyframes they mirror (a clip's `samplers`, which a copy of the clip
+ * shares): a bake again (another clip set, a database edited) reuses them instead of mirroring every long take anew,
+ * and tables baked from the same clips share one copy of each.
+ */
+const mirrors = new WeakMap<Skin, WeakMap<object, { from: Animation; clip: Animation }>>();
+/** What of a clip its mirror image is made from besides its keyframes: a change to any of them mirrors it again. */
+const MIRRORED_FROM = ['channels', 'footLocks', 'events', 'rootMotion'] as const;
+function mirrorOf(base: Animation, skin: Skin): Animation {
+    let bySkin = mirrors.get(skin);
+    if (!bySkin) { bySkin = new WeakMap(); mirrors.set(skin, bySkin); }
+    const key = (base.samplers ?? base) as object;
+    let hit = bySkin.get(key);
+    if (!hit || MIRRORED_FROM.some(k => (hit!.from as any)[k] !== (base as any)[k])) {
+        hit = { from: base, clip: { ...packedKeys(mirrorClip(base, skin)), name: base.name + MIRROR_SUFFIX } };
+        bySkin.set(key, hit);
+    }
+    return hit.clip.name === base.name + MIRROR_SUFFIX ? hit.clip : { ...hit.clip, name: base.name + MIRROR_SUFFIX };
+}
+
+/**
+ * `clip` with its keyframes in typed arrays: values as float32 (what the animator plays them at anyway), times as
+ * float64, and one times array for all the channels whose times are equal. A mirror image is the engine's alone,
+ * never saved, and held while its table is: kept as plain arrays a long take's image costs twice its float32 size,
+ * all of it on the JavaScript heap.
+ */
+function packedKeys(clip: Animation): Animation {
+    if (!clip.samplers?.length) return clip;
+    const times: Float64Array[] = [];
+    const sameTimes = (a: Float64Array, b: ArrayLike<number>) => {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+        return true;
+    };
+    const samplers = clip.samplers.map(s => {
+        let input = times.find(t => sameTimes(t, s.input));
+        if (!input) { input = new Float64Array(s.input); times.push(input); }
+        return { ...s, input: input as unknown as number[], output: new Float32Array(s.output) as unknown as number[] };
+    });
+    return { ...clip, samplers };
+}
 
 // ---- posing only the bones that are measured ------------------------------------------------------------------
 
@@ -276,7 +338,10 @@ export interface MotionBakeSource {
  */
 export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): MotionTable {
     const settings = motionSettings(db);
-    const tags = motionTags(db);
+    const allTags = motionTags(db);
+    // A frame's tags are bits of 32: the tags past that many tag nothing (1 << 32 would alias the first tag's bit).
+    const tags = allTags.slice(0, MAX_MOTION_TAGS), droppedTags = allTags.slice(MAX_MOTION_TAGS);
+    const bitOf = (t: string) => { const i = tags.indexOf(t); return i >= 0 ? 1 << i : 0; };
     const skin = source.skin;
     const clipOf = typeof source.clips === 'function' ? source.clips : (n: string) => (source.clips as ReadonlyMap<string, Animation>).get(n);
     const rig = humanoidRigOf(skin);
@@ -297,11 +362,22 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
     const trajectoryOffset = dims;
     add('trajectory position', 2 * times.length, settings.trajectory.position);
     add('trajectory direction', 2 * times.length, settings.trajectory.direction);
+    const history = settings.trajectory.history;
+    const historyOffset = dims;
+    if (history.length && settings.trajectory.historyWeight > 0) add('path history', 2 * history.length, settings.trajectory.historyWeight);
+    const historyUsed = history.length && settings.trajectory.historyWeight > 0 ? history : [];
+    // The databases a merged set's entries come from (mergeMotionDatabases): a frame's is a bit of `frameDatabases`.
+    const databaseNames = motionDatabaseNames(db);
+    const databaseBit = (name: string | undefined) => { const i = name ? databaseNames.indexOf(name) : -1; return i >= 0 ? (1 << i) >>> 0 : 0; };
 
     const clips: Animation[] = [];
     const ranges: MotionRange[] = [];
     const missing: string[] = [];
-    const rows: { raw: Float32Array; root: Float32Array; floor?: Float32Array; range: number; searchable: Uint8Array; entry: MotionDatabaseEntry }[] = [];
+    const rows: {
+        raw: Float32Array; root: Float32Array; floor?: Float32Array; range: number; searchable: Uint8Array; entry: MotionDatabaseEntry
+        /** The entry's own tags (every frame), and its stretch tags: a bit and where it holds. */
+        own: number; spanTags: [number, [number, number][]][]
+    }[] = [];
     const footL = rig.get('foot.L'), footR = rig.get('foot.R');
     let frames = 0;
     let rootNode: number | null = null;
@@ -317,14 +393,22 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
             if (!base) { if (!missing.includes(entry.clip)) missing.push(entry.clip); continue; }
             const duration = clipDuration(base);
             const spans = entrySpans(entry, duration, 2 / rate);
-            const tagMask = (entry.tags ?? []).reduce((m, t) => m | (1 << tags.indexOf(t)), 0);
+            // A mirror image carries its tags with their sides swapped (`mirroredTag`): its walk to the left goes right.
+            const tagsOf = (side: (t: string) => string) => ({
+                own: (entry.tags ?? []).reduce((m, t) => m | bitOf(side(t)), 0),
+                spanTags: Object.entries(entry.tagSpans ?? {})
+                    .map(([t, s]) => [bitOf(side(t)), (s ?? []).map(([a, b]) => [Math.min(a, b), Math.max(a, b)] as [number, number])] as [number, [number, number][]])
+                    .filter(([bit, s]) => bit !== 0 && s.length > 0),
+            });
+            const straight = tagsOf(t => t), flipped = entry.mirror ? tagsOf(mirroredTag) : straight;
             const variants: { clip: Animation; mirrored: boolean }[] = [{ clip: base, mirrored: false }];
             if (entry.mirror) {
                 let m = mirrored.get(base);
-                if (!m) { m = { ...mirrorClip(base, skin), name: base.name + MIRROR_SUFFIX }; mirrored.set(base, m); }
+                if (!m) { m = mirrorOf(base, skin); mirrored.set(base, m); }
                 variants.push({ clip: m, mirrored: true });
             }
             for (const v of variants) {
+                const { own, spanTags } = v.mirrored ? flipped : straight;
                 if (rootNode === null) rootNode = rootMotionNodeOf(v.clip, skin);
                 const feet = entry.traverse && footL !== undefined && footR !== undefined ? [footL, footR] : [];
                 const poser = new ChainPoser(skin, v.clip, [hips, legL, legR, ...bones.map(b => b.node!), ...feet]);
@@ -332,14 +416,17 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
                 for (const [start, end] of single ? spans.slice(0, 1) : spans) {
                     const count = Math.floor((end - start) * rate + 1e-6) + 1;
                     const rangeIndex = ranges.length;
+                    // The stretch's tags: the entry's, and every stretch tag that covers any of it.
+                    const tagMask = spanTags.reduce((m, [bit, s]) => (s.some(([a, b]) => a <= end && b >= start) ? m | bit : m), own);
                     ranges.push({
-                        clip: indexOf(v.clip), start, end, first: frames, count, tags: tagMask, mirrored: v.mirrored,
+                        clip: indexOf(v.clip), start, end, first: frames, count, tags: tagMask, mirrored: v.mirrored, databases: databaseBit(entry.database),
                         ...(entry.traverse ? { traverse: { ...entry.traverse } } : {}), ...(entry.jump ? { jump: { ...entry.jump } } : {}),
                     });
                     const spec = { start, count, rate, end, tail };
-                    const row = bakeRange(poser, spec, { hips, legL, legR, bones: bones.map(b => ({ node: b.node!, position: b.position > 0, velocity: b.velocity > 0 })), hipsVelocity: settings.hipsVelocity > 0, times, dims, trajectoryOffset }, rangeIndex);
-                    rows.push(feet.length ? { ...row, entry, floor: bakeFloor(poser, feet, spec) }
-                        : entry.jump ? { ...row, entry, floor: bakeFlight(poser, hips, spec, entry.jump) } : { ...row, entry });
+                    const row = bakeRange(poser, spec, { hips, legL, legR, bones: bones.map(b => ({ node: b.node!, position: b.position > 0, velocity: b.velocity > 0 })), hipsVelocity: settings.hipsVelocity > 0, times, dims, trajectoryOffset, history: historyUsed, historyOffset }, rangeIndex);
+                    const tagged = { ...row, entry, own, spanTags };
+                    rows.push(feet.length ? { ...tagged, floor: bakeFloor(poser, feet, spec) }
+                        : entry.jump ? { ...tagged, floor: bakeFlight(poser, hips, spec, entry.jump) } : tagged);
                     frames += count;
                 }
             }
@@ -352,6 +439,7 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
     const floor = new Float32Array(frames);
     const frameRange = new Uint32Array(frames);
     const frameTags = new Uint32Array(frames);
+    const frameDatabases = new Uint32Array(frames);
     const searchable = new Uint8Array(frames);
     const frameBias = new Float32Array(frames);
     const hold = new Uint8Array(frames);
@@ -366,7 +454,15 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
         if (row.floor) floor.set(row.floor, at);
         searchable.set(row.searchable, at);
         frameRange.fill(row.range, at, at + range.count);
-        frameTags.fill(range.tags, at, at + range.count);
+        frameDatabases.fill(range.databases, at, at + range.count);
+        // Its tags, frame by frame: the entry's own, and the stretch tags covering each frame's time.
+        if (!row.spanTags.length) frameTags.fill(row.own, at, at + range.count);
+        else for (let k = 0; k < range.count; k++) {
+            const t = Math.min(range.end, range.start + k / rate);
+            let m = row.own;
+            for (const [bit, s] of row.spanTags) if (inSpans(s, t)) m |= bit;
+            frameTags[at + k] = m;
+        }
         // The entry's metadata, frame by frame: its bias, where it may not be switched to and where it plays through,
         // and its attributes' values (the same on its mirror image: a slope climbed mirrored is still climbed).
         const e = row.entry;
@@ -403,10 +499,11 @@ export function bakeMotionTable(db: MotionDatabase, source: MotionBakeSource): M
     }
 
     return {
-        key: motionDatabaseKey(db), settings, dims, frames, features, mean, scale, groups, trajectoryOffset,
-        clips, ranges, frameRange, frameTags, searchable, root, floor, frameBias, anyBias: frameBias.some(b => b !== 0), hold, attributes, values, tags,
+        key: motionDatabaseKey(db), settings, dims, frames, features, mean, scale, groups, trajectoryOffset, historyOffset: historyUsed.length ? historyOffset : -1,
+        databaseNames, frameDatabases,
+        clips, ranges, frameRange, frameTags, searchable, tagTail: Math.floor((0.2 + settings.searchInterval) * rate + 1e-6), root, floor, frameBias, anyBias: frameBias.some(b => b !== 0), hold, attributes, values, tags, droppedTags,
         rootNode, rootParent: rootNode !== null ? restParentTransform(skin, rootNode) : mat4.create(),
-        missing, boxes: buildBoxes(features, dims, frames, frameTags, searchable, frameBias, values, A),
+        missing, boxes: buildBoxes(features, dims, frames, frameTags, searchable, frameBias, values, A, frameDatabases),
     };
 }
 
@@ -415,17 +512,23 @@ interface Layout {
     hips: number; legL: number; legR: number;
     bones: { node: number; position: boolean; velocity: boolean }[];
     hipsVelocity: boolean; times: number[]; dims: number; trajectoryOffset: number;
+    /** Seconds back of the path history, furthest first, and where its features start. */
+    history: number[]; historyOffset: number;
 }
 
-// One stretch: pose it frame by frame, smooth its path, and write its raw features.
+// One stretch: pose it frame by frame, smooth its path, and write its raw features. With a path history, the clip is
+// posed back before the stretch starts too (as far as the clip goes), so a frame near its start knows where it came from.
 function bakeRange(poser: ChainPoser, r: RangeSpec, l: Layout, range: number): { raw: Float32Array; root: Float32Array; range: number; searchable: Uint8Array } {
     const n = r.count;
+    const back = l.history.length ? Math.round(l.history[0] * r.rate) : 0;
+    const pre = Math.max(0, Math.min(back, Math.floor(r.start * r.rate + 1e-6)));
+    const N = n + pre;
     const tracked = [l.hips, ...l.bones.map(b => b.node)];
-    const pos = tracked.map(() => new Float64Array(n * 3));
-    const px = new Float64Array(n), pz = new Float64Array(n), fx = new Float64Array(n), fz = new Float64Array(n);
+    const pos = tracked.map(() => new Float64Array(N * 3));
+    const px = new Float64Array(N), pz = new Float64Array(N), fx = new Float64Array(N), fz = new Float64Array(N);
     const a = vec3.create(), b = vec3.create(), p = vec3.create();
-    for (let k = 0; k < n; k++) {
-        poser.pose(Math.min(r.end, r.start + k / r.rate));
+    for (let k = 0; k < N; k++) {
+        poser.pose(Math.max(0, Math.min(r.end, r.start + (k - pre) / r.rate)));
         tracked.forEach((node, i) => { poser.position(node, p); pos[i][k * 3] = p[0]; pos[i][k * 3 + 1] = p[1]; pos[i][k * 3 + 2] = p[2]; });
         px[k] = pos[0][k * 3]; pz[k] = pos[0][k * 3 + 2];
         // Facing: up × (right hip − left hip), on the ground.
@@ -437,25 +540,27 @@ function bakeRange(poser: ChainPoser, r: RangeSpec, l: Layout, range: number): {
     const half = Math.max(0, Math.round(ROOT_SMOOTHING * r.rate / 2));
     const sx = smoothed(px, half), sz = smoothed(pz, half);
     const sfx = smoothed(fx, half), sfz = smoothed(fz, half);
-    const root = new Float32Array(n * 3);
-    for (let k = 0; k < n; k++) {
+    const ext = new Float32Array(N * 3);
+    for (let k = 0; k < N; k++) {
         const len = Math.hypot(sfx[k], sfz[k]) || 1;
         sfx[k] /= len; sfz[k] /= len;
-        root[k * 3] = sx[k]; root[k * 3 + 1] = sz[k]; root[k * 3 + 2] = Math.atan2(sfx[k], sfz[k]);
+        ext[k * 3] = sx[k]; ext[k * 3 + 1] = sz[k]; ext[k * 3 + 2] = Math.atan2(sfx[k], sfz[k]);
     }
+    const root = ext.slice(pre * 3);
 
     const raw = new Float32Array(n * l.dims);
     const searchable = new Uint8Array(n);
     const steps = l.times.map(t => Math.round(t * r.rate));
+    const backSteps = l.history.map(t => Math.round(t * r.rate));
     for (let k = 0; k < n; k++) {
-        const o = k * l.dims;
+        const K = k + pre, o = k * l.dims;
         const yaw = root[k * 3 + 2], c = Math.cos(yaw), s = Math.sin(yaw);
         const ox = root[k * 3], oz = root[k * 3 + 1];
         // Into the character's frame: x across, z ahead (the inverse of the engine's yaw turn).
         const local = (x: number, z: number): [number, number] => [x * c - z * s, x * s + z * c];
         let d = 0;
         const velocityOf = (arr: Float64Array, out: number[]) => {
-            const k0 = Math.max(0, k - 1), k1 = Math.min(n - 1, k + 1);
+            const k0 = Math.max(pre, K - 1), k1 = Math.min(N - 1, K + 1);
             const span = (k1 - k0) / r.rate || 1;
             out[0] = (arr[k1 * 3] - arr[k0 * 3]) / span; out[1] = (arr[k1 * 3 + 1] - arr[k0 * 3 + 1]) / span; out[2] = (arr[k1 * 3 + 2] - arr[k0 * 3 + 2]) / span;
         };
@@ -463,8 +568,8 @@ function bakeRange(poser: ChainPoser, r: RangeSpec, l: Layout, range: number): {
         l.bones.forEach((bone, i) => {
             const arr = pos[i + 1];
             if (bone.position) {
-                const [x, z] = local(arr[k * 3] - ox, arr[k * 3 + 2] - oz);
-                raw[o + d++] = x; raw[o + d++] = arr[k * 3 + 1]; raw[o + d++] = z;
+                const [x, z] = local(arr[K * 3] - ox, arr[K * 3 + 2] - oz);
+                raw[o + d++] = x; raw[o + d++] = arr[K * 3 + 1]; raw[o + d++] = z;
             }
             if (bone.velocity) {
                 velocityOf(arr, v);
@@ -486,6 +591,13 @@ function bakeRange(poser: ChainPoser, r: RangeSpec, l: Layout, range: number): {
             const [dx, dz] = local(Math.sin(root[j * 3 + 2]), Math.cos(root[j * 3 + 2]));
             raw[o + l.trajectoryOffset + 2 * T + i * 2] = dx;
             raw[o + l.trajectoryOffset + 2 * T + i * 2 + 1] = dz;
+        }
+        // Where it was: back along its own path, as far as the clip goes.
+        for (let i = 0; i < backSteps.length; i++) {
+            const J = Math.max(0, K - backSteps[i]);
+            const [x, z] = local(ext[J * 3] - ox, ext[J * 3 + 1] - oz);
+            raw[o + l.historyOffset + i * 2] = x;
+            raw[o + l.historyOffset + i * 2 + 1] = z;
         }
         searchable[k] = r.end - (r.start + k / r.rate) >= r.tail ? 1 : 0;
     }
@@ -587,12 +699,13 @@ export function floorAt(table: MotionTable, rangeIndex: number, time: number): n
 }
 
 function buildBoxes(features: Float32Array, dims: number, frames: number, tags: Uint32Array, searchable: Uint8Array,
-    bias: Float32Array, values: Float32Array, attributes: number): MotionBoxes {
+    bias: Float32Array, values: Float32Array, attributes: number, databases: Uint32Array): MotionBoxes {
     const make = (size: number) => {
         const count = Math.ceil(frames / size);
         const min = new Float32Array(count * dims).fill(Infinity);
         const max = new Float32Array(count * dims).fill(-Infinity);
         const boxTags = new Uint32Array(count);
+        const boxDatabases = new Uint32Array(count);
         const any = new Uint8Array(count);
         const boxBias = new Float32Array(count).fill(Infinity);
         const boxValues = new Float32Array(count * attributes * 2);
@@ -600,6 +713,7 @@ function buildBoxes(features: Float32Array, dims: number, frames: number, tags: 
         for (let f = 0; f < frames; f++) {
             const bi = Math.floor(f / size);
             boxTags[bi] |= tags[f];
+            boxDatabases[bi] |= databases[f];
             if (searchable[f]) any[bi] = 1;
             for (let d = 0; d < dims; d++) {
                 const x = features[f * dims + d];
@@ -613,12 +727,12 @@ function buildBoxes(features: Float32Array, dims: number, frames: number, tags: 
                 if (v > boxValues[o + 1]) boxValues[o + 1] = v;
             }
         }
-        return { min, max, tags: boxTags, any, bias: boxBias, values: boxValues };
+        return { min, max, tags: boxTags, databases: boxDatabases, any, bias: boxBias, values: boxValues };
     };
     const s = make(BOX_SMALL), L = make(BOX_LARGE);
     return {
-        smallMin: s.min, smallMax: s.max, smallTags: s.tags, smallSearchable: s.any, smallBias: s.bias, smallValues: s.values,
-        largeMin: L.min, largeMax: L.max, largeTags: L.tags, largeSearchable: L.any, largeBias: L.bias, largeValues: L.values,
+        smallMin: s.min, smallMax: s.max, smallTags: s.tags, smallSearchable: s.any, smallBias: s.bias, smallValues: s.values, smallDatabases: s.databases,
+        largeMin: L.min, largeMax: L.max, largeTags: L.tags, largeSearchable: L.any, largeBias: L.bias, largeValues: L.values, largeDatabases: L.databases,
     };
 }
 

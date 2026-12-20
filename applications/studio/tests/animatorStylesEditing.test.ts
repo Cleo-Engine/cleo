@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AnimationStateMachine, AnimationStyle } from 'cleo'
 import {
-  addStyle, machineMotionTags, machineSearchedTags, moveStyle, patchStyle, removeStyle, renameSwap, styleCondition,
+  addStyle, machineMotionTags, machineSearchedTags, machineSetDatabases, moveStyle, patchStyle, removeStyle, renameSwap, styleCondition,
   styleSummary, withClipSwap, withTagSwap,
 } from '../src/features/animation/styles'
 
@@ -50,5 +50,20 @@ describe('animator styles, edited', () => {
     const db = { id: 'db', name: 'Moves', database: { entries: [{ clip: 'A', tags: ['walk', 'run'] }, { clip: 'B', tags: ['hurt-walk'] }] } } as any
     expect(machineSearchedTags(sm)).toEqual(['walk', 'run'])
     expect(machineMotionTags(sm, [db, { ...db, id: 'other', database: { entries: [{ clip: 'C', tags: ['swim'] }] } }]).sort()).toEqual(['hurt-walk', 'run', 'walk'])
+  })
+
+  it('offers the databases the motion states search as sets, and says which a style searches', () => {
+    const asset = (id: string, name: string) => ({ id, name, rigId: 'r', database: { entries: [] } }) as any
+    const sm = {
+      parameters: [], transitions: [],
+      states: [
+        { name: 'Ground', clipName: '', loop: true, speed: 1, motion: { databaseId: 'a', databaseIds: ['a', 'b'] } },
+        { name: 'Air', clipName: '', loop: false, speed: 1, motion: { databaseId: 'c', databaseIds: ['c', 'b'] } },
+        { name: 'Alone', clipName: '', loop: true, speed: 1, motion: { databaseId: 'd' } },
+      ],
+    } as unknown as AnimationStateMachine
+    expect(machineSetDatabases(sm, [asset('a', 'Idle'), asset('b', 'Walk'), asset('c', 'Jumps'), asset('d', 'Solo')])).toEqual(['Idle', 'Walk', 'Jumps'])
+    expect(styleSummary({ name: 'Idle', databases: ['Idle', 'Jumps'] })).toBe('searches Idle, Jumps')
+    expect(styleSummary({ name: 'Hurt', databases: ['Idle'], tags: { walk: ['hurt'] } })).toBe('searches Idle; swaps 1 tag')
   })
 })

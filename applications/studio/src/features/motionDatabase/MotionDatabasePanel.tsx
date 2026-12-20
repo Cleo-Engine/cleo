@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  entrySpans, extrapolatePath, humanoidSlotOf, measureClipSlope, motionSettings, motionTableFor, searchMotion,
+  MAX_MOTION_TAGS, entrySpans, extrapolatePath, humanoidSlotOf, measureClipSlope, motionSettings, motionTableFor, searchMotion,
   type AnimatedModel, type Animator, type MotionAttribute, type MotionDatabase, type MotionDatabaseEntry, type ModelNode, type PredictedPath,
 } from 'cleo'
-import { Button, CloseIcon, Collapsable, ComboPanel, DocScope, Field, Hint, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, NumberInput, OptionalNumberInput, Popover, Select, TextInput, cn, type ComboChoice } from '@cleo/app-kit/ui'
+import { Button, CloseIcon, Collapsable, ComboPanel, DocScope, Field, Hint, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, NumberInput, OptionalNumberInput, Popover, Select, TextInput, WarningIcon, cn, type ComboChoice } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { firstSkinnedModelNode } from '../../utils/animationFields'
 import { databaseTags } from '../../utils/motionDatabases'
-import { machinesInNodeJson } from '../../utils/projectTriggers'
 import { useMotionDatabaseSession } from './MotionDatabaseContext'
 import TagChips from './TagChips'
-import { tagUse, tagUseText, unusedTagReason, type NamedMachine, type TagUse } from './tagUse'
+import { tagUseText, unusedTagReason, type TagUse } from './tagUse'
+import { overLimitReason, tagSuggestions, tagsFull, useDatabaseTagUse } from './useTagUse'
 import { AddAllIcon, AddIcon, AttributeIcon, JumpIcon, MeasureIcon, MirrorIcon, ObstacleIcon, SaveDiskIcon, SlopeIcon, SteerIcon } from './motionDatabaseIcons'
-import { withWholeValue } from './spans'
+import { stretchTagSeconds, stretchTags, tagLane, withSpans, withWholeValue } from './spans'
 
 // The motion database tab's Properties: the clips it plays (picked here, played in the viewport and their stretches
 // marked on the Timeline below it), with what tags and mirrored or not; how it matches (the weight of each thing it
@@ -28,10 +28,47 @@ const joinedItem = 'flex h-6 w-7 items-center justify-center text-muted hover:bg
 const withTags = (entry: MotionDatabaseEntry, tags: string[]): MotionDatabaseEntry =>
   tags.length ? { ...entry, tags } : (({ tags: _t, ...r }) => r)(entry)
 
-/** What an entry keeps of its clip, in a word: its ranges and cuts. */
+/** What an entry keeps of its clip, in a word: its ranges and cuts, and how many stretch tags it has. */
 function stretchText(entry: MotionDatabaseEntry): string {
-  const r = entry.ranges?.length ?? 0, x = entry.exclude?.length ?? 0
-  return [r ? `${r} range${r === 1 ? '' : 's'}` : 'whole clip', x ? `${x} cut` : ''].filter(Boolean).join(' · ')
+  const r = entry.ranges?.length ?? 0, x = entry.exclude?.length ?? 0, t = stretchTags(entry).length
+  return [r ? `${r} range${r === 1 ? '' : 's'}` : 'whole clip', x ? `${x} cut` : '', t ? `${t} stretch tag${t === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')
+}
+
+const chip = 'inline-flex h-5 max-w-[180px] shrink-0 items-center gap-0.5 rounded bg-control pl-1.5 pr-0.5 text-ui-sm'
+
+/** The selected row's stretch tags as chips: how much of the clip each tags, and its × taking all its stretches off. */
+function StretchTagChips({ entry, warning, describe, onChange }: {
+  entry: MotionDatabaseEntry; warning: (tag: string) => string | null; describe: (tag: string) => string
+  onChange: (e: MotionDatabaseEntry, label: string) => void
+}) {
+  const tags = stretchTags(entry)
+  return (
+    <div className='flex items-start gap-1 border-t border-border-subtle pt-1 text-ui-sm'>
+      <span className='w-[72px] shrink-0 pt-0.5 text-muted' title='Tags only some frames of the clip carry: drawn and dragged on their lanes of the Timeline (+ Tag adds one)'>Stretches</span>
+      {tags.length ? (
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-1'>
+          {tags.map(t => {
+            const warn = warning(t)
+            const whole = entry.tags?.includes(t)
+            return (
+              <span key={t} className={cn(chip, (warn || whole) && 'text-warning')}
+                title={warn ?? (whole ? `"${t}" tags the whole clip already (its chip above): these stretches add nothing.` : describe(t))}>
+                {(warn || whole) && <span className='block h-3 w-3 shrink-0'><WarningIcon /></span>}
+                <span className='truncate'>{t}</span>
+                <span className='shrink-0 text-dim tabular-nums'>{stretchTagSeconds(entry, t).toFixed(1)} s</span>
+                <button type='button' className='flex h-4 w-4 shrink-0 items-center justify-center rounded text-muted hover:bg-control-hover hover:text-fg'
+                  title={`Take every "${t}" stretch off this clip`} onClick={() => onChange(withSpans(entry, tagLane(t), []), `Clear "${t}" stretches`)}>
+                  <span className='block h-2.5 w-2.5'><CloseIcon /></span>
+                </button>
+              </span>
+            )
+          })}
+        </div>
+      ) : (
+        <span className='min-w-0 flex-1 pt-0.5 text-dim'>None. On the Timeline, + Tag adds a lane to tag only some of the clip.</span>
+      )}
+    </div>
+  )
 }
 
 /** The selected row's attribute values, and its vault or climb and its jump: what the Timeline's lanes and marks hold too. */
@@ -112,8 +149,12 @@ function EntryDetails({ entry, attributes, measure, onChange }: {
   )
 }
 
-function EntryRow({ entry, index, selected, clips, use, suggestions, attributes, measure, onSelect, onChange, onRemove }: {
+function EntryRow({ entry, index, selected, clips, use, suggestions, full, tagWarning, attributes, measure, onSelect, onChange, onRemove }: {
   entry: MotionDatabaseEntry; index: number; selected: boolean; clips: string[]; use: TagUse; suggestions: readonly ComboChoice[]
+  /** Why the database can take no new tag, or null. */
+  full: string | null
+  /** A tag's warning: past the tag limit, or nothing searches it. */
+  tagWarning: (tag: string) => string | null
   attributes: readonly { name: string; default: number }[]; measure: () => [number, number, number][] | null
   onSelect: () => void; onChange: (e: MotionDatabaseEntry, label: string) => void; onRemove: () => void
 }) {
@@ -148,9 +189,10 @@ function EntryRow({ entry, index, selected, clips, use, suggestions, attributes,
           <span className={icon}><CloseIcon /></span>
         </Button>
       </div>
-      <TagChips tags={entry.tags ?? []} suggestions={suggestions} what='these frames'
-        warning={t => unusedTagReason(t, use)} describe={t => tagUseText(t, use)}
+      <TagChips tags={entry.tags ?? []} suggestions={suggestions} what='every frame of this clip' full={full}
+        warning={tagWarning} describe={t => tagUseText(t, use)}
         onChange={tags => onChange(withTags(entry, tags), 'Tags')} />
+      {selected && <StretchTagChips entry={entry} warning={tagWarning} describe={t => tagUseText(t, use)} onChange={onChange} />}
       {selected && <EntryDetails entry={entry} attributes={attributes} measure={measure} onChange={onChange} />}
     </div>
   )
@@ -300,7 +342,7 @@ function useDrive(database: MotionDatabase | null, tags: string[], speeds: { wal
 
 export default function MotionDatabasePanel() {
   const { asset, database, name, commit, rename, save, dirty, selected, select } = useMotionDatabaseSession()
-  const { rigs, animations, animControllers, templates } = useAssetLibrary()
+  const { rigs, animations } = useAssetLibrary()
   const { linkAnimationToRig, instance } = useCleoEngine()
   const [testTags, setTestTags] = useState<string[]>([])
   const [walk, setWalk] = useState(1.2)
@@ -317,11 +359,7 @@ export default function MotionDatabasePanel() {
   }, [asset, rigs, animations])
 
   // Who searches this database's tags: every animator asset's machine and every template's.
-  const use = useMemo<TagUse>(() => {
-    const machines: NamedMachine[] = animControllers.map(c => ({ name: c.name, machine: c.machine }))
-    for (const t of templates) for (const m of machinesInNodeJson(t.nodeJson)) machines.push({ name: t.name, machine: m })
-    return tagUse(asset?.id ?? '', machines)
-  }, [asset?.id, animControllers, templates])
+  const use = useDatabaseTagUse(asset?.id)
 
   if (!asset || !database) return <div className='p-3 text-ui text-muted'>Open a motion database to edit it.</div>
   const s = motionSettings(database)
@@ -329,10 +367,10 @@ export default function MotionDatabasePanel() {
   const setEntries = (entries: MotionDatabaseEntry[], label: string) => commit({ ...database, entries }, label)
   const unused = clips.filter(c => !database.entries.some(e => e.clip === c))
   // The "+" chip offers the database's own tags first, then the ones animators search that no entry carries yet.
-  const suggestions: ComboChoice[] = [
-    ...tags.map(t => ({ value: t, group: 'In this database' })),
-    ...[...use.byTag.keys()].filter(t => !tags.includes(t)).sort().map(t => ({ value: t, group: 'Searched by animators' })),
-  ]
+  const suggestions = tagSuggestions(tags, use)
+  const full = tagsFull(tags)
+  const tagWarning = (t: string) => overLimitReason(t, tags) ?? unusedTagReason(t, use)
+  const overLimit = tags.filter(t => overLimitReason(t, tags))
   // Clips of other skeletons: picking one links its animation to this database's skeleton (it is retargeted).
   const rig = rigs.find(r => r.id === asset.rigId)
   const foreign: { choice: ComboChoice; add: Addable }[] = []
@@ -373,7 +411,7 @@ export default function MotionDatabasePanel() {
     commit({ ...database, [key]: v }, label, `mdb.${key}`)
   const setTrajectory = (key: 'position' | 'direction', v: number) =>
     commit({ ...database, trajectory: { ...database.trajectory, [key]: Math.max(0, v) } }, `Path ${key}`, `mdb.traj.${key}`)
-  const unusedTags = tags.filter(t => unusedTagReason(t, use))
+  const unusedTags = tags.filter(t => !overLimit.includes(t) && unusedTagReason(t, use))
   // The slope an entry's clip walks on, over each stretch the search uses, measured on the tab's character.
   const measureSlope = (e: MotionDatabaseEntry): [number, number, number][] | null => {
     const node = instance?.scene ? firstSkinnedModelNode(instance.scene.root) as ModelNode | null : null
@@ -402,6 +440,9 @@ export default function MotionDatabasePanel() {
                 <span className={icon}><SaveDiskIcon /></span>
               </Button>
             </div>
+            {overLimit.length > 0 && (
+              <Hint>Frames carry at most {MAX_MOTION_TAGS} tags, and this database has {tags.length}: {overLimit.join(', ')} {overLimit.length === 1 ? 'tags' : 'tag'} no frame. Take some tags off every clip, or move clips to another database.</Hint>
+            )}
             {unusedTags.length > 0 && (
               <Hint>Nothing searches {unusedTags.length === 1 ? 'the tag' : 'the tags'} {unusedTags.join(', ')}: frames tagged only that way never play.</Hint>
             )}
@@ -411,7 +452,7 @@ export default function MotionDatabasePanel() {
         <Collapsable title='Clips' persistKey='motionDatabase.clips'>
           <div className={card}>
             {database.entries.map((e, i) => (
-              <EntryRow key={i} entry={e} index={i} selected={selected === i} clips={clips} use={use} suggestions={suggestions}
+              <EntryRow key={i} entry={e} index={i} selected={selected === i} clips={clips} use={use} suggestions={suggestions} full={full} tagWarning={tagWarning}
                 attributes={s.attributes} measure={() => measureSlope(e)}
                 onSelect={() => select(i)}
                 onChange={(next, label) => setEntries(database.entries.map((x, j) => (j === i ? next : x)), label)}
@@ -459,10 +500,17 @@ export default function MotionDatabasePanel() {
             <Field label='Hips velocity'><NumberInput value={s.hipsVelocity} step={0.05} min={0} onChange={v => setTop('hipsVelocity', Math.max(0, v), 'Hips velocity')} /></Field>
             <Field label='Path position'><NumberInput value={s.trajectory.position} step={0.05} min={0} onChange={v => setTrajectory('position', v)} /></Field>
             <Field label='Path direction'><NumberInput value={s.trajectory.direction} step={0.05} min={0} onChange={v => setTrajectory('direction', v)} /></Field>
+            <Field label='Path behind'><OptionalNumberInput value={s.trajectory.history[0]} step={0.05} min={0.05} max={2} placeholder='none'
+              title='Seconds back: where the character was then, and half as long ago, compared with where the frames’ own path was. Keeps a start coming from a stand, a stop from a run. Empty: not compared'
+              onChange={v => commit({ ...database, trajectory: { ...database.trajectory, history: v ? [v, +(v / 2).toFixed(3)] : undefined } }, 'Path behind', 'mdb.traj.history')} /></Field>
+            {s.trajectory.history.length > 0 && (
+              <Field label='Path behind weight'><NumberInput value={s.trajectory.historyWeight} step={0.05} min={0} onChange={v => commit({ ...database, trajectory: { ...database.trajectory, historyWeight: Math.max(0, v) } }, 'Path behind weight', 'mdb.traj.historyWeight')} /></Field>
+            )}
             <Field label='Frames per second'><NumberInput value={s.sampleRate} step={5} min={5} max={120} onChange={v => setTop('sampleRate', v, 'Frames per second')} /></Field>
             <Field label='Search interval'><NumberInput value={s.searchInterval} step={0.01} min={0.02} max={2} onChange={v => setTop('searchInterval', v, 'Search interval')} /></Field>
             <Field label='Blend half-life'><NumberInput value={s.blendHalfLife} step={0.01} min={0} max={1} onChange={v => setTop('blendHalfLife', v, 'Blend half-life')} /></Field>
             <Field label='Keep playing'><NumberInput value={s.continuingBias} step={0.05} onChange={v => commit({ ...database, continuingBias: v || undefined }, 'Keep playing', 'mdb.continuingBias')} /></Field>
+            <Field label='Never go back'><NumberInput value={s.reselectHistory} step={0.05} min={0} max={5} onChange={v => commit({ ...database, reselectHistory: Math.max(0, v) || undefined }, 'Never go back', 'mdb.reselectHistory')} /></Field>
           </div>
         </Collapsable>
 

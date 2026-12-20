@@ -165,6 +165,15 @@ const BUILTIN_HINTS: Record<string, string> = {
   groundDistance: 'Distance from the collider to the ground below, or −1 when unknown. Needs a Ground Probe on the body (its Collider).',
   slopeAngle: 'Tilt of the ground under the node, degrees from level. Reads 0 while airborne.',
 
+  // What a Character is asked to do: what a motion state's styles pick the database's frames by, with no script.
+  gait: 'The gait a Character is asked for: 0 not moving, 1 a slow walk (Walk held), 2 its usual pace, 3 a sprint. Read on the Character (Parent of its model).',
+  moveAngle: 'Which way a Character is asked to go against the way it faces, degrees: 0 ahead, +90 LEFT, −90 right, ±180 back (counter-clockwise, like planarAngle). The input’s direction, so a start picks its direction at once. 0 when not asked to move.',
+  hasMoveInput: 'True while a Character is asked to move (its controller’s move is off centre), whatever it is doing yet: what tells a stop from a start.',
+  isWalking: 'True while a Character walks slowly: moving with Walk held, and it has a Slow walk speed.',
+  isSprinting: 'True while a Character sprints: moving with Sprint held, neither walking slowly nor crouched.',
+  turnInPlace: 'The turn on the spot a Character is making: −1 / −2 left (90 / 180), 1 / 2 right, 0 none. From its Turn in place settings.',
+  jumpCount: 'Jumps a Character has started, one more as each wind-up begins. A Trigger parameter set to fire on each one enters a jump state for every jump, a jump straight after a landing included.',
+
   // Reactions (Jolt): the character's body, read from its reactions whatever node the parameter names.
   ragdolled: 'True while the body is the physics’: falling, tumbling, lying, dead. False once a get-up starts. From Any State into a Ragdoll state on it, the graph follows a hit’s fall.',
   canGetUp: 'True while the body lies still and alive, ready to rise (the rig’s Get up delay), or once a script asks with reactions.getUp(). The way from a Ragdoll state into a Get Up state.',

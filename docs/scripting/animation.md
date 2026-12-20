@@ -282,6 +282,7 @@ interface AnimationStyle {
   name: string
   conditions?: AnimationCondition[]   // as a transition's; or condition: a compound tree. None: always
   tags?: Record<string, string[]>     // motion database tag -> the tags searched in its place
+  databases?: string[]                // a motion state's set: the databases its searches keep to (see Motion matching)
   clips?: Record<string, string>      // clip -> the clip played in its place (clip states, blend space samples)
   blendTime?: number                  // seconds a switch into it blends over
 }
@@ -504,18 +505,26 @@ they do for any state.
 interface AnimationState { motion?: AnimationMotionState /* ... */ }
 interface AnimationMotionState {
   databaseId?: string            // the Motion Database asset (Studio)
-  database?: MotionDatabase      // its copy, embedded on Apply: what plays
+  databaseIds?: string[]         // a set of them searched as one (Studio; databaseId names the first)
+  database?: MotionDatabase      // its copy (a set's merged: mergeMotionDatabases), embedded on Apply: what plays
   tags?: string[]                // only frames with one of these tags; absent: all
   drive?: 'character' | 'animation' | 'blend' | 'traverse' | 'air'
   doneTrigger?: string           // 'traverse', 'air': fired when the vault, climb or landing has played through
   adjustHalfLife?: number        // 'blend': seconds for the mesh's drift off the Character to halve (0.2)
-  adjustDistance?: number        // 'blend': the farthest it may drift, world units (0.3; and 30 degrees)
+  adjustDistance?: number        // 'blend': the farthest it may drift, world units (0.3)
+  adjustAngle?: number           // 'blend': the most it may turn off the Character, degrees (30)
+  adjustTurnHalfLife?: number    // 'blend': seconds for that turn to halve (adjustHalfLife)
+  steer?: { halfLife?: number; lookAhead?: number }   // 'blend': turned ahead toward the Character's facing lookAhead s on
+  warp?: { orientation?: { maxAngle?: number; halfLife?: number }      // legs toward its travel, the spine back (45)
+           stride?: { min?: number; max?: number; halfLife?: number } } // stride to its pace (0.8 to 1.25)
   searchInterval?: number        // seconds between searches (the database's by default)
   blendHalfLife?: number         // seconds for a switch's difference to halve
   attributes?: Record<string, string>   // a database attribute -> the parameter it is matched against
 }
 interface MotionDatabase {
   entries: { clip: string; ranges?: [number, number][]; exclude?: [number, number][]; tags?: string[]; mirror?: boolean
+             database?: string                                // in a merged set: the database it came from
+             tagSpans?: Record<string, [number, number][]>   // tags of stretches only: { crouch: [[12, 18.5]] }
              traverse?: { contact: number; height: number; depth?: number }   // a vault or a climb: see below
              jump?: { takeoff: number; land: number }                         // a jump: see below
              bias?: [number, number, number][]   // [start, end, cost]: + picked less, - picked more
@@ -524,9 +533,11 @@ interface MotionDatabase {
              values?: Record<string, number | [number, number, number][]> }[]   // attribute values: whole clip or [start, end, value]
   attributes?: { name: string; weight?: number; scale?: number; default?: number }[]   // e.g. { name: 'slope', scale: 10 }
   continuingBias?: number        // cost added to carrying on: negative keeps a stretch playing longer
+  reselectHistory?: number       // seconds a search keeps away from what just played (a standing pose's stutter)
   bones?: { slot: string; position?: number; velocity?: number }[]   // default: both feet
   hipsVelocity?: number
-  trajectory?: { times?: number[]; position?: number; direction?: number }   // default 1/3, 2/3 and 1 s ahead
+  trajectory?: { times?: number[]; position?: number; direction?: number    // default 1/3, 2/3 and 1 s ahead
+                 history?: number[]; historyWeight?: number }               // seconds back compared (none), its weight (1)
   sampleRate?: number            // frames a second the clips are measured at (30)
   searchInterval?: number        // 0.1
   blendHalfLife?: number         // 0.1
@@ -542,7 +553,22 @@ setMotionTarget(t: { distance: number; height: number; yaw: number; slant?: numb
                   // (onto a ledge far enough to stand)
 ```
 
-**What an entry carries.** Beyond its stretches and tags, an entry can weigh its frames: `bias` adds a cost to a
+**Sets of databases.** `mergeMotionDatabases([{ name, database }, ...])` makes one database of several, each entry
+marked with its `database`, measured on one scale with the first one's settings (at most `MAX_MOTION_DATABASES`, 32;
+`motionDatabaseNames` lists them). A motion state playing it takes the first style that holds and names any of them
+as the databases its searches keep to, passing over styles naming none (those are about another state), and searches
+again at once when that changes. Studio embeds a state's **With** set this way. With a `trajectory.history`, the
+animator records where the Character has been as it plays and the search compares it with where each frame's own path
+was, measured back before its stretch starts as far as its clip goes.
+
+**What an entry carries.** `tags` tag every frame of the entry; `tagSpans` tag stretches of it, so one long take
+holds a walk, a crouch and a run apart: a frame carries the entry's `tags` and every stretch tag covering it, and a
+state keeps to the frames with one of its tags. A `mirror` entry's mirror image carries its tags with a side swapped
+(`mirroredTag('turnLeft')` is `'turnRight'`: a tag ending in `Left` or `Right`, or in the word `left` or `right`), so a
+state searching `walkLeft` never plays a mirrored walk that goes right. A database's frames carry at most
+`MAX_MOTION_TAGS` (32) tags, the side-swapped ones included (`motionTags` lists them); the ones past that, in the order
+the entries first use them, tag nothing, and the log names them. Beyond its
+stretches and tags, an entry can weigh its frames: `bias` adds a cost to a
 stretch (prefer the clean takes, keep the odd ones for when nothing else fits), `noEntry` stretches are never switched
 to and `playThrough` ones are never left early, and `values` give the database's `attributes` (a slope, stairs, a
 load) per clip or per stretch. A motion state's `attributes` match them against parameters: with

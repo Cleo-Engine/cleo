@@ -126,22 +126,24 @@ onUpdate() {
 The inspector's **Character** section sets these fields, in groups; the table below gives each one's
 script name and default.
 
-- **Speed** — **Walk** and **Run** speeds, a strafing character's **Sideways** and **Backward** shares of them,
+- **Speed** — **Walk** and **Run** speeds, the **Slow walk** its controller's Walk action asks for, a strafing character's **Sideways** and **Backward** shares of them,
   **Acceleration** (`0` snaps to full speed; see
-  [on slopes](#acceleration-on-slopes)), **Turn Friction**, **Air Control** and **Slope Limit**, the steepest
+  [on slopes](#acceleration-on-slopes)), **Braking**, **Turn Friction**, **Air Control** and **Slope Limit**, the steepest
   ground the character stands on without sliding down it.
 - **Avoiding** — **Avoid obstacles** steers the walk clear of static walls and posts, and of other characters at a
   walk; see the table.
 - **Facing** — **Aim** turns the body toward where the controller is looking (a strafe character),
   **Velocity** toward where it travels (a face-your-movement character), and **None** leaves rotation
-  alone. **Turn Speed** is how fast the body swings while moving; **Direction Smooth** glides the
+  alone. **Sprinting** gives it another facing while it sprints (a strafing character that turns to run where it
+  sprints). **Turn Speed** is how fast the body swings while moving; **Direction Smooth** glides the
   blend-space direction axis.
-- **Jump** — take-off **Speed**. **Coyote** keeps a jump working just after walking off an edge,
+- **Jump** — take-off **Speed**, and a higher one while **Sprinting** if it has one. **Coyote** keeps a jump working just after walking off an edge,
   **Buffer** keeps one pressed just before landing, and **Lockout** suppresses the ground projection
   right after take-off so it cannot flatten the jump.
 - **Crouch** — the capsule's **Height** while the intent crouches, and the **Crouch speed** it moves at. See
   [Crouching](#crouching).
-- **Advanced** — **Drive without a Controller** runs locomotion with nothing controlling the character.
+- **Advanced** — **Recover below** puts the character back where it first stood once it has fallen that far (off
+  the edge of the floor). **Drive without a Controller** runs locomotion with nothing controlling the character.
   Off by default, so an uncontrolled character is inert and cannot fight physics for its own velocity.
 
 The **Turn in place** group is [below](#turn-in-place), and **Animator outputs** shows the
@@ -151,9 +153,11 @@ The **Turn in place** group is [below](#turn-in-place), and **Animator outputs**
 |---|---|---|---|
 | **Walk** | `walkSpeed` | `1.5` | Units per second at a walk. |
 | **Run** | `runSpeed` | `4` | Units per second while the controller sprints. |
+| **Slow walk** | `slowWalkSpeed` | `0` | Units per second while the controller's **Walk** action is held (the intent's `walk`): a slow walk under the usual pace. Held with Sprint, it walks. `0`: no slow walk, and the action does nothing. |
 | **Sideways** | `sideSpeed` | `1` | With **Face** set to **Aim**: the speed going sideways, as a share (10% to 100%) of the speed going ahead. A person steps sideways slower than they walk forward. Between ahead, sideways and back the speed follows an ellipse through the three. Shown only for **Aim**. |
 | **Backward** | `backSpeed` | `1` | With **Face** set to **Aim**: the speed going backward, as a share of the speed going ahead. Shown only for **Aim**. |
 | **Acceleration** | `acceleration` | `0` | Units/s^2, measured **along the ground**. `0` snaps to full speed, which is what a keyboard character usually wants; above `0` makes the `isAccelerating` / `isDecelerating` animation built-ins meaningful. See [on slopes](#acceleration-on-slopes). |
+| **Braking** | `brakingDeceleration` | `0` | Units/s^2 it slows at, let go of or turning back, where **Acceleration** is how fast it speeds up. A person stops over most of a second from a run but sets off faster, and a motion-matched character's path shows a stop coming that way. `0`: it slows at its Acceleration. Needs an Acceleration. |
 | **Turn Friction** | `turnFriction` | `0` | Per second: how fast a moving body's velocity turns toward a new direction, keeping its speed (8 is a common value). `0` leaves turning to Acceleration, which is slower and loses speed through the turn. A reversal is braked through, never turned. Needs an Acceleration. See [Turning](#turning). |
 | **Avoid obstacles** | `avoidObstacles` | `false` | Steers the walk clear of what is in its way: static bodies (walls, posts; not loose props) and, below **People below**, other characters. It keeps the way it is driven while that is clear for **Reach**; else it takes the nearest clear way either side, 15° at a time up to 75°, at the part of its speed still going the wanted way. So it passes a post on its open side, walks along a wall met at a slant, and slows to a stop against one met head on. Stairs it can climb (no steeper than **Slope limit**) and ramps are no wall to it. A [motion-matched](../studio/motion-matching.md) character's predicted path bends the same way, so it steps round before it gets there. |
 | **Reach** | `avoidReach` | `1.2` | Metres of clear way it wants ahead before it stops steering. |
@@ -162,16 +166,19 @@ The **Turn in place** group is [below](#turn-in-place), and **Animator outputs**
 | **Air Control** | `airControl` | `1` | Steering while airborne, as the share of the gap to the steered velocity closed per **second**: `1` steers freely, `0` keeps the launch velocity, `0.5` halves the gap in a second at any frame rate. |
 | **Slope Limit** | `slopeLimit` | `45` | Degrees: the steepest ground the character stands on without sliding down it. On ground up to this steep, gravity only presses it into the ground, so it stands still, sets off, brakes and climbs as on the flat. Steeper ground it slides down. `0` turns it off. See [on slopes](#acceleration-on-slopes). |
 | **Face** | `facingMode` | `'aim'` | What the body turns toward: **Aim** (`'aim'`, a strafe character), **Velocity** (`'velocity'`, a face-your-movement character) or **None** (`'none'`, rotation left alone). |
+| **Sprinting** | `sprintFacingMode` | `'same'` | Its facing while it sprints: **As above** (`'same'`), or one of the three. A third-person character strafes facing the camera and turns to run where it sprints with **Aim** above and **Velocity** here. |
 | **Turn Speed** | `turnSpeed` | `540` | Degrees/s the body swings to the aim **while moving**. |
 | **Direction Smooth** | `directionSmoothing` | `0.12` | Seconds the blend-space direction axis takes to glide. |
 | **Direction From** | `moveDirSource` | `'input'` | What `moveDir`, the blend-space direction, reads: **Input**, the way the player pushes, or **Velocity**, the way the body really travels. See [Turning](#turning). |
 | **Speed** | `jumpSpeed` | `4` | The jump's take-off speed, upward. |
+| **Sprinting** | `sprintJumpSpeed` | `0` | The take-off speed of a jump made at a sprint: a higher jump at a run (a motion-matched character's high jump). `0`: **Speed** at every pace. `takeOffSpeed` reads the one it would jump at now. |
 | **Coyote** | `coyoteSeconds` | `0.12` | Seconds after walking off an edge that a jump still counts as from the ground. |
 | **Buffer** | `jumpBufferSeconds` | `0.15` | Seconds a jump pressed just before landing is remembered for. |
 | **Lockout** | `jumpLockoutSeconds` | `0.15` | Seconds after take-off the ground projection is suppressed, so it cannot flatten the jump. |
 | **Wind-up** | `jumpWindup` | `0` | Seconds from a jump being asked for to the feet leaving the ground, for the animation to crouch and push off in. The character reads `isJumping` from the start and keeps going the way it went. A [motion-matched](../studio/motion-matching.md#jumping-and-falling) **Air** state plays a captured wind-up and may cut it shorter, to leave the ground when its capture does (`takeOffIn`). `0` leaves at once. |
 | **Height** | `crouchCapsuleHeight` | `0` | Metres: the Collider's capsule's whole height while the character crouches. `0`: it never crouches and its capsule never changes. |
 | **Crouch speed** | `crouchSpeed` | `0.5` | Its speed crouching, as a share of the walk it would go at. A crouch never sprints. |
+| **Recover below** | `recoverBelow` | `0` | Metres it may fall below where it first stood before it is put back there, standing still (`teleport`). `0`: it falls as far as it falls. |
 | **Drive without a Controller** | `driveWithoutController` | `false` | Run locomotion with nothing controlling this character. Off, an uncontrolled character is inert and cannot fight physics for its own velocity. |
 
 ### Crouching
@@ -182,6 +189,18 @@ first capsule of the Collider it stands in is shortened to that height, its feet
 stands back up as soon as `crouch` goes off, but only where the standing capsule fits: under a low ceiling it
 stays down until it walks out. A jump stands it up first, and is dropped where there is no room. The capsule is
 rebuilt in one go on every physics backend, the physics worker included.
+
+### Gait, for animation
+
+What a character is asked to do, read by an animator as built-in values (bind a parameter to the Character, its
+model's **Parent**): `gait` (`0` not moving, `1` a slow walk, `2` its usual pace, `3` a sprint), `moveAngle` (the way
+it is asked to go against the way it faces, positive to its left), `hasMoveInput`, `isWalking`, `isSprinting`,
+`turnInPlace` (the [turn on the spot](#turn-in-place) under way, `−1`/`−2` left, `1`/`2` right) and `jumpCount` (a
+counter: a Trigger parameter fires on each jump). A [motion-matched](../studio/motion-matching.md#choosing-by-what-the-character-does)
+character's styles choose its database's frames by them, so its locomotion needs no script. The same values are
+plain properties in script.
+
+A player Controller sets `walk` from its **Walk** action (`walkAction`, empty by default) while it is held.
 
 A player Controller sets `crouch` from its **Crouch** action (`crouchAction`): held, or with **Crouch toggles**
 (`crouchToggle`) on, pressed once to crouch and again to stand, a sprint or a jump standing it up too.
@@ -253,6 +272,31 @@ command. Two consequences worth knowing before you tune it:
   presses it into the ground. It stands still on a ramp, and starts, brakes and climbs at `acceleration` as
   on the flat, on every physics backend and in the physics worker. On steeper ground, and with
   `slopeLimit: 0`, gravity's pull along the slope comes back, and `acceleration` must outpull it.
+
+## Going over obstacles
+
+`character.findTraversal(options?, further?)` measures what is in front of it, by casts through the physics world
+the way it is driven (else the way it faces): a face at the shins, waist or chest within reach, how high its top
+stands over the floor, how deep it is, whether there is room on it, and where the ground beyond is. It returns what
+to do with it, `{ kind: 'hop' | 'vault' | 'mantle', target, distance, inReach }`, or null for nothing to go over (too
+high, too oblique, a stair or slope to walk up, no room on top). `target` is what a motion-matched **Over** state
+takes (`animator.setMotionTarget(target)`, then its trigger; see
+[Vaulting and climbing](../studio/motion-matching.md#vaulting-and-climbing)). Static walls, boxes and ledges are
+found as they are placed: nothing needs marking.
+
+| Option | Default | |
+|---|---|---|
+| `reach` | `1.4` | Metres ahead it looks, standing; `lead` seconds at its speed further (`0.5`), and `further` more. |
+| `lowest` | `0.3` | The lowest top worth going over: lower, it steps over. |
+| `hopBelow` | `0.65` | Thin tops lower than this are hopped, higher ones vaulted. |
+| `vaultHeight`, `mantleHeight` | `1.3`, `1.6` | The highest wall it vaults and ledge it climbs onto. |
+| `standDepth` | `0.6` | Tops at least this deep are climbed onto. |
+| `dropLimit` | `1.5` | How much lower the ground beyond may be for a vault or hop to land there. |
+| `maxSlant` | `55` | Degrees off square to the face it still goes over. |
+
+`findTraversal(world, from, options, further)` is the same measure for anything else that walks: a `raycast` and where
+it stands. The 3D example's `Locomotion State` script calls it on Jump, waiting for an obstacle found a little beyond
+reach to come within it.
 
 ## Animator outputs
 

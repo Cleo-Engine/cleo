@@ -197,7 +197,7 @@ import { invalidateNavSoup, reconcileEditorHelpers } from "../utils/editorHelper
 import { deepClone } from '@cleo/app-kit/utils/deepClone';
 import { ImportStage, IMPORT_STAGES, AnimImportStage, ANIM_IMPORT_STAGES } from './importStages';
 import { usePersistedLibrary, usePersistedModelLibrary, usePersistedAnimationLibrary } from './persistLibrary';
-import { readAnimationLibrary, writeAnimationLibrary } from '../utils/animationStore';
+import { readAnimationLibrary, writeAnimationLibrary, typedAnimationKeys } from '../utils/animationStore';
 import { useAssetThumbnails } from './hooks/useAssetThumbnails';
 import { useSaving } from './hooks/useSaving';
 import { stopSequencePreviews } from './sequencer/previewRegistry';
@@ -2073,16 +2073,24 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const animationsRef = useRef<AnimationAsset[]>([]);
   animationsRef.current = animations;
 
+  // Every asset that enters the library gets its long keyframe runs as typed arrays (`typedAnimationKeys`): an import
+  // or an edit hands over plain arrays, and a long take held that way sits on the JavaScript heap until the next open.
   // Mirrored eagerly, so a caller can link it to a rig or open it in the same tick (a Face tab's New face clip).
-  const addAnimation = (a: AnimationAsset) => { animationsRef.current = [...animationsRef.current, a]; setAnimations(prev => [...prev, a]); };
+  const addAnimation = (a: AnimationAsset) => {
+    typedAnimationKeys(a);
+    animationsRef.current = [...animationsRef.current, a]; setAnimations(prev => [...prev, a]);
+  };
   /** Several at once: one render and one library write for a whole batch import. */
   const addAnimations = (list: AnimationAsset[]) => {
     if (!list.length) return;
+    for (const a of list) typedAnimationKeys(a);
     animationsRef.current = [...animationsRef.current, ...list];
     setAnimations(prev => [...prev, ...list]);
   };
-  const updateAnimation = (id: string, a: AnimationAsset) =>
+  const updateAnimation = (id: string, a: AnimationAsset) => {
+    typedAnimationKeys(a);
     setAnimations(prev => prev.map(x => x.id === id ? a : x));
+  };
   const removeAnimation = (id: string) => {
     setAnimations(prev => prev.filter(x => x.id !== id));
     // Close its editor tab. Without this the tab stays open over a library record that no longer exists,
@@ -6882,6 +6890,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // The clips this import lifted out sit beside the model; ones shared with a model already here stay put.
         const had = new Set(animLib.map(a => a.id));
         placeAssetsIn(layout.base, 'animation', r.animations.filter(a => !had.has(a.id)).map(a => a.id));
+        for (const a of r.animations) if (!had.has(a.id)) typedAnimationKeys(a);
         animLib = r.animations;
         setAnimations(r.animations);
         Logger.info(`Stored ${r.extracted} clip${r.extracted === 1 ? '' : 's'} as animation assets` +

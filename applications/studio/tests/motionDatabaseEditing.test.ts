@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { AnimationStateMachine, MotionDatabaseEntry } from 'cleo'
-import { addSpan, addToLane, clampSpan, laneSpans, moveInLane, moveSpan, normalizeSpans, removeFromLane, removeSpan, setLaneValue, settleLanes, shiftPicked, snapToFrame, spansLength, withSpans, withWholeValue } from '../src/features/motionDatabase/spans'
+import { addSpan, addToLane, clampSpan, isTagLane, isValueLane, laneSpans, stretchTagSeconds, stretchTags, tagLane, moveInLane, moveSpan, normalizeSpans, removeFromLane, removeSpan, setLaneValue, settleLanes, shiftPicked, snapToFrame, spansLength, withSpans, withWholeValue } from '../src/features/motionDatabase/spans'
 import { parseMotionDatabaseAsset } from '../src/utils/motionDatabases'
 import { tagUse, tagUseText, unusedTagReason } from '../src/features/motionDatabase/tagUse'
 
@@ -9,6 +9,31 @@ import { tagUse, tagUseText, unusedTagReason } from '../src/features/motionDatab
 // both pure, pinned here.
 
 const entry = (e: Partial<MotionDatabaseEntry> = {}): MotionDatabaseEntry => ({ clip: 'Walk', ...e })
+
+describe('stretch tags on the Timeline', () => {
+  it('is a lane of plain stretches per tag, kept in the entry\'s tagSpans', () => {
+    const walk = tagLane('walk')
+    expect(isTagLane(walk)).toBe(true)
+    expect(isValueLane(walk)).toBe(false)
+    const e = addToLane(addToLane(entry(), walk, [0, 2], 10), tagLane('crouch'), [4, 6], 10)
+    expect(e.tagSpans).toEqual({ walk: [[0, 2]], crouch: [[4, 6]] })
+    // Overlapping stretches of one tag merge, as ranges do.
+    expect(addToLane(e, walk, [1.5, 3], 10).tagSpans?.walk).toEqual([[0, 3]])
+    expect(laneSpans(e, walk)).toEqual([[0, 2]])
+    expect(stretchTags(e)).toEqual(['walk', 'crouch'])
+    expect(stretchTagSeconds(addToLane(e, walk, [5, 6], 10), 'walk')).toBe(3)
+  })
+
+  it('moves, drops and clears a tag\'s stretches, and takes an empty tag off', () => {
+    const e = entry({ tags: ['take'], tagSpans: { walk: [[0, 2], [5, 6]], crouch: [[3, 4]] } })
+    expect(moveInLane(e, tagLane('walk'), 1, [1, 2.5], 10, true).tagSpans?.walk).toEqual([[0, 2.5]])
+    expect(removeFromLane(e, tagLane('crouch'), [0]).tagSpans).toEqual({ walk: [[0, 2], [5, 6]] })
+    expect(withSpans(withSpans(e, tagLane('walk'), []), tagLane('crouch'), [])).toEqual({ clip: 'Walk', tags: ['take'] })
+    // Moved with stretches of other lanes, by Ctrl + click.
+    const { entry: moved } = shiftPicked(e, [{ lane: tagLane('crouch'), index: 0 }, { lane: 'ranges', index: 0 }], 1, 10)
+    expect(moved.tagSpans?.crouch).toEqual([[4, 5]])
+  })
+})
 
 describe('the Timeline\'s stretches', () => {
   it('keeps a span within the clip, in order, to the millisecond, and drops what is left of nothing', () => {

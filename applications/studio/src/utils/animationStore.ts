@@ -10,11 +10,15 @@
 import { animationPrefix, libKey } from './storageKeys'
 import type { AnimationAsset } from './animationAssets'
 import { shardedLibrary } from './shardedLibrary'
+import { typedAnimationKeys } from './animationKeys'
+
+export { unboxedNumbers, narrowestKeys, typedAnimationKeys } from './animationKeys'
 
 const animations = shardedLibrary<AnimationAsset>({
   noun: 'animation',
   prefix: animationPrefix,
   legacyKey: pid => libKey('animations', pid),
+  revive: typedAnimationKeys,
 })
 
 /** Read a project's animation library, migrating the pre-sharding `cleo_animations` array (`ShardedLibrary.read`). */

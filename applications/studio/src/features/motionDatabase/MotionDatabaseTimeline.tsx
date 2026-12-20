@@ -3,7 +3,7 @@ import {
   CameraNode, InputSystem, entrySpans, humanoidSlotsOfSkeleton, mirrorClip, motionSettings,
   type AnimatedModel, type Animation, type MotionDatabaseEntry, type ModelNode, type Node,
 } from 'cleo'
-import { Button, cn, useContextMenu } from '@cleo/app-kit/ui'
+import { Button, ComboPanel, Popover, WarningIcon, cn, useContextMenu } from '@cleo/app-kit/ui'
 import { boostFactor, withMiddleDrag } from '@cleo/app-kit/engine/viewCamera'
 import { cancelCursorZoom } from '@cleo/app-kit/engine/cursorZoom'
 import {
@@ -18,17 +18,21 @@ import { rememberPreviewHome, returnPreviewHome } from '../clip/previewHome'
 import { framePreviewCamera, previewBounds } from '../demoScene/createAnimationEditorScene'
 import { useMotionDatabaseSession } from './MotionDatabaseContext'
 import {
-  addToLane, isValueLane, laneSpans, moveInLane, removeFromLane, setLaneValue, settleLanes, shiftPicked, snapToFrame, spansLength,
-  type Lane, type Picked, type ValueLane,
+  addToLane, isTagLane, isValueLane, laneSpans, laneTag, moveInLane, removeFromLane, setLaneValue, settleLanes, shiftPicked, snapToFrame,
+  spansLength, stretchTags, tagLane, type Lane, type Picked, type ValueLane,
 } from './spans'
-import { FitSpanIcon, MirrorIcon, ZoomIcon } from './motionDatabaseIcons'
+import { AddIcon, FitSpanIcon, MirrorIcon, ZoomIcon } from './motionDatabaseIcons'
+import { databaseTags } from '../../utils/motionDatabases'
+import { tagUseText, unusedTagReason } from './tagUse'
+import { overLimitReason, tagSuggestions, tagsFull, useDatabaseTagUse } from './useTagUse'
 import { clampOrbit, orbitFromCamera, orbitLimits, orbitPose, stepFollowOrbit, type FollowOrbit, type Vec3 } from './followOrbit'
 
 // The motion database tab's Timeline, in the bottom strip where the Clip Player's is: the entry picked in the Clips
 // list plays in the viewport, the camera a turntable about its hips wherever the capture walks (followOrbit.ts), and
 // its stretches are drawn on lanes under a ruler: Ranges (what is searched; none is the whole clip), Exclude (cut out
 // of them), Bias (a cost), No entry (never switched to), Play through (never left early) and one lane per attribute
-// the database has, its stretches carrying their values. A stretch is made by dragging across a lane, moved and
+// the database has, its stretches carrying their values, then one lane per stretch tag the entry has (its stretches the
+// frames that carry the tag; "+ Tag" adds a lane to drag them on). A stretch is made by dragging across a lane, moved and
 // resized by dragging, its value edited with a double-click, and taken off with Delete or a right-click; Ctrl + click
 // picks several, which move and go together. The wheel zooms, a right-drag pans. The Searched strip shows what the search will actually
 // use, the Marks lane where a vault's hands meet its obstacle and a jump leaves and lands (dragged to set them).
@@ -42,9 +46,10 @@ const BIAS_COLOR = 'rgb(var(--warning))'
 const NO_ENTRY_COLOR = 'rgb(var(--text-muted))'
 const HOLD_COLOR = 'rgb(var(--primary))'
 const VALUE_COLOR = 'rgb(var(--accent))'
+const TAG_COLOR = 'rgb(var(--highlight))'
 
-/** A lane of the Timeline: its stretches, how it is drawn, and what its tooltips say. */
-interface LaneSpec { lane: Lane; label: string; color: string; title: string; noun: string }
+/** A lane of the Timeline: its stretches, how it is drawn, and what its tooltips say (and a warning on its label). */
+interface LaneSpec { lane: Lane; label: string; color: string; title: string; noun: string; warn?: string | null }
 
 const samePick = (a: Picked, b: Picked) => a.lane === b.lane && a.index === b.index
 
@@ -93,7 +98,8 @@ function entryClip(rig: Rig, entry: MotionDatabaseEntry): { name: string; added:
 
 export default function MotionDatabaseTimeline() {
   const { instance, editorMode, eventEmitter } = useCleoEngine()
-  const { database, selected, commit, driving } = useMotionDatabaseSession()
+  const { asset, database, selected, commit, driving } = useMotionDatabaseSession()
+  const use = useDatabaseTagUse(asset?.id)
   const entry = selected !== null ? database?.entries[selected] ?? null : null
   const scene = instance?.scene ?? null
 
@@ -107,6 +113,8 @@ export default function MotionDatabaseTimeline() {
   // The stretches picked, lane by lane (Ctrl + click picks several).
   const [picked, setPicked] = useState<Picked[]>([])
   const [renameReq, setRenameReq] = useState<{ lane: Lane; id: string } | null>(null)
+  // Stretch tags given a lane with "+ Tag" that have no stretch yet (a lane with stretches is the entry's own).
+  const [addedTags, setAddedTags] = useState<string[]>([])
 
   const rigRef = useRef<Rig | null>(null)
   // The hips now, the character's size at rest, and the turntable the camera stands on (kept from clip to clip).
@@ -261,7 +269,7 @@ export default function MotionDatabaseTimeline() {
   }, [clipKey, scene])
 
   // A new entry starts at its first stretch.
-  useEffect(() => { timeRef.current = 0; setPicked([]) }, [selected])
+  useEffect(() => { timeRef.current = 0; setPicked([]); setAddedTags([]) }, [selected])
   useEffect(() => { const a = rigRef.current?.node.animator; if (a) a.speed = rate }, [rate])
 
   const seek = useCallback((t: number) => {
@@ -341,6 +349,9 @@ export default function MotionDatabaseTimeline() {
     commit({ ...database, entries: database.entries.map((e, i) => (i === selected ? next : e)) }, label, key)
   }
   const attributes = database ? motionSettings(database).attributes : []
+  const allTags = database ? databaseTags(database) : []
+  const ownTags = entry?.tags ?? []
+  const laneTags = entry ? [...new Set([...stretchTags(entry), ...addedTags])] : []
   const lanes: LaneSpec[] = [
     { lane: 'ranges', label: 'Ranges', color: RANGE_COLOR, noun: 'range', title: 'Drag across the lane to mark a stretch the search uses. None: the whole clip.' },
     { lane: 'exclude', label: 'Exclude', color: EXCLUDE_COLOR, noun: 'exclusion', title: 'Drag across the lane to cut a stretch out of the ranges: a stumble, a pose, a seam.' },
@@ -351,6 +362,13 @@ export default function MotionDatabaseTimeline() {
       lane: `value:${a.name}` as Lane, label: a.name, color: VALUE_COLOR, noun: `${a.name} value`,
       title: `Stretches where the frames' ${a.name} is other than the clip's (${a.default} elsewhere): double-click one to set it.`,
     })),
+    ...laneTags.map(t => ({
+      lane: tagLane(t), label: t, color: TAG_COLOR, noun: `"${t}" stretch`,
+      warn: overLimitReason(t, allTags) ?? unusedTagReason(t, use),
+      title: ownTags.includes(t)
+        ? `"${t}" tags the whole clip already (its chip): stretches here add nothing until the chip is taken off.`
+        : `Stretches whose frames carry the tag "${t}", besides the clip's own tags: drag across the lane to tag one. ${tagUseText(t, use)}`,
+    })),
   ]
   const specOf = (lane: Lane) => lanes.find(l => l.lane === lane)!
   const valueText = (lane: Lane, v: number) => (lane === 'bias' ? `${v > 0 ? '+' : ''}${+v.toFixed(2)}` : `${+v.toFixed(2)}`)
@@ -360,6 +378,8 @@ export default function MotionDatabaseTimeline() {
     if (!entry) return
     setEntry(addToLane(entry, spec.lane, [r.start, r.end], duration, newValue(spec.lane)), `Add ${spec.noun}`)
     setPicked([])
+    // Its lane stays while the entry is shown, even once its last stretch is deleted.
+    if (isTagLane(spec.lane) && !addedTags.includes(laneTag(spec.lane))) setAddedTags([...addedTags, laneTag(spec.lane)])
   }
   // A drag: the stretch alone, or (a move of one picked among several) every picked stretch by the same time, laid on
   // the entry as the drag found it; on release the lanes are put in order and the picks follow their stretches.
@@ -427,7 +447,7 @@ export default function MotionDatabaseTimeline() {
   const limits = { min: 0, max: duration, minLength: 1 / 30, snap: (t: number) => snapToFrame(t, duration) }
   const regionsOf = (spec: LaneSpec): LaneRegion[] => laneSpans(entry, spec.lane).map((sp, i) => ({
     id: String(i), start: sp[0], end: sp[1], color: spec.color,
-    label: isValueLane(spec.lane) ? valueText(spec.lane, sp[2]) : `${sp[0].toFixed(2)}–${sp[1].toFixed(2)}`,
+    label: isValueLane(spec.lane) ? valueText(spec.lane, sp[2]) : isTagLane(spec.lane) ? laneTag(spec.lane) : `${sp[0].toFixed(2)}–${sp[1].toFixed(2)}`,
     selected: picked.some(p => samePick(p, { lane: spec.lane, index: i })),
   }))
   const markers: LaneMarker[] = [
@@ -496,7 +516,9 @@ export default function MotionDatabaseTimeline() {
                 style={{ left: gutter + a * scale, width: Math.max(1, (b - a) * scale), background: `color-mix(in srgb, ${RANGE_COLOR} 55%, transparent)` }} />
             ))}
           </div>)}
-        {lanes.map(spec => row(spec.label, spec.title, LANE_H,
+        {lanes.map(spec => row(spec.warn ? (
+          <span className='flex min-w-0 items-center gap-0.5 text-warning'><span className='block h-3 w-3 shrink-0'><WarningIcon /></span><span className='truncate'>{spec.label}</span></span>
+        ) : spec.label, spec.warn ?? spec.title, LANE_H,
           <>
             <RegionLane regions={regionsOf(spec)} height={LANE_H} {...laneProps}
               onSelect={(id, e) => setPicked(id === null ? (isAdditive(e) ? picked : []) : pressSelection(picked, { lane: spec.lane, index: Number(id) }, isAdditive(e), samePick))}
@@ -508,7 +530,27 @@ export default function MotionDatabaseTimeline() {
             {spec.lane === 'ranges' && !entry.ranges?.length && (
               <span className='pointer-events-none absolute left-2 top-[3px] text-ui-2xs text-dim'>No ranges: the whole clip is searched. Drag across to keep only some of it.</span>
             )}
+            {isTagLane(spec.lane) && !laneSpans(entry, spec.lane).length && (
+              <span className='pointer-events-none absolute left-2 top-[3px] text-ui-2xs text-dim'>Drag across the lane over the frames that are “{laneTag(spec.lane)}”.</span>
+            )}
           </>, spec.lane))}
+        {row(
+          <Popover
+            trigger={<span className='flex items-center gap-1'><span className='block h-3 w-3'><AddIcon /></span>Tag</span>}
+            triggerClassName='flex h-full w-full items-center text-muted hover:text-fg'
+            title={tagsFull(allTags) ? `Tag stretches of the clip with a tag: pick one. ${tagsFull(allTags)}` : 'Tag stretches of the clip: pick a tag or type a new one, then drag across its lane'}
+            className='p-0'>
+            {close => (
+              <ComboPanel value='' noun='tag' allowEmpty={false} allowCustom={!tagsFull(allTags)}
+                choices={tagSuggestions(allTags, use).filter(c => !laneTags.includes(c.value))}
+                customLabel={typed => `New tag "${typed}"`}
+                onPick={v => { const t = v.trim(); if (t && !laneTags.includes(t)) setAddedTags([...addedTags, t]); close() }} />
+            )}
+          </Popover>,
+          'Stretch tags: tag only some of the clip (a walk, a crouch, a run in one take), each tag on a lane of its own', LANE_H,
+          <span className='pointer-events-none absolute left-2 top-[3px] text-ui-2xs text-dim'>
+            {laneTags.length ? 'Another tag for stretches of the clip.' : 'Tag only stretches of the clip: a take that walks, crouches and runs, each part its own tag.'}
+          </span>, 'add-tag')}
         {markers.length > 0 && row('Marks', 'Where a vault’s or climb’s hands meet its obstacle, and where a jump leaves the ground and lands: drag one to move it', 22,
           <MarkerLane markers={markers} pxPerSec={scale} gutter={gutter} height={22}
             snap={(_id, t) => snapToFrame(t, duration)} onMove={onMarker} />)}

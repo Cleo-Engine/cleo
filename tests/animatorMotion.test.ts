@@ -4,8 +4,10 @@ import { Animator } from '../src/animation/animator';
 import type { AnimationStateMachine } from '../src/animation/animator';
 import type { AnimatedModel, Animation } from '../src/animation/animatedModel';
 import { parseBvh } from '../src/animation/bvh';
-import type { MotionDatabase } from '../src/animation/motion/motionDatabase';
+import { mergeMotionDatabases, type MotionDatabase } from '../src/animation/motion/motionDatabase';
 import type { PredictedPath } from '../src/animation/motion/trajectory';
+import { motionTableFor, motionTablesKept } from '../src/animation/motion/motionPlayer';
+import { bakeMotionTable } from '../src/animation/motion/motionBake';
 
 // A motion-matching state inside the Animator: it plays the frame that fits the path the character asks for,
 // keeps the mesh on the character (the clips' own travel taken off), eases each switch, keeps to its tags, fades
@@ -743,5 +745,289 @@ describe('Animator — motion matching', () => {
         const { animator } = rig(motionMachine({ database: { entries: [{ clip: 'Missing' }] } }), 150);
         run(animator, 0.2);
         expect(animator.motionDebug).toBeNull();
+    });
+});
+
+describe('Animator — motion tables as clips come and go', () => {
+    // A character's shared clips are taken off and copies put back whenever they are re-applied (Studio's
+    // applyModelAnimations): every clip a new object with the same keyframes. Each one used to bake the database
+    // again and keep the old table, mirror images and all, until a long-capture project ran out of memory.
+    const tableOf = (a: Animator) => (a as unknown as { _motion: { table: unknown } | null })._motion?.table;
+
+    it('bakes nothing new when the same clips are put back as copies', () => {
+        const db: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'], mirror: true }, { clip: 'Idle', tags: ['idle'] }] };
+        const model = { skin: SKIN, animations: CLIPS.map(c => ({ ...c })), clipsVersion: 0 };
+        const animator = new Animator(model as unknown as AnimatedModel);
+        (animator as unknown as { _node: unknown })._node = rig(motionMachine({ database: db })).node;
+        animator.setStateMachine(motionMachine({ database: db }));
+        run(animator, 0.1);
+        const first = tableOf(animator);
+        expect(first).toBeTruthy();
+        for (let i = 0; i < 5; i++) {
+            model.animations = model.animations.map(c => ({ ...c }));
+            model.clipsVersion++;
+            run(animator, 0.05);
+        }
+        expect(tableOf(animator)).toBe(first);
+        expect(motionTablesKept(db, SKIN)).toBe(1);
+    });
+
+    it('lets go of the tables of clip sets that are gone', () => {
+        const db: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'], mirror: true }] };
+        // New keyframes each time (a re-import): each is a real change and bakes, but only the last few are kept.
+        for (let i = 0; i < 8; i++) motionTableFor(db, CLIPS.map(c => (c.name === 'Walk' ? { ...c, samplers: [...c.samplers] } : c)), SKIN);
+        expect(motionTablesKept(db, SKIN)).toBe(3);
+    });
+
+    it('mirrors a clip once, whatever bakes it', () => {
+        const a = bakeMotionTable({ entries: [{ clip: 'Walk', mirror: true }] }, { clips: new Map(CLIPS.map(c => [c.name, c])), skin: SKIN });
+        const copy = new Map(CLIPS.map(c => [c.name, { ...c }]));
+        const b = bakeMotionTable({ entries: [{ clip: 'Walk', mirror: true, ranges: [[0, 1]] }] }, { clips: copy, skin: SKIN });
+        const mirrored = (t: typeof a) => t.clips.find(c => c.name === 'Walk (mirror)');
+        expect(mirrored(a)).toBeTruthy();
+        expect(mirrored(b)).toBe(mirrored(a));
+        // Its foot-lock windows edited: mirrored again, with them.
+        const locked = new Map(CLIPS.map(c => [c.name, c.name === 'Walk' ? { ...c, footLocks: { 'foot.L': [[0, 1]] as [number, number][] } } : c]));
+        const c = bakeMotionTable({ entries: [{ clip: 'Walk', mirror: true }] }, { clips: locked, skin: SKIN });
+        expect(mirrored(c)).not.toBe(mirrored(a));
+        expect(mirrored(c)?.footLocks?.['foot.R']).toEqual([[0, 1]]);
+    });
+
+    it('keeps a mirror image in typed arrays, one times array for channels that share their times', () => {
+        const t = bakeMotionTable({ entries: [{ clip: 'Walk', mirror: true }] }, { clips: new Map(CLIPS.map(c => [c.name, c])), skin: SKIN });
+        const mirror = t.clips.find(c => c.name === 'Walk (mirror)')!;
+        const walk = CLIPS.find(c => c.name === 'Walk')!;
+        expect(mirror.samplers.length).toBeGreaterThan(0);
+        for (const s of mirror.samplers) {
+            expect(s.output).toBeInstanceOf(Float32Array);
+            expect(s.input).toBeInstanceOf(Float64Array);
+        }
+        // Times are those of the clip it mirrors.
+        expect(Array.from(mirror.samplers[0].input)).toEqual(Array.from(walk.samplers[0].input));
+        const distinct = new Set(mirror.samplers.map(s => s.input));
+        const distinctSource = new Set(walk.samplers.map(s => JSON.stringify(Array.from(s.input))));
+        expect(distinct.size).toBe(distinctSource.size);
+    });
+
+    it('keeps the bone maps of the last few clips the player switched to, not of every one', () => {
+        const model = { skin: SKIN, animations: CLIPS, clipsVersion: 0 };
+        const animator = new Animator(model as unknown as AnimatedModel);
+        const a = animator as unknown as { _motionBonesFor(c: Animation): Map<string, unknown>; _motionBones: Map<Animation, unknown> };
+        const walk = CLIPS.find(c => c.name === 'Walk')!;
+        const takes = Array.from({ length: 20 }, (_, i) => ({ ...walk, name: `Take ${i}`, samplers: walk.samplers.map(s => ({ ...s })) }));
+        for (const take of takes) a._motionBonesFor(take);
+        expect(a._motionBones.size).toBe(8);
+        // The most recent are the ones kept; a switch back to one of them reuses its map.
+        expect([...a._motionBones.keys()]).toEqual(takes.slice(-8));
+        const kept = a._motionBones.get(takes[12]);
+        expect(a._motionBonesFor(takes[12])).toBe(kept);
+        expect([...a._motionBones.keys()].at(-1)).toBe(takes[12]);
+    });
+});
+
+describe('Animator — database sets, the path behind it, warping and steering', () => {
+    /** Turning on the spot at `rate` degrees a second. */
+    function spinBvh(rate: number): string {
+        const lines = takeBvh(3, 0).split('\n');
+        const at = lines.findIndex(l => l.startsWith('Frame Time'));
+        for (let f = at + 1; f < lines.length; f++) { const v = lines[f].split(' '); v[5] = String(rate * (f - at - 1) / 60); lines[f] = v.join(' '); }
+        return lines.join('\n');
+    }
+    const spin = { ...parseBvh(spinBvh(90), 'Spin').animations[0], name: 'Spin' };
+    const clips = [...CLIPS, spin];
+    const yawOf = (m: mat4 | null) => Math.atan2(m![8], m![10]) * 180 / Math.PI;
+    const jointNamed = (name: string) => [...SKIN.joints.keys()].find(i => SKIN.nodeNames!.get(SKIN.joints[i].nodeIndex) === name)!;
+
+    /** A rig whose node faces as its quaternion turns, at `scale` world units a model unit, its Character walking `walk` a second. */
+    function setRig(machine: AnimationStateMachine, opts: { path?: (t: readonly number[]) => PredictedPath; scale?: number; character?: Record<string, unknown> } = {}) {
+        const animator = new Animator({ skin: SKIN, animations: clips } as unknown as AnimatedModel);
+        const s = opts.scale ?? 1;
+        const character: any = { predictMotionPath: opts.path ?? straight(0), parent: null, ownBody: null, worldPosition: vec3.create(), worldForward: vec3.fromValues(0, 0, 1), ...opts.character };
+        const node: any = {
+            parent: character, ownBody: null, position: vec3.create(), worldPosition: vec3.create(),
+            worldTransform: mat4.fromScaling(mat4.create(), [s, s, s]), worldQuaternion: quat.create(), currentVelocity: vec3.create(), turnRate: 0,
+            get worldForward() { return vec3.transformQuat(vec3.create(), [0, 0, 1], this.worldQuaternion); },
+            setWorldPosition(p: vec3) { vec3.copy(this.worldPosition, p); },
+            setWorldQuaternion(q: quat) { quat.copy(this.worldQuaternion, q); },
+        };
+        (animator as unknown as { _node: unknown })._node = node;
+        animator.setStateMachine(machine);
+        return { animator, character, node };
+    }
+    const merged = (sets: [string, MotionDatabase][]) => mergeMotionDatabases(sets.map(([name, database]) => ({ name, database })));
+    const WALKS: MotionDatabase = { entries: [{ clip: 'Walk' }] }, IDLES: MotionDatabase = { entries: [{ clip: 'Idle' }] };
+    const setMachine = (styles: AnimationStateMachine['styles']): AnimationStateMachine => ({
+        parameters: [{ name: 'still', type: 'bool', default: false }, { name: 'falling', type: 'bool', default: false }],
+        states: [{ name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database: merged([['Walks', WALKS], ['Idles', IDLES]]) } }],
+        transitions: [], styles,
+    });
+
+    it('searches the databases of the first row that holds and names any of its set, passing over rows about other states', () => {
+        const r = setRig(setMachine([
+            { name: 'Falling', condition: { op: 'and', children: [{ param: 'falling', op: 'true' }] }, databases: ['Falls'] },
+            { name: 'Standing', condition: { op: 'and', children: [{ param: 'still', op: 'true' }] }, databases: ['Idles'] },
+            { name: 'Moving', databases: ['Walks'] },
+        ]), { path: straight(150) });
+        run(r.animator, 0.5);
+        expect(r.animator.motionDebug?.clip).toBe('Walk');
+        // A row about another state's databases holds: this state keeps to the next row that is about its own.
+        r.animator.setBool('falling', true);
+        run(r.animator, 0.5);
+        expect(r.animator.styleName).toBe('Falling');
+        expect(r.animator.motionDebug?.clip).toBe('Walk');
+        // Standing holds under it: the row changes with the style playing still Falling, and the idles are searched at
+        // once, however well the walk fits the path.
+        r.animator.setBool('still', true);
+        run(r.animator, 2 / 60);
+        expect(r.animator.styleName).toBe('Falling');
+        expect(r.animator.motionDebug?.clip).toBe('Idle');
+    });
+
+    it('matches where its Character has been, recorded as it goes', () => {
+        // Only where it has been counts here: no pose, no path ahead.
+        const db = merged([['Walks', { ...WALKS, bones: [{ slot: 'foot.L', position: 0, velocity: 0 }], hipsVelocity: 0, trajectory: { position: 0, direction: 0, history: [0.5, 0.25], historyWeight: 1 } }], ['Idles', IDLES]]);
+        const machine: AnimationStateMachine = { parameters: [], transitions: [], states: [{ name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database: db } }] };
+        // Both mean to stand; one of them was walking (1.5 m/s, the model in centimetres), the other was not.
+        const walked = setRig(machine, { scale: 0.01 });
+        const stood = setRig(machine, { scale: 0.01 });
+        run(walked.animator, 1.5, () => { walked.character.worldPosition[2] += 1.5 / 60; });
+        run(stood.animator, 1.5);
+        expect(walked.animator.motionDebug?.clip).toBe('Walk');
+        expect(stood.animator.motionDebug?.clip).toBe('Idle');
+    });
+
+    it('turns the legs toward where the Character goes and back up the spine, within the warp\'s limit', () => {
+        const warped = setRig(motionMachine({ database: DB, warp: { orientation: { maxAngle: 30 } } }), { path: straight(150) });
+        const plain = setRig(motionMachine({ database: DB }), { path: straight(150) });
+        // The capture walks straight ahead; the Character goes off to its left.
+        warped.node.currentVelocity = vec3.fromValues(150, 0, 0);
+        plain.node.currentVelocity = vec3.fromValues(150, 0, 0);
+        run(warped.animator, 1);
+        run(plain.animator, 1);
+        expect(warped.animator.motionDebug?.clip).toBe('Walk');
+        const hips = yawOf(warped.animator.getJointModelMatrix(HIPS)) - yawOf(plain.animator.getJointModelMatrix(HIPS));
+        expect(hips).toBeCloseTo(30, 0);
+        const chest = jointNamed('Chest');
+        expect(Math.abs(yawOf(warped.animator.getJointModelMatrix(chest)) - yawOf(plain.animator.getJointModelMatrix(chest)))).toBeLessThan(1);
+        // Going no faster than a slow walk, nothing is warped.
+        const slow = setRig(motionMachine({ database: DB, warp: { orientation: { maxAngle: 30 } } }), { path: straight(150) });
+        slow.node.currentVelocity = vec3.fromValues(0.3, 0, 0);
+        run(slow.animator, 1);
+        expect(Math.abs(yawOf(slow.animator.getJointModelMatrix(HIPS)) - yawOf(plain.animator.getJointModelMatrix(HIPS)))).toBeLessThan(1);
+    });
+
+    it('lengthens the stride to the Character\'s pace, the legs reaching it', () => {
+        const reach = (speed: number, warp: boolean) => {
+            const r = setRig(motionMachine({ database: DB, ...(warp ? { warp: { stride: { min: 0.8, max: 1.25 } } } : {}) }), { path: straight(150) });
+            r.node.currentVelocity = vec3.fromValues(0, 0, speed);
+            const ankle = jointNamed('LeftAnkle');
+            let most = 0;
+            run(r.animator, 0.5);
+            run(r.animator, 1, () => {
+                const a = mat4.getTranslation(vec3.create(), r.animator.getJointModelMatrix(ankle)!), h = mat4.getTranslation(vec3.create(), r.animator.getJointModelMatrix(HIPS)!);
+                most = Math.max(most, Math.abs(a[2] - h[2]));
+            });
+            return most;
+        };
+        const own = reach(150, false);
+        expect(reach(150, true) / own).toBeCloseTo(1, 2);
+        expect(reach(127.5, true) / own).toBeCloseTo(0.85, 2);
+        // Held to its limit.
+        expect(reach(30, true) / own).toBeCloseTo(0.8, 2);
+        // Longer, as far as the leg reaches: this capture's legs are straight at the ends of its stride.
+        expect(reach(180, true) / own).toBeGreaterThan(1.1);
+    });
+
+    it('lets the mesh turn with its frames no further off the Character than its angle', () => {
+        const most = (adjustAngle: number) => {
+            const r = setRig(motionMachine({ database: { entries: [{ clip: 'Spin' }] }, drive: 'blend', adjustAngle, adjustTurnHalfLife: 100, adjustHalfLife: 100 }));
+            let m = 0;
+            run(r.animator, 1.5, () => { m = Math.max(m, Math.abs(yawOf(r.animator.getJointModelMatrix(HIPS)))); });
+            return m;
+        };
+        expect(most(10)).toBeLessThan(11.5);
+        expect(most(10)).toBeGreaterThan(8);
+        expect(most(60)).toBeGreaterThan(50);
+    });
+
+    it('turns its Character with the frames on the spot when it turns at no rate of its own', () => {
+        const r = setRig(motionMachine({ database: { entries: [{ clip: 'Spin' }] }, drive: 'blend', adjustAngle: 30 }), { character: { turnInPlace: -1, turnInPlaceSpeed: 0 } });
+        run(r.animator, 1);
+        // The capture turns 90 degrees a second: so does the body, the mesh kept on it.
+        const body = yawOf(mat4.fromQuat(mat4.create(), r.node.worldQuaternion));
+        expect(Math.abs(body)).toBeGreaterThan(60);
+        expect(Math.abs(yawOf(r.animator.getJointModelMatrix(HIPS)))).toBeLessThan(5);
+        // Turning at its own rate, the body is left to it.
+        const own = setRig(motionMachine({ database: { entries: [{ clip: 'Spin' }] }, drive: 'blend', adjustAngle: 30 }), { character: { turnInPlace: -1, turnInPlaceSpeed: 90 } });
+        run(own.animator, 1);
+        expect(Math.abs(yawOf(mat4.fromQuat(mat4.create(), own.node.worldQuaternion)))).toBeLessThan(1);
+    });
+
+    it('steers the mesh ahead toward the way the Character will face', () => {
+        // Going straight on, but about to bear left: half a radian a second.
+        const bearing = (times: readonly number[]): PredictedPath => ({ positions: times.flatMap(t => [0, 150 * t]), directions: times.flatMap(t => [Math.sin(0.5 * t), Math.cos(0.5 * t)]) });
+        const steered = setRig(motionMachine({ database: DB, drive: 'blend', adjustAngle: 40, adjustDistance: 30, steer: { halfLife: 0.05, lookAhead: 0.66 } }), { path: bearing });
+        const not = setRig(motionMachine({ database: DB, drive: 'blend', adjustAngle: 40, adjustDistance: 30 }), { path: bearing });
+        const keepUp = (r: { node: any }) => () => { r.node.worldPosition[2] += 150 / 60; };
+        run(steered.animator, 1, keepUp(steered));
+        run(not.animator, 1, keepUp(not));
+        expect(steered.animator.motionDebug?.clip).toBe('Walk');
+        const times = (steered.animator as unknown as { _motion: { table: { settings: { trajectory: { times: number[] } } } } })._motion.table.settings.trajectory.times;
+        const t = times.reduce((a, b) => (Math.abs(b - 0.66) < Math.abs(a - 0.66) ? b : a));
+        expect(yawOf(steered.animator.getJointModelMatrix(HIPS))).toBeCloseTo(0.5 * t * 180 / Math.PI, -0.5);
+        expect(Math.abs(yawOf(not.animator.getJointModelMatrix(HIPS)))).toBeLessThan(3);
+    });
+});
+
+describe('Animator — from one motion state to another', () => {
+    // Two states on databases of their own (two tables), a transition between them on a bool: the second picks its
+    // first frame to fit the pose on screen and eases into it, as a search's switch does, with nothing held still.
+    const machine = (blendTime = 0.2): AnimationStateMachine => ({
+        parameters: [{ name: 'go', type: 'bool', default: false }],
+        states: [
+            { name: 'A', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database: { entries: [{ clip: 'Walk' }] } } },
+            { name: 'B', clipName: '', loop: true, speed: 1, motion: { database: { entries: [{ clip: 'Walk Planted' }, { clip: 'Idle' }] } } },
+        ],
+        transitions: [{ from: 'A', to: 'B', conditions: [{ param: 'go', op: 'true' }], blendTime } as any],
+    });
+    const knee = [...SKIN.joints.keys()].find(i => SKIN.nodeNames!.get(SKIN.joints[i].nodeIndex) === 'LeftKnee')!;
+    const kneeAt = (a: Animator) => mat4.getTranslation(vec3.create(), a.getJointModelMatrix(knee)!);
+
+    it('picks the frame of the new database that fits the pose on screen', () => {
+        const r = rig(machine(), 150);
+        run(r.animator, 1.3);
+        const before = r.animator.motionDebug!.time;
+        r.animator.setBool('go', true);
+        run(r.animator, 0.5);
+        expect(r.animator.motionDebug?.clip).toBe('Walk Planted');
+        // The same stride: in step with where the walk was (it repeats every second), not wherever the path alone fits.
+        const phase = (t: number) => ((t % 1) + 1) % 1;
+        const d = Math.abs(phase(r.animator.motionDebug!.time - 0.5) - phase(before));
+        expect(Math.min(d, 1 - d)).toBeLessThan(0.1);
+    });
+
+    it('eases from the pose on screen into a different one, over the transition\'s blend time', () => {
+        const stand = (blendTime: number) => {
+            const m = machine(blendTime);
+            m.states[1].motion = { database: { entries: [{ clip: 'Idle' }] } };
+            const r = rig(m, 150);
+            run(r.animator, 1.3);
+            r.animator.setBool('go', true);
+            let worst = 0, last = kneeAt(r.animator), inertialized = 0;
+            run(r.animator, 1, () => {
+                const now = kneeAt(r.animator);
+                worst = Math.max(worst, vec3.distance(now, last));
+                last = now;
+                if (r.animator.motionDebug?.inertializing) inertialized++;
+            });
+            expect(r.animator.motionDebug?.clip).toBe('Idle');
+            return { worst, inertialized };
+        };
+        const quick = stand(0.1), slow = stand(0.6);
+        // A knee moves no more in a frame than a stride does, and a longer blend eases for longer.
+        expect(quick.worst).toBeLessThan(4);
+        expect(slow.worst).toBeLessThan(4);
+        expect(quick.inertialized).toBeGreaterThan(0);
+        expect(slow.inertialized).toBeGreaterThan(quick.inertialized);
     });
 });

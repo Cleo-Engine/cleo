@@ -206,3 +206,24 @@ describe('where what the agent makes is filed', () => {
     for (const k of Object.keys(CODECS)) expect(DEFAULT_FOLDERS[k], k).toMatch(/^\/[A-Z]/)
   })
 })
+
+describe('motion databases', () => {
+  const e = {
+    ...engine, motionDatabases: [],
+    rigs: [{ id: 'rig-1', name: 'Mannequin', animationIds: ['a-take'] }],
+    animations: [{ id: 'a-take', name: 'Take', rigId: 'rig-1', clips: [{ name: 'Take' }] }],
+  } as any
+  const db = CODECS.motionDatabase
+
+  it('keeps a take\'s stretch tags, and says what is wrong with one', () => {
+    const made = db.build(e, 'Moves', { rig: 'Mannequin', entries: [{ clip: 'Take', tags: ['take'], tagSpans: { walk: [[0, 2]], crouch: [[2, 5]], none: [] } }] }) as any
+    expect(made.database.entries[0].tagSpans).toEqual({ walk: [[0, 2]], crouch: [[2, 5]] })
+    expect(() => db.build(e, 'X', { rig: 'Mannequin', entries: [{ clip: 'Take', tagSpans: { walk: [[2, 1]] } }] })).toThrow(/tagSpans\.walk\.0: the end comes after the start/)
+  })
+
+  it('refuses more tags than a frame can carry', () => {
+    const entries = Array.from({ length: cleo.MAX_MOTION_TAGS + 1 }, (_, i) => ({ clip: 'Take', tagSpans: { [`t${i}`]: [[0, 1]] } }))
+    expect(() => db.build(e, 'Many', { rig: 'Mannequin', entries })).toThrow(new RegExp(`at most ${cleo.MAX_MOTION_TAGS} tags.*Past the limit: t${cleo.MAX_MOTION_TAGS}`))
+    expect(() => db.build(e, 'Enough', { rig: 'Mannequin', entries: entries.slice(0, cleo.MAX_MOTION_TAGS) })).not.toThrow()
+  })
+})

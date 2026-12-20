@@ -19,10 +19,12 @@ export interface TagChipsProps {
   describe?: (tag: string) => string
   /** What the tags pick, for the "+" chip's tooltip ("frames to search"). */
   what?: string
+  /** Why no new tag can be made (the database has as many as its frames can carry): only existing ones are offered. */
+  full?: string | null
   className?: string
 }
 
-export default function TagChips({ tags, onChange, suggestions, warning, describe, what = 'the frames', className }: TagChipsProps) {
+export default function TagChips({ tags, onChange, suggestions, warning, describe, what = 'the frames', full, className }: TagChipsProps) {
   const choices = useMemo(() => suggestions.filter(c => !tags.includes(c.value)), [suggestions, tags])
   return (
     <div className={cn('flex flex-wrap items-center gap-1', className)}>
@@ -42,10 +44,10 @@ export default function TagChips({ tags, onChange, suggestions, warning, describ
       <Popover
         trigger={<span className='block h-3 w-3'><AddIcon /></span>}
         triggerClassName='inline-flex h-5 w-5 items-center justify-center rounded bg-control text-muted hover:bg-control-hover hover:text-fg'
-        title={`Tag ${what}: pick a tag or type a new one`}
+        title={full ? `Tag ${what}: pick a tag. ${full}` : `Tag ${what}: pick a tag or type a new one`}
         className='p-0'>
         {close => (
-          <ComboPanel value='' choices={choices} noun='tag' allowEmpty={false} allowCustom
+          <ComboPanel value='' choices={choices} noun='tag' allowEmpty={false} allowCustom={!full}
             customLabel={typed => `New tag "${typed}"`}
             onPick={v => { const t = v.trim(); if (t && !tags.includes(t)) onChange([...tags, t]); close() }} />
         )}

@@ -195,6 +195,23 @@ describe('speed', () => {
         expect(speed).toBeGreaterThan(0);
         expect(speed).toBeLessThan(4);
     });
+
+    it('slows at its braking rate, letting go or turning back, and speeds up at its acceleration', () => {
+        const t = tuning({ walkSpeed: 4, acceleration: 20, braking: 5 });
+        const step = (intent: ControlIntent, v: number) => Math.hypot(...stepLocomotion(intent, sense({ velocity: [0, 0, v] }), t, createLocomotionState()).velocity);
+        // Let go of at 4 m/s: down by 5 m/s² for a frame, not 20.
+        expect(step(createIntent(), 4)).toBeCloseTo(4 - 5 * FRAME, 3);
+        // Asked to go the other way: braking still, until it has turned.
+        const back = stepLocomotion(moving(0, -1), sense({ velocity: [0, 0, 4] }), t, createLocomotionState()).velocity;
+        expect(back[2]).toBeCloseTo(4 - 5 * FRAME, 1);
+        // Setting off: its acceleration.
+        expect(step(moving(0, 1), 0)).toBeCloseTo(20 * FRAME, 3);
+        // No braking: slowing at its acceleration, as before.
+        const plain = tuning({ walkSpeed: 4, acceleration: 20 });
+        expect(plain.braking).toBe(0);
+        expect(Math.hypot(...stepLocomotion(createIntent(), sense({ velocity: [0, 0, 4] }), plain, createLocomotionState()).velocity)).toBeCloseTo(4 - 20 * FRAME, 3);
+        expect(tuning({ braking: -3 }).braking).toBe(0);
+    });
 });
 
 describe('slopes', () => {

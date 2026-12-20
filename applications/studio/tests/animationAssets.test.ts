@@ -64,6 +64,17 @@ describe('clip fingerprints — what makes two clips "the same walk"', () => {
     expect(clipFingerprint(clipOf('mixamo.com'))).toBe(clipFingerprint(clipOf('Walk')));
   });
 
+  it('is the same whether the keys are held in plain or typed arrays', () => {
+    // The editor's library holds long runs typed (animationStore.ts typedAnimationKeys), a fresh import plain. A
+    // Float32Array's own map would round each rounded value back into a float32 and print the clip differently.
+    const times = Array.from({ length: 100 }, (_, i) => Math.fround(i / 30))
+    const values = Array.from({ length: 400 }, (_, i) => Math.fround(Math.sin(i) * 0.123456))
+    const plain: StoredClip = { name: 'Take', samplers: [{ input: times, output: values, interpolation: 'LINEAR' }], channels: clipOf('a').channels }
+    const typed: StoredClip = { ...plain, samplers: [{ input: new Float32Array(times), output: new Float32Array(values), interpolation: 'LINEAR' }] }
+    expect(clipFingerprint(typed)).toBe(clipFingerprint(plain))
+    expect(assetShape({ clips: [typed] })).toBe(assetShape({ clips: [plain] }))
+  });
+
   it('separates clips whose keyframes differ', () => {
     expect(clipFingerprint(clipOf('a', 0))).not.toBe(clipFingerprint(clipOf('a', 0.5)));
     // Clips of morph curves alone differ by their curves, and a clip without curves keeps its old print.

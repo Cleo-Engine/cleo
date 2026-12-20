@@ -57,9 +57,11 @@ export async function typecheckScript(
   pathOf: (assetId: string) => string | undefined,
   opts: { dispose?: boolean } = {},
 ): Promise<ScriptDiagnostic[]> {
-  const { ensureMonaco } = await import('@cleo/app-kit/code/monacoSetup')
+  const { ensureMonaco, cleoTypesLoaded } = await import('@cleo/app-kit/code/monacoSetup')
   const { syncScriptModels, scriptModelUri } = await import('../nodeInspector/scriptEditor/scriptModels')
   const monaco = ensureMonaco()
+  // The engine's declarations arrive after Monaco is set up: checked before, every `cleo` import is an error.
+  await cleoTypesLoaded()
   syncScriptModels(monaco, assets, pathOf)
 
   let uri = scriptModelUri(monaco, moduleId)

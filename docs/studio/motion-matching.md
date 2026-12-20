@@ -33,21 +33,21 @@ below).
 
 ## Clips
 
-The clips the database plays, one row each. A clip can be in several rows: each row is its own **entry**, with its
-own stretches and tags (a take's plain walking tagged `walk` in one, its hunched stretches tagged `styled-hunch` in
-another). Click a row to select it: its clip plays in the viewport, and its stretches show on the
-[Timeline](#timeline) under it.
+The clips the database plays, one row each. A long take that does several things is one row, its parts told apart by
+[stretch tags](#one-take-many-actions). A clip can also be in several rows: each row is its own **entry**, with its
+own stretches, tags and marks, as a vault or a jump cut from a longer take needs. Click a row to select it: its clip
+plays in the viewport, and its stretches show on the [Timeline](#timeline) under it.
 
 - **Clip** — the selected row's clip, one of the skeleton's. A clip the skeleton no longer has is marked; it is left
   out where it plays. Beside it, whether the row is a vault, a climb or a jump, how many ranges and cuts it has, and
   its number.
-- **Mirror** (the figure and its reflection) — also use the clip mirrored left to right, with the same tags: a take
-  that only ever turned left turns right as well. Twice the frames to search. On, it is tinted, and the Timeline
-  plays the mirror image.
-- **Tags** — what its frames are (`walk`, `crouched`, a style), as chips. A motion state can play only the frames
-  with the tags it picks: a Stand state and a Crouch state on one database. A chip's **×** takes the tag off; the
-  **+** chip lists the tags the database already has and the ones animators search, filtered as you type, and
-  **New tag** makes the one typed.
+- **Mirror** (the figure and its reflection) — also use the clip mirrored left to right: a take that only ever turned
+  left turns right as well. The mirror image carries the same tags, with a side swapped where a tag names one (see
+  [Tags](#tags)). Twice the frames to search. On, it is tinted, and the Timeline plays the mirror image.
+- **Tags** — what every frame of the clip is (`walk`, `crouched`, a style), as chips. A motion state can play only
+  the frames with the tags it picks: a Stand state and a Crouch state on one database. A chip's **×** takes the tag
+  off; the **+** chip lists the tags the database already has and the ones animators search, filtered as you type,
+  and **New tag** makes the one typed. A database holds at most 32 tags (see [Tags](#tags)).
 - **Unused tag** — a warning sign on a chip whose tag no motion state or [style](animation.md#styles) that plays this
   database searches, in any animator or template of the project. Frames tagged only that way never play. Its
   tooltip says which states search a tag that is used. A state that searches with no tags plays every frame, so
@@ -56,6 +56,9 @@ another). Click a row to select it: its clip plays in the viewport, and its stre
 
 The selected row also shows what the clip carries besides its stretches:
 
+- **Stretches** — its [stretch tags](#one-take-many-actions), each with how many seconds of the clip carry it. A
+  chip's **×** takes every stretch of that tag off the clip. A warning sign marks one that nothing searches, one the
+  clip's whole-clip chips already give every frame, and one past the tag limit.
 - one field per [attribute](#attributes): the whole clip's value (empty is the attribute's default), or, once the
   Timeline gives it stretches, how many it has. A slope attribute has **Measure** (the ruler): the slope the capture
   walks on is read from its feet, stretch by stretch of what the search uses, and set on the Timeline's lane.
@@ -109,6 +112,12 @@ The Timeline, in the bottom strip, plays the selected row's clip on the tab's ch
 - **One lane per [attribute](#attributes)** (violet) — stretches whose frames carry another value than the clip's
   (the default elsewhere); double-click one to set its value. Stretches on the lane take the place of a whole-clip
   value.
+- **One lane per stretch tag** (named by its tag) — the stretches whose frames carry that tag, besides the clip's
+  chips. Made, moved and merged as ranges are; stretches of different tags may overlap, so a transition can carry
+  both sides' tags. A warning sign on the lane's name says nothing searches the tag, or it is past the tag limit.
+- **+ Tag** — gives the clip a lane for another tag: one the database has, one animators search, or a new one. Drag
+  across the lane to tag a stretch. A lane stays while the row is selected; once its last stretch is deleted it goes
+  the next time the row is picked.
 - **Marks** — where a vault's or climb's hands meet the obstacle, and where a jump leaves the ground and lands, on a
   row that has them. Drag a mark to move it; it snaps to the clip's frames.
 
@@ -118,6 +127,43 @@ selected stretch moves every selected one by as much. Every change is one step o
 however far it went.
 
 Drive and the Timeline share the character: while Drive steers it, the Timeline waits.
+
+## One take, many actions
+
+A capture session's take walks, stops, crouches, creeps and stands again in one file. Keep it whole: what makes
+motion matching move well is the motion between those parts, which a cut would leave at a clip's end, where every
+stretch forces a search. Tag its parts instead.
+
+1. **Add the take** once, and keep its good stretches with **Ranges** and **Exclude** as any clip.
+2. **Leave its chips empty**, or give it only what is true of every frame of it (a style it was played in).
+3. **Tag each part.** On the [Timeline](#timeline), **+ Tag** → `walk`, then drag across the `walk` lane over the
+   walking; **+ Tag** → `crouch`, over the crouching; and so on. Let neighbouring parts overlap by a few tenths of a
+   second where one turns into the other: those frames carry both tags, so the transition is searched from both sides.
+4. **Search them** as any tag: a Stand state's **Tags** `walk`, a Crouch state's `crouch`.
+
+A frame carries the clip's chips and every stretch tag that covers it. A state playing a part keeps to it: as the
+take runs into frames without one of the state's tags, it searches before it gets there, as at the end of a stretch.
+Nor does a search switch into a part's last moments (a fifth of a second plus the search interval), as it never does
+into a stretch's, unless the take runs on into another tag the state searches.
+A state that searches both `walk` and `crouch` plays on from one into the other as the actor did, without a switch.
+
+Cut a clip out with [Extract clip](animation.md#extract-clip) only when it plays outside motion matching: a clip state,
+a blend space, a layer's action. A vault, a climb and a jump stay entries of their own (their marks are per entry), on
+the same clip if need be.
+
+## Tags
+
+A database holds at most **32** tags, the chips and stretch tags of all its clips together: a frame's tags are the bits
+of a 32-bit number. Studio offers no **New tag** once a database has 32, and a database read with more (written by
+hand, or by an agent) is marked: the tags past the 32nd, in the order the clips first use them, tag no frame, and a
+state that searches only them plays every frame. For more kinds of motion, split the clips across databases, one per
+motion state or group of states.
+
+A tag that ends in a side, `turnLeft` and `jogBackRight` or a last word `left` or `right` (`strafe-left`), is a
+different tag on a mirrored clip's mirror image: its walk to the left goes right, so its frames carry `turnRight` and
+`jogBackLeft`. A state searching `walkLeft` then gets the mirror image of a walk to the right as well as walks to the
+left, and never one going the wrong way. The side-swapped tags count toward the 32 and are offered with the rest.
+Tags that name no side (`walk`, `upright`) are the same on both.
 
 ## Attributes
 
@@ -148,6 +194,9 @@ locomotion.
 - **Path position** — where the character will be a third, two thirds and a whole second on. Higher follows the
   stick more closely; lower lets the motion finish what it is doing.
 - **Path direction** — which way it will face then. Higher turns sooner and harder.
+- **Path behind** — seconds back: where the character was then, and half as long ago, compared with where the frames'
+  own path was. A start is then found coming from a stand and a stop coming from a run, and a loop is not picked to
+  start from standing. Empty (the default) leaves it out. **Path behind weight** says how much it counts (1).
 - **Frames per second** — how often the clips are measured. 30 is plenty; more frames cost more to search.
 - **Search interval** — seconds between searches while the current frame still fits. Shorter switches more. A
   change in what the character is asked to do (the stick flicked another way, a stop, the camera swung round) is
@@ -155,6 +204,10 @@ locomotion.
 - **Blend half-life** — seconds for a switch's difference in pose to halve. Shorter is snappier, longer smoother.
 - **Keep playing** — a cost added to carrying on with the frames playing: negative keeps a stretch playing longer
   (fewer switches), positive switches sooner. 0 by default.
+- **Never go back** — seconds a search keeps away from what has just played: everything played since the last
+  switch, this much of the stretch before it, and the stretches left that long ago. Without it a pose that hardly
+  moves (standing) is found again a moment back in its own stretch and played again, a visible stutter. 0 by default
+  (only a fifth of a second either side of the frame playing is left out); half a second suits most captures.
 
 ## Drive
 
@@ -192,8 +245,9 @@ of your own:
    or end, a stumble, a stretch in a manner you do not want (feet placed in line, arms out). With no range at all,
    the whole clip is searched. **Searched** shows the result.
 5. **Tag it.** With the row's **+** chip, give it the tags of what it is: `walk`, `run` or `sprint` to join the plain
-   locomotion the states search, or a tag of its own (`rifle-walk`, `hurt-walk`) for moving another way. A warning on
-   a chip means no state or style searches that tag yet.
+   locomotion the states search, or a tag of its own (`rifle-walk`, `hurt-walk`) for moving another way. A take that
+   does several things gets its parts tagged on the Timeline instead (see [One take, many actions](#one-take-many-actions)).
+   A warning on a chip means no state or style searches that tag yet.
 6. **Mirror it** (the figure and its reflection) if it turns or steps one way only: its mirror image joins too.
 7. **Make the animator use a new tag.** In the Animator, either add the tag to a motion state's **Tags** (it is then
    searched with the rest), or add a [style](animation.md#styles) that swaps `walk` for it while a parameter holds
@@ -209,17 +263,29 @@ measure when the application starts. A clip keeps its own terms: one under anoth
 
 In the Animator, select a state on the base layer and set **Plays** to **Motion**:
 
-- the **database** it plays;
+- the **database** it plays, and under it, **With**: other databases searched with it as one, a set (see
+  [Database sets](#database-sets));
 - **Tags** — only frames with one of the ticked tags; none ticked plays every frame;
 - **Moves** — **Character** (the default): the Character moves by its own locomotion and the mesh stays on it.
   **Animation**: the frames' own travel moves the character, as root motion does, and the Character stops
   steering while it plays. **Both**: the Character moves by its locomotion, so control and collisions stay its own,
   while the mesh follows the frames' own travel a little way off it and is drawn back to it, so a planted foot stays
   planted while the body keeps the lead. **Adjust** is the seconds the mesh's drift takes to halve (0.2), **Reach**
-  the farthest it may drift in metres (0.3; it turns at most 30°). A longer Adjust or a longer Reach lets the feet
-  slide less and the mesh lag more. **Over**: a vault or a climb (see [Vaulting and climbing](#vaulting-and-climbing)).
+  the farthest it may drift in metres (0.3). A longer Adjust or a longer Reach lets the feet slide less and the mesh
+  lag more. **Turn** is the most it may turn off the Character, in degrees (30), and its **ease** the seconds that turn
+  takes to halve (Adjust's when empty). **Steer** turns the mesh ahead of time toward the way the Character will face
+  that many seconds on (0.3 is a good start), where its frames would face otherwise, so a capture that turns a little
+  late or early still faces where the character goes; its **ease** is how fast (0.2). While its Character turns on the
+  spot with no turn rate of its own (**Turn by itself** at 0), the frames turn the Character (see below). **Over**: a vault or a climb (see [Vaulting and climbing](#vaulting-and-climbing)).
   **Air**: a jump or a fall (see [Jumping and falling](#jumping-and-falling)). For both, **Done** is the trigger it
   fires when it has played through, for the way back to walking;
+- **Legs** and **Stride** — warping, for **Character** and **Both**: the matched pose fitted to how the Character
+  really moves, after it is matched and before the feet are placed. **Legs** turns the hips and legs toward where the
+  Character goes, by up to that many degrees (40 is a good start), and the spine back by as much, so the chest keeps
+  facing as the frames do: a capture walking straight ahead plays a diagonal without its feet crossing. **Stride**
+  scales each foot's reach along the way it goes by the Character's speed over the frames', held between its two
+  values (0.8 and 1.25), the legs re-solved to it: a capture plays a little faster or slower than it was captured
+  without its feet sliding. Both ease in above a slow walk. Empty: off;
 - **Search** and **Ease** — this state's search interval and blend half-life; empty uses the database's.
 - one row per [attribute](#attributes) of its database — the parameter it is matched against, or none. Bind a
   parameter to the Character's `groundSlope` (a **Linked** parameter) and match `slope` against it: going uphill
@@ -238,8 +304,9 @@ facing while it moves sideways or back, and the state picks the side and back st
 sideways and backpedal slower than they go forward, and so do the captures: set the Character's **Sideways** and
 **Backward** shares to match them, or those steps slide. Standing, it turns toward the camera with the steps of a
 turn when its Character's **Turn by itself** is above 0 (see
-[Characters and controllers](../scripting/characters-and-controllers.md)): a motion-matched character has no
-turn-in-place clips to do it.
+[Characters and controllers](../scripting/characters-and-controllers.md)): its path then turns, and the search finds
+the captured turns. At 0, moving **Both**, the capture's own turn turns the Character instead; its path does not turn
+then, so keep the search to the turns on the spot while `turnInPlace` is set (a style, or a state of its own).
 
 The database is measured on the character the first time it loads, from the clips it has. A large database takes a
 moment, once per skeleton and clip set, while the scene loads.
@@ -251,6 +318,107 @@ Tag stretches that move another way (injured, tired, crouched, stylised) apart i
 while **Injured** is on, say. The motion states stay as they are; the next search moves to the style's frames,
 inertialized as any switch is, and back when the style ends.
 
+## Database sets
+
+A motion state can search several databases as one: an idle's, a start's, a loop's, a stop's, a pivot's, each a
+database of its own. Add them under the state's database with **With → + database**. They are measured together (one
+scale for every feature, so a frame of one costs what a frame of another does), and the first database's
+[Matching](#matching) settings measure them all: give them the same settings.
+
+The animator's [styles](animation.md#styles) then pick which of the set a search keeps to, under **Search databases**:
+a style for standing searches the idles, one for setting off the starts, one for a sprint its loops. The styles read
+as a table of rows. Each motion state takes the first that holds and names any of its own databases, so one row can
+name a ground state's databases and an air state's together (standing: the idles, and the standing jumps for a jump
+from there), and a row naming none of a state's databases is about another state and passed over. A style with no
+databases is passed over too. With no row, a state searches all of its set. When a state's row changes, it searches
+again at once, blended over the row's **Blend time**, so a stop starts as the character is let go of rather than at
+the next search. Within the row's databases the pose and the path pick the frame as always.
+
+A set holds at most 32 databases. A style naming a database no state searches says so in the Console once.
+
+Going from one motion state to another that plays databases of its own (a walk into a vault, the vault back to
+walking, a jump's landing), the second state picks its first frame to fit the pose on screen as well as the path, as
+long as the two measure the pose alike (the same [Matching](#matching) bones and weights), and eases into it from
+what is on screen as a search's switch does: the difference dies away over the transition's **Blend time** (a
+half-life of half of it, or the state's **Ease** if that is longer). A longer blend time eases for longer.
+
+## Choosing by what the character does
+
+A Character tells its animator what it is asked to do as built-in values: `gait` (still, slow walk, usual pace,
+sprint), `moveAngle` (the way it is asked to go against its facing), `turnInPlace` and `jumpCount` (see
+[Gait, for animation](../scripting/characters-and-controllers.md#gait-for-animation)). Bind parameters to them on the
+Character (its model's **Parent**), and styles conditioned on them pick the database's tags, with no script between:
+
+| Style | When | Searches |
+|---|---|---|
+| Walk Left | `gait` = 1 and `moveAngle` between 67.5 and 112.5 | `walkLeft` |
+| Jog Back | `gait` = 2 and `moveAngle` past ±157.5 | `jogBack` |
+| Sprint | `gait` = 3 and the speed above 2.5 | `sprint` and the sprint's cuts and turns about |
+| Hard stop | `gait` = 0 and the speed above 2.2 | `hardStop` |
+| Stand | `gait` = 0 | idles, every stop, stops that turn, turns on the spot |
+
+Within a style's tags the path ahead picks the frame: a start as it sets off, a stop as it slows, a cut as it swings
+round. A jump state entered on a Trigger linked to `jumpCount` takes its tags from the same styles (a standing jump
+from Stand, a high jump from Sprint). The same works with [database sets](#database-sets), each row naming databases
+instead of tags. For what the built-in values cannot tell (setting off, a hard change of direction, a stop from a
+sprint), a script on the Character works it out and its fields are linked parameters, as in the 3D example below.
+
+## The 3D example
+
+The 3D example's character, **Third Person**, shows the whole system together: a script on the Character that works
+out what it is doing, an animator whose rows pick motion databases for it, and motion matching playing long neutral
+takes within them, fitted to how the Character really moves.
+
+**The databases.** Twenty, in `Characters/Third Person/Animation/Motion Databases`, each the stretches of the takes
+that do one thing, with the same matching settings and a [path behind](#matching) of half a second:
+
+| Kind | Databases |
+|---|---|
+| Standing | Idle, Turn In Place |
+| Setting off | Walk Start, Jog Start, Sprint Start |
+| Going | Walk, Jog, Sprint (the steady part: less the starts, stops and pivots) |
+| Stopping | Stop, Hard Stop |
+| Changing direction | Walk Pivot, Jog Pivot, Sprint Pivot (a sprint's cuts and turns about) |
+| In the air | Standing Jump, Running Jump, High Jump, Fall (off a box's edge, landing heavier the higher it is) |
+| Going over | Hop, Vault, Mantle |
+
+The locomotion ones are mirrored. Direction has no database of its own: the path picks a walk to the left from the
+walks, and **Legs** warping covers the angles between the captured ones.
+
+**The script.** `Locomotion State`, on the Character, works out from its speed, its input and the way it goes what it
+is doing, every threshold one of its settings: `movementState` (standing or asked to move), `isStarting` (setting off
+from standing, until it reaches its pace), `isPivoting` (asked to go well off the way it is going, at speed: 100° at a
+walk or jog, 50° at a sprint), `isStopping` and `isHardStop` (let go of, from a sprint), `airborne` (off an edge and
+falling) and `traversal` (what it is going over). It picks no animation. On Jump it looks for something to go over
+(`findTraversal`, see [Vaulting and climbing](#vaulting-and-climbing)) and, finding it, hops, vaults or climbs instead
+of jumping.
+
+**The animator.** `Player Locomotion` has three motion states, each with a set of the databases above: **Ground**
+(moving **Both**, with Steer, Legs and Stride), **Air** (moving **Air**) and **Traverse** (moving **Over**). Its parameters link the Character's built-in
+`gait`, `turnInPlace`, speed and jump count, and the script's fields. Its rows, first that holds:
+
+| Row | When | Ground searches | Air or Over searches |
+|---|---|---|---|
+| Hop, Vault, Mantle | `traversal` is 1, 2, 3 | | Hop, Vault, Mantle |
+| Fall | `airborne`, not jumping | | Fall |
+| Hard stop | `isHardStop` | Hard Stop, Stop, Idle | Standing Jump |
+| Stop | `isStopping` | Stop, Idle | Standing Jump |
+| Turn in place | standing, `turn` not 0 | Turn In Place, Idle | Standing Jump |
+| Idle | standing | Idle, Stop | Standing Jump |
+| Sprint, jog, walk pivot | `isPivoting` at that gait | that gait's pivots and loop | High Jump, Running Jump |
+| Sprint, jog, walk start | `isStarting` at that gait | that gait's starts and loop | Running Jump |
+| Sprint, speeding up | `gait` 3, under 3.4 m/s | Sprint, Sprint Start, Jog | Running Jump |
+| Sprint, Jog, Walk | `gait` 3, 2, 1 | that loop | High Jump, Running Jump |
+
+**The Character.** It speeds up at 5 m/s² and brakes at 5 (**Braking**), about as the captures do, so a start or a
+stop plays out as captured instead of being over in a few frames. It strafes facing the camera, turns to run where it
+sprints, and jumps higher at a sprint. **Turn Lean**, on its model, leans it into curves.
+
+**The course.** Beside the start, a hurdle to hop (0.35 m), a wall to vault (0.6 m) and a box to climb onto (0.8 m) and
+drop off, as high as the obstacles in its captures: run at one and press Jump. Its takes hop things up to 70 cm, vault
+walls of 45 to 80 cm and climb onto ledges up to 85 cm, so its script vaults nothing over 0.9 m and climbs nothing
+over 1.1 m.
+
 ## Vaulting and climbing
 
 A clip that vaults or climbs an obstacle goes in the database as an entry of its own: one stretch, from a second
@@ -258,7 +426,9 @@ or so before the hands meet the obstacle to when the character stands again, wit
 (or the leading foot) meet the edge, in the clip's seconds, how high the obstacle is over the floor the stretch starts
 on, and how deep it is. Tag vaults and climbs apart (`vault`, `climb`).
 
-A motion state that **Moves Over** plays them. A script tells the animator about the obstacle first,
+A motion state that **Moves Over** plays them. A script tells the animator about the obstacle first (a Character's
+`findTraversal()` measures what is in front of it and returns the target; see
+[Characters and controllers](../scripting/characters-and-controllers.md#going-over-obstacles)),
 `animator.setMotionTarget({ distance, height, yaw, slant, depth, land, after })` (how far ahead its near edge is along
 the way to go over it, how high, that way, how far it is off square to the wall, how deep it is from its near edge to
 its far one, how high the ground beyond stands over the floor the character is on, and, if it matters, how far on

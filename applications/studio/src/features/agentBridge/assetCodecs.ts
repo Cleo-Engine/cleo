@@ -128,6 +128,8 @@ function controllerData(e: Engine, a: AnimControllerAsset) {
       if (db) st.motion.databaseId = db.name
       delete st.motion.database
     }
+    // A set of databases searched as one, by name too.
+    if (st.motion?.databaseIds?.length) st.motion.databaseIds = st.motion.databaseIds.map(id => e.motionDatabases.find(d => d.id === id)?.name ?? id)
     const field = st.fieldId ? e.animationFields.find(f => f.id === st.fieldId) : undefined
     if (!field) continue
     st.fieldId = field.name
@@ -159,6 +161,20 @@ function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimCo
         if (!db) throw notFound('motion database', String(st.motion.databaseId ?? ''), e.motionDatabases)
         if (rigId && db.rigId && db.rigId !== rigId) throw new Error(`State "${st.name}": motion database "${db.name}" is written for another rig's clips.`)
         st.motion.databaseId = db.id
+        // A set: its first is the one above; each by name (or id), on the same rig.
+        if (st.motion.databaseIds !== undefined) {
+          if (!Array.isArray(st.motion.databaseIds)) throw new Error(`State "${st.name}": motion.databaseIds is a list of databases searched as one, the first motion.databaseId.`)
+          const ids = st.motion.databaseIds.map(ref => {
+            const d = e.motionDatabases.find(x => x.id === ref) ?? byName(e.motionDatabases, String(ref ?? ''))
+            if (!d) throw notFound('motion database', String(ref ?? ''), e.motionDatabases)
+            if (rigId && d.rigId && d.rigId !== rigId) throw new Error(`State "${st.name}": motion database "${d.name}" is written for another rig's clips.`)
+            return d.id
+          })
+          const set = [db.id, ...ids.filter(id => id !== db.id)].filter((id, i, all) => all.indexOf(id) === i)
+          if (set.length > 32) throw new Error(`State "${st.name}": a set searches at most 32 databases; this one names ${set.length}.`)
+          if (set.length > 1) st.motion.databaseIds = set
+          else delete st.motion.databaseIds
+        }
       }
       if (st.fieldId === undefined || st.fieldId === null) continue
       // A blend space by its name (or id): the state keeps the id, and its copy is embedded when the animator is applied.
@@ -309,7 +325,7 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
   const rigId = d.rig !== undefined && d.rig !== null ? rigRef(e, d.rig) : a.rigId
   if (!rigId) throw new Error('A motion database plays one rig\'s clips: give rig, the rig\'s name (asset_list {kind:"rig"}).')
   const rawEntries = d.entries ?? a.database.entries
-  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, mirror?, traverse?: {contact, height, depth?}, jump?: {takeoff, land}, bias?: [[start, end, cost]], noEntry?, playThrough?, values?: {attribute: number | [[start, end, value]]}}].')
+  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, tagSpans?: {tag: [[start, end]]}, mirror?, traverse?: {contact, height, depth?}, jump?: {takeoff, land}, bias?: [[start, end, cost]], noEntry?, playThrough?, values?: {attribute: number | [[start, end, value]]}}].')
   const clips = rigClipNames(e, rigId)
   // The attributes the entries' values may name: the ones given now, else the database's.
   let attributes: cleo.MotionAttribute[] | undefined
@@ -339,6 +355,16 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
     if (!clips.has(clip)) { const all = [...clips]; throw new Error(`${at}.clip "${clip}" is not a clip of that rig. Its clips: ${all.slice(0, 40).join(', ')}${all.length > 40 ? ', ...' : ''}.`) }
     const ranges = span(en.ranges, `${at}.ranges`), exclude = span(en.exclude, `${at}.exclude`)
     const tags = en.tags === undefined ? undefined : (Array.isArray(en.tags) ? en.tags.map(String).filter(Boolean) : (() => { throw new Error(`${at}.tags is a list of words.`) })())
+    // Tags for stretches of the clip only: a tag -> its [start, end] stretches.
+    let tagSpans: Record<string, [number, number][]> | undefined
+    if (en.tagSpans !== undefined && en.tagSpans !== null) {
+      tagSpans = {}
+      for (const [k, v] of Object.entries(obj(en.tagSpans))) {
+        if (!k.trim()) throw new Error(`${at}.tagSpans: a tag is a word, not empty.`)
+        const spans = span(v, `${at}.tagSpans.${k}`)
+        if (spans?.length) tagSpans[k.trim()] = spans
+      }
+    }
     let traverse: cleo.MotionTraverse | undefined
     if (en.traverse !== undefined && en.traverse !== null) {
       const t = obj(en.traverse)
@@ -370,12 +396,14 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
       }
     }
     return {
-      clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(en.mirror ? { mirror: true } : {}), ...(traverse ? { traverse } : {}), ...(jump ? { jump } : {}),
+      clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(tagSpans && Object.keys(tagSpans).length ? { tagSpans } : {}), ...(en.mirror ? { mirror: true } : {}), ...(traverse ? { traverse } : {}), ...(jump ? { jump } : {}),
       ...(bias?.length ? { bias } : {}), ...(noEntry?.length ? { noEntry } : {}), ...(playThrough?.length ? { playThrough } : {}), ...(values && Object.keys(values).length ? { values } : {}),
     }
   })
+  const allTags = cleo.motionTags({ entries })
+  if (allTags.length > cleo.MAX_MOTION_TAGS) throw new Error(`A motion database's frames carry at most ${cleo.MAX_MOTION_TAGS} tags; these entries use ${allTags.length}. Past the limit: ${allTags.slice(cleo.MAX_MOTION_TAGS).join(', ')}. Reuse tags, or split the clips across databases.`)
   const database: cleo.MotionDatabase = { ...a.database, entries, ...(attributes ? { attributes } : {}) }
-  for (const key of ['hipsVelocity', 'sampleRate', 'searchInterval', 'blendHalfLife', 'continuingBias'] as const)
+  for (const key of ['hipsVelocity', 'sampleRate', 'searchInterval', 'blendHalfLife', 'continuingBias', 'reselectHistory'] as const)
     if (d[key] !== undefined) database[key] = finite(d[key], key)
   if (d.trajectory !== undefined) database.trajectory = obj(d.trajectory) as cleo.MotionDatabase['trajectory']
   if (d.bones !== undefined) {

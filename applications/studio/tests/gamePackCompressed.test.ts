@@ -275,18 +275,15 @@ describe('lossless WebP textures', () => {
 });
 
 describe('payload markers', () => {
-  it('bring a float64 typed array back as one', async () => {
+  // References are objects, as every real sink's are (a marker is told by its reference being truthy).
+  const memorySink = () => {
     const stored: Uint8Array[] = [];
-    // References are objects, as every real sink's are (a marker is told by its reference being truthy).
     const sink: PayloadSink<{ i: number }> = {
       minBytes: 0,
       deflate: false,
       add(view) { stored.push(new Uint8Array(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength))); return { i: stored.length - 1 }; },
       geometry: record => record,
     };
-    const values = new Float64Array([0.1, 0.2, 1 / 3]);
-    const root = { clip: { samplers: [{ input: values, output: new Float32Array([1, 2]) }] } };
-    await packPayloads([root], sink);
     const source: PayloadSource<{ i: number }> = {
       bytes: r => stored[r.i],
       floats: r => new Float32Array(stored[r.i].buffer),
@@ -294,10 +291,32 @@ describe('payload markers', () => {
       u32: r => new Uint32Array(stored[r.i].buffer),
       geometry: () => undefined,
     };
+    return { sink, source };
+  };
+
+  it('bring a float64 typed array back as one', async () => {
+    const { sink, source } = memorySink();
+    const values = new Float64Array([0.1, 0.2, 1 / 3]);
+    const root = { model: { jointWeights: values, jointIndices: new Float32Array([1, 2]) } };
+    await packPayloads([root], sink);
     await inflatePayloads([root], source);
-    const input = root.clip.samplers[0].input;
-    expect(input).toBeInstanceOf(Float64Array);
-    expect(Array.from(input)).toEqual(Array.from(values));
-    expect(root.clip.samplers[0].output).toBeInstanceOf(Float32Array);
+    expect(root.model.jointWeights).toBeInstanceOf(Float64Array);
+    expect(Array.from(root.model.jointWeights)).toEqual(Array.from(values));
+    expect(root.model.jointIndices).toBeInstanceOf(Float32Array);
+  });
+
+  // A clip's keys are plain numbers in every file; Studio holds a library's long runs typed only to keep them off the
+  // JavaScript heap (animationStore.ts typedAnimationKeys). So they pack as plain ones do, and come back plain.
+  it("bring a clip's keys back as plain numbers, typed or not", async () => {
+    const { sink, source } = memorySink();
+    const values = new Float64Array([0.1, 0.2, 1 / 3]);
+    const root = { clip: { samplers: [{ input: values, output: new Float32Array([1, 2]) }] } };
+    await packPayloads([root], sink);
+    expect(JSON.stringify(root)).not.toContain('"t"');
+    await inflatePayloads([root], source);
+    const [s] = root.clip.samplers as any[];
+    expect(Array.isArray(s.input) && Array.isArray(s.output)).toBe(true);
+    expect(s.input).toEqual(Array.from(values));
+    expect(s.output).toEqual([1, 2]);
   });
 });

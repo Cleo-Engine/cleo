@@ -28,9 +28,11 @@ declareProperties(CharacterNode, 'Character', [
     { title: 'Speed', props: [
         { key: 'walkSpeed', label: 'Walk', type: Number, min: 0, max: 20, step: 0.1 },
         { key: 'runSpeed', label: 'Run', type: Number, min: 0, max: 30, step: 0.1 },
+        { key: 'slowWalkSpeed', label: 'Slow walk', type: Number, min: 0, max: 20, step: 0.01 },
         { key: 'sideSpeed', label: 'Sideways', type: Number, min: 0.1, max: 1, step: 0.01, readout: share, when: n => n.facingMode === 'aim' },
         { key: 'backSpeed', label: 'Backward', type: Number, min: 0.1, max: 1, step: 0.01, readout: share, when: n => n.facingMode === 'aim' },
         { key: 'acceleration', type: Number, min: 0, max: 100, step: 0.5, readout: tenths },
+        { key: 'brakingDeceleration', label: 'Braking', type: Number, min: 0, max: 100, step: 0.5, readout: v => (v > 0 ? v.toFixed(1) : 'As acceleration') },
         { key: 'turnFriction', label: 'Turn Friction', type: Number, min: 0, max: 30, step: 0.5, readout: tenths },
         { key: 'airControl', label: 'Air Control', type: Number, min: 0, max: 1, step: 0.01 },
         { key: 'slopeLimit', label: 'Slope Limit', type: Number, min: 0, max: 89, step: 1, readout: whole },
@@ -43,6 +45,7 @@ declareProperties(CharacterNode, 'Character', [
     ] },
     { title: 'Facing', props: [
         { key: 'facingMode', label: 'Face', type: Choice(FACING_MODES, capitalised(FACING_MODES)) },
+        { key: 'sprintFacingMode', label: 'Sprinting', type: Choice(['same', ...FACING_MODES], ['As above', ...capitalised(FACING_MODES)]) },
         { key: 'turnSpeed', label: 'Turn Speed', type: Number, min: 0, max: 1440, step: 10, readout: whole },
         { key: 'directionSmoothing', label: 'Direction Smooth', type: Number, min: 0, max: 1, step: 0.01 },
         { key: 'moveDirSource', label: 'Direction From', type: Choice(MOVE_DIR_SOURCES, capitalised(MOVE_DIR_SOURCES)) },
@@ -57,6 +60,7 @@ declareProperties(CharacterNode, 'Character', [
     ] },
     { title: 'Jump', props: [
         { key: 'jumpSpeed', label: 'Speed', type: Number, min: 0, max: 20, step: 0.1 },
+        { key: 'sprintJumpSpeed', label: 'Sprinting', type: Number, min: 0, max: 20, step: 0.1, readout: v => (v > 0 ? v.toFixed(1) : 'As above') },
         { key: 'coyoteSeconds', label: 'Coyote', type: Number, min: 0, max: 0.5, step: 0.01 },
         { key: 'jumpBufferSeconds', label: 'Buffer', type: Number, min: 0, max: 0.5, step: 0.01 },
         { key: 'jumpLockoutSeconds', label: 'Lockout', type: Number, min: 0, max: 1, step: 0.01 },
@@ -67,6 +71,7 @@ declareProperties(CharacterNode, 'Character', [
         { key: 'crouchSpeed', label: 'Crouch speed', type: Number, min: 0, max: 1, step: 0.01, when: n => n.crouchCapsuleHeight > 0 },
     ] },
     { title: 'Advanced', props: [
+        { key: 'recoverBelow', label: 'Recover below', type: Number, min: 0, max: 1000, step: 1, readout: v => (v > 0 ? `${v.toFixed(0)} m` : 'Off') },
         { key: 'driveWithoutController', label: 'Drive without a Controller', type: Boolean },
     ] },
 ], { docs: 'scripting/characters-and-controllers', section: 'character-tuning' });
@@ -101,6 +106,7 @@ declareProperties(ControllerNode, 'Controller', [
         { key: 'lookAction', label: 'Look', type: ActionName },
         { key: 'jumpAction', label: 'Jump', type: ActionName },
         { key: 'sprintAction', label: 'Sprint', type: ActionName },
+        { key: 'walkAction', label: 'Walk', type: ActionName },
         { key: 'crouchAction', label: 'Crouch', type: ActionName },
         { key: 'crouchToggle', label: 'Crouch toggles', type: Boolean, when: n => !!n.crouchAction },
     ] },

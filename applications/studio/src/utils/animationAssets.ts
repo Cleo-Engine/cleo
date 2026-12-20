@@ -28,10 +28,16 @@ export type StoredClipEdit =
   | { kind: 'inPlace'; strip?: 'xz' | 'all' | 'y'; keepYaw?: boolean; upAxis?: 'x' | 'y' | 'z'; enabled?: boolean }
   | { kind: 'timeScale'; scale?: number; duration?: number; enabled?: boolean }
 
+/**
+ * A run of a stored clip's keys. Plain numbers in every file; in the editor's library a long run is a typed array of
+ * the same values, kept off the JavaScript heap (animationStore.ts `typedAnimationKeys`). Read it by index.
+ */
+export type ClipKeys = number[] | Float32Array | Float64Array
+
 /** {@link Animation}, restated structurally so this module stays engine-free. */
 export type StoredClip = {
   name: string
-  samplers: { input: number[]; output: number[]; interpolation: string }[]
+  samplers: { input: ClipKeys; output: ClipKeys; interpolation: string }[]
   channels: { samplerIndex: number; targetNodeIndex: number; targetPath: string }[]
   /**
    * Drive the character from this clip's root motion at RUNTIME. Mutually exclusive with an `inPlace`
@@ -158,14 +164,24 @@ export function buildAnimationAsset(name: string, clips: StoredClip[], sourceSki
  */
 const q = (n: number) => (Math.abs(n) < 1e-6 ? 0 : Math.round(n * 1e5) / 1e5)
 
+/**
+ * The keys rounded and joined. Never `keys.map(q)`: on a Float32Array that map writes each rounded value back into a
+ * float32, and the same clip would print differently held typed than held plain.
+ */
+function roundedKeys(keys: ArrayLike<number>): string {
+  const out: number[] = new Array(keys.length)
+  for (let i = 0; i < keys.length; i++) out[i] = q(keys[i])
+  return out.join(',')
+}
+
 export function clipFingerprint(clip: StoredClip): string {
-  const samplers = clip.samplers.map(s => `${s.interpolation}|${s.input.map(q).join(',')}|${s.output.map(q).join(',')}`)
+  const samplers = clip.samplers.map(s => `${s.interpolation}|${roundedKeys(s.input)}|${roundedKeys(s.output)}`)
   const channels = clip.channels
     .map(c => `${c.samplerIndex}:${c.targetNodeIndex}:${c.targetPath}`)
     .sort()   // channel ORDER is not meaningful; two files can emit the same set in a different order
   // Morph curves are content too: without them every clip of curves alone (a face's) reads as the same empty clip
   // and an import collapses them into one. Only appended when present, so a clip without curves keeps its print.
-  const curves = (clip.curves ?? []).map(c => `${c.name}|${c.interpolation}|${c.input.map(q).join(',')}|${c.output.map(q).join(',')}`).sort()
+  const curves = (clip.curves ?? []).map(c => `${c.name}|${c.interpolation}|${roundedKeys(c.input)}|${roundedKeys(c.output)}`).sort()
   return `${channels.join(';')}#${samplers.join(';')}${curves.length ? `#${curves.join(';')}` : ''}`
 }
 
@@ -183,7 +199,7 @@ export function assetFingerprint(asset: Pick<AnimationAsset, 'clips'>): string {
  */
 function clipShape(clip: StoredClip): string {
   const channels = clip.channels.map(c => `${c.samplerIndex}:${c.targetNodeIndex}:${c.targetPath}`).sort()
-  const at = (a: number[], i: number) => (a.length ? q(a[Math.min(a.length - 1, Math.max(0, i))]) : '')
+  const at = (a: ArrayLike<number>, i: number) => (a.length ? q(a[Math.min(a.length - 1, Math.max(0, i))]) : '')
   const samplers = clip.samplers.map(s =>
     `${s.interpolation}:${s.input.length}:${s.output.length}:${at(s.input, s.input.length - 1)}:${at(s.output, 0)}:${at(s.output, s.output.length >> 1)}:${at(s.output, s.output.length - 1)}`)
   const curves = (clip.curves ?? []).map(c => `${c.name}:${c.interpolation}:${c.input.length}:${c.output.length}`).sort()

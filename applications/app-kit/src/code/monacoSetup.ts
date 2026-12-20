@@ -33,6 +33,7 @@ import TsWorker from './cleoTs.worker?worker';
 
 import { language as typescriptGrammar } from 'monaco-editor/esm/vs/basic-languages/typescript/typescript.js';
 import { loadCleoTypes } from './cleoTypes';
+export { cleoTypesLoaded } from './cleoTypes';
 import { defineCleoThemes } from './monacoTheme';
 import { registerGlsl } from './glslMonaco';
 import { registerScriptCompletions } from './tsCompletions';

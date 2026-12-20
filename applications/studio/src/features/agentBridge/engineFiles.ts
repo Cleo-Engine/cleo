@@ -58,6 +58,6 @@ let pack: Promise<EnginePack> | null = null
 
 /** This Studio's pack, gathered once (the declarations load on first use: they are a few MB of text). */
 export function enginePack(): Promise<EnginePack> {
-  pack ??= import('@cleo/app-kit/code/cleoTypes').then(({ workspaceTypeFiles }) => buildEnginePack(workspaceTypeFiles(), DOC_FILES))
+  pack ??= import('@cleo/app-kit/code/cleoTypes').then(async ({ workspaceTypeFiles }) => buildEnginePack(await workspaceTypeFiles(), DOC_FILES))
   return pack
 }

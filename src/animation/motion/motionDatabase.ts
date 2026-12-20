@@ -16,8 +16,14 @@ export interface MotionDatabaseEntry {
     ranges?: [number, number][];
     /** Stretches never used (a capture's calibration pose, a stumble), cut out of `ranges`. */
     exclude?: [number, number][];
-    /** What the frames are (`walk`, `crouched`), for a state to pick a subset by. */
+    /** What the frames are (`walk`, `crouched`), for a state to pick a subset by: every frame of the entry. */
     tags?: string[];
+    /**
+     * Tags for stretches of the clip only, by tag: `{ crouch: [[12, 18.5]] }`, in the clip's seconds. A frame carries
+     * the entry's `tags` and every tag one of whose stretches covers it, so one long take holds a walk, a crouch and
+     * a run apart, and a transition can carry the tags of both sides.
+     */
+    tagSpans?: Record<string, [number, number][]>;
     /**
      * Also use the clip mirrored left to right: a capture that only ever turned left then turns right as well.
      * Its frames carry the same tags.
@@ -54,6 +60,11 @@ export interface MotionDatabaseEntry {
      * `[start, end, value]` stretches (the attribute's default elsewhere).
      */
     values?: Record<string, number | [number, number, number][]>;
+    /**
+     * The database the entry comes from, in a set of databases searched together ({@link mergeMotionDatabases}): what a
+     * style's `databases` picks it by. Absent in a database of its own.
+     */
+    database?: string;
 }
 
 /**
@@ -97,7 +108,7 @@ export interface MotionFeatureBone {
     velocity?: number;
 }
 
-/** The path ahead the search compares: where the character will be, and which way it will face. */
+/** The path the search compares: where the character will be and which way it will face, and where it has been. */
 export interface MotionTrajectory {
     /** Seconds ahead, in order. */
     times?: number[];
@@ -105,6 +116,14 @@ export interface MotionTrajectory {
     position?: number;
     /** Weight of which way it will face. */
     direction?: number;
+    /**
+     * Seconds back: where the character was that long ago, compared with where the frames' own path was. What keeps a
+     * search on frames that came the way the character came (a start from a stand, a stop after a sprint). None by
+     * default.
+     */
+    history?: number[];
+    /** Weight of where it has been. Default 1. */
+    historyWeight?: number;
 }
 
 export interface MotionDatabase {
@@ -124,6 +143,13 @@ export interface MotionDatabase {
     attributes?: MotionAttribute[];
     /** Cost added to carrying on with the frames playing: negative keeps a stretch playing longer, positive shorter. */
     continuingBias?: number;
+    /**
+     * Seconds a search keeps away from what has just played: everything played since the last switch, and this much of
+     * the stretch before where it switched in. Without it a pose that hardly moves (standing) is played, found again a
+     * moment back in the same stretch and played again, a stutter. 0 (the default): only the frames a fifth of a second
+     * either side of the one playing are left out.
+     */
+    reselectHistory?: number;
 }
 
 /** Every setting of a database, defaulted and clamped. */
@@ -136,6 +162,7 @@ export interface MotionSettings {
     blendHalfLife: number;
     attributes: Required<MotionAttribute>[];
     continuingBias: number;
+    reselectHistory: number;
 }
 
 export const MOTION_DATABASE_DEFAULTS: MotionSettings = {
@@ -144,18 +171,19 @@ export const MOTION_DATABASE_DEFAULTS: MotionSettings = {
         { slot: 'foot.R', position: 0.75, velocity: 1 },
     ],
     hipsVelocity: 1,
-    trajectory: { times: [1 / 3, 2 / 3, 1], position: 1, direction: 1.5 },
+    trajectory: { times: [1 / 3, 2 / 3, 1], position: 1, direction: 1.5, history: [], historyWeight: 1 },
     sampleRate: 30,
     searchInterval: 0.1,
     blendHalfLife: 0.1,
     attributes: [],
     continuingBias: 0,
+    reselectHistory: 0,
 };
 
 const finite = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
 /** The settings a database plays by: its own, with every missing or unusable one defaulted. */
-export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity' | 'trajectory' | 'sampleRate' | 'searchInterval' | 'blendHalfLife' | 'attributes' | 'continuingBias'>): MotionSettings {
+export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity' | 'trajectory' | 'sampleRate' | 'searchInterval' | 'blendHalfLife' | 'attributes' | 'continuingBias' | 'reselectHistory'>): MotionSettings {
     const d = MOTION_DATABASE_DEFAULTS;
     const bones = (db.bones?.length ? db.bones : d.bones)
         .filter(b => typeof b?.slot === 'string' && b.slot.length > 0)
@@ -163,6 +191,10 @@ export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity'
     const times = (db.trajectory?.times?.length ? db.trajectory.times : d.trajectory.times)
         .filter(t => Number.isFinite(t) && t > 0)
         .sort((a, b) => a - b);
+    // Seconds back, nearest last, at most two.
+    const history = (db.trajectory?.history ?? [])
+        .filter((t, i, all) => Number.isFinite(t) && t > 0 && t <= 2 && all.indexOf(t) === i)
+        .sort((a, b) => b - a);
     return {
         bones,
         hipsVelocity: Math.max(0, finite(db.hipsVelocity, d.hipsVelocity)),
@@ -170,6 +202,8 @@ export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity'
             times: times.length ? times : d.trajectory.times,
             position: Math.max(0, finite(db.trajectory?.position, d.trajectory.position)),
             direction: Math.max(0, finite(db.trajectory?.direction, d.trajectory.direction)),
+            history,
+            historyWeight: Math.max(0, finite(db.trajectory?.historyWeight, d.trajectory.historyWeight)),
         },
         sampleRate: Math.min(120, Math.max(5, finite(db.sampleRate, d.sampleRate))),
         searchInterval: Math.min(2, Math.max(0.02, finite(db.searchInterval, d.searchInterval))),
@@ -178,6 +212,7 @@ export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity'
             .filter((a, i, all) => typeof a?.name === 'string' && a.name.length > 0 && all.findIndex(b => b?.name === a.name) === i)
             .map(a => ({ name: a.name, weight: Math.max(0, finite(a.weight, 1)), scale: Math.max(1e-6, finite(a.scale, 1)), default: finite(a.default, 0) })),
         continuingBias: finite(db.continuingBias, d.continuingBias),
+        reselectHistory: Math.min(5, Math.max(0, finite(db.reselectHistory, d.reselectHistory))),
     };
 }
 
@@ -202,10 +237,79 @@ export function entryValueAt(entry: Pick<MotionDatabaseEntry, 'values'>, name: s
     return fallback;
 }
 
-/** Every tag the database's entries use, in first-seen order. Bit `i` of a frame's tag mask is `tags[i]`. */
+/** The most databases one motion state searches together: a frame's database is a bit of a 32-bit mask. */
+export const MAX_MOTION_DATABASES = 32;
+
+/**
+ * Several databases searched as one, each entry marked with the database it comes from (`entry.database`): one bake,
+ * one measure of every feature's spread across all of them, so a frame of one costs what a frame of another does and a
+ * search can go from a stop to an idle, or a loop to a pivot, by cost alone. A state's styles pick which of them are
+ * searched (`AnimationStyle.databases`). The first database's matching settings (bones, path, sample rate, weights)
+ * measure them all; the others' are not read. Past {@link MAX_MOTION_DATABASES}, the rest are left out.
+ */
+export function mergeMotionDatabases(list: readonly { name: string; database: MotionDatabase }[]): MotionDatabase {
+    const kept = list.filter((d, i) => d.name && list.findIndex(o => o.name === d.name) === i).slice(0, MAX_MOTION_DATABASES);
+    const first = kept[0]?.database;
+    const { entries: _entries, ...settings } = first ?? { entries: [] };
+    return { ...settings, entries: kept.flatMap(d => (d.database.entries ?? []).map(e => ({ ...e, database: d.name }))) };
+}
+
+/** The databases a merged database's entries come from, in first-seen order (empty for a database of its own). */
+export function motionDatabaseNames(db: Pick<MotionDatabase, 'entries'>): string[] {
+    const out: string[] = [];
+    for (const e of db.entries ?? []) if (e.database && !out.includes(e.database)) out.push(e.database);
+    return out.slice(0, MAX_MOTION_DATABASES);
+}
+
+/**
+ * The most tags a database's frames can carry: a frame's tags are the bits of a 32-bit mask. Tags past this many (in
+ * {@link motionTags}' order) tag nothing; the bake lists them in `MotionTable.droppedTags`.
+ */
+export const MAX_MOTION_TAGS = 32;
+
+/** The tags an entry uses: its own, then its stretch tags (those with a stretch). */
+export function entryTags(entry: Pick<MotionDatabaseEntry, 'tags' | 'tagSpans'>): string[] {
+    const out: string[] = [];
+    for (const t of entry.tags ?? []) if (t && !out.includes(t)) out.push(t);
+    for (const [t, spans] of Object.entries(entry.tagSpans ?? {})) if (t && spans?.length && !out.includes(t)) out.push(t);
+    return out;
+}
+
+const SIDE_WORD = /(^|[\s_.-])(left|right|Left|Right|LEFT|RIGHT)$/;
+const SIDE_CAMEL = /[a-z0-9](Left|Right)$/;
+const SIDE_SWAP: Record<string, string> = { left: 'right', right: 'left', Left: 'Right', Right: 'Left', LEFT: 'RIGHT', RIGHT: 'LEFT' };
+
+/**
+ * The tag a mirrored frame carries for `tag`: one naming a side has it swapped, any other is itself. A side is a last
+ * word `left` or `right` (`left`, `strafe-left`, `step_Right`) or a camel-case ending (`turnLeft`, `jogBackRight`);
+ * `upright` names none. A take that strafes left, mirrored, strafes right, so its frames must say so: a state
+ * searching `walkLeft` would otherwise be handed the mirror image of a walk to the left, which goes right.
+ */
+export function mirroredTag(tag: string): string {
+    const word = SIDE_WORD.exec(tag);
+    const side = word ? word[2] : SIDE_CAMEL.exec(tag)?.[1];
+    return side ? tag.slice(0, tag.length - side.length) + SIDE_SWAP[side] : tag;
+}
+
+/**
+ * Every tag the database's frames carry, whole-entry and stretch tags alike, in first-seen order: an entry's own, then,
+ * when it is mirrored, the {@link mirroredTag}s its mirror image carries. Bit `i` of a frame's tag mask is `tags[i]`,
+ * for the first {@link MAX_MOTION_TAGS}.
+ */
 export function motionTags(db: Pick<MotionDatabase, 'entries'>): string[] {
     const out: string[] = [];
-    for (const e of db.entries ?? []) for (const t of e.tags ?? []) if (!out.includes(t)) out.push(t);
+    for (const e of db.entries ?? []) {
+        const own = entryTags(e);
+        for (const t of own) if (!out.includes(t)) out.push(t);
+        if (e.mirror) for (const t of own) { const m = mirroredTag(t); if (!out.includes(m)) out.push(m); }
+    }
+    return out;
+}
+
+/** The tags an entry gives its frame at clip time `t`: its own, and every stretch tag with a stretch covering `t`. */
+export function entryTagsAt(entry: Pick<MotionDatabaseEntry, 'tags' | 'tagSpans'>, t: number): string[] {
+    const out = (entry.tags ?? []).filter((x, i, all) => x && all.indexOf(x) === i);
+    for (const [tag, spans] of Object.entries(entry.tagSpans ?? {})) if (tag && !out.includes(tag) && inSpans(spans, t)) out.push(tag);
     return out;
 }
 
@@ -239,10 +343,12 @@ export function motionDatabaseKey(db: MotionDatabase): string {
     const s = motionSettings(db);
     return JSON.stringify({
         e: (db.entries ?? []).map(e => [e.clip, e.ranges ?? null, e.exclude ?? null, e.tags ?? [], !!e.mirror, ...(e.traverse ? [e.traverse] : []), ...(e.jump ? [{ j: e.jump }] : []),
+            ...(e.database ? [{ d: e.database }] : []),
+            ...(e.tagSpans && Object.keys(e.tagSpans).length ? [{ s: e.tagSpans }] : []),
             ...(e.bias?.length || e.noEntry?.length || e.playThrough?.length || e.values ? [{ b: e.bias ?? null, n: e.noEntry ?? null, p: e.playThrough ?? null, v: e.values ?? null }] : [])]),
         b: s.bones.map(b => [b.slot, b.position, b.velocity]),
         h: s.hipsVelocity,
-        t: [s.trajectory.times, s.trajectory.position, s.trajectory.direction],
+        t: [s.trajectory.times, s.trajectory.position, s.trajectory.direction, ...(s.trajectory.history.length ? [s.trajectory.history, s.trajectory.historyWeight] : [])],
         r: s.sampleRate,
         ...(s.attributes.length ? { a: s.attributes } : {}),
         ...(s.continuingBias ? { c: s.continuingBias } : {}),
