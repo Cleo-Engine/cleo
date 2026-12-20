@@ -9,7 +9,7 @@ import type { MovieEngine } from './renderMovie';
 /**
  * One frame, captured the way a movie frame is (renderMovie.ts): what the scene looks like through a camera at
  * full detail, with nothing of Studio in it. A project's cover image is one (Studio's Options ▸ Project ▸
- * Published application ▸ Cover).
+ * Publishing ▸ Cover).
  *
  * Clean because it is the movie path. A movie frame is drawn into a target of its own, and the renderer's present
  * returns it before the debug view and the selection outline, and never composites the Studio overlay — the grid,

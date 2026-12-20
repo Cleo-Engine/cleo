@@ -7,8 +7,8 @@
 //   player.emit('Highlight', { id: 'P-3' })
 //
 // No dependencies, no engine: it only creates the frame and speaks the protocol. Built by vite.embed.config.ts into
-// public/player/cleo-embed.js, which Publish copies beside an application published with Options ▸ Project ▸ Embedding
-// on.
+// public/player/cleo-embed.js, which Publish copies beside an application published with
+// Options ▸ Project ▸ Publishing ▸ Embedding on.
 
 import {
   EMBED_PROTOCOL, isGameMessage,
@@ -110,7 +110,7 @@ export class CleoPlayer {
       const ticker = window.setInterval(hello, HELLO_EVERY_MS);
       const timer = window.setTimeout(() => {
         finish();
-        reject(new Error(`The application did not answer within ${Math.round(timeoutMs / 1000)} s. Was it published with Options ▸ Project ▸ Embedding on?`));
+        reject(new Error(`The application did not answer within ${Math.round(timeoutMs / 1000)} s. Was it published with Options ▸ Project ▸ Publishing ▸ Embedding on?`));
       }, timeoutMs);
       hello();
     });

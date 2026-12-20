@@ -340,7 +340,7 @@ scene.dispose()
 
 An application's **autoloads** are templates it makes once, when it starts, and carries alive into every scene it loads
 after: a music director, the player's inventory, a quest log, a pause menu. The project lists them in Options ▸
-Project ▸ Published application ▸ **Autoloads**; they work the same in Play, in a published application and on a NetSync host.
+Project ▸ Publishing ▸ **Autoloads**; they work the same in Play, in a published application and on a NetSync host.
 
 ```ts
 App.autoload<T>(name: string): T | undefined   // by its template's name (or id)

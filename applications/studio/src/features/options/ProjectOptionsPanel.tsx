@@ -18,13 +18,12 @@ import { useAssetLibrary } from '../AssetLibraryContext'
 import PublishedGameOptions from './PublishedGameOptions'
 import AudioOptions from './AudioOptions'
 import CreditsOptions from './CreditsOptions'
-import EmbedOptions from './EmbedOptions'
 import DataSourcesOptions from './DataSourcesOptions'
 import { useCreatorProjectLink } from '../creator/useCreatorLink'
 
-// Options ▸ Project: what belongs to THIS application and travels with it — its name, its saves, its published
-// application (the scene it starts in and the scenes it carries, what it runs on, how it presents itself), online play,
-// the input map and the collision and render layers' names. Carried in project bundles.
+// Options ▸ Project: what belongs to THIS application and travels with it — its name, its saves, its publishing (the
+// scene it starts in and the scenes it carries, what it runs on, how it presents itself, embedding in a web page),
+// online play, the input map and the collision and render layers' names. Carried in project bundles.
 
 /** The id the viewport watches to preview on-screen touch controls while the input map is on screen. */
 export const INPUT_PAGE_ID = 'project.input'
@@ -34,10 +33,9 @@ export default function ProjectOptionsPanel({ active = true }: { active?: boolea
   return (
     <OptionsDock panel='project' visible={active} sections={[
       { value: 'general', label: 'General', doc: 'studio/options#general', render: () => <GeneralOptions /> },
-      { value: 'publish', label: 'Published application', doc: 'studio/options#published-application', render: () => <PublishedGameOptions /> },
+      { value: 'publish', label: 'Publishing', doc: 'studio/options#publishing', render: () => <PublishedGameOptions /> },
       { value: 'credits', label: 'Credits', doc: 'studio/options#credits', render: () => <CreditsOptions /> },
       { value: 'netsync', label: 'NetSync', doc: 'studio/options#netsync', render: () => <NetSyncOptions /> },
-      { value: 'embed', label: 'Embedding', doc: 'studio/options#embedding', render: () => <EmbedOptions /> },
       { value: 'data', label: 'Data', doc: 'studio/options#data', render: () => <DataSourcesOptions /> },
       { value: 'input', label: 'Input', doc: 'studio/options#input', render: () => <InputPage /> },
       { value: 'layers', label: 'Layers', doc: 'studio/options#layers', render: () => <LayersPage /> },
@@ -235,7 +233,7 @@ function NetSyncOptions() {
           </Field>
         </div>
       </Section>
-      <Section title='Published application'>
+      <Section title='Finding a host'>
         <div className={cn('flex flex-col gap-1', off && 'pointer-events-none opacity-60')}>
           <Field label='Allocator' labelClassName={OPTION_LABEL}>
             <TextInput value={n.allocator} placeholder='https://play.example.com' maxLength={500} onChange={v => set({ allocator: v })} />

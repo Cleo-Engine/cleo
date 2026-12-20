@@ -16,7 +16,7 @@ settings page, and stores (Steam, itch.io) bring updaters of their own.
 
 ## 1. Identity — what an update must agree with (done)
 
-Options ▸ Project ▸ Published application, `ProjectIdentitySettings` in
+Options ▸ Project ▸ Publishing, `ProjectIdentitySettings` in
 `applications/studio/src/features/options/projectSettings.ts` (settings format 7).
 
 | Field | What it is | Why it matters to updates |

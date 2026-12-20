@@ -10,7 +10,7 @@ import {
   resolveGameName, splashOf, type ProjectSplashSettings, type SplashCardSetting,
 } from './projectSettings'
 
-// Options ▸ Project ▸ Published application ▸ Splash and loading: how the application's loading screens look (the
+// Options ▸ Project ▸ Publishing ▸ Splash and loading: how the application's loading screens look (the
 // start-up splash and App.loadScene's), the intro cards it plays as it starts, and its startup script. Empty is Cleo's
 // own: Studio's splash with the application's name and version. The explanations are docs/studio/options.md's rows.
 

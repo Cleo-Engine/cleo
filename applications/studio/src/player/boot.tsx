@@ -237,7 +237,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   }
   const graphics = data?.config?.graphics ?? { clearColor: [0, 0, 0, 1] };
   // The graphics API: the one the page asks for (Play in window: Studio's), else the one the application was published
-  // to run on (Options ▸ Project ▸ Published application). A WebGPU-only application asks for WebGPU whatever the page
+  // to run on (Options ▸ Project ▸ Publishing). A WebGPU-only application asks for WebGPU whatever the page
   // prefers: it has no WebGL 2 shaders to fall back on. An application from before either runs on the engine's default.
   const backend = graphics.webgl2 === false ? 'webgpu' : (options.graphicsBackend ?? graphics.backend);
   const engine = new CleoEngine({
@@ -417,8 +417,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
 
   /**
    * Hold what scene `id` needs (or the boot set's, for `boot`) for `owner`: its sounds first, which must be registered
-   * before it is parsed, then its textures, which it waits for before it starts. With Options ▸ Project ▸ Published
-   * application ▸ Load everything at start, the boot set holds every scene's too, and nothing is let go.
+   * before it is parsed, then its textures, which it waits for before it starts. With Options ▸ Project ▸
+   * Publishing ▸ Load everything at start, the boot set holds every scene's too, and nothing is let go.
    */
   const holdAssets = (owner: string, deps: { textures?: string[]; sounds?: string[] }, progress?: boolean) => {
     const soundsIn = sounds.hold(owner, deps.sounds ?? []);

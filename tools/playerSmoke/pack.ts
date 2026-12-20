@@ -35,14 +35,14 @@ export interface SmokeCase {
   /** Keep the WebGL 2 shaders (WebGL 2 fallback). */
   webgl2: boolean;
   /**
-   * The graphics API the application was published to run on (Options ▸ Project ▸ Published application ▸ Graphics
+   * The graphics API the application was published to run on (Options ▸ Project ▸ Publishing ▸ Graphics
    * API), which the player must start the engine on. Absent: none written, as an application from before it had one.
    */
   graphics?: 'webgpu' | 'webgl2';
   /** A features preset the application is built with (Project ▸ Features): its left-out shaders are not shipped. */
   preset?: string;
   /**
-   * Runs a startup script (Options ▸ Project ▸ Published application ▸ Splash and loading): it puts up a loading screen
+   * Runs a startup script (Options ▸ Project ▸ Publishing ▸ Splash and loading): it puts up a loading screen
    * of its own and plays one intro card, and the first scene must start only after the card.
    */
   startup?: boolean;

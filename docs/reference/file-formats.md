@@ -245,7 +245,9 @@ and, in its packed form, which file they are in.
   Scans and videos are not listed: they are read a part at a time while they show. The boot set is what any scene
   may need: the templates' (a script may instantiate one anywhere), the asset table's, the faces', the splash's, the
   surfaces' samples and the project's own render settings'. The publish option **Load everything at start**
-  (`config.loading: 'all'`) has the player load every scene's at boot and keep them.
+  (`config.loading: 'all'`) has the player load every scene's at boot and keep them. Data packed without per-scene
+  needs (an example built outside Studio, as `cleo-host --example` does) gets a boot set listing every texture, sound,
+  clip and bake, as versions 1 and 2 are read, and its `uiTextures` from the scenes' UI images.
 - **Chunks lie by who needs them.** Chunks are grouped, in this order:
   1. the boot set;
   2. the records' JSON (`records`);

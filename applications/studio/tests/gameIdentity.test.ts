@@ -10,7 +10,7 @@ import { unpackGameBin } from '../src/player/unpack';
 import { ICO_SIZES, encodeIco, iconWarnings, withGameHead } from '../src/features/publish/gameIcons';
 import { isCapturedCover } from '../src/features/options/coverCapture';
 
-// Who a published application is (Options ▸ Project ▸ Published application): its version, its app id, its icon and the
+// Who a published application is (Options ▸ Project ▸ Publishing): its version, its app id, its icon and the
 // project's cover — what an installer, an update and the project browser know it by (docs/design/game-updates.md
 // §1).
 

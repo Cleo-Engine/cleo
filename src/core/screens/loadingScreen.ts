@@ -87,7 +87,7 @@ function merged(into: LoadingScreenStyle, style: LoadingScreenStyle | null | und
 
 /**
  * The loading screen, for scripts: `import { LoadingScreen } from 'cleo'`. Restyle Cleo's screen with `style()`, or
- * hand over one of your own with `use()`. Set it from the startup script (Options ▸ Project ▸ Published application) to
+ * hand over one of your own with `use()`. Set it from the startup script (Options ▸ Project ▸ Publishing) to
  * change the application's splash too; from any other script, it applies to the next `App.loadScene`.
  */
 export const LoadingScreen = {
@@ -124,7 +124,7 @@ export function gameIdentity(): { name: string; version: string } {
     return { ...game };
 }
 
-/** Host: the style the project's settings give (Studio: Options ▸ Project ▸ Published application ▸ Splash and loading). */
+/** Host: the style the project's settings give (Studio: Options ▸ Project ▸ Publishing ▸ Splash and loading). */
 export function setBaseScreenStyle(style: LoadingScreenStyle | null): void {
     baseStyle = merged({}, style);
 }

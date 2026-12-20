@@ -9555,7 +9555,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     applySequenceWorkingCopies(newScene);
     isSimulatingRef.current = simulate;
     if (simulate) carryEditorCamera(editorSceneRef.current, newScene);
-    // The application's autoloads (Options ▸ Project ▸ Published application), made fresh in its first scene.
+    // The application's autoloads (Options ▸ Project ▸ Publishing), made fresh in its first scene.
     clearAutoloads();
     bringAutoloads(newScene, null, projectSettingsRef.current.autoloads ?? []);
     instance.setScene(newScene);
@@ -9788,7 +9788,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ...and whether a save is running, which restarting into an update waits for (features/updates/restartToUpdate.ts).
   useEffect(() => { setSaveInFlight(savingState === 'saving'); }, [savingState]);
 
-  // The project browser's card shows the project's cover (Options ▸ Project ▸ Published application ▸ Cover) when it
+  // The project browser's card shows the project's cover (Options ▸ Project ▸ Publishing ▸ Cover) when it
   // has one, instead of its main scene's thumbnail: a small copy kept on the project's record, made again when the
   // cover changes and dropped when it is cleared. A fresh clone gets it the first time it is opened.
   const coverId = projectSettings.identity.cover;

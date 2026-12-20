@@ -12,8 +12,8 @@
 
 ## Checking the settings
 
-Every publish, whatever its target, first opens the **publish window**: the project's Published application options,
-the same page as Options ▸ Project ▸ [Published application](options.md#published-application), with what the application will be
+Every publish, whatever its target, first opens the **publish window**: the project's Publishing options,
+the same page as Options ▸ Project ▸ [Publishing](options.md#publishing), with what the application will be
 made of checked above them. Change anything there and **Publish** builds with it; **Cancel** (or Esc) publishes
 nothing.
 
@@ -47,7 +47,7 @@ are taken live from the renderer, the others as last saved.
 
 | Kept | Dropped |
 |---|---|
-| Every scene the project ships (Options ▸ Project ▸ Published application ▸ **Scenes**), with the **start scene** as the entry point | Editor-only nodes: the grid, gizmos, light icons, collision wireframes, the navmesh preview; the scenes left out, and what only they used |
+| Every scene the project ships (Options ▸ Project ▸ Publishing ▸ **Scenes**), with the **start scene** as the entry point | Editor-only nodes: the grid, gizmos, light icons, collision wireframes, the navmesh preview; the scenes left out, and what only they used |
 | Textures that something references | Textures nothing references |
 | Audio sources and sound samples, with their loop points, fades, buses and effects | The AI brain library — brains are embedded on their controllers |
 | Terrain data, DEFLATE-compressed; meshes, clips and opaque PNGs compressed losslessly ([Compression](#compression)) | The authoring data for the **unused dimension** |
@@ -111,13 +111,13 @@ file's text, for a credits screen of the application's own.
 
 A build starts in the project's main scene, set in
 [Scene settings](scene-authoring.md#scene-settings) or as the **Start scene** of Options ▸ Project ▸
-[Published application](options.md#published-application). Scripts move between scenes with `App.loadScene(name)`. That page also
+[Publishing](options.md#publishing). Scripts move between scenes with `App.loadScene(name)`. That page also
 picks which scenes the build carries.
 
 ## What it runs on
 
 The build runs on the graphics API and the physics backend the project chooses, on every target: Options ▸
-Project ▸ [Published application](options.md#published-application) ▸ **Graphics API** (by default the one this Studio runs on, read
+Project ▸ [Publishing](options.md#publishing) ▸ **Graphics API** (by default the one this Studio runs on, read
 when you publish) and **Physics backend** (the project's). As it starts, the application writes what it runs on to the
 browser console (the desktop build's developer tools), and the reason when it is not what it asked for: a WebGPU
 application on a machine without WebGPU, or a physics backend that could not load, falls back and says so.
@@ -209,7 +209,7 @@ is a colour-grading LUT.
 A texture or sound that a script names but no scene uses (an id built from a string at runtime) is loaded the moment
 it is asked for. It shows or plays a moment late, and the browser console names it. To load it with its scene,
 name it in a field of a script on that scene (a `Texture` or `Sound` field, [Attribute types](../scripting/attribute-types.md)), or turn on
-[Load everything at start](options.md#published-application), which loads every scene's assets at start and keeps them.
+[Load everything at start](options.md#publishing), which loads every scene's assets at start and keeps them.
 
 | Where it runs | How the data is read |
 |---|---|
@@ -249,7 +249,7 @@ through four calls that take slot names, never paths.
 
 ### Identity, icon and updates
 
-What a build says about itself comes from Options ▸ Project ▸ Published application:
+What a build says about itself comes from Options ▸ Project ▸ Publishing:
 
 | Setting | Where it goes |
 |---|---|
@@ -265,7 +265,7 @@ A published application opens on Cleo's splash, the one Studio opens with: Cleo'
 the application's title and version under **CLEO ENGINE** (`Duskwell (1.0.2)`). It is in the page itself, so it is there
 from the first paint, and one progress bar runs through the whole start-up: the download, starting the graphics
 and compiling shaders, the textures, and building the first scene. The intro cards, when the application has any, play
-over it while loading goes on behind them. Options ▸ Project ▸ Published application ▸ **Splash and loading** restyles it,
+over it while loading goes on behind them. Options ▸ Project ▸ Publishing ▸ **Splash and loading** restyles it,
 and a startup script can restyle or replace it: see [Loading screens and intro cards](../scripting/loading-screens.md).
 
 A texture encoded for the GPU loads in two steps. Its small mip levels, up to 128 pixels a side, are read during

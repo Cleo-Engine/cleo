@@ -64,8 +64,8 @@ async function boot(): Promise<void> {
   setBootProgress('download', 0.85, 'Loading the engine');
   const { bootPlayer } = await import('./boot');
   const config = header.manifest.config ?? {};
-  // An application published with Options ▸ Project ▸ Embedding on, inside a frame, answers the page around it
-  // (./embed/bridge.ts, a part of the player only such an application ships).
+  // An application published with Options ▸ Project ▸ Publishing ▸ Embedding on, inside a frame, answers the page
+  // around it (./embed/bridge.ts, a part of the player only such an application ships).
   let embed: { sceneStarted(name: string): void } | null = null;
   const handle = await bootPlayer({
     source: header.source,

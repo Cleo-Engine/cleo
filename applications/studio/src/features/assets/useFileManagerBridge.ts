@@ -65,7 +65,7 @@ export function useFileManagerBridge() {
   sceneRef.current = mainScene
   const engineRef = useRef(instance)
   engineRef.current = instance
-  // The application's icon and cover (Options ▸ Project ▸ Published application) name textures that no scene or asset
+  // The application's icon and cover (Options ▸ Project ▸ Publishing) name textures that no scene or asset
   // does.
   const identityRef = useRef(projectSettings.identity)
   identityRef.current = projectSettings.identity

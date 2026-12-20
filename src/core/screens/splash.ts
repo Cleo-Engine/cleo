@@ -1,6 +1,6 @@
 // Intro cards: full-screen logos (a studio's, "Made with Cleo Engine") shown one after another as an application
 // starts, before its first scene. `Splash.play(cards)` plays them whenever a script likes; the cards the application
-// plays as it starts are the project's settings (Options ▸ Project ▸ Published application ▸ Splash and loading), or
+// plays as it starts are the project's settings (Options ▸ Project ▸ Publishing ▸ Splash and loading), or
 // what the startup script sets with `Splash.atStart()`. The published player plays them over its loading screen, and
 // holds the first scene's start until they end, so loading goes on behind them.
 

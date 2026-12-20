@@ -50,7 +50,7 @@ export const PLAYER_FEATURES: Record<string, (moduleId: string) => boolean> = {
     moduleId.replace(/\\/g, '/').endsWith(`/src/modules/${id}/index.ts`)])),
   // The application's UI layer and React with it (src/player/uiHost.tsx), for an application built with UI.
   'ui-host': id => id.replace(/\\/g, '/').endsWith('/src/player/uiHost.tsx'),
-  // What answers the page around an application published with Options ▸ Project ▸ Embedding on
+  // What answers the page around an application published with Options ▸ Project ▸ Publishing ▸ Embedding on
   // (src/player/embed/bridge.ts).
   'embed': id => id.replace(/\\/g, '/').endsWith('/src/player/embed/bridge.ts'),
   // The IFC reader (web-ifc and its WebAssembly, src/player/remote/remoteIfc.ts), which the remote content worker loads

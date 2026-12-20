@@ -155,6 +155,19 @@ describe('layout version 3', () => {
     expect(header.manifest.uiTextures).toEqual(['main.jpg']);
   });
 
+  it('loads everything at start for data that does not say what each scene needs', async () => {
+    // projectGameData's (the NetSync host's example builds): no deps, no uiTextures.
+    const data = await game();
+    delete data.deps;
+    delete data.uiTextures;
+    data.scenes.main.scene.children.push({ type: 'uiImage', ui: { textureId: 'other.jpg' }, children: [] });
+    const { buffer } = await packGameBinV3(data, storeChunks, { maxPack: false });
+    const header = await readGameHeader(bufferSource(buffer));
+    expect(bootDeps(header)).toEqual({ textures: ['main.jpg', 'other.jpg', 'brass.jpg'], sounds: ['hit.ogg'], animations: ['walk'], giBakes: [] });
+    expect(sceneDeps(header, 'main')).toEqual({});
+    expect(header.manifest.uiTextures).toEqual(['other.jpg']);
+  });
+
   it('reads an animation asset\'s clips when asked, and lets them go', async () => {
     const { buffer } = await packGameBinV3(await game(), storeChunks, { maxPack: false });
     const header = await readGameHeader(bufferSource(buffer));

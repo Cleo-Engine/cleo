@@ -4,7 +4,7 @@ import { splashOf, splashScreenSpec, splashTextureIds, type ProjectSettings } fr
 import { textureSourceBlob } from './gameIcons'
 
 // What a published application's page shows before anything has loaded: Cleo's splash with the application's name and
-// version, or the look the project gives it (Options ▸ Project ▸ Published application ▸ Splash and loading). The page
+// version, or the look the project gives it (Options ▸ Project ▸ Publishing ▸ Splash and loading). The page
 // carries it as markup and `window.CLEO_GAME_INFO` (the engine's cleoPage.ts writes both), and what it shows as files
 // beside index.html, which a publish writes: Cleo's logo as cleo/logo.png and cleo/logo-pixel.png, the wordmarks'
 // typeface as cleo/outfit.ttf (with its licence), and each picture the settings name as splash/<texture id>.<ext>.

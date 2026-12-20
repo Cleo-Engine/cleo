@@ -224,14 +224,14 @@ export interface ProjectSettings {
   /** Read tolerantly: a project from before NetSync reads as offline with the defaults. */
   netsync: ProjectNetSyncSettings;
   /**
-   * The application's splash and loading screens and its intro cards (Options ▸ Project ▸ Published application ▸
+   * The application's splash and loading screens and its intro cards (Options ▸ Project ▸ Publishing ▸
    * Splash and loading). Absent until one is set, and kept absent by the parse when the file does not say it, so a
    * project saved before it existed opens with nothing to write back: read it through {@link splashOf}.
    */
   splash?: ProjectSplashSettings;
   /**
    * The application's autoloads: templates (by id, in order) it makes once when it starts and carries into every scene
-   * after, alive (the engine's autoloads.ts; Options ▸ Project ▸ Published application ▸ Autoloads). Absent until one
+   * after, alive (the engine's autoloads.ts; Options ▸ Project ▸ Publishing ▸ Autoloads). Absent until one
    * is set, and kept absent by the parse when the file does not say it.
    */
   autoloads?: string[];

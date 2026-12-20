@@ -37,11 +37,11 @@ if (typeof savesFolder === 'string' && savesFolder && !app.commandLine.hasSwitch
   app.setPath('userData', path.join(app.getPath('appData'), savesFolder));
 
 // Windows groups a taskbar button with its Start Menu shortcut by this id, which the installer gives the application's
-// app id (Options > Project > Published application > App id).
+// app id (Options > Project > Publishing > App id).
 const appId = windowOptions().appId;
 if (process.platform === 'win32' && typeof appId === 'string' && appId) app.setAppUserModelId(appId);
 
-// The application's icon (Options > Project > Published application > Icon), when it has one: Publish writes icon.ico
+// The application's icon (Options > Project > Publishing > Icon), when it has one: Publish writes icon.ico
 // and icon.png beside this file. macOS ignores a window icon and uses the bundle's.
 function windowIcon() {
   const file = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
@@ -127,7 +127,7 @@ function npmPackageName(name) {
   return slug || 'cleo-game';
 }
 
-// The app id an application had before projects kept their own (Options > Project > Published application > App id):
+// The app id an application had before projects kept their own (Options > Project > Publishing > App id):
 // made from its name, so renaming the application made the next installer a different app. A project from before keeps
 // it (projectSettings.ts `legacyAppId`, which mirrors this; tests/desktopGameProtocol.test.ts holds them together).
 const GAME_APP_ID_PREFIX = 'com.cleo.game.';

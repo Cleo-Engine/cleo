@@ -101,7 +101,7 @@ fallback) keep their state.
 ## Platform
 
 - **WebGL 2 fallback** — the WebGL 2 shaders, for browsers and devices without WebGPU. The same switch as
-  Options ▸ Project ▸ Published application ▸ WebGL 2 fallback.
+  Options ▸ Project ▸ Publishing ▸ WebGL 2 fallback.
 
 The physics engine is chosen in Options ▸ Engine ▸ Runtime; an application ships only the one it runs on.
 

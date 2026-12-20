@@ -1,8 +1,8 @@
 // What a web page that embeds a published application and the application's embed bridge say to each other.
 //
 // The page loads the application in an iframe and drives it through cleo-embed.js (sdk.ts). The application runs its
-// bridge (bridge.ts) when it was published with embedding on (Options ▸ Project ▸ Embedding). They talk with
-// postMessage, every message tagged `cleo: EMBED_PROTOCOL` so the page's other traffic is told apart.
+// bridge (bridge.ts) when it was published with embedding on (Options ▸ Project ▸ Publishing ▸ Embedding). They talk
+// with postMessage, every message tagged `cleo: EMBED_PROTOCOL` so the page's other traffic is told apart.
 //
 //   page ─ hello ──────────────▶ application       the application answers `ready` (or `refused`, for an origin it does
 //   not allow) page ─ request{id, request} ▶ application      the application answers `result{id, ok, value | error}`
@@ -14,12 +14,12 @@
 /** The protocol version. A page and an application that disagree still talk; each reads the other's from `hello` / `ready`. */
 export const EMBED_PROTOCOL = 1;
 
-/** What the embedding page may ask of the application, each switched in Options ▸ Project ▸ Embedding. Reading is always allowed. */
+/** What the embedding page may ask of the application, each switched in Options ▸ Project ▸ Publishing ▸ Embedding. Reading is always allowed. */
 export type EmbedPermission = 'scenes' | 'write' | 'camera' | 'events' | 'data' | 'capture';
 
 export const EMBED_PERMISSIONS: readonly EmbedPermission[] = ['scenes', 'write', 'camera', 'events', 'data', 'capture'];
 
-/** `config.embed` in a published application: Options ▸ Project ▸ Embedding. */
+/** `config.embed` in a published application: Options ▸ Project ▸ Publishing ▸ Embedding. */
 export interface EmbedConfig {
   enabled: boolean;
   /**

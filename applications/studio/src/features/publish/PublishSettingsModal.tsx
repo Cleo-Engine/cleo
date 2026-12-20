@@ -12,7 +12,7 @@ import {
 } from './publishChecks'
 
 // Every publish (Project ▸ Publish ▸ Web, Desktop or Desktop installer) opens on this window first: the project's
-// Published application options, the same page as Options ▸ Project ▸ Published application, with what the application
+// Publishing options, the same page as Options ▸ Project ▸ Publishing, with what the application
 // will be made of checked above them. Publish goes ahead with the settings as they stand when it is pressed; an error
 // keeps it off. MenuBar awaits the answer (confirmPublishSettings).
 
@@ -101,7 +101,7 @@ export default function PublishSettingsModal({ target, onAnswer }: PublishSettin
           </ul>
         )}
         <div className='min-h-0 max-h-[62vh] overflow-y-auto'>
-          <DocScope page='studio/options' section='published-application'>
+          <DocScope page='studio/options' section='publishing'>
             <PublishedGameOptions />
           </DocScope>
         </div>

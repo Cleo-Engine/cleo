@@ -42,7 +42,7 @@ A row's icon says what dropping it does:
 |---|---|
 | **Player** | Places a [Start Point](../scripting/characters-and-controllers.md#spawning-the-player) where it is dropped, naming the prefab's player template. When the scene starts, the player is made there. If the scene has a Start Point already, Studio asks before pointing that spawn at the new player instead, because a scene starts with one player. |
 | **Copy** | Places a copy of the template where it is dropped, as dragging a template from the Assets explorer does. |
-| **Autoload** | Adds the template to the application's autoloads (Options ▸ Project ▸ Published application): the application makes it once when it starts and keeps it in every scene. |
+| **Autoload** | Adds the template to the application's autoloads (Options ▸ Project ▸ Publishing): the application makes it once when it starts and keeps it in every scene. |
 
 A player is placed only in a scene tab. Dropped in a template tab, its files are added but nothing is placed.
 

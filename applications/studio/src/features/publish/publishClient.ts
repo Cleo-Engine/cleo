@@ -30,9 +30,9 @@ export interface DesktopPublishOptions {
   window?: PublishWindowSettings;
   /** The application's data folder under the player's app data (Options ▸ Project ▸ Saves). */
   savesFolder?: string;
-  /** The application's app id (Options ▸ Project ▸ Published application ▸ App id): every installer of it shares it. */
+  /** The application's app id (Options ▸ Project ▸ Publishing ▸ App id): every installer of it shares it. */
   appId?: string;
-  /** The application's version (Options ▸ Project ▸ Published application ▸ Version): its package's and its installer's. */
+  /** The application's version (Options ▸ Project ▸ Publishing ▸ Version): its package's and its installer's. */
   version?: string;
 }
 
@@ -109,8 +109,8 @@ async function loadPlayerTemplates(config: any, game: { ktx2?: boolean } = {}): 
   const wanted = playerFilesFor(build, playerFeaturesFor(config, build, game));
   const unsafe = wanted.find(f => !isSafePlayerPath(f));
   if (unsafe) throw new Error(`The player's build.json names an unexpected file "${unsafe}". ${STALE_PLAYER_HINT}`);
-  // An application published with Options ▸ Project ▸ Embedding on also ships the script its embedding page loads
-  // (src/player/embed/sdk.ts, built beside the player by vite.embed.config.ts).
+  // An application published with Options ▸ Project ▸ Publishing ▸ Embedding on also ships the script its embedding
+  // page loads (src/player/embed/sdk.ts, built beside the player by vite.embed.config.ts).
   const shipped = config?.embed?.enabled === true ? [...wanted, EMBED_SDK_FILE] : wanted;
   const texts = await Promise.all(shipped.map(async file => {
     const res = await fetch(`player/${file}`).catch(() => null);

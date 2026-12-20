@@ -14,9 +14,10 @@ import {
 import { useAssetLibrary } from '../AssetLibraryContext'
 import GameIdentityRows from './GameIdentityRows'
 import SplashOptions from './SplashOptions'
+import EmbedOptions from './EmbedOptions'
 
-// Options ▸ Project ▸ Published application, on its own so the publish window (publish/PublishSettingsModal.tsx) shows
-// the same page the Options panel does: one set of controls over the one project settings store.
+// Options ▸ Project ▸ Publishing, on its own so the publish window (publish/PublishSettingsModal.tsx) shows the same
+// page the Options panel does: one set of controls over the one project settings store.
 
 /** The project's name, as the project record has it (machine-local metadata, not project storage). */
 export function useProjectName(): string {
@@ -32,9 +33,9 @@ export function useProjectName(): string {
 }
 
 /**
- * Options ▸ Project ▸ Published application: everything a publish (web, desktop, desktop installer) makes the
- * application from that is not its content. The scene it starts in and the scenes it carries; the graphics API and the
- * physics it runs on; how its window and its installer present it.
+ * Options ▸ Project ▸ Publishing: everything a publish (web, desktop, desktop installer) makes the application from
+ * that is not its content. The scene it starts in and the scenes it carries; the graphics API and the physics it runs
+ * on; how its window and its installer present it; whether a web page may embed it and drive it.
  */
 export default function PublishedGameOptions() {
   const { sceneList, mainSceneId, setMainScene, projectSettings, setProjectSettings, instance } = useCleoEngine()
@@ -68,7 +69,7 @@ export default function PublishedGameOptions() {
 
   return (
     <OptionsPageBody>
-      {/* The explanations live in docs/studio/options.md › Project › Published application: each Field label's card is its line there. */}
+      {/* The explanations live in docs/studio/options.md › Project › Publishing: each Field label's card is its line there. */}
       <Section title='Start'>
         <Field label='Start scene' labelClassName={OPTION_LABEL}>
           <Select className='flex-1' value={mainSceneId} onChange={e => setMainScene(e.target.value)}
@@ -185,6 +186,8 @@ export default function PublishedGameOptions() {
       </Section>
 
       <SplashOptions projectName={name} />
+
+      <EmbedOptions />
 
       <Button size='sm' variant='ghost' onClick={() => setWindow({ ...d })}>
         Reset publish options

@@ -19,7 +19,7 @@ Sections written before that are generated commit lists.
   once a scene that needs none of them has taken its place. What any scene may need loads at start: the templates'
   (a script may spawn one anywhere), the asset table's, the faces', the splash's and the surfaces' sounds. A texture or
   sound a script names that no scene uses loads the moment it is asked for, shows a moment late and is named in the
-  browser console; Options ▸ Project ▸ Published application ▸ **Load everything at start** keeps the old way.
+  browser console; Options ▸ Project ▸ Publishing ▸ **Load everything at start** keeps the old way.
   The data is no longer one `game.bin` either. `game.bin` is an index, and the data is in the `packs/` beside it:
   files of at most 24 MiB, which every common static host takes (Cloudflare Pages: 25 MiB), each named by its content
   (`packs/<hash>.bin`), laid out by which scene needs it. A host can let browsers keep the packs for good (the
@@ -201,6 +201,9 @@ Sections written before that are generated commit lists.
 - **Volume scan curves in the transfer function's editor.** Bone, Soft tissue, Lungs, Vessels, Skin and MRI (the
   presets' own) and the Greyscale, Hot iron and Spectrum colour maps replace the particle gradients there
   (`VOLUME_TRANSFER_PRESETS`, and `GradientInput`'s `presets`).
+- **Options ▸ Project ▸ Publishing.** The Published application section is now called Publishing, and Embedding is
+  one of its parts instead of a section of its own, so the publish window shows it too: whether a web page may embed
+  the application, the pages allowed and what they may do.
 
 ### Fixes
 

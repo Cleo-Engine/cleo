@@ -22,9 +22,23 @@ describe('Options sections', () => {
     expect(sectionsOf('EngineOptionsPanel.tsx').map(s => s.value)).toEqual(['renderer', 'performance', 'runtime'])
     expect(sectionsOf('EditorOptionsPanel.tsx').map(s => s.value)).toEqual(['scripts', 'viewport', 'keyboard', 'interface'])
     expect(sectionsOf('ProjectOptionsPanel.tsx').map(s => s.value))
-      .toEqual(['general', 'publish', 'credits', 'netsync', 'embed', 'data', 'input', 'layers', 'audio', 'uiTheme', 'text'])
+      .toEqual(['general', 'publish', 'credits', 'netsync', 'data', 'input', 'layers', 'audio', 'uiTheme', 'text'])
+    // Each docs entry is a heading of docs/studio/options.md, so What's This? lands on it.
+    const docs = readFileSync(join(__dirname, '..', '..', '..', 'docs', 'studio', 'options.md'), 'utf-8')
+    const anchors = new Set([...docs.matchAll(/^###? (.+)$/gm)].map(m => m[1].trim().toLowerCase().replace(/\s+/g, '-')))
     for (const file of ['EngineOptionsPanel.tsx', 'EditorOptionsPanel.tsx', 'ProjectOptionsPanel.tsx'])
-      for (const s of sectionsOf(file)) expect(s.doc).toMatch(/^studio\/options#[a-z-]+$/)
+      for (const s of sectionsOf(file)) {
+        expect(s.doc).toMatch(/^studio\/options#[a-z-]+$/)
+        expect(anchors, s.doc).toContain(s.doc.slice('studio/options#'.length))
+      }
+  })
+
+  it('show Embedding as a part of Publishing, which the publish window shows too', () => {
+    expect(sectionsOf('ProjectOptionsPanel.tsx').find(s => s.value === 'publish'))
+      .toEqual({ value: 'publish', label: 'Publishing', doc: 'studio/options#publishing' })
+    expect(read('features', 'options', 'PublishedGameOptions.tsx')).toMatch(/<SplashOptions projectName=\{name\} \/>\s+<EmbedOptions \/>/)
+    expect(read('features', 'options', 'EmbedOptions.tsx')).not.toContain('OptionsPageBody')
+    expect(read('features', 'publish', 'PublishSettingsModal.tsx')).toContain("<DocScope page='studio/options' section='publishing'>")
   })
 
   it('keep each panel\'s page-store key, so setOptionsPage still brings a section up', () => {

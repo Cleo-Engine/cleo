@@ -346,14 +346,14 @@ export default function MenuBar() {
     try {
       if (!editorScene) throw new Error('No scene to publish');
 
-      // Who the application is (Options ▸ Project ▸ Published application). A project from before it had an app id of
+      // Who the application is (Options ▸ Project ▸ Publishing). A project from before it had an app id of
       // its own keeps the one its installers were always given, frozen now so that renaming the application later
       // cannot change it.
       const appId = resolveAppId(projectSettings, projectName);
       if (!projectSettings.identity.appId)
         setProjectSettings(prev => (prev.identity.appId ? prev : { ...prev, identity: { ...prev.identity, appId } }));
       const game = { name: gameName || 'Cleo Game', version: projectSettings.identity.version, appId };
-      // The graphics API the application runs on (Options ▸ Project ▸ Published application): "same as Studio" is the
+      // The graphics API the application runs on (Options ▸ Project ▸ Publishing): "same as Studio" is the
       // one this Studio was set to run on (Options ▸ Engine ▸ Renderer), as it is now.
       const chosen = publishGraphicsOf(projectSettings.publish);
       const graphicsBackend = chosen === 'editor' ? readBackendPreference() : chosen;
@@ -413,7 +413,7 @@ export default function MenuBar() {
         // The application's icon, made from its image (gameIcons.ts): none keeps the default one.
         const icon = await gameIconFiles(projectSettings.identity.icon, textures);
         for (const warning of icon.warnings) Logger.warn(warning, 'Publish');
-        // The splash the page opens with (Options ▸ Project ▸ Published application ▸ Splash and loading): the
+        // The splash the page opens with (Options ▸ Project ▸ Publishing ▸ Splash and loading): the
         // application's name and version in Cleo's look, or the project's, and the images it shows.
         const splash = await splashFiles(projectSettings, game, textures);
         for (const warning of splash.warnings) Logger.warn(warning, 'Publish');
@@ -438,7 +438,7 @@ export default function MenuBar() {
     }
   };
 
-  // The application's name: Options ▸ Project ▸ Published application ▸ Title, else the project name. A native publish
+  // The application's name: Options ▸ Project ▸ Publishing ▸ Title, else the project name. A native publish
   // saves into a folder of this name; the browser download is a slug of it.
   const gameName = projectSettings.publish.title.trim() || projectName.trim();
   const publishTo = (target: PublishTarget) => target === 'web'
@@ -451,7 +451,7 @@ export default function MenuBar() {
         appId: data.game?.appId, version: data.game?.version,
       }, { icons, splash, onProgress, credits }));
 
-  // Every publish opens on its settings first (publish/PublishSettingsModal.tsx): the Published application options,
+  // Every publish opens on its settings first (publish/PublishSettingsModal.tsx): the Publishing options,
   // checked, for the developer to accept or stop. Accepting builds from the NEXT render (publishGo), so the build reads
   // the settings as the window left them (a title typed there names the application), not as they were when the menu
   // was clicked.

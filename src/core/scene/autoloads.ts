@@ -7,7 +7,7 @@ import { Logger } from '../logger';
 // AUTOLOADS: templates an application makes once, when it starts, that then live across every scene switch — a music
 // director, the player's inventory, a quest log, a pause menu.
 //
-// The project names them (Options ▸ Project ▸ Published application ▸ Autoloads); the host running the application
+// The project names them (Options ▸ Project ▸ Publishing ▸ Autoloads); the host running the application
 // (Studio's Play, the published player, a NetSync host) hands each scene it starts to `bringAutoloads`. The first time
 // they are instantiated in it, like any spawned copy, and start with it; after that the very same nodes are carried
 // into the next scene before the one left is taken apart: their state, timers and input routing go with them, and they

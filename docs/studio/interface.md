@@ -375,7 +375,7 @@ can always see, and close, what you are in.
 | **Bone Masks** | The skeleton's bone masks, which animator layers and action slots pick from (rig tab, beside Skeleton). See [Bone masks](animation.md#bone-masks). |
 | **Engine** | Its Renderer, Performance and Runtime sections, docked inside it (options mode). See [Options](options.md#sections). |
 | **Studio** | Its Scripts, Viewport, Keyboard and Interface sections, docked inside it (options mode). |
-| **Project** | Its General, Published application, NetSync, Input, Layers, Audio, UI theme and Text sections, docked inside it (options mode). |
+| **Project** | Its General, Publishing, Credits, NetSync, Data, Input, Layers, Audio, UI theme and Text sections, docked inside it (options mode). |
 
 Which panels appear in which mode is in [Editor modes](modes.md).
 

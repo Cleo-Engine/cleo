@@ -10,7 +10,7 @@ import type { PrefabIngestResult } from './usePrefabIngest'
 // - a player is made by a Start Point: one is placed where the prefab was dropped, naming the template, or, when the
 //   scene has one already, that one is pointed at the new player after asking (a scene has one player to start with);
 // - anything else is a copy of the template, placed as a template dragged from the Assets explorer is;
-// - an autoload joins the application's autoloads (Options ▸ Project ▸ Published application).
+// - an autoload joins the application's autoloads (Options ▸ Project ▸ Publishing).
 // Each is one step of Undo; the install itself stays (as a download does).
 // A drop asks the user and says what it did in toasts; the AI agent passes its own `ask` and `say` (agentBridge/sources.ts).
 

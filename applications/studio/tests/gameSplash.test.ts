@@ -13,7 +13,7 @@ import { extractScripts, buildScriptsSource } from '../src/features/publish/extr
 import { BOOT_PHASES, bootFraction } from '../src/player/pageStatus'
 import type { ScriptAsset } from '../src/utils/scripts'
 
-// An application's splash and loading screens (Options ▸ Project ▸ Published application ▸ Splash and loading): the
+// An application's splash and loading screens (Options ▸ Project ▸ Publishing ▸ Splash and loading): the
 // settings, what a build carries of them (the pack's `splash`, its startup script and the module it needs), the page
 // the player opens with, and the start-up's one progress bar. The engine's half is tests/loadingScreens.test.ts at the
 // root.

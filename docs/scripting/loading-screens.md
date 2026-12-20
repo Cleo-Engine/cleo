@@ -6,9 +6,9 @@ and under it, where Studio's says *Studio*, the application's name and version: 
 
 There are three ways to change it, and they stack:
 
-1. **Settings, no code.** Options ▸ Project ▸ Published application ▸ **Splash and loading**: the heading, subtitle,
+1. **Settings, no code.** Options ▸ Project ▸ Publishing ▸ **Splash and loading**: the heading, subtitle,
    colours, background image and logo, the intro cards, a *Made with Cleo Engine* card, and the startup script.
-   See [Options](../studio/options.md#published-application).
+   See [Options](../studio/options.md#publishing).
 2. **`LoadingScreen`**, from a script: restyle that screen, or put up one of your own.
 3. **`Splash`**, from a script: play full-screen cards (a studio logo, a title card) whenever you like, or choose
    the ones the application plays as it starts.
@@ -29,7 +29,7 @@ included.
 
 ## The startup script
 
-A script asset chosen as the **Startup script** (Options ▸ Project ▸ Published application ▸ Splash and loading) runs as
+A script asset chosen as the **Startup script** (Options ▸ Project ▸ Publishing ▸ Splash and loading) runs as
 the application starts, before anything of it has loaded. It is a module, not a node's script: its top level runs once,
 and it can import other scripts as usual.
 
@@ -59,7 +59,7 @@ LoadingScreen.reset(): void                            // back to the settings
 | Field | Default | |
 |---|---|---|
 | `title` | `'CLEO ENGINE'` | The heading. `''` hides it. |
-| `subtitle` | `'<name> (<version>)'` | Under it: the application's name and version (Options ▸ Project ▸ Published application). `''` hides it. |
+| `subtitle` | `'<name> (<version>)'` | Under it: the application's name and version (Options ▸ Project ▸ Publishing). `''` hides it. |
 | `background`, `textColor`, `accent` | Cleo's | CSS colours: the screen, its text, and the logo's glow and the bar. |
 | `backgroundImage` | none | A picture covering the screen. |
 | `logo` | Cleo's | The image that fills with progress. `null`: no logo, a plain bar instead. |
@@ -140,5 +140,5 @@ settings. A screen opened before a change keeps its look; the next one has it.
 ## See also
 
 - [Scene and app](scene-and-app.md): `App.loadScene` and `App.onLoadProgress`.
-- [Options](../studio/options.md#published-application): the Splash and loading settings.
+- [Options](../studio/options.md#publishing): the Splash and loading settings.
 - [Publishing](../studio/publishing.md): what a published application's page carries.

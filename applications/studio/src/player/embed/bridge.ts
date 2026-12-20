@@ -1,5 +1,5 @@
 // The application's side of embedding (protocol.ts): when a published application runs inside a frame and was published
-// with Options ▸ Project ▸ Embedding on, the page around it drives it through this bridge.
+// with Options ▸ Project ▸ Publishing ▸ Embedding on, the page around it drives it through this bridge.
 //
 // - Only the parent window is heard, and only from an allowed origin. Every answer goes to the origin that said
 //   hello, never to '*'.
@@ -119,7 +119,7 @@ export function startEmbedBridge(handle: PlayerHandle, rawConfig: unknown, optio
         refusedOrigins.add(event.origin);
         parent.postMessage({
           cleo: EMBED_PROTOCOL, type: 'refused',
-          reason: `This application does not let ${event.origin} drive it: add the origin in Options ▸ Project ▸ Embedding and publish again.`,
+          reason: `This application does not let ${event.origin} drive it: add the origin in Options ▸ Project ▸ Publishing ▸ Embedding and publish again.`,
         } satisfies GameMessage, event.origin);
       }
       return;

@@ -46,7 +46,7 @@ export function installGameScreens(
 }
 
 /**
- * Run the project's startup script (Options ▸ Project ▸ Published application ▸ Splash and loading), as an application
+ * Run the project's startup script (Options ▸ Project ▸ Publishing ▸ Splash and loading), as an application
  * does when it starts: its module and its imports registered, then evaluated. A script that throws is reported and
  * skipped, as the application skips it. Returns whether one ran.
  */
@@ -57,7 +57,7 @@ export function runStartupScript(
   if (!assetId) return false
   const startup = startupModule(assetId, scriptAssets, scriptPaths)
   if (!startup) {
-    Logger.warn('The startup script (Options ▸ Project ▸ Published application ▸ Splash and loading) is not in the project any more: the application starts without it.', 'Script')
+    Logger.warn('The startup script (Options ▸ Project ▸ Publishing ▸ Splash and loading) is not in the project any more: the application starts without it.', 'Script')
     return false
   }
   addScriptModuleSources(startup.modules)

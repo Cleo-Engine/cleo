@@ -11,8 +11,8 @@ node or an asset. It shows three panels over a live viewport, so a change can be
 
 ## Sections
 
-Each panel's settings come in sections (Engine's Renderer, Performance and Runtime; Project's General, Published
-application, NetSync and the rest), tabbed along the panel's top. The sections are docked inside their panel: drag a tab
+Each panel's settings come in sections (Engine's Renderer, Performance and Runtime; Project's General, Publishing,
+NetSync and the rest), tabbed along the panel's top. The sections are docked inside their panel: drag a tab
 to stack it with others, put two side by side or one above the other, or Shift-drag it to float, and it stays
 within its panel, which keeps the arrangement on this machine. Tabs that do not fit the panel's width are listed
 under the arrow at the end of the strip. **View ▸ Reset Layout**, in Options mode, puts every panel's sections back in
@@ -42,7 +42,7 @@ saved neither with the project nor with the scene, and Cleo Creator shares it.
 
 | Option | Default | Does |
 |---|---|---|
-| **Render API** | WebGPU | What drives the renderer: *WebGPU*, or *WebGL 2* for a browser or graphics card without it. It applies when Studio reloads, which **Reload now** does, asking first about unsaved work. Where WebGPU cannot start, Studio runs on WebGL 2 and says why here. A project can publish for either whatever this is set to: see [Published application](#published-application). |
+| **Render API** | WebGPU | What drives the renderer: *WebGPU*, or *WebGL 2* for a browser or graphics card without it. It applies when Studio reloads, which **Reload now** does, asking first about unsaved work. Where WebGPU cannot start, Studio runs on WebGL 2 and says why here. A project can publish for either whatever this is set to: see [Publishing](#publishing). |
 
 Below it is what Studio is running on. A browser tells a page little about the graphics card; the desktop app has all
 of it. A line the browser gives nothing for is left out.
@@ -219,15 +219,15 @@ What Studio keeps of edits you have not saved yet, should it close without askin
 
 ## Project
 
-What belongs to this application and travels with it in a project bundle: its name, its saves, its published application,
-online play, embedding in a web page, the input map and the names of its collision layers.
+What belongs to this application and travels with it in a project bundle: its name, its saves, how it is published
+and embedded in a web page, online play, the input map and the names of its collision layers.
 
 ### General
 
 The project's name and main scene, and how its saves are kept.
 
 - **Name** — the project's name in the projects list and on the menu bar's logo button.
-- **Main scene** — the scene a published application starts in (the **Start scene** of the Published application page). Scenes
+- **Main scene** — the scene a published application starts in (the **Start scene** of the Publishing page). Scenes
   load each other from scripts after that.
 - **Open at startup** — this project opens as soon as Studio starts, in the browser or the desktop app, instead of
   the project selector. One project at a time: while another one opens at startup, a warning names it, and
@@ -267,12 +267,12 @@ the 2D view zooms and snaps by them (see [Tilemaps and 2D](tilemap-2d.md)).
   sprites draw over the tiles they stand on) or **Top-down (by Y)** (sprites lower on the screen draw in
   front).
 
-### Published application
+### Publishing
 
 Everything a publish (Project ▸ Publish: web, desktop or desktop installer) makes the application from that is not
-its content: the scene it starts in and the scenes it carries, what it runs on, and how it presents itself.
-**Reset publish options** sets the page back to its defaults (the start scene and the physics backend are
-the project's own settings and stay). Every publish opens this page in the publish window first, with its settings
+its content: the scene it starts in and the scenes it carries, what it runs on, how it presents itself, and whether a
+web page may embed it. **Reset publish options** sets the page back to its defaults (the start scene, the physics
+backend and embedding are the project's own settings and stay). Every publish opens this page in the publish window first, with its settings
 checked (see [Checking the settings](publishing.md#checking-the-settings)).
 
 **Start**
@@ -361,6 +361,27 @@ screen with made-up progress, then the cards; **Reset splash** goes back to Cleo
 - **Startup script** — a script run as the application starts, before anything has loaded: it can restyle the
   screens, put up its own, and choose the cards. A script that fails is reported and skipped.
 
+**Embedding**
+
+Whether a web page may put the published web application in a frame and drive it: a dashboard that shows a building, moves
+its camera, colours a room when a reading comes in and hears which part the user clicked. The page loads
+`cleo-embed.js`, which Publish writes beside the application; [Embedding](../scripting/embedding.md) shows the page's side
+and how an application's scripts talk to it.
+
+- **Embedding** — answer the page around the application. Off, the application ignores every page, as always, and ships none of the
+  code that answers one.
+- **Allowed pages** — the web addresses (origins: scheme, host and port, as `https://dashboard.example.com`) whose
+  pages may drive the application. A page from anywhere else gets no answer, only a note saying why. `*` lets any page in:
+  for testing, never for an application you share.
+- **What the page may do** — six switches, one for each kind of call the page may make:
+  - **Switch scenes** — the page may load and preload the application's scenes.
+  - **Change the scene** — the page may set nodes' properties, show and hide nodes, pause the application and scale its clock.
+    Reading the scene, finding nodes and picking are always allowed.
+  - **Move the camera** — the page may place the active camera, glide it, and look through another camera.
+  - **Send events** — the page may send events the application's scripts hear on the `page` channel.
+  - **Send data** — the page may hand records to the application's live data sources and sign them in.
+  - **Capture the view** — the page may take an image of what the player sees.
+
 ### Credits
 
 Every asset the project downloaded from an [asset source](asset-sources.md) (Poly Haven, Sketchfab): its name, linked
@@ -388,30 +409,14 @@ The host reads these from the published application; its own flags and environme
 - **Spawn point** — where those copies appear, spread out by player.
 - **Trust** — how far the host trusts what players say: carried props' positions and claimed hits. Co-op
   checks loosely; Versus checks tightly and refuses claims it cannot confirm.
+
+**Finding a host**
+
+How the published web page finds a host for its player to join.
+
 - **Allocator** — the address of the application's allocator (`cleo-allocator`): the published page asks it for a host
   to join. Empty: the page joins only a host named in its address (`?join=…`).
 - **Game mode** — the mode the page asks the allocator for, when its address names none (`?mode=`).
-
-### Embedding
-
-Whether a web page may put the published web application in a frame and drive it: a dashboard that shows a building, moves
-its camera, colours a room when a reading comes in and hears which part the user clicked. The page loads
-`cleo-embed.js`, which Publish writes beside the application; [Embedding](../scripting/embedding.md) shows the page's side
-and how an application's scripts talk to it.
-
-- **Embedding** — answer the page around the application. Off, the application ignores every page, as always, and ships none of the
-  code that answers one.
-- **Allowed pages** — the web addresses (origins: scheme, host and port, as `https://dashboard.example.com`) whose
-  pages may drive the application. A page from anywhere else gets no answer, only a note saying why. `*` lets any page in:
-  for testing, never for an application you share.
-- **What the page may do** — six switches, one for each kind of call the page may make:
-- **Switch scenes** — the page may load and preload the application's scenes.
-- **Change the scene** — the page may set nodes' properties, show and hide nodes, pause the application and scale its clock.
-  Reading the scene, finding nodes and picking are always allowed.
-- **Move the camera** — the page may place the active camera, glide it, and look through another camera.
-- **Send events** — the page may send events the application's scripts hear on the `page` channel.
-- **Send data** — the page may hand records to the application's live data sources and sign them in.
-- **Capture the view** — the page may take an image of what the player sees.
 
 ### Data
 

@@ -12,6 +12,7 @@ import { align4, asBytes, hashBytes, FNV_OFFSET, type ChunkRef } from '@cleo/app
 import { deflateBytes } from '@cleo/app-kit/utils/bytes';
 import { serializedTerrainFoliageRules } from '../../utils/terrainJson';
 import { packPayloads, type GeometryRecord, type PayloadSink } from '../../utils/payloads';
+import { collectUiTextureIds } from './uiTextureIds';
 // Types only: the encoder (meshoptimizer's, with its WASM) is handed in by the publish job, because the player
 // imports this module for the format's constants and must not carry it (vite.player.config.ts).
 import type { ChunkKind, EncodedChunk } from './chunkCodec';
@@ -236,14 +237,14 @@ export interface PackManifest {
   shaders?: Record<string, { base: any; variants?: Record<string, any> }>;
   config?: any;
   /**
-   * Who the application is (Options ▸ Project ▸ Published application): its name, its version and its application id,
+   * Who the application is (Options ▸ Project ▸ Publishing): its name, its version and its application id,
    * what an updater compares a download with what is installed by (docs/design/game-updates.md). Absent from
    * packs before 2026-11-21 and from Play in window's. No player reads it yet, so no contract bump.
    */
   game?: { name: string; version: string; appId: string };
   /**
-   * How the application's loading screens look and the intro cards it starts with (Options ▸ Project ▸ Published
-   * application ▸ Splash and loading), as the engine's LoadingScreen style and Splash cards, images named by texture
+   * How the application's loading screens look and the intro cards it starts with (Options ▸ Project ▸
+   * Publishing ▸ Splash and loading), as the engine's LoadingScreen style and Splash cards, images named by texture
    * id. Only what differs from Cleo's own splash; absent when nothing does. A published page carries the same in
    * `window.CLEO_GAME_INFO`, which the player prefers (its images are files the page shows before game.bin loads).
    * Player contract 59.
@@ -703,6 +704,7 @@ export interface PackedGame {
  * encodeChunk, or one that stores every chunk as it is (Play in window). Mutates `data` as packGameBin does.
  */
 export async function packGameBinV3(data: any, encode: ChunkEncoder, options: { maxPack?: number | false } = {}): Promise<PackedGame> {
+  loadEverythingWithoutDeps(data);
   await readScanParts(data);
   await readVideoBytes(data);
   const maxPack = options.maxPack === false ? undefined : (options.maxPack ?? DEFAULT_MAX_PACK);
@@ -826,6 +828,31 @@ function payloadSink(arena: PayloadArena): PayloadSink<ChunkRef> {
     },
     geometry: (record: GeometryRecord<ChunkRef>) => record,
   };
+}
+
+/**
+ * Data that does not say what each scene needs (no `deps`: projectGameData's, which the NetSync host's example builds
+ * and tests pack) is packed to load everything at start, as the player reads a version 1 or 2 manifest
+ * (unpack.ts normalizeLegacy): a boot set that needs every texture, sound, clip and bake. Without it the player would
+ * hold nothing and fetch every asset late. The textures UI images show are collected here too, while the scenes'
+ * bodies are still in `data`: version 3 moves them into records, where the player cannot look for them.
+ */
+function loadEverythingWithoutDeps(data: any): void {
+  if (!data || typeof data !== 'object') return;
+  if (!data.deps) {
+    const ids = (list: unknown): string[] => (Array.isArray(list) ? list : [])
+      .map((x: any) => x?.id).filter((id: unknown): id is string => typeof id === 'string' && !!id);
+    data.deps = {
+      boot: { textures: ids(data.textureBytes), sounds: ids(data.soundBytes), animations: ids(data.animations), giBakes: ids(data.giBakes) },
+      scenes: {},
+    };
+  }
+  if (!data.uiTextures) {
+    const ui = new Set<string>();
+    for (const entry of Object.values<any>(data.scenes ?? {})) collectUiTextureIds(entry?.scene, ui);
+    for (const t of (data.templates ?? [])) collectUiTextureIds(t?.node, ui);
+    if (ui.size) data.uiTextures = [...ui];
+  }
 }
 
 /** `owner` sets by `<kind>:<id>` from version 3's deps: `boot`, and `scene:<id>` for each scene listing it. */

@@ -4,7 +4,7 @@ A published web application can live inside another web page — a dashboard, a 
 page can drive it: switch scenes, find nodes, read and set their properties, move the camera, hear what the user
 clicks, and trade events with the application's scripts.
 
-Turn it on in **Options ▸ Project ▸ Embedding**, name the pages allowed to drive the application, and publish for the web.
+Turn it on in **Options ▸ Project ▸ Publishing ▸ Embedding**, name the pages allowed to drive the application, and publish for the web.
 The published folder then holds `cleo-embed.js` beside `index.html`: the script the page loads.
 
 ## The page's side

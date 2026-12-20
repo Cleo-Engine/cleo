@@ -70,13 +70,13 @@ export interface MultiSceneSources {
    */
   onDisabledFeatureUse?: (uses: FeatureUsage) => Promise<string[] | null>
   /**
-   * Who the application is (Options ▸ Project ▸ Published application): written into game.bin's manifest (pack.ts
+   * Who the application is (Options ▸ Project ▸ Publishing): written into game.bin's manifest (pack.ts
    * `game`) for an updater to compare with what is installed, and the name and version the loading screens show. Play
    * in window passes it too, its app id empty.
    */
   game?: { name: string; version: string; appId: string }
   /**
-   * The graphics API the application runs on, resolved by the caller (Options ▸ Project ▸ Published application, its
+   * The graphics API the application runs on, resolved by the caller (Options ▸ Project ▸ Publishing, its
    * "same as Studio" read as this Studio's own): written into config.graphics. Absent (Play in window): the player is
    * told at boot instead.
    */
@@ -90,7 +90,7 @@ export class PublishCanceledError extends Error {
 
 export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<any> {
   const scenes: Record<string, { name: string; scene: any; render?: Partial<RenderSettings> }> = {}
-  // The scenes the project leaves out of its published application (Options ▸ Project ▸ Published application). The one
+  // The scenes the project leaves out of its published application (Options ▸ Project ▸ Publishing). The one
   // it starts with always ships.
   const startId = publishedStartScene(src.scenes.map(m => m.id), src.mainSceneId)
   const excluded = new Set(src.projectSettings ? excludedScenesOf(src.projectSettings.publish) : [])
@@ -154,7 +154,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     attachScriptModules(all, src.scriptAssets, src.scriptPaths)
     if (all.modules) modules = all.modules
   }
-  // The startup script (Options ▸ Project ▸ Published application ▸ Splash and loading): a module the player runs as
+  // The startup script (Options ▸ Project ▸ Publishing ▸ Splash and loading): a module the player runs as
   // the application starts, before anything loads. It ships with its imports like any other, keyed by its own module
   // id.
   const splash = src.projectSettings?.splash ? splashOf(src.projectSettings) : undefined

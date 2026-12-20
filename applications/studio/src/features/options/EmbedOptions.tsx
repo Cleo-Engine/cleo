@@ -1,15 +1,16 @@
 import React, { useState } from 'react'
 import { Button, Field, Hint, Section, TextInput, Toggle, cn } from '@cleo/app-kit/ui'
-import { OptionsPageBody, OPTION_LABEL } from '@cleo/app-kit/ui/OptionsShell'
+import { OPTION_LABEL } from '@cleo/app-kit/ui/OptionsShell'
 import { Glyph } from '@cleo/app-kit/ui/icons'
 import { useCleoEngine } from '../EngineContext'
 import { DeleteIcon } from '../topbarIcons'
 import { embedOf } from './projectSettings'
 import { normalizeOrigin, type EmbedConfig, type EmbedPermission } from '../../player/embed/protocol'
 
-// Options ▸ Project ▸ Embedding: whether a web page may put the published application in a frame and drive it through
-// cleo-embed.js (the player's embed/ folder), which pages, and what they may do. The explanations live in
-// docs/studio/options.md › Project › Embedding.
+// Options ▸ Project ▸ Publishing ▸ Embedding: whether a web page may put the published application in a frame and drive
+// it through cleo-embed.js (the player's embed/ folder), which pages, and what they may do. One section of the
+// Publishing page (PublishedGameOptions.tsx), so the publish window shows it too. The explanations live in
+// docs/studio/options.md › Project › Publishing › Embedding.
 
 const PlusIcon = () => <Glyph><path d='M12 5v14M5 12h14' /></Glyph>
 
@@ -28,6 +29,7 @@ const PERMISSION_ROWS: { key: EmbedPermission; label: string }[] = [
   { key: 'capture', label: 'Capture the view' },
 ]
 
+/** The Embedding section of Options ▸ Project ▸ Publishing: the switch, the pages allowed and what they may do. */
 export default function EmbedOptions() {
   const { projectSettings, setProjectSettings } = useCleoEngine()
   const embed = embedOf(projectSettings)
@@ -44,14 +46,17 @@ export default function EmbedOptions() {
   }
 
   return (
-    <OptionsPageBody>
-      <Section title='Embedding'>
-        <Field label='Embedding' labelClassName={OPTION_LABEL}>
-          <span className='flex flex-1'><Toggle checked={embed.enabled} onChange={v => set({ enabled: v })} /></span>
+    <Section title='Embedding'>
+      <Field label='Embedding' labelClassName={OPTION_LABEL}>
+        <span className='flex flex-1'><Toggle checked={embed.enabled} onChange={v => set({ enabled: v })} /></span>
+      </Field>
+      <div className={cn('flex flex-col gap-1', off && 'pointer-events-none opacity-60')}>
+        <Field label='Allowed pages' labelClassName={OPTION_LABEL} as='div'>
+          <span className='flex-1 text-ui-xs text-muted'>
+            {embed.allowedOrigins.length ? `${embed.allowedOrigins.length} allowed` : 'None yet'}
+          </span>
         </Field>
-      </Section>
-      <Section title='Allowed pages'>
-        <div className={cn('flex flex-col gap-1 py-1', off && 'pointer-events-none opacity-60')}>
+        <div className='flex flex-col gap-1 pl-2'>
           <Hint>The web addresses whose pages may drive the application, as https://dashboard.example.com. A page from anywhere else gets no answer.</Hint>
           {embed.allowedOrigins.map(origin => (
             <div key={origin} className='flex items-center gap-2'>
@@ -69,19 +74,16 @@ export default function EmbedOptions() {
             <Hint>Any page can drive this application. Keep that for testing: name the pages that embed it before you share it.</Hint>
           )}
         </div>
-      </Section>
-      <Section title='What the page may do'>
-        <div className={cn('flex flex-col gap-1', off && 'pointer-events-none opacity-60')}>
-          {PERMISSION_ROWS.map(row => (
-            <Field key={row.key} label={row.label} labelClassName={OPTION_LABEL}>
-              <span className='flex flex-1'>
-                <Toggle checked={embed.permissions[row.key]}
-                  onChange={v => set({ permissions: { ...embed.permissions, [row.key]: v } })} />
-              </span>
-            </Field>
-          ))}
-        </div>
-      </Section>
-    </OptionsPageBody>
+        <div className='pt-1 text-ui-xs text-dim'>What the page may do</div>
+        {PERMISSION_ROWS.map(row => (
+          <Field key={row.key} label={row.label} labelClassName={OPTION_LABEL}>
+            <span className='flex flex-1'>
+              <Toggle checked={embed.permissions[row.key]}
+                onChange={v => set({ permissions: { ...embed.permissions, [row.key]: v } })} />
+            </span>
+          </Field>
+        ))}
+      </div>
+    </Section>
   )
 }

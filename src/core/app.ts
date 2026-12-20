@@ -310,7 +310,7 @@ export const App = {
 
   /**
    * The application's autoload made from template `name` (its name or its id): one of the templates the project makes
-   * once, when the application starts, and carries into every scene after (Options ▸ Project ▸ Published application ▸
+   * once, when the application starts, and carries into every scene after (Options ▸ Project ▸ Publishing ▸
    * Autoloads). Undefined before the application has started, or for a template that is not one.
    *
    *   const music = App.autoload<MusicDirectorNode>('Music Director')

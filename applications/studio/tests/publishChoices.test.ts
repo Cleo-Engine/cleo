@@ -3,7 +3,7 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import { publishedGraphics, publishedStartScene, shipsScene } from '../src/features/publish/publishChoices'
 
-// Options ▸ Project ▸ Published application: the scenes a published application carries and the graphics API it runs
+// Options ▸ Project ▸ Publishing: the scenes a published application carries and the graphics API it runs
 // on. The decisions are pure (publishChoices.ts); the second half pins that the build and the publish actually make
 // them.
 

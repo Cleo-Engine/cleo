@@ -1,4 +1,4 @@
-// The published application's icon (Options ▸ Project ▸ Published application ▸ Icon): one image asset made into the
+// The published application's icon (Options ▸ Project ▸ Publishing ▸ Icon): one image asset made into the
 // files a publish ships beside the application, icon.png and icon.ico.
 //
 //   - icon.png, 512 px: the desktop window's icon on Linux, the macOS bundle's (electron-builder makes the .icns

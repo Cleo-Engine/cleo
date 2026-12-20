@@ -259,7 +259,7 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
     if (stopFlight && flightScene !== host.engine.scene) stopFlight();
     const needs = permissionFor(request.type);
     if (needs && !permissions[needs])
-      throw new EmbedError(`This application does not let the page ${PERMISSION_TEXT[needs]} (Options ▸ Project ▸ Embedding).`);
+      throw new EmbedError(`This application does not let the page ${PERMISSION_TEXT[needs]} (Options ▸ Project ▸ Publishing ▸ Embedding).`);
 
     switch (request.type) {
       case 'scene.list': return App.sceneNames();

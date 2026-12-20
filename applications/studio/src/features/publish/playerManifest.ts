@@ -50,7 +50,8 @@ export function playerFeaturesFor(config: any, build?: Pick<PlayerBuild, 'featur
     // The IFC reader an Element Model bound to an IFC file reads with (src/player/remote/remoteIfc.ts).
     if (config.features.includes('elements') && build.features['ifc-reader']) out.push('ifc-reader');
   }
-  // The page bridge (src/player/embed/bridge.ts), for an application published with Options ▸ Project ▸ Embedding on.
+  // The page bridge (src/player/embed/bridge.ts), for an application published with Options ▸ Project ▸ Publishing ▸
+  // Embedding on.
   if (build && config?.embed?.enabled === true && build.features['embed']) out.push('embed');
   // The KTX2 transcoder (src/player/ktx2Transcoder.ts), for an application with textures encoded for the GPU.
   if (build && game.ktx2 && build.features['ktx2-transcoder']) out.push('ktx2-transcoder');

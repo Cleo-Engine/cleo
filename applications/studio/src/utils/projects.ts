@@ -29,7 +29,7 @@ export type ProjectRecord = {
   /** Data URL of the project's main scene thumbnail, shown on its card in the browser. */
   thumbnail?: string;
   /**
-   * Data URL of the project's cover (Options ▸ Project ▸ Published application ▸ Cover), a small copy of it: shown on
+   * Data URL of the project's cover (Options ▸ Project ▸ Publishing ▸ Cover), a small copy of it: shown on
    * the card instead of the scene thumbnail while the project has one. `coverId` is the texture it was made from, so
    * a new cover is noticed.
    */

@@ -238,7 +238,7 @@ describe('the desktop game folder', () => {
 });
 
 /**
- * Who a published desktop application is (Options ▸ Project ▸ Published application: version, app id, icon). An
+ * Who a published desktop application is (Options ▸ Project ▸ Publishing: version, app id, icon). An
  * installer only upgrades an install with the same app id, so the one an application has must reach electron-builder
  * unchanged, and a project from before it had one must keep the id its installers were always given. None of this fails
  * loudly: a wrong id installs a second copy of the application beside the first.

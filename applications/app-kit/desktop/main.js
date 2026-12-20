@@ -702,7 +702,7 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
       const electronVersion = process.versions.electron;
       const win0 = (options && options.window) || {};
       const title = typeof win0.title === 'string' && win0.title.trim() ? win0.title.trim().slice(0, 120) : '';
-      // Who the application is (Options ▸ Project ▸ Published application): its app id, which every installer of it
+      // Who the application is (Options ▸ Project ▸ Publishing): its app id, which every installer of it
       // must share to install over the last one, and its version. A project from before them sends none: the id is then
       // the one its installers were always given, made from its name.
       const appId = isAppId(options && options.appId) ? options.appId : gameAppId(name);

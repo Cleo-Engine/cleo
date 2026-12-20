@@ -1,4 +1,4 @@
-// What a publish makes of Options ▸ Project ▸ Published application: the scenes the application carries and the
+// What a publish makes of Options ▸ Project ▸ Publishing: the scenes the application carries and the
 // graphics config it starts the engine with. Pure, so the tests read the same decisions the build makes
 // (buildMultiSceneGameData).
 

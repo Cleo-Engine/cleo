@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Smoke test for EMBEDDING a published game (Options ▸ Project ▸ Embedding; Studio's src/player/embed/): writes a
-// tiny web game published with embedding on and a page that embeds it (tools/embedSmoke/pack.ts), serves the two
-// from two origins, opens the page in Electron and reads what the page could do with the game through
+// Smoke test for EMBEDDING a published game (Options ▸ Project ▸ Publishing ▸ Embedding; Studio's src/player/embed/):
+// writes a tiny web game published with embedding on and a page that embeds it (tools/embedSmoke/pack.ts), serves the
+// two from two origins, opens the page in Electron and reads what the page could do with the game through
 // cleo-embed.js: the handshake, finding, reading and writing nodes, the camera, picking, events both ways, a
 // capture, a refusal and hiding a node.
 //
