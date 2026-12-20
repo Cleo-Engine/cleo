@@ -527,12 +527,12 @@ animated atlases (give the decal the block's flipbook), and its Sprite Effect la
 The application never runs the simulation: it plays the bake. A fire becomes a flipbook on a camera-facing
 sprite (an **Animated Sprite**, or a particle system's **Render** module, at the sidecar's columns, rows and
 FPS); a liquid's floor becomes a [Decal](../studio/node-inspector.md#decal) playing its decal flipbook
-once and holding the settled pool. The Valley and Dungeon examples' flames, blood and splashes are made this way,
-each from a Creator preset, a seed and a few overrides, baked with **Export flipbook**.
+once and holding the settled pool. Flames, blood and splashes are made this way, each from a Creator preset, a seed
+and a few overrides, baked with **Export flipbook**.
 
-![The Valley's bonfire effect, side by side: live in the FX Creator (left) and in the Valley, in Studio, as its baked flipbook on an additive sprite over the bonfire's logs (right)](../media/fx-creator-vs-engine-fire.gif)
+![A bonfire effect, side by side: live in the FX Creator (left) and in a scene, in Studio, as its baked flipbook on an additive sprite over the bonfire's logs (right)](../media/fx-creator-vs-engine-fire.gif)
 
-![A blood spatter, side by side: live in the FX Creator, where the drops fly and land (left), and in the Valley as its baked floor decal, the Blood Drops a hit leaves, spreading and settling on the ground (right)](../media/fx-creator-vs-engine-decal.gif)
+![A blood spatter, side by side: live in the FX Creator, where the drops fly and land (left), and in a scene as its baked floor decal, the Blood Drops a hit leaves, spreading and settling on the ground (right)](../media/fx-creator-vs-engine-decal.gif)
 
 A flipbook of one view reads best from about that view: a flame's tall tile turns to face the camera, and a decal
 lies flat on whatever is under it. A plume the camera may see from above or below is baked from **Every angle**. Its

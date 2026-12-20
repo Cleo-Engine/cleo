@@ -1,9 +1,5 @@
 # Third-person strafe character
 
-> **Building a whole application?** [SOULS_DEMO.md](../../examples/dungeon/docs/SOULS_DEMO.md) documents the *Dungeon*
-> example, an action RPG: stamina combat, rolls with i-frames, lock-on, bonfires, with a full guide to swapping in
-> final art. Its scripts are the `Souls*.ts` files in its project folder, `examples/dungeon/Assets/`.
-
 A third-person **strafe** character: move relative to the camera, sprint, jump, look. "Forward" is always where
 the camera looks — while moving, the character turns to face the camera and side-steps for left/right (the
 strafe locomotion set). While idle, the camera orbits freely around a still character, and swinging it far

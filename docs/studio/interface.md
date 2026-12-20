@@ -2,7 +2,7 @@
 
 The shell: a menu bar, a strip of document tabs, a dockable workspace of panels, and a status bar along the bottom.
 
-![Studio with the Valley example open: scene tree, viewport, inspector and asset explorer](../media/editor-overview.jpg)
+![Studio with a landscape scene open: scene tree, viewport, inspector and asset explorer](../media/editor-overview.jpg)
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -407,7 +407,7 @@ way to it. An item with nothing to say is not shown.
 | Item | Shows | A click |
 |---|---|---|
 | **Errors and warnings** | How many errors and warnings the [console](#the-console) holds (its last 500 entries). Dimmed at zero, so it stays in place. | Shows the Console. |
-| **Application** | *Playing*, *Simulating* or *Paused* in the viewport, with the time scale when the application's scripts slow or speed time (*Playing ×0.5*). For an application in its own window: *In window · Dungeon*, *Paused in window*, *Building the application…*, *Stopped at a breakpoint*. | At a breakpoint, shows the line. |
+| **Application** | *Playing*, *Simulating* or *Paused* in the viewport, with the time scale when the application's scripts slow or speed time (*Playing ×0.5*). For an application in its own window: *In window · Duskwell*, *Paused in window*, *Building the application…*, *Stopped at a breakpoint*. | At a breakpoint, shows the line. |
 | **Selection** | The selected node's name, or *3 selected · Crate* (Crate is the one the inspector shows). The tooltip lists them. | — |
 
 **Right:**

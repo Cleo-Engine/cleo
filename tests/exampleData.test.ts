@@ -213,3 +213,59 @@ describe('locking what an edit in Studio stored', () => {
         expect(after.lock.files['Baked/bake1.bake'][0]).toBe('f'.repeat(64));
     });
 });
+
+/**
+ * Scan payloads: a volume scan, point cloud, splat capture or video keeps its bytes in Scans/<id>.<ext>, named by
+ * its record's id. The record (Assets/<name>.volumescan) is text; the payload is data, locked while a record names
+ * it. A payload a re-import left behind (no record names its id) is not the example's.
+ */
+describe('locking scan payloads', () => {
+    let work = '';
+    let dir = '';
+    const write = (rel: string, bytes: Buffer | string) => {
+        const file = join(dir, ...rel.split('/'));
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, bytes);
+    };
+    const id = 'a'.repeat(32), stale = 'b'.repeat(32);
+
+    beforeAll(() => {
+        work = mkdtempSync(join(tmpdir(), 'cleo-lock-scans-'));
+        dir = join(work, 'demo');
+        write('project.cleo', '{"cleo":1}\n');
+        write('Assets/Heart.volumescan', JSON.stringify({ id, name: 'Heart', bytes: 64 }, null, 2) + '\n');
+        write('Assets/Heart.volumescan.meta', JSON.stringify({ cleo: 1, guid: id, kind: 'volumeScan' }, null, 2) + '\n');
+        write(`Scans/${id}.cgvol`, randomBytes(64));
+        write(`Scans/${stale}.cgvol`, randomBytes(64));
+        write('data.lock.json', lockText({ cleoData: 1, repo: 'owner/repo', buckets: 1, packs: [], files: {} }));
+    });
+    afterAll(() => rmSync(work, { recursive: true, force: true }));
+
+    it('sees a scan payload as data', () => {
+        expect(dataFilesOnDisk(dir)).toEqual([`Scans/${id}.cgvol`, `Scans/${stale}.cgvol`]);
+    });
+
+    it('locks the payload a record names, and leaves a stale one out', () => {
+        const r = lock('demo', dir);
+        expect(Object.keys(r.lock.files)).toEqual([`Scans/${id}.cgvol`]);
+        expect(r.orphans).toEqual([`Scans/${stale}.cgvol`]);
+        expect(check('demo', dir).filter(p => !/git/.test(p))).toEqual([]);
+    });
+
+    it('says when a record names a payload the lock does not hold', () => {
+        const unlocked = readLock(dir);
+        unlocked.files = {};
+        writeFileSync(join(dir, 'data.lock.json'), lockText(unlocked));
+        expect(check('demo', dir).some(p => p.includes(`Scans/${id}.cgvol`) && /not in the lock/.test(p))).toBe(true);
+        lock('demo', dir);
+    });
+
+    it('lets the payload go with its record', () => {
+        rmSync(join(dir, 'Assets', 'Heart.volumescan'));
+        rmSync(join(dir, 'Assets', 'Heart.volumescan.meta'));
+        rmSync(join(dir, 'Scans', `${id}.cgvol`));
+        const r = lock('demo', dir);
+        expect(r.removed).toEqual([`Scans/${id}.cgvol`]);
+        expect(r.lock.files).toEqual({});
+    });
+});

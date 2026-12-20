@@ -83,7 +83,7 @@ its own, since Jolt's simulation depends on it. The worker loads the backend's W
 copy, and messages that arrive meanwhile wait in order.
 
 **How the result comes back.** A posted reply is a task on the main thread, and the browser only runs it
-once the thread is free: after the frame's render. Measured in the Valley, a 1.5 ms step came back 17 ms
+once the thread is free: after the frame's render. Measured in a 2 km landscape scene, a 1.5 ms step came back 17 ms
 after it was sent and was ready only 0.2 ms before the next frame, so any frame that started first had
 no result (a *late* frame). On a **cross-origin isolated** page the worker writes each result into a
 `SharedArrayBuffer` instead, and the main thread reads it the moment its frame starts
@@ -98,9 +98,7 @@ served without them falls back to messages, which work the same, just later. Per
 which: *replies · shared memory* or *messages*.
 
 At a steady frame rate each step is exactly the frame's delta, and the engine's tests hold the worker to
-the inline step bit for bit on two mixed scenes (`tests/physicsWorkerParity.test.ts`,
-`examples/dungeon/tests/physicsGoldenB.test.ts`, which adds ragdolls, offset centres of mass, continuous triggers and
-pooled foliage).
+the inline step bit for bit on a mixed scene (`tests/physicsWorkerParity.test.ts`).
 `tests/physicsWorkerSmoothness.test.ts` covers how bodies are drawn on uneven frames, through late steps,
 and under scripts that move them.
 
@@ -137,7 +135,7 @@ runs in the worker's world, where it steps; its wheels' bodies and joints copy a
 
 ## Measurements
 
-The Valley example in Studio (dev server, Play, 8-core desktop, 130 bodies of which 12 moving,
+A 2 km landscape scene (the former Valley example) in Studio (dev server, Play, 8-core desktop, 130 bodies of which 12 moving,
 2026-11-02):
 
 | | Main thread | Worker |
@@ -169,6 +167,6 @@ At 50–55 fps (same scene, render cost lowered so frames are short; 2026-11-02)
 Drawing at the clock had to extrapolate on every frame longer than predicted, and at short frames that
 is most of them; there were no late steps in either run.
 
-Main-thread physics drops by about 63%, and the Valley ships with **Worker**. An application whose physics costs
+Main-thread physics drops by about 63%, and that scene shipped with **Worker**. An application whose physics costs
 well under a millisecond (one character and some props) gains little from the worker and pays a little
 for the copying; **Main thread** is the choice there.

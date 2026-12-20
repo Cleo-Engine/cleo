@@ -114,7 +114,7 @@ own beyond these:
   `Cross-Origin-Embedder-Policy: credentialless`), physics results come back through a `SharedArrayBuffer`. Without
   it they come back as messages, which work the same, a little later.
 - **Memory:**
-  - Jolt's WebAssembly heap is a fixed 128 MB, at most 16,384 bodies. The Valley example uses about 36 MB of it.
+  - Jolt's WebAssembly heap is a fixed 128 MB, at most 16,384 bodies. A 2 km landscape scene uses about 36 MB of it.
   - Studio's textures, and a published game's left as images (UI images, the splash, colour-grading LUTs, any set to
     Compression Off), are uploaded uncompressed: width × height × 4 bytes, plus a third for their mipmaps.
   - A published game's other textures are block-compressed on the GPU: 1 byte a texel (BC7, ASTC 4×4) or half a byte
@@ -144,9 +144,8 @@ Both builds update themselves from GitHub Releases. The examples gallery downloa
 | Example | Download |
 |---|---|
 | Duskwell (2D) | 0.3 MB |
-| Sandbox | 54 MB |
-| Dungeon | 159 MB |
-| Valley | 183 MB |
+| BIM Viewer | 10 MB |
+| Scientific Visualization | 333 MB, 1.06 GB once installed (its twenty heart scans; its point cloud, 81 MB, and its captures, 18 and 24 MB, download as their scenes open) |
 
 ### In a browser
 
@@ -183,7 +182,7 @@ Studio checks none of these. They are recommendations, worked out from the measu
 | **GPU** | WebGL 2 with float render targets (see [section 2](#2-graphics-what-every-part-needs)) | WebGPU-capable (Direct3D 12, Metal or Vulkan), 4 GB of video memory or more |
 | **CPU** | 64-bit, 2 cores (physics moves to a worker only with 4 or more) | 4 cores or more |
 | **Memory** | 8 GB | 16 GB |
-| **Disk** | 1 GB for the app, plus your projects | SSD, with room for examples (up to about 260 MB each, unpacked) |
+| **Disk** | 1 GB for the app, plus your projects | SSD, with room for examples (up to about 1.1 GB each, unpacked) |
 
 What Studio used, measured (packaged desktop app on Electron 45; RAM is the private memory Task Manager shows for its
 processes, summed):
@@ -192,11 +191,11 @@ processes, summed):
 |---|---|---|---|---|
 | Duskwell (small 2D) | WebGPU | 0.6 GB | 0.2–0.5 GB | 3 s |
 | Duskwell (small 2D) | WebGL 2 | 0.5 GB | 0.4–0.7 GB | 45 s |
-| Valley (2 km terrain, foliage, water, GI) | WebGPU | 2.7 GB | 2.9–3.2 GB | 25 s |
-| Valley (2 km terrain, foliage, water, GI) | WebGL 2 | 3.3–3.7 GB | 2.4–2.7 GB | 68 s |
+| A 2 km landscape (terrain, foliage, water, GI) | WebGPU | 2.7 GB | 2.9–3.2 GB | 25 s |
+| A 2 km landscape (terrain, foliage, water, GI) | WebGL 2 | 3.3–3.7 GB | 2.4–2.7 GB | 68 s |
 
 Opening on WebGL 2 is slower because every shader program is linked before the scene shows. The first time a project
-opens on WebGPU its shaders compile (the Valley: about 18 s); after that they come from the cache.
+opens on WebGPU its shaders compile (the 2 km landscape: about 18 s); after that they come from the cache.
 
 ---
 
@@ -328,7 +327,7 @@ Studio.
 |---|---|
 | **Node.js** | 22.12 or later (`.nvmrc` says 22; Electron 45 needs 22.12), with npm |
 | **git** | Yes. Git LFS only for project folders you commit, not for this repository. |
-| **Network** | `npm run examples:fetch` downloads the example data (about 500 MB) from GitHub releases. The first desktop run downloads Electron's runtime (about 160 MB). Game installers download Electron when they are built. |
+| **Network** | `npm run examples:fetch` downloads the example data (about 1.1 GB) from GitHub releases. The first desktop run downloads Electron's runtime (about 160 MB). Game installers download Electron when they are built. |
 | **Linux** | Python 3, `make` and a C++ compiler: `node-pty` (Studio's agent terminal, the MCP server, the Companion) has no Linux prebuilt and compiles on install |
 | **Optional** | `gh` (or `GITHUB_TOKEN`) only to publish example data. Rust and the wasm target only to rebuild the GLSL/WGSL translator (its output is committed). |
 
@@ -337,7 +336,7 @@ Studio.
 | | |
 |---|---|
 | `node_modules`, all installs (root, applications, desktop shell, Companion, MCP, host) | About 1.6 GB, of which the desktop shell's Electron is about 375 MB |
-| Example data | About 500 MB |
+| Example data | About 1.1 GB |
 | Builds (Studio, player, the desktop app) | Several hundred MB more |
 
 ### Ports in development

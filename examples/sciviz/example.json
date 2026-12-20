@@ -1,0 +1,6 @@
+{
+  "name": "Scientific Visualization",
+  "description": "Three kinds of measured data, each in a scene of its own: twenty heart MRI scans with the left atrium labelled, an airborne lidar survey, and Gaussian splat captures, the last two loaded from their addresses as the scene opens. Each scene has a probe that reads the data under the pointer, a measuring tool and labels you pin on the data, and a panel for how it is drawn: slices, clipping and colour maps for the scans, classes and cuts for the cloud, cropping and colour for the captures.",
+  "order": 1,
+  "createdAt": 1797732314263
+}

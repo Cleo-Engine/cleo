@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { readExample } from '../tools/exampleKit/readExample.mjs';
-import { dataPresent, readExampleFolder, writeExampleFolder, projectFiles, settleScriptCopies } from '../tools/exampleKit/folder.mjs';
+import { dataPresent, readExampleFolder, writeExampleFolder, projectFiles, readSnapshot, settleScriptCopies } from '../tools/exampleKit/folder.mjs';
 import { folderModules } from '../tools/exampleKit/editorModules.mjs';
 import { moduleRegistry } from '../tools/exampleKit/tsLoader.mjs';
 
@@ -119,6 +119,9 @@ describe('the folder codec, run from Node', () => {
         const cases: [string, boolean][] = [
             ['Blobs/ab/' + 'ab'.repeat(32) + '.bin', true],
             ['Baked/hamlet.bake', true],
+            ['Scans/' + 'a'.repeat(32) + '.cgvol', true],
+            ['Scans/' + 'a'.repeat(32) + '.cgpts', true],
+            ['Assets/Heart.volumescan', false],
             ['Assets/Props/Textures/Source/Rock.png', true],
             ['Assets/Props/Textures/Source/Rock.PNG', true],
             ['Assets/Sfx/Source/hit.ogg', true],
@@ -134,6 +137,24 @@ describe('the folder codec, run from Node', () => {
             ['tests/hero.test.ts', false],
         ];
         for (const [rel, data] of cases) expect(isDataRel(rel), rel).toBe(data);
+    });
+
+    it('reads Scans/ as the project\'s own data, each payload a scan of the bundle', async () => {
+        const dir = mkdtempSync(join(tmpdir(), 'cleo-scans-'));
+        try {
+            const id = 'c'.repeat(32);
+            const rel = `Scans/${id}.cgvol`;
+            writeFileSync(join(dir, 'project.cleo'), '{"cleo":1,"format":1,"uid":"u1","name":"Scans"}\n');
+            mkdirSync(join(dir, 'Scans'));
+            writeFileSync(join(dir, 'Scans', `${id}.cgvol`), Buffer.from([1, 2, 3, 4]));
+            expect(projectFiles(dir)).toContain(rel);
+            const snapshot = readSnapshot(dir);
+            expect(snapshot.files.get(rel)).toBeInstanceOf(Uint8Array);
+            const { bundle } = await folderModules().folderToBundle(snapshot);
+            expect((bundle.scans ?? []).map((s: any) => [s.id, s.kind])).toEqual([[id, 'volumeScan']]);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 });
 

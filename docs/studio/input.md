@@ -139,7 +139,7 @@ There is no enable switch. They appear when both of these hold:
   besides its mouse shows none, in Studio's Play or in a published application.
 - **The application reads an action one of them drives**, in a map that is on: a script polls it (`Input.vector('Move')`),
   subscribes to it (`Input.onAction`), names it in `@onAction`, `@onHold` or `@onTap`, or has an `onAction` of its
-  own; or a Player Controller reads it. An application that reads none of them, such as the Valley's tour, shows no stick.
+  own; or a Player Controller reads it. An application that reads none of them, such as a cinematic tour, shows no stick.
   Each scene asks again, so a title screen that reads none of them puts them away.
 
 While the application runs, a finger on it is application input only: the browser does not pan or zoom the page under it

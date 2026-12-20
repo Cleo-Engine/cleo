@@ -587,6 +587,9 @@ Phases 0–3 are the foundation; 4–6 make the target application playable; 7�
 
 ### Progress
 
+The Sandbox example these phases were built and measured on has since been retired, and its end-to-end NetSync suites
+(`tests/host`, `tests/net`) went with it; the entries below keep what was measured then.
+
 | Phase | State | Where |
 |---|---|---|
 | 0 | Done except Safari on a real Apple device and a real network (Linux arm64 passes under emulation, 2026-11-20) | [tools/netsyncSpike](../../tools/netsyncSpike/README.md) |

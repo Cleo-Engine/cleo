@@ -380,7 +380,7 @@ cameras, animate properties (a UI fade, a script field, a renderer setting, `App
 methods at given moments. Play one by name, or through the node:
 
 ```ts
-const tour = App.playSequence('Valley Tour')          // the player, or undefined (with a warning)
+const tour = App.playSequence('Site Tour')            // the player, or undefined (with a warning)
 await tour?.finished                                    // 'finished' or 'stopped'
 
 const intro = this.findNode('Intro') as SequenceNode

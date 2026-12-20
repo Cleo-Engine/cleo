@@ -98,7 +98,7 @@ A Collider's `physicsEnabled` (Play only, never saved) takes its body out of the
 nothing collides with it, gravity leaves it be, and its node moves freely meanwhile — carried by a parent it was
 moved under, set by a script, or moved by an animator's root motion. Turned back on, the body comes back where the
 node is then, at rest. A Character in it neither walks nor falls while it is off, and is still standing when it
-comes back if it was standing when it left. The Sandbox's driver rides in its car's seat this way.
+comes back if it was standing when it left. A driver rides in its car's seat this way.
 
 ```ts
 const body = this.collider as ColliderNode
@@ -262,7 +262,6 @@ const off = hitbox.onContact(c => { if (c.phase === 'enter') this.strike(c.node,
   returned remover and call it when you are done.
 - Overlap queries see hurtbox triggers with `{ includeTriggers: true, layerMask: HURTBOX }`; a disabled
   trigger is never found.
-- The Dungeon example's combat (`examples/dungeon/Assets/Core/Scripts/SoulsHitbox.ts`) is built exactly like this.
 
 ```ts
 export default class PickupNode extends Node {
@@ -385,8 +384,7 @@ heightfields and planes are not tested at all — these queries are for hitting 
 
 A **sweep** is what makes fast things reliable. A sword swung through 90° in one frame at 30 fps never
 overlaps the enemy at either end pose; `sweepCapsule` from last frame's blade to this frame's samples
-the poses in between (no further apart than the radius) and catches it. The Hollow Keep example's
-combat is built exactly this way — see `examples/dungeon/Assets/Core/Scripts/SoulsHitbox.ts`:
+the poses in between (no further apart than the radius) and catches it:
 
 ```ts
 const hits = this.scene.physics.sweepCapsule(prev.a, prev.b, blade.a, blade.b, blade.radius, {

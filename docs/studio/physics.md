@@ -104,8 +104,7 @@ The same layers choose what queries react to:
 
 That is how stairs are built: an invisible ramp for the character's capsule on a layer only characters
 collide with, and the steps on a layer the capsule's **Collides with** leaves out. The body glides up the
-ramp, while the foot IK traces land on the treads and leave the ramp out. The
-[Sandbox example](sandbox-example.md) builds its stairs this way.
+ramp, while the foot IK traces land on the treads and leave the ramp out.
 
 ### Events
 
@@ -344,7 +343,7 @@ deflects a capsule up, as its round bottom meets it.
 
 The rule compares masses, so give the character's Collider its real mass. A character of 1 kg (the
 recommendation above, and what **Add ▸ Logic ▸ Character** makes) is lighter than any prop, and every
-prop can still push it. The Sandbox's character is 75 kg.
+prop can still push it. A person-sized character is about 75 kg.
 
 One limit: a light body that is itself carried up by something heavier (a crate on a lift) does not lift a
 character standing on it either.

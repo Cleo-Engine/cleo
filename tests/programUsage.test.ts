@@ -43,7 +43,7 @@ describe('program classification', () => {
     });
 });
 
-// What the Valley's and the Dungeon's scenes need: examples/valley/tests and examples/dungeon/tests (programUsage).
+// What a scene needs: the programs it draws with, and only those.
 describe('programsFor', () => {
     it('builds the parallax variant only for a material that marches', () => {
         const model = (material: object) => ({ type: 'model', model: { material } });

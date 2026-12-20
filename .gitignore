@@ -2,7 +2,6 @@
 build
 dist
 node_modules
-examples/assets/terrain/*
 *.zip
 
 # Generated standalone game player bundle (built by `npm --prefix applications/studio run build:player`)

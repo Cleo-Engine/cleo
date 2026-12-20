@@ -1,0 +1,182 @@
+{
+  "cleo": 1,
+  "guid": "7998843e70a085e32de56d094efadfa5",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "7998843e70a085e32de56d094efadfa5",
+    "name": "Hotspot Tour",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "flyToHotspot",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Fly the view to a hotspot as it opens."
+        }
+      },
+      {
+        "name": "countWords",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "{n} of {total}",
+        "hidden": false,
+        "attribute": {
+          "group": "Words",
+          "tooltip": "The words before the count: \"2 of 5\"."
+        }
+      },
+      {
+        "name": "nextAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Hotspot Next",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "The next hotspot."
+        }
+      },
+      {
+        "name": "previousAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Hotspot Previous",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "The one before."
+        }
+      },
+      {
+        "name": "cancelAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Cancel",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Puts the card away."
+        }
+      },
+      {
+        "name": "card",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Card"
+        }
+      },
+      {
+        "name": "titleText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Title"
+        }
+      },
+      {
+        "name": "bodyText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Text"
+        }
+      },
+      {
+        "name": "countText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Count"
+        }
+      },
+      {
+        "name": "_tourList",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "node",
+            "className": "HotspotNode",
+            "script": true
+          }
+        },
+        "access": "private",
+        "default": [],
+        "hidden": true
+      },
+      {
+        "name": "_tourIndex",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": -1,
+        "hidden": true
+      },
+      {
+        "name": "_tourSince",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 1,
+        "hidden": true
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.common-controls",
+      "name": "Common Controls",
+      "version": "1.0.0",
+      "key": "7998843e70a085e32de56d094efadfa5",
+      "path": "/Prefabs/Common Controls/Hotspots/Scripts/Hotspot Tour.script",
+      "hash": "35e03615",
+      "installed": "35e03615"
+    }
+  }
+}

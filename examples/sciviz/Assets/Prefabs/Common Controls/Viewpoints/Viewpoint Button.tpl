@@ -1,0 +1,51 @@
+{
+  "id": "20deb47fc663e05d671a4e3d8ab2ea89",
+  "name": "Viewpoint Button",
+  "nodeJson": {
+    "id": "0646c646e37aaba98812bc57d6a8d3c2",
+    "name": "Viewpoint Button",
+    "type": "uiButton",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {},
+    "spawnOnStart": true,
+    "visible": true,
+    "ui": {
+      "anchorMin": [0, 0],
+      "anchorMax": [0, 0],
+      "offsetMin": [0, 0],
+      "offsetMax": [120, 44],
+      "pivot": [0, 0],
+      "rotationDeg": 0,
+      "scale2d": [1, 1],
+      "opacity": 1,
+      "tint": [0.07, 0.08, 0.1, 0.9],
+      "zOrder": 0,
+      "interactive": true,
+      "clip": false,
+      "sizing": "fixed",
+      "padding": [0, 0, 0, 0],
+      "borderRadius": 8,
+      "borderWidth": 0,
+      "borderColor": [0, 0, 0, 1],
+      "label": "View",
+      "disabled": false,
+      "hoverTint": [1, 1, 1, 0.15],
+      "pressedTint": [0, 0, 0, 0.2],
+      "disabledTint": [0.5, 0.5, 0.5, 0.4]
+    }
+  },
+  "textureIds": [],
+  "scripts": {},
+  "prefab": {
+    "id": "cleo.common-controls",
+    "name": "Common Controls",
+    "version": "1.0.0",
+    "key": "20deb47fc663e05d671a4e3d8ab2ea89",
+    "path": "/Prefabs/Common Controls/Viewpoints/Viewpoint Button.tpl",
+    "hash": "952eebfa",
+    "installed": "952eebfa"
+  }
+}

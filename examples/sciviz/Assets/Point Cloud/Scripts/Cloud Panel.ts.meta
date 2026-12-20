@@ -1,0 +1,122 @@
+{
+  "cleo": 1,
+  "guid": "56f7cb19c10d7f454f051ec1faa6126b",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "56f7cb19c10d7f454f051ec1faa6126b",
+    "name": "Cloud Panel",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "cloudNode",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Lidar",
+        "hidden": false,
+        "attribute": {
+          "group": "Panel",
+          "tooltip": "The Point Cloud node the panel drives."
+        }
+      },
+      {
+        "name": "creditText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Credit"
+        }
+      },
+      {
+        "name": "budgetText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Budget Text"
+        }
+      },
+      {
+        "name": "cutText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Cut Text"
+        }
+      },
+      {
+        "name": "_cloud",
+        "type": {
+          "kind": "node",
+          "className": "PointCloudNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_cloudDataset",
+        "type": {
+          "kind": "node",
+          "className": "Dataset",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_cloudCut",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 1,
+        "hidden": true
+      },
+      {
+        "name": "_cloudShownOf",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      },
+      {
+        "name": "_cloudSince",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 1,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

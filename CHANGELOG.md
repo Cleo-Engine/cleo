@@ -33,6 +33,23 @@ Sections written before that are generated commit lists.
   never stops at the screen's edge, and the cursor comes back where the drag began. The bar's **Show measure** hides
   its Measure button for a scene with a toolbar of its own.
 
+- **The BIM Viewer example.** Six IFC models, a scene each (a duplex, an office building, an institute, a dental
+  clinic, a digital hub and a bridge), with a play mode for inspecting them: the element under the pointer lights up,
+  and a click gives its card (its IFC class and type, level, GlobalId, materials, classifications, systems and every
+  property set with units) with Focus, Hide, Isolate, X-ray and Show all. The browser shows or hides each level (or one
+  alone) and each element type, finds elements by name, class or GlobalId, and switches between shaded, edges, flat
+  and X-ray. Measure works on the model, and the bar opens each model's scene. Engine: `ElementModelNode.elementBounds`,
+  an element's own box. See docs/studio/bim-example.md.
+
+- **The Scientific Visualization example.** A start screen and three scenes, each with Probe, Measure and Label tools
+  and a panel for how its data is drawn: twenty heart MRI scans with the left atrium labelled (step or play through the
+  cases; tissue, brightest or surface; colour maps, window, slices, clipping and labels), an airborne lidar survey of
+  Autzen Stadium (colour by class or height, class toggles, a height cut), and two Gaussian splat captures, cropped to
+  where their splats are dense as they arrive. The point cloud and the captures are not in the example: each scene
+  loads its file from its public address through a Data Binding as it opens, progressively. The probe reads a scan's
+  value and label, a point's class and intensity; labels are numbered pins named in place, listed, flown to and
+  removed. See docs/studio/sciviz-example.md.
+
 - **Import a batch of animation files in one review.** Every file of a selection is reviewed at once,
   grouped by the skeleton it was exported from. Files from the same character are one group even when each export
   numbers its bones differently. A group whose bones a skeleton asset already has (the character's own first) goes
@@ -125,6 +142,13 @@ Sections written before that are generated commit lists.
 - **Fitting the view to an Element Model frames the model.** An Element Model's bounds were a one-metre box at its
   origin, so a fit to a building framed a metre of it. Its bounds are now those of its batches (its box is never what a
   ray hits: its batches are).
+
+- **An example's scans go with it.** The example data tools now lock, check and bundle the payloads of point clouds,
+  Gaussian splats, volume scans and videos (`Scans/`), which a gallery download had left out. A payload no record
+  names any more is left out of the lock.
+
+- **The Sandbox, Valley and Dungeon examples are retired**, with the test suites and helpers only they used. The
+  gallery's data tools skip a folder that is gone rather than failing, and the local gallery drops its bundle.
 
 - **A large animation library is saved again.** Studio stored every animation clip of a project as one record, and
   long motion capture made it larger than the browser's storage takes: from then on nothing was saved, and clips

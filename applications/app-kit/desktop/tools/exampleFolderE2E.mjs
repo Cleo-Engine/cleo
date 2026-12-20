@@ -4,7 +4,7 @@
 // file and no other.
 //
 //   node applications/app-kit/desktop/tools/exampleFolderE2E.mjs           (needs a built editor: npm run studio:build,
-//   E2E_EXAMPLES=duskwell,sandbox (the default), E2E_KEEP=1                 and the examples' data: npm run examples:fetch)
+//   E2E_EXAMPLES=duskwell,bim (the default), E2E_KEEP=1                     and the examples' data: npm run examples:fetch)
 //
 // Each example is copied into a temp folder first (without .cleo/ and node_modules/), so the repository's own
 // folders are never written; the copy is byte for byte what a checkout plus examples:fetch gives.
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { App, checks, copyProject, diff, exists, hashes, read, sleep, until, waitArmed } from './e2eKit.mjs'
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-const SLUGS = (process.env.E2E_EXAMPLES ?? 'duskwell,sandbox').split(',').map(s => s.trim()).filter(Boolean)
+const SLUGS = (process.env.E2E_EXAMPLES ?? 'duskwell,bim').split(',').map(s => s.trim()).filter(Boolean)
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'cleo-example-e2e-'))
 const PROJECTS = path.join(temp, 'projects')

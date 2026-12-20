@@ -34,8 +34,8 @@ describe('downloading an example zip', () => {
   const bytes = new Uint8Array(3 * 1024 * 1024).map((_, i) => i & 0xff);
   const sha = createHash('sha256').update(bytes).digest('hex');
   const entry = (extra: Partial<ExampleEntry> = {}): ExampleEntry => ({
-    slug: 'valley', name: 'Valley', bytes: bytes.byteLength, sceneCount: 1, textureCount: 0, createdAt: 0,
-    zip: 'valley-12345678.zip', sha256: sha, ...extra,
+    slug: 'sciviz', name: 'Scientific Visualization', bytes: bytes.byteLength, sceneCount: 1, textureCount: 0, createdAt: 0,
+    zip: 'sciviz-12345678.zip', sha256: sha, ...extra,
   });
 
   /** A fetch that streams `body` in 1 MB chunks, and records what it was asked for. */
@@ -55,7 +55,7 @@ describe('downloading an example zip', () => {
     const asked = serve(bytes);
     const progress: [number, number][] = [];
     const buffer = await downloadExampleZip(entry(), (d, t) => progress.push([d, t]), 'https://w.example/');
-    expect(asked).toEqual(['https://w.example/valley-12345678.zip']);
+    expect(asked).toEqual(['https://w.example/sciviz-12345678.zip']);
     expect(Buffer.from(buffer).equals(Buffer.from(bytes))).toBe(true);
     expect(progress.at(-1)).toEqual([3, 3]);
   });

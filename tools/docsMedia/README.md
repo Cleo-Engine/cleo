@@ -1,16 +1,15 @@
 # Docs media
 
-The screenshots and GIFs in `docs/media/` come from the bundled **Valley** and **Dungeon** examples (one project
-with two scenes when they were taken; the knight's Valley shots predate the split, which left the Valley as
-scenery with a fly camera). They were captured from Studio and from Play on WebGPU, plus the Foliage and
-FX Creators.
-This folder is the tool that retakes them.
+Most screenshots and GIFs in `docs/media/` were taken in the **Valley** and **Dungeon** example projects, which
+have since been retired from the gallery (the landscape, village, dungeon and fire shots). They were captured from
+Studio and from Play on WebGPU, plus the Foliage and FX Creators. A retake today uses one of the gallery's current
+examples (BIM Viewer, Scientific Visualization, Duskwell) or a project of your own.
+This folder is the tool that takes them.
 
 | File | What | Where it is used |
 |---|---|---|
 | `valley-hero.jpg` | The knight in the village, in Play | the website's social card (cleoengine.com reads it from here) |
-| `valley-run.gif` | Running down the village road, in Play | nothing now (it was on the docs' front page) |
-| `dungeon-torches.jpg`, `dungeon-run.gif` | The Dungeon in Play | editor/rendering.md (the torches; the run was on the docs' front page) |
+| `dungeon-torches.jpg` | The Dungeon in Play | editor/rendering.md (the torches) |
 | `editor-overview.jpg` | Studio with the Valley open | editor/interface.md |
 | `landscape-editor.jpg` | Landscape mode | editor/terrain.md |
 | `foliage-material.jpg` | A Valley grass material's foliage sections | editor/models-and-materials.md |
@@ -51,6 +50,9 @@ run on.
 | `POST /shot?out=F[&crop=x,y,w,h]` | Takes a page screenshot. |
 | `POST /record?dir=D&seconds=S` | Records a screencast: JPEG frames plus `frames.json` (frame times). |
 | `POST /canvas?out=F` | Reads the engine canvas at its full render size. Unreliable on WebGPU: see below. |
+| `POST /click?x=X&y=Y` | A real left click at page pixel (X, Y). |
+| `POST /move?x=X&y=Y` | A real pointer move to page pixel (X, Y), no button held: what a hover sees. |
+| `POST /drag?x1=..&y1=..&x2=..&y2=..[&steps=N]` | A real left-button drag in `N` moves (12). |
 | `POST /reload` | Reloads the page. The page never reloads on its own: the Vite client's socket drops its reload and update messages, so files changing under the dev servers (someone else at work) do not end a session. Reload to pick up a change. |
 | `POST /quit` | Stops the dev servers, Chrome and the script. |
 
@@ -62,10 +64,10 @@ The JPEGs were saved with Pillow at quality 88 and 1280 px wide.
 
 ## Taking the shots
 
-1. **Install the Valley once** (and the Dungeon, with `x.slug === 'dungeon'`). Each persists in the capture profile:
+1. **Install the example once** (its slug in `x.slug === '…'`, `bim` here). It persists in the capture profile:
    ```
    curl -X POST 127.0.0.1:8095/eval -d "localStorage.removeItem('cleo_renderer_backend');
-     const ex = await import('/src/utils/examples.ts'); const e = (await ex.loadExampleIndex()).find(x => x.slug === 'valley');
+     const ex = await import('/src/utils/examples.ts'); const e = (await ex.loadExampleIndex()).find(x => x.slug === 'bim');
      setTimeout(() => ex.importExample(e, undefined, true), 0)"
    ```
    Then wait for the boot to settle: `loadState()` in prelude.js lists the boot steps, and none is pending once it has.
@@ -80,16 +82,13 @@ The JPEGs were saved with Pillow at quality 88 and 1280 px wide.
    2. `fullscreenViewport(true)` pins the viewport over the window, once per session.
    3. Move with `keyDown('KeyW')` / `key('Space')`.
    4. Take a `/shot` with `crop=0,60,1600,840`, or a `/record`.
-
-   The Valley GIF holds W for 5.5 s from spawn (the fly camera's, now). The Dungeon one holds W for 5 s with a roll at 2.2 s.
-5. **The Dungeon:** open the Dungeon project, then Play it.
-6. **The Creator:** navigate the page to `/creator/`, then:
+5. **The Creator:** navigate the page to `/creator/`, then:
    1. Pick Tree ▸ Oak and zoom with wheel events on the canvas.
    2. For the GIF, pick Grass, turn on Walk-through, and tilt the orbit with a mouse drag.
    3. `/record` 8 s.
    4. Crop `281,110,980,546`.
 
-7. **The FX Creator:** on `/creator/`, open the FX Creator. The Stage, the floor and the WebGPU switch persist in the capture profile.
+6. **The FX Creator:** on `/creator/`, open the FX Creator. The Stage, the floor and the WebGPU switch persist in the capture profile.
    1. Stage menu: Wind off, Floor **Rocky trail 02**, Helpers off for the effect shots (on for `fx-region.jpg`).
    2. Pick presets with a real click on **Effect presets** and on the item (the menu ignores synthetic events).
    3. Place the camera through the workspace's orbit handle: find, through React's fibers from `#root`, the hook
@@ -101,12 +100,12 @@ The JPEGs were saved with Pillow at quality 88 and 1280 px wide.
    6. The Bake shots: **Bake flipbook** (scroll it into view first), wait for the status line's `Baked:`,
       set **Output** to **Floor decal** for the spatter, and crop the right panel, `1261,70,339,810`.
 
-8. **Creator vs engine, side by side:**
+7. **Creator vs engine, side by side:**
    1. **Creator side.** The effect's exact params: `normaliseFx({ ...preset.params, ...params, seed })`, from the
       preset and overrides the effect was made with, dispatched into the
       workspace's params state (the hook, found through React's fibers from `#root`, whose state has `medium`,
       `regionSize` and `blueCore`; `queue.dispatch(params)`). Frame with the orbit handle; `/record` 4 s.
-   2. **Engine side.** Navigate to `/`, re-import the Valley (step 1) so it carries the latest bake, then
+   2. **Engine side.** Navigate to `/`, open a project holding the effect's latest bake, then
       `lookAt` the subject. Flipbook sprites animate in Studio; the bonfire's flames show there even though
       the application lights them only on a rest. For a decal, place the camera, press **Simulate** (it carries the
       Studio camera into the running scene, and scripts run), then
@@ -118,8 +117,8 @@ The JPEGs were saved with Pillow at quality 88 and 1280 px wide.
 
 ## Known traps
 
-- **Electron 31** (the desktop shell's) loses the WebGPU device as soon as the Valley enters Play: D3D12 `CreateCommittedResource` runs out of memory. Studio's **WebGL2** path does not compile the cloud shader (`u_volume` redefinition). Hence Chrome on WebGPU.
-- Even in Chrome, the **Valley is near the edge**. Three things lost the device or crashed the tab:
+- **Electron 31** (the desktop shell's) lost the WebGPU device as soon as the Valley (a 2 km landscape) entered Play: D3D12 `CreateCommittedResource` runs out of memory. Studio's **WebGL2** path does not compile the cloud shader (`u_volume` redefinition). Hence Chrome on WebGPU.
+- Even in Chrome, a **scene that size is near the edge**. Three things lost the device or crashed the tab in the Valley:
   - resizing the viewport repeatedly;
   - setting the Time of Day to night in Play (it re-bakes the sky);
   - loading the Dungeon on top of a playing Valley (when the two were one project).

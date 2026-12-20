@@ -28,8 +28,7 @@ included, and keeps the meshes you have already put under its wheels.
 
 Press Play: with **Player input** on, **Move** drives and steers and **Jump** holds the hand brake. Or let a
 [Controller](ai-agents.md#control) **control** the Vehicle, as it would a Character: its Move steers and drives,
-its jump button held holds the hand brake, and its Look turns its camera rig. The
-[Sandbox example](sandbox-example.md#the-car) has a car built this way, which a character gets into and drives.
+its jump button held holds the hand brake, and its Look turns its camera rig.
 
 The scripting side is in [Motion and physics](../scripting/motion-and-physics.md#vehicles).
 

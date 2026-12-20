@@ -120,7 +120,7 @@ see [Physics threading](physics-threading.md)). `physics.executor` reads `'inlin
 ## Status
 
 The layer was moved in by stages. Every stage kept the golden traces passing unchanged
-(`tests/physicsGoldenTrace.test.ts`, `examples/dungeon/tests/physicsGoldenB.test.ts`) and the worker equal to the main thread
+(`tests/physicsGoldenTrace.test.ts`, and a second trace with ragdolls that ran on the since-retired Dungeon example) and the worker equal to the main thread
 bit for bit.
 
 | Stage | State |
@@ -133,11 +133,11 @@ bit for bit.
 | The physics worker copies the world through its backend's mirror and replica | Done |
 | A test keeps `cannon-es` inside `src/physics/pal/cannon/`; scripts are typed without it; the project chooses its backend | Done |
 | Rapier: the package, the spike, `RapierWorld` passing the conformance suite | Done |
-| Rapier: the engine and the Valley on it; published applications carry only their backend | Done |
+| Rapier: the engine and a 2 km landscape scene on it; published applications carry only their backend | Done |
 | Rapier in the physics worker | Done |
 | Jolt: the package and the spike | Done |
 | Jolt: `JoltWorld` passing the conformance suite | Done |
-| Jolt: the engine and the Valley on it; published applications carry only their backend | Done |
+| Jolt: the engine and a 2 km landscape scene on it; published applications carry only their backend | Done |
 | Jolt in the physics worker | Done |
 
 ## Vehicles
@@ -329,8 +329,8 @@ A project picks Rapier in Options ▸ Engine ▸ Runtime. What differs from cann
 - **Single precision.** Positions carry about seven significant digits. That is plenty at the scale of a
   level, but not for bit-for-bit comparisons.
 - **Queries cost a little more after things move.** Rapier refits its query tree only inside a step. The
-  first ray of a frame in which a body was moved by hand runs two zero-length steps first. In the Valley
-  that is about 2 ms of ray time a frame, because triggers follow their characters every frame.
+  first ray of a frame in which a body was moved by hand runs two zero-length steps first. In a 2 km landscape
+  scene that is about 2 ms of ray time a frame, because triggers follow their characters every frame.
 - **In the physics worker** Rapier is copied by description: each body as the description it was made from
   and each joint as the record it was built from (frames measured at creation included). The copy steps
   exactly as the main thread would: every position and velocity is identical, the golden scene's included
@@ -347,17 +347,17 @@ A project picks Jolt in Options ▸ Engine ▸ Runtime. What differs from cannon
 - **Cone limits are native**: a round cone, where Rapier's is a box of swing.
 - **Joint `maxForce` is ignored**, as on Rapier. A joint holds whatever the load.
 - **Single precision**, as on Rapier.
-- **Queries are cheap.** Jolt's broadphase follows every write, so a ray never waits for a refit: in the
-  Valley about 0.6–0.9 ms of rays a frame (40–50 rays), where Rapier spends about 2 ms. The step itself
+- **Queries are cheap.** Jolt's broadphase follows every write, so a ray never waits for a refit: in a
+  2 km landscape scene about 0.6–0.9 ms of rays a frame (40–50 rays), where Rapier spends about 2 ms. The step itself
   takes about 0.5–0.8 ms a frame on the main thread there.
 - **Memory is fixed.** Jolt's heap is 128 MB and cannot grow. A world costs about 20 MB of it and holds at
-  most 16,384 bodies; the Valley in Play uses about 36 MB. Running out stops the physics for good.
+  most 16,384 bodies; a 2 km landscape scene in Play uses about 36 MB. Running out stops the physics for good.
 - **Heightfields are compressed**: terrain heights are about a millimetre or two off.
 - **Single-threaded.** Its threaded build cannot run the engine (see the spike below).
 - **In the physics worker** Jolt is copied by description, as Rapier is, and each body in the copy is made
   with the `BodyID` its original has, since Jolt's simulation depends on them. The copy steps exactly as
   the main thread would: every position, velocity and rotation of the golden scene is identical
-  (`tests/joltWorker.test.ts`). In the Valley the worker steps in about 0.5 ms, and a step comes back in
+  (`tests/joltWorker.test.ts`). In a 2 km landscape scene the worker steps in about 0.5 ms, and a step comes back in
   under a millisecond.
 - **Published size.** A Jolt application ships about 3.6 MB more. Jolt is a chunk of the published player of its
   own, which the page and the physics worker share, and Publish copies it only into a Jolt application.

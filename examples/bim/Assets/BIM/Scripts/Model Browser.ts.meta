@@ -1,0 +1,173 @@
+{
+  "cleo": 1,
+  "guid": "65f4d7a86c859d0c8c572167d83fd1a3",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "65f4d7a86c859d0c8c572167d83fd1a3",
+    "name": "Model Browser",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "modelNode",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "",
+        "hidden": false,
+        "attribute": {
+          "group": "Browser",
+          "tooltip": "The Element Model it browses. Empty: the scene's first."
+        }
+      },
+      {
+        "name": "maxResults",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 12,
+        "hidden": false,
+        "attribute": {
+          "group": "Browser",
+          "min": 1,
+          "max": 50,
+          "tooltip": "The most search results listed."
+        }
+      },
+      {
+        "name": "inspectorNode",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Element Inspector",
+        "hidden": false,
+        "attribute": {
+          "group": "Browser",
+          "tooltip": "The Element Inspector a search result selects in."
+        }
+      },
+      {
+        "name": "levelList",
+        "type": {
+          "kind": "node",
+          "className": "UIListNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Level List"
+        }
+      },
+      {
+        "name": "typeList",
+        "type": {
+          "kind": "node",
+          "className": "UIListNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Type List"
+        }
+      },
+      {
+        "name": "resultList",
+        "type": {
+          "kind": "node",
+          "className": "UIListNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Result List"
+        }
+      },
+      {
+        "name": "resultsText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Results Text"
+        }
+      },
+      {
+        "name": "ghostToggle",
+        "type": {
+          "kind": "node",
+          "className": "UIToggleNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Ghost Hidden"
+        }
+      },
+      {
+        "name": "_browserModel",
+        "type": {
+          "kind": "node",
+          "className": "ElementModelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_browserLevels",
+        "type": {
+          "kind": "vector",
+          "size": 3
+        },
+        "access": "private",
+        "default": [],
+        "hidden": true
+      },
+      {
+        "name": "_browserTypes",
+        "type": {
+          "kind": "vector",
+          "size": 3
+        },
+        "access": "private",
+        "default": [],
+        "hidden": true
+      },
+      {
+        "name": "_browserResults",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "number"
+          }
+        },
+        "access": "private",
+        "default": [],
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

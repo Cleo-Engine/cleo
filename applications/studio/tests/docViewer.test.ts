@@ -133,8 +133,8 @@ describe('links between pages', () => {
           }
           // The few links out of docs/: the example projects, the changelog, the system requirements, the licence and
           // attributions, the media tooling. A design record (docs/design) is for the engine's own developers and cites
-          // the code and tests it decides about.
-          const design = page.startsWith('design/') && /^(\.\.\/)+((src|tests|applications)\/|[\w.-]+\.(ts|mjs|json)$)/.test(href)
+          // the code, tests and CI workflows it decides about.
+          const design = page.startsWith('design/') && /^(\.\.\/)+((src|tests|applications|\.github)\/|[\w.-]+\.(ts|mjs|json)$)/.test(href)
           if (!design && !/^(\.\.\/)+(examples|CHANGELOG\.md|REQUIREMENTS\.md|LICENSE|ATTRIBUTIONS\.md|tools)\b/.test(href)) broken.push(`${page}: ${href} (outside docs/)`);
           continue;
         }

@@ -6,7 +6,7 @@ Each scene keeps its own: when an application switches scenes, the scene it load
 and post with it, in Studio's Play and in a published application alike. Changes made during Play are
 undone by **Stop**, whether a script made them or the panel did.
 
-![The Dungeon example in Play: torch and fire point lights, shadows, bloom](../media/dungeon-torches.jpg)
+![A dungeon scene in Play: torch and fire point lights, shadows, bloom](../media/dungeon-torches.jpg)
 
 Every field with its type and default is in [Render settings](../reference/render-settings.md); this
 page is about using them. Which graphics API draws it all, WebGPU or WebGL 2, is a setting of this machine, under
@@ -35,7 +35,7 @@ this look wrong":
 Reflections, Refl. Share, GI, GI Share, Baked Light, Shadow, Cascades, Bloom, Bloom Mask, Velocity, TAA History,
 Overdraw.**
 
-![Final, Albedo, Normal and Cascades on the same view of the Valley](../media/debug-views.jpg)
+![Final, Albedo, Normal and Cascades on the same view of a landscape](../media/debug-views.jpg)
 
 **SSAO** is the screen-space occlusion; **Indirect** is the bounce light the same pass gathers, before
 it is multiplied by each surface's colour.
@@ -587,8 +587,8 @@ presets; deferred PBR and landscape surfaces only.
 Like the indirect light, it reflects only what is on screen, and last frame's image of it: something
 behind the camera, or hidden behind another object, cannot appear in a reflection. Transparent
 surfaces, particles and sprites are not reflected. A transparent custom material can reflect the
-screen itself with `cleoScreenReflection` (see [Rendering](../scripting/rendering.md)), as the Valley's
-pond does. The **Reflections** channel shows the reflected
+screen itself with `cleoScreenReflection` (see [Rendering](../scripting/rendering.md)), as a
+pond's water can. The **Reflections** channel shows the reflected
 light, and **Refl. Share** how much of each pixel's reflection the screen supplied (white) rather than
 the environment (black).
 

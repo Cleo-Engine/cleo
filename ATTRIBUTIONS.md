@@ -319,32 +319,46 @@ Used to build, test and release Cleo; none of them ships, except the CSS Tailwin
 
 ## 6. Example projects and prefabs
 
-### Valley: Poly Haven models
+### BIM Viewer: the IFC models
 
-Downloaded through Studio's Poly Haven source, each with its provenance saved beside it. All are
-[CC0 1.0](https://polyhaven.com/license) (no attribution required; credited here gladly).
+The six models of the BIM Viewer example (`examples/bim`, five buildings and a bridge) were imported in Studio from public IFC sample files,
+taken from the public test set of ThatOpen's web-ifc (`tests/ifcfiles/public` in
+[ThatOpen/engine_web-ifc](https://github.com/ThatOpen/engine_web-ifc)). Each file keeps the authors and licence of its
+original publication, and the project confirmed that each may be redistributed in the example.
 
-| Model | Authors | Page |
-|---|---|---|
-| Brass Pot 02 | Rico Cilliers | https://polyhaven.com/a/brass_pot_02 |
-| Brass Vase 03 | Rico Cilliers | https://polyhaven.com/a/brass_vase_03 |
-| Ceramic Pot | Aron Łyczek | https://polyhaven.com/a/ceramic_pot |
-| Coast Rocks 05 | Rob Tuytel | https://polyhaven.com/a/coast_rocks_05 |
-| Dead Tree Trunk 02 | Jenelle van Heerden, Rico Cilliers | https://polyhaven.com/a/dead_tree_trunk_02 |
-| Fancy Picture Frame 01 | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/fancy_picture_frame_01 |
-| Ornate Mirror 01 | James Ray Cock | https://polyhaven.com/a/ornate_mirror_01 |
-| Potted Plant 01 | Rico Cilliers | https://polyhaven.com/a/potted_plant_01 |
-| Rock 09 | Jenelle van Heerden | https://polyhaven.com/a/rock_09 |
-| Sand Rocks Small 01 | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/sand_rocks_small_01 |
-| Tree Stump 01 | Rob Tuytel | https://polyhaven.com/a/tree_stump_01 |
-| Wicker Basket 02 | Kuutti Siitonen | https://polyhaven.com/a/wicker_basket_02 |
-| Wooden Bowl 02 | Kuutti Siitonen | https://polyhaven.com/a/wooden_bowl_02 |
-| Wooden Candlestick | Josh Dean | https://polyhaven.com/a/wooden_candlestick |
+| Model | File | Made with | Original source | Terms |
+|---|---|---|---|---|
+| Duplex | `duplex.ifc` (IFC2X3, 2011) | Autodesk Revit Architecture 2011 | NIBS buildingSMART alliance, Common Building Information Model Files (Duplex Apartment) | as published by its source; redistribution confirmed |
+| Office | `Office_A_20110811.ifc` (IFC2X3, 2011) | Autodesk Revit Architecture 2011 | NIBS buildingSMART alliance, Common Building Information Model Files (Office Building) | as published by its source; redistribution confirmed |
+| Dental Clinic | `dental_clinic.ifc` (IFC2X3, 2011) | Autodesk Revit Architecture 2011 | NIBS buildingSMART alliance, Common Building Information Model Files (Medical-Dental Clinic) | as published by its source; redistribution confirmed |
+| Institute | `C20-Institute-Var-2.ifc` (IFC4) | Graphisoft ArchiCAD 20 | Karlsruhe Institute of Technology (KIT), Institute for Automation and Applied Informatics, IFC examples (AC20-Institute-Var-2) | as published by its source; redistribution confirmed |
+| Digital Hub | `FM_ARC_DigitalHub.ifc` (IFC4, 2020) | Autodesk Revit 2019 | web-ifc's public test set | as published by its source; redistribution confirmed |
+| Bridge | `ifcbridge-model01.ifc` (IFC4X2, 2019) | IFC Tools Project's IFC Java Toolbox | IFC Tools Project (ifctoolsproject.com), IFC Bridge example model | as published by its source; redistribution confirmed |
 
-### Sandbox: the car
+### Scientific Visualization: the heart scans
 
-"Dirty car" by 3D Error 404, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from
-Sketchfab. Scaled to 0.83 of its size and mirrored to left-hand drive for the Sandbox.
+The twenty heart MRI scans and their left atrium labels in the Scientific Visualization example (`examples/sciviz`,
+`la_003` to `la_030`) are the training cases of Task 02 (Heart) of the Medical Segmentation Decathlon, from King's
+College London, imported in Studio from their NIfTI files. Licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): the converted scans the example carries are under the
+same licence.
+
+Antonelli, M., Reinke, A., Bakas, S., Farahani, K., Kopp-Schneider, A., Landman, B. A., … Cardoso, M. J. (2022). The
+Medical Segmentation Decathlon. *Nature Communications, 13*, 4128. https://doi.org/10.1038/s41467-022-30695-9
+
+Simpson, A. L., Antonelli, M., Bakas, S., Bilello, M., Farahani, K., van Ginneken, B., … Cardoso, M. J. (2019). A large
+annotated medical image dataset for the development and evaluation of segmentation algorithms. *arXiv:1902.09063*.
+http://medicaldecathlon.com
+
+### Scientific Visualization: the point cloud and the captures
+
+The example does not carry these: its Point Cloud and Gaussian Splats scenes read them from where they are published
+as the scenes open (`examples/sciviz/Assets/Viewer/Scripts/Datasets.ts` lists the addresses).
+
+| Dataset | File | Source | Licence |
+|---|---|---|---|
+| Autzen Stadium, Eugene, Oregon (airborne lidar, classified) | `autzen-classified.copc.laz`, and `autzen-classified-no-ground.copc.laz` without its ground points | PDAL sample data, hosted by Hobu, Inc. (`s3.amazonaws.com/hobu-lidar`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Raccoon family, Horned lizard (Gaussian splat captures) | `racoonfamily.spz`, `hornedlizard.spz` | Niantic, [nianticlabs/spz](https://github.com/nianticlabs/spz) samples, commit `bf305418722bb0663a3074f3828699df44b8c1d2` | MIT |
 
 ### Prefabs: Shooter Core's guns and target
 

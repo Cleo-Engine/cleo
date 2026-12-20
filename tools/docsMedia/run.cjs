@@ -273,6 +273,11 @@ function control() {
                 for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'])
                     await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
                 out = true;
+            } else if (url.pathname === '/move') {
+                // A real pointer move to CSS pixel (x, y) with no button held: what a hover sees.
+                const x = Number(url.searchParams.get('x')), y = Number(url.searchParams.get('y'));
+                await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, buttons: 0 });
+                out = true;
             } else if (url.pathname === '/drag') {
                 // A real left-button drag from (x1, y1) to (x2, y2) in `steps` moves, then a release.
                 const n = (k) => Number(url.searchParams.get(k));

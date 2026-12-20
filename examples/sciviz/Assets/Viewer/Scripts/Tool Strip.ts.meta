@@ -1,0 +1,119 @@
+{
+  "cleo": 1,
+  "guid": "a2c8ee03a42797f2a80d8aa59a8dfd97",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "a2c8ee03a42797f2a80d8aa59a8dfd97",
+    "name": "Tool Strip",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "probeHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Point at the data to read what is there",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "measureHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Click two points to measure between them. Esc clears",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "labelHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Click the data to pin a label there",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "probeButton",
+        "type": {
+          "kind": "node",
+          "className": "UIButtonNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Probe"
+        }
+      },
+      {
+        "name": "measureButton",
+        "type": {
+          "kind": "node",
+          "className": "UIButtonNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Measure"
+        }
+      },
+      {
+        "name": "labelButton",
+        "type": {
+          "kind": "node",
+          "className": "UIButtonNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Label"
+        }
+      },
+      {
+        "name": "hint",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Tool Hint"
+        }
+      },
+      {
+        "name": "_stripTool",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

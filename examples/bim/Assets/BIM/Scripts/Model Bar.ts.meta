@@ -1,0 +1,98 @@
+{
+  "cleo": 1,
+  "guid": "128385a521d553f11fc8e3801fd44465",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "128385a521d553f11fc8e3801fd44465",
+    "name": "Model Bar",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "title",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Model",
+        "hidden": false,
+        "attribute": {
+          "group": "Bar"
+        }
+      },
+      {
+        "name": "subtitle",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "",
+        "hidden": false,
+        "attribute": {
+          "group": "Bar"
+        }
+      },
+      {
+        "name": "modelNode",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "",
+        "hidden": false,
+        "attribute": {
+          "group": "Bar",
+          "tooltip": "The Element Model it describes. Empty: the scene's first."
+        }
+      },
+      {
+        "name": "titleText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Title"
+        }
+      },
+      {
+        "name": "subtitleText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Subtitle"
+        }
+      },
+      {
+        "name": "statsText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Stats"
+        }
+      }
+    ],
+    "reflect": 3
+  }
+}

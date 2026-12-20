@@ -3,7 +3,8 @@
 // the data tools see what it wrote.
 //
 // A folder is what desktop Studio opens and writes (applications/studio/src/utils/folder/): project.cleo,
-// Assets/ with a .meta beside every asset, Blobs/ for the large payloads, Baked/ for GI bakes. These helpers run
+// Assets/ with a .meta beside every asset, Blobs/ for the large payloads, Baked/ for GI bakes, Scans/ for the payloads
+// of volume scans, point clouds, Gaussian splats and videos. These helpers run
 // Studio's own codec over it, so a tool or a test gets the same `BundleData` an import would, and a tool that
 // writes one writes exactly the files Studio would.
 //
@@ -11,7 +12,7 @@
 //   - Script sources are stored ONCE, as the .ts file. A bundle may also carry a copy on every scene node that runs
 //     a script, and Studio never saves those copies, so a folder leaves them out: written without them, read
 //     back with them filled in from the library. A .ts edited in VS Code is then what every reader runs.
-//   - A folder's binary data (Blobs/, Baked/, image and audio files) may not be on disk yet: the examples keep it
+//   - A folder's binary data (Blobs/, Baked/, Scans/, image and audio files) may not be on disk yet: the examples keep it
 //     in a release, listed in data.lock.json (tools/examples/data.mjs). Reading a folder whose data is missing
 //     fails with the command that fetches it, instead of silently dropping the assets.
 //   - A folder is written as Studio would save it once it has opened it (full settings, flattened models,
@@ -30,7 +31,7 @@ export const EXAMPLES_DIR = path.join(ROOT, 'examples')
 export const LOCK_FILE = 'data.lock.json'
 
 /** The folders a folder project's content lives in; everything else at its root is tooling, tests or docs. */
-const OWNED_ROOTS = ['Assets', 'Derived', 'Baked', 'Blobs', 'ProjectSettings']
+const OWNED_ROOTS = ['Assets', 'Derived', 'Baked', 'Blobs', 'Scans', 'ProjectSettings']
 const SKIPPED = new Set(['.cleo', 'node_modules', '.git'])
 
 export function isExampleFolder(dir) {
@@ -208,7 +209,7 @@ const sameBytes = (file, bytes) => {
  *
  * Keeps the uid (and the name, unless `name` is given) of an existing project.cleo. Writes only files whose
  * bytes differ, and deletes what the project no longer has, but only inside the folders a project owns
- * (Assets/, Derived/, Baked/, Blobs/, ProjectSettings/): tests, tooling, docs, example.json and the data lock
+ * (Assets/, Derived/, Baked/, Blobs/, Scans/, ProjectSettings/): tests, tooling, docs, example.json and the data lock
  * are never touched. Refuses while Studio has the folder open (pass `force` to override).
  */
 export async function writeExampleFolder(dir, bundle, { name, uid, force = false, dryRun = false } = {}) {

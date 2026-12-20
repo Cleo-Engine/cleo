@@ -1,0 +1,44 @@
+{
+  "cleo": 1,
+  "guid": "Fullscreen.png",
+  "kind": "image",
+  "created": 1797600000000,
+  "record": {
+    "id": "Fullscreen.png",
+    "name": "Fullscreen.png",
+    "mime": "image/png",
+    "width": 0,
+    "height": 0,
+    "byteSize": 0,
+    "origin": "import",
+    "created": 1797425426601,
+    "prefab": {
+      "id": "cleo.common-controls",
+      "name": "Common Controls",
+      "version": "1.0.0",
+      "key": "Fullscreen.png",
+      "path": "/Prefabs/Common Controls/Viewpoints/Icons/Source/Fullscreen.png",
+      "hash": "3be5da75",
+      "installed": "3be5da75"
+    }
+  },
+  "importer": {
+    "mime": "image/png",
+    "config": {
+      "flipY": false,
+      "usage": "color",
+      "wrapping": "repeat",
+      "wrapU": "repeat",
+      "wrapV": "repeat",
+      "wrapW": "repeat",
+      "mipMap": true,
+      "mipMapFilter": "linear",
+      "minFilter": "linear",
+      "magFilter": "linear",
+      "anisotropy": 1,
+      "precision": "low",
+      "format": "rgba8unorm",
+      "target": "texture2D"
+    }
+  }
+}

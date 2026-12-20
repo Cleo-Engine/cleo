@@ -92,7 +92,7 @@ installer. So `npm run dist` sets `ALLOW_ELECTRON_BUILDER_AS_PRODUCTION_DEPENDEN
 can read nothing inside the archive. Each platform ships only its own `app-builder-bin` and `7zip-bin` binaries.
 
 On Windows, WebGPU compiles shaders with DXC, which needs `dxcompiler.dll` beside the exe: without it Chromium falls
-back to FXC, many times slower, and the Valley paid about 85 s of shader compiles on every launch. Electron 45's
+back to FXC, many times slower, and a 2 km landscape scene paid about 85 s of shader compiles on every launch. Electron 45's
 runtime ships the DLL (Electron 31's did not). `afterPack.js` checks it is in every Windows build of Studio, copies it
 in from `node_modules/electron/dist` if not, and fails the build when it can find none (`dxcompiler.js`).
 
@@ -128,4 +128,4 @@ with it set, reads `dev-app-update.yml`, and never installs. `CLEO_UPDATES=0` tu
 
 `npm run test:updates` (root; needs `npm run studio:build`) does the unpackaged half of that in the real app: a
 local feed's update found, downloaded, shown on the Update button and refused, Help ▸ About's changelog, and a
-project cover captured from a copy of the Sandbox (`tools/updatesE2E.mjs`).
+project cover captured from a copy of Duskwell (`tools/updatesE2E.mjs`).

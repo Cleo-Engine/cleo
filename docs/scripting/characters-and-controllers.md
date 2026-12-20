@@ -34,7 +34,7 @@ It drives a [Vehicle](../studio/vehicles.md) too, through the same intent: `move
 drives (+1 forward; held against the way it rolls it brakes, then reverses), and `jumpHeld`, the jump button held,
 holds the hand brake. Only a player source drives one (AI steering walks: an AI controller asks nothing of a
 vehicle, and warns once, unless its `onThink` writes the intent). Controlling a car and releasing the character is
-how a player gets into it: see the [Sandbox example](../studio/sandbox-example.md#the-car).
+how a player gets into it ([Vehicles](../studio/vehicles.md)).
 
 `controlledId` is remapped when a template is instantiated, so a spawned copy controls **its own**
 character rather than the template's. That is why the controller belongs *inside* the template, as a

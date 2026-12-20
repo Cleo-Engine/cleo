@@ -687,7 +687,7 @@ blends are the graph's to tune; the script only says when.
   so they win a frame where a one-shot fires too: a death, a trigger with a blend (standing up from a
   bonfire), and one with none, for a one-shot whose pose must not blend into what follows.
 
-The Hollow Keep and Valley characters work this way; see [Scripting: Animation](../scripting/animation.md#one-shots-in-the-graph).
+See [Scripting: Animation](../scripting/animation.md#one-shots-in-the-graph).
 
 ### Bone masks
 
@@ -781,7 +781,7 @@ The usual wiring, which the graph toolbar's **Reaction presets ▸ Knock-down st
 | Ragdoll | the entry | not **Ragdolled** — the body is up without rising (a respawn). |
 | Get Up | the entry | **wait for clip end** at `0.95`. |
 
-The graph can also start a fall by itself: a trigger into the Ragdoll state (the Sandbox's **Trip** key) knocks a
+The graph can also start a fall by itself: a trigger into the Ragdoll state (a **Trip** trigger, say) knocks a
 character on its feet down as **Starts** says. Leave the Ragdoll state for anything but a Get Up state and the
 reactions get the body up themselves, on the rig's own clips. A script's `reactions.getUp()` while the graph holds
 the body makes **CanGetUp** true (once it has rolled onto its back, if it had to). With no reactions (another backend) a Ragdoll state plays its clip or holds its

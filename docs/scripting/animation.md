@@ -399,7 +399,6 @@ Marker times are in CLIP seconds, so a state playing at `speed: 1.5` fires the m
 `time / 1.5` wall-clock seconds. A marker beyond a state's `exitTime` is never reached at all.
 A marker AT time 0 fires when its clip starts or restarts (a one-shot retriggered every shot fires it
 each time); a state that joins its clip part-way (`startTime`) fires only the markers after that.
-`examples/dungeon/Assets/Characters/Enemies/Base Enemy/Scripts/SoulsEnemy.ts` times its attacks' hits this way.
 
 ### Event Actions: effects without a script
 
@@ -720,7 +719,7 @@ A character with [reactions](reactions.md) can do it in its graph instead, with 
 | `animator.reactionEffects` | The [reaction effects](../studio/animation.md#reaction-effects) in force now, merged over the layers: `{ react, busyHands, force, shove }`. |
 | `animator.endReactionStates()` | Back to the entry state at once from a Ragdoll or Get Up state (`reactions.reset()` calls it). |
 
-To start a fall from a script, fire the trigger the graph enters its Ragdoll state on (the Sandbox's `Trip`) rather
+To start a fall from a script, fire the trigger the graph enters its Ragdoll state on (a `Trip` trigger, say) rather
 than calling `reactions.trip()`: the graph then owns the body until it rises.
 
 ## Sockets

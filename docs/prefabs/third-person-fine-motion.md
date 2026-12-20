@@ -25,8 +25,8 @@ not:
   people who recorded it, and no changed version of them may be shared;
 - the crouched clips are motion capture under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): free for any
   use, commercial too, crediting the people who recorded it;
-- the standing idle, the turns on the spot and the look poses (`Standing`) come from the Sandbox example's own
-  animations, under that service's terms: for use in your games, not to be shared as animations on their own.
+- the standing idle, the turns on the spot and the look poses (`Standing`) are Mixamo animations, under that
+  service's terms: for use in your games, not to be shared as animations on their own.
 
 The prefab's details name them before you install it, and a published game lists them in its credits (see
 [Credits](../studio/publishing.md#credits)). They are here to show what motion matching does with a large capture

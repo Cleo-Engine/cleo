@@ -536,7 +536,7 @@ wireframe.
 | **Use texture alpha** | Transparent only: the base colour texture's alpha joins the Opacity, as glTF's `alphaMode: BLEND` reads it. Off, the surface is see-through by its Opacity alone, whatever its texture's alpha holds. |
 | **Write depth** | Transparent only: the surface writes depth, so its own parts hide each other the way an opaque surface's do. For a refracting surface that replaces what is behind it (glTF transmission that is not BLEND); particles and transparent surfaces behind it are then hidden by it. |
 | **Probeable** | Light probes and GI volumes see the surface when they capture the scene. Turn it off for something that moves or should not tint the light around it. |
-| **Receive decals** | Decals land on the surface. Off, no decal does, on any route: bullet holes, blood and the like stay on the ground and walls around it. A character's skin is the usual case (the Sandbox's Mannequins). It costs one depth pass over the surfaces with it off that a visible decal's box reaches; a frame with none pays nothing. |
+| **Receive decals** | Decals land on the surface. Off, no decal does, on any route: bullet holes, blood and the like stay on the ground and walls around it. A character's skin is the usual case. It costs one depth pass over the surfaces with it off that a visible decal's box reaches; a frame with none pays nothing. |
 | **Side** | Which faces draw: the front, the back, or both. |
 
 ### Translucent shadows

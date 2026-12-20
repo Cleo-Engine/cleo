@@ -945,7 +945,7 @@ export class EngineApi {
 
     /**
      * Example scripts: words find the files that do it and show their matching lines (with two lines either side);
-     * a path ("dungeon/Assets/.../Hollow.ts", with or without "examples/" or ".ts") gives that script's source.
+     * a path ("duskwell/Assets/.../DuskBat.ts", with or without "examples/" or ".ts") gives that script's source.
      * @param {string} arg
      */
     example(arg) {

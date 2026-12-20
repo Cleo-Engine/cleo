@@ -1,0 +1,117 @@
+{
+  "cleo": 1,
+  "guid": "49becbb41957b93cb79a1e98050f3956",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "49becbb41957b93cb79a1e98050f3956",
+    "name": "Splat Panel",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "splatsNode",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Capture",
+        "hidden": false,
+        "attribute": {
+          "group": "Panel",
+          "tooltip": "The Gaussian Splats node the panel drives."
+        }
+      },
+      {
+        "name": "creditText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Credit"
+        }
+      },
+      {
+        "name": "budgetText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Budget Text"
+        }
+      },
+      {
+        "name": "_splats",
+        "type": {
+          "kind": "node",
+          "className": "SplatNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_splatDataset",
+        "type": {
+          "kind": "node",
+          "className": "Dataset",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_splatCrop",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_splatCoreOf",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      },
+      {
+        "name": "_splatCore",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_splatSince",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 1,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

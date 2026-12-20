@@ -1,0 +1,10 @@
+{
+  "cleo": 1,
+  "format": 1,
+  "uid": "232df82f147488d5bea7600445d35eb7",
+  "name": "Scientific Visualization",
+  "mainScene": "59014f9193c3595c63aea9532c0cbb95",
+  "prefs": {
+    "dimension": "3D"
+  }
+}

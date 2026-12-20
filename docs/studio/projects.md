@@ -47,9 +47,10 @@ is built from those folders (see `examples/README.md` in the repository).
 
 Examples are the fastest way to see a working setup. These are documented in depth:
 
-- [Sandbox](sandbox-example.md), eight-way locomotion with planted feet
+- [BIM Viewer](bim-example.md), IFC models to inspect element by element and measure
+- [Scientific Visualization](sciviz-example.md), heart MRI scans, a point cloud and Gaussian splats to probe, measure and label
+- [Duskwell](duskwell-example.md), a small 2D action platformer
 - [Third-person strafe character](../scripting/third-person-character.md)
-- [Dungeon](../../examples/dungeon/docs/SOULS_DEMO.md), the action RPG example game
 
 ## Scenes
 

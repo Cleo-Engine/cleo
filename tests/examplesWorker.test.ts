@@ -22,8 +22,8 @@ function upstream(status: number, body = 'bytes', headers: Record<string, string
 describe('the examples Worker', () => {
   it('passes a file through from the release with CORS headers', async () => {
     const fetch = upstream(200, 'zipbytes', { 'Content-Length': '8', 'Content-Type': 'application/octet-stream' });
-    const res = await call('/valley-abcdef01.zip');
-    expect(fetch).toHaveBeenCalledWith('https://github.com/owner/repo/releases/download/examples/valley-abcdef01.zip', expect.objectContaining({ redirect: 'follow' }));
+    const res = await call('/sciviz-abcdef01.zip');
+    expect(fetch).toHaveBeenCalledWith('https://github.com/owner/repo/releases/download/examples/sciviz-abcdef01.zip', expect.objectContaining({ redirect: 'follow' }));
     expect(res.status).toBe(200);
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
     expect(res.headers.get('Content-Type')).toBe('application/zip');
@@ -35,7 +35,7 @@ describe('the examples Worker', () => {
     upstream(200, '{}');
     expect((await call('/index.json')).headers.get('Cache-Control')).toBe('no-cache');
     upstream(200, 'png');
-    expect((await call('/valley-abcdef01.png')).headers.get('Cache-Control')).toContain('immutable');
+    expect((await call('/sciviz-abcdef01.png')).headers.get('Cache-Control')).toContain('immutable');
   });
 
   it('serves the prefabs release under /prefabs/, packs cached for good and the index never for long', async () => {

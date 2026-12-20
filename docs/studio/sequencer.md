@@ -152,7 +152,7 @@ The viewport keeps the Studio camera while you preview. **Pilot** looks through 
 instead, and puts the Studio camera back where it was when you turn it off.
 
 Scripts do not run while you edit, so a property track on a script field changes only the field, and what
-the script makes of it shows only in Play. Key the nodes themselves instead: the Valley's day keys the Sun's
+the script makes of it shows only in Play. Key the nodes themselves instead: a day-and-night cycle keys the Sun's
 rotation, colour and lux, the Sky Light, the sky's mist and god rays and the fog volumes, so scrubbing moves
 the sun and light probes set to **Follow the sun** relight as it turns. UI the sequence animates (a
 letterbox, a fade) shows in the viewport with the **UI** overlay on.
@@ -324,10 +324,10 @@ into a canvas films the scene without its UI, and says so in the console. While 
 how long is left. **Cancel** keeps the frames rendered so far as a shorter, valid movie.
 
 An application that starts its cinematic from a menu of its own can see what is being filmed in `App.movieRender`
-([Sequences in scripts](../scripting/scene-and-app.md#movies)). A sequence that plays by itself (**Autoplay**, as the
-Valley's tour does) is filmed from where the render starts.
+([Sequences in scripts](../scripting/scene-and-app.md#movies)). A sequence that plays by itself (**Autoplay**, as a
+looping tour does) is filmed from where the render starts.
 
-It takes as long as it takes: samples x frames renders. The Valley's tour at 1080p, 30 fps and 16 samples
+It takes as long as it takes: samples x frames renders. A tour of six and a half minutes at 1080p, 30 fps and 16 samples
 is about 190,000 renders. Leave desktop Studio rendering in the background; a browser tab must stay
 visible, or the browser slows it down.
 

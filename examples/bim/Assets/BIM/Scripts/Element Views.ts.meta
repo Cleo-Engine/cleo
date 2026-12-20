@@ -1,0 +1,17 @@
+{
+  "cleo": 1,
+  "guid": "0937ee83adb801c1ba86340239c5dbee",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "0937ee83adb801c1ba86340239c5dbee",
+    "name": "Element Views",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "module",
+    "variables": [],
+    "reflect": 3
+  }
+}

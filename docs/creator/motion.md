@@ -11,7 +11,7 @@ The approach: a handful of poses per motion, with code doing the in-betweening.
 
 The figure is the Editor's **mannequin** until you give it a [character](#characters) of your own: any
 rigged model, dropped on the viewport, or a static one, which [Rig mode](#rig) gives a skeleton. Every humanoid
-in a project that retargets from the mannequin, such as the Valley's knights, can play what you make on it.
+in a project that retargets from the mannequin can play what you make on it.
 
 Clip events (a `hit`, a `footstep`) are not made here: they belong to the clip, and the Editor's clip
 player sets them. They survive every change you make to the motion afterwards.
@@ -885,8 +885,7 @@ its own **first frame**. Make the first key the neutral pose (no bone turned), s
 it, and end on the neutral pose again, so the layer adds nothing at either end. Keep **Life** at `0`: a drift
 would be added too. A hit flinch from the front: neutral at `0`, the chest thrown back and the head lagging at
 `0.08` s eased out, a small overshoot forward at `0.25` s, neutral again with a spring by `0.6` s; its left and
-right versions are one **Mirror** apart. The Sandbox's hit reactions are made this way (see
-[Sandbox: hit reactions](../studio/sandbox-example.md#hit-reactions)).
+right versions are one **Mirror** apart.
 
 A character reaches every linked project's `/Creator/Characters/<name>` folder by itself, with no save step. Its
 visible clips become one animation asset each, on the rig of its skeleton. Hiding or deleting a clip

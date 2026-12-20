@@ -127,17 +127,16 @@ Ready-made gameplay from Studio's [Prefabs](studio/prefabs.md) tab, each page pa
 
 ## Worked examples
 
-Two longer documents ship with the engine's example scripts and are worth reading once you have
+These longer documents go with the engine's example projects and are worth reading once you have
 something moving. They are written against real, working scenes:
 
 - [Third-person strafe character](scripting/third-person-character.md) — a complete character: camera-relative
   movement, a blend-space locomotion set, turn-in-place, and the physics setup that makes it feel
   right. Includes measured numbers for friction, collider shape and grounding.
-- [Dungeon](../examples/dungeon/docs/SOULS_DEMO.md) — the action RPG example game: stamina combat, rolls,
-  lock-on, bonfires, levers, breakables and ragdolls on a 2 km landscape with foliage, water and a
-  second scene behind a skull cave, plus a guide to swapping in final assets. Its
-  [feature matrix](../examples/dungeon/docs/SOULS_FEATURE_MATRIX.md) maps which engine and action RPG
-  features it uses and which are missing.
+- [BIM Viewer](studio/bim-example.md) — six IFC models, each in a scene of its own, with element picking and
+  property cards, levels, types, search, shading modes and measuring.
+- [Scientific Visualization](studio/sciviz-example.md) — twenty heart MRI scans with their labels, a lidar
+  point cloud and Gaussian splat captures read from their addresses, with probing, measuring and labelling.
 
 ## A note on what these docs are
 

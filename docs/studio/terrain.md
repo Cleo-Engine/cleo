@@ -6,7 +6,7 @@ Landscapes are heightfields with a layered surface and scattered foliage. Add on
 Landscape mode is only available in **3D scenes**. **Tab** in the viewport switches between Scene mode and Landscape
 mode; entering it with a landscape selected edits that landscape.
 
-![Landscape mode on the Valley: the sculpt tools, the brush and the layer stack](../media/landscape-editor.jpg)
+![Landscape mode on a 2 km valley: the sculpt tools, the brush and the layer stack](../media/landscape-editor.jpg)
 
 ## The node versus the brushes
 

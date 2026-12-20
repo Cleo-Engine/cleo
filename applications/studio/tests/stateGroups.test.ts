@@ -10,8 +10,7 @@ import {
 // State groups in the animator editor: the pure half under the graph and the inspector. A group is drawn as one
 // node with a port per outside end; its own transitions fire from any of its states. What can go wrong here is
 // silent: a rename that leaves a transition naming a group that is gone, an ungroup that changes what the
-// machine does, a layer view that shows the base's groups. (The Sandbox's own animator:
-// examples/sandbox/tests/stateGroups.test.ts.)
+// machine does, a layer view that shows the base's groups.
 
 const when = (param: string) => ({ op: 'and' as const, children: [{ param, op: 'true' as const }] })
 const edge = (from: string, to: string, param = 'go'): AnimationTransition =>

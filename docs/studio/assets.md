@@ -27,7 +27,7 @@ Folders are yours to arrange: assets name each other by id, so moving or renamin
 the one kind that name each other by path (`import { lerp } from '@/Shared/Math'`), so moving or renaming a
 script, or a folder holding scripts, rewrites the imports of every script that named it, relative ones included.
 Renaming a template renames its root node too (a template is named after its root). The tree's root is named
-after the project, e.g. **Valley Files**.
+after the project, e.g. **Duskwell Files**.
 
 ### Roots
 
@@ -35,7 +35,7 @@ Assets that came from elsewhere sit beside the project's root rather than inside
 
 | Root | Holds |
 |---|---|
-| **Valley Files** (named after the project) | The application's own assets |
+| **Duskwell Files** (named after the project) | The application's own assets |
 | **Poly Haven** (one per [asset source](asset-sources.md)) | What was downloaded from that source and not yet moved |
 | **Creator** | What [Cleo Creator](#creator-assets) saves |
 

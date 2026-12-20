@@ -1,0 +1,10 @@
+{
+  "cleo": 1,
+  "format": 1,
+  "uid": "0cb777c3dbb8ed8ec97caff09b27b89d",
+  "name": "BIM Viewer",
+  "mainScene": "9011f696c6d545d6a40f448c2267cd32",
+  "prefs": {
+    "dimension": "3D"
+  }
+}
