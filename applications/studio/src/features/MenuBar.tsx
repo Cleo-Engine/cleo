@@ -667,7 +667,7 @@ export default function MenuBar() {
         { kind: 'submenu', label: 'Publish', icon: <PublishIcon />, title: 'Publish an optimized build of your application',
           disabled: !!publishing || libEdit, items: [
             { kind: 'item', label: 'Web (HTML)', icon: <WebIcon />,
-              title: desktop ? 'Write index.html + game.js + game.bin to a folder' : 'Download a .zip of the application',
+              title: desktop ? 'Write index.html, game.js, game.bin and its packs to a folder' : 'Download a .zip of the application',
               onSelect: () => void onPublishWeb() },
             { kind: 'item', label: 'Desktop (Electron)', icon: <DesktopIcon />, disabled: !desktop,
               title: desktop ? 'Runnable Electron application folder' : 'Only available in the desktop app',

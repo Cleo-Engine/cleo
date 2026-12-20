@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { CleoEngine } from 'cleo';
-import { packGameBin } from '../../studio/src/features/publish/pack';
+import { packGameBin, packGameBinV3, storeChunks } from '../../studio/src/features/publish/pack';
 import { HostRuntime } from '../src/hostRuntime';
 
 it('releases each scene once and cancels a scene change on host disposal', async () => {
@@ -27,4 +27,22 @@ it('releases each scene once and cancels a scene change on host disposal', async
     } finally {
         host.dispose();
     }
+});
+
+it('runs a packed game.bin from its pack files, and says which one is missing', async () => {
+    const entry = (name: string) => ({ name, scene: { type: 'node', name: 'root', id: name, children: [] } });
+    const data = () => ({ version: 2, entry: 'a', scenes: { a: entry('A'), b: entry('B') }, textureBytes: [] });
+    const packed = await packGameBinV3(data(), storeChunks);
+    expect(packed.packs.length).toBeGreaterThan(0);
+    const host = await HostRuntime.open({ bin: packed.buffer, packs: new Map(packed.packs.map(p => [p.file, p.bytes])) }, { physicsBackend: 'cannon' });
+    try {
+        expect(host.sceneName).toBe('A');
+        await host.loadScene('b');
+        expect(host.sceneName).toBe('B');
+        expect(host.contentHash).toMatch(/^[0-9a-f]{16}$/);
+    } finally {
+        host.dispose();
+    }
+    const again = await packGameBinV3(data(), storeChunks);
+    await expect(HostRuntime.open({ bin: again.buffer, packs: new Map() }, { physicsBackend: 'cannon' })).rejects.toThrow(/packs\//);
 });

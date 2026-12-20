@@ -234,9 +234,11 @@ The procedural asset tool (World Creator and FX Creator).
   - Serve it over HTTP. Opened from disk (`file://`) it explains that it can't run.
   - Use HTTPS (or `localhost`) for WebGPU.
   - The cross-origin isolation headers in the `_headers` file publish writes are optional.
-  - Range requests are optional. With them, a game reads only what it needs of `game.bin`: each compressed
-    texture's small levels at start-up and its larger ones as they are needed. Without them it reads the whole file
-    first.
+  - Range requests are optional. With them, a game reads only what it needs of its data (`game.bin` and the
+    pack files in `packs/`): each scene's meshes, textures and sounds as it loads, each compressed texture's small
+    levels at start-up and its larger ones as they are needed. Without them it reads each pack file whole, the first
+    time something in it is needed.
+  - No file of a web build is larger than 24 MiB, so hosts that cap a file's size (Cloudflare Pages: 25 MiB) take it.
 - **Browser APIs a game uses:** WebAssembly, module workers, `DecompressionStream` (terrain data), and the Gamepad,
   Pointer Lock, Fullscreen and Web Audio APIs where present. All current browsers have the first three; a missing
   gamepad, pointer-lock or fullscreen API only turns that input off.
@@ -249,8 +251,8 @@ Measured, a published desktop game on Electron 45 (the smoke-test games: one sce
 | 3D, Rapier | WebGL 2 | 240 MB | 15 MB |
 | 3D, Jolt | WebGPU | 290 MB | 12 MB |
 
-Real scenes add their textures, meshes and audio on top. The player streams `game.bin` and frees a scene when it
-leaves it.
+Real scenes add their textures, meshes and audio on top. The player streams its data and frees a scene's meshes,
+textures and sounds when it leaves it.
 
 ### Making a minimum-spec game
 

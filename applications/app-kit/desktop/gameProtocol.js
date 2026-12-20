@@ -6,11 +6,13 @@
 // the physics worker then hands each step back through shared memory, not a message the busy main thread
 // only reads between frames. Browser storage (localStorage, IndexedDB) belongs to that origin.
 //
-// game.bin is served from the file system with byte ranges, so the player reads only the parts it needs
-// when it needs them (applications/studio/src/player/gameSource.ts) and never holds the whole file. A part of it
-// can be served as a file of its own, with ranges into it: `game.bin?slice=<offset>-<length>&type=<mime>`, which is
-// how a <video> plays a video packed in game.bin, seeking as it goes. Every other file goes through net.fetch,
-// which knows each file's type.
+// game.bin, and the pack files beside it where game.bin keeps its data in packs (packs/<hash>.bin, layout version
+// 3), are served from the file system with byte ranges, so the player reads only the parts it needs when it needs them
+// (applications/studio/src/player/gameSource.ts) and never holds a whole file. A video packed in them is served as a
+// file of its own, with ranges into it: `cleo-media/<length>/<name>?parts=<url>@<offset>-<length>,…&type=<mime>`, the
+// stretches of game.bin or of the packs it lies in (a long video is cut across several packs), which is how a <video>
+// plays it, seeking as it goes; `game.bin?slice=<offset>-<length>&type=<mime>` is the older form, one stretch of
+// game.bin. Every other file goes through net.fetch, which knows each file's type.
 
 const fs = require('fs');
 const path = require('path');
@@ -61,17 +63,97 @@ function resolveGamePath(root, pathname) {
   return file.startsWith(root + path.sep) ? file : null;
 }
 
+/** The application's data files, by their path in its folder: game.bin and its pack files. */
+const DATA_FILE = /^(?:game\.bin|packs\/[0-9a-f]{20}\.bin)$/;
+
 /**
- * Where game.bin is on disk. An installed application's folder is an app.asar archive: its installer unpacks
- * game.bin beside it (electron-builder `asarUnpack`), which is a plain file ranges can be read from. Null
- * when it is still inside the archive (a build without the unpack): it is then served whole, like any file.
+ * Where a data file (`game.bin`, `packs/<hash>.bin`) is on disk. An installed application's folder is an app.asar
+ * archive: its installer unpacks them beside it (electron-builder `asarUnpack`), plain files ranges can be read from.
+ * Null when one is still inside the archive (a build without the unpack): it is then served whole, like any file.
  */
-function gameBinPath(root) {
+function dataFilePath(root, rel) {
+  if (!DATA_FILE.test(rel)) return null;
   if (/\.asar$/i.test(root)) {
-    const unpacked = path.join(root + '.unpacked', 'game.bin');
+    const unpacked = path.join(root + '.unpacked', ...rel.split('/'));
     return fs.existsSync(unpacked) ? unpacked : null;
   }
-  return path.join(root, 'game.bin');
+  return path.join(root, ...rel.split('/'));
+}
+
+/** Where game.bin is on disk (see dataFilePath). */
+function gameBinPath(root) {
+  return dataFilePath(root, 'game.bin');
+}
+
+/**
+ * The parts a `cleo-media` request names (`parts=<url>@<offset>-<length>,…`), each a data file of the application
+ * at `origin`: `[{ file, o, l }]` with the file on disk, or null when one is not (another origin, another file).
+ */
+function parseParts(root, params, origin) {
+  const out = [];
+  for (const item of (params.get('parts') || '').split(',')) {
+    const m = /^(.+)@(\d+)-(\d+)$/.exec(item);
+    if (!m) return null;
+    let url;
+    try { url = new URL(decodeURIComponent(m[1])); } catch { return null; }
+    if (url.origin !== origin) return null;
+    const file = dataFilePath(root, decodeURIComponent(url.pathname).replace(/^\/+/, ''));
+    if (!file) return null;
+    out.push({ file, o: Number(m[2]), l: Number(m[3]) });
+  }
+  return out.length ? out : null;
+}
+
+/** A stream of the bytes `[start, end]` of a virtual file made of `parts` laid end to end. */
+function partsStream(parts, start, end) {
+  const pieces = [];
+  let at = 0;
+  for (const p of parts) {
+    const from = Math.max(start, at), to = Math.min(end, at + p.l - 1);
+    if (from <= to) pieces.push({ file: p.file, start: p.o + from - at, length: to - from + 1 });
+    at += p.l;
+  }
+  if (pieces.length === 1) return fileStream(pieces[0].file, pieces[0].start, pieces[0].length);
+  let i = 0;
+  let reader = null;
+  return new ReadableStream({
+    async pull(controller) {
+      for (;;) {
+        if (!reader) {
+          if (i >= pieces.length) { controller.close(); return; }
+          const piece = pieces[i++];
+          reader = fileStream(piece.file, piece.start, piece.length).getReader();
+        }
+        const { done, value } = await reader.read();
+        if (done) { reader = null; continue; }
+        controller.enqueue(value);
+        return;
+      }
+    },
+    cancel: () => reader && reader.cancel(),
+  });
+}
+
+/** The answer to a `cleo-media/<length>/<name>` request: the video its parts make up, ranges and all. */
+async function serveParts(parts, length, rangeHeader, type) {
+  const total = parts.reduce((n, p) => n + p.l, 0);
+  if (total !== length) return new Response('Not found', { status: 404, headers: ISOLATION_HEADERS });
+  for (const p of parts) {
+    let stat;
+    try { stat = await fs.promises.stat(p.file); }
+    catch { return new Response('Not found', { status: 404, headers: ISOLATION_HEADERS }); }
+    if (p.o + p.l > stat.size) return new Response('Not found', { status: 404, headers: ISOLATION_HEADERS });
+  }
+  const headers = { 'Content-Type': /^[\w.+-]+\/[\w.+-]+$/.test(type || '') ? type : 'application/octet-stream', 'Accept-Ranges': 'bytes', ...ISOLATION_HEADERS };
+  const range = parseRange(rangeHeader, length);
+  if (range === 'unsatisfiable') {
+    return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': `bytes */${length}` } });
+  }
+  const start = range ? range.start : 0;
+  const end = range ? range.end : length - 1;
+  headers['Content-Length'] = String(end - start + 1);
+  if (range) headers['Content-Range'] = `bytes ${start}-${end}/${length}`;
+  return new Response(partsStream(parts, start, end), { status: range ? 206 : 200, headers });
 }
 
 /** A stream of `length` bytes of `file` from `start`, read a chunk at a time as the reader pulls. */
@@ -140,14 +222,22 @@ async function serveGameBin(file, rangeHeader, slice = null) {
 
 /** Serve the application folder `root` over game://app. Call once app is ready. */
 function serveGame({ protocol, net }, root) {
-  const bin = path.join(root, 'game.bin');
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url);
     const file = resolveGamePath(root, url.pathname);
     if (!file) return new Response('Forbidden', { status: 403, headers: ISOLATION_HEADERS });
-    if (file === bin) {
-      const onDisk = gameBinPath(root);
-      if (onDisk) return serveGameBin(onDisk, request.headers.get('range'), parseSlice(url.searchParams));
+    let rel = '';
+    try { rel = decodeURIComponent(url.pathname).replace(/^\/+/, ''); } catch { /* resolveGamePath refused it already */ }
+    // A video in the application's data, as a file of its own.
+    const media = /^cleo-media\/(\d+)\/[^/]+$/.exec(rel);
+    if (media) {
+      const parts = parseParts(root, url.searchParams, url.origin);
+      if (!parts) return new Response('Forbidden', { status: 403, headers: ISOLATION_HEADERS });
+      return serveParts(parts, Number(media[1]), request.headers.get('range'), url.searchParams.get('type'));
+    }
+    if (DATA_FILE.test(rel)) {
+      const onDisk = dataFilePath(root, rel);
+      if (onDisk) return serveGameBin(onDisk, request.headers.get('range'), rel === 'game.bin' ? parseSlice(url.searchParams) : null);
     }
     if (!fs.existsSync(file)) return new Response('Not found', { status: 404, headers: ISOLATION_HEADERS });
     const response = await net.fetch(pathToFileURL(file).toString());
@@ -157,4 +247,4 @@ function serveGame({ protocol, net }, root) {
   });
 }
 
-module.exports = { SCHEME, ISOLATION_HEADERS, registerGameScheme, parseRange, parseSlice, resolveGamePath, gameBinPath, serveGameBin, serveGame };
+module.exports = { SCHEME, ISOLATION_HEADERS, registerGameScheme, parseRange, parseSlice, parseParts, resolveGamePath, gameBinPath, dataFilePath, serveGameBin, serveParts, serveGame };

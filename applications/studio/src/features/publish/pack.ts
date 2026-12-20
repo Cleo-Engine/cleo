@@ -39,6 +39,25 @@ export type ChunkEncoder = (view: ArrayBufferView, how: ChunkKind) => Promise<En
  * string limit on a project with long clips, but nothing read once from a local Blob is worth compressing.
  * Version 1 (packGameBin) is the tools' and tests'.
  *
+ * Version 3 (packGameBinV3) is what a publish writes now: version 2's compression, laid out for loading a scene at a
+ * time. The manifest is an INDEX: it no longer carries the bodies of the scenes, the templates, the asset table, the
+ * animation clips or the shader library. Each of those is a RECORD (PackRecordRef): its JSON one chunk, its bulk
+ * payloads another (an arena of its own, like version 2's one `payloads`), read when it is needed. Each scene, and the
+ * boot set the application needs before any scene (templates, the asset table, faces, splash images, surface samples),
+ * lists the textures, sounds and animation clips it needs (`deps`), which the player loads with it and lets go of when
+ * the scene is left (player/assetResidency.ts). The chunks are laid out by who needs them (the boot set, a scene, a set
+ * of scenes, one scan or video), so what one scene reads lies together.
+ *
+ * Version 3 comes in two forms:
+ *   - INLINE: the blob region follows the index in the same file, as in versions 1 and 2 (Play in window, tests);
+ *   - PACKED (`manifest.packs`): the blob region is a VIRTUAL address space laid over pack files beside game.bin,
+ *     `packs/<sha256>.bin`, each at most `maxPack` bytes. A chunk's offset is into that space; `packs` says which
+ *     file holds which stretch of it (player/gameSource.ts packedSource reads it). A chunk larger than a pack is cut
+ *     across several, read back joined. A pack's bytes are its chunks' only (no offset into the address space is
+ *     written in one: the records that hold such offsets are JSON chunks of a group of their own, `records`), so a
+ *     publish that leaves a scene alone leaves its packs, and their names, as they were: a host and a browser that
+ *     have them keep them.
+ *
  * New optional manifest fields are added without a version bump; a reader that does not know a field
  * ignores it and an older file simply lacks it.
  *
@@ -51,9 +70,18 @@ export type ChunkEncoder = (view: ArrayBufferView, how: ChunkKind) => Promise<En
  */
 export const PACK_MAGIC = 'CLEOPAK1';
 export const PACK_VERSION = 1;
-/** The compressed layout a publish writes (see above). */
+/** The compressed layout publishes wrote before version 3 (see above). */
 export const PACK_VERSION_COMPRESSED = 2;
+/** The indexed layout a publish writes: records loaded as needed, inline or over pack files (see above). */
+export const PACK_VERSION_PACKED = 3;
 export const PACK_HEADER_BYTES = 16;
+/**
+ * The largest pack file a packed version 3 writes: under the 25 MiB a file every common static host takes (Cloudflare
+ * Pages' limit is the lowest), and small enough that a host without byte ranges still sends only what is near.
+ */
+export const DEFAULT_MAX_PACK = 24 * 1024 * 1024;
+/** A group of chunks smaller than this shares a pack with the other small ones (`misc`) rather than making its own. */
+const MIN_GROUP_BYTES = 1024 * 1024;
 /**
  * In a compressed pack, payloads under this many bytes stay in the manifest (which is DEFLATEd as a whole): below
  * it a marker weighs about what the numbers do in the JSON.
@@ -106,6 +134,34 @@ export interface PackedSound {
   l: number;
 }
 
+/**
+ * What a scene, or the boot set, needs loaded before it starts (version 3), by asset id. Scans and videos are absent:
+ * they are read a part at a time while the scene runs, by whatever shows them.
+ */
+export interface AssetDeps {
+  textures?: string[];
+  sounds?: string[];
+  /** Animation assets (the shared clips, `animations` below) the scene's characters play. */
+  animations?: string[];
+  /** GI bakes its volumes load (read with the scene, as before; listed for the layout). */
+  giBakes?: string[];
+}
+
+/** A record of a version 3 pack: its JSON chunk, and the arena its payload markers point into, when it has payloads. */
+export interface PackRecordRef {
+  json: ChunkRef;
+  payloads?: ChunkRef;
+}
+
+/** One pack file of a packed version 3 (see the layout above): where it is beside game.bin, and what it holds. */
+export interface PackFile {
+  /** Its path beside game.bin: `packs/<the first 20 hex digits of its SHA-256>.bin`. */
+  file: string;
+  /** Where its bytes start in the virtual blob. */
+  start: number;
+  length: number;
+}
+
 export interface PackManifest {
   format: 'cleopak';
   version: number;
@@ -118,16 +174,35 @@ export interface PackManifest {
   /** See PLAYER_CONTRACT. Absent on applications published before the guard existed. */
   contract?: number;
   entry: string;
-  /** `render`: the scene's render settings, applied as it starts. Absent before contract 14. */
-  scenes: Record<string, { name: string; scene: any; render?: any }>;
+  /**
+   * `render`: the scene's render settings, applied as it starts. Absent before contract 14. Version 3: `scene` is
+   * absent, its JSON a record (`body`) read as the scene loads, and `deps` lists what it needs loaded.
+   */
+  scenes: Record<string, { name: string; scene?: any; render?: any; body?: PackRecordRef; deps?: AssetDeps }>;
+  /**
+   * Version 3: what the application needs before any scene, as a record (`{ templates, assets }`, read with the index)
+   * and its `deps` (the templates' textures, sounds and clips; faces; splash images; surface samples). The readers put
+   * `templates` and `assets` back on the manifest (player/unpack.ts readGameHeader).
+   */
+  boot?: { body: PackRecordRef; deps?: AssetDeps };
+  /** Version 3: the shader library (`shaders` below) as one DEFLATEd JSON chunk of the boot set, read with the index. */
+  shadersBody?: ChunkRef;
+  /**
+   * Version 3: the textures a UI image shows, across every scene and template, whose images the player keeps after
+   * upload (TextureManager.setRetention); versions 1 and 2 have the scenes to find them in.
+   */
+  uiTextures?: string[];
+  /** Packed version 3: the pack files the virtual blob region lies in, in order (see the layout above). */
+  packs?: PackFile[];
   /** Baked node templates for runtime scene.instantiate. Global, like textures — not per scene. */
   templates?: { id: string; name: string; node: any }[];
   /**
    * Shared animation clips, ONCE for the whole application, in their source rig's space, plus which model asset
    * plays which. An asset-backed clip is absent from every serialized node; the player retargets these
-   * onto each character at scene load (player/animations.ts). Both absent on older published applications.
+   * onto each character at scene load (player/animations.ts). Both absent on older published applications. Version 3:
+   * each asset's `clips`, `sourceSkin` and `poses` are a record (`body`), read when a scene or the boot set needs it.
    */
-  animations?: { id: string; name: string; clips: any[]; sourceSkin: any }[];
+  animations?: { id: string; name: string; clips?: any[]; sourceSkin?: any; body?: PackRecordRef }[];
   modelAnimations?: Record<string, string[]>;
   /**
    * Rig retarget corrections, flattened to model id -> animation id -> overrides (see
@@ -292,18 +367,163 @@ export interface PackStats {
   decodedBytes?: number;
 }
 
+/** A chunk queued on the writer: its bytes, its reference (filled in at layout), and who needs it (version 3). */
+interface QueuedChunk {
+  view: ArrayBufferView;
+  ref: ChunkRef;
+  how: ChunkKind;
+  /** `boot`, or `scene:<id>` for each scene that needs it. */
+  owners: Set<string>;
+  /** A group of its own, whoever needs it: `records`, or `asset:<id>` for a scan's parts or a video. */
+  group?: string;
+  /** Its bytes as stored (encodeAll). */
+  stored?: Uint8Array;
+}
+
+/**
+ * The version 3 group of a chunk: its own, if it was given one; `boot` when the boot set needs it (it is read before
+ * anything, so a scene that shares it gains nothing from it lying elsewhere); `scene:<id>` when one scene does;
+ * `shared:<ids>` for the set of scenes that do; `misc` when nobody listed it.
+ */
+function groupOf(q: QueuedChunk): string {
+  if (q.group) return q.group;
+  if (q.owners.has('boot')) return 'boot';
+  if (q.owners.size === 0) return 'misc';
+  if (q.owners.size === 1) return [...q.owners][0];
+  return `shared:${[...q.owners].map(o => o.replace(/^scene:/, '')).sort().join(',')}`;
+}
+
 /**
  * The blob being built: chunks queued with their references, laid out once everything is in -- raw (version 1)
  * or each compressed on its own (version 2), which is why an offset is only known at the end. A reference is
  * filled in IN PLACE, so every manifest field holding it sees its final offset, length and codec.
  */
 class PackWriter {
-  private readonly queue: { view: ArrayBufferView; ref: ChunkRef; how: ChunkKind }[] = [];
+  private readonly queue: QueuedChunk[] = [];
+  private readonly byRef = new Map<ChunkRef, QueuedChunk>();
+  /** Who the next chunk added belongs to (version 3's layout), unless it is given a group of its own. */
+  owner: string | null = null;
 
-  add(view: ArrayBufferView, how: ChunkKind = { kind: 'store' }): ChunkRef {
+  add(view: ArrayBufferView, how: ChunkKind = { kind: 'store' }, group?: string): ChunkRef {
     const ref: ChunkRef = { o: 0, l: view.byteLength };
-    this.queue.push({ view, ref, how });
+    const q: QueuedChunk = { view, ref, how, owners: new Set(this.owner && !group ? [this.owner] : []), ...(group ? { group } : {}) };
+    this.queue.push(q);
+    this.byRef.set(ref, q);
     return ref;
+  }
+
+  /** Count `owner` among those who need the chunk at `ref` (a geometry another scene placed first, a texture). */
+  own(ref: ChunkRef | undefined, owner: string): void {
+    const q = ref && this.byRef.get(ref);
+    if (q && !q.group) q.owners.add(owner);
+  }
+
+  /**
+   * Every chunk compressed as its kind allows (or as it is), each reference given its codec and stored length but
+   * no offset yet: what the version 3 layout places. Returns what the chunks weigh decoded.
+   */
+  async encodeAll(encodeChunk: ChunkEncoder): Promise<number> {
+    let decodedBytes = 0;
+    for (const q of this.queue) {
+      const e = await encodeChunk(q.view, q.how);
+      q.ref.l = e.bytes.byteLength;
+      if (e.c) { q.ref.c = e.c; q.ref.u = e.u; if (e.s !== undefined) q.ref.s = e.s; }
+      q.stored = e.bytes;
+      decodedBytes += q.view.byteLength;
+    }
+    return decodedBytes;
+  }
+
+  /**
+   * Version 3's layout of the chunks {@link encodeAll} stored: in groups by who needs them (see groupOf), the
+   * boot set first, then the records, the entry scene, the other scenes in `sceneOrder`, the chunks scenes share,
+   * the scans and videos, and what nobody listed. With `maxPack`, the groups are cut into packs of at most that
+   * many bytes (a chunk larger than one is cut across several); without, it is one blob. Sets every reference's
+   * offset, into the one blob or the virtual space the packs lie in.
+   */
+  layoutGroups(sceneOrder: readonly string[], maxPack?: number, base = 0): { blob?: Uint8Array; packs?: { start: number; bytes: Uint8Array }[] } {
+    const groups = new Map<string, QueuedChunk[]>();
+    for (const q of this.queue) {
+      const g = groupOf(q);
+      let list = groups.get(g);
+      if (!list) groups.set(g, list = []);
+      list.push(q);
+    }
+    const rank = (g: string): [number, number, string] => {
+      if (g === 'boot') return [0, 0, g];
+      if (g === 'records') return [1, 0, g];
+      if (g.startsWith('scene:')) { const i = sceneOrder.indexOf(g.slice(6)); return [2, i < 0 ? sceneOrder.length : i, g]; }
+      if (g.startsWith('shared:')) return [3, 0, g];
+      if (g.startsWith('asset:')) return [4, 0, ''];
+      return [5, 0, g];
+    };
+    const order = [...groups.keys()].sort((a, b) => {
+      const x = rank(a), y = rank(b);
+      return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]);
+    });
+    // Small scene and shared groups ride together, so a project of many small scenes is not as many small files.
+    const misc: QueuedChunk[] = [];
+    const placed: QueuedChunk[][] = [];
+    for (const g of order) {
+      const list = groups.get(g)!;
+      const size = list.reduce((n, q) => n + align4(q.stored!.byteLength), 0);
+      if (maxPack && (g.startsWith('scene:') || g.startsWith('shared:') || g === 'misc') && size < MIN_GROUP_BYTES) misc.push(...list);
+      else placed.push(list);
+    }
+    if (misc.length) placed.push(misc);
+
+    if (!maxPack) {
+      // `base`: where this blob starts in the one the reader sees (the records follow everything else).
+      let length = 0;
+      for (const list of placed) for (const q of list) { q.ref.o = base + length; length = align4(length + q.stored!.byteLength); }
+      const blob = new Uint8Array(length);
+      for (const list of placed) for (const q of list) blob.set(q.stored!, q.ref.o - base);
+      return { blob };
+    }
+
+    // Packs: each group starts a pack of its own, filled in order until the next chunk would not fit.
+    const packs: { start: number; parts: QueuedChunk[]; length: number }[] = [];
+    let cursor = base;
+    const open = (): { start: number; parts: QueuedChunk[]; length: number } => {
+      const pack = { start: cursor, parts: [], length: 0 };
+      packs.push(pack);
+      return pack;
+    };
+    const close = (pack: { start: number; length: number }) => { cursor = (pack.start + pack.length + 7) & ~7; };
+    for (const list of placed) {
+      let pack: ReturnType<typeof open> | null = null;
+      for (const q of list) {
+        const size = q.stored!.byteLength;
+        if (size > maxPack) {
+          // Cut across packs of exactly maxPack bytes (the last holds the rest), one after another with no gap, so the
+          // chunk is one run of the virtual space.
+          if (pack) { close(pack); pack = null; }
+          q.ref.o = cursor;
+          for (let at = 0; at < size; at += maxPack) {
+            const piece = { start: cursor + at, parts: [], length: Math.min(maxPack, size - at), piece: { q, at } };
+            packs.push(piece as any);
+          }
+          cursor = (q.ref.o + size + 7) & ~7;
+          continue;
+        }
+        if (pack && align4(pack.length) + size > maxPack) { close(pack); pack = null; }
+        if (!pack) pack = open();
+        const at = align4(pack.length);
+        q.ref.o = pack.start + at;
+        pack.parts.push(q);
+        pack.length = at + size;
+      }
+      if (pack) { close(pack); pack = null; }
+    }
+    return {
+      packs: packs.map(p => {
+        const piece = (p as any).piece as { q: QueuedChunk; at: number } | undefined;
+        if (piece) return { start: p.start, bytes: piece.q.stored!.subarray(piece.at, piece.at + p.length) };
+        const bytes = new Uint8Array(p.length);
+        for (const q of p.parts) bytes.set(q.stored!, q.ref.o - p.start);
+        return { start: p.start, bytes };
+      }),
+    };
   }
 
   /** Every chunk as it is, at 4-byte boundaries. */
@@ -455,6 +675,8 @@ export async function packGameBinCompressed(data: any, encode: ChunkEncoder): Pr
 
 /** Keeps a chunk's bytes as they are: version 2's layout with nothing compressed but the manifest. */
 const storeChunk: ChunkEncoder = async view => ({ bytes: new Uint8Array(view.buffer, view.byteOffset, view.byteLength) });
+/** The encoder that compresses nothing: for packs made where meshoptimizer's encoder is not at hand (tools, the host). */
+export const storeChunks: ChunkEncoder = storeChunk;
 
 /**
  * Pack `data` for Play in window: version 2 (see the layout above), its chunks stored as they are. The payloads
@@ -463,6 +685,182 @@ const storeChunk: ChunkEncoder = async view => ({ bytes: new Uint8Array(view.buf
  */
 export function packGameBinForPlay(data: any): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
   return packGameBinCompressed(data, storeChunk);
+}
+
+/** What {@link packGameBinV3} writes: game.bin, and in its packed form the pack files beside it. */
+export interface PackedGame {
+  /** game.bin: the index alone (packed), or the index and the blob after it (inline). */
+  buffer: ArrayBuffer;
+  /** The pack files, each by its path beside game.bin (`packs/<hash>.bin`); empty for an inline pack. */
+  packs: { file: string; bytes: Uint8Array }[];
+  stats: PackStats;
+}
+
+/**
+ * Pack `data` as version 3 (see the layout above): what a publish writes. `data.deps` says what each scene and the
+ * boot set need (buildMultiSceneGameData), which decides where every chunk lies; `maxPack` (default
+ * {@link DEFAULT_MAX_PACK}) the largest pack file, or `false` for the inline form, one file. `encode` is chunkCodec.ts's
+ * encodeChunk, or one that stores every chunk as it is (Play in window). Mutates `data` as packGameBin does.
+ */
+export async function packGameBinV3(data: any, encode: ChunkEncoder, options: { maxPack?: number | false } = {}): Promise<PackedGame> {
+  await readScanParts(data);
+  await readVideoBytes(data);
+  const maxPack = options.maxPack === false ? undefined : (options.maxPack ?? DEFAULT_MAX_PACK);
+  const { manifest, writer, finish, counter } = assemble(data);
+  manifest.version = PACK_VERSION_PACKED;
+  const deps = data?.deps as { boot?: AssetDeps; scenes?: Record<string, AssetDeps> } | undefined;
+  const animationOwners = ownersOfDeps(deps);
+
+  // The records: each one's payloads first, an arena chunk of its owners' (bytes no offset is written in), its JSON
+  // after everything else is laid out, since it holds the offsets of the chunks it names (a landscape's heights, a
+  // skinned model's bone data). The JSON chunks form the `records` group, after all the rest.
+  const records: { root: unknown; payloads?: ChunkRef; set: (ref: PackRecordRef) => void }[] = [];
+  const record = async (root: unknown, owners: readonly string[], set: (ref: PackRecordRef) => void): Promise<void> => {
+    const arena = new PayloadArena();
+    await packPayloads([root], payloadSink(arena));
+    let payloads: ChunkRef | undefined;
+    if (arena.length) {
+      payloads = writer.add(arena.bytes(), { kind: 'bytes' });
+      for (const owner of owners) writer.own(payloads, owner);
+    }
+    records.push({ root, payloads, set });
+  };
+
+  for (const [id, entry] of Object.entries(manifest.scenes)) {
+    const { scene, ...rest } = entry;
+    const indexed: PackManifest['scenes'][string] = { ...rest, ...(deps?.scenes?.[id] ? { deps: deps.scenes[id] } : {}) };
+    manifest.scenes[id] = indexed;
+    await record(scene, [`scene:${id}`], body => { indexed.body = body; });
+  }
+  // The boot set's record: the templates and the asset table, which the player installs before any scene.
+  const boot: NonNullable<PackManifest['boot']> = { body: { json: { o: 0, l: 0 } }, ...(deps?.boot ? { deps: deps.boot } : {}) };
+  manifest.boot = boot;
+  await record({ templates: manifest.templates ?? [], ...(manifest.assets ? { assets: manifest.assets } : {}) }, ['boot'],
+               body => { boot.body = body; });
+  delete manifest.templates;
+  delete manifest.assets;
+  // Each animation asset's clips a record of its own, laid out with the scenes (or the boot set) that play it.
+  if (manifest.animations) {
+    const animations: NonNullable<PackManifest['animations']> = [];
+    for (const a of manifest.animations) {
+      const { id, name, ...rest } = a;
+      const indexed: NonNullable<PackManifest['animations']>[number] = { id, name };
+      animations.push(indexed);
+      await record(rest, [...(animationOwners.get(`animations:${id}`) ?? [])], body => { indexed.body = body; });
+    }
+    manifest.animations = animations;
+  }
+  if (manifest.shaders) {
+    manifest.shadersBody = writer.add(new TextEncoder().encode(JSON.stringify(manifest.shaders)), { kind: 'bytes' });
+    writer.own(manifest.shadersBody, 'boot');
+    delete manifest.shaders;
+  }
+  if (Array.isArray(data?.uiTextures) && data.uiTextures.length) manifest.uiTextures = [...data.uiTextures];
+
+  let decodedBytes = await writer.encodeAll(encode);
+  const sceneOrder = [manifest.entry, ...Object.keys(manifest.scenes).filter(id => id !== manifest.entry)];
+  const first = writer.layoutGroups(sceneOrder, maxPack);
+  finish();
+  // Every chunk has its offset now, so the records can be written, after it all.
+  const tail = new PackWriter();
+  for (const r of records) {
+    const json = tail.add(new TextEncoder().encode(JSON.stringify(r.root)), { kind: 'bytes' }, 'records');
+    r.set(r.payloads ? { json, payloads: r.payloads } : { json });
+  }
+  decodedBytes += await tail.encodeAll(encode);
+  const end = first.blob ? first.blob.byteLength : (first.packs ?? []).reduce((n, p) => Math.max(n, p.start + p.bytes.byteLength), 0);
+  const second = tail.layoutGroups([], maxPack, (end + 7) & ~7);
+  const laid = maxPack
+    ? { packs: [...(first.packs ?? []), ...(second.packs ?? [])] }
+    : { blob: joinBlobs(first.blob!, second.blob!, (end + 7) & ~7) };
+
+  let packs: { file: string; bytes: Uint8Array }[] = [];
+  let blob: Uint8Array = new Uint8Array(0);
+  if (laid.packs) {
+    packs = await Promise.all(laid.packs.map(async p => ({ file: `packs/${await sha256Hex20(p.bytes)}.bin`, bytes: p.bytes, start: p.start })))
+      .then(list => {
+        manifest.packs = list.map(p => ({ file: p.file, start: p.start, length: p.bytes.byteLength }));
+        // Two packs with the same bytes are one file (and one download).
+        const unique = new Map<string, Uint8Array>();
+        for (const p of list) unique.set(p.file, p.bytes);
+        return [...unique].map(([file, bytes]) => ({ file, bytes }));
+      });
+  } else {
+    blob = laid.blob!;
+  }
+
+  // The fingerprint (see PackManifest.contentHash). Packed: the index alone, which names every pack by the hash of its
+  // bytes. Inline: the index and the blob, as before.
+  const indexJson = new TextEncoder().encode(JSON.stringify(manifest));
+  manifest.contentHash = laid.packs ? contentHashOf(indexJson) : contentHashOf(indexJson, blob);
+  const json = new TextEncoder().encode(JSON.stringify(manifest));
+  const out = writeContainer(manifest, blob, await deflateBytes(json), PACK_VERSION_PACKED, counter);
+  out.stats.decodedBytes = decodedBytes + json.byteLength;
+  out.stats.bytes = out.buffer.byteLength + packs.reduce((n, p) => n + p.bytes.byteLength, 0);
+  return { ...out, packs };
+}
+
+/** Pack `data` for Play in window as version 3 inline, its chunks stored as they are (see packGameBinForPlay). */
+export async function packGameBinV3ForPlay(data: any): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
+  const { buffer, stats } = await packGameBinV3(data, storeChunk, { maxPack: false });
+  return { buffer, stats };
+}
+
+/** `a`, then `b` from byte `at` of the result (zero between). */
+function joinBlobs(a: Uint8Array, b: Uint8Array, at: number): Uint8Array {
+  const out = new Uint8Array(at + b.byteLength);
+  out.set(a, 0);
+  out.set(b, at);
+  return out;
+}
+
+/** The sink payloads go to in a compressed pack: an arena of their own, as {@link packGameBinCompressed}'s. */
+function payloadSink(arena: PayloadArena): PayloadSink<ChunkRef> {
+  return {
+    minBytes: PAYLOAD_MIN_BYTES,
+    deflate: false,
+    add(view, extra) {
+      const ref = arena.add(view);
+      if (extra) Object.assign(ref, extra);
+      return ref;
+    },
+    geometry: (record: GeometryRecord<ChunkRef>) => record,
+  };
+}
+
+/** `owner` sets by `<kind>:<id>` from version 3's deps: `boot`, and `scene:<id>` for each scene listing it. */
+function ownersOfDeps(deps: { boot?: AssetDeps; scenes?: Record<string, AssetDeps> } | undefined): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const add = (owner: string, d: AssetDeps | undefined) => {
+    for (const kind of ['textures', 'sounds', 'animations', 'giBakes'] as const) {
+      for (const id of d?.[kind] ?? []) {
+        const key = `${kind}:${id}`;
+        let set = out.get(key);
+        if (!set) out.set(key, set = new Set());
+        set.add(owner);
+      }
+    }
+  };
+  add('boot', deps?.boot);
+  for (const [id, d] of Object.entries(deps?.scenes ?? {})) add(`scene:${id}`, d);
+  return out;
+}
+
+/** Every chunk a packed geometry's attributes and indices are. */
+function geometryRefs(g: PackedGeometry | undefined): ChunkRef[] {
+  if (!g) return [];
+  const out: ChunkRef[] = [];
+  for (const name of ATTRS) if (g[name]) out.push(g[name]!);
+  if (g.indices) out.push(g.indices);
+  return out;
+}
+
+/** The first 20 hex digits of `bytes`' SHA-256: a pack file's name. */
+async function sha256Hex20(bytes: Uint8Array): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource));
+  let hex = '';
+  for (let i = 0; i < 10; i++) hex += digest[i].toString(16).padStart(2, '0');
+  return hex;
 }
 
 /** The parts of a manifest whose payloads a compressed pack moves into its `payloads` chunk; unpack.ts restores them. */
@@ -523,8 +921,14 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
   // This format dedupes one level up, at the GEOMETRY (see intern below), so two meshes sharing only their normals
   // still get their own contiguous records.
   const writer = new PackWriter();
-  const addChunk = (view: ArrayBufferView, how?: ChunkKind): ChunkRef => writer.add(view, how);
+  const addChunk = (view: ArrayBufferView, how?: ChunkKind, group?: string): ChunkRef => writer.add(view, how, group);
   const fixups: (() => void)[] = [];
+  // Who needs each texture, sound, clip and bake (version 3's `deps`, absent otherwise): their chunks are laid out
+  // with those scenes, or with the boot set.
+  const depOwners = ownersOfDeps(data?.deps);
+  const ownByDeps = (ref: ChunkRef, kind: keyof AssetDeps, id: string): void => {
+    for (const owner of depOwners.get(`${kind}:${id}`) ?? []) writer.own(ref, owner);
+  };
 
   // --- Geometry: collect, dedupe, lay out -------------------------------------------------------
 
@@ -550,7 +954,12 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     // the bucket.
     const bucket = buckets.get(h);
     if (bucket) {
-      for (const candidate of bucket) if (sameGeometry(candidate.arrays, arrays)) return candidate.id;
+      for (const candidate of bucket) {
+        if (!sameGeometry(candidate.arrays, arrays)) continue;
+        // Placed again, by another scene or a template: its chunks are needed there too.
+        if (writer.owner) for (const ref of geometryRefs(geometries[candidate.id])) writer.own(ref, writer.owner);
+        return candidate.id;
+      }
     }
 
     const id = `g${counter++}`;
@@ -671,10 +1080,14 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
       for (const child of (node.children ?? [])) visit(child);
     }
   };
-  // One shared geometry table across every scene — identical meshes dedupe across scenes for free.
-  for (const s of Object.values<any>(data?.scenes ?? {})) visit(s?.scene);
-  // Templates share that table, so a template of a mesh already placed in a scene adds no bytes at all.
+  // One shared geometry table across every scene — identical meshes dedupe across scenes for free. Each scene's chunks
+  // are its own (version 3 lays them out with it), and a mesh two scenes place is both's.
+  for (const [id, s] of Object.entries<any>(data?.scenes ?? {})) { writer.owner = `scene:${id}`; visit(s?.scene); }
+  // Templates share that table, so a template of a mesh already placed in a scene adds no bytes at all. A script may
+  // instantiate one in any scene, so what they hold is the boot set's.
+  writer.owner = 'boot';
   for (const t of (data?.templates ?? [])) visit(t?.node);
+  writer.owner = null;
 
   // --- Textures: original compressed bytes, no base64 anywhere ----------------------------------
 
@@ -689,6 +1102,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     if (!t?.bytes || t.bytes.length === 0) continue;
     const bytes: Uint8Array = t.bytes instanceof Uint8Array ? t.bytes : new Uint8Array(t.bytes);
     const ref = addChunk(bytes);
+    ownByDeps(ref, 'textures', t.id);
     const ktx2 = t.mime === 'image/ktx2' && isKtx2(bytes) ? readKtx2Index(bytes) : undefined;
     textures.push(own({ id: t.id, mime: t.mime || 'image/png', config: t.config, o: 0, l: 0, ...(ktx2 ? { ktx2 } : {}) }, ref));
   }
@@ -700,6 +1114,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     if (!a?.bytes || a.bytes.length === 0) continue;
     const bytes: Uint8Array = a.bytes instanceof Uint8Array ? a.bytes : new Uint8Array(a.bytes);
     const ref = addChunk(bytes);
+    ownByDeps(ref, 'sounds', a.id);
     sounds.push(own({ id: a.id, mime: a.mime || 'audio/mpeg', settings: a.settings, o: 0, l: 0 }, ref));
   }
 
@@ -710,6 +1125,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     if (!b?.bytes || b.bytes.length === 0) continue;
     const bytes: Uint8Array = b.bytes instanceof Uint8Array ? b.bytes : new Uint8Array(b.bytes);
     const ref = addChunk(bytes);
+    ownByDeps(ref, 'giBakes', b.id);
     giBakes.push(own({ id: b.id, o: 0, l: 0 }, ref));
   }
 
@@ -719,7 +1135,8 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
   for (const s of (data?.scans ?? [])) {
     if (!s || !Array.isArray(s.parts)) continue;
     // The references themselves: the writer fills their offsets in when it lays the blob out.
-    scans.push({ kind: s.kind, id: s.id, header: s.header, parts: s.parts.map((p: Uint8Array) => addChunk(p)) });
+    // A group of its own: a scan is read a part at a time while it shows, whichever scene that is.
+    scans.push({ kind: s.kind, id: s.id, header: s.header, parts: s.parts.map((p: Uint8Array) => addChunk(p, undefined, `asset:${s.id}`)) });
   }
 
   // --- Videos: each file one chunk, stored as it is, so the bytes in game.bin ARE the file (a <video> plays them) ---
@@ -727,7 +1144,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
   const videos: PackedVideo[] = [];
   for (const v of (data?.videos ?? [])) {
     if (!v?.bytes || !v.bytes.length) continue;
-    const ref = addChunk(v.bytes, { kind: 'store' });
+    const ref = addChunk(v.bytes, { kind: 'store' }, `asset:${v.id}`);
     videos.push(own({ id: v.id, mime: v.mime, o: 0, l: 0, ...(v.captions ? { captions: v.captions } : {}) }, ref));
   }
 

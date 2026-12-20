@@ -307,6 +307,9 @@ What the application runs on, whoever plays it: the same on the web and on the d
   dofEnabled: true })`, or `bloomIntensity`), though the application starts with it off; the loading screen prepares
   only those effects. Anything missed still runs when first needed, drawn by the shader's general version (a
   parallax material then draws flat).
+- **Load everything at start** — off by default: each scene's textures, sounds and animations load with it, and what
+  the next scene does not use is let go. On: every scene's load as the application starts and stay, for an
+  application whose scripts name many assets no scene uses ([How an application reads its data](publishing.md#how-an-application-reads-its-data)).
 - **Physics backend** — the physics engine the application simulates with: the project's, the same setting as Options ▸
   Engine ▸ Runtime. Studio reads it when the project opens; a publish always uses it. A backend that cannot
   load where the application runs falls back to cannon-es, said in the console.

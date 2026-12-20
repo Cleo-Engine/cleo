@@ -93,9 +93,9 @@ async function run(c, port) {
         if (!(Math.abs(s.smoke.crateY - 0.5) < 0.1)) why.push(`crate at y=${s.smoke.crateY}`);
         // Each optional feature's node came through its chunk; a left-out one's names tell a script why.
         if (s.smoke.decals !== (c.decals ? 1 : 0)) why.push(`${s.smoke.decals} decals`);
-        // game.bin read by range over game:// (gameProtocol.js), never whole; the texture on the GPU with its
+        // game.bin's packs read by range over game:// (gameProtocol.js), never whole; the texture on the GPU with its
         // decoded image let go, the sound decoded with no bytes kept (TextureManager.setRetention, Sound).
-        if (s.smoke.source?.kind !== 'range') why.push(`game.bin read as ${s.smoke.source?.kind ?? 'nothing'}`);
+        if (s.smoke.source?.kind !== 'packs') why.push(`game.bin read as ${s.smoke.source?.kind ?? 'nothing'}`);
         const t = s.smoke.texture;
         if (!t || t.width !== 2 || t.height !== 2 || !t.released) why.push(`texture ${JSON.stringify(t)}`);
         if (s.smoke.pendingTextures !== 0) why.push(`${s.smoke.pendingTextures} textures still loading`);
@@ -148,7 +148,7 @@ for (const c of cases) {
   casesRun++;
   if (!r.ok) failed++;
   const mb = (c.bytes / 1e6).toFixed(2);
-  console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${c.name.padEnd(14)} ${String(c.files).padStart(2)} files + game.bin ${mb.padStart(6)} MB` +
+  console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${c.name.padEnd(14)} ${String(c.files).padStart(2)} files + game.bin and packs ${mb.padStart(6)} MB` +
     (r.ok ? `  ${r.backend}/${r.executor} on ${r.graphics ?? '?'} crate y=${r.crateY.toFixed(3)} first frame ${Math.round(r.firstFrame)} ms` +
             ` read ${(r.source.bytesRead / 1e6).toFixed(2)} of ${(r.source.size / 1e6).toFixed(2)} MB in ${r.source.requests} requests` +
             ` left scene freed after ${r.sceneFreedFrames} frames saved ${r.saves.size} chars to a file` : `  ${r.why}`) +

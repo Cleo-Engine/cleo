@@ -14,7 +14,7 @@ npm run build:player          # once, for --serve: the published player
 # opens it joined.
 npm run host -- --example path/to/project --serve --player-template Player --spawn 0,1,0
 
-npm run host -- --game path/to/game.bin           # a published game (game.scripts.js beside it is picked up)
+npm run host -- --game path/to/game.bin           # a published game (game.scripts.js and the packs/ beside it are picked up)
 npm run host                                       # no game: a session only
 npm run host:test                                  # integration tests over real sockets
 ```
@@ -74,7 +74,7 @@ npm run publish-host -- --game <Publish ▸ Web folder> --out <folder>    # or -
 ```
 
 The folder (`src/publishHost.ts`) holds the built host and allocator, `package.json` (their npm packages: the
-WebTransport addon is native), the application (`game/game.bin`, `game/game.scripts.js` — the web build's, so one content
+WebTransport addon is native), the application (`game/game.bin`, its `game/packs/`, `game/game.scripts.js` — the web build's, so one content
 hash), a `Dockerfile` (`node:24-trixie-slim`), `docker-compose.yml` + `netsync.hosting.json` + `.env.example` for
 one VPS (two warm hosts, the allocator + gateway on 443), `deploy/cleo-host@.service` (systemd),
 `deploy/agones-fleet.yaml` and `deploy/edgegap.md`, and a README saying which to start from.

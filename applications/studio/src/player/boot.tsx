@@ -4,11 +4,11 @@ import { installRemoteModels } from './remote/remoteModels';
 import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard, FaceDef, PreparedScene } from 'cleo';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
-import { collectUiTextureIds, type GameHeader } from './unpack';
-import { buildGameScene, installGameContent } from './gameContent';
+import { collectUiTextureIds, bootDeps, sceneDeps, type GameHeader } from './unpack';
+import { buildGameScene, installGameContent, releaseSceneContent } from './gameContent';
+import { Residency } from './assetResidency';
 import { installVideoSources } from './videoSources';
 import type { GameSource } from './gameSource';
-import { pool } from './byteSpans';
 import { showError, setLoadingText, setBootProgress, setStartupView } from './pageStatus';
 // The page status helpers, for the pages that import them from here (session.tsx).
 export { showError, setLoadingText, hideLoadingWhenSmooth } from './pageStatus';
@@ -17,9 +17,11 @@ import { physicsBackendOverride, physicsWorkerOverride } from '../features/optio
 
 // The data-driven runtime for a packed Cleo game (game.bin: every scene, mesh and texture), shared by the
 // two pages that run one. game.bin is read a range at a time from a GameSource (gameSource.ts): the header and
-// manifest before boot, every texture and sound once, each scene's chunks as it loads. Nothing here holds the
-// whole file, and what is read is let go once the engine has it (TextureManager.setRetention, a fresh copy of
-// a scene's JSON per visit).
+// manifest before boot, then what the boot set needs (its textures, sounds and clips), then each scene's chunks,
+// textures, sounds and clips as it loads, let go of again once a scene that does not need them has taken its place
+// (assetResidency.ts). Nothing here holds the whole file, and what is read is let go once the engine has it
+// (TextureManager.setRetention, a fresh copy of a scene's JSON per visit). A game.bin before version 3 lists no
+// scene's needs: its boot set is everything, as it always was (unpack.ts normalizeLegacy).
 //
 //   - index.tsx, the PUBLISHED player (public/player/game.js), silent, its scripts precompiled;
 //   - session.tsx, Play in window (play.html), which runs Studio's application in a process of its own, with
@@ -334,80 +336,127 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   engine.isPaused = false;
   engine.run();
 
+  // Where the application's chunks are, for the scenes and templates (gameContent.ts, shared with the NetSync host).
+  const content = { source, header, claimed };
   // What a texture keeps once its image is on the GPU: neither its encoded bytes nor, mostly, its decoded image.
   // Kept: the images something reads after upload — a UI image shows its texture's (as an <img>), the colour
   // grading pass reads a LUT strip's. Anything else asked for later (a script pointing a UI image elsewhere)
   // is read from game.bin and decoded again (TextureManager.ensureImage).
-  const uiTextures = new Set<string>();
-  for (const entry of Object.values(data.scenes ?? {})) collectUiTextureIds(entry.scene, uiTextures);
-  for (const t of (data.templates ?? [])) collectUiTextureIds(t.node, uiTextures);
+  const uiTextures = new Set<string>(data.uiTextures ?? []);
+  if (!data.uiTextures) {
+    // Before version 3 the scenes are in the manifest to find them in.
+    for (const entry of Object.values(data.scenes ?? {})) if (entry.scene) collectUiTextureIds(entry.scene, uiTextures);
+    for (const t of (data.templates ?? [])) collectUiTextureIds(t.node, uiTextures);
+  }
   TextureManager.Instance.setRetention({
     keep: (id, width, height) => uiTextures.has(id) || isLutShaped(width, height),
     reload: async id => { const t = packedTextures.get(id); return t ? readTexture(t) : null; },
   });
 
-  // Textures are global and referenced by id, so every one is registered here, at once, so a scene parsed
-  // while they load finds them; their images are read and decoded a few at a time. A KTX2 texture is streamed instead
+  // Textures and sounds are referenced by id. Each is loaded when the boot set or a scene that needs it does
+  // (assetResidency.ts), a few reads at a time, and let go of once no scene alive needs it. A KTX2 texture is streamed
   // (TextureManager.addStreamedTexture): allocated from its index in the manifest, its preview read as one range of
-  // game.bin (from disk on desktop, by HTTP Range on the web), its finer levels after the first frame, as the
-  // streamer's budget allows.
-  // Until the entry scene has started, previews alone: the finer levels would share the connection with the scene.
+  // game.bin (from disk on desktop, by HTTP Range on the web), its finer levels after the scene starts, as the
+  // streamer's budget allows. Until the entry scene has started, previews alone: the finer levels would share the
+  // connection with the scene.
   TextureManager.Instance.streamer.previewsOnly = true;
-  const textureJobs: { t: { o: number; l: number; mime: string }; give: (b: Blob) => void; fail: (e: unknown) => void; loaded: Promise<boolean> }[] = [];
-  const streamed: Promise<boolean>[] = [];
-  for (const t of (data.textures ?? [])) {
-    if (TextureManager.Instance.getTexture(t.id)) continue;
-    try {
-      if (t.mime === 'image/ktx2' && t.ktx2) {
-        const at = header.blobStart + t.o;
-        streamed.push(TextureManager.Instance.addStreamedTexture(t.ktx2, { read: (offset, length) => source.read(at + offset, length) },
-                                                                 t.config, t.id).loaded);
-        continue;
-      }
-      let give!: (b: Blob) => void, fail!: (e: unknown) => void;
-      const blob = new Promise<Blob>((resolve, reject) => { give = resolve; fail = reject; });
-      textureJobs.push({ t, give, fail, loaded: TextureManager.Instance.addTextureFromBlob(blob, t.config, t.id).loaded });
+  const packedSounds = new Map((data.sounds ?? []).map(a => [a.id, a]));
+  const reads = limiter(ASSET_READS);
+  /** Texture `id` registered, resolving once its image (or its KTX2 preview) is on the GPU; nothing for an unknown id. */
+  const loadTexture = (id: string): Promise<void> => {
+    const t = packedTextures.get(id);
+    if (!t) return Promise.resolve();
+    if (t.mime === 'image/ktx2' && t.ktx2) {
+      const at = header.blobStart + t.o;
+      return TextureManager.Instance.addStreamedTexture(t.ktx2, { read: (offset, length) => source.read(at + offset, length) },
+                                                        t.config, t.id).loaded.then(() => {});
     }
-    catch { /* skip a bad texture */ }
-  }
-  // For the browser's console and automated checks, beside window.CLEO_GAME_SOURCE: what the streamer holds and reads.
-  (window as any).CLEO_TEXTURE_STREAM = () => TextureManager.Instance.streamer.stats();
-  const textureCount = textureJobs.length + streamed.length;
-  let texturesDone = 0;
-  const textureDone = () => {
-    ++texturesDone;
-    setBootProgress('textures', texturesDone / textureCount, `Loading textures ${texturesDone} / ${textureCount}`);
+    return TextureManager.Instance.addTextureFromBlob(reads(() => readTexture(t)), t.config, t.id).loaded.then(() => {});
   };
-  const texturesLoaded = Promise.all([
-    pool(textureJobs, ASSET_READS, async job => {
-      try { job.give(await readTexture(job.t)); } catch (e) { job.fail(e); }
-      await job.loaded;
-      textureDone();
-    }),
-    ...streamed.map(loaded => loaded.then(textureDone)),
-  ]);
-
-  // Sounds are global and referenced by id, exactly like textures — and registered BEFORE any scene is
-  // parsed, so a SoundNode resolving `sampleId` on the entry scene finds its sample present. Each keeps no
-  // copy of its bytes: howler decodes it and lets it go.
-  await pool(data.sounds ?? [], ASSET_READS, async a => {
+  /** Sound `id` read and registered: before a scene that plays it is parsed, so a Sound node finds its sample. */
+  const loadSound = async (id: string): Promise<void> => {
+    const a = packedSounds.get(id);
+    if (!a || AudioManager.Instance.hasSound(id)) return;
     try {
-      if (!AudioManager.Instance.getSound(a.id)) {
-        const blob = await source.readBlob(header.blobStart + a.o, a.l, a.mime);
-        AudioManager.Instance.addSoundFromBlob(blob, a.mime, parseSoundSettings(a.settings), a.id);
-      }
+      const blob = await reads(() => source.readBlob(header.blobStart + a.o, a.l, a.mime));
+      AudioManager.Instance.addSoundFromBlob(blob, a.mime, parseSoundSettings(a.settings), a.id);
     } catch { /* skip a sound the browser cannot take */ }
+  };
+  const textures = new Residency({ load: loadTexture, release: id => TextureManager.Instance.releaseTexture(id) });
+  const sounds = new Residency({ load: loadSound, release: id => AudioManager.Instance.removeSound(id) });
+  /** Who holds what the running scene needs: its owner token (see ownerFor). */
+  let currentOwner = 'boot';
+  // What a script names that no scene lists is loaded the moment it is asked for, held by the scene running then, and
+  // said in the console (the Logger is off in a published application): it shows a moment late.
+  const lateWarned = new Set<string>();
+  const warnLate = (kind: string, id: string) => {
+    if (lateWarned.has(`${kind}:${id}`)) return;
+    lateWarned.add(`${kind}:${id}`);
+    console.warn(`[Cleo] ${kind} "${id}" was loaded when a script asked for it, so it showed late: no scene lists it. Name it in a field of a script on the scene that uses it to load it with that scene.`);
+  };
+  TextureManager.Instance.setTextureLoader(id => {
+    if (!packedTextures.has(id) || textures.holds(id)) return false;
+    warnLate('Texture', id);
+    textures.adopt(currentOwner, id, loadTexture(id));
+    return true;
   });
+  AudioManager.Instance.setSoundLoader(id => {
+    if (!packedSounds.has(id)) return null;
+    warnLate('Sound', id);
+    const loaded = loadSound(id);
+    sounds.adopt(currentOwner, id, loaded);
+    return loaded.then(() => AudioManager.Instance.hasSound(id));
+  });
+  // For the browser's console and automated checks, beside window.CLEO_GAME_SOURCE: what the streamer holds and reads,
+  // and which textures and sounds are loaded.
+  (window as any).CLEO_TEXTURE_STREAM = () => TextureManager.Instance.streamer.stats();
+  (window as any).CLEO_RESIDENT = () => ({
+    textures: [...packedTextures.keys()].filter(id => textures.holds(id)),
+    sounds: [...packedSounds.keys()].filter(id => sounds.holds(id)),
+  });
+
+  /**
+   * Hold what scene `id` needs (or the boot set's, for `boot`) for `owner`: its sounds first, which must be registered
+   * before it is parsed, then its textures, which it waits for before it starts. With Options ▸ Project ▸ Published
+   * application ▸ Load everything at start, the boot set holds every scene's too, and nothing is let go.
+   */
+  const holdAssets = (owner: string, deps: { textures?: string[]; sounds?: string[] }, progress?: boolean) => {
+    const soundsIn = sounds.hold(owner, deps.sounds ?? []);
+    const ids = deps.textures ?? [];
+    let done = 0;
+    const texturesIn = Promise.all(ids.map(id => textures.hold(owner, [id]).then(() => {
+      if (progress) setBootProgress('textures', ++done / ids.length, `Loading textures ${done} / ${ids.length}`);
+    }))).then(() => {});
+    return { sounds: soundsIn, textures: texturesIn };
+  };
+  const everything = data.config?.loading === 'all';
+  const boot = bootDeps(header);
+  const bootNeeds = everything ? mergeDeps(boot, ...Object.keys(data.scenes ?? {}).map(id => sceneDeps(header, id))) : boot;
+  const bootHeld = holdAssets('boot', bootNeeds, true);
+  // Sounds are registered BEFORE any scene is parsed, so a SoundNode resolving `sampleId` finds its sample present.
+  await bootHeld.sounds;
+  /** Let `owner` go of what it held: the textures, sounds and clips no scene alive and not the boot set needs. */
+  const dropOwner = (owner: string): void => {
+    if (owner === 'boot' || everything) return;
+    textures.drop(owner);
+    sounds.drop(owner);
+    releaseSceneContent(content, owner);
+  };
+  let builds = 0;
+  const ownerFor = (id: string) => `scene:${id}#${++builds}`;
 
   // Templates and script module sources, once for the session (gameContent.ts, shared with the NetSync host).
   // A template's GI bakes stay registered for the session; a scene's come and go with it (startScene).
-  const content = { source, header, claimed };
   const permanentBakes = await installGameContent(content);
   // The videos stay where they are in game.bin until one plays (videoSources.ts).
   installVideoSources(content, header.manifest as PackManifest);
   let sceneBakes: string[] = [];
   /** The GI bakes of each scene built ahead of time (App.preloadScene), kept until it is entered or let go. */
   const preparedBakes = new Map<Scene, string[]>();
+  /** Who holds the textures, sounds and clips of each scene built ahead of time. */
+  const preparedOwners = new Map<Scene, string>();
+  /** The textures the running scene waits for (and a NetSync peer before it joins). */
+  let sceneTextures: Promise<void> = bootHeld.textures;
   /** Delete those of `candidates` no scene alive uses: the running one, a template, or one built ahead. */
   const dropUnusedBakes = (candidates: Iterable<string>): void => {
     const live = new Set<string>([...permanentBakes, ...sceneBakes]);
@@ -427,7 +476,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
    */
   const prepareForStart = async (scene: Scene, first: boolean, onProgress?: LoadProgressListener): Promise<void> => {
     if (options.prepareShaders === false) return;
-    if (first) await texturesLoaded;
+    if (first) await sceneTextures;
     let warmup: ReturnType<typeof mountSpawnWarmup> | null = null;
     try {
       warmup = mountSpawnWarmup(scene, [...registeredTemplates().map(t => t.node), ...await particleCopiesOf(scene, false)]);
@@ -483,13 +532,23 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     // JSON, every visit: the manifest's stays refs only, and what this one is inflated with goes with it once
     // the engine has parsed it (and with the engine's objects, once the scene is disposed).
     let built: { scene: Scene; giBakeIds: string[] } | null;
+    let owner: string;
+    let held: Promise<void>;
     if (ready) {
       built = { scene: ready.scene, giBakeIds: preparedBakes.get(ready.scene) ?? [] };
       preparedBakes.delete(ready.scene);
+      owner = preparedOwners.get(ready.scene) ?? ownerFor(id);
+      preparedOwners.delete(ready.scene);
+      held = Promise.resolve();
     } else {
-      built = await buildGameScene(content, id, stage, json => { options.prepareScene?.(json); prepare?.(json); });
+      // Its textures, sounds and clips: the sounds before it is parsed, the textures before it starts.
+      owner = ownerFor(id);
+      const assets = holdAssets(owner, sceneDeps(header, id), started === 0);
+      await assets.sounds;
+      held = assets.textures;
+      built = await buildGameScene(content, id, stage, json => { options.prepareScene?.(json); prepare?.(json); }, { owner });
     }
-    if (!built) return;
+    if (!built) { dropOwner(owner); return; }
     const { scene } = built;
     // The scene's own look (exposure, shadows, post), as Studio shows it. An application published before
     // scenes carried one keeps the boot settings throughout.
@@ -515,6 +574,11 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     const left = sceneBakes;
     sceneBakes = built.giBakeIds;
     dropUnusedBakes(left);
+    // ...and so do its textures, sounds and clips, unless this one, the boot set or a scene built ahead needs them.
+    const leftOwner = currentOwner;
+    currentOwner = owner;
+    if (leftOwner !== owner) dropOwner(leftOwner);
+    sceneTextures = Promise.all([bootHeld.textures, held]).then(() => {});
     // The new scene needs the viewport before its first layout, or the HUD resolves against the
     // previous scene's box for one frame.
     const uiBox = document.getElementById('ui-root')?.getBoundingClientRect();
@@ -538,6 +602,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
       start();
       return;
     }
+    await sceneTextures;
     await prepareForStart(scene, first, onProgress);
     onProgress?.(0.9, 'Starting');
     if (hold) return start;
@@ -555,11 +620,16 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     if (!table[id]) return null;
     const { onProgress, signal } = prep;
     const stage = async (fraction: number, name: string) => { onProgress?.(fraction * 0.7, name); await nextFrame(); };
+    // Its textures, sounds and clips, held for it as it is built: the scene that enters it has them.
+    const owner = ownerFor(id);
+    const assets = holdAssets(owner, sceneDeps(header, id));
+    await assets.sounds;
     // Sliced: a preload runs while the application plays, so no step of it may hold a frame up for long.
-    const built = await buildGameScene(content, id, stage, json => options.prepareScene?.(json), { signal, sliced: true });
-    if (!built) return null;
+    const built = await buildGameScene(content, id, stage, json => options.prepareScene?.(json), { signal, sliced: true, owner });
+    if (!built) { dropOwner(owner); return null; }
     const { scene } = built;
     preparedBakes.set(scene, built.giBakeIds);
+    preparedOwners.set(scene, owner);
     let disposed = false;
     const prepared: PreparedScene = {
       id,
@@ -569,10 +639,15 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
         disposed = true;
         const bakes = preparedBakes.get(scene) ?? [];
         preparedBakes.delete(scene);
+        const held = preparedOwners.get(scene);
+        preparedOwners.delete(scene);
         scene.dispose();
         dropUnusedBakes(bakes);
+        if (held) dropOwner(held);
       },
     };
+    if (signal.aborted) { prepared.dispose(); return null; }
+    await assets.textures;
     if (signal.aborted) { prepared.dispose(); return null; }
     await uploadSceneMeshes(scene, {
       signal,
@@ -637,12 +712,12 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
             const scene = engine.scene;
             // Every texture in before joining: decoding them holds the page's thread, and the host waits only so long
             // for a joining player to speak.
-            await texturesLoaded;
+            await sceneTextures;
             if (!start || !scene || engine.scene !== scene) throw new Error('The requested scene is unavailable while joining the host.');
             return { scene, start };
           },
         }),
-        texturesLoaded,
+        bootHeld.textures,
       ]);
     } finally {
       TextureManager.Instance.streamer.previewsOnly = false;
@@ -654,9 +729,26 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     return { engine, currentSceneName: () => table[currentId]?.name ?? '' };
   }
   try {
-    await Promise.all([texturesLoaded, startScene(currentId, (fraction, stage) => setBootProgress('scene', fraction, stage))]);
+    await startScene(currentId, (fraction, stage) => setBootProgress('scene', fraction, stage));
   } finally {
     TextureManager.Instance.streamer.previewsOnly = false;
   }
   return { engine, currentSceneName: () => table[currentId]?.name ?? '' };
+}
+
+/** At most `n` of the functions it is given run at once; the rest wait their turn. */
+function limiter(n: number): <T>(fn: () => Promise<T>) => Promise<T> {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async <T,>(fn: () => Promise<T>): Promise<T> => {
+    if (running >= n) await new Promise<void>(resolve => waiting.push(resolve));
+    running++;
+    try { return await fn(); } finally { running--; waiting.shift()?.(); }
+  };
+}
+
+/** Every id any of `deps` lists, once. */
+function mergeDeps(...deps: { textures?: string[]; sounds?: string[]; animations?: string[] }[]): { textures: string[]; sounds: string[]; animations: string[] } {
+  const join = (key: 'textures' | 'sounds' | 'animations') => [...new Set(deps.flatMap(d => d[key] ?? []))];
+  return { textures: join('textures'), sounds: join('sounds'), animations: join('animations') };
 }

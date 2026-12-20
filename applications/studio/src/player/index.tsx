@@ -1,13 +1,13 @@
 import { hideLoadingWhenSmooth, setBootProgress, showError } from './pageStatus';
 import { readGameHeader } from './unpack';
-import { openGameUrl } from './gameSource';
+import { openGameUrl, urlPacks } from './gameSource';
 import { netsyncFromAllocator, netsyncFromUrl } from './netsyncJoin';
 import { installShaderLibrary } from 'cleo/graphics/shaderLibrary';
 import { installFeatures } from 'cleo/core/features/registry';
 import { FEATURE_LOADERS } from 'cleo/modules/loaders';
 
-// The PUBLISHED player: the standalone, data-driven runtime for a published Cleo game. It reads game.bin
-// (beside it: over HTTP for a web build, over game:// for a desktop one, a range at a time where the host
+// The PUBLISHED player: the standalone, data-driven runtime for a published Cleo game. It reads game.bin and the
+// pack files beside it (over HTTP for a web build, over game:// for a desktop one, a range at a time where the host
 // allows it) and runs it outside Studio, silent, its scripts precompiled into game.scripts.js. The boot
 // itself is shared with Studio's Play-in-window page (see boot.tsx).
 //
@@ -58,7 +58,8 @@ async function boot(): Promise<void> {
   setBootProgress('download', 0, 'Loading');
   const { source, prefix } = await openGameUrl('./game.bin', (done, total) =>
     setBootProgress('download', (done / total) * 0.8, `Downloading application data ${Math.floor((done / total) * 100)} %`));
-  const header = await readGameHeader(source, prefix);
+  // A packed game.bin (version 3) is an index: its data is in the pack files beside it, each read as it is needed.
+  const header = await readGameHeader(source, prefix, { openPacks: packs => urlPacks('./game.bin', packs) });
   if (header.manifest.shaders) installShaderLibrary(header.manifest.shaders);
   setBootProgress('download', 0.85, 'Loading the engine');
   const { bootPlayer } = await import('./boot');
@@ -67,7 +68,7 @@ async function boot(): Promise<void> {
   // (./embed/bridge.ts, a part of the player only such an application ships).
   let embed: { sceneStarted(name: string): void } | null = null;
   const handle = await bootPlayer({
-    source,
+    source: header.source,
     header,
     loadFeatures,
     // A shipped application runs silent.

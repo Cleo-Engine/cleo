@@ -61,7 +61,8 @@ else the project name) inside the location you pick.
 
 - **Web (HTML)** — writes `index.html` (CSS embedded), the player (`game.js`, `physics-worker.js` and a
   `chunks/` folder: the engine and runtime as ES modules), `game.scripts.js` (your node scripts), and
-  `game.bin` (all game data — scenes, meshes and textures — packed into one binary). Serve the folder
+  `game.bin` and `packs/` (all application data — scenes, meshes and textures: game.bin is the index, the pack
+  files the data, each at most 24 MiB and named by its content). Serve the folder
   over HTTP to play; opened straight from disk, the page says so. In a plain browser (no desktop app)
   this downloads a `.zip` of the same files instead.
 - **Desktop (Electron)** — scaffolds a runnable Electron game folder (the web files plus `main.js`,

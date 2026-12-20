@@ -112,11 +112,12 @@ only while the application is paused.
 ## Publishing
 
 A published application carries each video its scenes play, or its materials name, as the file it was imported from,
-inside `game.bin`. It is read as it plays, never whole:
+inside its data (the pack files beside `game.bin`; a long video is cut across several). It is read as it plays,
+never whole:
 
-- The desktop application reads it from `game.bin` on disk by range.
+- The desktop application reads it from its packs on disk by range.
 - A web build plays it through a small service worker (`cleo-media.js`, written beside `index.html` when the
-  application has videos), which reads `game.bin` by range as the video asks. That needs the page to be served over
+  application has videos), which reads the packs by range as the video asks. That needs the page to be served over
   HTTPS (or from `localhost`) by a host that answers range requests, as most do. Where the worker cannot run, or the
   browser will not play a video through it, the video is read whole first, which shows as a wait before a long one
   starts.

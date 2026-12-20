@@ -78,6 +78,10 @@ export class TextureManager {
     private readonly _bytesOnly = new WeakSet<Texture>();
     /** What writes a texture each frame from outside the draws (a video's picture). See {@link addLiveSource}. */
     private readonly _liveSources = new Set<LiveTextureSource>();
+    /** What registers a texture asked for and not registered (a published application's). See {@link setTextureLoader}. */
+    private _loader: ((id: string) => boolean) | null = null;
+    /** The ids already put to the loader since it was set, so a draw that keeps asking asks it once. */
+    private readonly _askedLoader = new Set<string>();
 
     private constructor() {
         this._textures = new Map<string, Texture>();
@@ -593,9 +597,47 @@ export class TextureManager {
         return identifier;
     }
 
-    /** The texture registered under `id`, or undefined. Absent ids are routine — entries drop on failure. */
+    /**
+     * The texture registered under `id`, or undefined. Absent ids are routine — entries drop on failure. With a
+     * {@link setTextureLoader loader}, an absent id is put to it once, and what it registers is answered at once.
+     */
     public getTexture(id: string): Texture | undefined {
-        return this._textures.get(id);
+        const texture = this._textures.get(id);
+        if (texture || !this._loader || this._askedLoader.has(id)) return texture;
+        this._askedLoader.add(id);
+        return this._loader(id) ? this._textures.get(id) : undefined;
+    }
+
+    /**
+     * Register textures as they are first asked for: `loader` is given an id {@link getTexture} has not got, once, and
+     * answers whether it registered one under it (a published application loads each scene's textures with the scene,
+     * and this one late: a script that names a texture no scene of it lists). Until its image arrives, what draws it
+     * draws the fallback, as for any texture still loading. Null stops it.
+     *
+     * @experimental
+     */
+    public setTextureLoader(loader: ((id: string) => boolean) | null): void {
+        this._loader = loader;
+        this._askedLoader.clear();
+    }
+
+    /**
+     * Forget `id` and free its GPU texture: a published application letting go of what the scene it left drew and the
+     * next one does not. Unlike {@link removeTexture}, nothing may draw it afterwards; asked for again, it is looked up
+     * (and put to the loader) afresh.
+     *
+     * @experimental
+     */
+    public releaseTexture(id: string): void {
+        this._askedLoader.delete(id);
+        const texture = this._textures.get(id);
+        if (!texture) return;
+        this.streamer.remove(texture);
+        this._textures.delete(id);
+        this._ktx2Flipped.delete(id);
+        this._awaitingBytes.delete(id);
+        texture.delete();
+        this._imageRevision++;
     }
 
     /**

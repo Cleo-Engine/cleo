@@ -24,7 +24,7 @@ import { StartPointNode, getTemplate, isPlayerTemplate } from 'cleo';
 import type { ControllerNode, Node } from 'cleo';
 import type { HostCertificate } from './devCertificate';
 import { HostListener } from './hostListener';
-import { HostRuntime } from './hostRuntime';
+import { HostRuntime, type HostGameFiles } from './hostRuntime';
 import { packExampleGame } from './exampleGame';
 import { buildExampleWeb, type WebBuild } from './webBuild';
 import { JoinTokenVerifier } from './joinToken';
@@ -32,6 +32,9 @@ import { createLifecycle, type HostLifecycle } from './lifecycle';
 import { bufferSource } from '../../studio/src/player/gameSource';
 import { readGameHeader } from '../../studio/src/player/unpack';
 import { withGameDefaults, type HostSettings, type SessionSpec } from './settings';
+
+/** The pack files a packed game.bin may name beside it: `packs/<20 hex digits>.bin`, and nothing else. */
+const PACK_FILE = /^packs\/[0-9a-f]{20}\.bin$/;
 
 export type HostState = 'starting' | 'ready' | 'allocated' | 'running' | 'draining' | 'ended';
 
@@ -55,7 +58,7 @@ export interface StartHostOptions {
     /** What "exit" means: the CLI exits the process; tests get told. */
     exit?: (code: number) => void;
     /** The application itself, instead of settings.application's file (the dev host: Studio sends it). */
-    game?: { bin: Uint8Array; scripts?: string };
+    game?: HostGameFiles & { bin: Uint8Array };
 }
 
 export interface HostStatus {
@@ -221,18 +224,27 @@ export class HostApp {
         if (options.game || settings.game || settings.example) {
             let bin: Uint8Array;
             let scripts: string | undefined;
+            let packs: HostGameFiles['packs'];
             if (options.game) {
                 bin = options.game.bin;
                 scripts = options.game.scripts;
+                packs = options.game.packs;
             } else if (settings.game) {
                 bin = new Uint8Array(readFileSync(settings.game));
                 const scriptsPath = settings.scripts ?? path.join(path.dirname(settings.game), 'game.scripts.js');
                 if (existsSync(scriptsPath)) scripts = readFileSync(scriptsPath, 'utf8');
+                // A packed game.bin keeps its data in the pack files beside it (packs/<hash>.bin), read as they are needed.
+                const dir = path.dirname(settings.game);
+                packs = (file: string) => {
+                    if (!PACK_FILE.test(file)) throw new Error(`game.bin names a pack file this host will not open: ${file}`);
+                    return new Uint8Array(readFileSync(path.join(dir, file)));
+                };
             } else if (settings.serve) {
                 log('info', `publishing ${settings.example} as a web game`);
                 web = await buildExampleWeb(settings.example!);
                 bin = web.bin;
                 scripts = web.scripts;
+                packs = web.packs;
             } else {
                 log('info', `packing ${settings.example}`);
                 bin = await packExampleGame(settings.example!);
@@ -240,9 +252,9 @@ export class HostApp {
             const t0 = performance.now();
             // The application's own NetSync settings decide what the flags and environment left open — the tick rate
             // too, which the runtime needs from the start.
-            const header = await readGameHeader(bufferSource(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer));
+            const header = await readGameHeader(bufferSource(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer), null, { indexOnly: true });
             const tickRate = withGameDefaults(settings, (header.manifest as any).config?.netsync).tickRate;
-            runtime = await HostRuntime.open({ bin, scripts }, { tickRate, physicsBackend: settings.physics, logging: settings.verbose });
+            runtime = await HostRuntime.open({ bin, scripts, packs }, { tickRate, physicsBackend: settings.physics, logging: settings.verbose });
             contentHash = runtime.contentHash ?? await hashContent([bin]);
             log('info', `game loaded in ${Math.round(performance.now() - t0)} ms: scene "${runtime.sceneName}", ${[...runtime.scene.nodes].length} nodes, physics ${runtime.engine.physics.backend}`);
             runtime.onSceneStarted = (name) => log('info', `scene "${name}" started`);

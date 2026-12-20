@@ -4,7 +4,7 @@
 //
 //   cleo-host.mjs, cleo-allocator.mjs, chunks/    the host and the allocator + gateway (npm run build:host)
 //   package.json                                  their npm dependencies (the WebTransport addon is native)
-//   game/game.bin, game/game.scripts.js           the application
+//   game/game.bin, game/packs/, game/game.scripts.js   the application (its pack files, when game.bin keeps its data in packs)
 //   Dockerfile                                    the container image: node:24-trixie-slim (glibc ≥ 2.38)
 //   docker-compose.yml, netsync.hosting.json      one VPS: two warm hosts and the allocator + gateway on 443
 //   deploy/cleo-host@.service                     one VPS without Docker: systemd, one unit per host
@@ -32,6 +32,8 @@ export interface PublishHostInput {
     /** The application, as published for the web. */
     bin: Uint8Array;
     scripts: string;
+    /** The pack files a packed game.bin keeps its data in, by their paths beside it (`packs/<hash>.bin`). */
+    packs?: ReadonlyMap<string, Uint8Array>;
     /** A name for the image and services: lowercase, digits and dashes. */
     name: string;
     /** The built host's files by path (cleo-host.mjs, chunks/…); default: read from HOST_DIST. */
@@ -45,6 +47,7 @@ export function publishHostFiles(input: PublishHostInput): Map<string, Uint8Arra
     const text = (p: string, s: string) => files.set(p, new TextEncoder().encode(s));
     for (const [p, bytes] of input.hostFiles ?? readHostDist()) if (!p.endsWith('.map')) files.set(p, bytes);
     files.set('game/game.bin', input.bin);
+    for (const [file, bytes] of input.packs ?? []) files.set(`game/${file}`, bytes);
     text('game/game.scripts.js', input.scripts);
     text('package.json', JSON.stringify({
         name: `${name}-host`, private: true, type: 'module',

@@ -12,6 +12,25 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Published applications load each scene's assets with the scene, from pack files.** A published application used to
+  read, before its first scene, every texture and sound it had and the clips, skins and foliage of every scene, so it
+  took as long to start as all of it took to read. Now each scene lists the textures, sounds and animation clips it
+  needs, and the application loads them as the scene loads (or as `App.preloadScene` builds it), and lets go of them
+  once a scene that needs none of them has taken its place. What any scene may need loads at start: the templates'
+  (a script may spawn one anywhere), the asset table's, the faces', the splash's and the surfaces' sounds. A texture or
+  sound a script names that no scene uses loads the moment it is asked for, shows a moment late and is named in the
+  browser console; Options ▸ Project ▸ Published application ▸ **Load everything at start** keeps the old way.
+  The data is no longer one `game.bin` either. `game.bin` is an index, and the data is in the `packs/` beside it:
+  files of at most 24 MiB, which every common static host takes (Cloudflare Pages: 25 MiB), each named by its content
+  (`packs/<hash>.bin`), laid out by which scene needs it. A host can let browsers keep the packs for good (the
+  published `_headers` says so), a republish leaves the packs of the scenes it did not change as they were, and a
+  returning player downloads only the new ones. A long video or a large texture is cut across packs and read back
+  joined; a web build's media worker and the desktop protocol play a video from its parts
+  (`cleo-media/<length>/<name>?parts=…`). The NetSync host reads a game.bin's packs beside it (`--game`), and
+  `publish-host` copies them. A GI bake only a template uses now ships, and the clips of models nothing places no
+  longer do. Engine: `TextureManager.setTextureLoader` and `releaseTexture`, `AudioManager.setSoundLoader`,
+  `requestSound` and `hasSound` *(experimental)*. Layout version 3, player contract 109.
+
 - **Common Controls: a viewer's cameras and tools in one prefab.** The Orbit, Fly and Map cameras, the Walkthrough
   visitor, the Inspector, the Measure tool, the Viewpoints bar and its Viewpoints, and Hotspots with their card are one
   prefab, **Common Controls**, in the Prefabs tab's **Tools**. Each is a row of its Contents, dragged on its own, and
@@ -182,6 +201,11 @@ Sections written before that are generated commit lists.
   turns it off.
 
 ### Breaking changes
+
+- **Published applications use `game.bin` layout version 3**, whose data is in the `packs/` folder beside it: keep
+  the two together wherever the application is hosted. Rebuild the player (`npm run build:player`) before publishing,
+  and publish applications built before again: a player before contract 109 cannot read version 3, and this one
+  reads versions 1 and 2 as before. `HostRuntime.open` takes a packed game's `packs` beside its `bin`.
 
 - **Engine shutdown is final.** `CleoEngine.shutdown()` stops the frame loop and disposes the attached scene.
   Call `releaseScene()` first to keep ownership of a scene. Create a fresh engine after shutdown. Failed

@@ -9,14 +9,19 @@
 import { bringAutoloads, CleoEngine, GiBakeRegistry, Logger, InputSystem, restrictFeatures, setAbsentFeatureNames, setGameHost, setSaveStore, createMemorySaveStore, setScriptProvider, setScriptModuleProvider, resetScriptModules, setDataSourceConfig } from 'cleo';
 import type { Scene } from 'cleo';
 import { FixedTicker, realScheduler, type Scheduler } from '../../../src/netsync';
-import { bufferSource } from '../../studio/src/player/gameSource';
+import { bufferSource, packsSource } from '../../studio/src/player/gameSource';
 import { readGameHeader } from '../../studio/src/player/unpack';
 import { buildGameScene, installGameContent, type GameContentSource } from '../../studio/src/player/gameContent';
 import { PLAYER_CONTRACT } from '../../studio/src/features/publish/pack';
 
-/** A published application, as files: game.bin and, when its scripts were extracted at publish, game.scripts.js. */
+/**
+ * A published application, as files: game.bin, the pack files beside it when it keeps its data in packs (a packed
+ * game.bin, layout version 3: `packs/<hash>.bin`), and, when its scripts were extracted at publish, game.scripts.js.
+ */
 export interface HostGameFiles {
     bin: ArrayBuffer | Uint8Array;
+    /** Each pack file by its path beside game.bin (`packs/<hash>.bin`), or what reads one. */
+    packs?: ReadonlyMap<string, Uint8Array> | ((file: string) => Uint8Array);
     /** The text of game.scripts.js. Absent for a pack that kept its scripts in the scenes (Play in window). */
     scripts?: string;
 }
@@ -90,7 +95,17 @@ export class HostRuntime {
         const bytes = files.bin instanceof Uint8Array ? files.bin : new Uint8Array(files.bin);
         const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
         const source = bufferSource(buffer);
-        const header = await readGameHeader(source);
+        const packOf = (file: string): Uint8Array => {
+            const bytes = typeof files.packs === 'function' ? files.packs(file) : files.packs?.get(file);
+            if (!bytes) throw new Error(`The application's pack file ${file} is missing: copy the packs/ folder beside game.bin.`);
+            return bytes;
+        };
+        const header = await readGameHeader(source, null, {
+            openPacks: packs => packsSource(packs, pack => {
+                const bytes = packOf(pack.file);
+                return bufferSource(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, false);
+            }),
+        });
         const data = header.manifest as any;
         if (typeof data.contract === 'number' && data.contract > PLAYER_CONTRACT) {
             throw new Error(`This game was published for game format v${data.contract}; this host understands v${PLAYER_CONTRACT}.`);
@@ -116,7 +131,7 @@ export class HostRuntime {
 
         // A new application: no script module evaluated for an application this process ran before may carry over.
         resetScriptModules();
-        const content: GameContentSource = { source, header, claimed: new Set() };
+        const content: GameContentSource = { source: header.source, header, claimed: new Set() };
         const runtime = new HostRuntime(engine, content, tickRate, options.scheduler ?? realScheduler);
         // A host has no camera: the application's simulation range is measured from the players' characters instead,
         // so a crate far from every player rests frozen (none connected: nothing freezes).

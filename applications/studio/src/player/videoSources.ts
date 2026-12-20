@@ -4,10 +4,12 @@
 //
 //   blob    Play in window: a slice of the stored Blob (nothing read until the video asks).
 //   buffer  game.bin is in memory already: a Blob over that part of it.
-//   range   the desktop application (game://): game.bin?slice=<offset>-<length>, which gameProtocol.js answers by range.
-//           A web build: the media worker's cleo-media/<offset>-<length>/… (features/publish/mediaWorker.ts), which
-//           reads game.bin by range for it. Where the worker cannot run (a page not served over HTTPS or localhost,
-//           a browser without service workers, an application published before it), the video is read whole first.
+//   range, packs
+//           cleo-media/<length>/<name>?parts=<url>@<offset>-<length>,…: the video as the stretches of game.bin, or of
+//           the pack files a packed game.bin keeps its data in (a long video is cut across several), that it lies in.
+//           The desktop application's protocol (gameProtocol.js) answers it by range; a web build's media worker
+//           (features/publish/mediaWorker.ts) reads the parts by range for it. Where the worker cannot run (a page not
+//           served over HTTPS or localhost, a browser without service workers), the video is read whole first.
 //
 // The engine asks by video id (core/assets/videoSources.ts) and gets the URL and the captions the pack carries.
 
@@ -65,12 +67,14 @@ async function wholeUrl(source: GameSource, blobStart: number, video: PackedVide
 async function videoUrl(source: GameSource, blobStart: number, video: PackedVideo): Promise<{ url: string; ranged: boolean }> {
   const o = blobStart + video.o
   const type = encodeURIComponent(video.mime)
-  if (source.kind === 'range' && source.url) {
-    if (location.protocol === 'game:') return { url: `${source.url}?slice=${o}-${video.l}&type=${type}`, ranged: true }
-    if (await mediaWorker()) {
-      const bin = new URL(source.url, location.href).href
-      return { url: `${MEDIA_PATH}/${o}-${video.l}/${fileNameOf(video)}?bin=${encodeURIComponent(bin)}&type=${type}`, ranged: true }
-    }
+  // Where the video's bytes are as files read by range: one stretch of game.bin, or of one or more pack files.
+  const parts = (source.kind === 'range' || source.kind === 'packs') ? source.partsOf?.(o, video.l) : undefined
+  if (parts?.length) {
+    // The desktop protocol and the web's media worker both serve the parts as one file of the video's own.
+    const list = parts.map(p => `${encodeURIComponent(new URL(p.url, location.href).href)}@${p.o}-${p.l}`).join(',')
+    const media = `${MEDIA_PATH}/${video.l}/${fileNameOf(video)}?parts=${list}&type=${type}`
+    if (location.protocol === 'game:') return { url: media, ranged: true }
+    if (await mediaWorker()) return { url: media, ranged: true }
   }
   return { url: await wholeUrl(source, blobStart, video), ranged: false }
 }

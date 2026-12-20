@@ -127,7 +127,7 @@ describe.skipIf(!built)('the published player build', () => {
     }
     // All the engine's code, with no shader text: the boot chunk alone was 19 MB with it. The ceiling is about shader
     // text, not a budget the code grows against: 4 MB was crossed by the animator's motion matching (2026-12-14), 4.25 MB
-    // by content read from a URL (2026-12-16).
+    // by content read from a URL (2026-12-16), 4.5 MB by loading each scene's assets with it from pack files (2026-12-20).
     // Nor the remote content worker, started only by a node that reads a capture or model file from a URL: it carries
     // the scan builders and the LAZ decompressor's WebAssembly inline.
     const remoteWorker = report['remote-content-worker.js']?.bytes ?? 0;
@@ -139,7 +139,7 @@ describe.skipIf(!built)('the published player build', () => {
     const ktx2Transcoder = build.features['ktx2-transcoder']?.bytes ?? 0;
     const codeBytes = Object.values(report).reduce((sum, c) => sum + c.bytes, 0) - build.features['physics-rapier'].bytes - build.features['physics-jolt'].bytes
       - remoteWorker - ifcReader - ktx2Transcoder;
-    expect(codeBytes).toBeLessThan(4.5e6);
+    expect(codeBytes).toBeLessThan(4.75e6);
     expect(Object.keys(library).length).toBeGreaterThan(100);
     expect(Object.keys(build.shaders!.modules).sort()).toEqual(Object.keys(library).sort());
     expect(library['wgsl/pbr.wgsl'].variants.pcf.wgsl).toMatch(/@fragment/);

@@ -174,7 +174,7 @@ function gameReadme(name) {
     'It needs Node.js 22.12 or later. The first `npm start` downloads the Electron runtime (over 100 MB).',
     '',
     'This opens the application in an Electron window. All application data — scenes, meshes and textures —',
-    'is packed into `game.bin`, which `game.js` reads over the `game://` scheme `main.js` serves.',
+    'is packed into `game.bin` and the `packs/` beside it, which `game.js` reads over the `game://` scheme `main.js` serves.',
     '',
     'Saves are kept outside this folder, in the player\'s app data (`saves/` under the folder',
     '`window.json` names as `savesFolder`), so an update or a reinstall keeps them.',
@@ -245,6 +245,10 @@ const GAME_INSTALLER_NSH = `!include nsDialogs.nsh
 const WEB_HEADERS = `/*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
+/packs/*
+  Cache-Control: public, max-age=31536000, immutable
+/game.bin
+  Cache-Control: no-cache
 `;
 
 module.exports = {

@@ -8,16 +8,42 @@
 import { Scene, Logger, GiBakeRegistry, registerTemplates, addScriptModuleSources, parseRuntimeScene, parseRuntimeSceneSliced, registerAssetTable, SharedGeometry, parseGeometry, nextFrame, setPayloadResolver } from 'cleo';
 import type { PackManifest } from '../features/publish/pack';
 import type { GameSource } from './gameSource';
-import { inflateSceneGeometry, inflateTerrainData, inflateTilemapData, readChunkSet, collectSceneRefs, keySharedModels, type GameHeader, type SceneRefs } from './unpack';
+import { inflateSceneGeometry, inflateTerrainData, inflateTilemapData, readChunkSet, collectSceneRefs, keySharedModels, readSceneJson, sceneDeps, bootDeps, loadAnimationAssets, releaseAnimationAssets, type GameHeader, type SceneRefs } from './unpack';
+import { Residency } from './assetResidency';
 import { attachSharedAnimations, attachSharedAnimationSteps, attachTemplateAnimations } from './animations';
 import { decodeChunk } from './chunkDecode';
 
 /** Where an application's bytes are, and which geometry chunks have already been handed to the engine (see readChunkSet). */
 export interface GameContentSource {
+  /** Where the chunks are read from: the header's own source (GameHeader.source). */
   source: GameSource;
   header: GameHeader;
   /** Shared across reads, so a buffer-backed source copies a geometry the engine already holds a view of. */
   claimed: Set<string>;
+  /** Whose animation clips are loaded (a version 3 pack reads each asset's when a scene needs it): made on first use. */
+  animations?: Residency;
+}
+
+/** The animation clips loaded for each owner (the boot set, each scene built), and read when one first needs them. */
+function animationsOf(at: GameContentSource): Residency {
+  at.animations ??= new Residency({
+    load: id => loadAnimationAssets(at.header, [id]),
+    release: id => releaseAnimationAssets(at.header, [id]),
+  });
+  return at.animations;
+}
+
+/**
+ * Let `owner` (what {@link buildGameScene} returned) go of the clips its scene needed: those no other scene alive and
+ * not the boot set needs are let go of, and read again by the next scene that does.
+ */
+export function releaseSceneContent(at: GameContentSource, owner: string): void {
+  at.animations?.drop(owner);
+}
+
+/** Hand the clips `from` holds to `to` (a scene built ahead of time, entered under another owner). */
+export function transferSceneContent(at: GameContentSource, from: string, to: string): void {
+  at.animations?.transfer(from, to);
 }
 
 /**
@@ -37,7 +63,11 @@ export async function installGameContent(at: GameContentSource): Promise<Set<str
     templateRefs.chunks.push(...refs.chunks);
     templateRefs.giBakeIds.push(...refs.giBakeIds);
   }
-  const templateChunks = await readChunkSet(at.source, at.header, templateRefs, at.claimed);
+  // The templates' clips (and any the boot set needs) before they are baked into the templates below.
+  const [templateChunks] = await Promise.all([
+    readChunkSet(at.source, at.header, templateRefs, at.claimed),
+    animationsOf(at).hold('boot', bootDeps(at.header).animations ?? []),
+  ]);
   for (const t of (data.templates ?? [])) inflateSceneGeometry(t.node, templateChunks);
   const permanentBakes = new Set<string>();
   for (const b of templateChunks.giBakes) { GiBakeRegistry.set(b.id, b.bytes); permanentBakes.add(b.id); }
@@ -79,7 +109,8 @@ export function installScanSources(at: GameContentSource, data: PackManifest): v
 export type SceneBuildStage = (fraction: number, name: string) => Promise<void>;
 
 /**
- * Build scene `id` as a Scene, parsed but not started: its JSON copied fresh (the manifest's stays refs only),
+ * Build scene `id` as a Scene, parsed but not started: its JSON copied fresh (the manifest's stays refs only, and a
+ * version 3 pack's is read from its record), the clips its characters play loaded for `options.owner`,
  * its geometry, terrain and tilemap chunks read and inflated, its GI captures registered, parsed through the save
  * session (a scene the player comes back to has its Saved nodes put back), and the shared clips retargeted onto
  * its characters. Returns null when the application has no such scene, or when `signal` aborted before it was parsed.
@@ -98,20 +129,29 @@ export async function buildGameScene(
      * (App.preloadScene): `budgetMs` a slice, 4 by default.
      */
     sliced?: boolean | { budgetMs?: number };
+    /**
+     * Who holds the clips the scene needs (`scene:<id>` by default): {@link releaseSceneContent} lets them go when the
+     * scene is left.
+     */
+    owner?: string;
   } = {},
-): Promise<{ scene: Scene; giBakeIds: string[] } | null> {
+): Promise<{ scene: Scene; giBakeIds: string[]; owner: string } | null> {
   const data = at.header.manifest as PackManifest & Record<string, any>;
   const entry = data.scenes?.[id];
   if (!entry) return null;
   const { signal } = options;
+  const owner = options.owner ?? `scene:${id}`;
   await stage?.(0.1, 'Loading scene data');
-  const json = structuredClone(entry.scene);
+  // Its clips while its JSON and chunks are read: they are attached after it is parsed.
+  const clips = animationsOf(at).hold(owner, sceneDeps(at.header, id).animations ?? []);
+  const json = await readSceneJson(at.header, id);
+  if (json === undefined) { releaseSceneContent(at, owner); return null; }
   // Held for the whole build: a geometry found resident now stays so even if its other users go meanwhile.
   const shared = SharedGeometry.hold(keySharedModels(json));
   try {
     const refs = collectSceneRefs(json, data, { resident: key => shared.resident(key) });
-    const chunks = await readChunkSet(at.source, at.header, refs, at.claimed);
-    if (signal?.aborted) return null;
+    const [chunks] = await Promise.all([readChunkSet(at.source, at.header, refs, at.claimed), clips]);
+    if (signal?.aborted) { releaseSceneContent(at, owner); return null; }
     await stage?.(0.3, 'Unpacking models');
     inflateSceneGeometry(json, chunks, {
       resident: key => shared.resident(key),
@@ -121,7 +161,7 @@ export async function buildGameScene(
     await inflateTerrainData(json, chunks);
     await inflateTilemapData(json, chunks);
     await stage?.(0.6, 'Building the scene');
-    if (signal?.aborted) return null;
+    if (signal?.aborted) { releaseSceneContent(at, owner); return null; }
     // This scene's GI captures, before its volumes parse: a volume loads its capture instead of capturing again.
     for (const b of chunks.giBakes) GiBakeRegistry.set(b.id, b.bytes);
     prepare?.(json);
@@ -132,12 +172,13 @@ export async function buildGameScene(
       const budgetMs = typeof options.sliced === 'object' ? options.sliced.budgetMs : undefined;
       if (!await parseRuntimeSceneSliced(scene, { scene: json, textures: [] }, id, true, { signal, budgetMs })) {
         scene.dispose();
+        releaseSceneContent(at, owner);
         return null;
       }
       // Shared clips are not in the serialized scene by design; retarget after parse, before start. A model a frame.
       for (const _ of attachSharedAnimationSteps(scene, data)) {
         await nextFrame();
-        if (signal?.aborted) { scene.dispose(); return null; }
+        if (signal?.aborted) { scene.dispose(); releaseSceneContent(at, owner); return null; }
       }
     } else {
       parseRuntimeScene(scene, { scene: json, textures: [] }, id, true);
@@ -145,7 +186,7 @@ export async function buildGameScene(
       attachSharedAnimations(scene, data);
     }
     Logger.info(`scene "${entry.name}" nodes=${[...scene.nodes].length}`, 'Player');
-    return { scene, giBakeIds: chunks.giBakes.map(b => b.id) };
+    return { scene, giBakeIds: chunks.giBakes.map(b => b.id), owner };
   } finally {
     // Parsed: every model that wanted a geometry holds it now. What none took goes.
     shared.release();

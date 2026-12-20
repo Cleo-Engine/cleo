@@ -20,8 +20,11 @@ export type PublishedAnimations = {
    * clip's `poseOffset` edit names one by id, the rig itself is not shipped, and a missing pose means the
    * published application plays the clip with the offset silently absent. Optional and additive — an older bundle
    * simply has no posed clips.
+   *
+   * A version 3 pack keeps each asset's clips in a record read when a scene needs it (unpack.ts loadAnimationAssets):
+   * an asset whose clips are not loaded has no `clips`, and plays nothing until they are.
    */
-  animations?: { id: string; name: string; clips: Animation[]; sourceSkin: any; poses?: { id: string; bones: PoseBone[] }[] }[];
+  animations?: { id: string; name: string; clips?: Animation[]; sourceSkin?: any; poses?: { id: string; bones: PoseBone[] }[] }[];
   /** model asset id -> the animation asset ids it plays. */
   modelAnimations?: Record<string, string[]>;
   /**
@@ -94,7 +97,7 @@ function resolveFor(
   const clips: Animation[] = [];
   for (const id of data.modelAnimations?.[modelId] ?? []) {
     const asset = assetById.get(id);
-    if (!asset) continue;
+    if (!asset?.clips) continue;
     const sourceSkin = loadSkin(asset.sourceSkin);
     // The clip edit stack, in source-rig space, BEFORE anything reads the clips. Mirrors
     // `animationResolve.ts` exactly — see there for why it cannot run after `buildBoneMapping`, which
@@ -102,7 +105,7 @@ function resolveFor(
     // artist previewed, and a difference here is only ever discovered by playing the exported application.
     const poses = asset.poses?.length ? new Map(asset.poses.map(p => [p.id, p.bones])) : undefined;
     const editCtx = { skin: sourceSkin ?? ({ joints: [] } as Skin), poses };
-    const edited = asset.clips.map(c => applyClipEdits(c, (c as { edits?: ClipEdit[] }).edits, editCtx));
+    const edited = asset.clips!.map(c => applyClipEdits(c, (c as { edits?: ClipEdit[] }).edits, editCtx));
     if (!sourceSkin) { clips.push(...edited.map(c => ({ ...c }))); continue; }
     try {
       // One mapping per asset — every clip in it shares the source skeleton.

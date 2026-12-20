@@ -111,9 +111,11 @@ admin prompt, no restart of anything but the application.
   can never stop the application from starting.
 - **Feed:** a `content.json` beside the installers: `{ version, contract, url, sha512, size, notes }`. The
   publish step writes it whenever it writes the installer.
-- **Smaller still, later:** game.bin is a blob region addressed by offset and length. A patch could ship only
-  the chunks whose bytes changed and the new manifest, assembled into a full `game.bin` locally, and checked with
-  the same sha512. Worth doing once applications are large; the whole-file patch comes first.
+- **Smaller still:** since layout version 3 (docs/reference/file-formats.md), game.bin is an index and the data is in
+  pack files named by their content (`packs/<hash>.bin`); a publish that leaves a scene alone leaves its packs as they
+  were. A patch is then the new index and only the packs the installed application lacks, each checked against its
+  own name, and `content.json` lists the packs with their sizes. The whole-index check (its sha512 and
+  `contentHash`) stays as above.
 
 ## 5. Web
 
@@ -124,8 +126,10 @@ is missing is the running page knowing, and caches not serving a stale `game.bin
   every few minutes; a different `contentHash` raises `App.updates` (`available`), and `App.updates.restart()`
   reloads. Same script API as the desktop, so an application's update prompt works on both.
 - **Cache busting:** `index.html` loads `game.bin?h=<contentHash>` and the player chunks by their hashed names
-  (they already are). `_headers` gives `index.html` and `version.json` `Cache-Control: no-cache`, and the hashed
-  files a long `max-age, immutable`.
+  (they already are), and game.bin names its pack files by their content (`packs/<hash>.bin`, layout version 3).
+  `_headers` gives `index.html`, `game.bin` and `version.json` `Cache-Control: no-cache`, and the hashed files, the
+  packs among them (a publish writes that much already), a long `max-age, immutable`. A returning player then
+  downloads only the packs that changed.
 - **Offline / installable (later):** a service worker can keep the last build for offline play and update it in
   the background. Not before there is an application that needs it.
 

@@ -142,6 +142,11 @@ export default function PublishedGameOptions() {
         <Field label='Only used shaders' labelClassName={OPTION_LABEL}>
           <span className='flex flex-1'><Toggle checked={w.onlyUsedShaders} onChange={v => setWindow({ onlyUsedShaders: v })} /></span>
         </Field>
+        <Field label='Load everything at start' labelClassName={OPTION_LABEL}
+          hint={'Off: each scene\'s textures, sounds and animations load with it, and what the next scene does not use is let go of. ' +
+            'On: every scene\'s load as the application starts and stay, for scripts that name assets no scene uses.'}>
+          <span className='flex flex-1'><Toggle checked={!!w.loadEverythingAtStart} onChange={v => setWindow({ loadEverythingAtStart: v })} /></span>
+        </Field>
         <Field label='Physics backend' labelClassName={OPTION_LABEL}>
           <Select className='flex-1' value={physicsBackend} onChange={e => setPhysics(e.target.value as PhysicsBackendSetting)}>
             {PHYSICS_BACKENDS.map(b => (

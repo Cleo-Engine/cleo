@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { packGameBin } from '../../applications/studio/src/features/publish/pack';
+import { packGameBinV3, storeChunks } from '../../applications/studio/src/features/publish/pack';
 import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/studio/src/features/publish/playerManifest';
 import { selectShaders } from '../../applications/studio/src/features/publish/shaderSelection';
 import { collectPrograms } from '../../applications/studio/src/features/publish/collectProgramUsage';
@@ -235,6 +235,9 @@ function gameData(c: SmokeCase, enabled: ReadonlySet<string>) {
   return {
     textureBytes: [{ id: 'smoke-checker.png', bytes: png(2, 2), mime: 'image/png', config: {} }],
     soundBytes: [{ id: 'smoke-tone.wav', bytes: wav(), mime: 'audio/wav', settings: { preload: true } }],
+    // What the main scene needs loaded with it (layout version 3), as a publish lists it: the player loads these with
+    // the scene and lets them go when a scene that needs none of them takes its place.
+    deps: { boot: {}, scenes: { main: { textures: ['smoke-checker.png'], sounds: ['smoke-tone.wav'] } } },
     version: 2,
     entry: 'main',
     scenes: {
@@ -264,12 +267,12 @@ function gameData(c: SmokeCase, enabled: ReadonlySet<string>) {
 }
 
 /** Write every case's application folder under `out`; returns each folder with the player files and bytes it ships. */
-export function writeSmokeGames(out: string) {
+export async function writeSmokeGames(out: string) {
   const build: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'));
   const indexHtml = readFileSync(path.join(PLAYER, 'index.html'), 'utf8');
   const library = JSON.parse(readFileSync(path.join(PLAYER, build.shaders!.file), 'utf8')).modules;
   rmSync(out, { recursive: true, force: true });
-  return CASES.map(c => {
+  return Promise.all(CASES.map(async c => {
     const dir = path.join(out, c.name);
     mkdirSync(dir, { recursive: true });
     const enabled = enabledFeatures(FEATURE_PRESETS.find(p => p.id === c.preset)?.disabled ?? []);
@@ -302,9 +305,16 @@ export function writeSmokeGames(out: string) {
     writeFileSync(path.join(dir, CLEO_LOGO_FILES.logoPixels), readFileSync(path.join(BRAND, 'logo-pixel.png')));
     writeFileSync(path.join(dir, CLEO_BRAND_FONT.font), readFileSync(path.join(BRAND, 'outfit.ttf')));
     writeFileSync(path.join(dir, CLEO_BRAND_FONT.license), readFileSync(path.join(BRAND, 'outfit-OFL.txt')));
-    const bin = Buffer.from(packGameBin(data).buffer);
+    // Packed as a publish packs it (layout version 3), into small packs so a read crosses from one into the next.
+    const packed = await packGameBinV3(data, storeChunks, { maxPack: 64 * 1024 });
+    const bin = Buffer.from(packed.buffer);
     bytes += bin.byteLength;
     writeFileSync(path.join(dir, 'game.bin'), bin);
+    for (const p of packed.packs) {
+      mkdirSync(path.dirname(path.join(dir, p.file)), { recursive: true });
+      writeFileSync(path.join(dir, p.file), p.bytes);
+      bytes += p.bytes.byteLength;
+    }
     writeFileSync(path.join(dir, 'game.scripts.js'),
       `window.CLEO_GAME_SCRIPTS = {};\nwindow.CLEO_GAME_MODULES = {};\n${SCENE_WATCH}\nwindow.CLEO_GAME_SCRIPTS['probe'] = ${probe(c.worker === 'on')};\n`
       + (c.startup ? `window.CLEO_GAME_MODULES['/Boot/Smoke'] = ${STARTUP_SCRIPT};\n` : ''));
@@ -314,9 +324,9 @@ export function writeSmokeGames(out: string) {
     writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: `cleo-smoke-${c.name}`, version: '0.0.0', main: 'main.js' }));
     return { ...c, dir, files: files.length, bytes, decals: enabled.has('decals'), fog: enabled.has('volumetricFog'),
              parts: parts.filter(id => !id.startsWith('physics-')) };
-  });
+  }));
 }
 
 // vite-node runs this file as the script.
 const out = process.argv[2];
-if (out) writeFileSync(path.join(out, '..', 'smoke-cases.json'), JSON.stringify(writeSmokeGames(out), null, 2));
+if (out) writeFileSync(path.join(out, '..', 'smoke-cases.json'), JSON.stringify(await writeSmokeGames(out), null, 2));

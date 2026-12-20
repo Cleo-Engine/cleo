@@ -186,21 +186,26 @@ machine and reads unchanged.
 
 ---
 
-## Published game — `game.bin`
+## Published game — `game.bin` and `packs/`
 
-What **Publish** writes alongside `index.html` and `game.js`.
+What **Publish** writes alongside `index.html` and `game.js`: `game.bin`, the index of the application's data, and
+the `packs/` folder beside it, which holds the data.
 
-- Magic `CLEOPAK1`, then the layout version: `PACK_VERSION = 1` (uncompressed: Play in window, tests, tools) or
-  `PACK_VERSION_COMPRESSED = 2` (what a publish writes).
+- Magic `CLEOPAK1`, then the layout version:
+  - `PACK_VERSION = 1`: uncompressed, used by tests and tools;
+  - `PACK_VERSION_COMPRESSED = 2`: what a publish wrote before version 3;
+  - `PACK_VERSION_PACKED = 3`: what a publish and Play in window write now (see below).
 - A 4-byte-aligned chunk blob with a JSON manifest.
 - Every chunk sits at a 4-byte-aligned offset, so a typed array maps straight onto the bytes read, with no parse
   step.
-- A running game never holds the whole file. It reads the header and manifest, then the byte ranges it needs:
-  each texture and sound once, a scene's chunks when that scene loads. A scene's chunks are named by the refs in
-  its own JSON (`geometryRef`, `*Chunk`, `giVolume.bakeId`), so the manifest carries no per-scene index.
+- A running application never holds the whole file. It reads the header and manifest, then the byte ranges it needs.
+  - Versions 1 and 2 read each texture and sound once at boot, and a scene's chunks when that scene loads.
+  - Version 3 reads each scene's textures, sounds and clips with the scene, and lets go of them when a scene that
+    does not need them takes its place.
+  - A scene's chunks are named by the refs in its own JSON (`geometryRef`, `*Chunk`, `giVolume.bakeId`).
 
-`PACK_VERSION` governs the **container layout**. A player reads both versions, so games published as version 1
-keep loading.
+`PACK_VERSION` governs the **container layout**. A player reads every version, so applications published with an
+earlier one keep loading.
 
 **Version 2** is version 1 compressed losslessly, so the reader ends with what version 1 carries:
 
@@ -219,6 +224,55 @@ keep loading.
   A reference without `c` is stored as it is. Textures, sounds and GI bakes always are, because the player reads
   them by range straight into a `Blob`.
 - A texture may be `image/webp`: a PNG re-encoded losslessly, and only when it decodes to the same pixels.
+
+**Version 3** keeps version 2's compression and changes three things: what the manifest holds, where the chunks lie,
+and, in its packed form, which file they are in.
+
+- **The manifest is an index.** It no longer carries the bodies of the scenes, the templates, the asset table, the
+  animation clips or the shader library. Each of those is a **record** (`{ json, payloads? }`): its JSON is one
+  DEFLATEd chunk, its bulk payloads another, an arena of its own like version 2's one `payloads`. The player reads a
+  record when it needs it.
+  - `scenes[id]`: `{ name, render?, body, deps }`; there is no `scene` any more.
+  - `boot`: `{ body, deps }`, the record `{ templates, assets }` and what the application needs before any scene.
+    The reader puts `templates` and `assets` back on the manifest as versions 1 and 2 carry them.
+  - `animations[i]`: `{ id, name, body }`, the asset's `clips`, `sourceSkin` and `poses`.
+  - `shadersBody`: the shader library as one DEFLATEd JSON chunk.
+  - `uiTextures`: the textures a UI image shows, across every scene and template.
+- **Each scene and the boot set say what they need.** `deps` lists, by asset id:
+  - `textures`, `sounds` and `animations`, which the player loads before the scene starts;
+  - `giBakes`, which the scene reads with its chunks as before.
+
+  Scans and videos are not listed: they are read a part at a time while they show. The boot set is what any scene
+  may need: the templates' (a script may instantiate one anywhere), the asset table's, the faces', the splash's, the
+  surfaces' samples and the project's own render settings'. The publish option **Load everything at start**
+  (`config.loading: 'all'`) has the player load every scene's at boot and keep them.
+- **Chunks lie by who needs them.** Chunks are grouped, in this order:
+  1. the boot set;
+  2. the records' JSON (`records`);
+  3. the entry scene, then the other scenes in the project's order;
+  4. the chunks a set of scenes shares;
+  5. each scan's or video's (`asset:<id>`);
+  6. the rest.
+
+  A record's JSON holds the offsets of the chunks it names, which move whenever anything before them grows, so the
+  records come last, after everything they name has its offset.
+- **Packed:** `packs` lists `{ file, start, length }`. The blob region is a virtual address space laid over pack
+  files beside game.bin, `packs/<the first 20 hex digits of the SHA-256 of its bytes>.bin`. A chunk's offset is into
+  that space, and `blobStart` is 0.
+  - Each group starts a pack, filled until the next chunk would pass `maxPack` (24 MiB). Scene groups and shared
+    groups under 1 MiB share packs.
+  - A chunk larger than a pack (a long video, a large texture) is cut across consecutive packs of exactly `maxPack`
+    bytes and read back joined.
+  - No pack holds an offset into the address space. So a publish that leaves a scene alone leaves its packs, and
+    their names, as they were, and a host or browser that has them keeps them.
+- **The fingerprint.** `contentHash` of a packed game.bin is taken over the index alone, which names every pack by
+  its hash. An inline one's is taken over the index and the blob, as before.
+- **Inline:** without `packs`, the blob follows the index in the same file, as in versions 1 and 2. Play in window
+  and the dev host use it.
+
+A video in a packed game.bin plays from the stretches it lies in, through
+`cleo-media/<length>/<name>?parts=<url>@<offset>-<length>,…`: the web build's media worker and the desktop protocol
+both answer it by range.
 
 A mesh's geometry may carry `lightmapUVs`, its lightmap uv set (2 floats a vertex), packed like the other
 attributes. A GI Volume's `occlusion` names its baked occlusion maps by `bakeId`, a `.cgao` in the `giBakes`
@@ -302,7 +356,9 @@ manifest contract is newer than itself.
 | 61 | `ReverbZoneNode` (`reverbZone`), the project's environment (`config.audio.environment`) on the environment aux, a Sound node's occlusion (`occlusion`, `occlusionLayers`, `occludedCutoff`, `occludedVolume`) with the HRTF budget, and an ambient Sound node's area (`area`) *(a v60 player loads every reverb zone as a plain node, so caves and halls sound like the open air, never muffles a sound behind a wall, and plays every ambient sound over the whole scene)* |
 | 62 | Sound surfaces (`config.audio.surfaces`, `config.audio.defaultSurface`), `FootstepsNode` (`footsteps`), a collider's `surface` and `impactSounds`, water's and a landscape material's sound surfaces, and impact sounds *(a v61 player has no surfaces: it loads every Footsteps node as a plain node, so characters walk in silence, and nothing knocks when it falls)* |
 | 63 | `MusicNode` (`music`: adaptive music, an embedded piece of music) and the `audio` event channel *(a v62 player loads every Music node as a plain node: the game plays no music, and no `@onMusicEvent` ever fires)* |
-| **64** | `DialogueNode` (`dialogue`), captions (`config.audio.captions`, a sample's `caption`, the player's choice in save slot `player-prefs`) *(a v63 player loads every Dialogue node as a plain node: nothing is said, and no caption ever shows)* |
+| 64 | `DialogueNode` (`dialogue`), captions (`config.audio.captions`, a sample's `caption`, the player's choice in save slot `player-prefs`) *(a v63 player loads every Dialogue node as a plain node: nothing is said, and no caption ever shows)* |
+| … | Contracts 65 to 107 are described in `applications/studio/src/features/publish/playerContract.json`'s `_comment` |
+| **109** | Layout version 3: game.bin is an index whose scenes, templates, asset table, clips and shader library are records read as needed, each scene and the boot set list what they need (`deps`), and a publish keeps the data in pack files (`packs`). v108 is the motion database's tag spans *(a v107 player refuses version 3: "Unsupported application pack version 3")* |
 
 ### What a build strips
 

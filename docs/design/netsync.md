@@ -901,7 +901,9 @@ Phase-2 findings:
 - **Content hash** is carried in the pack: `packGameBin` writes `manifest.contentHash`, a 64-bit fingerprint
   of the manifest and every chunk's bytes, so a browser peer reads it from the header instead of hashing the
   file. The manifest alone is not enough (its chunk refs are offsets and lengths, blind to a same-size edit).
-  `cleo-host` uses it, and hashes the whole file (SHA-256) only for packs made before it existed.
+  `cleo-host` uses it, and hashes the whole file (SHA-256) only for packs made before it existed. A packed game.bin
+  (layout version 3, its data in pack files named by their content) takes the hash over its index alone, which names
+  every pack: host and players read the same value.
 - **The client fixed-tick mode moved to phase 5**, where prediction is its first user; building it now would
   mean guessing its requirements. The scene input-source change moved to phase 4 for the same reason.
 - Script modules are reset per application (`resetScriptModules`): a host process that ran one application must not leak

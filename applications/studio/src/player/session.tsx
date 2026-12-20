@@ -180,7 +180,7 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
     // Gaussian Splats sort in a worker, as in Studio's viewport.
     installSplatSortWorker();
     handle = await bootPlayer({
-      source,
+      source: header.source,
       header,
       logging: true,
       saveStore,

@@ -160,6 +160,8 @@ interface Voice {
 export class SoundNode extends Node implements BoundAssetTarget {
     private _mode: SoundMode;
     private _sampleId: string | null;
+    /** A play is waiting for its sample to be loaded (see _playOnceLoaded). */
+    private _awaitingSample = false;
     private _volume: number;
     private _loopMode: LoopMode;
     private _playOnStart: boolean;
@@ -267,7 +269,7 @@ export class SoundNode extends Node implements BoundAssetTarget {
     public play(options: SoundPlayOptions = {}): void {
         if (this._scene?.soundsEnabled === false && !this._auditioning) return;
         const sound = this._sample();
-        if (!sound) return;
+        if (!sound) { this._playOnceLoaded(options); return; }
         const now = audioNow();
         if (!options.restart && this._retrigger > 0 && now - this._lastPlay < this._retrigger) return;
 
@@ -841,6 +843,22 @@ export class SoundNode extends Node implements BoundAssetTarget {
     // -----------------------------------------------------------------------------------------------
     // Internals
     // -----------------------------------------------------------------------------------------------
+
+    /**
+     * The sample is not registered: one a published application loads late (AudioManager.setSoundLoader) plays once it
+     * is, if this node still plays it then.
+     */
+    private _playOnceLoaded(options: SoundPlayOptions): void {
+        const id = this.playingSampleId;
+        if (!id || this._awaitingSample) return;
+        const loading = AudioManager.Instance.requestSound(id);
+        if (!loading) return;
+        this._awaitingSample = true;
+        void loading.then(ok => {
+            this._awaitingSample = false;
+            if (ok && this.playingSampleId === id && this._scene) this.play(options);
+        });
+    }
 
     private _sample(): Sound | undefined {
         const id = this.playingSampleId;

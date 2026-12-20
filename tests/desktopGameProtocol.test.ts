@@ -151,6 +151,49 @@ describe('serveGame', () => {
     expect(h.fetched[0]).toMatch(/index\.html$/);
   });
 
+  it('reads pack files from disk by range, and nothing else under packs/', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'cleo-game-packs-'));
+    try {
+      mkdirSync(join(root, 'packs'));
+      const pack = new Uint8Array(64).map((_, i) => i);
+      writeFileSync(join(root, 'packs', '0123456789abcdef0123.bin'), pack);
+      writeFileSync(join(root, 'packs', 'notes.txt'), 'x');
+      const h = handler(root);
+      const ranged = await h.request('/packs/0123456789abcdef0123.bin', { Range: 'bytes=10-13' });
+      expect(ranged.status).toBe(206);
+      expect([...await body(ranged)]).toEqual([10, 11, 12, 13]);
+      // Not a pack's name: an ordinary file, through net.fetch, as before.
+      await h.request('/packs/notes.txt');
+      expect(h.fetched).toHaveLength(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('serves a video cut across two packs as one file, with ranges over the cut', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'cleo-game-media-'));
+    try {
+      mkdirSync(join(root, 'packs'));
+      writeFileSync(join(root, 'packs', 'aaaaaaaaaaaaaaaaaaaa.bin'), new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7]));
+      writeFileSync(join(root, 'packs', 'bbbbbbbbbbbbbbbbbbbb.bin'), new Uint8Array([8, 9, 10, 11]));
+      const h = handler(root);
+      const part = (file: string, o: number, l: number) => `${encodeURIComponent(`game://app/packs/${file}.bin`)}@${o}-${l}`;
+      const url = `/cleo-media/10/clip.mp4?parts=${part('aaaaaaaaaaaaaaaaaaaa', 2, 6)},${part('bbbbbbbbbbbbbbbbbbbb', 0, 4)}&type=video%2Fmp4`;
+      const res = await h.request(url, { Range: 'bytes=4-7' });
+      expect(res.status).toBe(206);
+      expect(res.headers.get('content-range')).toBe('bytes 4-7/10');
+      expect(res.headers.get('content-type')).toBe('video/mp4');
+      expect([...await body(res)]).toEqual([6, 7, 8, 9]);
+      const whole = await h.request(url);
+      expect([...await body(whole)]).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+      // A part outside the application's data is refused.
+      const other = `/cleo-media/4/x.mp4?parts=${encodeURIComponent('game://app/index.html')}@0-4`;
+      expect((await h.request(other)).status).toBe(403);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('answers 404 for a missing file and 403 outside the folder', async () => {
     const h = handler(dir);
     expect((await h.request('/missing.js')).status).toBe(404);
@@ -173,7 +216,7 @@ describe('the desktop game folder', () => {
   it('is written by Publish with gameProtocol.js, game.bin unpacked beside app.asar, and ships in Studio', () => {
     const main = readFileSync(join(DESKTOP, 'main.js'), 'utf-8');
     expect(main).toContain('writeDesktopShell(stage');
-    expect(main).toMatch(/asarUnpack:\s*\['game\.bin'\]/);
+    expect(main).toMatch(/asarUnpack:\s*\['game\.bin', 'packs\/\*\*'\]/);
     const pkg = JSON.parse(readFileSync(join(DESKTOP, 'package.json'), 'utf-8'));
     // gameTemplates.js reads all three when it loads, so a packaged Studio without one cannot publish at all.
     for (const file of ['gameProtocol.js', 'gameSaves.js', 'gamePreload.js']) expect(pkg.build.files).toContain(file);

@@ -519,12 +519,14 @@ async function pickGameDirectory(win, kind, name) {
   return parent ? { dir: path.join(parent, folder), name: folder } : null;
 }
 
-// Write the files that make up a published application into `dir`: index.html, the player's modules, game.scripts.js
-// and game.bin. All application data — scenes, meshes and textures — is in the single binary game.bin; only scripts
-// are a separate file.
+// Write the files that make up a published application into `dir`: index.html, the player's modules, game.scripts.js,
+// game.bin and the pack files beside it. All application data — scenes, meshes and textures — is in game.bin (an
+// index) and its packs/; only scripts are a separate file.
 // A player module's path inside the application folder (game.js, chunks/x-1a2b.js): relative, forward slashes, no
 // dot segments. The paths arrive over IPC from the renderer, so they are checked before anything is written.
 const PLAYER_FILE = /^(?:[\w-]+\/)*[\w-][\w.-]*\.js$/;
+/** A pack file's path (Studio's features/publish/pack.ts names them by their content's hash). Checked like the above. */
+const PACK_FILE = /^packs\/[0-9a-f]{20}\.bin$/;
 
 async function writeWebFiles(dir, files) {
   await fsp.mkdir(dir, { recursive: true });
@@ -539,6 +541,20 @@ async function writeWebFiles(dir, files) {
   }
   await fsp.writeFile(path.join(dir, 'game.scripts.js'), files.scriptsJs || 'window.CLEO_GAME_SCRIPTS = {};\nwindow.CLEO_GAME_MODULES = {};\n', 'utf-8');
   await fsp.writeFile(path.join(dir, 'game.bin'), Buffer.from(files.gameBin));
+  const packs = files.packs || [];
+  for (const pack of packs) {
+    if (!pack || !PACK_FILE.test(pack.file)) throw new Error(`Refusing to write an unexpected pack file: ${pack && pack.file}`);
+    const target = path.join(dir, ...pack.file.split('/'));
+    await fsp.mkdir(path.dirname(target), { recursive: true });
+    await fsp.writeFile(target, Buffer.from(pack.bytes));
+  }
+  // A folder published again keeps no pack of an earlier publish the new game.bin does not name: only files named as
+  // a publish names its packs are touched.
+  const wanted = new Set(packs.map(p => p.file));
+  const old = await fsp.readdir(path.join(dir, 'packs')).catch(() => []);
+  for (const name of old) {
+    if (PACK_FILE.test(`packs/${name}`) && !wanted.has(`packs/${name}`)) await fsp.rm(path.join(dir, 'packs', name), { force: true });
+  }
   // The application's icon (Options ▸ Project ▸ Published game ▸ Icon), made in Studio: the web page's favicon, the
   // desktop window's icon, and the executable's and installer's.
   for (const [file, bytes] of Object.entries(gameIconFiles(files.icons))) await fsp.writeFile(path.join(dir, file), bytes);
@@ -635,6 +651,9 @@ ipcMain.handle('publish:web', async (event, files, options) => {
     await fsp.writeFile(
       path.join(dir, 'README.txt'),
       'Cleo web build. Serve this folder over HTTP (e.g. `npx http-server`) and open index.html.\n\n' +
+      'game.bin is the index of the application\'s data, which is in packs/: keep the two together. Every pack file is\n' +
+      'named by its content, so a host may let browsers keep them for good; game.bin, index.html and game.scripts.js\n' +
+      'change with each publish. No file is larger than 24 MiB (Cloudflare Pages takes up to 25 MiB a file).\n\n' +
       'The application runs smoother where the host sends two headers with every file, which give the page\n' +
       'SharedArrayBuffer (the physics worker then hands its results back through shared memory):\n' +
       '  Cross-Origin-Opener-Policy: same-origin\n' +
@@ -732,7 +751,7 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
             files: ['**/*', '!installer/**', '!installer.nsh', '!node_modules/**'],
             // A plain file beside app.asar, not an entry inside it: gameProtocol.js reads byte ranges of it, which
             // a file inside the archive does not reliably give.
-            asarUnpack: ['game.bin'],
+            asarUnpack: ['game.bin', 'packs/**'],
             // The credits beside the installed executable, where a player can open them (not only inside app.asar).
             ...(hasCredits ? { extraFiles: [{ from: CREDITS_FILE, to: CREDITS_FILE }] } : {}),
             // Windows: a wizard, not one-click — the player picks the install folder, then which shortcuts

@@ -13,7 +13,8 @@ import { featureUsage, disabledFeatureUses, type FeatureUsage } from './featureU
 import { collectPublishedTextureIds, collectPublishedSoundIds, collectGiBakeIds } from '../../utils/references'
 import { getScan } from '../../utils/scanStore'
 import type { ScanKind } from '../../utils/scanAssets'
-import type { VideoPayloadSource } from './pack'
+import type { AssetDeps, VideoPayloadSource } from './pack'
+import { collectUiTextureIds } from './uiTextureIds'
 import { collectPrograms } from './collectProgramUsage'
 import { extractNodeState } from '../../utils/projectStorage'
 import { migrateScenePhysics } from '../../utils/physicsMigration'
@@ -283,6 +284,8 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   // whose bake is missing captures at runtime instead, so nothing here is required.
   const wantedBakes = new Set<string>()
   for (const entry of Object.values(scenes)) collectGiBakeIds(entry.scene, wantedBakes)
+  // A template's volumes too: one a script spawns loads its capture like a placed one.
+  for (const t of templates) collectGiBakeIds((t as any).node, wantedBakes)
   const giBakes: { id: string; bytes: Uint8Array }[] = []
   for (const id of wantedBakes) {
     const bytes = GiBakeRegistry.get(id)
@@ -315,7 +318,58 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     videos.push({ id, blob: stored.blob, mime: asset?.source?.format || stored.blob.type || 'video/mp4', ...(asset?.captions ? { captions: asset.captions } : {}) })
   }
   if (videos.length) out.videos = videos
-  if (animations.length) { out.animations = animations; out.modelAnimations = modelAnimations }
+  // The clips of the models the scenes and templates place, and no others: a model nothing places never plays.
+  const placed = new Set<string>()
+  for (const entry of Object.values(scenes)) collectModelIds(entry.scene, placed)
+  for (const t of templates) collectModelIds((t as any).node, placed)
+  const playedBy: Record<string, string[]> = Object.fromEntries(Object.entries(modelAnimations).filter(([id]) => placed.has(id)))
+  const played = new Set(Object.values(playedBy).flat())
+  const shippedAnimations = animations.filter((a: any) => played.has(a.id))
+  if (shippedAnimations.length) { out.animations = shippedAnimations; out.modelAnimations = playedBy }
+
+  // What the boot set and each scene need loaded before they start (layout version 3, pack.ts AssetDeps): the player
+  // loads a scene's textures, sounds and clips with it and lets go of them once a scene that does not need them takes
+  // its place. The boot set is what any scene may need: the templates' (a script may instantiate one anywhere), the
+  // asset table's, the faces', the splash's, the surfaces' samples and the project's own render settings'.
+  const shippedTextures = new Set(textureBytes.map((t: any) => t.id))
+  const shippedSounds = new Set(soundBytes.map((a: any) => a.id))
+  const shippedBakes = new Set(giBakes.map(b => b.id))
+  const clipsOf = (models: Set<string>) => [...new Set([...models].flatMap(id => playedBy[id] ?? []))]
+  const depsOf = (roots: unknown[], extraTextures: Iterable<string> = [], extraSounds: Iterable<string> = []): AssetDeps => {
+    const t = new Set<string>(extraTextures), so = new Set<string>(extraSounds), b = new Set<string>(), m = new Set<string>()
+    for (const root of roots) {
+      collectPublishedTextureIds(root, t)
+      collectPublishedSoundIds(root, so)
+      collectGiBakeIds(root, b)
+      collectModelIds(root, m)
+    }
+    return {
+      textures: [...t].filter(id => shippedTextures.has(id)),
+      sounds: [...so].filter(id => shippedSounds.has(id)),
+      animations: clipsOf(m),
+      giBakes: [...b].filter(id => shippedBakes.has(id)),
+    }
+  }
+  const bootTextures = new Set<string>()
+  collectAssetTableTextureIds(assets, bootTextures, collectTextureIds)
+  for (const f of src.libs.faces ?? []) for (const id of faceTextureIds(f)) bootTextures.add(id)
+  if (src.settings?.colorGradingLut) bootTextures.add(src.settings.colorGradingLut)
+  if (src.settings?.lensDirtTexture) bootTextures.add(src.settings.lensDirtTexture)
+  if (splash) for (const id of splashTextureIds(splash)) bootTextures.add(id)
+  const bootSounds = new Set<string>()
+  for (const s of surfaces) for (const id of surfaceSampleIds(s!)) bootSounds.add(id)
+  const sceneDeps: Record<string, AssetDeps> = {}
+  for (const [id, entry] of Object.entries(scenes)) {
+    // A scene's own render settings name its colour-grading LUT and lens dirt, which no node does.
+    const own = [entry.render?.colorGradingLut, entry.render?.lensDirtTexture].filter((v): v is string => typeof v === 'string' && !!v)
+    sceneDeps[id] = depsOf([entry.scene], own)
+  }
+  out.deps = { boot: depsOf(templates.map((t: any) => t.node), bootTextures, bootSounds), scenes: sceneDeps }
+  // The textures a UI image shows, whose images the player keeps (the scenes are not in a version 3 index to look in).
+  const uiTextures = new Set<string>()
+  for (const entry of Object.values(scenes)) collectUiTextureIds(entry.scene, uiTextures)
+  for (const t of templates) collectUiTextureIds((t as any).node, uiTextures)
+  if (uiTextures.size) out.uiTextures = [...uiTextures]
   // One config for the whole application. `render` is per-project here even though a scene blob carries its
   // own copy; `input` is project-wide by design and has no per-scene form at all.
   const config: Record<string, any> = {}
@@ -406,6 +460,14 @@ export function collectVideoIds(value: unknown, out: Set<string>, depth = 0): vo
       else if (key === 'videoId' && v) out.add(v)
     } else if (v && typeof v === 'object') collectVideoIds(v, out, depth + 1)
   }
+}
+
+/** Every model asset a serialized tree places (its nodes' `__modelId`, or the legacy `__meshId`), into `out`. */
+export function collectModelIds(node: any, out: Set<string>, depth = 0): void {
+  if (!node || typeof node !== 'object' || depth > 512) return
+  const id = node.variables?.__modelId?.value ?? node.variables?.__meshId?.value
+  if (typeof id === 'string' && id) out.add(id)
+  for (const child of (node.children ?? [])) collectModelIds(child, out, depth + 1)
 }
 
 export function startupModule(

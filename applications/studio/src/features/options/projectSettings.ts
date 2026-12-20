@@ -87,6 +87,12 @@ export interface PublishWindowSettings {
    * always ships, whatever this says. Absent: none.
    */
   excludedScenes?: string[];
+  /**
+   * Load every scene's textures, sounds and clips as the application starts and keep them, rather than each scene's
+   * with it (the default, which lets go of what the next scene does not use). For an application whose scripts name
+   * many assets no scene places. Optional and kept absent when the file does not say it, as `excludedScenes` is.
+   */
+  loadEverythingAtStart?: boolean;
 }
 
 /** The graphics API setting a project's publish asks for, its default filled in. */
@@ -592,6 +598,7 @@ export function parseProjectSettings(raw: unknown): ProjectSettings {
       ...(p.graphicsBackend !== undefined
         ? { graphicsBackend: PUBLISH_GRAPHICS_SETTINGS.includes(p.graphicsBackend) ? p.graphicsBackend : 'editor' } : {}),
       ...(p.excludedScenes !== undefined ? { excludedScenes: idList(p.excludedScenes) ?? [] } : {}),
+      ...(p.loadEverythingAtStart !== undefined ? { loadEverythingAtStart: p.loadEverythingAtStart === true } : {}),
     },
     identity: {
       version: cleanGameVersion(id.version) || d.identity.version,
@@ -676,7 +683,9 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
     saves: { version: s.saves.version, namespace: cleanSaveFolder(s.saves.folder) },
     // Publish-time switches, not something the running application reads (the graphics API and the WebGL 2 fallback
     // reach it through config.graphics, see buildMultiSceneGameData; the scenes left out are simply not in it).
-    window: (({ onlyUsedShaders: _shaders, webgl2Fallback: _webgl2, graphicsBackend: _graphics, excludedScenes: _scenes, ...w }) => w)(s.publish),
+    window: (({ onlyUsedShaders: _shaders, webgl2Fallback: _webgl2, graphicsBackend: _graphics, excludedScenes: _scenes, loadEverythingAtStart: _all, ...w }) => w)(s.publish),
+    // How the player loads the scenes' textures, sounds and clips (player/boot.tsx): each with its scene unless told.
+    ...(s.publish.loadEverythingAtStart ? { loading: 'all' } : {}),
     // Online play: the host reads these (its flags and environment win), the page reads allocator and mode.
     // The templates the application makes once and carries into every scene (the engine's autoloads.ts).
     ...(s.autoloads?.length ? { autoloads: [...s.autoloads] } : {}),

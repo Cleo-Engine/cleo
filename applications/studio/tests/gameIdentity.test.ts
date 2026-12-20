@@ -113,8 +113,9 @@ describe('the game in game.bin', () => {
     // Scan sequences; 101 an Element Model's shading and ghosts; 102 its element states, range colours and bound
     // models; 103 a template's tilemaps shipped as Tile Stamp nodes; 104 textures shipped as KTX2; 105 a binding's texture
     // shown in a slot of its parent's material; 106 render layers on nodes, cameras and lights, and one sun per view;
-    // 107 videos (Video and UI Video nodes, and the files they play). The application's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(107);
+    // 107 videos (Video and UI Video nodes, and the files they play); 109 layout version 3 (records read as needed, each
+    // scene's deps, pack files; 108 is the motion database's tag spans). The application's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(109);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

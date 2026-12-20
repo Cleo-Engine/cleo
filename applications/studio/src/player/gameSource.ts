@@ -6,6 +6,8 @@
 //            app-kit/desktop/gameProtocol.js) and a web build whose host honours Range (most static hosts and dev
 //   servers do). blob   — Play in window: Studio leaves the packed application in IndexedDB as a Blob, which reads
 //   lazily. buffer — a web host that ignores Range: the file is read once, whole, into one buffer (and tests).
+//   packs  — a packed version 3 game.bin's pack files (features/publish/pack.ts): one virtual blob over many files,
+//            each read by range, or whole where its host ignores Range (packsSource, urlPacks).
 //
 // No DOM beyond fetch/Blob/streams and no engine imports: index.tsx opens the source before the engine loads.
 
@@ -14,7 +16,7 @@ import { DEFAULT_SPAN_OPTIONS, planSpans, pool, scatter, type ByteRange, type Sp
 export type { ByteRange } from './byteSpans';
 
 export interface GameSource {
-  readonly kind: 'range' | 'blob' | 'buffer';
+  readonly kind: 'range' | 'blob' | 'buffer' | 'packs';
   /** The file's length in bytes. */
   readonly size: number;
   /** Where a range source reads it from (relative to the page, as it was opened); absent for the others. */
@@ -29,6 +31,11 @@ export interface GameSource {
   readMany(ranges: readonly ByteRange[]): Promise<Uint8Array[]>;
   /** A range as a Blob of `type` (an image or sound to decode), without bringing its bytes into the page where it can. */
   readBlob(o: number, l: number, type: string): Promise<Blob>;
+  /**
+   * Where the bytes of a range are as files a URL reads by range: one part for a range source, one or more for packs
+   * (a chunk cut across packs). Absent where no URL reads them (a Blob, a buffer).
+   */
+  partsOf?(o: number, l: number): { url: string; o: number; l: number }[];
   /** What it has read so far (also `window.CLEO_GAME_SOURCE`). */
   readonly stats: SourceStats;
 }
@@ -50,16 +57,16 @@ function checkRange(size: number, o: number, l: number): void {
   if (!(o >= 0 && l >= 0 && o + l <= size)) throw new Error(`game.bin is truncated: bytes ${o}..${o + l} of ${size}`);
 }
 
-function newStats(kind: GameSource['kind'], size: number): SourceStats {
+function newStats(kind: GameSource['kind'], size: number, publish = true): SourceStats {
   const stats = { kind, size, requests: 0, bytesRead: 0 };
-  if (typeof window !== 'undefined') (window as any).CLEO_GAME_SOURCE = stats;
+  if (publish && typeof window !== 'undefined') (window as any).CLEO_GAME_SOURCE = stats;
   return stats;
 }
 
 /** The file read whole into `buffer` (views onto it; nothing is copied). */
-export function bufferSource(buffer: ArrayBuffer): GameSource {
+export function bufferSource(buffer: ArrayBuffer, publish = true): GameSource {
   const size = buffer.byteLength;
-  const stats = newStats('buffer', size);
+  const stats = newStats('buffer', size, publish);
   stats.bytesRead = size;
   const view = (o: number, l: number) => { checkRange(size, o, l); return new Uint8Array(buffer, o, l); };
   return {
@@ -126,6 +133,10 @@ const encoded = (res: Response) => {
  */
 export function rangeSource(url: string, size: number, etag: string | null): GameSource {
   const stats = newStats('range', size);
+  return rangeSourceWith(url, size, etag, stats);
+}
+
+function rangeSourceWith(url: string, size: number, etag: string | null, stats: SourceStats): GameSource {
   const fetchRange = async (start: number, end: number): Promise<Response> => {
     const ask = () => fetch(url, { headers: { Range: `bytes=${start}-${end - 1}` } });
     let res: Response;
@@ -149,6 +160,7 @@ export function rangeSource(url: string, size: number, etag: string | null): Gam
     stats,
     ownsReads: true,
     readMany,
+    partsOf: (o, l) => [{ url, o, l }],
     read: async (o, l) => (await readMany([{ o, l }]))[0],
     readBlob: async (o, l, type) => {
       checkRange(size, o, l);
@@ -237,4 +249,164 @@ export async function openGameUrl(url: string, onProgress?: (done: number, total
   }
   if (!res.ok) throw new Error(`Could not load game.bin (HTTP ${res.status}).`);
   return { source: bufferSource(await readWhole(res, onProgress)), prefix: null };
+}
+
+// ---- Pack files (packed version 3) ------------------------------------------------------------------------
+
+/** One pack file of a packed game.bin: where it lies in the virtual blob, and the source that reads it. */
+export interface OpenPack {
+  file: string;
+  start: number;
+  length: number;
+}
+
+/**
+ * One virtual blob over a packed game.bin's pack files (features/publish/pack.ts PackFile): a read is found by its
+ * offset in the pack that holds it, and one that runs over a pack's end (a chunk cut across packs) is read from each
+ * and joined. Each pack's source is made by `open`, the first time one of its bytes is needed. Reads are never
+ * planned across packs: each pack's source merges its own neighbours.
+ */
+export function packsSource(packs: readonly OpenPack[], open: (pack: OpenPack, stats: SourceStats) => GameSource): GameSource {
+  const list = [...packs].sort((a, b) => a.start - b.start);
+  const size = list.length ? list[list.length - 1].start + list[list.length - 1].length : 0;
+  const stats = newStats('packs', size);
+  const opened = new Map<OpenPack, GameSource>();
+  const sourceOf = (pack: OpenPack) => {
+    let s = opened.get(pack);
+    if (!s) opened.set(pack, s = open(pack, stats));
+    return s;
+  };
+  /** The pack holding byte `o`: the last whose start is at or before it. */
+  const packAt = (o: number): OpenPack => {
+    let lo = 0, hi = list.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (list[mid].start <= o) lo = mid; else hi = mid - 1;
+    }
+    const pack = list[lo];
+    if (!pack || o < pack.start || o >= pack.start + pack.length) throw new Error(`game.bin has no pack holding byte ${o}`);
+    return pack;
+  };
+  /** `[o, o + l)` as pieces, each inside one pack, in order. */
+  const piecesOf = (o: number, l: number): { pack: OpenPack; o: number; l: number }[] => {
+    checkRange(size, o, l);
+    const out: { pack: OpenPack; o: number; l: number }[] = [];
+    let at = o;
+    const end = o + l;
+    while (at < end) {
+      const pack = packAt(at);
+      const upto = Math.min(end, pack.start + pack.length);
+      out.push({ pack, o: at - pack.start, l: upto - at });
+      at = upto;
+    }
+    return out;
+  };
+  const join = (parts: Uint8Array[]): Uint8Array => {
+    if (parts.length === 1) return parts[0];
+    if (parts.length === 0) return new Uint8Array(0);
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.byteLength; }
+    return out;
+  };
+  const readMany = async (ranges: readonly ByteRange[]): Promise<Uint8Array[]> => {
+    const pieces = ranges.map(r => piecesOf(r.o, r.l));
+    // One readMany per pack, for every piece it holds.
+    const byPack = new Map<OpenPack, { range: ByteRange; slot: [number, number] }[]>();
+    pieces.forEach((list, i) => list.forEach((p, j) => {
+      let entries = byPack.get(p.pack);
+      if (!entries) byPack.set(p.pack, entries = []);
+      entries.push({ range: { o: p.o, l: p.l }, slot: [i, j] });
+    }));
+    const got: Uint8Array[][] = pieces.map(list => new Array(list.length));
+    await Promise.all([...byPack].map(async ([pack, entries]) => {
+      const read = await sourceOf(pack).readMany(entries.map(e => e.range));
+      entries.forEach((e, k) => { got[e.slot[0]][e.slot[1]] = read[k]; });
+    }));
+    return got.map(join);
+  };
+  return {
+    kind: 'packs',
+    size,
+    stats,
+    ownsReads: true,
+    readMany,
+    read: async (o, l) => (await readMany([{ o, l }]))[0],
+    readBlob: async (o, l, type) => {
+      const pieces = piecesOf(o, l);
+      if (pieces.length === 0) return new Blob([], { type });
+      if (pieces.length === 1) return sourceOf(pieces[0].pack).readBlob(pieces[0].o, pieces[0].l, type);
+      return new Blob(await Promise.all(pieces.map(p => sourceOf(p.pack).readBlob(p.o, p.l, type))), { type });
+    },
+    partsOf: (o, l) => piecesOf(o, l).flatMap(p => {
+      const parts = sourceOf(p.pack).partsOf?.(p.o, p.l);
+      if (!parts) throw new Error('A pack file of this game.bin is not read from an address');
+      return parts;
+    }),
+  };
+}
+
+/**
+ * The pack files of a packed game.bin at `gameUrl`, read over HTTP: each by range, or whole the first time its host
+ * answers a range with the whole file (and from memory after). Their paths are beside game.bin.
+ */
+export function urlPacks(gameUrl: string, packs: readonly OpenPack[]): GameSource {
+  const base = new URL(gameUrl, typeof location !== 'undefined' ? location.href : 'http://localhost/');
+  return packsSource(packs, (pack, stats) => packUrlSource(new URL(pack.file, base).href, pack.length, stats));
+}
+
+/**
+ * One pack file over HTTP: by range while its host answers ranges, else read whole once (a host that ignores Range
+ * sends all of it) and answered from memory. Its name is its content's hash, so the first answer's ETag is only
+ * checked, never needed.
+ */
+function packUrlSource(url: string, size: number, stats: SourceStats): GameSource {
+  let ranged: GameSource | null = null;
+  const own = newStats('range', size, false);
+  // The first read asks for one byte: a 206 says the host reads ranges, and every read after is one; anything else
+  // (a 200 with the whole file) is read whole, once, and kept.
+  let opening: Promise<GameSource> | null = null;
+  const first = (): Promise<GameSource> => {
+    opening ??= (async () => {
+      const res = await fetchGame(url, { headers: { Range: 'bytes=0-0' } });
+      stats.requests++;
+      if (res.status === 206 && !encoded(res)) {
+        void res.body?.cancel().catch(() => {});
+        ranged = rangeSourceWith(url, size, res.headers.get('etag'), own);
+        return ranged;
+      }
+      const answer = res.ok && !encoded(res) ? res : (void res.body?.cancel().catch(() => {}), await fetchGame(url));
+      if (!answer.ok) throw new Error(`Could not load ${url} (HTTP ${answer.status}).`);
+      const buffer = await readWhole(answer);
+      if (buffer.byteLength !== size) throw new Error(`${url} is ${buffer.byteLength} bytes, not the ${size} game.bin says. Publish it again.`);
+      stats.bytesRead += buffer.byteLength;
+      return bufferSource(buffer, false);
+    })();
+    return opening;
+  };
+  /** Bytes of its own for every read: a pack read whole answers views onto the one copy, which a reader must not keep. */
+  const readMany = async (ranges: readonly ByteRange[]): Promise<Uint8Array[]> => {
+    const s = await first();
+    if (s !== ranged) return (await s.readMany(ranges)).map(b => b.slice());
+    const before = own.requests;
+    const out = await s.readMany(ranges);
+    stats.requests += own.requests - before;
+    stats.bytesRead += ranges.reduce((n, r) => n + r.l, 0);
+    return out;
+  };
+  return {
+    kind: 'range',
+    size,
+    url,
+    stats: own,
+    ownsReads: true,
+    readMany,
+    read: async (o, l) => (await readMany([{ o, l }]))[0],
+    readBlob: async (o, l, type) => {
+      const s = await first();
+      if (s === ranged) { stats.requests++; stats.bytesRead += l; }
+      return s.readBlob(o, l, type);
+    },
+    partsOf: (o, l) => [{ url, o, l }],
+  };
 }

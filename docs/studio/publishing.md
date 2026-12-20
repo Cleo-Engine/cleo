@@ -6,7 +6,7 @@
 
 | Target | Produces | Available |
 |---|---|---|
-| **Web (HTML)** | `index.html`, the player's modules and `game.bin` | Everywhere. In the desktop app it writes to a folder you choose; in the browser it downloads a `.zip`. |
+| **Web (HTML)** | `index.html`, the player's modules, `game.bin` and the `packs/` beside it | Everywhere. In the desktop app it writes to a folder you choose; in the browser it downloads a `.zip`. |
 | **Desktop (Electron)** | A runnable application folder | Desktop app only. |
 | **Desktop installer** | A native installer | Desktop app only. |
 
@@ -38,7 +38,7 @@ After the publish window, two reported phases:
    embedded once and shared.
 2. **Building and writing files** — scripts are extracted and obfuscated, assets are packed and
    compressed (see [Compression](#compression)), and the output is written or zipped. The Console then says how
-   big `game.bin` is and how much compression saved.
+   big the application's data is (`game.bin` and its pack files) and how much compression saved.
 
 Every scene's render settings and the project's input map are written into the build. The open scene's
 are taken live from the renderer, the others as last saved.
@@ -80,7 +80,7 @@ smaller ships as it is. Encoding a texture as KTX2 takes seconds and converting 
 remembered in the browser's storage and the next publish reuses it; a texture no publish has used for 60 days is
 forgotten.
 
-The browser's `.zip` DEFLATEs the page and the scripts, and stores `game.bin` and the images as they are.
+The browser's `.zip` DEFLATEs the page and the scripts, and stores `game.bin`, its packs and the images as they are.
 
 **Play in window** packs the application uncompressed: it reads it once from local storage, so compressing it would only
 make it start later.
@@ -176,19 +176,47 @@ Cross-Origin-Embedder-Policy: credentialless
 The build includes a `_headers` file with them, which Netlify and Cloudflare Pages read. Without them the
 application runs all the same.
 
+### The application's data: game.bin and packs/
+
+`game.bin` is the index of the application's data. The data itself is in the `packs/` folder beside it, files of at
+most 24 MiB, so every common static host takes them (Cloudflare Pages takes up to 25 MiB a file). Keep the two
+together. A large file such as a long video or a large texture is cut across several packs and read back joined.
+
+Each pack is named by its content (`packs/<hash>.bin`):
+
+- **Caching:** a host or CDN can let browsers keep the packs for good. `game.bin`, `index.html` and
+  `game.scripts.js` change with each publish, so they must not be cached like that. The build's `_headers` already
+  says so for the hosts that read it.
+- **Republishing:** the scenes you did not change keep their packs and names. A host that keeps the files it has
+  takes only the new ones, and a returning player downloads only those.
+
 ### How an application reads its data
 
-A running application never holds all of `game.bin`. It reads the parts it needs when it needs them: the manifest
-first, every texture and sound once, and a scene's meshes and landscape when that scene loads. What it reads
-goes once the engine has it. A texture keeps its decoded picture only when a UI image shows it or it is a
-colour-grading LUT.
+A running application never holds all of its data. It reads the parts it needs when it needs them:
 
-| Where it runs | How `game.bin` is read |
+- **At start:** the index, then what the application needs before any scene. That is the templates (a script may
+  spawn one anywhere) with their textures, sounds and animations, plus the faces, the splash's pictures and the
+  surfaces' sounds.
+- **As each scene loads:** its meshes and landscape, and its own textures, sounds and animations. The scene starts
+  once its textures are in.
+- **When a scene is left:** the textures, sounds and animations it used are let go, unless the scene taking its
+  place, a scene built ahead of time (`App.preloadScene`) or the start set needs them. Coming back to the scene reads
+  them again, from the browser's cache on the web.
+
+What it reads goes once the engine has it. A texture keeps its decoded picture only when a UI image shows it or it
+is a colour-grading LUT.
+
+A texture or sound that a script names but no scene uses (an id built from a string at runtime) is loaded the moment
+it is asked for. It shows or plays a moment late, and the browser console names it. To load it with its scene,
+name it in a field of a script on that scene (a `Texture` or `Sound` field, [Attribute types](../scripting/attribute-types.md)), or turn on
+[Load everything at start](options.md#published-application), which loads every scene's assets at start and keeps them.
+
+| Where it runs | How the data is read |
 |---|---|
-| Desktop build | A part at a time, from the application's folder. An installer puts `game.bin` beside `app.asar`. |
-| Play in window | A part at a time, from the copy Studio leaves in the browser's storage. |
+| Desktop build | A part at a time, from the application's folder. An installer puts `game.bin` and `packs/` beside `app.asar`. |
+| Play in window | A part at a time, from the copy Studio leaves in the browser's storage (one file, the packs inside it). |
 | Web build, on a host that serves byte ranges | A part at a time. Most static hosts and dev servers do, `npx http-server` among them. |
-| Web build, on a host that does not | Whole, once, with a percentage on the loading screen. `python -m http.server` is one. |
+| Web build, on a host that does not | Each pack whole, the first time something in it is needed. `python -m http.server` is one. |
 
 A script can still point a UI image at any texture: the application reads that picture again and shows it a few
 frames later. Textures in a published application cannot be saved back out (`serializeTexture` returns nothing),

@@ -111,7 +111,11 @@ export class AudioManager {
         configureCaptions(this._settings.captions);
     }
 
-    private readonly _oneShots = new OneShots(id => this._sounds.get(id));
+    private readonly _oneShots = new OneShots(id => this.getSound(id));
+    /** What registers a sample asked for and not registered (a published application's). See {@link setSoundLoader}. */
+    private _loader: ((id: string) => Promise<boolean> | null) | null = null;
+    /** Each sample asked of the loader, and whether it registered it. */
+    private readonly _requests = new Map<string, Promise<boolean>>();
 
     /**
      * Play a sample once where something happened (world space), or unplaced with `null`: a footstep, an impact. On
@@ -271,7 +275,47 @@ export class AudioManager {
         return identifier;
     }
 
-    public getSound(id: string): Sound | undefined { return this._sounds.get(id); }
+    /**
+     * The sample registered under `id`, or undefined. With a {@link setSoundLoader loader}, an absent id is asked of it
+     * (once): the sample is there a moment later.
+     */
+    public getSound(id: string): Sound | undefined {
+        const sound = this._sounds.get(id);
+        if (!sound && this._loader) void this.requestSound(id);
+        return sound;
+    }
+
+    /** Whether a sample is registered under `id` (asking no loader). */
+    public hasSound(id: string): boolean { return this._sounds.has(id); }
+
+    /**
+     * Register samples as they are first asked for: `loader` is given an id {@link getSound} has not got, once, and
+     * resolves whether it registered one under it (a published application loads each scene's sounds with the scene,
+     * and this one late: a script that plays a sample no scene of it lists). Null stops it.
+     *
+     * @experimental
+     */
+    public setSoundLoader(loader: ((id: string) => Promise<boolean> | null) | null): void {
+        this._loader = loader;
+        this._requests.clear();
+    }
+
+    /**
+     * Resolves whether sample `id` is registered: at once when it is, else once the {@link setSoundLoader loader} has
+     * tried. Null without a loader.
+     *
+     * @experimental
+     */
+    public requestSound(id: string): Promise<boolean> | null {
+        if (this._sounds.has(id)) return Promise.resolve(true);
+        if (!this._loader) return null;
+        let request = this._requests.get(id);
+        if (!request) {
+            request = (this._loader(id) ?? Promise.resolve(false)).catch(() => false);
+            this._requests.set(id, request);
+        }
+        return request;
+    }
 
     /** The compressed bytes a sample was built from, or null. Mirrors `TextureManager.getSource`. */
     public getSource(id: string): { bytes: Uint8Array; mime: string } | null {
@@ -297,6 +341,7 @@ export class AudioManager {
     }
 
     public removeSound(id: string): void {
+        this._requests.delete(id);
         const sound = this._sounds.get(id);
         if (!sound) return;
         // Unlike a texture — whose GPU object other holders may still draw — a sample has exactly one

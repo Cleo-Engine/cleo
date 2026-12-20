@@ -69,8 +69,8 @@ describe('a video in game.bin', () => {
 })
 
 describe('the media worker', () => {
-  /** The worker's source run against a stand-in for its global scope, and a game.bin served by `serve`. */
-  function worker(bin: Uint8Array) {
+  /** The worker's source run against a stand-in for its global scope, and files served by `files`. */
+  function worker(files: Record<string, Uint8Array>) {
     const handlers: Record<string, (e: any) => void> = {}
     const asked: string[] = []
     const scope = {
@@ -80,9 +80,11 @@ describe('the media worker', () => {
       skipWaiting: () => {},
       addEventListener: (type: string, fn: (e: any) => void) => { handlers[type] = fn },
     }
-    const fetch = async (url: URL, init: RequestInit) => {
+    const fetch = async (url: string | URL, init: RequestInit) => {
+      const href = String(url)
       const range = String((init.headers as Record<string, string>).Range)
-      asked.push(`${url.href} ${range}`)
+      asked.push(`${href} ${range}`)
+      const bin = files[href]
       const m = /bytes=(\d+)-(\d+)/.exec(range)!
       const start = Number(m[1]), end = Number(m[2])
       return new Response(bin.slice(start, end + 1), { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/${bin.length}` } })
@@ -100,10 +102,11 @@ describe('the media worker', () => {
   }
 
   const bin = new Uint8Array(Array.from({ length: 64 }, (_, i) => i))
-  const path = 'cleo-media/10-20/clip.mp4?bin=https%3A%2F%2Fgame.test%2Fapp%2Fgame.bin&type=video%2Fmp4'
+  const at = (url: string, o: number, l: number) => `${encodeURIComponent(url)}@${o}-${l}`
+  const path = `cleo-media/20/clip.mp4?parts=${at('https://game.test/app/game.bin', 10, 20)}&type=video%2Fmp4`
 
   it('answers a range of a part of game.bin as a file of its own', async () => {
-    const { request, asked } = worker(bin)
+    const { request, asked } = worker({ 'https://game.test/app/game.bin': bin })
     const res = (await request(path, 'bytes=2-5'))!
     expect(res.status).toBe(206)
     expect(res.headers.get('content-range')).toBe('bytes 2-5/20')
@@ -113,7 +116,7 @@ describe('the media worker', () => {
   })
 
   it('answers an open range to the part\'s end, the whole part without one, and refuses one past it', async () => {
-    const { request } = worker(bin)
+    const { request } = worker({ 'https://game.test/app/game.bin': bin })
     const open = (await request(path, 'bytes=15-'))!
     expect(open.headers.get('content-range')).toBe('bytes 15-19/20')
     expect([...new Uint8Array(await open.arrayBuffer())]).toEqual([25, 26, 27, 28, 29])
@@ -123,11 +126,24 @@ describe('the media worker', () => {
     expect((await request(path, 'bytes=20-'))!.status).toBe(416)
   })
 
-  it('leaves every other request to the page, and reads no game.bin of another origin', async () => {
-    const { request } = worker(bin)
+  it('joins a video cut across two pack files, a range over the cut included', async () => {
+    const a = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7]), b = new Uint8Array([8, 9, 10, 11])
+    const { request, asked } = worker({ 'https://game.test/app/packs/a.bin': a, 'https://game.test/app/packs/b.bin': b })
+    const split = `cleo-media/10/clip.mp4?parts=${at('https://game.test/app/packs/a.bin', 2, 6)},${at('https://game.test/app/packs/b.bin', 0, 4)}&type=video%2Fmp4`
+    const res = (await request(split, 'bytes=4-7'))!
+    expect(res.status).toBe(206)
+    expect(res.headers.get('content-range')).toBe('bytes 4-7/10')
+    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([6, 7, 8, 9])
+    expect(asked).toEqual(['https://game.test/app/packs/a.bin bytes=6-7', 'https://game.test/app/packs/b.bin bytes=0-1'])
+    const whole = (await request(split))!
+    expect([...new Uint8Array(await whole.arrayBuffer())]).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+  })
+
+  it('leaves every other request to the page, and reads no file of another origin', async () => {
+    const { request } = worker({ 'https://game.test/app/game.bin': bin })
     expect(await request('game.bin')).toBeUndefined()
     expect(await request('index.html')).toBeUndefined()
-    const elsewhere = (await request('cleo-media/0-4/x.mp4?bin=https%3A%2F%2Fevil.test%2Fgame.bin'))!
+    const elsewhere = (await request(`cleo-media/4/x.mp4?parts=${at('https://evil.test/game.bin', 0, 4)}`))!
     expect(elsewhere.status).toBe(403)
   })
 })

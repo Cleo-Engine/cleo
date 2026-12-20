@@ -4,10 +4,15 @@
 //     scene's chunks (collectSceneRefs names them), so the file itself is never held;
 //   - unpackGameBin over the whole file in one buffer, every numeric array a VIEW onto it (tests, tools).
 // The inflate* functions put a scene's arrays back into its JSON from either.
+//
+// Version 3 (pack.ts) keeps the bodies of its scenes, templates and animation clips in records read when needed
+// (readSceneJson, loadAnimationAssets), and its packed form keeps the blob in pack files beside game.bin, which the
+// caller opens (readGameHeader's `openPacks`). Versions 1 and 2 are read into the same shape: every scene inline, and
+// a boot set that needs every texture, sound and clip (normalizeLegacy), so one player reads them all.
 // Kept free of DOM and engine imports so it can be unit-tested against the packer under vitest.
 
-import { PACK_MAGIC, PACK_HEADER_BYTES, PACK_VERSION, PACK_VERSION_COMPRESSED, PAYLOAD_ROOTS, ATTRS } from '../features/publish/pack';
-import type { PackManifest, PackedTexture, PackedSound } from '../features/publish/pack';
+import { PACK_MAGIC, PACK_HEADER_BYTES, PACK_VERSION, PACK_VERSION_COMPRESSED, PACK_VERSION_PACKED, PAYLOAD_ROOTS, ATTRS } from '../features/publish/pack';
+import type { AssetDeps, PackFile, PackManifest, PackRecordRef, PackedTexture, PackedSound } from '../features/publish/pack';
 import { ChunkReader, align4, isChunkRef, type ChunkRef } from '@cleo/app-kit/utils/chunkBlob';
 import { serializedTerrainFoliageRules } from '../utils/terrainJson';
 import { inflatePayloads, type GeometryRecord, type PayloadSource } from '../utils/payloads';
@@ -63,10 +68,15 @@ export interface UnpackedGame extends ChunkLookup {
 /** What a running application knows of its game.bin before reading any chunk. */
 export interface GameHeader {
   manifest: PackManifest;
-  /** Where the blob region starts: chunk refs are relative to it. */
+  /** Where the blob region starts in {@link source}: chunk refs are relative to it. */
   blobStart: number;
-  /** The file's length in bytes. */
+  /** The file's length in bytes (packed version 3: the virtual blob's, which {@link source} reads). */
   size: number;
+  /**
+   * Where the application's chunks are read from: the source game.bin was read from, or (packed version 3) the
+   * source over its pack files that `openPacks` gave.
+   */
+  source: GameSource;
 }
 
 /** Check the fixed header (the first {@link PACK_HEADER_BYTES}); the manifest's stored length and the layout version. */
@@ -79,7 +89,8 @@ export function readHeaderPrefix(bytes: Uint8Array): { manifestLength: number; v
   if (magic !== PACK_MAGIC) throw new Error(`Not a Cleo game pack (magic "${magic}")`);
 
   const version = view.getUint32(8, true);
-  if (version !== PACK_VERSION && version !== PACK_VERSION_COMPRESSED) throw new Error(`Unsupported application pack version ${version}`);
+  if (version !== PACK_VERSION && version !== PACK_VERSION_COMPRESSED && version !== PACK_VERSION_PACKED)
+    throw new Error(`Unsupported application pack version ${version}`);
 
   return { manifestLength: view.getUint32(12, true), version };
 }
@@ -98,11 +109,20 @@ function readHeader(buffer: ArrayBuffer): { manifest: PackManifest; blobStart: n
   return { manifest: parseManifest(new Uint8Array(buffer, PACK_HEADER_BYTES, manifestLength)), blobStart: align4(manifestEnd) };
 }
 
+/** How {@link readGameHeader} reaches a packed version 3's pack files: a source over them, given the index's list. */
+export type PackOpener = (packs: readonly PackFile[]) => GameSource;
+
 /**
  * The header and manifest of the game.bin `source` reads. `prefix` is the file's first bytes when the page
- * already has them (the probe of gameSource.openGameUrl); only what it lacks is read.
+ * already has them (the probe of gameSource.openGameUrl); only what it lacks is read. A version 3 game.bin's boot
+ * record (its templates and asset table) and shader library are read too, and put on the manifest as versions 1 and
+ * 2 carry them; a packed one's chunks are read through `options.openPacks`, which it then needs.
  */
-export async function readGameHeader(source: GameSource, prefix?: Uint8Array | null): Promise<GameHeader> {
+export async function readGameHeader(source: GameSource, prefix?: Uint8Array | null, options: {
+  openPacks?: PackOpener;
+  /** The index alone (its config, its scene table): nothing else is read, and no pack opened. */
+  indexOnly?: boolean;
+} = {}): Promise<GameHeader> {
   const head = prefix && prefix.byteLength >= PACK_HEADER_BYTES
     ? prefix
     : await source.read(0, Math.min(source.size, PROBE_BYTES));
@@ -113,12 +133,116 @@ export async function readGameHeader(source: GameSource, prefix?: Uint8Array | n
     ? head.subarray(PACK_HEADER_BYTES, manifestEnd)
     : await source.read(PACK_HEADER_BYTES, manifestLength);
   const blobStart = align4(manifestEnd);
-  if (version === PACK_VERSION) return { manifest: parseManifest(stored), blobStart, size: source.size };
-  // A compressed pack: its manifest DEFLATEd, and its bulk payloads in one chunk behind markers, read and put back
-  // here so everything after sees exactly the manifest an uncompressed pack carries.
+  if (version === PACK_VERSION) {
+    const manifest = parseManifest(stored);
+    normalizeLegacy(manifest);
+    return { manifest, blobStart, size: source.size, source };
+  }
   const manifest = parseManifest(await inflate(stored));
-  await restoreManifestPayloads(manifest, source, blobStart);
-  return { manifest, blobStart, size: source.size };
+  if (version === PACK_VERSION_COMPRESSED) {
+    // A compressed pack: its manifest DEFLATEd, and its bulk payloads in one chunk behind markers, read and put back
+    // here so everything after sees exactly the manifest an uncompressed pack carries.
+    await restoreManifestPayloads(manifest, source, blobStart);
+    normalizeLegacy(manifest);
+    return { manifest, blobStart, size: source.size, source };
+  }
+  if (options.indexOnly) return { manifest, blobStart, size: source.size, source };
+  // Version 3: the blob after the index, or the packs.
+  let header: GameHeader;
+  if (manifest.packs) {
+    if (!options.openPacks) throw new Error('This game.bin keeps its data in pack files (packs/), which this reader cannot open.');
+    const blob = options.openPacks(manifest.packs);
+    header = { manifest, blobStart: 0, size: blob.size, source: blob };
+  } else {
+    header = { manifest, blobStart, size: source.size, source };
+  }
+  // The boot record and the shaders, which everything after reads from the manifest as versions 1 and 2 keep them.
+  const [boot, shaders] = await Promise.all([
+    manifest.boot ? readRecord(header, manifest.boot.body) : Promise.resolve(null),
+    manifest.shadersBody ? readJsonChunk(header, manifest.shadersBody) : Promise.resolve(null),
+  ]);
+  if (boot) {
+    manifest.templates = boot.templates ?? [];
+    if (boot.assets) manifest.assets = boot.assets;
+  }
+  if (shaders) manifest.shaders = shaders;
+  return header;
+}
+
+/**
+ * A version 1 or 2 manifest in version 3's shape: its scenes stay inline (`scene`), and its boot set needs every
+ * texture, sound and clip, which is what those versions loaded before any scene.
+ */
+function normalizeLegacy(manifest: PackManifest): void {
+  if (manifest.boot) return;
+  const deps: AssetDeps = {
+    textures: (manifest.textures ?? []).map(t => t.id),
+    sounds: (manifest.sounds ?? []).map(s => s.id),
+    animations: (manifest.animations ?? []).map(a => a.id),
+  };
+  (manifest as any).boot = { deps };
+}
+
+/** A record (pack.ts PackRecordRef) read and put back together: its JSON with every payload its markers name. */
+export async function readRecord(header: GameHeader, ref: PackRecordRef): Promise<any> {
+  const refs = ref.payloads ? [ref.json, ref.payloads] : [ref.json];
+  const stored = await header.source.readMany(refs.map(r => ({ o: header.blobStart + r.o, l: r.l })));
+  const [json, arena] = await Promise.all(refs.map((r, i) => decodeChunk(stored[i], r)));
+  const root = JSON.parse(new TextDecoder().decode(json));
+  if (arena) await inflatePayloads([root], payloadSourceOf(arena.byteOffset % 8 === 0 ? arena : arena.slice()));
+  return root;
+}
+
+/** A JSON chunk (version 3's shader library) read and parsed. */
+async function readJsonChunk(header: GameHeader, ref: ChunkRef): Promise<any> {
+  const bytes = await decodeChunk(await header.source.read(header.blobStart + ref.o, ref.l), ref);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+/**
+ * Scene `id`'s JSON, a fresh copy for one build: a version 3 scene's read from its record, an older one's copied out
+ * of the manifest. Undefined when the application has no such scene.
+ */
+export async function readSceneJson(header: GameHeader, id: string): Promise<any | undefined> {
+  const entry = header.manifest.scenes?.[id];
+  if (!entry) return undefined;
+  if (entry.scene !== undefined) return structuredClone(entry.scene);
+  if (!entry.body) return undefined;
+  return readRecord(header, entry.body);
+}
+
+/** What scene `id` needs loaded before it starts (version 3), or nothing (versions 1 and 2: the boot set has it all). */
+export function sceneDeps(header: GameHeader, id: string): AssetDeps {
+  return header.manifest.scenes?.[id]?.deps ?? {};
+}
+
+/** What the application needs before any scene. */
+export function bootDeps(header: GameHeader): AssetDeps {
+  return header.manifest.boot?.deps ?? {};
+}
+
+/**
+ * Read the clips of the animation assets `ids` (version 3 keeps each a record) onto their manifest entries, where the
+ * player's animations.ts finds them. Versions 1 and 2 carry them inline already; an asset read before is not read
+ * again.
+ */
+export async function loadAnimationAssets(header: GameHeader, ids: Iterable<string>): Promise<void> {
+  const wanted = new Set(ids);
+  const entries = (header.manifest.animations ?? []).filter(a => wanted.has(a.id) && a.body && !a.clips);
+  await Promise.all(entries.map(async a => {
+    const body = await readRecord(header, a.body!);
+    // The manifest entry gains its clips, skin and poses again; `id` and `name` stay as the index has them.
+    Object.assign(a, body, { id: a.id, name: a.name });
+  }));
+}
+
+/** Let go of the clips of the animation assets `ids` that a record can read again (version 3); the rest stay. */
+export function releaseAnimationAssets(header: GameHeader, ids: Iterable<string>): void {
+  const gone = new Set(ids);
+  for (const a of header.manifest.animations ?? []) {
+    if (!gone.has(a.id) || !a.body) continue;
+    for (const key of Object.keys(a)) if (key !== 'id' && key !== 'name' && key !== 'body') delete (a as any)[key];
+  }
 }
 
 /** Read a compressed manifest's `payloads` chunk, decode it, and put every payload its markers name back, in place. */
