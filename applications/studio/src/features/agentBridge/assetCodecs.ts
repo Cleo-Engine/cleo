@@ -128,6 +128,8 @@ function controllerData(e: Engine, a: AnimControllerAsset) {
       if (db) st.motion.databaseId = db.name
       delete st.motion.database
     }
+    // A set of databases searched as one, by name too.
+    if (st.motion?.databaseIds?.length) st.motion.databaseIds = st.motion.databaseIds.map(id => e.motionDatabases.find(d => d.id === id)?.name ?? id)
     const field = st.fieldId ? e.animationFields.find(f => f.id === st.fieldId) : undefined
     if (!field) continue
     st.fieldId = field.name
@@ -159,6 +161,20 @@ function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimCo
         if (!db) throw notFound('motion database', String(st.motion.databaseId ?? ''), e.motionDatabases)
         if (rigId && db.rigId && db.rigId !== rigId) throw new Error(`State "${st.name}": motion database "${db.name}" is written for another rig's clips.`)
         st.motion.databaseId = db.id
+        // A set: its first is the one above; each by name (or id), on the same rig.
+        if (st.motion.databaseIds !== undefined) {
+          if (!Array.isArray(st.motion.databaseIds)) throw new Error(`State "${st.name}": motion.databaseIds is a list of databases searched as one, the first motion.databaseId.`)
+          const ids = st.motion.databaseIds.map(ref => {
+            const d = e.motionDatabases.find(x => x.id === ref) ?? byName(e.motionDatabases, String(ref ?? ''))
+            if (!d) throw notFound('motion database', String(ref ?? ''), e.motionDatabases)
+            if (rigId && d.rigId && d.rigId !== rigId) throw new Error(`State "${st.name}": motion database "${d.name}" is written for another rig's clips.`)
+            return d.id
+          })
+          const set = [db.id, ...ids.filter(id => id !== db.id)].filter((id, i, all) => all.indexOf(id) === i)
+          if (set.length > 32) throw new Error(`State "${st.name}": a set searches at most 32 databases; this one names ${set.length}.`)
+          if (set.length > 1) st.motion.databaseIds = set
+          else delete st.motion.databaseIds
+        }
       }
       if (st.fieldId === undefined || st.fieldId === null) continue
       // A blend space by its name (or id): the state keeps the id, and its copy is embedded when the animator is applied.

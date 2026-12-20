@@ -113,6 +113,11 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     if (key === 'fieldId') { push(out, 'animationField', val, key); continue }
     // A motion state's link to its motion database; the embedded `database` beside it is inline data.
     if (key === 'databaseId') { push(out, 'motionDatabase', val, key); continue }
+    // A motion state's set of databases searched as one (its embedded `database` is them merged).
+    if (key === 'databaseIds' && Array.isArray(val)) {
+      val.forEach((x, i) => push(out, 'motionDatabase', x, `databaseIds[${i}]`))
+      continue
+    }
     // A controller's link to the brain asset it copied. Only the link: the machine/goals/fuzzy beside it
     // are the embedded copy.
     if (key === 'brainId') { push(out, 'aiBrain', val, key); continue }

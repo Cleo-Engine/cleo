@@ -115,7 +115,7 @@ describe('the game in game.bin', () => {
     // shown in a slot of its parent's material; 106 render layers on nodes, cameras and lights, and one sun per view;
     // 107 videos (Video and UI Video nodes, and the files they play); 108 a motion database clip's stretch tags
     // (`tagSpans`). The application's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(108);
+    expect(PLAYER_CONTRACT).toBe(109);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

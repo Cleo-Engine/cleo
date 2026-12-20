@@ -1,3 +1,4 @@
+import { findTraversal, type TraversalFound, type TraversalOptions } from '../../control/traversal';
 import { quat, vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { Logger } from "../../logger";
@@ -230,6 +231,11 @@ export class CharacterNode extends Node {
     /** Units/s² the planar speed ramps at. 0 snaps, which is what a keyboard controller usually wants. */
     public acceleration: number = 0;
     /**
+     * Units/s² it slows at when let go or asked the other way: a harder stop than it sets off with (its path ahead then
+     * shows a hard stop, which a motion-matched character's stops are chosen by). 0 (the default): {@link acceleration}.
+     */
+    public brakingDeceleration: number = 0;
+    /**
      * Per second: how fast a moving body's velocity turns toward a new direction, keeping its speed (a ground
      * friction; 8 is a typical value). 0 leaves turning to {@link acceleration}, which is slower and dips the speed.
      */
@@ -383,6 +389,7 @@ export class CharacterNode extends Node {
             backSpeed: this.backSpeed,
             directionSmoothing: this.directionSmoothing,
             acceleration: this.acceleration,
+            braking: this.brakingDeceleration,
             turnFriction: this.turnFriction,
             moveDirSource: this.moveDirSource,
             airControl: this.airControl,
@@ -397,6 +404,27 @@ export class CharacterNode extends Node {
     // What an animator's motion states choose by, as built-in values (animator.ts NODE_BUILTINS): its gait, which way
     // it is asked to go, a turn on the spot. Read from its intent and its locomotion, so a database of captures is
     // chosen from as the character moves, with nothing scripted in between.
+
+    /**
+     * What is in front of it to go over, the way it is driven (else the way it faces): a hop, a vault or a mantle, with
+     * the target for its animator's 'traverse' state (`Animator.setMotionTarget`). Null when nothing is, or the physics
+     * is not running. `further` looks that much past its reach for one coming up.
+     */
+    public findTraversal(options: TraversalOptions = {}, further = 0): TraversalFound | null {
+        const physics = this._scene?.physics, body = this.body;
+        if (!physics || !body) return null;
+        const it = this._intent, m = Math.hypot(it.move[0], it.move[1]);
+        let dx: number, dz: number;
+        if (m > 0.2) {
+            const b = it.basisYaw * Math.PI / 180, f = it.move[1] / m, r = it.move[0] / m;
+            dx = Math.sin(b) * f - Math.cos(b) * r; dz = Math.cos(b) * f + Math.sin(b) * r;
+        } else {
+            const fw = this.worldForward, l = Math.hypot(fw[0], fw[2]) || 1;
+            dx = fw[0] / l; dz = fw[2] / l;
+        }
+        const v = this.velocity;
+        return findTraversal(physics, { position: this.worldPosition, direction: [dx, dz], body, speed: Math.hypot(v[0], v[2]) }, options, further);
+    }
 
     /** How fast the jump it would make now goes up: {@link sprintJumpSpeed} sprinting where it has one, else {@link jumpSpeed}. */
     public get takeOffSpeed(): number {
@@ -1086,6 +1114,7 @@ export class CharacterNode extends Node {
             ...(this.avoidObstacles ? { avoidObstacles: true, avoidReach: this.avoidReach, avoidLookAhead: this.avoidLookAhead, avoidPeopleBelow: this.avoidPeopleBelow } : {}),
             directionSmoothing: this.directionSmoothing,
             acceleration: this.acceleration,
+            ...(this.brakingDeceleration > 0 ? { brakingDeceleration: this.brakingDeceleration } : {}),
             turnFriction: this.turnFriction,
             moveDirSource: this.moveDirSource,
             slopeLimit: this.slopeLimit,
@@ -1126,6 +1155,7 @@ export class CharacterNode extends Node {
         node.avoidPeopleBelow = Math.max(0, finiteOr(json.avoidPeopleBelow, node.avoidPeopleBelow));
         node.directionSmoothing = finiteOr(json.directionSmoothing, node.directionSmoothing);
         node.acceleration = finiteOr(json.acceleration, node.acceleration);
+        node.brakingDeceleration = Math.max(0, finiteOr(json.brakingDeceleration, node.brakingDeceleration));
         node.turnFriction = finiteOr(json.turnFriction, node.turnFriction);
         if ((MOVE_DIR_SOURCES as readonly string[]).includes(json.moveDirSource)) node.moveDirSource = json.moveDirSource;
         node.slopeLimit = Math.min(89, Math.max(0, finiteOr(json.slopeLimit, node.slopeLimit)));

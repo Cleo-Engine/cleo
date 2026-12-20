@@ -500,6 +500,12 @@ export default function MotionDatabasePanel() {
             <Field label='Hips velocity'><NumberInput value={s.hipsVelocity} step={0.05} min={0} onChange={v => setTop('hipsVelocity', Math.max(0, v), 'Hips velocity')} /></Field>
             <Field label='Path position'><NumberInput value={s.trajectory.position} step={0.05} min={0} onChange={v => setTrajectory('position', v)} /></Field>
             <Field label='Path direction'><NumberInput value={s.trajectory.direction} step={0.05} min={0} onChange={v => setTrajectory('direction', v)} /></Field>
+            <Field label='Path behind'><OptionalNumberInput value={s.trajectory.history[0]} step={0.05} min={0.05} max={2} placeholder='none'
+              title='Seconds back: where the character was then, and half as long ago, compared with where the frames’ own path was. Keeps a start coming from a stand, a stop from a run. Empty: not compared'
+              onChange={v => commit({ ...database, trajectory: { ...database.trajectory, history: v ? [v, +(v / 2).toFixed(3)] : undefined } }, 'Path behind', 'mdb.traj.history')} /></Field>
+            {s.trajectory.history.length > 0 && (
+              <Field label='Path behind weight'><NumberInput value={s.trajectory.historyWeight} step={0.05} min={0} onChange={v => commit({ ...database, trajectory: { ...database.trajectory, historyWeight: Math.max(0, v) } }, 'Path behind weight', 'mdb.traj.historyWeight')} /></Field>
+            )}
             <Field label='Frames per second'><NumberInput value={s.sampleRate} step={5} min={5} max={120} onChange={v => setTop('sampleRate', v, 'Frames per second')} /></Field>
             <Field label='Search interval'><NumberInput value={s.searchInterval} step={0.01} min={0.02} max={2} onChange={v => setTop('searchInterval', v, 'Search interval')} /></Field>
             <Field label='Blend half-life'><NumberInput value={s.blendHalfLife} step={0.01} min={0} max={1} onChange={v => setTop('blendHalfLife', v, 'Blend half-life')} /></Field>

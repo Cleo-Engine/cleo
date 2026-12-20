@@ -1,5 +1,5 @@
 import type { AnimationConditionGroup, AnimationStateMachine, AnimationStyle } from 'cleo'
-import { databaseTags, type MotionDatabaseAsset } from '../../utils/motionDatabases'
+import { databaseTags, motionDatabaseIdsOf, type MotionDatabaseAsset } from '../../utils/motionDatabases'
 
 // The animator's styles as the Parameters panel edits them: a list (the first whose conditions hold plays), each with
 // its conditions and what it swaps, tags for tags and clips for clips. Pure helpers, each returning a new list.
@@ -69,10 +69,20 @@ export function renameSwap<T>(map: Record<string, T> | undefined, from: string, 
 /** The motion database tags the machine's motion states can swap: every tag of the databases they play. */
 export function machineMotionTags(sm: AnimationStateMachine, databases: readonly MotionDatabaseAsset[]): string[] {
   const ids = new Set<string>()
-  for (const layer of [sm, ...(sm.layers ?? [])]) for (const s of layer.states) if (s.motion?.databaseId) ids.add(s.motion.databaseId)
+  for (const layer of [sm, ...(sm.layers ?? [])]) for (const s of layer.states) for (const id of motionDatabaseIdsOf(s.motion)) ids.add(id)
   const out = new Set<string>()
   for (const db of databases) if (ids.has(db.id)) for (const t of databaseTags(db.database)) out.add(t)
   return [...out]
+}
+
+/** The databases the machine's motion states search as sets (by name): what a style can choose among. */
+export function machineSetDatabases(sm: AnimationStateMachine, databases: readonly MotionDatabaseAsset[]): string[] {
+  const out: string[] = []
+  for (const layer of [sm, ...(sm.layers ?? [])]) for (const s of layer.states) {
+    if (!s.motion?.databaseIds?.length) continue
+    for (const id of s.motion.databaseIds) { const name = databases.find(d => d.id === id)?.name; if (name && !out.includes(name)) out.push(name) }
+  }
+  return out
 }
 
 /** The tags the machine's motion states search: what a style can swap. */
@@ -86,5 +96,7 @@ export function machineSearchedTags(sm: AnimationStateMachine): string[] {
 export function styleSummary(style: AnimationStyle): string {
   const tags = Object.keys(style.tags ?? {}).length, clips = Object.keys(style.clips ?? {}).length
   const parts = [tags ? `${tags} tag${tags === 1 ? '' : 's'}` : '', clips ? `${clips} clip${clips === 1 ? '' : 's'}` : ''].filter(Boolean)
-  return parts.length ? `swaps ${parts.join(' and ')}` : 'swaps nothing yet'
+  const dbs = style.databases?.length ? `searches ${style.databases.join(', ')}` : ''
+  if (!parts.length) return dbs || 'swaps nothing yet'
+  return dbs ? `${dbs}; swaps ${parts.join(' and ')}` : `swaps ${parts.join(' and ')}`
 }

@@ -12,6 +12,7 @@ import { findKey, findKeyLinear, isSorted } from './keyframes';
 import { bakeCubicSpline } from './samplerBake';
 import { animationEndTime, curveAsSampler, curveNameOf, curveNodeOf, CURVE_NODE_BASE } from './curveNodes';
 import { solveTwoBone, kneePole, ikTuning, validateIkRig, swingReleaseWeight, stepFootLock, footLockWeight, FOOT_LOCK_MAX_TWIST, IkFootChain, IkRig, IkRigValidation } from './ik';
+import { humanoidRigOf } from './animationRetarget';
 import { Node } from '../core/scene/nodes/node';
 import { ModelNode } from '../core/scene/nodes/modelNode';
 import { canAccessVariable } from '../core/scene/nodes/nodeVariables';
@@ -31,7 +32,7 @@ import { floorAt, frameAt, rootAt, type MotionTable } from './motion/motionBake'
 import { motionTagMask } from './motion/motionSearch';
 import { extrapolatePath, type PredictedPath } from './motion/trajectory';
 import { angularVelocity, type BoneMotion } from './motion/inertialize';
-import { MAX_MOTION_TAGS, type MotionDatabase } from './motion/motionDatabase';
+import { MAX_MOTION_TAGS, motionDatabaseNames, type MotionDatabase } from './motion/motionDatabase';
 import { FORK_DEPTH, forksFromAnywhere, isForkIn, pathsFrom, resolveIn, staticEnd, type MachinePath, type MachineView } from './machineForks';
 // The condition model and evaluator live in core/conditions.ts — they read a table of named values and
 // answer yes or no, which has nothing to do with animation, and the behavior state machine needs the
@@ -428,6 +429,12 @@ export interface MotionTarget {
 export interface AnimationMotionState {
     /** Link to the Motion Database asset. Authoring-side only; the runtime reads `database`. */
     databaseId?: string;
+    /**
+     * Links to several Motion Database assets searched as one (a set; `databaseId` names the first). Authoring-side
+     * only: Studio embeds them merged (`mergeMotionDatabases`) as `database`, and the state's styles pick which of them
+     * a search keeps to (`AnimationStyle.databases`).
+     */
+    databaseIds?: string[];
     /** Resolved copy of the database, embedded by Studio on Apply. What plays. */
     database?: MotionDatabase;
     /** Only frames carrying one of these tags (a style, a stance). Absent or empty: every frame. */
@@ -455,8 +462,27 @@ export interface AnimationMotionState {
     doneTrigger?: string;
     /** For 'blend': seconds for the mesh's drift off the Character to halve. Default 0.2. */
     adjustHalfLife?: number;
-    /** For 'blend': world units the mesh may drift off the Character at most (and turn at most 30 degrees). Default 0.3. */
+    /** For 'blend': world units the mesh may drift off the Character at most. Default 0.3. */
     adjustDistance?: number;
+    /** For 'blend': degrees the mesh may turn off the Character at most. Default 30. */
+    adjustAngle?: number;
+    /** For 'blend': seconds for the mesh's turn off the Character to halve; `adjustHalfLife` when absent. */
+    adjustTurnHalfLife?: number;
+    /**
+     * For 'blend': the mesh turned ahead of time toward the way the Character will face `lookAhead` seconds on, where
+     * the frames playing would face otherwise, drawn there over `halfLife`: a clip that turns a little late or early
+     * still faces where the character goes. Within `adjustAngle`.
+     */
+    steer?: { halfLife?: number; lookAhead?: number };
+    /**
+     * Fitting the pose to how the Character really moves, after it is matched and before the feet are placed.
+     * `orientation`: the hips and legs turned toward where it really goes, by up to `maxAngle` degrees (default 45),
+     * the spine turned back so the chest keeps facing as the frames do; so a capture going straight ahead plays a
+     * diagonal. `stride`: each foot's reach along the way it goes scaled by the Character's speed over the frames'
+     * (held between `min` and `max`, default 0.8 and 1.25), the legs re-solved to it; so a capture plays at a pace a
+     * little off its own without the feet sliding. Both ease in above a slow walk.
+     */
+    warp?: { orientation?: { maxAngle?: number; halfLife?: number }; stride?: { min?: number; max?: number; halfLife?: number } };
     /** Seconds between searches; the database's own when absent. */
     searchInterval?: number;
     /** Seconds for a switch's difference to halve; the database's own when absent. */
@@ -620,6 +646,15 @@ export interface AnimationStyle {
      * database, the state keeps its own.
      */
     tags?: Record<string, string[]>;
+    /**
+     * The databases a motion state playing a set of them searches while this style holds (names from
+     * `mergeMotionDatabases`): an idle's databases standing, a start's and a loop's setting off, a stop's as it slows.
+     * The styles read as a table of rows: each motion state playing a set takes the first that holds and names any of
+     * its databases, so one row can name a ground state's databases and an air state's together, and a row naming none
+     * of a state's is about another state and passed over. With no row, the state searches all of its set. A switch of
+     * row searches again at once, blended over the row's `blendTime`.
+     */
+    databases?: string[];
     /**
      * A clip -> the clip played in its place: by clip states, and by the blend spaces' and fields' samples ('Idle' ->
      * 'Hurt Idle'). One this character does not have is left as it is.
@@ -3326,6 +3361,7 @@ export class Animator {
         }
         const opts = {
             tagMask: this._styledTagMask(table, state),
+            databaseMask: this._styledDatabaseMask(table, state),
             searchInterval: m.searchInterval ?? table.settings.searchInterval,
             blendHalfLife: m.blendHalfLife ?? table.settings.blendHalfLife,
             ...(table.attributes.length ? { attributes: new Float32Array(table.attributes.length).fill(NaN) } : {}),
@@ -3347,6 +3383,12 @@ export class Animator {
             this._motion.requestSearch();
             return true;
         }
+        // From another motion state (its own table: a database set of its own): the first frames picked to fit the pose
+        // on screen too, and the switch inertialized from it as a search's switch is, over the transition's blend time,
+        // rather than cross-faded from a pose held still.
+        const prev = this._isOverlay ? null : this._motion;
+        const from = prev ? this._motionCapture(prev.range, prev.time, true) : null;
+        const seed = prev ? { table: prev.table, frame: frameAt(prev.table, prev.range, prev.time) } : undefined;
         const player = new MotionPlayer(table, opts);
         if (!player.playable) {
             const key = `${state.name}:empty`;
@@ -3357,7 +3399,7 @@ export class Animator {
             if (this._motion) this._leaveMotion();
             return false;
         }
-        player.start(this._motionPath(table));
+        player.start(this._motionPath(table), seed);
         if (this._motion) this._leaveMotion();
         this._traverse = null;
         this._air = null;
@@ -3367,9 +3409,14 @@ export class Animator {
         this._motionRootParentInv = mat4.invert(mat4.create(), table.rootParent) ?? mat4.create();
         if (m.drive === 'traverse') { if (!this._startTraverse(player, false) && m.doneTrigger) this.setTrigger(m.doneTrigger); }
         else if (m.drive === 'air') this._startAir(player, false);
-        this._playClip(player.clip, false, true);
+        this._playClip(player.clip, false, !from);
         this._motionBones.clear();
         this._motionBones.set(player.clip, this._bones);
+        if (from) {
+            player.inertia.begin(from, this._motionCapture(player.range, player.time, false));
+            const blend = Math.max(0, blendOverride ?? this._blendTime);
+            this._motionTransition = { halfLife: Math.max(player.opts.blendHalfLife, blend / 2), left: 2 * blend };
+        } else this._motionTransition = null;
         if (blendOverride !== undefined) this._activeBlendTime = Math.max(0, blendOverride);
         this._currentTime = player.time;
         this._eventFromStart = false;
@@ -3411,7 +3458,7 @@ export class Animator {
         const table = player.table;
         const world = this._node?.worldTransform as mat4 | undefined;
         const scale = world ? Math.cbrt(Math.abs(mat4.determinant(world))) || 1 : 1;
-        const mask = player.opts.tagMask;
+        const mask = player.opts.tagMask, dbMask = table.databaseNames.length ? (player.opts.databaseMask ?? 0) : 0;
         const v = body.currentVelocity, speed = Math.hypot(v[0], v[2]) / scale;
         const wantD = target.distance / scale, wantH = target.height / scale;
         const wantAfter = target.after !== undefined ? target.after / scale : null;
@@ -3442,7 +3489,7 @@ export class Animator {
         let best: { range: number; time: number; cost: number } | null = null;
         for (let i = 0; i < table.ranges.length; i++) {
             const r = table.ranges[i];
-            if (!r.traverse || (mask && !(r.tags & mask))) continue;
+            if (!r.traverse || (mask && !(r.tags & mask)) || (dbMask && !(r.databases & dbMask))) continue;
             const contact = Math.min(r.end, Math.max(r.start, r.traverse.contact));
             const way = across(i, contact, r.end);
             rootAt(table, i, contact, c);
@@ -3663,13 +3710,16 @@ export class Animator {
         const up = windup > 0 && typeof launch === 'number' && Number.isFinite(launch) ? launch : vy;
         const jumping = windup > 0 || vy > 0.05;
         const flight = jumping ? 2 * Math.max(0, up) / g : 0;
-        const mask = player.opts.tagMask;
+        const mask = player.opts.tagMask, dbMask = table.databaseNames.length ? (player.opts.databaseMask ?? 0) : 0;
         const dims = table.trajectoryOffset, F = table.features;
+        // The pose it fits: the one on screen as it came in from another state (its database measuring it alike), else
+        // the frame playing.
         const now = frameAt(table, player.range, player.time) * table.dims;
+        const ref = player.seeded ? player.query.subarray(0, dims) : F.subarray(now, now + dims);
         const poseCost = (range: number, t: number): number => {
             const f = frameAt(table, range, t) * table.dims;
             let pose = 0;
-            for (let d = 0; d < dims; d++) { const x = F[f + d] - F[now + d]; pose += x * x; }
+            for (let d = 0; d < dims; d++) { const x = F[f + d] - ref[d]; pose += x * x; }
             return pose;
         };
         const a = [0, 0, 0], b = [0, 0, 0];
@@ -3677,7 +3727,7 @@ export class Animator {
         let best: { range: number; time: number; cost: number } | null = null;
         for (let i = 0; i < table.ranges.length; i++) {
             const r = table.ranges[i];
-            if (!r.jump || (mask && !(r.tags & mask))) continue;
+            if (!r.jump || (mask && !(r.tags & mask)) || (dbMask && !(r.databases & dbMask))) continue;
             const takeoff = Math.max(r.start, Math.min(r.end, r.jump.takeoff)), land = Math.max(takeoff, Math.min(r.end, r.jump.land));
             let start = Math.max(r.start, takeoff - AIR_LEAD);
             let pose: number;
@@ -3809,6 +3859,9 @@ export class Animator {
         this._resetMotionAdjust();
     }
 
+    /** A switch in from another motion state, inertialized: the half-life it dies away over, and for how long yet. */
+    private _motionTransition: { halfLife: number; left: number } | null = null;
+
     /** The 'blend' drive's drift back to none: the mesh on the Character. */
     private _resetMotionAdjust(): void {
         this._motionAdjust.fill(0);
@@ -3855,19 +3908,159 @@ export class Animator {
         adj[2] += wrap(b[2] - a[2]) - wrap(yaw - this._motionLastYaw);
         vec3.copy(this._motionLastPos, pos);
         this._motionLastYaw = yaw;
-        // Drawn back to the Character, and never further than the limits.
+        // A Character turning on the spot under its frames (no turn speed of its own): its body turns as they do, the
+        // frames leading, instead of the mesh turning off it and back.
+        const turnLimit = Math.max(0, (m?.adjustAngle ?? MOTION_ADJUST_TURN * 180 / Math.PI) * Math.PI / 180);
+        const ch = this._turningCharacter();
+        if (ch && Math.abs(adj[2]) > 1e-5) {
+            const body = this._nearestBodiedNode() ?? node;
+            const spin = quat.setAxisAngle(quat.create(), [0, 1, 0], adj[2]);
+            body.setWorldQuaternion(quat.normalize(quat.create(), quat.multiply(quat.create(), spin, body.worldQuaternion)));
+            this._motionLastYaw = wrap(this._motionLastYaw + adj[2]);
+            adj[2] = 0;
+        }
+        // Drawn back to the Character (or, steering, to the turn that faces it where it will be going), and never
+        // further than the limits.
         const k = Math.exp(-Math.LN2 * Math.max(0, dt) / Math.max(1e-3, m?.adjustHalfLife ?? 0.2));
-        adj[0] *= k; adj[1] *= k; adj[2] *= k;
+        const kTurn = Math.exp(-Math.LN2 * Math.max(0, dt) / Math.max(1e-3, m?.adjustTurnHalfLife ?? m?.adjustHalfLife ?? 0.2));
+        const aim = m?.steer && !ch ? this._steerTurn(player, after, m.steer.lookAhead ?? 0.3, turnLimit) : 0;
+        const kSteer = m?.steer ? Math.exp(-Math.LN2 * Math.max(0, dt) / Math.max(1e-3, m.steer.halfLife ?? 0.2)) : 1;
+        adj[0] *= k; adj[1] *= k;
+        adj[2] = aim + (adj[2] - aim) * Math.min(kTurn, kSteer);
         const d = Math.hypot(adj[0], adj[1]);
         if (d > limit) { adj[0] *= limit / d; adj[1] *= limit / d; }
-        adj[2] = Math.max(-MOTION_ADJUST_TURN, Math.min(MOTION_ADJUST_TURN, adj[2]));
+        adj[2] = Math.max(-turnLimit, Math.min(turnLimit, adj[2]));
+    }
+
+    // ---- Warping: the matched pose fitted to how the Character really moves (AnimationMotionState.warp) ------------
+
+    /** The legs' turn toward the Character's travel (radians, about model up), the stride's scale, and how much of both. */
+    private _warpTurn = 0;
+    private _warpStride = 1;
+    private _warpWeight = 0;
+    /** The Character's travel in model space, unit, flat, for the stride. */
+    private readonly _warpDir = vec3.create();
+
+    /** How far the frames playing go another way and pace than the Character, eased: what the pose pass warps by. */
+    private _updateMotionWarp(dt: number): void {
+        const warp = this._motionState?.warp, player = this._motion, node = this._node;
+        if (!warp || !player || !node || this._isOverlay || (!warp.orientation && !warp.stride)) { this._warpWeight = 0; this._warpTurn = 0; this._warpStride = 1; return; }
+        const body = this._nearestBodiedNode() ?? node;
+        const world = node.worldTransform as mat4;
+        const scale = Math.cbrt(Math.abs(mat4.determinant(world))) || 1;
+        // The Character's velocity into the model's frame (its facing +Z, x to its left), in model units.
+        const v = body.currentVelocity;
+        const local = vec3.transformQuat(vec3.create(), [v[0], 0, v[2]], quat.invert(quat.create(), node.worldQuaternion));
+        const speed = Math.hypot(local[0], local[2]) / scale;
+        // The frames' own travel over the next tenth of a second, against their facing (and the mesh's turn off it).
+        const r = player.table.ranges[player.range], t0 = player.time, t1 = Math.min(r.end, t0 + 0.1);
+        const a = rootAt(player.table, player.range, t0, [0, 0, 0]), b = rootAt(player.table, player.range, t1, [0, 0, 0]);
+        const dx = b[0] - a[0], dz = b[1] - a[1], c = Math.cos(a[2]), sn = Math.sin(a[2]);
+        const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+        const clipSpeed = t1 > t0 ? Math.hypot(lx, lz) / (t1 - t0) : 0;
+        // Both going (above a slow walk, in model units: 0.6 m/s): else nothing to fit.
+        const slow = 0.6 / scale;
+        const weight = Math.min(1, Math.max(0, Math.min(speed, clipSpeed) / slow - 1));
+        let turn = 0, stride = 1;
+        if (weight > 0) {
+            const adjust = this._motionState?.drive === 'blend' ? this._motionAdjust[2] : 0;
+            turn = Math.atan2(local[0], local[2]) - (Math.atan2(lx, lz) + adjust);
+            turn = turn > Math.PI ? turn - 2 * Math.PI : turn < -Math.PI ? turn + 2 * Math.PI : turn;
+            const most = Math.max(0, warp.orientation?.maxAngle ?? 45) * Math.PI / 180;
+            turn = warp.orientation ? Math.max(-most, Math.min(most, turn)) : 0;
+            if (warp.stride) stride = Math.max(warp.stride.min ?? 0.8, Math.min(warp.stride.max ?? 1.25, speed / Math.max(1e-6, clipSpeed)));
+            vec3.set(this._warpDir, local[0], 0, local[2]);
+            vec3.normalize(this._warpDir, this._warpDir);
+        }
+        const ease = (h: number | undefined) => 1 - Math.exp(-Math.LN2 * Math.max(0, dt) / Math.max(1e-3, h ?? 0.1));
+        this._warpTurn += (turn - this._warpTurn) * ease(warp.orientation?.halfLife);
+        this._warpStride += (stride - this._warpStride) * ease(warp.stride?.halfLife);
+        this._warpWeight += (weight - this._warpWeight) * ease(0.1);
+    }
+
+    /** The pose turned and stretched as `_updateMotionWarp` measured, before the feet are placed. */
+    private _applyMotionWarp(localTransforms: Map<number, mat4>, globalTransforms: Map<number, mat4>, topo: SkeletonTopology): void {
+        const warp = this._motionState?.warp;
+        if (!warp || !this._skin || this._warpWeight <= 1e-3 || !this._motion) return;
+        const rig = humanoidRigOf(this._skin);
+        const up = vec3.fromValues(0, 1, 0);
+        const turn = this._warpTurn * this._warpWeight;
+        const hips = rig.get('hips');
+        if (warp.orientation && hips !== undefined && Math.abs(turn) > 1e-4 && globalTransforms.has(hips)) {
+            // The hips (and so the legs) toward where it goes; the spine back by as much, shared, so the chest faces on.
+            this._rotateGlobal(hips, quat.setAxisAngle(quat.create(), up, turn), localTransforms, globalTransforms, topo);
+            this._reaccumulate(localTransforms, globalTransforms, topo, hips);
+            const spine = ['spine', 'chest', 'upperChest'].map(sl => rig.get(sl)).filter((n): n is number => n !== undefined && globalTransforms.has(n));
+            for (const n of spine) {
+                this._rotateGlobal(n, quat.setAxisAngle(quat.create(), up, -turn / spine.length), localTransforms, globalTransforms, topo);
+                this._reaccumulate(localTransforms, globalTransforms, topo, n);
+            }
+        }
+        const k = 1 + (this._warpStride - 1) * this._warpWeight;
+        if (!warp.stride || Math.abs(k - 1) < 1e-3 || hips === undefined || !globalTransforms.has(hips)) return;
+        const hip = mat4.getTranslation(vec3.create(), globalTransforms.get(hips)!);
+        for (const side of ['L', 'R']) {
+            const thigh = rig.get(`upLeg.${side}`), shin = rig.get(`leg.${side}`), foot = rig.get(`foot.${side}`);
+            if (thigh === undefined || shin === undefined || foot === undefined) continue;
+            const gT = globalTransforms.get(thigh), gS = globalTransforms.get(shin), gF = globalTransforms.get(foot);
+            if (!gT || !gS || !gF) continue;
+            const root = mat4.getTranslation(vec3.create(), gT), mid = mat4.getTranslation(vec3.create(), gS), tip = mat4.getTranslation(vec3.create(), gF);
+            // The foot's reach ahead of (or behind) the hips along the way it goes, scaled; height and sideways kept.
+            const along = vec3.dot(vec3.sub(vec3.create(), tip, hip), this._warpDir);
+            const target = vec3.scaleAndAdd(vec3.create(), tip, this._warpDir, along * (k - 1));
+            const solve = solveTwoBone({ root, mid, tip, target, pole: kneePole(root, mid, tip, vec3.fromValues(0, 0, 1)) });
+            this._rotateGlobal(thigh, solve.rootDelta, localTransforms, globalTransforms, topo);
+            this._reaccumulate(localTransforms, globalTransforms, topo, thigh);
+            this._rotateGlobal(shin, solve.midDelta, localTransforms, globalTransforms, topo);
+            this._reaccumulate(localTransforms, globalTransforms, topo, shin);
+        }
+    }
+
+    /** The Character this animates, while it turns on the spot with no turn speed of its own (its frames turn it). */
+    private _turningCharacter(): { turnInPlace: number; turnInPlaceSpeed: number } | null {
+        for (let n: Node | null = this._node?.parent ?? null; n; n = n.parent) {
+            const c = n as unknown as { turnInPlace?: unknown; turnInPlaceSpeed?: unknown };
+            if (typeof c.turnInPlace === 'number' && typeof c.turnInPlaceSpeed === 'number')
+                return c.turnInPlace !== 0 && c.turnInPlaceSpeed <= 0 ? c as { turnInPlace: number; turnInPlaceSpeed: number } : null;
+        }
+        return null;
+    }
+
+    /**
+     * Steering: the turn off the Character that makes the frames playing face, `lookAhead` seconds on, the way the
+     * Character's own path will face then (radians, within `limit`). 0 without a path, or near the stretch's end.
+     */
+    private _steerTurn(player: MotionPlayer, time: number, lookAhead: number, limit: number): number {
+        const path = player.lastPath, times = player.table.settings.trajectory.times;
+        if (!path || !times.length) return 0;
+        // The wanted facing at the path time nearest the look ahead (the character's frame: x left, z ahead).
+        let i = 0;
+        for (let j = 1; j < times.length; j++) if (Math.abs(times[j] - lookAhead) < Math.abs(times[i] - lookAhead)) i = j;
+        const dx = path.directions[i * 2], dz = path.directions[i * 2 + 1];
+        if (!(Math.hypot(dx, dz) > 1e-6)) return 0;
+        const wanted = Math.atan2(dx, dz);
+        const r = player.table.ranges[player.range];
+        const ahead = Math.min(r.end, time + times[i]);
+        if (ahead - time < 0.5 * times[i]) return 0;
+        const a = rootAt(player.table, player.range, time, [0, 0, 0]);
+        const b = rootAt(player.table, player.range, ahead, [0, 0, 0]);
+        let own = b[2] - a[2];
+        own = own > Math.PI ? own - 2 * Math.PI : own < -Math.PI ? own + 2 * Math.PI : own;
+        let turn = wanted - own;
+        turn = turn > Math.PI ? turn - 2 * Math.PI : turn < -Math.PI ? turn + 2 * Math.PI : turn;
+        return Math.max(-limit, Math.min(limit, turn));
     }
 
     /** Let the last switch ease off, and switch again if the player asks. */
     private _stepMotion(deltaTime: number): void {
         const player = this._motion!;
+        if (player.table.historyOffset >= 0) this._trackPath(deltaTime);
+        this._updateMotionWarp(deltaTime);
         this._motionAttributes(player);
-        player.inertia.update(deltaTime, player.opts.blendHalfLife);
+        // Just in from another motion state: its difference dies away over the transition's blend time.
+        const tr = this._motionTransition;
+        if (tr) { tr.left -= Math.max(0, deltaTime); if (tr.left <= 0) this._motionTransition = null; }
+        player.inertia.update(deltaTime, tr ? Math.max(player.opts.blendHalfLife, tr.halfLife) : player.opts.blendHalfLife);
         const fromRange = player.range, fromTime = player.time;
         if (!player.update(deltaTime, () => this._motionPath(player.table))) return;
         // Capture the pose on screen BEFORE the bones change, then the pose switched to, and ease between.
@@ -3974,7 +4167,11 @@ export class Animator {
         const times = table.settings.trajectory.times;
         const world = this._node?.worldTransform as mat4 | undefined;
         const scale = world ? Math.cbrt(Math.abs(mat4.determinant(world))) || 1 : 1;
-        const toModel = (p: PredictedPath): PredictedPath => scale === 1 ? p : { positions: p.positions.map(x => x / scale), directions: p.directions };
+        const history = this._pathHistory(table, scale);
+        const toModel = (p: PredictedPath): PredictedPath => ({
+            positions: scale === 1 ? p.positions : p.positions.map(x => x / scale), directions: p.directions,
+            ...(history ? { history } : {}),
+        });
         for (let n: Node | null = this._node?.parent ?? null; n; n = n.parent) {
             const predict = (n as unknown as { predictMotionPath?: (t: readonly number[]) => PredictedPath | null }).predictMotionPath;
             if (typeof predict === 'function') {
@@ -3987,6 +4184,57 @@ export class Animator {
         if (!body) return null;
         const v = body.currentVelocity, f = body.worldForward;
         return toModel(extrapolatePath([v[0], v[2]], body.turnRate, Math.atan2(f[0], f[2]) * 180 / Math.PI, times));
+    }
+
+    /** Where the character has been, sampled each frame a motion state plays: clock, world x, z, yaw (radians). */
+    private _pathTrack: number[] = [];
+    private _pathClock = 0;
+
+    /** The node whose path a motion state compares: its Character (what predicts its path), else its body. */
+    private _pathNode(): Node | null {
+        for (let n: Node | null = this._node?.parent ?? null; n; n = n.parent)
+            if (typeof (n as unknown as { predictMotionPath?: unknown }).predictMotionPath === 'function') return n;
+        return this._nearestBodiedNode() ?? this._node;
+    }
+
+    /** One more point of the path behind it; a jump further than a stride in one frame (a teleport) starts it again. */
+    private _trackPath(dt: number): void {
+        const node = this._pathNode();
+        if (!node) return;
+        this._pathClock += Math.max(0, dt);
+        const p = node.worldPosition, f = node.worldForward, track = this._pathTrack, n = track.length;
+        if (n && Math.hypot(p[0] - track[n - 3], p[2] - track[n - 2]) > Math.max(1, 30 * Math.max(dt, 1 / 60))) track.length = 0;
+        track.push(this._pathClock, p[0], p[2], Math.atan2(f[0], f[2]));
+        let drop = 0;
+        while (drop + 4 < track.length && track[drop] < this._pathClock - 2.5) drop += 4;
+        if (drop) track.splice(0, drop);
+    }
+
+    /**
+     * Where the character was at each of the database's path-history times (x, z in its frame now, model units, furthest
+     * first), from the path it has walked; undefined without a history to compare, or with too short a path behind it.
+     */
+    private _pathHistory(table: MotionTable, scale: number): number[] | undefined {
+        const back = table.settings.trajectory.history;
+        const track = this._pathTrack;
+        if (table.historyOffset < 0 || !back.length || track.length < 8) return undefined;
+        const n = track.length, now = track[n - 4], cx = track[n - 3], cz = track[n - 2], yaw = track[n - 1];
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        const out: number[] = [];
+        for (const h of back) {
+            const want = now - h;
+            let i = n - 4;
+            while (i > 0 && track[i] > want) i -= 4;
+            // Between two samples where it can be; before the oldest, the oldest.
+            let x = track[i + 1], z = track[i + 2];
+            if (i + 4 < n && track[i] <= want && track[i + 4] > track[i]) {
+                const u = (want - track[i]) / (track[i + 4] - track[i]);
+                x += (track[i + 5] - x) * u; z += (track[i + 6] - z) * u;
+            }
+            const dx = (x - cx) / scale, dz = (z - cz) / scale;
+            out.push(dx * c - dz * s, dx * s + dz * c);
+        }
+        return out;
     }
 
     /** `drive: 'animation'`: move the character by the stretch's own travel between two of its times. */
@@ -4614,6 +4862,7 @@ export class Animator {
         this._handIkActive = null;
         if (this._overlays.length) this._applyHandIk(localTransforms, globalTransforms, topo);
         if (bodyPass) { this._preFootIk.clear(); for (const [n, l] of localTransforms) this._preFootIk.set(n, l); }
+        this._applyMotionWarp(localTransforms, globalTransforms, topo);
         this._applyFootIk(localTransforms, globalTransforms, topo);
         this._applyFaceTurns(localTransforms, globalTransforms, topo);
         this._measureCorrectives(localTransforms);
@@ -6648,7 +6897,7 @@ export class Animator {
     /** A style starting or ending: what plays now (here and on every layer) switches over, blended. */
     private _updateStyle(): void {
         const next = this._pickStyle();
-        if (next === this._styleIndex) return;
+        if (next === this._styleIndex) { this._updateDatabaseRow(); return; }
         const list = this._stateMachine?.styles ?? [];
         const from = this._styleIndex >= 0 ? list[this._styleIndex] : undefined, to = next >= 0 ? list[next] : undefined;
         this._styleIndex = next;
@@ -6702,6 +6951,70 @@ export class Animator {
             Logger.warn(`Style "${style.name}" plays "${swap}" for "${name}", a clip this character does not have: it plays "${name}".`, 'Animation');
         }
         return name;
+    }
+
+    /**
+     * The databases a motion state playing a merged set searches in the style playing, as bits over the table's: the
+     * style's `databases`, else all of them (0).
+     */
+    private _styledDatabaseMask(table: MotionTable, state: AnimationState): number {
+        return this._databaseRow(table, state)?.mask ?? 0;
+    }
+
+    /**
+     * The style a motion state playing a merged set searches by, and its databases as bits over the table's: the
+     * first style that holds and names any of the set's databases (one naming none of them is about another state,
+     * and passed over), or the forced style. Null: none, and the state searches all of its set.
+     */
+    private _databaseRow(table: MotionTable, state: AnimationState): { style: AnimationStyle; mask: number } | null {
+        const names = table.databaseNames;
+        const owner = this._overlayOwner ?? this;
+        const list = owner._stateMachine?.styles;
+        if (!names.length || !list?.length) return null;
+        const maskOf = (style: AnimationStyle) => {
+            let mask = 0;
+            for (const name of style.databases ?? []) { const i = names.indexOf(name); if (i >= 0) mask = (mask | (1 << i)) >>> 0; }
+            return mask;
+        };
+        this._warnUnknownDatabases(list, state);
+        if (owner._styleForced !== undefined) {
+            const style = this._activeStyle();
+            const mask = style ? maskOf(style) : 0;
+            return style && mask ? { style, mask } : null;
+        }
+        for (const style of list) {
+            if (!style.databases?.length) continue;
+            const mask = maskOf(style);
+            if (mask && gateMet(owner._conditionCtx, style.condition, style.conditions ?? [])) return { style, mask };
+        }
+        return null;
+    }
+
+    /** Said once a machine: a style naming databases no motion state of it searches (a name mistyped, or one gone). */
+    private _warnUnknownDatabases(list: readonly AnimationStyle[], state: AnimationState): void {
+        const owner = this._overlayOwner ?? this;
+        const machine = owner._stateMachine;
+        if (!machine || this._databaseNamesChecked === machine) return;
+        this._databaseNamesChecked = machine;
+        const known = new Set(machine.states.flatMap(s => s.motion?.database ? motionDatabaseNames(s.motion.database) : []));
+        if (!known.size) return;
+        for (const style of list) {
+            const unknown = (style.databases ?? []).filter(n => !known.has(n));
+            if (unknown.length) Logger.warn(`Style "${style.name}" names databases no motion state searches (${unknown.join(', ')}): ${state.name} and the others leave them out.`, 'Animation');
+        }
+    }
+    private _databaseNamesChecked: AnimationStateMachine | null = null;
+
+    /**
+     * A motion state searching a set, its row changed (see `_databaseRow`) while the style playing did not: it searches
+     * the new row's databases, a new search made at once, blended as a style's switch is.
+     */
+    private _updateDatabaseRow(): void {
+        const state = this._currentState, player = this._motion, m = state?.motion;
+        if (!state || !player || !m?.database || m.drive === 'traverse' || m.drive === 'air' || !player.table.databaseNames.length) return;
+        const row = this._databaseRow(player.table, state);
+        if ((row?.mask ?? 0) === (player.opts.databaseMask ?? 0)) return;
+        this._startMotion(state, row?.style.blendTime);
     }
 
     /** A motion state's tag mask in the style playing: its tags swapped as the style says, else its own. */

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
+import { mergeMotionDatabases } from 'cleo'
 import {
-  buildMotionDatabaseAsset, databaseTags, mirroredTag, machineHasMotionLinks, machineUsesMotionDatabase, parseMotionDatabaseAsset,
-  reembedMotionDatabases, type MotionDatabaseAsset,
+  buildMotionDatabaseAsset, databaseTags, mergeDatabaseAssets, mirroredTag, machineHasMotionLinks, machineUsesMotionDatabase, motionDatabaseIdsOf,
+  parseMotionDatabaseAsset, reembedMotionDatabases, type MotionDatabaseAsset,
 } from '../src/utils/motionDatabases'
 import { reembedMachine, resolveMachineLinks } from '../src/utils/animationControllers'
 import { KIND_EXT, kindOfExt } from '../src/utils/vfs'
@@ -98,6 +99,23 @@ describe('embedding into motion states', () => {
     expect(machineUsesMotionDatabase(machine({ databaseId: 'db1' }), 'db1')).toBe(true)
     expect(machineUsesMotionDatabase(machine(), 'db1')).toBe(false)
     expect(machineHasMotionLinks(machine({ databaseId: 'db1' }))).toBe(true)
+  })
+
+  it('embeds a set of databases as one, each entry marked with its database, as the engine merges them', () => {
+    const idles = db({ id: 'db2', name: 'Hero Idles', database: { entries: [{ clip: 'Idle Take', tags: ['idle'] }], sampleRate: 60 } })
+    const out = reembedMotionDatabases(machine({ databaseId: 'db1', databaseIds: ['db1', 'db2', 'gone'] }), [db(), idles])
+    const merged = out.states[0].motion.database
+    expect(merged.entries.map((e: any) => [e.clip, e.database])).toEqual([['Walk Take', 'Hero Motion'], ['Idle Take', 'Hero Motion'], ['Idle Take', 'Hero Idles']])
+    expect(merged).toEqual(mergeMotionDatabases([{ name: 'Hero Motion', database: db().database }, { name: 'Hero Idles', database: idles.database }]))
+    expect(mergeDatabaseAssets([db(), idles, db()])).toEqual(merged)
+    // Either database of the set is played by it, and changing one re-embeds.
+    expect(machineUsesMotionDatabase(machine({ databaseId: 'db1', databaseIds: ['db1', 'db2'] }), 'db2')).toBe(true)
+    expect(motionDatabaseIdsOf({ databaseId: 'db1', databaseIds: ['db2', 'db2', ''] })).toEqual(['db2'])
+    expect(motionDatabaseIdsOf({ databaseId: 'db1' })).toEqual(['db1'])
+    const changed = reembedMotionDatabases(out, [db(), { ...idles, database: { entries: [{ clip: 'Other' }] } }])
+    expect(changed.states[0].motion.database.entries.at(-1)).toEqual({ clip: 'Other', database: 'Hero Idles' })
+    // None of its databases left: the copy goes.
+    expect(reembedMotionDatabases(out, []).states[0].motion.database).toBeUndefined()
   })
 
   it('is part of resolving a machine\'s links, and of the re-embed a library change runs', () => {

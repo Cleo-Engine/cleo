@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from 'react'
 import { useEditorSessions } from '../EditorSessionsContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
-import type { Animator, AnimationVariableBinding, AnimationParameterType, AnimationParameter, AnimationStateTrigger, AnimationTransition, AnimationReactionEffects, AnimationRagdollStart, AnimationState } from 'cleo'
+import type { Animator, AnimationVariableBinding, AnimationParameterType, AnimationParameter, AnimationStateTrigger, AnimationTransition, AnimationReactionEffects, AnimationRagdollStart, AnimationState, AnimationMotionState } from 'cleo'
 import { NODE_BUILTINS, isConditionGroup, parseReactionSets, pickReactionSet } from 'cleo'
 import { FallIcon, GetUpIcon, KnockOutIcon, TripIcon } from '../rig/reactions/reactionIcons'
 import { useReactionsSupported } from '../rig/reactions/reactionsSupport'
 import { AccessibleVariable, UNSIGNED_BUILTINS, bindingSummary, builtinHint } from './skeleton'
 import FieldDebugReadout from './FieldDebugReadout'
 import type { AnimationFieldAsset } from '../../utils/animationFields'
-import { databaseTags, type MotionDatabaseAsset } from '../../utils/motionDatabases'
+import { databaseTags, mergeDatabaseAssets, type MotionDatabaseAsset } from '../../utils/motionDatabases'
 import { useStateMachine, ANY_STATE, linkKey } from './StateMachineContext'
 import { entryOf, transitionsBetween } from './stateGroups'
 import { transitionLabel } from './StateGraph'
@@ -259,6 +259,14 @@ function PoseSection() {
 
 // ---- Motion matching state rows -------------------------------------------------------------------
 /** A motion state's database, the tags it plays, what moves the character, and how fast it searches and eases. */
+type MotionWarp = NonNullable<AnimationMotionState['warp']>
+/** A motion state's warp with one of its parts set or taken out; undefined once neither is left. */
+function warpWith<K extends keyof MotionWarp>(warp: MotionWarp | undefined, key: K, value: MotionWarp[K] | undefined): MotionWarp | undefined {
+  const next: MotionWarp = { ...warp }
+  if (value === undefined) delete next[key]; else next[key] = value
+  return next.orientation || next.stride ? next : undefined
+}
+
 function MotionRows({ state, databases, triggers, values, onChange }: {
   state: AnimationState; databases: MotionDatabaseAsset[]; triggers: string[]
   /** The parameters an attribute can be matched against: every one but the triggers. */
@@ -267,18 +275,44 @@ function MotionRows({ state, databases, triggers, values, onChange }: {
 }) {
   const motion = state.motion ?? {}
   const db = databases.find(d => d.id === motion.databaseId)
-  const tags = db ? databaseTags(db.database) : []
+  // A set: the databases searched with the first, merged (the styles pick among them).
+  const setIds = motion.databaseIds?.length ? motion.databaseIds : []
+  const inSet = setIds.map(id => databases.find(d => d.id === id)).filter((d): d is MotionDatabaseAsset => !!d)
+  const searched = inSet.length ? mergeDatabaseAssets(inSet) : db?.database
+  const tags = searched ? databaseTags(searched) : []
   const attributes = (db?.database.attributes ?? []).map(a => a.name).filter(Boolean)
+  const setOf = (ids: string[]) => {
+    const unique = ids.filter((id, i) => id && ids.indexOf(id) === i)
+    onChange({ motion: { ...motion, databaseId: unique[0], databaseIds: unique.length > 1 ? unique : undefined, database: undefined } })
+  }
   const set = (patch: Partial<NonNullable<AnimationState['motion']>>) => onChange({ motion: { ...motion, ...patch } })
   if (!databases.length) return <p className='text-ui-xs text-warning'>No motion databases yet: create one from <b>Motion Matching</b> in the bar at the top.</p>
   return (
     <div className='flex flex-col gap-1'>
       <Select className={cn(tight, 'flex-1 min-w-0')} value={motion.databaseId ?? ''} title='The motion database this state plays'
-        onChange={e => onChange({ motion: { ...motion, databaseId: e.target.value, database: undefined } })}>
+        onChange={e => setOf(e.target.value ? [e.target.value, ...setIds.slice(1).filter(x => x !== e.target.value)] : [])}>
         <option value=''>(no database)</option>
         {!db && motion.databaseId && <option value={motion.databaseId}>{motion.databaseId}: missing</option>}
         {databases.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
       </Select>
+      {motion.databaseId && (
+        <div className='flex flex-wrap items-center gap-1'
+          title='Other databases searched with it, as one: the styles choose which of them a search keeps to (Search databases)'>
+          <span className='text-ui-xs text-muted w-[42px] shrink-0'>With</span>
+          {setIds.slice(1).map(id => (
+            <span key={id} className='flex items-center gap-0.5 rounded bg-control px-1 text-ui-sm'>
+              {databases.find(d => d.id === id)?.name ?? `${id}: missing`}
+              <button type='button' className='text-dim hover:text-fg' title='Stop searching it with the others'
+                onClick={() => setOf(setIds.filter(x => x !== id))}>×</button>
+            </span>
+          ))}
+          <Select className={cn(tight, 'w-[110px]')} value='' title='Another database searched with these'
+            onChange={e => e.target.value && setOf([...(setIds.length ? setIds : [motion.databaseId!]), e.target.value])}>
+            <option value=''>+ database</option>
+            {databases.filter(d => d.id !== motion.databaseId && !setIds.includes(d.id)).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </Select>
+        </div>
+      )}
       {tags.length > 0 && (
         <div className='flex flex-wrap items-center gap-1' title='Only frames with one of the tags ticked; none ticked plays every frame'>
           <span className='text-ui-xs text-muted w-[42px] shrink-0'>Tags</span>
@@ -343,6 +377,53 @@ function MotionRows({ state, databases, triggers, values, onChange }: {
             <OptionalNumberInput className='w-14' value={motion.adjustDistance} step={0.05} min={0} placeholder='0.3'
               onChange={v => set({ adjustDistance: v })} />
           </label>
+        </div>
+      )}
+      {motion.drive === 'blend' && (
+        <div className='flex items-center gap-2 text-ui-sm text-muted'>
+          <label className='flex items-center gap-1' title='The most the mesh may turn off the Character, in degrees; empty is 30'>
+            Turn
+            <OptionalNumberInput className='w-12' value={motion.adjustAngle} step={5} min={0} max={180} placeholder='30'
+              onChange={v => set({ adjustAngle: v })} />
+          </label>
+          <label className='flex items-center gap-1' title='Seconds for the mesh’s turn off the Character to halve; empty is Adjust'>
+            ease
+            <OptionalNumberInput className='w-12' value={motion.adjustTurnHalfLife} step={0.01} min={0.01} placeholder='adj'
+              onChange={v => set({ adjustTurnHalfLife: v })} />
+          </label>
+          <label className='flex items-center gap-1' title='Steer: the mesh turned ahead toward the way the Character will face this many seconds on (empty: off)'>
+            Steer
+            <OptionalNumberInput className='w-12' value={motion.steer?.lookAhead} step={0.05} min={0.05} max={2} placeholder='off'
+              onChange={v => set({ steer: v === undefined ? undefined : { ...motion.steer, lookAhead: v } })} />
+          </label>
+          {motion.steer && (
+            <label className='flex items-center gap-1' title='Seconds for the steering turn to halve its way there; empty is 0.2'>
+              ease
+              <OptionalNumberInput className='w-12' value={motion.steer.halfLife} step={0.01} min={0.01} placeholder='0.2'
+                onChange={v => set({ steer: { ...motion.steer, halfLife: v } })} />
+            </label>
+          )}
+        </div>
+      )}
+      {(!motion.drive || motion.drive === 'character' || motion.drive === 'blend') && (
+        <div className='flex items-center gap-2 text-ui-sm text-muted'>
+          <label className='flex items-center gap-1' title='Legs turned toward where the Character really goes, the chest kept as the frames face, by up to this many degrees (empty: off)'>
+            Legs
+            <OptionalNumberInput className='w-12' value={motion.warp?.orientation?.maxAngle} step={5} min={0} max={90} placeholder='off'
+              onChange={v => set({ warp: warpWith(motion.warp, 'orientation', v === undefined ? undefined : { ...motion.warp?.orientation, maxAngle: v }) })} />
+          </label>
+          <label className='flex items-center gap-1' title='Stride fitted to the Character’s pace: the shortest share of the frames’ own (empty: off)'>
+            Stride
+            <OptionalNumberInput className='w-12' value={motion.warp?.stride?.min} step={0.05} min={0.3} max={1} placeholder='off'
+              onChange={v => set({ warp: warpWith(motion.warp, 'stride', v === undefined ? undefined : { ...motion.warp?.stride, min: v }) })} />
+          </label>
+          {motion.warp?.stride && (
+            <label className='flex items-center gap-1' title='The longest share of the frames’ own stride; empty is 1.25'>
+              to
+              <OptionalNumberInput className='w-12' value={motion.warp.stride.max} step={0.05} min={1} max={3} placeholder='1.25'
+                onChange={v => set({ warp: warpWith(motion.warp, 'stride', { ...motion.warp?.stride, max: v }) })} />
+            </label>
+          )}
         </div>
       )}
       <div className='flex items-center gap-2 text-ui-sm text-muted'>

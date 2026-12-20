@@ -128,7 +128,7 @@ script name and default.
 
 - **Speed** — **Walk** and **Run** speeds, the **Slow walk** its controller's Walk action asks for, a strafing character's **Sideways** and **Backward** shares of them,
   **Acceleration** (`0` snaps to full speed; see
-  [on slopes](#acceleration-on-slopes)), **Turn Friction**, **Air Control** and **Slope Limit**, the steepest
+  [on slopes](#acceleration-on-slopes)), **Braking**, **Turn Friction**, **Air Control** and **Slope Limit**, the steepest
   ground the character stands on without sliding down it.
 - **Avoiding** — **Avoid obstacles** steers the walk clear of static walls and posts, and of other characters at a
   walk; see the table.
@@ -157,6 +157,7 @@ The **Turn in place** group is [below](#turn-in-place), and **Animator outputs**
 | **Sideways** | `sideSpeed` | `1` | With **Face** set to **Aim**: the speed going sideways, as a share (10% to 100%) of the speed going ahead. A person steps sideways slower than they walk forward. Between ahead, sideways and back the speed follows an ellipse through the three. Shown only for **Aim**. |
 | **Backward** | `backSpeed` | `1` | With **Face** set to **Aim**: the speed going backward, as a share of the speed going ahead. Shown only for **Aim**. |
 | **Acceleration** | `acceleration` | `0` | Units/s^2, measured **along the ground**. `0` snaps to full speed, which is what a keyboard character usually wants; above `0` makes the `isAccelerating` / `isDecelerating` animation built-ins meaningful. See [on slopes](#acceleration-on-slopes). |
+| **Braking** | `brakingDeceleration` | `0` | Units/s^2 it slows at, let go of or turning back, where **Acceleration** is how fast it speeds up. A person stops over most of a second from a run but sets off faster, and a motion-matched character's path shows a stop coming that way. `0`: it slows at its Acceleration. Needs an Acceleration. |
 | **Turn Friction** | `turnFriction` | `0` | Per second: how fast a moving body's velocity turns toward a new direction, keeping its speed (8 is a common value). `0` leaves turning to Acceleration, which is slower and loses speed through the turn. A reversal is braked through, never turned. Needs an Acceleration. See [Turning](#turning). |
 | **Avoid obstacles** | `avoidObstacles` | `false` | Steers the walk clear of what is in its way: static bodies (walls, posts; not loose props) and, below **People below**, other characters. It keeps the way it is driven while that is clear for **Reach**; else it takes the nearest clear way either side, 15° at a time up to 75°, at the part of its speed still going the wanted way. So it passes a post on its open side, walks along a wall met at a slant, and slows to a stop against one met head on. Stairs it can climb (no steeper than **Slope limit**) and ramps are no wall to it. A [motion-matched](../studio/motion-matching.md) character's predicted path bends the same way, so it steps round before it gets there. |
 | **Reach** | `avoidReach` | `1.2` | Metres of clear way it wants ahead before it stops steering. |
@@ -271,6 +272,31 @@ command. Two consequences worth knowing before you tune it:
   presses it into the ground. It stands still on a ramp, and starts, brakes and climbs at `acceleration` as
   on the flat, on every physics backend and in the physics worker. On steeper ground, and with
   `slopeLimit: 0`, gravity's pull along the slope comes back, and `acceleration` must outpull it.
+
+## Going over obstacles
+
+`character.findTraversal(options?, further?)` measures what is in front of it, by casts through the physics world
+the way it is driven (else the way it faces): a face at the shins, waist or chest within reach, how high its top
+stands over the floor, how deep it is, whether there is room on it, and where the ground beyond is. It returns what
+to do with it, `{ kind: 'hop' | 'vault' | 'mantle', target, distance, inReach }`, or null for nothing to go over (too
+high, too oblique, a stair or slope to walk up, no room on top). `target` is what a motion-matched **Over** state
+takes (`animator.setMotionTarget(target)`, then its trigger; see
+[Vaulting and climbing](../studio/motion-matching.md#vaulting-and-climbing)). Static walls, boxes and ledges are
+found as they are placed: nothing needs marking.
+
+| Option | Default | |
+|---|---|---|
+| `reach` | `1.4` | Metres ahead it looks, standing; `lead` seconds at its speed further (`0.5`), and `further` more. |
+| `lowest` | `0.3` | The lowest top worth going over: lower, it steps over. |
+| `hopBelow` | `0.65` | Thin tops lower than this are hopped, higher ones vaulted. |
+| `vaultHeight`, `mantleHeight` | `1.3`, `1.6` | The highest wall it vaults and ledge it climbs onto. |
+| `standDepth` | `0.6` | Tops at least this deep are climbed onto. |
+| `dropLimit` | `1.5` | How much lower the ground beyond may be for a vault or hop to land there. |
+| `maxSlant` | `55` | Degrees off square to the face it still goes over. |
+
+`findTraversal(world, from, options, further)` is the same measure for anything else that walks: a `raycast` and where
+it stands. The 3D example's `Locomotion State` script calls it on Jump, waiting for an obstacle found a little beyond
+reach to come within it.
 
 ## Animator outputs
 

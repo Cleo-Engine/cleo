@@ -32,6 +32,7 @@ declareProperties(CharacterNode, 'Character', [
         { key: 'sideSpeed', label: 'Sideways', type: Number, min: 0.1, max: 1, step: 0.01, readout: share, when: n => n.facingMode === 'aim' },
         { key: 'backSpeed', label: 'Backward', type: Number, min: 0.1, max: 1, step: 0.01, readout: share, when: n => n.facingMode === 'aim' },
         { key: 'acceleration', type: Number, min: 0, max: 100, step: 0.5, readout: tenths },
+        { key: 'brakingDeceleration', label: 'Braking', type: Number, min: 0, max: 100, step: 0.5, readout: v => (v > 0 ? v.toFixed(1) : 'As acceleration') },
         { key: 'turnFriction', label: 'Turn Friction', type: Number, min: 0, max: 30, step: 0.5, readout: tenths },
         { key: 'airControl', label: 'Air Control', type: Number, min: 0, max: 1, step: 0.01 },
         { key: 'slopeLimit', label: 'Slope Limit', type: Number, min: 0, max: 89, step: 1, readout: whole },

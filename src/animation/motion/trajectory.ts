@@ -16,6 +16,8 @@ import type { ControlIntent } from '../../core/control/intent';
 export interface PredictedPath {
     positions: number[];
     directions: number[];
+    /** Where the character was (x, z per second back of the database's path history, furthest first), when known. */
+    history?: number[];
 }
 
 const DEG = Math.PI / 180;

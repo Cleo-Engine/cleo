@@ -236,6 +236,7 @@ export function remapDeep(obj: any, r: Remaps): void {
     if (key === 'spriteEffectId') { obj[key] = sub(r.sfx, val); continue }
     // A motion state's link to the `.motiondb` it embeds.
     if (key === 'databaseId') { obj[key] = sub(r.mdb, val); continue }
+    if (key === 'databaseIds' && Array.isArray(val)) { obj[key] = val.map((x: any) => sub(r.mdb, x)); continue }
     // A Sequence node's link to the `.sequence` asset it copied. The `sequence` beside it is the embedded
     // copy: its slots name scene nodes, not assets, so nothing in it is remapped here.
     if (key === 'sequenceId') { obj[key] = sub(r.seq, val); continue }

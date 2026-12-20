@@ -122,6 +122,28 @@ export function databaseTags(db: Pick<MotionDatabase, 'entries'>): string[] {
   return out
 }
 
+/**
+ * The database assets a motion state links, in order: its set (`databaseIds`) when it has one, else its one
+ * `databaseId`.
+ */
+export function motionDatabaseIdsOf(motion: { databaseId?: string; databaseIds?: string[] } | null | undefined): string[] {
+  if (!motion) return []
+  if (Array.isArray(motion.databaseIds) && motion.databaseIds.length) return motion.databaseIds.filter((id, i, all) => typeof id === 'string' && id && all.indexOf(id) === i)
+  return typeof motion.databaseId === 'string' && motion.databaseId ? [motion.databaseId] : []
+}
+
+/**
+ * Several databases as the one a motion state searches: the engine's `mergeMotionDatabases`, restated (this module
+ * stays engine-free; pinned equal by tests/motionDatabases.test.ts). Each entry carries the database it comes from by
+ * name, and the first database's matching settings measure them all. Names repeated are kept once; past 32, left out.
+ */
+export function mergeDatabaseAssets(assets: readonly MotionDatabaseAsset[]): MotionDatabase {
+  const kept = assets.filter((a, i) => a.name && assets.findIndex(o => o.name === a.name) === i).slice(0, 32)
+  const first = kept[0] ? toRuntimeMotionDatabase(kept[0]) : { entries: [] }
+  const { entries: _e, ...settings } = first
+  return { ...settings, entries: kept.flatMap(a => (a.database.entries ?? []).map(e => ({ ...JSON.parse(JSON.stringify(e)), database: a.name }))) }
+}
+
 type MachineLike = { states: any[]; layers?: { states: any[] }[] }
 
 /**
@@ -133,10 +155,13 @@ export function reembedMotionDatabases<T extends MachineLike>(sm: T, dbs: Motion
   if (!sm?.states) return sm
   let changed = false
   const states = sm.states.map(s => {
-    const id = s.motion?.databaseId
-    if (!id) return s
-    const asset = dbs.find(d => d.id === id)
-    const next = asset ? toRuntimeMotionDatabase(asset) : undefined
+    const ids = motionDatabaseIdsOf(s.motion)
+    if (!ids.length) return s
+    // A set: every database it names that is there, as one; one database: as it is.
+    const found = ids.map(id => dbs.find(d => d.id === id)).filter((a): a is MotionDatabaseAsset => !!a)
+    const next = Array.isArray(s.motion.databaseIds) && s.motion.databaseIds.length
+      ? (found.length ? mergeDatabaseAssets(found) : undefined)
+      : (found[0] ? toRuntimeMotionDatabase(found[0]) : undefined)
     if (JSON.stringify(next ?? null) === JSON.stringify(s.motion.database ?? null)) return s
     changed = true
     const { database: _old, ...rest } = s.motion
@@ -147,10 +172,10 @@ export function reembedMotionDatabases<T extends MachineLike>(sm: T, dbs: Motion
 
 /** True when any state of a machine plays the given database. Decides who needs re-embedding. */
 export function machineUsesMotionDatabase(sm: { states?: any[] } | null | undefined, id: string): boolean {
-  return !!sm?.states?.some(s => s.motion?.databaseId === id)
+  return !!sm?.states?.some(s => motionDatabaseIdsOf(s.motion).includes(id))
 }
 
 /** True when any state of a machine is a motion state linking a database asset. */
 export function machineHasMotionLinks(sm: { states?: any[] } | null | undefined): boolean {
-  return !!sm?.states?.some(s => typeof s.motion?.databaseId === 'string')
+  return !!sm?.states?.some(s => motionDatabaseIdsOf(s.motion).length > 0)
 }

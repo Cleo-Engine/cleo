@@ -1,3 +1,4 @@
+import { motionDatabaseIdsOf } from '../../utils/motionDatabases'
 import type { AnimationStateMachine } from 'cleo'
 
 // Which of a motion database's tags something searches: the motion states that play the database (in the base
@@ -31,7 +32,7 @@ export function tagUse(databaseId: string, machines: readonly NamedMachine[]): T
     let plays = false
     for (const layer of [machine, ...(machine.layers ?? [])]) {
       for (const s of layer.states ?? []) {
-        if (s.motion?.databaseId !== databaseId) continue
+        if (!s.motion || !motionDatabaseIdsOf(s.motion).includes(databaseId)) continue
         plays = true
         const who = `${name}: ${s.name}`
         if (!s.motion.tags?.length) { if (!everything.includes(who)) everything.push(who) }

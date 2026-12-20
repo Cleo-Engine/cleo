@@ -112,6 +112,11 @@ export interface LocomotionTuning {
      */
     acceleration: number;
     /**
+     * Units/s² it slows at when asked to go slower than it goes (let go, or asked back the other way): a hard stop
+     * above `acceleration`, a slide below it. **0 is off**: `acceleration` brakes too.
+     */
+    braking: number;
+    /**
      * Per second: how fast a moving body's velocity TURNS toward a new direction, keeping its speed (a ground
      * friction; 8 is a typical value). **0 is off**: `acceleration` alone then moves the velocity
      * in a straight line toward the new one, which at 11 m/s2 takes half a second to turn a jog by 90 degrees,
@@ -147,6 +152,7 @@ export const LOCOMOTION_DEFAULTS: LocomotionTuning = {
     backSpeed: 1,
     directionSmoothing: 0.12,
     acceleration: 0,
+    braking: 0,
     turnFriction: 0,
     moveDirSource: 'input',
     airControl: 1,
@@ -196,6 +202,7 @@ export function locomotionTuning(over?: Partial<LocomotionTuning> | null): Locom
         backSpeed: clamp(finiteOr(o.backSpeed, d.backSpeed), MIN_DIRECTION_SPEED, 1),
         directionSmoothing: Math.max(0, finiteOr(o.directionSmoothing, d.directionSmoothing)),
         acceleration: Math.max(0, finiteOr(o.acceleration, d.acceleration)),
+        braking: Math.max(0, finiteOr(o.braking, d.braking)),
         turnFriction: Math.max(0, finiteOr(o.turnFriction, d.turnFriction)),
         moveDirSource: (MOVE_DIR_SOURCES as readonly string[]).includes(o.moveDirSource as string)
             ? o.moveDirSource as MoveDirSource : d.moveDirSource,
@@ -460,8 +467,12 @@ export function stepLocomotion(
     // renormalizing afterwards. It is a CLOSED loop - the gap is measured against the body's real
     // post-solver velocity, so sustained external resistance throttles the ramp too, by design: that is
     // what lets an impulse, a conveyor or a wall compose with it instead of being fought by it.
-    if (tuning.acceleration > 0 && dt > 0) {
-        const maxStep = tuning.acceleration * dt;
+    // Slowing down (asked for less speed than it has, or to go back the other way): at its braking rate, where it has one.
+    const slowing = Math.hypot(targetX, targetY, targetZ) < Math.hypot(curX, curY, curZ) - 1e-6
+        || targetX * curX + targetY * curY + targetZ * curZ < 0;
+    const rate = slowing && tuning.braking > 0 ? tuning.braking : tuning.acceleration;
+    if (rate > 0 && dt > 0) {
+        const maxStep = rate * dt;
         const dx = targetX - curX;
         const dy = targetY - curY;
         const dz = targetZ - curZ;

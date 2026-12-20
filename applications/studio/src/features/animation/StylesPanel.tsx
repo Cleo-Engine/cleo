@@ -7,7 +7,7 @@ import type { ConditionParam } from '../../components/ConditionTreeView'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { useStateMachine, effectiveType } from './StateMachineContext'
 import {
-  addStyle, machineMotionTags, machineSearchedTags, moveStyle, patchStyle, removeStyle, renameSwap, styleCondition,
+  addStyle, machineMotionTags, machineSearchedTags, machineSetDatabases, moveStyle, patchStyle, removeStyle, renameSwap, styleCondition,
   styleSummary, withClipSwap, withTagSwap,
 } from './styles'
 
@@ -73,6 +73,8 @@ function StyleCard({ index, style, count, playing, tried, open, onOpen, onTry }:
   const searched = machineSearchedTags(fullSm)
   const allTags = machineMotionTags(fullSm, databases)
   const tagSwaps = Object.entries(style.tags ?? {})
+  const setDatabases = machineSetDatabases(fullSm, databases)
+  const picked = style.databases ?? []
   const clipSwaps = Object.entries(style.clips ?? {})
 
   return (
@@ -107,6 +109,28 @@ function StyleCard({ index, style, count, playing, tried, open, onOpen, onTry }:
               : <ConditionTreeView params={params} node={styleCondition(style)} onChange={next => set({ condition: next }, 'Style conditions', `style:${index}:when`)} />}
             <p className={cn(hintClass, 'text-ui-xs')}>No conditions: it always plays, unless one above it does.</p>
           </div>
+
+          {(setDatabases.length > 0 || picked.length > 0) && (
+            <div className='flex flex-col gap-1'
+              title='Which of a motion state&apos;s set of databases its searches keep to while this style holds. Each motion state takes the first style that holds and names any of its own databases.'>
+              <span className='text-ui-xs text-muted'>Search databases (motion states with a set)</span>
+              <div className='flex flex-wrap items-center gap-1'>
+                {picked.map(name => (
+                  <span key={name} className='flex items-center gap-0.5 rounded bg-control px-1 text-ui-sm'>
+                    {setDatabases.includes(name) ? name : `${name}: in no set`}
+                    <button type='button' className='text-dim hover:text-fg' title={`Stop searching ${name}`}
+                      onClick={() => set({ databases: picked.filter(x => x !== name).length ? picked.filter(x => x !== name) : undefined }, 'Style databases')}>×</button>
+                  </span>
+                ))}
+                <Select className={cn(tight, 'w-[110px]')} value='' title='A database of the set searched while this style plays'
+                  onChange={e => e.target.value && set({ databases: [...picked, e.target.value] }, 'Style databases')}>
+                  <option value=''>+ database</option>
+                  {setDatabases.filter(n => !picked.includes(n)).map(n => <option key={n} value={n}>{n}</option>)}
+                </Select>
+              </div>
+              {!picked.length && <p className={cn(hintClass, 'text-ui-xs')}>None picked: the databases are left to the next style that picks some.</p>}
+            </div>
+          )}
 
           <div className='flex flex-col gap-1'>
             <span className='text-ui-xs text-muted'>Searches instead (motion states)</span>

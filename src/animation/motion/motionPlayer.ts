@@ -17,6 +17,8 @@ import { Inertializer } from './inertialize';
 export interface MotionPlayOptions {
     /** Only frames with one of these tags; 0 allows every frame. */
     tagMask: number;
+    /** The databases of a merged set it may play (bits over `MotionTable.databaseNames`); 0 or absent, all of them. */
+    databaseMask?: number;
     /** Seconds between searches while the current frame still fits. */
     searchInterval: number;
     /** Seconds for a switch's offset to halve. */
@@ -68,6 +70,23 @@ export interface MotionSearchReport {
     switched: boolean;
 }
 
+/**
+ * Write the pose and motion part of a query (everything before the path) from frame `frame` of another table, measured
+ * as that table measured it and centred and scaled as `table` does. False, and nothing written, where the two do not
+ * measure the same things in the same order (other bones, other weights left out): the pose is then not known.
+ */
+export function seedQueryPose(table: MotionTable, query: Float32Array, from: MotionTable, frame: number): boolean {
+    const o = table.trajectoryOffset;
+    if (o <= 0 || from.trajectoryOffset !== o || frame < 0 || frame >= from.frames) return false;
+    const pose = (t: MotionTable) => t.groups.filter(g => g.offset < o).map(g => `${g.name}:${g.offset}:${g.size}`).join('|');
+    if (pose(table) !== pose(from)) return false;
+    for (let d = 0; d < o; d++) {
+        const raw = from.features[frame * from.dims + d] / (from.scale[d] || 1) + from.mean[d];
+        query[d] = (raw - table.mean[d]) * table.scale[d];
+    }
+    return true;
+}
+
 export class MotionPlayer {
     /** The stretch playing (an index into `table.ranges`) and the clip time in it. */
     range = 0;
@@ -102,8 +121,13 @@ export class MotionPlayer {
     /** True when the table has a frame this player may play at all. */
     get playable(): boolean {
         if (!this.table.frames) return false;
-        const m = this.opts.tagMask;
-        return !m || this.table.ranges.some(r => (r.tags & m) !== 0);
+        const m = this.opts.tagMask, d = this.databaseMask;
+        return this.table.ranges.some(r => (!m || (r.tags & m) !== 0) && (!d || (r.databases & d) !== 0));
+    }
+
+    /** The databases it may play now: its options', where the table is a merged set. */
+    private get databaseMask(): number {
+        return this.table.databaseNames?.length ? (this.opts.databaseMask ?? 0) : 0;
     }
 
     /**
@@ -112,9 +136,11 @@ export class MotionPlayer {
      * away from before it plays, as the end of a stretch is.
      */
     private allowedAt(range: number, time: number, step: number): boolean {
-        const m = this.opts.tagMask;
-        if (!m) return true;
+        const m = this.opts.tagMask, d = this.databaseMask;
         const t = this.table, r = t.ranges[range];
+        // A database the state no longer searches (another set picked): searched away from at once.
+        if (d && (r.databases & d) === 0) return false;
+        if (!m) return true;
         if ((r.tags & m) === 0) return false;
         return (t.frameTags[frameAt(t, range, time)] & m) !== 0 && (t.frameTags[frameAt(t, range, Math.min(r.end, time + step))] & m) !== 0;
     }
@@ -126,12 +152,17 @@ export class MotionPlayer {
     get switchesPerSecond(): number { return this.switches.length; }
 
     /** Start on the frame that best fits `path` from a neutral pose. */
-    start(path: PredictedPath | null): void {
+    /**
+     * Pick the first frame: the one that fits `path`, and, coming from a frame of another table (the motion state
+     * before this one), its pose and motion too, where the two tables measure them alike (see {@link seedQueryPose}).
+     */
+    start(path: PredictedPath | null, from?: { table: MotionTable; frame: number }): void {
         const t = this.table;
         this.query.fill(0);
-        if (path) setQueryTrajectory(t, this.query, path.positions, path.directions);
+        this.seeded = !!from && seedQueryPose(t, this.query, from.table, from.frame);
+        if (path) setQueryTrajectory(t, this.query, path.positions, path.directions, path.history);
         this.lastPath = path;
-        const m = searchMotion(t, this.query, { tagMask: this.opts.tagMask, attributes: this.opts.attributes });
+        const m = searchMotion(t, this.query, { tagMask: this.opts.tagMask, databaseMask: this.databaseMask, attributes: this.opts.attributes });
         const f = m.frame >= 0 ? m.frame : this.firstAllowedFrame();
         this.range = t.frameRange[f];
         this.time = frameTime(t, f);
@@ -142,8 +173,8 @@ export class MotionPlayer {
     }
 
     private firstAllowedFrame(): number {
-        const t = this.table, m = this.opts.tagMask;
-        for (let f = 0; f < t.frames; f++) if (!m || (t.frameTags[f] & m)) return f;
+        const t = this.table, m = this.opts.tagMask, d = this.databaseMask;
+        for (let f = 0; f < t.frames; f++) if ((!m || (t.frameTags[f] & m)) && (!d || (t.frameDatabases[f] & d))) return f;
         return 0;
     }
 
@@ -180,7 +211,7 @@ export class MotionPlayer {
         this.query.set(t.features.subarray(cur * t.dims, (cur + 1) * t.dims));
         const p = fresh !== undefined ? fresh : path();
         this.lastPath = p;
-        if (p) setQueryTrajectory(t, this.query, p.positions, p.directions);
+        if (p) setQueryTrajectory(t, this.query, p.positions, p.directions, p.history);
         const attributes = this.opts.attributes;
         // Carrying on costs what the frame playing costs, its bias and attributes too, with the database's continuing bias.
         const carryOn = runningOut || !allowed ? Infinity
@@ -197,7 +228,7 @@ export class MotionPlayer {
             ? this.recent.map(p => [frameAt(t, p.range, Math.max(t.ranges[p.range].start, p.from - history)), frameAt(t, p.range, p.to)] as [number, number])
             : undefined;
         const m = searchMotion(t, this.query, {
-            tagMask: this.opts.tagMask, attributes, skips,
+            tagMask: this.opts.tagMask, databaseMask: this.databaseMask, attributes, skips,
             skipFrom: cur - back, skipTo: cur + near,
             bestCost: Number.isFinite(carryOn) ? carryOn - SWITCH_BIAS : Infinity,
         });
@@ -212,8 +243,8 @@ export class MotionPlayer {
             if (!runningOut) return false;
             // Not back into what has just played either, where anything else will do: a stretch ending under a pose that
             // hardly moves would otherwise loop its last moments.
-            const away = searchMotion(t, this.query, { tagMask: this.opts.tagMask, attributes, skips, skipFrom: cur - back, skipTo: cur + near });
-            const any = away.frame >= 0 ? away : searchMotion(t, this.query, { tagMask: this.opts.tagMask, attributes });
+            const away = searchMotion(t, this.query, { tagMask: this.opts.tagMask, databaseMask: this.databaseMask, attributes, skips, skipFrom: cur - back, skipTo: cur + near });
+            const any = away.frame >= 0 ? away : searchMotion(t, this.query, { tagMask: this.opts.tagMask, databaseMask: this.databaseMask, attributes });
             if (any.frame < 0) return false;
             return this.jumpTo(any.frame);
         }
@@ -268,6 +299,8 @@ export class MotionPlayer {
 
     /** Playing a locked stretch through (see {@link lock}): no search, and the clock stops at its end. */
     locked = false;
+    /** Started from another table's frame, its pose in {@link query} (see {@link start}). */
+    seeded = false;
 
     /** Move the clock on, held at the stretch's end (a search moves it on from there). */
     advance(dt: number): void {
