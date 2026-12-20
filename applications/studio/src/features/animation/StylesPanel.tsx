@@ -75,6 +75,7 @@ function StyleCard({ index, style, count, playing, tried, open, onOpen, onTry }:
   const tagSwaps = Object.entries(style.tags ?? {})
   const setDatabases = machineSetDatabases(fullSm, databases)
   const picked = style.databases ?? []
+  const pickedTags = style.searchTags ?? []
   const clipSwaps = Object.entries(style.clips ?? {})
 
   return (
@@ -129,6 +130,28 @@ function StyleCard({ index, style, count, playing, tried, open, onOpen, onTry }:
                 </Select>
               </div>
               {!picked.length && <p className={cn(hintClass, 'text-ui-xs')}>None picked: the databases are left to the next style that picks some.</p>}
+            </div>
+          )}
+
+          {(allTags.length > 0 || pickedTags.length > 0) && (
+            <div className='flex flex-col gap-1'
+              title='The tags a motion state searches while this style holds, in place of its own. Each motion state takes the first style that holds and names any of its tags or databases, so one style can name a ground state&apos;s tags and an air state&apos;s together.'>
+              <span className='text-ui-xs text-muted'>Search tags (motion states)</span>
+              <div className='flex flex-wrap items-center gap-1'>
+                {pickedTags.map(tag => (
+                  <span key={tag} className='flex items-center gap-0.5 rounded bg-control px-1 text-ui-sm'>
+                    {allTags.includes(tag) ? tag : `${tag}: on no frame`}
+                    <button type='button' className='text-dim hover:text-fg' title={`Stop searching ${tag}`}
+                      onClick={() => set({ searchTags: pickedTags.filter(x => x !== tag).length ? pickedTags.filter(x => x !== tag) : undefined }, 'Style search tags')}>×</button>
+                  </span>
+                ))}
+                <Select className={cn(tight, 'w-[96px]')} value='' title='A tag searched while this style plays'
+                  onChange={e => e.target.value && set({ searchTags: [...pickedTags, e.target.value] }, 'Style search tags')}>
+                  <option value=''>+ tag</option>
+                  {allTags.filter(t => !pickedTags.includes(t)).map(t => <option key={t} value={t}>{t}</option>)}
+                </Select>
+              </div>
+              {!pickedTags.length && <p className={cn(hintClass, 'text-ui-xs')}>None picked: the states search their own tags, or the next style&apos;s.</p>}
             </div>
           )}
 

@@ -32,7 +32,7 @@ import { floorAt, frameAt, rootAt, type MotionTable } from './motion/motionBake'
 import { motionTagMask } from './motion/motionSearch';
 import { extrapolatePath, type PredictedPath } from './motion/trajectory';
 import { angularVelocity, type BoneMotion } from './motion/inertialize';
-import { MAX_MOTION_TAGS, motionDatabaseNames, type MotionDatabase } from './motion/motionDatabase';
+import { MAX_MOTION_TAGS, motionDatabaseNames, motionTags, type MotionDatabase } from './motion/motionDatabase';
 import { FORK_DEPTH, forksFromAnywhere, isForkIn, pathsFrom, resolveIn, staticEnd, type MachinePath, type MachineView } from './machineForks';
 // The condition model and evaluator live in core/conditions.ts — they read a table of named values and
 // answer yes or no, which has nothing to do with animation, and the behavior state machine needs the
@@ -649,12 +649,19 @@ export interface AnimationStyle {
     /**
      * The databases a motion state playing a set of them searches while this style holds (names from
      * `mergeMotionDatabases`): an idle's databases standing, a start's and a loop's setting off, a stop's as it slows.
-     * The styles read as a table of rows: each motion state playing a set takes the first that holds and names any of
-     * its databases, so one row can name a ground state's databases and an air state's together, and a row naming none
-     * of a state's is about another state and passed over. With no row, the state searches all of its set. A switch of
-     * row searches again at once, blended over the row's `blendTime`.
+     * The styles read as a table of rows: each motion state takes the first that holds and names any of its databases
+     * or of its tags (`searchTags`), so one row can name a ground state's and an air state's together, and a row naming
+     * none of a state's is about another state and passed over. With no row, the state searches all of its set and its
+     * own tags. A switch of row searches again at once, blended over the row's `blendTime`.
      */
     databases?: string[];
+    /**
+     * The tags a motion state searches while this style holds, in place of its own `tags`: a row of the same table as
+     * `databases`, so one row can name a ground state's tags (`idle`, `stop`) and an air state's (`standingJump`)
+     * together, each state taking those its database has frames with. A row naming none of a state's databases or
+     * tags is passed over for it.
+     */
+    searchTags?: string[];
     /**
      * A clip -> the clip played in its place: by clip states, and by the blend spaces' and fields' samples ('Idle' ->
      * 'Hurt Idle'). One this character does not have is left as it is.
@@ -6897,7 +6904,7 @@ export class Animator {
     /** A style starting or ending: what plays now (here and on every layer) switches over, blended. */
     private _updateStyle(): void {
         const next = this._pickStyle();
-        if (next === this._styleIndex) { this._updateDatabaseRow(); return; }
+        if (next === this._styleIndex) { this._updateSearchRow(); return; }
         const list = this._stateMachine?.styles ?? [];
         const from = this._styleIndex >= 0 ? list[this._styleIndex] : undefined, to = next >= 0 ? list[next] : undefined;
         this._styleIndex = next;
@@ -6958,67 +6965,73 @@ export class Animator {
      * style's `databases`, else all of them (0).
      */
     private _styledDatabaseMask(table: MotionTable, state: AnimationState): number {
-        return this._databaseRow(table, state)?.mask ?? 0;
+        return this._searchRow(table, state)?.databaseMask ?? 0;
     }
 
     /**
-     * The style a motion state playing a merged set searches by, and its databases as bits over the table's: the
-     * first style that holds and names any of the set's databases (one naming none of them is about another state,
-     * and passed over), or the forced style. Null: none, and the state searches all of its set.
+     * The row a motion state searches by: the first style that holds and names any of its databases (of its set) or
+     * any of its tags (with frames in its database), with what it names as bits over the table's; a style naming none
+     * of them is about another state, and passed over. The forced style, when one is. Null: none.
      */
-    private _databaseRow(table: MotionTable, state: AnimationState): { style: AnimationStyle; mask: number } | null {
+    private _searchRow(table: MotionTable, state: AnimationState): { style: AnimationStyle; databaseMask: number; tagMask: number } | null {
         const names = table.databaseNames;
         const owner = this._overlayOwner ?? this;
         const list = owner._stateMachine?.styles;
-        if (!names.length || !list?.length) return null;
-        const maskOf = (style: AnimationStyle) => {
-            let mask = 0;
-            for (const name of style.databases ?? []) { const i = names.indexOf(name); if (i >= 0) mask = (mask | (1 << i)) >>> 0; }
-            return mask;
+        if (!list?.length) return null;
+        const masks = (style: AnimationStyle) => {
+            let databaseMask = 0;
+            for (const name of style.databases ?? []) { const i = names.indexOf(name); if (i >= 0) databaseMask = (databaseMask | (1 << i)) >>> 0; }
+            const tagMask = style.searchTags?.length ? motionTagMask(table, style.searchTags) : 0;
+            return { databaseMask, tagMask };
         };
-        this._warnUnknownDatabases(list, state);
+        this._warnUnknownSearches(list, state);
         if (owner._styleForced !== undefined) {
             const style = this._activeStyle();
-            const mask = style ? maskOf(style) : 0;
-            return style && mask ? { style, mask } : null;
+            const m = style ? masks(style) : null;
+            return style && m && (m.databaseMask || m.tagMask) ? { style, ...m } : null;
         }
         for (const style of list) {
-            if (!style.databases?.length) continue;
-            const mask = maskOf(style);
-            if (mask && gateMet(owner._conditionCtx, style.condition, style.conditions ?? [])) return { style, mask };
+            if (!style.databases?.length && !style.searchTags?.length) continue;
+            const m = masks(style);
+            if ((m.databaseMask || m.tagMask) && gateMet(owner._conditionCtx, style.condition, style.conditions ?? [])) return { style, ...m };
         }
         return null;
     }
 
-    /** Said once a machine: a style naming databases no motion state of it searches (a name mistyped, or one gone). */
-    private _warnUnknownDatabases(list: readonly AnimationStyle[], state: AnimationState): void {
+    /** Said once a machine: a style naming databases or tags no motion state of it searches (mistyped, or gone). */
+    private _warnUnknownSearches(list: readonly AnimationStyle[], state: AnimationState): void {
         const owner = this._overlayOwner ?? this;
         const machine = owner._stateMachine;
-        if (!machine || this._databaseNamesChecked === machine) return;
-        this._databaseNamesChecked = machine;
-        const known = new Set(machine.states.flatMap(s => s.motion?.database ? motionDatabaseNames(s.motion.database) : []));
-        if (!known.size) return;
+        if (!machine || this._searchesChecked === machine) return;
+        this._searchesChecked = machine;
+        const dbs = machine.states.flatMap(s => s.motion?.database ? [s.motion.database] : []);
+        if (!dbs.length) return;
+        const databases = new Set(dbs.flatMap(db => motionDatabaseNames(db)));
+        const tags = new Set(dbs.flatMap(db => motionTags(db)));
         for (const style of list) {
-            const unknown = (style.databases ?? []).filter(n => !known.has(n));
-            if (unknown.length) Logger.warn(`Style "${style.name}" names databases no motion state searches (${unknown.join(', ')}): ${state.name} and the others leave them out.`, 'Animation');
+            const unknown = [...(style.databases ?? []).filter(n => databases.size && !databases.has(n)), ...(style.searchTags ?? []).filter(t => !tags.has(t))];
+            if (unknown.length) Logger.warn(`Style "${style.name}" names databases or tags no motion state searches (${unknown.join(', ')}): ${state.name} and the others leave them out.`, 'Animation');
         }
     }
-    private _databaseNamesChecked: AnimationStateMachine | null = null;
+    private _searchesChecked: AnimationStateMachine | null = null;
 
     /**
-     * A motion state searching a set, its row changed (see `_databaseRow`) while the style playing did not: it searches
-     * the new row's databases, a new search made at once, blended as a style's switch is.
+     * A searching motion state whose row changed (see `_searchRow`) while the style playing did not: it searches the
+     * new row's databases and tags, a new search made at once, blended as a style's switch is.
      */
-    private _updateDatabaseRow(): void {
+    private _updateSearchRow(): void {
         const state = this._currentState, player = this._motion, m = state?.motion;
-        if (!state || !player || !m?.database || m.drive === 'traverse' || m.drive === 'air' || !player.table.databaseNames.length) return;
-        const row = this._databaseRow(player.table, state);
-        if ((row?.mask ?? 0) === (player.opts.databaseMask ?? 0)) return;
-        this._startMotion(state, row?.style.blendTime);
+        if (!state || !player || !m?.database || m.drive === 'traverse' || m.drive === 'air') return;
+        const table = player.table;
+        if ((this._styledDatabaseMask(table, state)) === (player.opts.databaseMask ?? 0) && this._styledTagMask(table, state) === player.opts.tagMask) return;
+        this._startMotion(state, this._searchRow(table, state)?.style.blendTime);
     }
 
-    /** A motion state's tag mask in the style playing: its tags swapped as the style says, else its own. */
+    /** A motion state's tag mask: its row's tags (see `_searchRow`), else its own tags swapped as the style playing says. */
     private _styledTagMask(table: MotionTable, state: AnimationState): number {
+        // A row naming tags this state's database has: those, whatever its own.
+        const row = this._searchRow(table, state);
+        if (row?.tagMask) return row.tagMask;
         const tags = state.motion?.tags;
         const own = motionTagMask(table, tags);
         const style = this._activeStyle(), map = style?.tags;

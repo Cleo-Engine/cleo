@@ -96,7 +96,8 @@ export function machineSearchedTags(sm: AnimationStateMachine): string[] {
 export function styleSummary(style: AnimationStyle): string {
   const tags = Object.keys(style.tags ?? {}).length, clips = Object.keys(style.clips ?? {}).length
   const parts = [tags ? `${tags} tag${tags === 1 ? '' : 's'}` : '', clips ? `${clips} clip${clips === 1 ? '' : 's'}` : ''].filter(Boolean)
-  const dbs = style.databases?.length ? `searches ${style.databases.join(', ')}` : ''
+  const named = [...(style.databases ?? []), ...(style.searchTags ?? [])]
+  const dbs = named.length ? `searches ${named.join(', ')}` : ''
   if (!parts.length) return dbs || 'swaps nothing yet'
   return dbs ? `${dbs}; swaps ${parts.join(' and ')}` : `swaps ${parts.join(' and ')}`
 }

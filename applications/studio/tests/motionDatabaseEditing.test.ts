@@ -84,10 +84,11 @@ describe('which tags are searched', () => {
   it('counts the states that play the database, in the base machine and its layers, and their styles', () => {
     const sm = machine([motion('Stand', 'db', ['walk', 'run']), motion('Other', 'elsewhere', ['crawl'])], {
       layers: [{ name: 'Upper', states: [motion('Vault', 'db', ['vault'])], transitions: [] } as any],
-      styles: [{ name: 'Hurt', conditions: [], tags: { walk: ['hurt-walk'] } }],
+      styles: [{ name: 'Hurt', conditions: [], tags: { walk: ['hurt-walk'] } }, { name: 'Standing', conditions: [], searchTags: ['idle'] }],
     })
     const use = tagUse('db', [{ name: 'Locomotion', machine: sm }])
-    expect([...use.byTag.keys()].sort()).toEqual(['hurt-walk', 'run', 'vault', 'walk'])
+    expect([...use.byTag.keys()].sort()).toEqual(['hurt-walk', 'idle', 'run', 'vault', 'walk'])
+    expect(use.byTag.get('idle')).toEqual(['Locomotion: style Standing'])
     expect(use.byTag.get('hurt-walk')).toEqual(['Locomotion: style Hurt'])
     expect(unusedTagReason('crawl', use)).toMatch(/never play/)
     expect(unusedTagReason('walk', use)).toBeNull()

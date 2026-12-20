@@ -883,6 +883,40 @@ describe('Animator — database sets, the path behind it, warping and steering',
         expect(r.animator.motionDebug?.clip).toBe('Idle');
     });
 
+    it('searches the tags a row names, in one database, passing over rows naming tags it has no frames with', () => {
+        const db: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'] }] };
+        const r = setRig({
+            parameters: [{ name: 'still', type: 'bool', default: false }, { name: 'falling', type: 'bool', default: false }],
+            states: [{ name: 'Move', clipName: '', loop: true, speed: 1, isEntry: true, motion: { database: db } }],
+            transitions: [],
+            styles: [
+                { name: 'Falling', condition: { op: 'and', children: [{ param: 'falling', op: 'true' }] }, searchTags: ['fall'] },
+                { name: 'Standing', condition: { op: 'and', children: [{ param: 'still', op: 'true' }] }, searchTags: ['idle', 'standingJump'] },
+                { name: 'Moving', searchTags: ['walk', 'runningJump'] },
+            ],
+        }, { path: straight(150) });
+        run(r.animator, 0.5);
+        expect(r.animator.motionDebug?.clip).toBe('Walk');
+        r.animator.setBool('falling', true);
+        run(r.animator, 0.3);
+        expect(r.animator.motionDebug?.clip).toBe('Walk');
+        // Standing: the idles at once, however well the walk fits the path.
+        r.animator.setBool('still', true);
+        run(r.animator, 2 / 60);
+        expect(r.animator.styleName).toBe('Falling');
+        expect(r.animator.motionDebug?.clip).toBe('Idle');
+        expect(r.animator.motionDebug?.tags).toEqual(['idle']);
+    });
+
+    it('keeps to both what a row names in a set: its databases, and its tags within them', () => {
+        const walks: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Walk Planted', tags: ['planted'] }] };
+        const machine = setMachine([{ name: 'Planted', databases: ['Walks'], searchTags: ['planted'] }]);
+        machine.states[0].motion = { database: merged([['Walks', walks], ['Idles', IDLES]]) };
+        const r = setRig(machine, { path: straight(150) });
+        run(r.animator, 0.5);
+        expect(r.animator.motionDebug?.clip).toBe('Walk Planted');
+    });
+
     it('matches where its Character has been, recorded as it goes', () => {
         // Only where it has been counts here: no pose, no path ahead.
         const db = merged([['Walks', { ...WALKS, bones: [{ slot: 'foot.L', position: 0, velocity: 0 }], hipsVelocity: 0, trajectory: { position: 0, direction: 0, history: [0.5, 0.25], historyWeight: 1 } }], ['Idles', IDLES]]);

@@ -282,7 +282,8 @@ interface AnimationStyle {
   name: string
   conditions?: AnimationCondition[]   // as a transition's; or condition: a compound tree. None: always
   tags?: Record<string, string[]>     // motion database tag -> the tags searched in its place
-  databases?: string[]                // a motion state's set: the databases its searches keep to (see Motion matching)
+  databases?: string[]                // a row: the databases of a motion state's set it searches (see Motion matching)
+  searchTags?: string[]               // a row: the tags a motion state searches, in place of its own
   clips?: Record<string, string>      // clip -> the clip played in its place (clip states, blend space samples)
   blendTime?: number                  // seconds a switch into it blends over
 }
@@ -555,9 +556,9 @@ setMotionTarget(t: { distance: number; height: number; yaw: number; slant?: numb
 
 **Sets of databases.** `mergeMotionDatabases([{ name, database }, ...])` makes one database of several, each entry
 marked with its `database`, measured on one scale with the first one's settings (at most `MAX_MOTION_DATABASES`, 32;
-`motionDatabaseNames` lists them). A motion state playing it takes the first style that holds and names any of them
-as the databases its searches keep to, passing over styles naming none (those are about another state), and searches
-again at once when that changes. Studio embeds a state's **With** set this way. With a `trajectory.history`, the
+`motionDatabaseNames` lists them). A motion state takes the first style that holds and names any of its databases (`databases`)
+or tags (`searchTags`) as what its searches keep to, passing over styles naming none (those are about another state),
+and searches again at once when that changes. Studio embeds a state's **With** set this way. With a `trajectory.history`, the
 animator records where the Character has been as it plays and the search compares it with where each frame's own path
 was, measured back before its stretch starts as far as its clip goes.
 

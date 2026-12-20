@@ -41,8 +41,11 @@ export function tagUse(databaseId: string, machines: readonly NamedMachine[]): T
     }
     if (!plays) continue
     played = true
-    // A style searches what it swaps in, while its conditions hold.
-    for (const style of machine.styles ?? []) for (const into of Object.values(style.tags ?? {})) for (const t of into) note(t, `${name}: style ${style.name}`)
+    // A style searches what it swaps in, and the tags it names as a row, while its conditions hold.
+    for (const style of machine.styles ?? []) {
+      for (const into of Object.values(style.tags ?? {})) for (const t of into) note(t, `${name}: style ${style.name}`)
+      for (const t of style.searchTags ?? []) note(t, `${name}: style ${style.name}`)
+    }
   }
   return { byTag, everything, played }
 }

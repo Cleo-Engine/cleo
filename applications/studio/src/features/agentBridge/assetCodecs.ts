@@ -205,7 +205,8 @@ function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimCo
       })
     }
   }
-  // Styles: a name each, conditions on parameters (as a transition's), and what they swap: tags for tags, clips for clips.
+  // Styles: a name each, conditions on parameters (as a transition's), and what they swap (tags for tags, clips for clips)
+  // or search (databases of a set, tags).
   if (machine.styles !== undefined) {
     if (!Array.isArray(machine.styles)) throw new Error('machine.styles is a list.')
     const seen = new Set<string>()
@@ -223,7 +224,10 @@ function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimCo
         if (!Array.isArray(into) || into.some(x => typeof x !== 'string' || !x)) throw new Error(`Style "${st.name}": tags.${tag} is the list of tags searched in its place.`)
       for (const [clip, into] of Object.entries(st.clips ?? {}))
         if (typeof into !== 'string' || !into) throw new Error(`Style "${st.name}": clips.${clip} is the name of the clip played in its place.`)
-      if (!st.tags && !st.clips) throw new Error(`Style "${st.name}" swaps nothing: give it tags {tag: [tags]} and/or clips {clip: clip}.`)
+      for (const key of ['databases', 'searchTags'] as const)
+        if (st[key] !== undefined && (!Array.isArray(st[key]) || st[key].some((x: unknown) => typeof x !== 'string' || !x))) throw new Error(`Style "${st.name}": ${key} is a list of names.`)
+      if (!st.tags && !st.clips && !st.databases?.length && !st.searchTags?.length)
+        throw new Error(`Style "${st.name}" does nothing: give it tags {tag: [tags]} or clips {clip: clip} to swap, or databases or searchTags [names] to search.`)
     }
   }
   const full = { ...{ parameters: [], states: [], transitions: [], events: [] }, ...machine } as cleo.AnimationStateMachine

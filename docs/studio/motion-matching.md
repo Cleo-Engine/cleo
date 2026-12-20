@@ -318,23 +318,34 @@ Tag stretches that move another way (injured, tired, crouched, stylised) apart i
 while **Injured** is on, say. The motion states stay as they are; the next search moves to the style's frames,
 inertialized as any switch is, and back when the style ends.
 
+## Rows: what each state searches
+
+An animator's [styles](animation.md#styles) can say what its motion states search while they hold, beside the tags
+and clips they swap: **Search tags** (the tags searched, in place of a state's own) and, for a state playing a set,
+**Search databases** (see [Database sets](#database-sets)). Styles that do read as a table of rows. Each motion state
+takes the first that holds and names any of its own tags or databases, so one row can name a ground state's tags
+and an air state's together (standing: `idle` and `stop`, and `standingJump` for a jump from there), and a row naming
+none of a state's is about another state and passed over. With no row, a state searches its own tags (all of its
+frames, with none). When a state's row changes, it searches again at once, blended over the row's **Blend time**, so
+a stop starts as the character is let go of rather than at the next search. Within what the row names, the pose and
+the path pick the frame as always. A style naming a tag or a database no motion state has says so in the Console
+once.
+
+Tags or databases? The same row works either way. Tags keep a long take whole: tag its stretches on the
+[Timeline](#one-take-many-actions) once, and the walks, stops and turns in it are each searched by name, a mirrored
+take's sides swapped. Separate databases suit captures that are kept and shared apart (one character's jumps, another's
+climbs) and a state that searches several of them.
+
 ## Database sets
 
-A motion state can search several databases as one: an idle's, a start's, a loop's, a stop's, a pivot's, each a
-database of its own. Add them under the state's database with **With → + database**. They are measured together (one
-scale for every feature, so a frame of one costs what a frame of another does), and the first database's
-[Matching](#matching) settings measure them all: give them the same settings.
+A motion state can search several databases as one: an idle's, a start's, a loop's, a stop's, each a database of its
+own. Add them under the state's database with **With → + database**. They are measured together (one scale for every
+feature, so a frame of one costs what a frame of another does), and the first database's [Matching](#matching)
+settings measure them all: give them the same settings. A row's **Search databases** picks which of the set a search
+keeps to (see [Rows](#rows-what-each-state-searches)); with tags as well, the frames of those databases with those
+tags. A set holds at most 32 databases.
 
-The animator's [styles](animation.md#styles) then pick which of the set a search keeps to, under **Search databases**:
-a style for standing searches the idles, one for setting off the starts, one for a sprint its loops. The styles read
-as a table of rows. Each motion state takes the first that holds and names any of its own databases, so one row can
-name a ground state's databases and an air state's together (standing: the idles, and the standing jumps for a jump
-from there), and a row naming none of a state's databases is about another state and passed over. A style with no
-databases is passed over too. With no row, a state searches all of its set. When a state's row changes, it searches
-again at once, blended over the row's **Blend time**, so a stop starts as the character is let go of rather than at
-the next search. Within the row's databases the pose and the path pick the frame as always.
-
-A set holds at most 32 databases. A style naming a database no state searches says so in the Console once.
+## From one motion state to another
 
 Going from one motion state to another that plays databases of its own (a walk into a vault, the vault back to
 walking, a jump's landing), the second state picks its first frame to fit the pose on screen as well as the path, as
@@ -357,33 +368,29 @@ Character (its model's **Parent**), and styles conditioned on them pick the data
 | Hard stop | `gait` = 0 and the speed above 2.2 | `hardStop` |
 | Stand | `gait` = 0 | idles, every stop, stops that turn, turns on the spot |
 
-Within a style's tags the path ahead picks the frame: a start as it sets off, a stop as it slows, a cut as it swings
-round. A jump state entered on a Trigger linked to `jumpCount` takes its tags from the same styles (a standing jump
-from Stand, a high jump from Sprint). The same works with [database sets](#database-sets), each row naming databases
-instead of tags. For what the built-in values cannot tell (setting off, a hard change of direction, a stop from a
-sprint), a script on the Character works it out and its fields are linked parameters, as in the 3D example below.
+Each style here is a [row](#rows-what-each-state-searches) naming the tags searched. Within them the path ahead picks
+the frame: a start as it sets off, a stop as it slows, a cut as it swings round. A jump state entered on a Trigger
+linked to `jumpCount` takes its tags from the same rows (a standing jump from Stand, a high jump from Sprint). For
+what the built-in values cannot tell (setting off, a hard change of direction, a stop from a sprint), a script on the
+Character works it out and its fields are linked parameters, as in the 3D example below.
 
 ## The 3D example
 
 The 3D example's character, **Third Person**, shows the whole system together: a script on the Character that works
-out what it is doing, an animator whose rows pick motion databases for it, and motion matching playing long neutral
-takes within them, fitted to how the Character really moves.
+out what it is doing, an animator whose rows name what to search for it, and motion matching playing long neutral
+takes within that, fitted to how the Character really moves.
 
-**The databases.** Twenty, in `Characters/Third Person/Animation/Motion Databases`, each the stretches of the takes
-that do one thing, with the same matching settings and a [path behind](#matching) of half a second:
+**The databases.** Three, in `Characters/Third Person/Animation/Motion Databases`, with the same matching settings and a
+[path behind](#matching) of half a second:
 
-| Kind | Databases |
-|---|---|
-| Standing | Idle, Turn In Place |
-| Setting off | Walk Start, Jog Start, Sprint Start |
-| Going | Walk, Jog, Sprint (the steady part: less the starts, stops and pivots) |
-| Stopping | Stop, Hard Stop |
-| Changing direction | Walk Pivot, Jog Pivot, Sprint Pivot (a sprint's cuts and turns about) |
-| In the air | Standing Jump, Running Jump, High Jump, Fall (off a box's edge, landing heavier the higher it is) |
-| Going over | Hop, Vault, Mantle |
+| Database | What it holds | Tags |
+|---|---|---|
+| Locomotion | The walk, run and sprint takes and the jump takes' walking, each take whole and mirrored, tagged in stretches | `idle`, `turn`, `walkStart`, `jogStart`, `sprintStart`, `walk`, `jog`, `sprint` (the steady part: less its starts, stops and pivots), `stop`, `hardStop`, `walkPivot`, `jogPivot`, `sprintPivot` (a sprint's cuts and turns about) |
+| Jumps and Falls | Each leap of the jump takes, and the drops off a box's edge from the obstacles takes | `standingJump`, `runningJump`, `highJump`, `fall` |
+| Obstacles | The obstacles takes' hops, vaults and climbs, each where it meets the obstacle and how high | `hop`, `vault`, `mantle` |
 
-The locomotion ones are mirrored. Direction has no database of its own: the path picks a walk to the left from the
-walks, and **Legs** warping covers the angles between the captured ones.
+Open Locomotion and select a take to see its stretches on the Timeline, a lane a tag. Direction has no tag: the path
+picks a walk to the left from the walks, and **Legs** warping covers the angles between the captured ones.
 
 **The script.** `Locomotion State`, on the Character, works out from its speed, its input and the way it goes what it
 is doing, every threshold one of its settings: `movementState` (standing or asked to move), `isStarting` (setting off
@@ -393,22 +400,26 @@ falling) and `traversal` (what it is going over). It picks no animation. On Jump
 (`findTraversal`, see [Vaulting and climbing](#vaulting-and-climbing)) and, finding it, hops, vaults or climbs instead
 of jumping.
 
-**The animator.** `Player Locomotion` has three motion states, each with a set of the databases above: **Ground**
-(moving **Both**, with Steer, Legs and Stride), **Air** (moving **Air**) and **Traverse** (moving **Over**). Its parameters link the Character's built-in
-`gait`, `turnInPlace`, speed and jump count, and the script's fields. Its rows, first that holds:
+**The animator.** `Player Locomotion` has three motion states, one database each: **Ground** plays Locomotion
+(moving **Both**, with Steer, Legs and Stride), **Air** plays Jumps and Falls (moving **Air**) and **Traverse** plays
+Obstacles (moving **Over**). Its parameters link the Character's built-in `gait`, `turnInPlace`, speed and jump count,
+and the script's fields. Its rows, first that holds, each naming the tags searched; each state takes those its
+database has:
 
-| Row | When | Ground searches | Air or Over searches |
+| Row | When | Ground searches | Air or Traverse searches |
 |---|---|---|---|
-| Hop, Vault, Mantle | `traversal` is 1, 2, 3 | | Hop, Vault, Mantle |
-| Fall | `airborne`, not jumping | | Fall |
-| Hard stop | `isHardStop` | Hard Stop, Stop, Idle | Standing Jump |
-| Stop | `isStopping` | Stop, Idle | Standing Jump |
-| Turn in place | standing, `turn` not 0 | Turn In Place, Idle | Standing Jump |
-| Idle | standing | Idle, Stop | Standing Jump |
-| Sprint, jog, walk pivot | `isPivoting` at that gait | that gait's pivots and loop | High Jump, Running Jump |
-| Sprint, jog, walk start | `isStarting` at that gait | that gait's starts and loop | Running Jump |
-| Sprint, speeding up | `gait` 3, under 3.4 m/s | Sprint, Sprint Start, Jog | Running Jump |
-| Sprint, Jog, Walk | `gait` 3, 2, 1 | that loop | High Jump, Running Jump |
+| Hop, Vault, Mantle | `traversal` is 1, 2, 3 | | `hop`, `vault`, `mantle` |
+| Fall | `airborne`, not jumping | | `fall` |
+| Hard stop | `isHardStop` | `hardStop`, `stop`, `idle` | `standingJump` |
+| Stop | `isStopping` | `stop`, `idle` | `standingJump` |
+| Turn in place | standing, `turn` not 0 | `turn`, `idle` | `standingJump` |
+| Idle | standing | `idle`, `stop` | `standingJump` |
+| Sprint, jog, walk pivot | `isPivoting` at that gait | that gait's pivots and loop | `highJump`, `runningJump` |
+| Sprint, jog, walk start | `isStarting` at that gait | that gait's starts and loop | `runningJump` |
+| Sprint, speeding up | `gait` 3, under 3.4 m/s | `sprint`, `sprintStart`, `jog` | `runningJump` |
+| Sprint, Jog, Walk | `gait` 3, 2, 1 | that loop | `highJump`, `runningJump` |
+
+A start runs on into its loop within one take, as it was captured, since the row searches both.
 
 **The Character.** It speeds up at 5 m/s² and brakes at 5 (**Braking**), about as the captures do, so a start or a
 stop plays out as captured instead of being over in a few frames. It strafes facing the camera, turns to run where it

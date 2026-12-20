@@ -79,9 +79,9 @@ Sections written before that are generated commit lists.
 - **Motion databases chosen by what the character is doing.** A motion state can search a set of motion databases as
   one (**With → + database** under its database): an idle's, a start's, a loop's, a stop's, a pivot's, a jump's, each a
   database of its own, measured on one scale so a frame of one costs what a frame of another does. The animator's
-  styles pick which a search keeps to (**Search databases**), read as a table of rows: each motion state takes the first
-  row that holds and names any of its databases, so one row names a ground state's and an air state's together, and a
-  state searches again at once when its row changes. A database can compare where the character has been (**Path
+  styles say what a search keeps to, **Search tags** and **Search databases**, read as a table of rows: each motion
+  state takes the first row that holds and names any of its tags or databases, so one row names a ground state's and
+  an air state's together, and a state searches again at once when its row changes. A database can compare where the character has been (**Path
   behind**), so a start is found coming from a stand and a stop coming from a run. A motion state's matched pose is
   fitted to how its Character really moves: **Legs** turns the hips and legs toward where it goes, the spine back so
   the chest keeps facing, and **Stride** scales the stride to its pace with the legs re-solved, so a capture plays a
@@ -89,16 +89,17 @@ Sections written before that are generated commit lists.
   has its own limit and ease (**Turn**), can be steered ahead toward where the Character will face (**Steer**), and a
   Character turning on the spot with no turn rate of its own is turned by the frames. A Character can brake at its own
   rate (**Braking**, `brakingDeceleration`), and `findTraversal()` measures what is in front of it to hop, vault or
-  climb onto and returns the target a motion-matched Over state takes. The 3D example is rebuilt on all of it: twenty
-  databases by kind from its neutral takes, its jump takes and its obstacles takes (idles, turns on the spot, starts,
-  loops, stops, pivots, standing, running and high jumps, falls, hops, vaults and mantles), a `Locomotion State`
+  climb onto and returns the target a motion-matched Over state takes. The 3D example is rebuilt on all of it: three
+  databases, its neutral takes whole and tagged in stretches (idles, turns on the spot, starts, loops, stops, pivots),
+  its jumps and falls, and its obstacles takes' hops, vaults and mantles, rows naming the tags each state searches, a
+  `Locomotion State`
   script on the Character that works out what it is doing (setting off, pivoting, stopping hard, falling off an edge,
   going over), and a course beside the start to hop, vault, climb onto and drop off. See
   docs/studio/motion-matching.md#the-3d-example. Engine: `mergeMotionDatabases`, `motionDatabaseNames`,
-  `MAX_MOTION_DATABASES`, `MotionDatabaseEntry.database`, `AnimationStyle.databases`, `MotionTrajectory.history` and
+  `MAX_MOTION_DATABASES`, `MotionDatabaseEntry.database`, `AnimationStyle.databases` and `searchTags`, `MotionTrajectory.history` and
   `historyWeight`, `AnimationMotionState.databaseIds`, `warp`, `steer`, `adjustAngle` and `adjustTurnHalfLife`,
   `MotionSearchOptions.databaseMask`, `CharacterNode.brakingDeceleration` and `findTraversal`, and `findTraversal` for
-  anything else that walks. Player contract 109.
+  anything else that walks. Player contract 111.
 
 - **Tag stretches of a motion capture take.** A motion database clip that walks, crouches and runs in one take no
   longer has to be cut into clips or added once per action: on the Timeline, **+ Tag** gives the clip a lane for a tag,

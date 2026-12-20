@@ -150,7 +150,10 @@ describe('animator styles', () => {
     const out = anim.build(engine, 'Hero', { machine: withStyle(hurt) }) as any
     expect(out.machine.styles).toEqual([hurt])
     expect(() => anim.build(engine, 'X', { machine: withStyle({ ...hurt, conditions: [{ param: 'Hurt', op: 'true' }] }) })).toThrow(/condition on "Hurt", which is no parameter/)
-    expect(() => anim.build(engine, 'Y', { machine: withStyle({ name: 'Hurt', conditions: [] }) })).toThrow(/swaps nothing/)
+    expect(() => anim.build(engine, 'Y', { machine: withStyle({ name: 'Hurt', conditions: [] }) })).toThrow(/does nothing/)
+    // A row that only names what to search is something.
+    expect(() => anim.build(engine, 'Y', { machine: withStyle({ name: 'Stand', conditions: [], searchTags: ['idle'] }) })).not.toThrow()
+    expect(() => anim.build(engine, 'Y', { machine: withStyle({ name: 'Stand', conditions: [], searchTags: 'idle' }) })).toThrow(/list of names/)
     expect(() => anim.build(engine, 'Z', { machine: withStyle({ ...hurt, tags: { walk: 'hurt-walk' } }) })).toThrow(/tags.walk is the list/)
   })
 })

@@ -65,5 +65,6 @@ describe('animator styles, edited', () => {
     expect(machineSetDatabases(sm, [asset('a', 'Idle'), asset('b', 'Walk'), asset('c', 'Jumps'), asset('d', 'Solo')])).toEqual(['Idle', 'Walk', 'Jumps'])
     expect(styleSummary({ name: 'Idle', databases: ['Idle', 'Jumps'] })).toBe('searches Idle, Jumps')
     expect(styleSummary({ name: 'Hurt', databases: ['Idle'], tags: { walk: ['hurt'] } })).toBe('searches Idle; swaps 1 tag')
+    expect(styleSummary({ name: 'Stand', searchTags: ['idle', 'stop'] })).toBe('searches idle, stop')
   })
 })
