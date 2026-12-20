@@ -14,6 +14,8 @@ export interface MotionSearchOptions {
     /** Frames in [skipFrom, skipTo] are left out (the stretch being played, around where it is). */
     skipFrom?: number;
     skipTo?: number;
+    /** More frame windows `[from, to]` left out: what played a moment ago (a motion player's reselect history). */
+    skips?: readonly (readonly [number, number])[];
     /** A cost to beat: frames no better than this are not returned. */
     bestCost?: number;
     /**
@@ -108,11 +110,28 @@ function boxBound(min: Float32Array, max: Float32Array, box: number, dims: numbe
     return c;
 }
 
+/**
+ * Whether frame `f` keeps the tags in `mask` for the table's tag tail: a stretch tag ending within it is no frame to
+ * switch to, as the last moments of a stretch are not. Searchable frames are that far from their stretch's end, so the
+ * frame looked at is in the same stretch.
+ */
+function tagsHold(table: MotionTable, f: number, mask: number): boolean {
+    const ahead = f + (table.tagTail ?? 0);
+    return (table.frameTags[ahead < table.frames ? ahead : table.frames - 1] & mask) !== 0;
+}
+
+/** Whether frame `f` lies in one of the windows. */
+function skipped(skips: readonly (readonly [number, number])[], f: number): boolean {
+    for (const w of skips) if (f >= w[0] && f <= w[1]) return true;
+    return false;
+}
+
 /** The nearest searchable frame to `query` that the options allow. */
 export function searchMotion(table: MotionTable, query: ArrayLike<number>, opts: MotionSearchOptions = {}): MotionMatch {
     const { dims, frames, features: F, searchable, frameTags, boxes } = table;
     const mask = opts.tagMask ?? 0;
     const skipFrom = opts.skipFrom ?? -1, skipTo = opts.skipTo ?? -2;
+    const skips = opts.skips?.length ? opts.skips : null;
     let best = opts.bestCost ?? Infinity;
     let bestFrame = -1;
     // A bias or an attribute adds to a frame's cost, and to a box's least cost: none (the usual case) costs nothing.
@@ -131,7 +150,8 @@ export function searchMotion(table: MotionTable, query: ArrayLike<number>, opts:
             if (sx + boxBound(boxes.smallMin, boxes.smallMax, S, dims, query, best - sx) >= best) continue;
             const fTo = Math.min(frames, (S + 1) * BOX_SMALL);
             for (let f = S * BOX_SMALL; f < fTo; f++) {
-                if (!searchable[f] || (mask && !(frameTags[f] & mask)) || (f >= skipFrom && f <= skipTo)) continue;
+                if (!searchable[f] || (mask && (!(frameTags[f] & mask) || !tagsHold(table, f, mask))) || (f >= skipFrom && f <= skipTo)) continue;
+                if (skips && skipped(skips, f)) continue;
                 const o = f * dims;
                 let c = extra ? frameExtra(table, f, attrs) : 0;
                 for (let d = 0; d < dims; d++) {
@@ -152,7 +172,8 @@ export function searchMotionBrute(table: MotionTable, query: ArrayLike<number>, 
     const skipFrom = opts.skipFrom ?? -1, skipTo = opts.skipTo ?? -2;
     let best = opts.bestCost ?? Infinity, bestFrame = -1;
     for (let f = 0; f < table.frames; f++) {
-        if (!table.searchable[f] || (mask && !(table.frameTags[f] & mask)) || (f >= skipFrom && f <= skipTo)) continue;
+        if (!table.searchable[f] || (mask && (!(table.frameTags[f] & mask) || !tagsHold(table, f, mask))) || (f >= skipFrom && f <= skipTo)) continue;
+        if (opts.skips && skipped(opts.skips, f)) continue;
         const c = frameCost(table, query, f) + frameExtra(table, f, opts.attributes);
         if (c < best) { best = c; bestFrame = f; }
     }

@@ -522,7 +522,7 @@ export type {
 } from "./animation/animator";
 // Motion matching: the database a motion state plays, its bake and search (Studio's database tab runs them too),
 // the path predictor, and the inertialization a switch eases by.
-export { MOTION_DATABASE_DEFAULTS, motionSettings, motionTags, entrySpans, entryBiasAt, entryValueAt, inSpans, motionDatabaseKey } from "./animation/motion/motionDatabase";
+export { MOTION_DATABASE_DEFAULTS, MAX_MOTION_TAGS, motionSettings, motionTags, mirroredTag, entryTags, entryTagsAt, entrySpans, entryBiasAt, entryValueAt, inSpans, motionDatabaseKey } from "./animation/motion/motionDatabase";
 export type { MotionDatabase, MotionDatabaseEntry, MotionFeatureBone, MotionTrajectory, MotionSettings, MotionTraverse, MotionJump, MotionAttribute } from "./animation/motion/motionDatabase";
 export { bakeMotionTable, frameAt, frameTime, rootAt, measureClipSlope, MIRROR_SUFFIX } from "./animation/motion/motionBake";
 export type { MotionTable, MotionRange, MotionGroup } from "./animation/motion/motionBake";

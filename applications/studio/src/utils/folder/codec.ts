@@ -16,6 +16,7 @@
 
 import type { AssetKind } from '../vfs'
 import type { SceneAssetData, SceneMeta } from '../sceneStorage'
+import { typedAnimationKeys } from '../animationKeys'
 import { collectPayloadRefs, inflatePayloads, packPayloads, type GeometryRecord, type PayloadSink, type PayloadSource } from '../payloads'
 import { isLfsPointerBytes, parseJsonText, toJsonText } from './jsonText'
 import { metaText, recordWithFile, recordWithFileSlot, META_VERSION, type AssetMeta } from './meta'
@@ -268,6 +269,9 @@ export async function decodeAsset(
   }
 
   if (value && typeof value === 'object') setInPlace(value, 'id', meta.guid)
+  // A clip's keys as the editor's library holds them (animationKeys.ts): the folder's largest records by far, and as
+  // plain arrays every number of them sat on the JavaScript heap while a project opened. They write back the same.
+  if (meta.kind === 'animation' && value && typeof value === 'object') typedAnimationKeys(value)
   return { ok: true, record: value, refs }
 }
 

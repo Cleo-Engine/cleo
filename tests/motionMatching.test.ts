@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mat4, quat, vec3 } from 'gl-matrix';
 import { parseBvh } from '../src/animation/bvh';
 import type { Animation } from '../src/animation/animatedModel';
-import { entrySpans, entryBiasAt, entryValueAt, motionSettings, motionDatabaseKey, type MotionDatabase } from '../src/animation/motion/motionDatabase';
+import { MAX_MOTION_TAGS, entrySpans, entryBiasAt, entryTagsAt, entryValueAt, mirroredTag, motionSettings, motionDatabaseKey, motionTags, type MotionDatabase } from '../src/animation/motion/motionDatabase';
 import { bakeMotionTable, frameAt, frameTime, measureClipSlope, rootAt, type MotionTable } from '../src/animation/motion/motionBake';
 import { searchMotion, searchMotionBrute, motionTagMask, setQueryTrajectory, frameCost, frameExtra } from '../src/animation/motion/motionSearch';
 import { predictLocomotionPath, extrapolatePath } from '../src/animation/motion/trajectory';
@@ -315,6 +315,52 @@ describe('the player', () => {
     });
 });
 
+describe('the reselect history', () => {
+    const { clips, skin } = source();
+    const ahead = (speed: number) => ({ positions: [1, 2, 3].flatMap(k => [0, speed * k / 3]), directions: [0, 1, 0, 1, 0, 1] });
+
+    it('defaults to none, and is held to 0..5 seconds', () => {
+        expect(motionSettings({}).reselectHistory).toBe(0);
+        expect(motionSettings({ reselectHistory: -1 }).reselectHistory).toBe(0);
+        expect(motionSettings({ reselectHistory: 9 }).reselectHistory).toBe(5);
+    });
+
+    it('leaves out every window a search is given, as the search with no pruning does', () => {
+        const table = bakeMotionTable(DB, { clips, skin });
+        const q = table.features.slice(frameAt(table, 0, 1.5) * table.dims, (frameAt(table, 0, 1.5) + 1) * table.dims);
+        const near = frameAt(table, 0, 1.5);
+        const skips: [number, number][] = [[near - 3, near + 3]];
+        const found = searchMotion(table, q, { skips });
+        expect(found.frame < near - 3 || found.frame > near + 3).toBe(true);
+        expect(found.frame).toBe(searchMotionBrute(table, q, { skips }).frame);
+    });
+
+    // A pose that hardly moves is found again a moment back in the same stretch and played again: a stutter. With a
+    // history, no switch goes back into what played since the last switch, nor that much before it.
+    it('never switches back into what has just played', () => {
+        const table = bakeMotionTable({ ...DB, reselectHistory: 0.6 }, { clips, skin });
+        const player = new MotionPlayer(table, { tagMask: 0, searchInterval: 0.05, blendHalfLife: 0.1 });
+        player.start(ahead(150));
+        let from = { range: player.range, time: player.time }, played = 0, switches = 0;
+        for (let i = 0; i < 600; i++) {
+            const speed = 150 * (0.5 + 0.5 * Math.sin(i / 40));
+            const before = { range: player.range, time: player.time };
+            if (player.update(1 / 60, () => ahead(speed))) {
+                switches++;
+                if (player.range === from.range) {
+                    const into = player.time >= from.time - 0.6 - 1e-6 && player.time <= before.time + 1e-6;
+                    expect(into).toBe(false);
+                }
+                from = { range: player.range, time: player.time };
+                played = 0;
+            }
+            player.advance(1 / 60);
+            played += 1 / 60;
+        }
+        expect(switches).toBeGreaterThan(0);
+    });
+});
+
 describe('what an entry carries beyond its stretches and tags', () => {
     // Two copies of one walk: the search cannot tell them apart by their features, so only what they carry decides.
     const twin = (extra: Partial<MotionDatabase['entries'][number]>, more: Partial<MotionDatabase> = {}): MotionDatabase => ({
@@ -415,5 +461,153 @@ describe('what an entry carries beyond its stretches and tags', () => {
     it('keys the bake by what an entry carries', () => {
         expect(motionDatabaseKey(twin({ bias: [[0, 1, 1]] }))).not.toBe(motionDatabaseKey(twin({})));
         expect(motionDatabaseKey(twin({}, { attributes: [{ name: 'slope' }] }))).not.toBe(motionDatabaseKey(twin({})));
+    });
+});
+
+describe('stretch tags', () => {
+    // One long take holding two actions: its first two seconds tagged walk, its last two crouch, a turn tagged walk
+    // whole for the search to go to.
+    const take: MotionDatabase = {
+        entries: [
+            { clip: 'Walk', tags: ['take'], tagSpans: { walk: [[0, 2]], crouch: [[2, 4]] } },
+            { clip: 'Turn', tags: ['walk'] },
+        ],
+    };
+    const table = bakeMotionTable(take, source());
+    const bit = (name: string) => motionTagMask(table, [name]);
+
+    it('lists the stretch tags with the whole-entry ones, and reads them at a time', () => {
+        expect(motionTags(take)).toEqual(['take', 'walk', 'crouch']);
+        expect(entryTagsAt(take.entries[0], 1)).toEqual(['take', 'walk']);
+        expect(entryTagsAt(take.entries[0], 3)).toEqual(['take', 'crouch']);
+        // A transition can carry both sides' tags: the stretches' ends are both in.
+        expect(entryTagsAt(take.entries[0], 2)).toEqual(['take', 'walk', 'crouch']);
+        expect(motionTags({ entries: [{ clip: 'Walk', tagSpans: { gone: [] } }] })).toEqual([]);
+    });
+
+    it('tags each frame with the stretches covering it, and a stretch with all its frames carry', () => {
+        const r = table.ranges[0];
+        expect(r.tags).toBe(bit('take') | bit('walk') | bit('crouch'));
+        expect(table.frameTags[frameAt(table, 0, 1)]).toBe(bit('take') | bit('walk'));
+        expect(table.frameTags[frameAt(table, 0, 3)]).toBe(bit('take') | bit('crouch'));
+        expect(table.frameTags[frameAt(table, 1, 3)]).toBe(bit('walk'));
+    });
+
+    it('searches only the frames whose stretch carries the tag asked for, pruning only work', () => {
+        const q = table.features.slice(frameAt(table, 0, 3) * table.dims, (frameAt(table, 0, 3) + 1) * table.dims);
+        const walk = searchMotion(table, q, { tagMask: bit('walk') });
+        expect(table.frameTags[walk.frame] & bit('walk')).not.toBe(0);
+        expect(walk.frame).toBe(searchMotionBrute(table, q, { tagMask: bit('walk') }).frame);
+        // The synthetic walk repeats every second: any crouch frame of the same phase is as near.
+        const crouch = searchMotion(table, q, { tagMask: bit('crouch') });
+        expect(table.frameTags[crouch.frame] & bit('crouch')).not.toBe(0);
+        expect(crouch.cost).toBeCloseTo(0, 6);
+    });
+
+    it('never switches into the last moments of a stretch tag, as of a stretch', () => {
+        const end = frameAt(table, 0, 2);
+        const q = table.features.slice((end - 2) * table.dims, (end - 1) * table.dims);
+        const found = searchMotion(table, q, { tagMask: bit('walk') });
+        // Two frames before the walk ends: too late to switch to under walk; the turn's walk is picked instead.
+        expect(found.frame).not.toBe(end - 2);
+        expect(found.frame).toBe(searchMotionBrute(table, q, { tagMask: bit('walk') }).frame);
+        expect(table.frameTags[found.frame + table.tagTail] & bit('walk')).not.toBe(0);
+        // Under both tags the walk runs on into the crouch, so it is a frame to switch to.
+        expect(searchMotion(table, q, { tagMask: bit('walk') | bit('crouch') }).frame).toBe(end - 2);
+    });
+
+    it('never plays on into a stretch whose tags the state does not search', () => {
+        const player = new MotionPlayer(table, { tagMask: bit('walk'), searchInterval: 10, blendHalfLife: 0.1 });
+        player.start(null);
+        player.range = 0;
+        player.time = 1.8;
+        const ahead = () => ({ positions: [0, 50, 0, 100, 0, 150], directions: [0, 1, 0, 1, 0, 1] });
+        const onScreen = () => table.frameTags[frameAt(table, player.range, player.time)] & bit('walk');
+        for (let i = 0; i < 60; i++) {
+            player.update(1 / 60, ahead);
+            expect(onScreen()).not.toBe(0);
+            player.advance(1 / 60);
+            expect(onScreen()).not.toBe(0);
+        }
+        // With both searched, the take plays on from its walk into its crouch, as it was captured.
+        const both = new MotionPlayer(table, { tagMask: bit('walk') | bit('crouch'), searchInterval: 10, blendHalfLife: 0.1 });
+        both.start(null);
+        both.range = 0;
+        both.time = 1.8;
+        let switched = 0;
+        for (let i = 0; i < 30; i++) { if (both.update(1 / 60, ahead)) switched++; both.advance(1 / 60); }
+        expect(switched).toBe(0);
+        expect(both.range).toBe(0);
+        expect(both.time).toBeGreaterThan(2.2);
+    });
+
+    it('keys the bake by its stretch tags', () => {
+        const moved: MotionDatabase = { entries: [{ ...take.entries[0], tagSpans: { walk: [[0, 2.5]], crouch: [[2, 4]] } }, take.entries[1]] };
+        expect(motionDatabaseKey(moved)).not.toBe(motionDatabaseKey(take));
+    });
+});
+
+describe('mirrored tags', () => {
+    // A take strafing left, mirrored, strafes right: its mirror image's frames carry the side-swapped tag.
+    it('swaps a side named at the end of a tag, and leaves every other tag alone', () => {
+        expect(mirroredTag('turnLeft')).toBe('turnRight');
+        expect(mirroredTag('jogBackRight')).toBe('jogBackLeft');
+        expect(mirroredTag('left')).toBe('right');
+        expect(mirroredTag('strafe-left')).toBe('strafe-right');
+        expect(mirroredTag('step_Right')).toBe('step_Left');
+        expect(mirroredTag('LEFT')).toBe('RIGHT');
+        for (const t of ['walk', 'upright', 'bright', 'leftover', 'Leftie', 'jogReverse', 'turnLEFT']) expect(mirroredTag(t)).toBe(t);
+    });
+
+    const db: MotionDatabase = {
+        entries: [
+            { clip: 'Walk', tags: ['walk'], tagSpans: { turnLeft: [[1, 2]] }, mirror: true },
+            { clip: 'Turn', tags: ['strafeLeft'] },
+        ],
+    };
+    const table = bakeMotionTable(db, source());
+    const bit = (name: string) => motionTagMask(table, [name]);
+
+    it('lists the side-swapped tags a mirrored entry\'s frames carry', () => {
+        expect(motionTags(db)).toEqual(['walk', 'turnLeft', 'turnRight', 'strafeLeft']);
+    });
+
+    it('gives a mirror image\'s frames their tags with the sides swapped, and the clip\'s own as they are', () => {
+        const straight = table.ranges.findIndex(r => r.clip === 0 && !r.mirrored);
+        const mirrored = table.ranges.findIndex(r => r.mirrored);
+        expect(table.frameTags[frameAt(table, straight, 1.5)]).toBe(bit('walk') | bit('turnLeft'));
+        expect(table.frameTags[frameAt(table, mirrored, 1.5)]).toBe(bit('walk') | bit('turnRight'));
+        expect(table.frameTags[frameAt(table, mirrored, 0.5)]).toBe(bit('walk'));
+        expect(table.ranges[mirrored].tags).toBe(bit('walk') | bit('turnRight'));
+        // An entry without its mirror image keeps its side.
+        const turn = table.ranges.findIndex(r => !r.mirrored && r.clip !== table.ranges[straight].clip);
+        expect(table.frameTags[frameAt(table, turn, 0.5)]).toBe(bit('strafeLeft'));
+    });
+});
+
+describe('the tag limit', () => {
+    // One more tag than a frame's mask has bits: each a short stretch of the walk.
+    const many: MotionDatabase = {
+        entries: Array.from({ length: MAX_MOTION_TAGS + 1 }, (_, i) => ({ clip: 'Walk', ranges: [[0, 0.5]] as [number, number][], tags: [`t${i}`] })),
+    };
+    const table = bakeMotionTable(many, source());
+
+    it('keeps the first 32 tags and lists the rest, which tag no frame', () => {
+        expect(table.tags).toHaveLength(MAX_MOTION_TAGS);
+        expect(table.droppedTags).toEqual([`t${MAX_MOTION_TAGS}`]);
+        expect(table.ranges[MAX_MOTION_TAGS].tags).toBe(0);
+        expect(table.frameTags[table.ranges[MAX_MOTION_TAGS].first]).toBe(0);
+    });
+
+    it('never gives a tag past the limit the bit of the first one', () => {
+        // 1 << 32 is 1 in JavaScript: before the limit, t32's frames carried t0's bit.
+        const first = motionTagMask(table, ['t0']);
+        for (let r = 1; r < table.ranges.length; r++) expect(table.ranges[r].tags & first).toBe(0);
+        const q = table.features.slice(table.ranges[MAX_MOTION_TAGS].first * table.dims, (table.ranges[MAX_MOTION_TAGS].first + 1) * table.dims);
+        expect(table.frameRange[searchMotion(table, q, { tagMask: first }).frame]).toBe(0);
+        expect(motionTagMask(table, [`t${MAX_MOTION_TAGS}`])).toBe(0);
+        // The last tag that fits has its own bit, the sign bit.
+        expect(table.ranges[MAX_MOTION_TAGS - 1].tags).toBe(1 << 31);
+        expect(table.frameTags[table.ranges[MAX_MOTION_TAGS - 1].first] & motionTagMask(table, [`t${MAX_MOTION_TAGS - 1}`])).not.toBe(0);
     });
 });

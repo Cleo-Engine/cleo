@@ -10,6 +10,40 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png">
     <link rel="apple-touch-icon" href="/brand/icon-192.png">
     <link rel="preload" href="/brand/outfit.ttf" as="font" type="font/ttf" crossorigin>
+    <!-- Studio's code is one module graph, fetched as this page opens. A file of it that does not arrive fails the
+         whole graph: nothing runs, nothing says so, and the splash below would stay up for good. That happens when
+         every request in flight is aborted (net::ERR_NETWORK_CHANGED, as a network adapter comes and goes) or a dev
+         server is still starting. So the page loads again, a few times, then says what happened. First in <head>,
+         so it is listening before any script is fetched. src/index.tsx clears the count once Studio runs. -->
+    <script>
+        (function () {
+            var KEY = 'cleo:boot-retries', MAX = 4;
+            var booting = function () { return !!document.querySelector('#root > .cleo-boot'); };
+            var tries = function () { try { return Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { return MAX; } };
+            var say = function (text, offerReload) {
+                var p = document.querySelector('.cleo-boot p');
+                if (!p) return;
+                p.textContent = text;
+                if (!offerReload || document.querySelector('.cleo-boot button')) return;
+                var b = document.createElement('button');
+                b.textContent = 'Reload';
+                b.onclick = function () { try { sessionStorage.removeItem(KEY); } catch (e) {} location.reload(); };
+                p.parentNode.appendChild(b);
+            };
+            window.addEventListener('error', function (e) {
+                if (!booting()) return;
+                var el = e.target;
+                if (el && (el.tagName === 'SCRIPT' || (el.tagName === 'LINK' && el.rel === 'modulepreload'))) {
+                    var n = tries();
+                    if (n < MAX) {
+                        try { sessionStorage.setItem(KEY, String(n + 1)); } catch (x) {}
+                        say('Loading Studio\u2026 (trying again)', false);
+                        setTimeout(function () { location.reload(); }, 500 * (n + 1));
+                    } else say('Studio\u2019s code did not load. If Studio runs from a dev server, check that it is up, then reload.', true);
+                } else if (e.message) say('Studio could not start: ' + e.message, true);
+            }, true);
+        })();
+    </script>
     <!-- The pre-bundle splash below. Inline and literal: it shows while the JS (and the stylesheet with
          the theme tokens) is still downloading, so it cannot use either. Colours mirror index.css. -->
     <style>
@@ -22,7 +56,9 @@
         .cleo-boot h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: 0.3em; }
         .cleo-boot small { display: block; margin-top: 8px; text-align: center; font-size: 10px;
                            letter-spacing: 0.3em; text-transform: uppercase; color: #9aa4b2; }
-        .cleo-boot p { margin: -16px 0 0; font-size: 12px; color: #8a8aa0; }
+        .cleo-boot p { margin: -16px 0 0; font-size: 12px; color: #8a8aa0; max-width: 420px; text-align: center; }
+        .cleo-boot button { font: inherit; font-size: 12px; color: #e5e7eb; background: #1f2230; border: 1px solid #343a4f;
+                            border-radius: 6px; padding: 6px 14px; cursor: pointer; }
         /* The logo as an indeterminate loading bar: app-kit feedback/logoLoader.css in its sweep mode, a
            pixelated band of light (brand/logo-pixel.png) crossing the dimmed logo, which the React loading
            screen then takes over with real progress. Keep the two alike. The sweep runs on .logo, so every

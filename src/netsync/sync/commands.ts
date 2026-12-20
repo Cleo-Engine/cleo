@@ -46,7 +46,7 @@ function writeCommand(w: ByteWriter, c: Command): void {
     w.u16(Math.round(wrapDegrees(it.basisYaw) * ANGLE_SCALE) & 0xffff);
     w.u16(Math.round(wrapDegrees(it.aimYaw) * ANGLE_SCALE) & 0xffff);
     w.u16(Math.round(clamp(it.aimPitch, -90, 90) * ANGLE_SCALE) & 0xffff);
-    w.u8((it.sprint ? 1 : 0) | (it.crouch ? 2 : 0));
+    w.u8((it.sprint ? 1 : 0) | (it.crouch ? 2 : 0) | (it.walk ? 4 : 0));
     w.u8(Math.round(clamp(it.speedScale, 0, 1) * 255));
     // Each request's remaining buffer, in 1/100 s (0 = not raised).
     for (const kind of INTENT_REQUESTS) w.u8(Math.round(clamp(it.requests[kind], 0, 2.55) * 100));
@@ -63,6 +63,7 @@ function readCommand(r: ByteReader): Command {
     const flags = r.u8();
     intent.sprint = (flags & 1) !== 0;
     intent.crouch = (flags & 2) !== 0;
+    intent.walk = (flags & 4) !== 0;
     intent.speedScale = r.u8() / 255;
     for (const kind of INTENT_REQUESTS) intent.requests[kind] = r.u8() / 100;
     return { tick, intent };
@@ -164,6 +165,7 @@ export class CommandQueue {
         out.aimYaw = from.aimYaw;
         out.aimPitch = from.aimPitch;
         out.sprint = from.sprint;
+        out.walk = from.walk;
         out.crouch = from.crouch;
         out.speedScale = from.speedScale;
         return out;
@@ -333,6 +335,7 @@ export class PeerCommands {
         copy.aimYaw = intent.aimYaw;
         copy.aimPitch = intent.aimPitch;
         copy.sprint = intent.sprint;
+        copy.walk = intent.walk;
         copy.crouch = intent.crouch;
         copy.speedScale = intent.speedScale;
         for (const kind of INTENT_REQUESTS) { copy.requests[kind] = this._requests[kind]; this._requests[kind] = 0; }

@@ -166,6 +166,8 @@ export class ControllerNode extends Node {
     public lookAction: string = 'Look';
     public jumpAction: string = 'Jump';
     public sprintAction: string = 'Sprint';
+    /** Held, the character goes at its slow walk (`CharacterNode.slowWalkSpeed`). Empty: no slow walk. */
+    public walkAction: string = '';
     public crouchAction: string = '';
     /**
      * Crouch on a press, stand on the next (a sprint or a jump stands it up too), instead of crouching while the
@@ -393,7 +395,7 @@ export class ControllerNode extends Node {
     /** Scratch for the gravity-up vector. Named for the steering use so it cannot collide with Node's. */
     private readonly _steerUp: vec3 = vec3.fromValues(0, 1, 0);
     private readonly _reading: PlayerReading = {
-        move: [0, 0], look: [0, 0], jump: false, sprint: false, crouch: false,
+        move: [0, 0], look: [0, 0], jump: false, sprint: false, walk: false, crouch: false,
     };
 
     constructor(name: string, id: string = uuidv4()) {
@@ -666,6 +668,7 @@ export class ControllerNode extends Node {
         out.aimYaw = r.aimYaw;
         out.aimPitch = r.aimPitch;
         out.sprint = r.sprint;
+        out.walk = r.walk;
         out.crouch = r.crouch;
         out.speedScale = r.speedScale;
         for (const kind of Object.keys(r.requests) as (keyof typeof r.requests)[]) {
@@ -698,6 +701,7 @@ export class ControllerNode extends Node {
         this._reading.jump = this.jumpAction ? input.started(this.jumpAction) : false;
         this._reading.jumpHeld = this.jumpAction ? input.pressed(this.jumpAction) : false;
         this._reading.sprint = this.sprintAction ? input.pressed(this.sprintAction) : false;
+        this._reading.walk = this.walkAction ? input.pressed(this.walkAction) : false;
         if (!this.crouchToggle) {
             this._reading.crouch = this.crouchAction ? input.pressed(this.crouchAction) : false;
             return;
@@ -2032,6 +2036,7 @@ export class ControllerNode extends Node {
         target.aimYaw = this._intent.aimYaw;
         target.aimPitch = this._intent.aimPitch;
         target.sprint = this._intent.sprint;
+        target.walk = this._intent.walk;
         target.crouch = this._intent.crouch;
         target.jumpHeld = this._intent.jumpHeld;
         target.speedScale = this._intent.speedScale;
@@ -2078,6 +2083,8 @@ export class ControllerNode extends Node {
             lookAction: this.lookAction,
             jumpAction: this.jumpAction,
             sprintAction: this.sprintAction,
+            // Written only when set, so every scene saved before it reads back the same.
+            ...(this.walkAction ? { walkAction: this.walkAction } : {}),
             crouchAction: this.crouchAction,
             // Written only when on, so every scene saved before it reads back the same.
             ...(this.crouchToggle ? { crouchToggle: true } : {}),
@@ -2133,6 +2140,7 @@ export class ControllerNode extends Node {
         node.lookAction = str(json.lookAction, node.lookAction);
         node.jumpAction = str(json.jumpAction, node.jumpAction);
         node.sprintAction = str(json.sprintAction, node.sprintAction);
+        node.walkAction = str(json.walkAction, node.walkAction);
         node.crouchAction = str(json.crouchAction, node.crouchAction);
         node.crouchToggle = json.crouchToggle === true;
 

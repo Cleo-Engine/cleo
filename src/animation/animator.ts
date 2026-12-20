@@ -31,7 +31,7 @@ import { floorAt, frameAt, rootAt, type MotionTable } from './motion/motionBake'
 import { motionTagMask } from './motion/motionSearch';
 import { extrapolatePath, type PredictedPath } from './motion/trajectory';
 import { angularVelocity, type BoneMotion } from './motion/inertialize';
-import type { MotionDatabase } from './motion/motionDatabase';
+import { MAX_MOTION_TAGS, type MotionDatabase } from './motion/motionDatabase';
 import { FORK_DEPTH, forksFromAnywhere, isForkIn, pathsFrom, resolveIn, staticEnd, type MachinePath, type MachineView } from './machineForks';
 // The condition model and evaluator live in core/conditions.ts — they read a table of named values and
 // answer yes or no, which has nothing to do with animation, and the behavior state machine needs the
@@ -150,6 +150,17 @@ export const NODE_BUILTINS: Record<string, {
     // NOT signed: a hypot of the angular velocity, so it has no direction to be negative about.
     angularSpeed:       { type: 'number',  read: n => n.angularSpeed },
 
+    // What a Character is asked to do (characterNode.ts): its gait, the way it is asked to go, a turn on the spot, its
+    // jumps. What a motion state's styles choose by, so a database is searched as the character moves with nothing
+    // scripted between. Any other node reads as standing still.
+    gait:           { type: 'number',  read: n => askedOf(n, 'gait', 0) },
+    moveAngle:      { type: 'number',  signed: true, read: n => askedOf(n, 'moveAngle', 0) },
+    hasMoveInput:   { type: 'boolean', read: n => askedOf(n, 'hasMoveInput', false) },
+    isWalking:      { type: 'boolean', read: n => askedOf(n, 'isWalking', false) },
+    isSprinting:    { type: 'boolean', read: n => askedOf(n, 'isSprinting', false) },
+    turnInPlace:    { type: 'number',  signed: true, read: n => askedOf(n, 'turnInPlace', 0) },
+    jumpCount:      { type: 'number',  counter: true, read: n => askedOf(n, 'jumpCount', 0) },
+
     // Air / ground, for jump and land states.
     isFalling:      { type: 'boolean', read: n => n.isFalling },
     airTime:        { type: 'number',  read: n => n.airTime },
@@ -166,6 +177,12 @@ export const NODE_BUILTINS: Record<string, {
         read: (n: Node) => { const r = reactionsOfNode(n); return r ? v.read(r) : v.none; },
     }])),
 };
+
+/** A Character's value `key` (structurally: this module does not import the node), or `none` on another node. */
+function askedOf<T extends number | boolean>(n: Node, key: string, none: T): T {
+    const v = (n as unknown as Record<string, unknown>)[key];
+    return typeof v === typeof none ? v as T : none;
+}
 
 /** A node's reactions, structurally (a ModelNode's or a Character's `reactions`), or null. */
 function reactionsOfNode(n: Node | null | undefined): AnimatorReactionLink | null {
@@ -923,14 +940,20 @@ interface ActionState {
 }
 
 /**
- * One channel's keyframes: the times, and each key's value as a view into ONE packed buffer (a view per
- * key, so the gl-matrix lerp/slerp read them exactly as they read the per-key vec3/quat objects this
- * replaced). `cursor` is where the last lookup landed (see keyframes.ts); `constant` marks a channel
- * whose keys are all equal, which samples as its first key without a lookup.
+ * One channel's keyframes: the times, and every key's value in ONE packed buffer, `stride` numbers a key.
+ * Both are typed arrays, so a clip's keys sit outside the JavaScript heap; there is no object per key (a view
+ * per key cost about 100 bytes of heap each, which for long motion capture was tens of MB a clip). `cursor`
+ * is where the last lookup landed (see keyframes.ts); `constant` marks a channel whose keys are all equal,
+ * which samples as `first` without a lookup.
  */
 interface Channel {
-    times: number[];
-    keys: Float32Array[];
+    times: Float64Array;
+    values: Float32Array;
+    stride: 3 | 4;
+    /** Number of keys. */
+    count: number;
+    /** The first key, as a vec3/quat view: what a constant or one-key channel samples as. */
+    first: Float32Array;
     cursor: number;
     constant: boolean;
     sorted: boolean;
@@ -938,26 +961,37 @@ interface Channel {
     step: boolean;
 }
 
-const NO_CHANNEL: Channel = { times: [], keys: [], cursor: 0, constant: false, sorted: true, step: false };
+const NO_CHANNEL: Channel = { times: new Float64Array(0), values: new Float32Array(0), stride: 3, count: 0, first: new Float32Array(4),
+                              cursor: 0, constant: false, sorted: true, step: false };
 
 function makeChannel(source: AnimationSampler, stride: 3 | 4, normalize: boolean): Channel {
     // CUBICSPLINE stores in-tangent/value/out-tangent per key; resolve it to LINEAR keys first (normally
     // already done at load — this catches clips built some other way).
     const sampler = bakeCubicSpline(source);
     const count = sampler.input.length;
-    const packed = new Float32Array(count * stride);
-    const keys: Float32Array[] = new Array(count);
-    for (let i = 0; i < count; i++) {
-        const key = packed.subarray(i * stride, i * stride + stride);
-        for (let c = 0; c < stride; c++) key[c] = sampler.output[i * stride + c];
-        if (normalize) quat.normalize(key as unknown as quat, key as unknown as quat);
-        keys[i] = key;
+    const values = new Float32Array(count * stride);
+    const output = sampler.output;
+    for (let i = 0, n = Math.min(values.length, output.length); i < n; i++) values[i] = output[i];
+    if (normalize) {
+        for (let o = 0; o < values.length; o += 4) {
+            const x = values[o], y = values[o + 1], z = values[o + 2], w = values[o + 3];
+            const len = x * x + y * y + z * z + w * w;
+            if (len > 0) { const inv = 1 / Math.sqrt(len); values[o] = x * inv; values[o + 1] = y * inv; values[o + 2] = z * inv; values[o + 3] = w * inv; }
+        }
     }
     let constant = count > 1;
-    for (let i = stride; constant && i < packed.length; i++) if (packed[i] !== packed[i % stride]) constant = false;
-    const times = Array.from(sampler.input as ArrayLike<number>);
-    return { times, keys, cursor: 0, constant, sorted: isSorted(times), step: sampler.interpolation === 'STEP' };
+    for (let i = stride; constant && i < values.length; i++) if (values[i] !== values[i % stride]) constant = false;
+    const times = new Float64Array(sampler.input as ArrayLike<number>);
+    return { times, values, stride, count, first: values.subarray(0, stride), cursor: 0, constant,
+             sorted: isSorted(times), step: sampler.interpolation === 'STEP' };
 }
+
+/** How many clips' bone maps a motion-matching animator keeps for switching back (see Animator._motionBones). */
+const MOTION_BONES_KEPT = 8;
+
+// The two keys a rotation slerps between, copied out of the packed buffer (quat.slerp reads 4 numbers each).
+const SLERP_A = quat.create();
+const SLERP_B = quat.create();
 
 /** Keyframe interpolation for a single bone. */
 class Bone {
@@ -1039,6 +1073,15 @@ class Bone {
         return i;
     }
 
+    // Key `i` lerped toward key `i + 1` by `f`, out of a stride-3 channel (vec3.lerp's arithmetic).
+    private static _lerp3(ch: Channel, i: number, out: vec3, f: number): vec3 {
+        const v = ch.values, o = i * 3;
+        out[0] = v[o] + f * (v[o + 3] - v[o]);
+        out[1] = v[o + 1] + f * (v[o + 4] - v[o + 1]);
+        out[2] = v[o + 2] + f * (v[o + 5] - v[o + 2]);
+        return out;
+    }
+
     // Interpolation factor between two keyframes. Must stay CLAMPED: the index lookup returns `length - 2`
     // past the last keyframe, and an unclamped factor would extrapolate along the final segment's slope.
     private _getScaleFactor(lastTimeStamp: number, nextTimeStamp: number, animationTime: number, step: boolean): number {
@@ -1054,32 +1097,35 @@ class Bone {
     // Position at `animationTime`.
     private _interpolatePosition(animationTime: number, out: vec3): vec3 {
         const ch = this._positions;
-        if (ch.keys.length === 0) return this._restT; // no channel: hold the bind offset, not the origin (only read)
-        if (ch.keys.length === 1 || ch.constant) return ch.keys[0] as unknown as vec3;
+        if (ch.count === 0) return this._restT; // no channel: hold the bind offset, not the origin (only read)
+        if (ch.count === 1 || ch.constant) return ch.first as unknown as vec3;
         const i = Bone._index(ch, animationTime);
         const f = this._getScaleFactor(ch.times[i], ch.times[i + 1], animationTime, ch.step);
-        return vec3.lerp(out, ch.keys[i] as unknown as vec3, ch.keys[i + 1] as unknown as vec3, f);
+        return Bone._lerp3(ch, i, out, f);
     }
 
     // Rotation at `animationTime`, slerped. Keys are normalized when the channel is built.
     private _interpolateRotation(animationTime: number, out: quat): quat {
         const ch = this._rotations;
-        if (ch.keys.length === 0) return this._restR; // no channel: hold the bind rotation (only read)
-        if (ch.keys.length === 1 || ch.constant) return ch.keys[0] as unknown as quat;
+        if (ch.count === 0) return this._restR; // no channel: hold the bind rotation (only read)
+        if (ch.count === 1 || ch.constant) return ch.first as unknown as quat;
         const i = Bone._index(ch, animationTime);
         const f = this._getScaleFactor(ch.times[i], ch.times[i + 1], animationTime, ch.step);
-        quat.slerp(out, ch.keys[i] as unknown as quat, ch.keys[i + 1] as unknown as quat, f);
+        const v = ch.values, o = i * 4;
+        quat.set(SLERP_A, v[o], v[o + 1], v[o + 2], v[o + 3]);
+        quat.set(SLERP_B, v[o + 4], v[o + 5], v[o + 6], v[o + 7]);
+        quat.slerp(out, SLERP_A, SLERP_B, f);
         return quat.normalize(out, out);
     }
 
     // Scale at `animationTime`.
     private _interpolateScale(animationTime: number, out: vec3): vec3 {
         const ch = this._scales;
-        if (ch.keys.length === 0) return this._restS; // no channel: hold the bind scale (only read)
-        if (ch.keys.length === 1 || ch.constant) return ch.keys[0] as unknown as vec3;
+        if (ch.count === 0) return this._restS; // no channel: hold the bind scale (only read)
+        if (ch.count === 1 || ch.constant) return ch.first as unknown as vec3;
         const i = Bone._index(ch, animationTime);
         const f = this._getScaleFactor(ch.times[i], ch.times[i + 1], animationTime, ch.step);
-        return vec3.lerp(out, ch.keys[i] as unknown as vec3, ch.keys[i + 1] as unknown as vec3, f);
+        return Bone._lerp3(ch, i, out, f);
     }
 
     /**
@@ -1219,6 +1265,8 @@ interface AirCharacter {
     takeOffIn?: number;
     /** How fast its jump goes up (world units a second). */
     jumpSpeed?: number;
+    /** How fast the jump it would make now goes up: its sprint's where that differs (CharacterNode.sprintJumpSpeed). */
+    takeOffSpeed?: number;
 }
 /** Seconds before its landing it holds while the Character keeps falling. */
 const AIR_HOLD = 0.08;
@@ -3154,8 +3202,22 @@ export class Animator {
     private _motionLastYaw = 0;
     /** The character's `clipsVersion` when the motion state it is in last looked its clips up; null out of one. */
     private _motionClips: number | null = null;
-    /** Bone maps of the clips the player has switched to, kept so a switch back does not rebuild one. */
+    /**
+     * Bone maps of the clips the player switched to last, most recent last, so a switch back does not rebuild
+     * one. Bounded ({@link MOTION_BONES_KEPT}): a database of long takes visits dozens of clips, and a map per
+     * clip holds that whole take's keys.
+     */
     private readonly _motionBones = new Map<Animation, Map<string, Bone>>();
+
+    /** The bone map of `clip` for the motion player, from {@link _motionBones} or built and kept there. */
+    private _motionBonesFor(clip: Animation): Map<string, Bone> {
+        let bones = this._motionBones.get(clip);
+        if (bones) { this._motionBones.delete(clip); this._motionBones.set(clip, bones); return bones; }
+        bones = this._buildBoneMapFor(clip);
+        this._motionBones.set(clip, bones);
+        while (this._motionBones.size > MOTION_BONES_KEPT) this._motionBones.delete(this._motionBones.keys().next().value!);
+        return bones;
+    }
     private _motionRootParentInv: mat4 | null = null;
     private readonly _motionRoot: number[] = [0, 0, 0];
     /** The obstacle the next 'traverse' state is for (see `setMotionTarget`). */
@@ -3193,10 +3255,11 @@ export class Animator {
     } | null {
         const p = this._motion;
         if (!p) return null;
-        const r = p.table.ranges[p.range];
+        // The frame on screen's tags: its entry's, and the stretch tags covering it.
+        const mask = p.table.frameTags[frameAt(p.table, p.range, p.time)] ?? 0;
         return {
             clip: p.clip.name, time: p.time, range: p.range, frames: p.table.frames,
-            tags: p.table.tags.filter((_, i) => r.tags & (1 << i)),
+            tags: p.table.tags.filter((_, i) => mask & (1 << i)),
             style: this.styleName,
             switchesPerSecond: p.switchesPerSecond, inertializing: p.inertia.active,
             search: p.lastSearch, path: p.lastPath,
@@ -3252,6 +3315,13 @@ export class Animator {
             if (!this._motionWarned.has(key)) {
                 this._motionWarned.add(key);
                 Logger.warn(`Motion state "${state.name}" names clips this character does not have: ${table.missing.join(', ')}. They are left out.`, 'Animation');
+            }
+        }
+        if (table.droppedTags.length) {
+            const key = `${state.name}:tags:${table.droppedTags.join(',')}`;
+            if (!this._motionWarned.has(key)) {
+                this._motionWarned.add(key);
+                Logger.warn(`Motion state "${state.name}" plays a database with more than ${MAX_MOTION_TAGS} tags: ${table.droppedTags.join(', ')} tag no frames, and a state searching only them plays every frame.`, 'Animation');
             }
         }
         const opts = {
@@ -3456,8 +3526,7 @@ export class Animator {
         const player = this._motion!;
         const from = inertialize ? this._motionCapture(fromRange, fromTime, true) : null;
         const clip = player.clip;
-        let bones = this._motionBones.get(clip);
-        if (!bones) { bones = this._buildBoneMapFor(clip); this._motionBones.set(clip, bones); }
+        const bones = this._motionBonesFor(clip);
         this._currentAnimation = clip;
         this._bones = bones;
         this._currentTime = player.time;
@@ -3590,7 +3659,8 @@ export class Animator {
         // throughout).
         const g = this._airGravity(body);
         const windup = Animator._windupOf(ch);
-        const up = windup > 0 && typeof ch?.jumpSpeed === 'number' && Number.isFinite(ch.jumpSpeed) ? ch.jumpSpeed : vy;
+        const launch = typeof ch?.takeOffSpeed === 'number' && Number.isFinite(ch.takeOffSpeed) ? ch.takeOffSpeed : ch?.jumpSpeed;
+        const up = windup > 0 && typeof launch === 'number' && Number.isFinite(launch) ? launch : vy;
         const jumping = windup > 0 || vy > 0.05;
         const flight = jumping ? 2 * Math.max(0, up) / g : 0;
         const mask = player.opts.tagMask;
@@ -3825,8 +3895,7 @@ export class Animator {
         const table = player.table;
         const r = table.ranges[range];
         const clip = table.clips[r.clip];
-        let bones = this._motionBones.get(clip);
-        if (!bones) { bones = this._buildBoneMapFor(clip); this._motionBones.set(clip, bones); }
+        const bones = this._motionBonesFor(clip);
         const h = 1 / 60;
         const t0 = time + h <= r.end ? time : Math.max(r.start, time - h);
         const t1 = t0 + h;

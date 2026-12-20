@@ -65,8 +65,8 @@ Everything below Aim is shown only when the source is AI.
 
 ### Actions (player source)
 
-Shown for the Player source: the input action behind each of **Move**, **Look**, **Jump**, **Sprint**
-and **Crouch**. These are **action names**, not keys. What drives them is authored in the
+Shown for the Player source: the input action behind each of **Move**, **Look**, **Jump**, **Sprint**,
+**Walk** and **Crouch**. These are **action names**, not keys. What drives them is authored in the
 [Input panel](input.md), so a player can rebind anything and the controller keeps working. Leave one
 empty to leave it unbound.
 
@@ -76,6 +76,7 @@ empty to leave it unbound.
 | **Look** | The action that turns the aim. |
 | **Jump** | The action that jumps (a vehicle's hand brake). |
 | **Sprint** | The action held to run. |
+| **Walk** | The action held to walk slowly, at the Character's **Slow walk** speed. Empty (the default): no slow walk. |
 | **Crouch** | The action held to crouch (pressed to crouch, and again to stand, with **Crouch toggles** on). |
 | **Crouch toggles** | On: a press of Crouch crouches and the next stands, a sprint or a jump standing it up too. Off: it crouches while the action is held. A Character crouches only with a crouch height set. |
 

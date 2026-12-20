@@ -51,6 +51,8 @@ export interface ShardedLibraryOptions<T> {
   legacyKey: (pid?: string) => string
   /** Called with the library as read, to report one that is getting too big to handle. */
   report?: (assets: T[]) => void
+  /** Called on each asset as it is read back, before the next one is: what it returns is what the library holds. */
+  revive?: (asset: T) => T
 }
 
 export function shardedLibrary<T extends { id: string }>(opts: ShardedLibraryOptions<T>): ShardedLibrary<T> {
@@ -87,7 +89,7 @@ export function shardedLibrary<T extends { id: string }>(opts: ShardedLibraryOpt
         onProgress?.(0, keys.length)
         for (let i = 0; i < keys.length; i++) {
           const asset = await idbGet<T>(keys[i])
-          if (asset) out.push(asset)
+          if (asset) out.push(opts.revive ? opts.revive(asset) : asset)
           onProgress?.(i + 1, keys.length)
         }
         out.sort(byOrder)

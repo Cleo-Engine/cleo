@@ -41,6 +41,19 @@ They are all also readable from script as plain properties — see
 | `groundDistance` | number | | `−1` when unknown. Requires a ground probe distance on the body. |
 | `slopeAngle` | number | | Degrees. |
 
+**A Character's gait** (read on the Character, its model's Parent; any other node reads as standing still): what it is
+asked to do, for a [motion-matched](../studio/motion-matching.md#choosing-by-what-the-character-does) character's styles.
+
+| Name | Type | Signed | Meaning |
+|---|---|---|---|
+| `gait` | number | | `0` not asked to move, `1` a slow walk (Walk held, with a **Slow walk** speed), `2` its usual pace, `3` a sprint. |
+| `moveAngle` | number | ✔ | The way it is asked to go against its facing, in degrees: `0` ahead, `+90` left, `−90` right, `±180` back. The input's, so a start knows its direction at once. `0` when not asked to move. |
+| `hasMoveInput` | boolean | | Asked to move: its controller's move is off centre, whatever it is doing yet. |
+| `isWalking` | boolean | | A slow walk. |
+| `isSprinting` | boolean | | A sprint: moving with Sprint held, neither walking slowly nor crouched. |
+| `turnInPlace` | number | ✔ | The turn on the spot under way: `−1` / `−2` left (90 / 180), `1` / `2` right, `0` none. |
+| `jumpCount` | number | | Jumps started, one more as each wind-up begins. A **counter**: a Trigger parameter linked to it fires on each one. |
+
 **Reactions** (Jolt): read from the reactions of the character the animator animates, whatever node the parameter
 names. With no reactions they read their default (`hasControl`: true).
 

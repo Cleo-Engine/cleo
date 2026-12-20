@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildMotionDatabaseAsset, databaseTags, machineHasMotionLinks, machineUsesMotionDatabase, parseMotionDatabaseAsset,
+  buildMotionDatabaseAsset, databaseTags, mirroredTag, machineHasMotionLinks, machineUsesMotionDatabase, parseMotionDatabaseAsset,
   reembedMotionDatabases, type MotionDatabaseAsset,
 } from '../src/utils/motionDatabases'
 import { reembedMachine, resolveMachineLinks } from '../src/utils/animationControllers'
@@ -56,6 +56,26 @@ describe('a motion database asset', () => {
 
   it('lists the tags its clips use, once each', () => {
     expect(databaseTags(db().database)).toEqual(['walk', 'idle'])
+  })
+
+  // The engine gives a mirrored entry's frames the side-swapped tags; the Studio's list must name them in its order.
+  it('lists the side-swapped tags a mirrored clip carries, as the engine does', async () => {
+    const engine = await import('../../../src/animation/motion/motionDatabase')
+    const take = { entries: [{ clip: 'Take', tags: ['walk'], tagSpans: { turnLeft: [[0, 1]] as [number, number][], jogBackRight: [[1, 2]] as [number, number][] }, mirror: true }, { clip: 'Idle', tags: ['strafe-left'] }] }
+    expect(databaseTags(take)).toEqual(['walk', 'turnLeft', 'jogBackRight', 'turnRight', 'jogBackLeft', 'strafe-left'])
+    expect(databaseTags(take)).toEqual(engine.motionTags(take))
+    for (const t of ['turnLeft', 'jogBackRight', 'left', 'strafe-left', 'step_Right', 'LEFT', 'walk', 'upright', 'leftover', 'turnLEFT'])
+      expect(mirroredTag(t)).toBe(engine.mirroredTag(t))
+  })
+
+  it('lists its stretch tags with the rest, and reads back only sound stretches', () => {
+    const take = { entries: [{ clip: 'Take', tags: ['take'], tagSpans: { walk: [[0, 2]] as [number, number][], crouch: [[2, 5]] as [number, number][], none: [] } }] }
+    expect(databaseTags(take)).toEqual(['take', 'walk', 'crouch'])
+    const read = parseMotionDatabaseAsset({
+      id: 'a', name: 'A', rigId: 'r',
+      database: { entries: [{ clip: 'Take', tagSpans: { walk: [[0, 2], ['x', 1]], crouch: [], '': [[1, 2]] } }, { clip: 'Idle', tagSpans: [[0, 1]] }] },
+    })!
+    expect(read.database.entries).toEqual([{ clip: 'Take', tagSpans: { walk: [[0, 2]] } }, { clip: 'Idle' }])
   })
 })
 

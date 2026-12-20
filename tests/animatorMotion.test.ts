@@ -6,6 +6,8 @@ import type { AnimatedModel, Animation } from '../src/animation/animatedModel';
 import { parseBvh } from '../src/animation/bvh';
 import type { MotionDatabase } from '../src/animation/motion/motionDatabase';
 import type { PredictedPath } from '../src/animation/motion/trajectory';
+import { motionTableFor, motionTablesKept } from '../src/animation/motion/motionPlayer';
+import { bakeMotionTable } from '../src/animation/motion/motionBake';
 
 // A motion-matching state inside the Animator: it plays the frame that fits the path the character asks for,
 // keeps the mesh on the character (the clips' own travel taken off), eases each switch, keeps to its tags, fades
@@ -743,5 +745,82 @@ describe('Animator — motion matching', () => {
         const { animator } = rig(motionMachine({ database: { entries: [{ clip: 'Missing' }] } }), 150);
         run(animator, 0.2);
         expect(animator.motionDebug).toBeNull();
+    });
+});
+
+describe('Animator — motion tables as clips come and go', () => {
+    // A character's shared clips are taken off and copies put back whenever they are re-applied (Studio's
+    // applyModelAnimations): every clip a new object with the same keyframes. Each one used to bake the database
+    // again and keep the old table, mirror images and all, until a long-capture project ran out of memory.
+    const tableOf = (a: Animator) => (a as unknown as { _motion: { table: unknown } | null })._motion?.table;
+
+    it('bakes nothing new when the same clips are put back as copies', () => {
+        const db: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'], mirror: true }, { clip: 'Idle', tags: ['idle'] }] };
+        const model = { skin: SKIN, animations: CLIPS.map(c => ({ ...c })), clipsVersion: 0 };
+        const animator = new Animator(model as unknown as AnimatedModel);
+        (animator as unknown as { _node: unknown })._node = rig(motionMachine({ database: db })).node;
+        animator.setStateMachine(motionMachine({ database: db }));
+        run(animator, 0.1);
+        const first = tableOf(animator);
+        expect(first).toBeTruthy();
+        for (let i = 0; i < 5; i++) {
+            model.animations = model.animations.map(c => ({ ...c }));
+            model.clipsVersion++;
+            run(animator, 0.05);
+        }
+        expect(tableOf(animator)).toBe(first);
+        expect(motionTablesKept(db, SKIN)).toBe(1);
+    });
+
+    it('lets go of the tables of clip sets that are gone', () => {
+        const db: MotionDatabase = { entries: [{ clip: 'Walk', tags: ['walk'] }, { clip: 'Idle', tags: ['idle'], mirror: true }] };
+        // New keyframes each time (a re-import): each is a real change and bakes, but only the last few are kept.
+        for (let i = 0; i < 8; i++) motionTableFor(db, CLIPS.map(c => (c.name === 'Walk' ? { ...c, samplers: [...c.samplers] } : c)), SKIN);
+        expect(motionTablesKept(db, SKIN)).toBe(3);
+    });
+
+    it('mirrors a clip once, whatever bakes it', () => {
+        const a = bakeMotionTable({ entries: [{ clip: 'Walk', mirror: true }] }, { clips: new Map(CLIPS.map(c => [c.name, c])), skin: SKIN });
+        const copy = new Map(CLIPS.map(c => [c.name, { ...c }]));
+        const b = bakeMotionTable({ entries: [{ clip: 'Walk', mirror: true, ranges: [[0, 1]] }] }, { clips: copy, skin: SKIN });
+        const mirrored = (t: typeof a) => t.clips.find(c => c.name === 'Walk (mirror)');
+        expect(mirrored(a)).toBeTruthy();
+        expect(mirrored(b)).toBe(mirrored(a));
+        // Its foot-lock windows edited: mirrored again, with them.
+        const locked = new Map(CLIPS.map(c => [c.name, c.name === 'Walk' ? { ...c, footLocks: { 'foot.L': [[0, 1]] as [number, number][] } } : c]));
+        const c = bakeMotionTable({ entries: [{ clip: 'Walk', mirror: true }] }, { clips: locked, skin: SKIN });
+        expect(mirrored(c)).not.toBe(mirrored(a));
+        expect(mirrored(c)?.footLocks?.['foot.R']).toEqual([[0, 1]]);
+    });
+
+    it('keeps a mirror image in typed arrays, one times array for channels that share their times', () => {
+        const t = bakeMotionTable({ entries: [{ clip: 'Walk', mirror: true }] }, { clips: new Map(CLIPS.map(c => [c.name, c])), skin: SKIN });
+        const mirror = t.clips.find(c => c.name === 'Walk (mirror)')!;
+        const walk = CLIPS.find(c => c.name === 'Walk')!;
+        expect(mirror.samplers.length).toBeGreaterThan(0);
+        for (const s of mirror.samplers) {
+            expect(s.output).toBeInstanceOf(Float32Array);
+            expect(s.input).toBeInstanceOf(Float64Array);
+        }
+        // Times are those of the clip it mirrors.
+        expect(Array.from(mirror.samplers[0].input)).toEqual(Array.from(walk.samplers[0].input));
+        const distinct = new Set(mirror.samplers.map(s => s.input));
+        const distinctSource = new Set(walk.samplers.map(s => JSON.stringify(Array.from(s.input))));
+        expect(distinct.size).toBe(distinctSource.size);
+    });
+
+    it('keeps the bone maps of the last few clips the player switched to, not of every one', () => {
+        const model = { skin: SKIN, animations: CLIPS, clipsVersion: 0 };
+        const animator = new Animator(model as unknown as AnimatedModel);
+        const a = animator as unknown as { _motionBonesFor(c: Animation): Map<string, unknown>; _motionBones: Map<Animation, unknown> };
+        const walk = CLIPS.find(c => c.name === 'Walk')!;
+        const takes = Array.from({ length: 20 }, (_, i) => ({ ...walk, name: `Take ${i}`, samplers: walk.samplers.map(s => ({ ...s })) }));
+        for (const take of takes) a._motionBonesFor(take);
+        expect(a._motionBones.size).toBe(8);
+        // The most recent are the ones kept; a switch back to one of them reuses its map.
+        expect([...a._motionBones.keys()]).toEqual(takes.slice(-8));
+        const kept = a._motionBones.get(takes[12]);
+        expect(a._motionBonesFor(takes[12])).toBe(kept);
+        expect([...a._motionBones.keys()].at(-1)).toBe(takes[12]);
     });
 });

@@ -37,6 +37,7 @@ export function parseMotionDatabaseAsset(raw: unknown): MotionDatabaseAsset | nu
       ...(Array.isArray(e.ranges) ? { ranges: e.ranges.filter(isSpan) } : {}),
       ...(Array.isArray(e.exclude) ? { exclude: e.exclude.filter(isSpan) } : {}),
       ...(Array.isArray(e.tags) ? { tags: e.tags.filter((t: unknown) => typeof t === 'string' && t) } : {}),
+      ...(tagSpansOf(e.tagSpans) ? { tagSpans: tagSpansOf(e.tagSpans)! } : {}),
       ...(e.mirror ? { mirror: true } : {}),
       ...(isTraverse(e.traverse) ? { traverse: { contact: e.traverse.contact, height: e.traverse.height, ...(Number.isFinite(e.traverse.depth) ? { depth: e.traverse.depth } : {}) } } : {}),
       ...(isJump(e.jump) ? { jump: { takeoff: e.jump.takeoff, land: e.jump.land } } : {}),
@@ -63,6 +64,17 @@ const isSpan = (s: unknown): s is [number, number] =>
 const isTriple = (s: unknown): s is [number, number, number] =>
   Array.isArray(s) && s.length === 3 && s.every(v => typeof v === 'number' && Number.isFinite(v))
 
+/** An entry's stretch tags, each a list of `[start, end]`; anything else (and a tag with no stretch) left out. */
+function tagSpansOf(raw: unknown): Record<string, [number, number][]> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const out: Record<string, [number, number][]> = {}
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const spans = k && Array.isArray(v) ? v.filter(isSpan) : []
+    if (spans.length) out[k] = spans
+  }
+  return Object.keys(out).length ? out : null
+}
+
 /** An entry's attribute values, each a number or a list of `[start, end, value]`; anything else left out. */
 function valuesOf(raw: Record<string, unknown>): Record<string, number | [number, number, number][]> {
   const out: Record<string, number | [number, number, number][]> = {}
@@ -78,10 +90,35 @@ export function toRuntimeMotionDatabase(asset: MotionDatabaseAsset): MotionDatab
   return JSON.parse(JSON.stringify(asset.database))
 }
 
-/** Every tag a database's entries use, in first-seen order. */
+const SIDE_WORD = /(^|[\s_.-])(left|right|Left|Right|LEFT|RIGHT)$/
+const SIDE_CAMEL = /[a-z0-9](Left|Right)$/
+const SIDE_SWAP: Record<string, string> = { left: 'right', right: 'left', Left: 'Right', Right: 'Left', LEFT: 'RIGHT', RIGHT: 'LEFT' }
+
+/**
+ * The tag a mirrored frame carries for `tag`, its side swapped (`turnLeft` -> `turnRight`). The engine's `mirroredTag`,
+ * restated: this module must stay engine-free (the project worker reads databases through it). Pinned equal by
+ * tests/motionDatabases.test.ts.
+ */
+export function mirroredTag(tag: string): string {
+  const word = SIDE_WORD.exec(tag)
+  const side = word ? word[2] : SIDE_CAMEL.exec(tag)?.[1]
+  return side ? tag.slice(0, tag.length - side.length) + SIDE_SWAP[side] : tag
+}
+
+/**
+ * Every tag a database's frames carry, whole-entry and stretch tags alike, in first-seen order: an entry's own, then
+ * the side-swapped ones its mirror image carries when it is mirrored. The order the engine gives them their bits in
+ * (`motionTags`), so a tag past MAX_MOTION_TAGS here tags no frame.
+ */
 export function databaseTags(db: Pick<MotionDatabase, 'entries'>): string[] {
   const out: string[] = []
-  for (const e of db.entries ?? []) for (const t of e.tags ?? []) if (!out.includes(t)) out.push(t)
+  for (const e of db.entries ?? []) {
+    const own: string[] = []
+    for (const t of e.tags ?? []) if (t && !own.includes(t)) own.push(t)
+    for (const [t, spans] of Object.entries(e.tagSpans ?? {})) if (t && spans?.length && !own.includes(t)) own.push(t)
+    for (const t of own) if (!out.includes(t)) out.push(t)
+    if (e.mirror) for (const t of own) { const m = mirroredTag(t); if (!out.includes(m)) out.push(m) }
+  }
   return out
 }
 

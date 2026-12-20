@@ -175,7 +175,17 @@ export class CharacterNode extends Node {
 
     public walkSpeed: number = 1.5;
     public runSpeed: number = 4;
+    /**
+     * Metres a second it goes while its controller's Walk action is held (the intent's `walk`): a slow walk under its
+     * usual pace, which a sprint never overrides. 0 (the default): it has no slow walk, and the action does nothing.
+     */
+    public slowWalkSpeed: number = 0;
     public jumpSpeed: number = 4;
+    /**
+     * Its jump's take-off speed while it sprints: a higher jump at a run than standing or at a jog (a high jump, where
+     * the animation has one). 0 (the default): the same {@link jumpSpeed} at every pace.
+     */
+    public sprintJumpSpeed: number = 0;
     /** Degrees per second the body swings toward the aim WHILE MOVING. */
     public turnSpeed: number = 540;
     /** Degrees the aim may swing off the body before an idle turn-in-place fires. */
@@ -280,6 +290,16 @@ export class CharacterNode extends Node {
     /** `aim` turns toward the intent's aim (a strafe character), `velocity` toward travel, `none` never. */
     public facingMode: FacingMode = 'aim';
     /**
+     * Its facing while it sprints: `same` ({@link facingMode}, the default), or another, as a third-person character that
+     * strafes facing the camera but turns to run where it sprints (`velocity`).
+     */
+    public sprintFacingMode: FacingMode | 'same' = 'same';
+    /**
+     * Metres it may fall below where it first stood before it is put back there, standing (a floor's edge it ran off,
+     * a hole). 0 (the default): it falls as far as it falls.
+     */
+    public recoverBelow: number = 0;
+    /**
      * Metres: the capsule's whole height while crouching (the intent's `crouch`). The Collider's capsule is
      * shortened to it with the feet where they were, and stands back up only where the standing capsule fits
      * under what is overhead. 0 (the default): this character never crouches, and its capsule never changes.
@@ -352,7 +372,7 @@ export class CharacterNode extends Node {
         return locomotionTuning({
             walkSpeed: this.walkSpeed,
             runSpeed: this.runSpeed,
-            jumpSpeed: this.jumpSpeed,
+            jumpSpeed: this.takeOffSpeed,
             turnSpeed: this.turnSpeed,
             turnThreshold: this.turnThreshold,
             turnReleaseAngle: this.turnReleaseAngle,
@@ -368,8 +388,67 @@ export class CharacterNode extends Node {
             airControl: this.airControl,
             coyoteSeconds: this.coyoteSeconds,
             jumpLockoutSeconds: this.jumpLockoutSeconds,
-            facingMode: this.facingMode,
+            facingMode: this.isSprinting && this.sprintFacingMode !== 'same' ? this.sprintFacingMode : this.facingMode,
         });
+    }
+
+    // ----- what it is asked to do, for its animator -----------------------------------------------------
+    //
+    // What an animator's motion states choose by, as built-in values (animator.ts NODE_BUILTINS): its gait, which way
+    // it is asked to go, a turn on the spot. Read from its intent and its locomotion, so a database of captures is
+    // chosen from as the character moves, with nothing scripted in between.
+
+    /** How fast the jump it would make now goes up: {@link sprintJumpSpeed} sprinting where it has one, else {@link jumpSpeed}. */
+    public get takeOffSpeed(): number {
+        return this.isSprinting && this.sprintJumpSpeed > 0 ? this.sprintJumpSpeed : this.jumpSpeed;
+    }
+
+    /** Whether it is asked to move: the intent's move is off centre. */
+    public get hasMoveInput(): boolean {
+        return Math.hypot(this._intent.move[0], this._intent.move[1]) > 0.01;
+    }
+
+    /** Whether it walks slowly ({@link slowWalkSpeed}): asked to move with the Walk action held, standing (not crouched). */
+    public get isWalking(): boolean {
+        return this._intent.walk && this.slowWalkSpeed > 0 && !this.crouched && this.hasMoveInput;
+    }
+
+    /** Whether it sprints: asked to move with Sprint held, neither walking slowly nor crouched. */
+    public get isSprinting(): boolean {
+        return this._intent.sprint && !(this._intent.walk && this.slowWalkSpeed > 0) && !this.crouched && this.hasMoveInput;
+    }
+
+    /** Its gait as asked: 0 not moving, 1 a slow walk ({@link slowWalkSpeed}), 2 its usual pace, 3 a sprint. */
+    public get gait(): number {
+        return !this.hasMoveInput ? 0 : this.isWalking ? 1 : this.isSprinting ? 3 : 2;
+    }
+
+    /**
+     * Degrees from the way it faces to the way it is asked to go, signed, positive to its left: 0 ahead, 90 left, -90
+     * right, 180 back. 0 when it is not asked to move.
+     */
+    public get moveAngle(): number {
+        const m = this._intent.move;
+        if (Math.hypot(m[0], m[1]) <= 0.01) return 0;
+        const asked = this._intent.basisYaw - Math.atan2(m[0], m[1]) * 180 / Math.PI;
+        const f = this.worldForward;
+        return shortestAngle(asked - Math.atan2(f[0], f[2]) * 180 / Math.PI);
+    }
+
+    /** The turn on the spot under way, as {@link turnRequest} names it: -1 / -2 left (90 / 180), 1 / 2 right, 0 none. */
+    public get turnInPlace(): number {
+        return this._locomotion.turning ? this._locomotion.turnCode : 0;
+    }
+
+    /** Jumps it has started (counting from 0): one more as each wind-up begins, or, without one, as it leaves the ground. */
+    public jumpCount: number = 0;
+
+    /** Its intent paced as it moves now: slower crouched or at a slow walk, never sprinting at either. */
+    private _paced(intent: Readonly<ControlIntent>): Readonly<ControlIntent> {
+        if (this.crouched) return { ...intent, sprint: false, speedScale: intent.speedScale * Math.max(0, this.crouchSpeed) };
+        if (intent.walk && this.slowWalkSpeed > 0 && this.walkSpeed > 0)
+            return { ...intent, sprint: false, speedScale: intent.speedScale * Math.min(1, this.slowWalkSpeed / this.walkSpeed) };
+        return intent;
     }
 
     /** Live locomotion state — coyote time left, whether a turn is in progress. For the inspector readout. */
@@ -393,9 +472,7 @@ export class CharacterNode extends Node {
      */
     public predictMotionPath(times: readonly number[]): PredictedPath | null {
         if (!this.body) return null;
-        const intent: Readonly<ControlIntent> = this.crouched
-            ? { ...this._intent, sprint: false, speedScale: this._intent.speedScale * Math.max(0, this.crouchSpeed) }
-            : this._intent;
+        const intent = this._paced(this._intent);
         const steer = this.avoidObstacles ? (x: number, z: number, held: Readonly<ControlIntent>, t: number) => this._steerClear(held, x, z, false, 0, t) : undefined;
         return predictLocomotionPath(intent, this._sense(1 / 60), this.tuning, this._locomotion, times, 1 / 60, steer);
     }
@@ -526,7 +603,19 @@ export class CharacterNode extends Node {
         this._avoidTick++;
         // The script's onUpdate FIRST, so it can patch or replace the intent the controller wrote.
         super.update(delta, time);
+        this._recoverFall();
         this._stepLocomotion(delta);
+    }
+
+    /** Where it first stood, for {@link recoverBelow}. Runtime only. */
+    private _home: [number, number, number] | null = null;
+
+    /** Fallen {@link recoverBelow} metres under where it first stood: put back there, still. */
+    private _recoverFall(): void {
+        if (!(this.recoverBelow > 0) || !this.body) return;
+        const at = this.worldPosition;
+        if (!this._home) { this._home = [at[0], at[1], at[2]]; return; }
+        if (at[1] < this._home[1] - this.recoverBelow) this.teleport(this._home);
     }
 
     /**
@@ -689,8 +778,7 @@ export class CharacterNode extends Node {
         // a jump request still waits in it for when the hold ends.
         const held = this.animationHold;
         let intent: Readonly<ControlIntent> = held ? { ...this._intent, move: [0, 0] as [number, number], sprint: false }
-            : this.crouched ? { ...this._intent, sprint: false, speedScale: this._intent.speedScale * Math.max(0, this.crouchSpeed) }
-            : this._intent;
+            : this._paced(this._intent);
         if (windup !== 'none') intent = { ...intent, requests: { ...intent.requests, jump: windup === 'go' ? 1 : 0 } };
         let tuning = held ? { ...this.tuning, acceleration: 0, facingMode: 'none' as const } : this.tuning;
         // Held by its reactions (a flinch after a hit, a stagger): its walk and its turning scaled down to what it has
@@ -764,7 +852,11 @@ export class CharacterNode extends Node {
 
         // The step never consumes the request — it only reports that it launched — so that it can stay a
         // pure function of its arguments. Consuming is the caller's half of that bargain.
-        if (out.jumped) consumeRequest(this._intent, 'jump');
+        if (out.jumped) {
+            consumeRequest(this._intent, 'jump');
+            // A jump wound up for was counted as its wind-up began.
+            if (windup !== 'go') this.jumpCount++;
+        }
         decayRequests(this._intent, delta);
     }
 
@@ -816,6 +908,7 @@ export class CharacterNode extends Node {
         if (!(this.isGrounded || state.coyote > 0) || state.jumpLockout > 0) return 'none';
         consumeRequest(this._intent, 'jump');
         this._windup = this.jumpWindup;
+        this.jumpCount++;
         return 'wait';
     }
 
@@ -978,7 +1071,10 @@ export class CharacterNode extends Node {
         return {
             walkSpeed: this.walkSpeed,
             runSpeed: this.runSpeed,
+            // Written only when set, so every scene saved before them reads back the same.
+            ...(this.slowWalkSpeed > 0 ? { slowWalkSpeed: this.slowWalkSpeed } : {}),
             jumpSpeed: this.jumpSpeed,
+            ...(this.sprintJumpSpeed > 0 ? { sprintJumpSpeed: this.sprintJumpSpeed } : {}),
             turnSpeed: this.turnSpeed,
             turnThreshold: this.turnThreshold,
             turnReleaseAngle: this.turnReleaseAngle,
@@ -1000,6 +1096,8 @@ export class CharacterNode extends Node {
             // Written only when set, so every scene saved before it reads back the same.
             ...(this.jumpWindup > 0 ? { jumpWindup: this.jumpWindup } : {}),
             facingMode: this.facingMode,
+            ...(this.sprintFacingMode !== 'same' ? { sprintFacingMode: this.sprintFacingMode } : {}),
+            ...(this.recoverBelow > 0 ? { recoverBelow: this.recoverBelow } : {}),
             driveWithoutController: this.driveWithoutController,
             // Written only by a character that crouches, so every scene saved before it reads back the same.
             ...(this.crouchCapsuleHeight > 0 ? { crouchCapsuleHeight: this.crouchCapsuleHeight, crouchSpeed: this.crouchSpeed } : {}),
@@ -1011,7 +1109,9 @@ export class CharacterNode extends Node {
 
         node.walkSpeed = finiteOr(json.walkSpeed, node.walkSpeed);
         node.runSpeed = finiteOr(json.runSpeed, node.runSpeed);
+        node.slowWalkSpeed = Math.max(0, finiteOr(json.slowWalkSpeed, node.slowWalkSpeed));
         node.jumpSpeed = finiteOr(json.jumpSpeed, node.jumpSpeed);
+        node.sprintJumpSpeed = Math.max(0, finiteOr(json.sprintJumpSpeed, node.sprintJumpSpeed));
         node.turnSpeed = finiteOr(json.turnSpeed, node.turnSpeed);
         node.turnThreshold = finiteOr(json.turnThreshold, node.turnThreshold);
         node.turnReleaseAngle = finiteOr(json.turnReleaseAngle, node.turnReleaseAngle);
@@ -1035,6 +1135,8 @@ export class CharacterNode extends Node {
         node.jumpLockoutSeconds = finiteOr(json.jumpLockoutSeconds, node.jumpLockoutSeconds);
         node.jumpWindup = Math.min(2, Math.max(0, finiteOr(json.jumpWindup, node.jumpWindup)));
         if ((FACING_MODES as readonly string[]).includes(json.facingMode)) node.facingMode = json.facingMode;
+        if ((FACING_MODES as readonly string[]).includes(json.sprintFacingMode)) node.sprintFacingMode = json.sprintFacingMode;
+        node.recoverBelow = Math.max(0, finiteOr(json.recoverBelow, node.recoverBelow));
         node.driveWithoutController = readDriveWithoutController(json) ?? node.driveWithoutController;
         node.crouchCapsuleHeight = Math.max(0, finiteOr(json.crouchCapsuleHeight, node.crouchCapsuleHeight));
         node.crouchSpeed = Math.max(0, finiteOr(json.crouchSpeed, node.crouchSpeed));

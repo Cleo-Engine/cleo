@@ -380,8 +380,10 @@ function createWindow() {
   if (isDev) {
     const DEV_URL = HOSTED_APP.devUrl;
     win.webContents.on('did-fail-load', (_e, code, _desc, url, isMainFrame) => {
-      // -102 ERR_CONNECTION_REFUSED / -105 name not resolved: the server is not up yet.
-      if (isMainFrame && url.startsWith(DEV_URL) && (code === -102 || code === -105)) {
+      // -102 ERR_CONNECTION_REFUSED / -105 name not resolved: the server is not up yet. -21 ERR_NETWORK_CHANGED,
+      // -101 ERR_CONNECTION_RESET, -324 ERR_EMPTY_RESPONSE: the request was cut off (a network adapter came or went,
+      // the server was still starting). The page's own code is retried by its boot guard (studio/index.html).
+      if (isMainFrame && url.startsWith(DEV_URL) && [-102, -105, -21, -101, -324].includes(code)) {
         setTimeout(() => { if (!win.isDestroyed()) win.loadURL(DEV_URL); }, 500);
       }
     });

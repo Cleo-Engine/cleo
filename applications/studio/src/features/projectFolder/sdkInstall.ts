@@ -21,7 +21,7 @@ export async function installProjectSdk(root: string): Promise<void> {
   if (!bridge) return
   try {
     const { workspaceTypeFiles } = await import('@cleo/app-kit/code/cleoTypes')
-    const files = workspaceTypeFiles()
+    const files = (await workspaceTypeFiles())
       // The package's own package.json is the main process's (it knows the version and what it shipped).
       .filter(f => f.rel !== 'node_modules/cleo/package.json')
       .map(f => ({ rel: f.rel.startsWith('node_modules/cleo/') ? SDK + f.rel.slice('node_modules/cleo/'.length) : f.rel, content: f.content }))

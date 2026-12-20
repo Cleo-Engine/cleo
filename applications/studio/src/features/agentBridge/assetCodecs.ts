@@ -309,7 +309,7 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
   const rigId = d.rig !== undefined && d.rig !== null ? rigRef(e, d.rig) : a.rigId
   if (!rigId) throw new Error('A motion database plays one rig\'s clips: give rig, the rig\'s name (asset_list {kind:"rig"}).')
   const rawEntries = d.entries ?? a.database.entries
-  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, mirror?, traverse?: {contact, height, depth?}, jump?: {takeoff, land}, bias?: [[start, end, cost]], noEntry?, playThrough?, values?: {attribute: number | [[start, end, value]]}}].')
+  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, tagSpans?: {tag: [[start, end]]}, mirror?, traverse?: {contact, height, depth?}, jump?: {takeoff, land}, bias?: [[start, end, cost]], noEntry?, playThrough?, values?: {attribute: number | [[start, end, value]]}}].')
   const clips = rigClipNames(e, rigId)
   // The attributes the entries' values may name: the ones given now, else the database's.
   let attributes: cleo.MotionAttribute[] | undefined
@@ -339,6 +339,16 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
     if (!clips.has(clip)) { const all = [...clips]; throw new Error(`${at}.clip "${clip}" is not a clip of that rig. Its clips: ${all.slice(0, 40).join(', ')}${all.length > 40 ? ', ...' : ''}.`) }
     const ranges = span(en.ranges, `${at}.ranges`), exclude = span(en.exclude, `${at}.exclude`)
     const tags = en.tags === undefined ? undefined : (Array.isArray(en.tags) ? en.tags.map(String).filter(Boolean) : (() => { throw new Error(`${at}.tags is a list of words.`) })())
+    // Tags for stretches of the clip only: a tag -> its [start, end] stretches.
+    let tagSpans: Record<string, [number, number][]> | undefined
+    if (en.tagSpans !== undefined && en.tagSpans !== null) {
+      tagSpans = {}
+      for (const [k, v] of Object.entries(obj(en.tagSpans))) {
+        if (!k.trim()) throw new Error(`${at}.tagSpans: a tag is a word, not empty.`)
+        const spans = span(v, `${at}.tagSpans.${k}`)
+        if (spans?.length) tagSpans[k.trim()] = spans
+      }
+    }
     let traverse: cleo.MotionTraverse | undefined
     if (en.traverse !== undefined && en.traverse !== null) {
       const t = obj(en.traverse)
@@ -370,12 +380,14 @@ function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): Mo
       }
     }
     return {
-      clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(en.mirror ? { mirror: true } : {}), ...(traverse ? { traverse } : {}), ...(jump ? { jump } : {}),
+      clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(tagSpans && Object.keys(tagSpans).length ? { tagSpans } : {}), ...(en.mirror ? { mirror: true } : {}), ...(traverse ? { traverse } : {}), ...(jump ? { jump } : {}),
       ...(bias?.length ? { bias } : {}), ...(noEntry?.length ? { noEntry } : {}), ...(playThrough?.length ? { playThrough } : {}), ...(values && Object.keys(values).length ? { values } : {}),
     }
   })
+  const allTags = cleo.motionTags({ entries })
+  if (allTags.length > cleo.MAX_MOTION_TAGS) throw new Error(`A motion database's frames carry at most ${cleo.MAX_MOTION_TAGS} tags; these entries use ${allTags.length}. Past the limit: ${allTags.slice(cleo.MAX_MOTION_TAGS).join(', ')}. Reuse tags, or split the clips across databases.`)
   const database: cleo.MotionDatabase = { ...a.database, entries, ...(attributes ? { attributes } : {}) }
-  for (const key of ['hipsVelocity', 'sampleRate', 'searchInterval', 'blendHalfLife', 'continuingBias'] as const)
+  for (const key of ['hipsVelocity', 'sampleRate', 'searchInterval', 'blendHalfLife', 'continuingBias', 'reselectHistory'] as const)
     if (d[key] !== undefined) database[key] = finite(d[key], key)
   if (d.trajectory !== undefined) database.trajectory = obj(d.trajectory) as cleo.MotionDatabase['trajectory']
   if (d.bones !== undefined) {

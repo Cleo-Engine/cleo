@@ -516,6 +516,7 @@ interface AnimationMotionState {
 }
 interface MotionDatabase {
   entries: { clip: string; ranges?: [number, number][]; exclude?: [number, number][]; tags?: string[]; mirror?: boolean
+             tagSpans?: Record<string, [number, number][]>   // tags of stretches only: { crouch: [[12, 18.5]] }
              traverse?: { contact: number; height: number; depth?: number }   // a vault or a climb: see below
              jump?: { takeoff: number; land: number }                         // a jump: see below
              bias?: [number, number, number][]   // [start, end, cost]: + picked less, - picked more
@@ -524,6 +525,7 @@ interface MotionDatabase {
              values?: Record<string, number | [number, number, number][]> }[]   // attribute values: whole clip or [start, end, value]
   attributes?: { name: string; weight?: number; scale?: number; default?: number }[]   // e.g. { name: 'slope', scale: 10 }
   continuingBias?: number        // cost added to carrying on: negative keeps a stretch playing longer
+  reselectHistory?: number       // seconds a search keeps away from what just played (a standing pose's stutter)
   bones?: { slot: string; position?: number; velocity?: number }[]   // default: both feet
   hipsVelocity?: number
   trajectory?: { times?: number[]; position?: number; direction?: number }   // default 1/3, 2/3 and 1 s ahead
@@ -542,7 +544,14 @@ setMotionTarget(t: { distance: number; height: number; yaw: number; slant?: numb
                   // (onto a ledge far enough to stand)
 ```
 
-**What an entry carries.** Beyond its stretches and tags, an entry can weigh its frames: `bias` adds a cost to a
+**What an entry carries.** `tags` tag every frame of the entry; `tagSpans` tag stretches of it, so one long take
+holds a walk, a crouch and a run apart: a frame carries the entry's `tags` and every stretch tag covering it, and a
+state keeps to the frames with one of its tags. A `mirror` entry's mirror image carries its tags with a side swapped
+(`mirroredTag('turnLeft')` is `'turnRight'`: a tag ending in `Left` or `Right`, or in the word `left` or `right`), so a
+state searching `walkLeft` never plays a mirrored walk that goes right. A database's frames carry at most
+`MAX_MOTION_TAGS` (32) tags, the side-swapped ones included (`motionTags` lists them); the ones past that, in the order
+the entries first use them, tag nothing, and the log names them. Beyond its
+stretches and tags, an entry can weigh its frames: `bias` adds a cost to a
 stretch (prefer the clean takes, keep the odd ones for when nothing else fits), `noEntry` stretches are never switched
 to and `playThrough` ones are never left early, and `values` give the database's `attributes` (a slope, stairs, a
 load) per clip or per stretch. A motion state's `attributes` match them against parameters: with

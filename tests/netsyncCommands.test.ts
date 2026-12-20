@@ -31,6 +31,14 @@ describe('NetSync commands', () => {
         expect(back.intent.speedScale).toBeCloseTo(0.75, 2);
         expect(back.intent.requests.jump).toBeCloseTo(0.15, 2);
         expect(back.intent.requests.primary).toBe(0);
+        expect(back.intent.walk).toBe(false);
+    });
+
+    it('carry the slow walk the Walk action asks for', () => {
+        const [back] = decodeCommands(encodeCommands([cmd(7, (i) => { i.walk = true; i.crouch = true; })]));
+        expect(back.intent.walk).toBe(true);
+        expect(back.intent.crouch).toBe(true);
+        expect(back.intent.sprint).toBe(false);
     });
 
     it('apply each tick its own command, and wait for one meant for a later tick', () => {

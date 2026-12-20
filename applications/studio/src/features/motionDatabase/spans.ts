@@ -1,20 +1,33 @@
 import type { MotionDatabaseEntry } from 'cleo'
 
 // The stretches of a database entry as the Timeline edits them: its `ranges` (what is searched; none is the whole
-// clip), `exclude` (cut out of them), `noEntry` (never switched to) and `playThrough` (never left early), and the
-// stretches that carry a number: `bias` (a cost) and each attribute's values (`value:<name>`). Pure, so the unit
-// tests drive it with plain entries.
+// clip), `exclude` (cut out of them), `noEntry` (never switched to) and `playThrough` (never left early), each stretch
+// tag's stretches (`tag:<name>`, in `tagSpans`), and the stretches that carry a number: `bias` (a cost) and each
+// attribute's values (`value:<name>`). Pure, so the unit tests drive it with plain entries.
 
 export type Span = [number, number]
 export type SpanLane = 'ranges' | 'exclude' | 'noEntry' | 'playThrough'
+/** A stretch tag's lane: the stretches of the clip that carry the tag (`entry.tagSpans[tag]`). */
+export type TagLane = `tag:${string}`
+/** A lane of plain stretches, which merge where they overlap. */
+export type PlainLane = SpanLane | TagLane
 /** A lane whose stretches carry a number: the bias's cost, or an attribute's value. */
 export type ValueLane = 'bias' | `value:${string}`
-export type Lane = SpanLane | ValueLane
+export type Lane = PlainLane | ValueLane
 export type ValueSpan = [number, number, number]
 
 export const isValueLane = (lane: Lane): lane is ValueLane => lane === 'bias' || lane.startsWith('value:')
 /** The attribute a value lane holds, or null for the bias. */
 export const laneAttribute = (lane: ValueLane): string | null => (lane === 'bias' ? null : lane.slice('value:'.length))
+export const isTagLane = (lane: Lane): lane is TagLane => lane.startsWith('tag:')
+/** The tag a tag lane holds. */
+export const laneTag = (lane: TagLane): string => lane.slice('tag:'.length)
+export const tagLane = (tag: string): TagLane => `tag:${tag}`
+
+/** A plain lane's stretches, as stored (not copied). */
+function plainSpans(entry: MotionDatabaseEntry, lane: PlainLane): readonly Span[] {
+  return isTagLane(lane) ? entry.tagSpans?.[laneTag(lane)] ?? [] : entry[lane] ?? []
+}
 
 /** Frames the Timeline snaps to: the rate the captures are sampled at. */
 export const SPAN_FPS = 30
@@ -45,22 +58,29 @@ export function normalizeSpans(spans: readonly Span[], duration: number): Span[]
 }
 
 /** The entry with `lane` set to `spans`; an empty lane is taken off the entry (no ranges: the whole clip). */
-export function withSpans(entry: MotionDatabaseEntry, lane: SpanLane, spans: readonly Span[]): MotionDatabaseEntry {
+export function withSpans(entry: MotionDatabaseEntry, lane: PlainLane, spans: readonly Span[]): MotionDatabaseEntry {
+  if (isTagLane(lane)) {
+    const tagSpans = { ...(entry.tagSpans ?? {}) }
+    if (spans.length) tagSpans[laneTag(lane)] = spans.map(s => [s[0], s[1]] as Span)
+    else delete tagSpans[laneTag(lane)]
+    const { tagSpans: _t, ...rest } = entry
+    return Object.keys(tagSpans).length ? { ...rest, tagSpans } : rest
+  }
   const { [lane]: _old, ...rest } = entry
   return spans.length ? { ...rest, [lane]: spans.map(s => [s[0], s[1]] as Span) } : rest
 }
 
 /** A span added to the lane (merged with what it overlaps). */
-export function addSpan(entry: MotionDatabaseEntry, lane: SpanLane, span: Span, duration: number): MotionDatabaseEntry {
-  return withSpans(entry, lane, normalizeSpans([...(entry[lane] ?? []), span], duration))
+export function addSpan(entry: MotionDatabaseEntry, lane: PlainLane, span: Span, duration: number): MotionDatabaseEntry {
+  return withSpans(entry, lane, normalizeSpans([...plainSpans(entry, lane), span], duration))
 }
 
 /**
  * The lane's span at `index` moved or resized to `span`. While a drag is under way (`final` false) only that span
  * changes, so the indices the lane draws by stay put; on release the lane is put in order and overlaps merge.
  */
-export function moveSpan(entry: MotionDatabaseEntry, lane: SpanLane, index: number, span: Span, duration: number, final: boolean): MotionDatabaseEntry {
-  const spans = [...(entry[lane] ?? [])]
+export function moveSpan(entry: MotionDatabaseEntry, lane: PlainLane, index: number, span: Span, duration: number, final: boolean): MotionDatabaseEntry {
+  const spans = [...plainSpans(entry, lane)]
   if (index < 0 || index >= spans.length) return entry
   const clamped = clampSpan(span, duration)
   if (!clamped) return entry
@@ -69,8 +89,8 @@ export function moveSpan(entry: MotionDatabaseEntry, lane: SpanLane, index: numb
 }
 
 /** The lane without its span at `index`. */
-export function removeSpan(entry: MotionDatabaseEntry, lane: SpanLane, index: number): MotionDatabaseEntry {
-  const spans = entry[lane] ?? []
+export function removeSpan(entry: MotionDatabaseEntry, lane: PlainLane, index: number): MotionDatabaseEntry {
+  const spans = plainSpans(entry, lane)
   if (index < 0 || index >= spans.length) return entry
   return withSpans(entry, lane, spans.filter((_, i) => i !== index))
 }
@@ -84,7 +104,7 @@ export const spansLength = (spans: readonly Span[]): number => spans.reduce((n, 
 export function laneSpans(entry: MotionDatabaseEntry, lane: Lane): number[][] {
   if (lane === 'bias') return (entry.bias ?? []).map(s => [...s])
   if (isValueLane(lane)) { const v = entry.values?.[laneAttribute(lane)!]; return Array.isArray(v) ? v.map(s => [...s]) : [] }
-  return (entry[lane] ?? []).map(s => [...s])
+  return plainSpans(entry, lane).map(s => [...s])
 }
 
 /** The entry with `lane` set to `spans`; an empty lane is taken off it (an attribute keeps a whole-clip value it has). */
@@ -199,3 +219,12 @@ export function settleLanes(entry: MotionDatabaseEntry, lanes: readonly Lane[], 
   }
   return next
 }
+
+// ---- stretch tags ---------------------------------------------------------------------------------------------------
+
+/** The tags an entry gives stretches of its clip, in the order they were added. */
+export const stretchTags = (entry: MotionDatabaseEntry): string[] =>
+  Object.entries(entry.tagSpans ?? {}).filter(([t, s]) => t && s?.length).map(([t]) => t)
+
+/** Seconds of the clip that carry a stretch tag. */
+export const stretchTagSeconds = (entry: MotionDatabaseEntry, tag: string): number => spansLength(normalizeSpans(entry.tagSpans?.[tag] ?? [], Infinity))

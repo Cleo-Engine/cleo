@@ -16,8 +16,14 @@ export interface MotionDatabaseEntry {
     ranges?: [number, number][];
     /** Stretches never used (a capture's calibration pose, a stumble), cut out of `ranges`. */
     exclude?: [number, number][];
-    /** What the frames are (`walk`, `crouched`), for a state to pick a subset by. */
+    /** What the frames are (`walk`, `crouched`), for a state to pick a subset by: every frame of the entry. */
     tags?: string[];
+    /**
+     * Tags for stretches of the clip only, by tag: `{ crouch: [[12, 18.5]] }`, in the clip's seconds. A frame carries
+     * the entry's `tags` and every tag one of whose stretches covers it, so one long take holds a walk, a crouch and
+     * a run apart, and a transition can carry the tags of both sides.
+     */
+    tagSpans?: Record<string, [number, number][]>;
     /**
      * Also use the clip mirrored left to right: a capture that only ever turned left then turns right as well.
      * Its frames carry the same tags.
@@ -124,6 +130,13 @@ export interface MotionDatabase {
     attributes?: MotionAttribute[];
     /** Cost added to carrying on with the frames playing: negative keeps a stretch playing longer, positive shorter. */
     continuingBias?: number;
+    /**
+     * Seconds a search keeps away from what has just played: everything played since the last switch, and this much of
+     * the stretch before where it switched in. Without it a pose that hardly moves (standing) is played, found again a
+     * moment back in the same stretch and played again, a stutter. 0 (the default): only the frames a fifth of a second
+     * either side of the one playing are left out.
+     */
+    reselectHistory?: number;
 }
 
 /** Every setting of a database, defaulted and clamped. */
@@ -136,6 +149,7 @@ export interface MotionSettings {
     blendHalfLife: number;
     attributes: Required<MotionAttribute>[];
     continuingBias: number;
+    reselectHistory: number;
 }
 
 export const MOTION_DATABASE_DEFAULTS: MotionSettings = {
@@ -150,12 +164,13 @@ export const MOTION_DATABASE_DEFAULTS: MotionSettings = {
     blendHalfLife: 0.1,
     attributes: [],
     continuingBias: 0,
+    reselectHistory: 0,
 };
 
 const finite = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
 /** The settings a database plays by: its own, with every missing or unusable one defaulted. */
-export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity' | 'trajectory' | 'sampleRate' | 'searchInterval' | 'blendHalfLife' | 'attributes' | 'continuingBias'>): MotionSettings {
+export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity' | 'trajectory' | 'sampleRate' | 'searchInterval' | 'blendHalfLife' | 'attributes' | 'continuingBias' | 'reselectHistory'>): MotionSettings {
     const d = MOTION_DATABASE_DEFAULTS;
     const bones = (db.bones?.length ? db.bones : d.bones)
         .filter(b => typeof b?.slot === 'string' && b.slot.length > 0)
@@ -178,6 +193,7 @@ export function motionSettings(db: Pick<MotionDatabase, 'bones' | 'hipsVelocity'
             .filter((a, i, all) => typeof a?.name === 'string' && a.name.length > 0 && all.findIndex(b => b?.name === a.name) === i)
             .map(a => ({ name: a.name, weight: Math.max(0, finite(a.weight, 1)), scale: Math.max(1e-6, finite(a.scale, 1)), default: finite(a.default, 0) })),
         continuingBias: finite(db.continuingBias, d.continuingBias),
+        reselectHistory: Math.min(5, Math.max(0, finite(db.reselectHistory, d.reselectHistory))),
     };
 }
 
@@ -202,10 +218,55 @@ export function entryValueAt(entry: Pick<MotionDatabaseEntry, 'values'>, name: s
     return fallback;
 }
 
-/** Every tag the database's entries use, in first-seen order. Bit `i` of a frame's tag mask is `tags[i]`. */
+/**
+ * The most tags a database's frames can carry: a frame's tags are the bits of a 32-bit mask. Tags past this many (in
+ * {@link motionTags}' order) tag nothing; the bake lists them in `MotionTable.droppedTags`.
+ */
+export const MAX_MOTION_TAGS = 32;
+
+/** The tags an entry uses: its own, then its stretch tags (those with a stretch). */
+export function entryTags(entry: Pick<MotionDatabaseEntry, 'tags' | 'tagSpans'>): string[] {
+    const out: string[] = [];
+    for (const t of entry.tags ?? []) if (t && !out.includes(t)) out.push(t);
+    for (const [t, spans] of Object.entries(entry.tagSpans ?? {})) if (t && spans?.length && !out.includes(t)) out.push(t);
+    return out;
+}
+
+const SIDE_WORD = /(^|[\s_.-])(left|right|Left|Right|LEFT|RIGHT)$/;
+const SIDE_CAMEL = /[a-z0-9](Left|Right)$/;
+const SIDE_SWAP: Record<string, string> = { left: 'right', right: 'left', Left: 'Right', Right: 'Left', LEFT: 'RIGHT', RIGHT: 'LEFT' };
+
+/**
+ * The tag a mirrored frame carries for `tag`: one naming a side has it swapped, any other is itself. A side is a last
+ * word `left` or `right` (`left`, `strafe-left`, `step_Right`) or a camel-case ending (`turnLeft`, `jogBackRight`);
+ * `upright` names none. A take that strafes left, mirrored, strafes right, so its frames must say so: a state
+ * searching `walkLeft` would otherwise be handed the mirror image of a walk to the left, which goes right.
+ */
+export function mirroredTag(tag: string): string {
+    const word = SIDE_WORD.exec(tag);
+    const side = word ? word[2] : SIDE_CAMEL.exec(tag)?.[1];
+    return side ? tag.slice(0, tag.length - side.length) + SIDE_SWAP[side] : tag;
+}
+
+/**
+ * Every tag the database's frames carry, whole-entry and stretch tags alike, in first-seen order: an entry's own, then,
+ * when it is mirrored, the {@link mirroredTag}s its mirror image carries. Bit `i` of a frame's tag mask is `tags[i]`,
+ * for the first {@link MAX_MOTION_TAGS}.
+ */
 export function motionTags(db: Pick<MotionDatabase, 'entries'>): string[] {
     const out: string[] = [];
-    for (const e of db.entries ?? []) for (const t of e.tags ?? []) if (!out.includes(t)) out.push(t);
+    for (const e of db.entries ?? []) {
+        const own = entryTags(e);
+        for (const t of own) if (!out.includes(t)) out.push(t);
+        if (e.mirror) for (const t of own) { const m = mirroredTag(t); if (!out.includes(m)) out.push(m); }
+    }
+    return out;
+}
+
+/** The tags an entry gives its frame at clip time `t`: its own, and every stretch tag with a stretch covering `t`. */
+export function entryTagsAt(entry: Pick<MotionDatabaseEntry, 'tags' | 'tagSpans'>, t: number): string[] {
+    const out = (entry.tags ?? []).filter((x, i, all) => x && all.indexOf(x) === i);
+    for (const [tag, spans] of Object.entries(entry.tagSpans ?? {})) if (tag && !out.includes(tag) && inSpans(spans, t)) out.push(tag);
     return out;
 }
 
@@ -239,6 +300,7 @@ export function motionDatabaseKey(db: MotionDatabase): string {
     const s = motionSettings(db);
     return JSON.stringify({
         e: (db.entries ?? []).map(e => [e.clip, e.ranges ?? null, e.exclude ?? null, e.tags ?? [], !!e.mirror, ...(e.traverse ? [e.traverse] : []), ...(e.jump ? [{ j: e.jump }] : []),
+            ...(e.tagSpans && Object.keys(e.tagSpans).length ? [{ s: e.tagSpans }] : []),
             ...(e.bias?.length || e.noEntry?.length || e.playThrough?.length || e.values ? [{ b: e.bias ?? null, n: e.noEntry ?? null, p: e.playThrough ?? null, v: e.values ?? null }] : [])]),
         b: s.bones.map(b => [b.slot, b.position, b.velocity]),
         h: s.hipsVelocity,

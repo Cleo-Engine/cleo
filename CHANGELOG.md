@@ -50,6 +50,37 @@ Sections written before that are generated commit lists.
   value and label, a point's class and intensity; labels are numbered pins named in place, listed, flown to and
   removed. See docs/studio/sciviz-example.md.
 
+- **Tag stretches of a motion capture take.** A motion database clip that walks, crouches and runs in one take no
+  longer has to be cut into clips or added once per action: on the Timeline, **+ Tag** gives the clip a lane for a tag,
+  and dragging across it tags that stretch. A frame carries the clip's own tags and every stretch tag covering it, and
+  stretches of different tags may overlap, so a transition is searched from both sides. A motion state playing one part
+  searches away before the take runs into frames without its tags, and never switches into a part's last moments; one
+  that searches both parts plays on from one into the other as captured. The selected clip lists its stretch tags with their seconds and warnings. Engine:
+  `MotionDatabaseEntry.tagSpans`, `entryTags`, `entryTagsAt`, `MAX_MOTION_TAGS`. Player contract 108.
+
+- **Motion-matched locomotion without a script.** A Character tells its animator what it is asked to do as
+  built-in values: `gait` (still, a slow walk, its usual pace, a sprint), `moveAngle` (the way it is asked to go
+  against its facing), `hasMoveInput`, `isWalking`, `isSprinting`, `turnInPlace` and `jumpCount` (a counter a Trigger
+  fires on, each jump). Styles conditioned on them pick a motion database's tags, and the path ahead picks the frame.
+  New Character settings do what a locomotion script used to: **Slow walk** (`slowWalkSpeed`, on the controller's new
+  **Walk** action, `walkAction`), a facing of its own while **Sprinting** (`sprintFacingMode`), a higher jump at a
+  sprint (`sprintJumpSpeed`, read with `takeOffSpeed`), and **Recover below** (`recoverBelow`), which puts it back
+  where it first stood after a fall off the edge of the world. The 3D example is rebuilt this way, from neutral takes
+  tagged in stretches: eight directions at a walk and a jog, a sprint with its cuts and turns about, hard stops, stops
+  that turn, turns on the spot, and standing, running and high jumps, with no locomotion script; its foot-lock
+  windows are in its clips, and its lean finds the spine by its humanoid names.
+
+- **A motion database can keep its search away from what has just played.** **Never go back** (`reselectHistory`,
+  in seconds) leaves out what has played since the last switch, that much of the stretch before it, and the
+  stretches left that long ago, so a pose that hardly moves (standing) no longer loops a moment of its own stretch,
+  a visible stutter. The search takes several windows to leave out (`MotionSearchOptions.skips`).
+
+- **A mirrored clip's tags name the side its mirror image goes.** A tag ending in a side (`turnLeft`, `jogBackRight`,
+  or a last word `left` or `right`) is the other side's on the mirror image of a mirrored motion database clip: its
+  walk to the left goes right, so its frames carry `walkRight`. A motion state can keep to one direction, and still get
+  every take of it, both ways round. The side-swapped tags are listed with the rest and count toward the 32. Engine:
+  `mirroredTag`. Player contract 108.
+
 - **Import a batch of animation files in one review.** Every file of a selection is reviewed at once,
   grouped by the skeleton it was exported from. Files from the same character are one group even when each export
   numbers its bones differently. A group whose bones a skeleton asset already has (the character's own first) goes
@@ -122,6 +153,15 @@ Sections written before that are generated commit lists.
 
 ### Fixes
 
+- **Studio no longer stays on "Loading Studio…" for good.** Its code is one set of modules fetched as the window
+  opens, and a single one that did not arrive stopped all of it, with nothing on screen to say so. That happened when
+  Windows reported a network change during the load (`net::ERR_NETWORK_CHANGED` cancels every request in flight),
+  as it did during an `npm run desktop:dev` start, where the window loads while the dev server is still busy. The page now loads again, up to
+  four times, and then says that the code did not load, with a Reload button; the desktop window also retries its
+  first load after a network change or a dropped connection. Studio also opens without fetching the engine's nine
+  hundred type declarations, a quarter of its files: the script editor and the project's script tools load them when
+  they are first used.
+
 - **A cropped point cloud, capture or volume scan is as large as what its crop leaves.** Its bounding box was its whole
   content's, so framing a capture cropped to its subject still framed its far floaters from outside. Fitting a view,
   and a viewer camera's Fit, now frame what shows. Engine: `croppedBounds`.
@@ -149,6 +189,30 @@ Sections written before that are generated commit lists.
 
 - **The Sandbox, Valley and Dungeon examples are retired**, with the test suites and helpers only they used. The
   gallery's data tools skip a folder that is gone rather than failing, and the local gallery drops its bundle.
+
+- **Motion matching no longer runs a long-capture project out of memory.** Every time a character's shared clips
+  were put back onto it (Studio does this whenever a model's clips are re-applied, while editing and on Play), each
+  clip became a new object, and every motion state measured its database again and kept the old measure, with a
+  fresh mirror image of every mirrored take. With a few hundred megabytes of motion capture, Studio stuttered and
+  then ran out of memory. A clip is now known by its keyframes, so a copy measures nothing again; a database keeps
+  its last three measures per character skeleton; and a mirror image is made once per clip, shared, and kept in
+  typed arrays, off the JavaScript heap. While a character played, every take the motion player switched to also
+  kept a bone map holding an object for each of its keys (tens of MB a take); a bone map now packs a channel's
+  keys into one buffer, and the player keeps the last eight. And the animation library held every keyframe number
+  on the JavaScript heap, boxed on its own when read back from Studio's cache; Studio now holds a clip's long runs
+  of keys in typed arrays, the narrowest that keeps every value exactly, as it reads them from the cache or the
+  project folder and as an import or an edit adds them, and holds runs of the same keys once: every bone of a take
+  shares one set of key times, where each sampler read back used to hold a copy of its own. The keys are written as the same plain numbers as before,
+  so no file, bundle or published game changes, and an asset's hash is the same. On a project with 375 MB of
+  motion capture, Studio rests at 0.4 GB of heap instead of 2.2 to 3.3 GB, opening it with no cache peaks at
+  0.7 GB instead of 1.8 GB, Play adds almost nothing to the
+  heap instead of 0.8 GB, and Play starts in about 2 s instead of 8 s.
+
+- **A motion database's 33rd tag no longer tags the frames of its first.** A frame's tags are bits of a 32-bit
+  number, and the 33rd tag got the first tag's bit, so its frames played in the states that search the first. A
+  database now holds 32 tags: the ones past the 32nd tag no frame, Studio offers no new tag once a database has 32 and
+  marks the ones past it, an agent's database with more is refused, and a character playing one logs which tags it
+  left out.
 
 - **A large animation library is saved again.** Studio stored every animation clip of a project as one record, and
   long motion capture made it larger than the browser's storage takes: from then on nothing was saved, and clips
@@ -195,6 +259,10 @@ Sections written before that are generated commit lists.
   saved with a Player Spawn open with a Start Point in its place, its template kept, and save under the new name. The
   copy it makes keeps the same ids, so saves and online sessions are unaffected. A script naming `PlayerSpawnNode`
   fails as it loads, and the error names `StartPointNode`.
+- **A mirrored motion database clip's sided tags swap on its mirror image.** A database whose mirrored clips carry a
+  tag such as `turnLeft` gave the mirror image's frames `turnLeft` too, though they turn right; they now carry
+  `turnRight`. A state that searched `turnLeft` to get both sides now gets left turns only: add `turnRight` to it, or
+  rename the tag to one that names no side (`turn`).
 - **"Game UI" is now "UI"**, in Project ▸ Features and the viewport's eye menu (the feature's id, `gameUi`, is
   unchanged). For AI agents, the `game_ui` tool is now `ui`.
 
