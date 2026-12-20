@@ -1,3 +1,4 @@
+import { cropKey, croppedBounds } from "./cropBounds";
 import { v4 as uuidv4 } from 'uuid';
 import { mat4, vec3 } from 'gl-matrix';
 import { Node } from "./node";
@@ -31,6 +32,13 @@ export interface SplatView {
 const NO_SELECTION: SplatSelection = { draw: [], want: [], keep: [], splats: 0 };
 
 /**
+ * How a capture's colours are shown. `exact`: as they were captured, the colours of the photographs it was made from,
+ * drawn after the tone mapping. `scene`: as light in the scene, through its exposure, fog and tone mapping.
+ */
+export type SplatColours = 'exact' | 'scene';
+export const SPLAT_COLOURS: readonly SplatColours[] = ['exact', 'scene'];
+
+/**
  * Gaussian Splats: a captured place or object, millions of small soft blobs of colour that together look like the
  * photographs they were made from, from any angle. Its splats come from a splat asset (src/splats), a tree of detail
  * levels read as the view needs them: far away a region draws a few merged splats, close up its own.
@@ -41,6 +49,12 @@ const NO_SELECTION: SplatSelection = { draw: [], want: [], keep: [], splats: 0 }
 export class SplatNode extends Node implements BoundAssetTarget {
     /** The splat asset shown (unless a Data Binding shows another: {@link boundContent}). */
     public splatsId: string = '';
+    /**
+     * How its colours show. `exact` (the default): as captured, laid over the image after the tone mapping, so the
+     * scene's exposure, fog and bloom never change them; what is solid in front still hides them. `scene`: as light in
+     * the scene, exposed and tone mapped with it, for a capture that should sit in a scene's own light.
+     */
+    public colours: SplatColours = 'exact';
     /** A multiplier on the colours. */
     public brightness: number = 1;
     /** A multiplier on every splat's size. */
@@ -223,9 +237,10 @@ export class SplatNode extends Node implements BoundAssetTarget {
     public override getBoundingBox(): { min: vec3, max: vec3 } {
         const header = this.stream.header;
         if (!header) return super.getBoundingBox();
-        const key = `${this.transformVersion}|${this.stream.assetId}`;
+        const key = `${this.transformVersion}|${this.stream.assetId}|${cropKey(this)}`;
         if (key !== this._splatBoxKey) {
-            const b = header.bounds;
+            // What it draws: the capture's box, cut to the crop box while that is on.
+            const b = croppedBounds(header.bounds.min, header.bounds.max, this);
             this._splatWorldBox([...b.min, ...b.max], 0, this._splatBox.min, this._splatBox.max);
             this._splatBoxKey = key;
         }
@@ -299,6 +314,8 @@ export class SplatNode extends Node implements BoundAssetTarget {
             splatsId: this.splatsId, brightness: this.brightness, splatScale: this.splatScale, shDegree: this.shDegree,
             minOpacity: this.minOpacity, splatBudget: this.splatBudget, detail: this.detail,
             cropEnabled: this.cropEnabled, cropMin: this.cropMin.slice(), cropMax: this.cropMax.slice(),
+            // Written only when not the default, so a node saved before the choice existed keeps its bytes.
+            ...(this.colours !== 'exact' ? { colours: this.colours } : {}),
         };
     }
 
@@ -308,6 +325,7 @@ export class SplatNode extends Node implements BoundAssetTarget {
         const vec = (v: unknown, fallback: [number, number, number]): [number, number, number] =>
             Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && Number.isFinite(x)) ? [v[0], v[1], v[2]] : fallback;
         if (typeof json.splatsId === 'string') node.splatsId = json.splatsId;
+        if (SPLAT_COLOURS.includes(json.colours)) node.colours = json.colours;
         node.brightness = num(json.brightness, node.brightness, 0, 100);
         node.splatScale = num(json.splatScale, node.splatScale, 0.01, 10);
         node.shDegree = Math.round(num(json.shDegree, node.shDegree, 0, MAX_SH_DEGREE));

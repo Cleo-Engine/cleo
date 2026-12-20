@@ -152,6 +152,12 @@ describe('the Point Cloud node', () => {
         await flush();
         expect(node.stream.status).toBe('ready');
         expect(node.getBoundingBox().max[0]).toBe(8);
+        // Cropped, its box is what the crop leaves: what a view fitted to it frames.
+        node.cropEnabled = true;
+        node.cropMax = [2, 10, 10];
+        expect(node.getBoundingBox().max[0]).toBe(2);
+        node.cropEnabled = false;
+        expect(node.getBoundingBox().max[0]).toBe(8);
         node.chooseNodes(view, 2);
         await flush();
         expect(reads).toEqual([0]);

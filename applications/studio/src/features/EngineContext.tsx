@@ -9320,6 +9320,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance.renderer.applyRenderSettings(render);
     // What it shares with the scene being left takes the mesh that scene uploaded, before that scene goes.
     adoptResidentMeshes(scene.root);
+    // The view's size, which the UI pass lays out against: the viewport panel only pushes it when it resizes, so a
+    // scene a script loads would otherwise lay its UI out for 1920 x 1080 (as the player does, boot.tsx).
+    const view = outgoing.uiViewport;
+    scene.setUIViewport(view.width, view.height, view.dpr);
     instance.setScene(scene);
     // After the swap: the outgoing scene is off the engine and its bodies are out of the world.
     releasePlayScene();

@@ -246,6 +246,20 @@ describe('the Gaussian Splats node', () => {
         expect(saved.detail).toBe(2);
     });
 
+    it('shows its colours as captured unless told to take the scene\'s light, and saves only that choice', async () => {
+        const { scene, node } = placed();
+        // A node saved before the choice existed: its colours as captured, and saved again as it was.
+        expect(node.colours).toBe('exact');
+        expect('colours' in (await node.serialize())).toBe(false);
+        node.colours = 'scene';
+        const saved = await node.serialize();
+        expect(saved.colours).toBe('scene');
+        SplatNode.parse(scene.root, { ...saved, id: 's2' });
+        expect((scene.root.children[1] as SplatNode).colours).toBe('scene');
+        SplatNode.parse(scene.root, { ...saved, id: 's3', colours: 'neon' });
+        expect((scene.root.children[2] as SplatNode).colours).toBe('exact');
+    });
+
     it('lets go of what no view drew when it runs out of room, and says what it let go of', async () => {
         const { node } = placed();
         // Room for two nodes, a page each: the root and one leaf.

@@ -84,6 +84,27 @@ Sections written before that are generated commit lists.
 
 ### Fixes
 
+- **A cropped point cloud, capture or volume scan is as large as what its crop leaves.** Its bounding box was its whole
+  content's, so framing a capture cropped to its subject still framed its far floaters from outside. Fitting a view,
+  and a viewer camera's Fit, now frame what shows. Engine: `croppedBounds`.
+
+- **A scene a script loads in Studio's Play lays its UI out for the view.** Its UI was laid out for 1920 x 1080 until
+  the viewport changed size, so a panel anchored to the right or the bottom sat off the view. A published application
+  already gave the new scene the view's size.
+
+- **A project played headless knows its live data sources.** The host (and `cleo/testing`'s `openProject`) never gave
+  the application its `config.data.sources`, so a Data Binding or `Data.push` in a test reached no source.
+
+- **Gaussian splats show their captured colours.** A capture went through the scene's exposure and tone mapping as if
+  its colours were light, and in a scene of nothing else the exposure brightened it until it looked washed out. A
+  Gaussian Splats node now has **Colours**: **Exact**, the default, lays its colours over the image after the tone
+  mapping, as a volume scan's Exact colours do (what is solid in front still hides them); **In the scene's light**
+  keeps the old look. A node saved before keeps its bytes and shows Exact. Engine: `SplatNode.colours`.
+
+- **Fitting the view to an Element Model frames the model.** An Element Model's bounds were a one-metre box at its
+  origin, so a fit to a building framed a metre of it. Its bounds are now those of its batches (its box is never what a
+  ray hits: its batches are).
+
 - **A large animation library is saved again.** Studio stored every animation clip of a project as one record, and
   long motion capture made it larger than the browser's storage takes: from then on nothing was saved, and clips
   imported after that point were gone on the next reload. Each animation is now its own record, as models are, so a

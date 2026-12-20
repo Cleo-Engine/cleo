@@ -1,3 +1,4 @@
+import { cropKey, croppedBounds } from "./cropBounds";
 import { v4 as uuidv4 } from 'uuid';
 import { mat4, vec3 } from 'gl-matrix';
 import { Node } from "./node";
@@ -250,9 +251,11 @@ export class PointCloudNode extends Node implements BoundAssetTarget {
     public override getBoundingBox(): { min: vec3, max: vec3 } {
         const header = this.stream.header;
         if (!header) return super.getBoundingBox();
-        const key = `${this.transformVersion}|${this.stream.version}`;
+        const key = `${this.transformVersion}|${this.stream.version}|${cropKey(this)}`;
         if (key !== this._pcBoxKey) {
-            this._pcWorldBox(header.bounds.min, header.bounds.max, this._pcBox.min, this._pcBox.max);
+            // What it draws: the cloud's box, cut to the crop box while that is on.
+            const b = croppedBounds(header.bounds.min, header.bounds.max, this);
+            this._pcWorldBox(b.min, b.max, this._pcBox.min, this._pcBox.max);
             this._pcBoxKey = key;
         }
         return this._pcBox;

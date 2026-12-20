@@ -302,7 +302,7 @@ describe('a Volume Scan node', () => {
         expect(node.sampleAt([0, 0, 0.5])).toBeNull();
     });
 
-    it('outlines its box, or its clip box', async () => {
+    it('outlines its box, or its clip box, and is as large as what it draws', async () => {
         const { node } = placed();
         node.syncAsset();
         await flush();
@@ -315,6 +315,14 @@ describe('a Volume Scan node', () => {
         node.selectionBox(out);
         expect(out[0]).toBeCloseTo(0.02, 6);
         expect(out[5]).toBeCloseTo(0.064, 6);
+        // Its bounding box is what the clip leaves, so a view fitted to it frames that.
+        const cut = node.getBoundingBox();
+        expect(cut.max[0] - cut.min[0]).toBeCloseTo(0.02, 6);
+        expect(cut.max[1] - cut.min[1]).toBeCloseTo(0.064, 6);
+        // A clip box that misses the scan leaves the scan's own box.
+        node.cropMin = [5, 5, 5];
+        node.cropMax = [6, 6, 6];
+        expect(node.getBoundingBox().max[0] - node.getBoundingBox().min[0]).toBeCloseTo(0.064, 6);
     });
 
     it('saves and reads its settings, clamped', async () => {

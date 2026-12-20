@@ -152,7 +152,7 @@ in the console. A Data Binding can give a Volume Scan its scans while the applic
 
 | Setting | What it does |
 |---|---|
-| **Clip** | Draw only what is inside a box. Switched on, the box starts round the whole scan, with handles on its six faces in the viewport: drag one to move that face. |
+| **Clip** | Draw only what is inside a box. Switched on, the box starts round the whole scan, with handles on its six faces in the viewport: drag one to move that face. The node is then as large as what the box leaves: framing it frames that. |
 | **Clip from** | The box's lower corner, in the scan's own metres. |
 | **Clip to** | Its upper corner. |
 

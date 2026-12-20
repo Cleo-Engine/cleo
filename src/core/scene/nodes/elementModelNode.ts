@@ -133,6 +133,9 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
 
     constructor(name: string, id: string = uuidv4()) {
         super(name, 'elementModel', id);
+        // Never hit by its own box (the raycaster's per-node hook, as a ghost batch's): that box spans the whole model
+        // and would take every click aimed at what it holds. A ray hits its batches; elementOfHit names the element.
+        (this as { raycastNode?: () => null }).raycastNode = () => null;
     }
 
     // ---- What it holds ------------------------------------------------------------------------------------
@@ -298,6 +301,62 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         const chunk = this._elementChunks.find(c => c.node === node);
         return chunk ? elementAtIndex(chunk.ranges, triangle * 3) : -1;
     }
+
+    // ---- Bounds and picking ----------------------------------------------------------------------------------
+
+    private _unionBox = { min: vec3.create(), max: vec3.create() };
+    private _unionSphere = { center: vec3.create(), radius: 0 };
+
+    /**
+     * The world box round everything it draws: its batches' boxes together (hidden elements included, so the box
+     * does not jump as they come and go). With no batches yet (no data, or a bound model still loading), a node's
+     * unit box where it stands. A live reference, rewritten by the next call.
+     */
+    public override getBoundingBox(): { min: vec3, max: vec3 } {
+        if (!this._elementChunks.length) return super.getBoundingBox();
+        const { min, max } = this._unionBox;
+        vec3.set(min, Infinity, Infinity, Infinity);
+        vec3.set(max, -Infinity, -Infinity, -Infinity);
+        for (const chunk of this._elementChunks) {
+            const box = chunk.node.getBoundingBox();
+            vec3.min(min, min, box.min);
+            vec3.max(max, max, box.max);
+        }
+        return this._unionBox;
+    }
+
+    /**
+     * The world box round element `index`'s own triangles, or null for one with no geometry (or none drawn yet): what a
+     * viewer frames to show that one element. Read from its batches each call.
+     */
+    public elementBounds(index: number): { min: [number, number, number]; max: [number, number, number] } | null {
+        const min: [number, number, number] = [Infinity, Infinity, Infinity];
+        const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+        const p = vec3.create();
+        let found = false;
+        for (const span of this._spans) {
+            if (span.element !== index) continue;
+            const chunk = this._elementChunks[span.chunk];
+            const positions = chunk.model.geometry.positions;
+            const m = chunk.node.worldTransform;
+            for (let v = span.vertex, end = span.vertex + span.count; v < end; v++) {
+                vec3.set(p, positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+                vec3.transformMat4(p, p, m);
+                for (let a = 0; a < 3; a++) { if (p[a] < min[a]) min[a] = p[a]; if (p[a] > max[a]) max[a] = p[a]; }
+                found = true;
+            }
+        }
+        return found ? { min, max } : null;
+    }
+
+    public override getBoundingSphere(): { center: vec3; radius: number } {
+        if (!this._elementChunks.length) return super.getBoundingSphere();
+        const box = this.getBoundingBox();
+        vec3.lerp(this._unionSphere.center, box.min, box.max, 0.5);
+        this._unionSphere.radius = vec3.distance(box.min, box.max) / 2;
+        return this._unionSphere;
+    }
+
 
     // ---- How it draws ----------------------------------------------------------------------------------------
 

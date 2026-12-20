@@ -55,10 +55,11 @@ many are read. While the application runs, a [Data Binding](data.md#assets-from-
 capture in its place, from a server ([Splats from data](#splats-from-data)): the card then says what it shows and how
 its load is going.
 
-**Look** — how bright, how large and how faithful to the view the splats are drawn.
+**Look** — how the colours show, and how bright, how large and how faithful to the view the splats are drawn.
 
 | Setting | What it does |
 |---|---|
+| **Colours** | **Exact** (the default): the colours of the photographs the capture was made from, laid over the image after the tone mapping, so the scene's exposure, fog and bloom never change them; what is solid in front still hides them. **In the scene's light**: exposed and tone mapped with the rest of the scene, for a capture that should sit in its light. |
 | **Brightness** | A multiplier on every colour. |
 | **Splat scale** | A multiplier on every splat's size: below 1, the capture looks sharper and gappier. |
 | **View-dependent colour** | The highest harmonic degree drawn, 0 to 3 (the asset's own at most): 0 is one colour per splat whatever the angle, and the cheapest. |
@@ -75,7 +76,7 @@ its load is going.
 
 | Setting | What it does |
 |---|---|
-| **Crop** | Draw only what is inside a box. Switched on, the box starts round the whole capture, with handles on its six faces in the viewport: drag one to move that face. |
+| **Crop** | Draw only what is inside a box. Switched on, the box starts round the whole capture, with handles on its six faces in the viewport: drag one to move that face. The node is then as large as what the box leaves: framing it frames that, not the capture's far floaters. |
 | **Crop from** | The box's lower corner, in the capture's own metres. |
 | **Crop to** | Its upper corner. |
 

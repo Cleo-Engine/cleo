@@ -125,8 +125,11 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             'renderSelectionMask',
             // Element Models' edge buffer (ElementEdgePasses.render), over the transparents, after the resolve.
             'render',
-            // Gaussian splat captures (SplatPasses.drawNodes), among the transparents, after the resolve.
+            // Volume Scans (VolumeScanPasses.drawNodes), among the transparents, after the resolve.
             'drawNodes',
+            // Gaussian splat captures (SplatPasses._draw: in the scene's light, or into their Exact layer), among the
+            // transparents, after the resolve.
+            '_draw',
             // The batched sprite pass's raster projection, taken once per draw list (scene sprites and
             // Studio's icons, both after the resolve): every batch draws through it, and the batch planner
             // compares screen rectangles projected through it, so they match what the GPU rasterizes.

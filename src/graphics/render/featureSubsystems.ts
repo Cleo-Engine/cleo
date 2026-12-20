@@ -80,10 +80,10 @@ export function createNullPointClouds(): PointCloudSubsystem {
 // --- Gaussian splats (feature `splats`) ----------------------------------------------------------------------------
 
 /** What the renderer and the transparents use of the splat passes (render/splats.ts). */
-export type SplatSubsystem = Pick<SplatPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'pendingPipelines' | 'releaseAll'>;
+export type SplatSubsystem = Pick<SplatPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'compositeExact' | 'exactDrawn' | 'pendingPipelines' | 'releaseAll'>;
 
 export function createNullSplats(): SplatSubsystem {
-    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, pendingPipelines: 0, releaseAll() {} };
+    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, compositeExact() {}, exactDrawn: false, pendingPipelines: 0, releaseAll() {} };
 }
 
 // --- Volume scans (feature `volumeScans`) --------------------------------------------------------------------------

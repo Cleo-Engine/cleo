@@ -6,7 +6,7 @@
 // touch controls, the window title, the shader library. What the host does that the player does not: it owns
 // time (FixedTicker, deadline-driven), keeps per-tick timings, and never waits on a frame.
 
-import { bringAutoloads, CleoEngine, GiBakeRegistry, Logger, InputSystem, restrictFeatures, setAbsentFeatureNames, setGameHost, setSaveStore, createMemorySaveStore, setScriptProvider, setScriptModuleProvider, resetScriptModules } from 'cleo';
+import { bringAutoloads, CleoEngine, GiBakeRegistry, Logger, InputSystem, restrictFeatures, setAbsentFeatureNames, setGameHost, setSaveStore, createMemorySaveStore, setScriptProvider, setScriptModuleProvider, resetScriptModules, setDataSourceConfig } from 'cleo';
 import type { Scene } from 'cleo';
 import { FixedTicker, realScheduler, type Scheduler } from '../../../src/netsync';
 import { bufferSource } from '../../studio/src/player/gameSource';
@@ -111,6 +111,8 @@ export class HostRuntime {
         await engine.initialize();
         // Scripts may read actions; on the host nothing is ever pressed (remote players' input arrives in phase 4).
         InputSystem.instance.setMap(data.config?.input);
+        // The application's live data sources (the Live data feature), before a binding reads one, as the player sets them.
+        setDataSourceConfig(data.config?.data?.sources ?? []);
 
         // A new application: no script module evaluated for an application this process ran before may carry over.
         resetScriptModules();

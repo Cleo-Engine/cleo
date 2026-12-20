@@ -6,6 +6,8 @@ import { setDevice } from '../src/graphics/rhi/deviceHandle';
 import { Material } from '../src/graphics/material';
 import { Node } from '../src/core/scene/nodes/node';
 import { Scene } from '../src/core/scene/scene';
+import { Raycaster } from '../src/core/raycaster';
+import { vec3 } from 'gl-matrix';
 import { ElementModelNode, ELEMENT_CHUNK_PREFIX } from '../src/core/scene/nodes/elementModelNode';
 import { DataBindingNode } from '../src/core/scene/nodes/dataBindingNode';
 import { dataHub } from '../src/data/hub';
@@ -178,6 +180,39 @@ describe('an Element Model', () => {
         expect(node.elementOfHit(chunkA, 2)).toBe(2);
         expect(node.elementOfHit(chunkB, 1)).toBe(5);
         expect(node.elementOfHit(new Node('x'), 0)).toBe(-1);
+    });
+
+    it('is as big as its batches, so a view fits the whole model, and is never hit by its own box', () => {
+        const { scene, node } = building();
+        scene.root.updateTransforms();
+        // Batch A spans x 0..3.9 (four elements), batch B x 0..1.9; both y 0..1 on z = 0.
+        const box = node.getBoundingBox();
+        expect([...box.min]).toEqual([0, 0, 0]);
+        expect([box.max[0], box.max[1], box.max[2]].map(v => Math.round(v * 1000) / 1000)).toEqual([3.9, 1, 0]);
+        expect(node.getBoundingSphere().radius).toBeCloseTo(Math.hypot(3.9, 1) / 2, 5);
+        node.setPosition([10, 0, 0]);
+        scene.root.updateTransforms();
+        expect(node.getBoundingBox().min[0]).toBeCloseTo(10, 5);
+        // A ray at element 0 hits its batch at the surface, not a box of the model's own round its origin.
+        const ray = { origin: vec3.fromValues(10.2, 0.2, 5), direction: vec3.fromValues(0, 0, -1) };
+        const hits = Raycaster.raycast(ray as any, [node, ...node.children]);
+        expect(hits.length).toBeGreaterThan(0);
+        expect(hits.every(h => h.node !== node)).toBe(true);
+        expect(hits[0].distance).toBeCloseTo(5, 5);
+        expect(node.elementOfHit(hits[0].node, hits[0].triangle)).toBe(0);
+    });
+
+    it('gives each element its own box, where it is drawn', () => {
+        const { scene, node } = building();
+        node.setPosition([10, 0, 0]);
+        scene.root.updateTransforms();
+        // Element 2 is batch A's third triangle (x 2..2.9), element 5 batch B's second (x 1..1.9).
+        const round = (v: number[]) => v.map(x => Math.round(x * 1000) / 1000);
+        const wall = node.elementBounds(2)!;
+        expect(round(wall.min)).toEqual([12, 0, 0]);
+        expect(round(wall.max)).toEqual([12.9, 1, 0]);
+        expect(round(node.elementBounds(5)!.min)).toEqual([11, 0, 0]);
+        expect(node.elementBounds(99)).toBeNull();
     });
 
     it('is coloured by a Data Binding matching its elements by a property', () => {

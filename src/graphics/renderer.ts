@@ -697,7 +697,8 @@ export class Renderer {
                 get renderWidth() { return renderer._renderWidth; },
                 get thumbnailMode() { return renderer._thumbnailMode; },
                 get deferPipelines() { return renderer._pipelines.deferring; },
-            }, this._view, this._targets, this._passes, this._projection, this._subsystems)
+                get movieActive() { return renderer._movie.active; },
+            }, this._view, this._targets, this._passes, this._projection, this._subsystems, this._fullscreen)
                 ?? createNullSplats(),
             volumeScans: featureFactory<(...a: ConstructorParameters<typeof VolumeScanPasses>) => VolumeScanPasses>(RENDER_FACTORY.volumeScans)?.({
                 get renderHeight() { return renderer._renderHeight; },
@@ -3265,6 +3266,10 @@ export class Renderer {
         if (this._subsystems.volumeScans.exactDrawn && (this._debugViews.debugView === 'final' || paneTarget) && !this._movie.active)
             graph.addPass({ id: 'volumeScans.exact', scope: 'overlay',
                             execute: () => this._subsystems.volumeScans.compositeExact(paneTarget) });
+        // Gaussian Splats drawn in Exact colours (their default): their own display-referred layer, as the scans' is.
+        if (this._subsystems.splats.exactDrawn && (this._debugViews.debugView === 'final' || paneTarget) && !this._movie.active)
+            graph.addPass({ id: 'splats.exact', scope: 'overlay',
+                            execute: () => this._subsystems.splats.compositeExact(paneTarget) });
         if (this._overlays.overlayDrawn && (this._debugViews.debugView === 'final' || paneTarget) && !this._movie.active)
             graph.addPass({ id: 'overlay', scope: 'overlay',
                             execute: () => this._overlays.overlayCompositePass(paneTarget) });

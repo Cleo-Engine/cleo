@@ -5,7 +5,7 @@
 import { Vec3 } from '../core/scripting/fieldTypes';
 import { Choice } from '../core/properties/types';
 import { PointCloudNode, POINT_COLOR_MODES } from '../core/scene/nodes/pointCloudNode';
-import { SplatNode } from '../core/scene/nodes/splatNode';
+import { SPLAT_COLOURS, SplatNode } from '../core/scene/nodes/splatNode';
 import { declareProperties } from './declare';
 
 const COLOR_LABELS = ['Scan colour', 'Intensity', 'Height', 'Class'];
@@ -43,6 +43,7 @@ declareProperties(PointCloudNode, 'Point Cloud', [
 
 declareProperties(SplatNode, 'Gaussian Splats', [
     { title: 'Look', props: [
+        { key: 'colours', label: 'Colours', type: Choice([...SPLAT_COLOURS], ['Exact', 'In the scene\'s light']) },
         { key: 'brightness', label: 'Brightness', type: Number, min: 0, max: 10, step: 0.05 },
         { key: 'splatScale', label: 'Splat scale', type: Number, min: 0.01, max: 10, step: 0.01 },
         { key: 'shDegree', label: 'View-dependent colour', type: Number, min: 0, max: 3, step: 1, readout: v => v.toFixed(0) },

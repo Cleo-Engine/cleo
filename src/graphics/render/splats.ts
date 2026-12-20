@@ -6,8 +6,11 @@
 //               pages; then the draw order: on the GPU where it can sort (WebGPU, every frame the view moves, the
 //               draw's instance count written by the sort itself), else from the sort worker; and, when the view
 //               moved, the view-dependent colours are worked out again (splatColor.wgsl, one texel a splat)
-//   drawNodes   among the transparents, far to near with them (ForwardPass): premultiplied quads over the scene,
-//               depth tested and never written (splatDraw.wgsl)
+//   drawNodes   among the transparents, far to near with them (ForwardPass): premultiplied quads, depth tested and
+//               never written (splatDraw.wgsl). A node in the scene's light draws over the scene colour, exposed with it;
+//               an Exact one (the default: its colours as captured) into a layer of its own, with the scene's depth so
+//               what is solid still hides it, which compositeExact lays over the image after the tone mapping
+//   compositeExact  the post graph's step after the display resolve
 //
 // The pool. A node's data textures are SPLAT_PAGE (4096) texels wide and hold pages of SPLAT_PAGE splats: page p is
 // row p of the centres and colours, rows 2p and 2p+1 of the covariances, and so on for the harmonics. A tree node
@@ -24,10 +27,14 @@ import { frameStats } from '../renderStats';
 import { device } from '../rhi/deviceHandle';
 import type { CommandEncoder } from '../rhi/device';
 import type { Buffer as GpuBuffer, BindGroup, ComputePipeline, RenderPipeline, RenderTarget } from '../rhi/resources';
-import { BufferUsage, ShaderStage, type BlendState, type TextureFormat, type VertexBufferLayout } from '../rhi/types';
+import { BufferUsage, OVERLAY_COMPOSITE_BLEND, ShaderStage, type BlendState, type TextureFormat, type VertexBufferLayout } from '../rhi/types';
 import { ShaderManager } from '../systems/shaderManager';
 import { Texture } from '../texture';
+import { Framebuffer } from '../framebuffer';
 import { Logger } from '../../core/logger';
+import { sizedTarget } from './featureSubsystems';
+import { OverlayCompositeProgram } from './programs';
+import type { FullscreenPasses } from './fullscreenPasses';
 import type { FrameView } from './frameView';
 import type { FrameTargets } from './frameTargets';
 import type { PassEncoder } from './passEncoder';
@@ -45,12 +52,19 @@ export interface SplatPassesHost {
     readonly renderHeight: number;
     readonly thumbnailMode: boolean;
     readonly deferPipelines: boolean;
+    /** A movie render folds frames before the display resolve: an Exact node draws in the scene's light then. */
+    readonly movieActive: boolean;
 }
 
 /** Premultiplied over, destination alpha (the bloom mask) untouched. */
 const PREMULTIPLIED_KEEP_ALPHA: BlendState = {
     color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
     alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
+};
+/** Premultiplied over, coverage accumulated in alpha (the Exact layer, composited by its alpha). */
+const PREMULTIPLIED: BlendState = {
+    color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+    alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
 };
 
 /**
@@ -123,7 +137,8 @@ export class SplatPasses {
                 private readonly _targets: FrameTargets,
                 private readonly _passes: PassEncoder,
                 private readonly _projection: ViewProjection,
-                private readonly _sys: RenderSubsystems) {}
+                private readonly _sys: RenderSubsystems,
+                private readonly _fullscreen: FullscreenPasses) {}
 
     private readonly _nodes = new Map<SplatNode, SplatGpu>();
     private readonly _pipelines = new Map<string, RenderPipeline>();
@@ -132,6 +147,9 @@ export class SplatPasses {
     private _quad: GpuBuffer | null = null;
     private _frame = 0;
     private _failed = false;
+    /** The Exact nodes' layer: display-referred colours, laid over the image after the tone mapping. */
+    private _exactLayer: Framebuffer | null = null;
+    private _exactDrawn = false;
     private readonly _viewProj = mat4.create();
     private readonly _viewModel = mat4.create();
     private _drawLayout: VertexBufferLayout | null = null;
@@ -139,6 +157,9 @@ export class SplatPasses {
     private readonly _params = new ArrayBuffer(12 * 16);
 
     public get pendingPipelines(): number { return this._building.size; }
+
+    /** Whether an Exact node drew into its layer this frame: the post graph composites it then. */
+    public get exactDrawn(): boolean { return this._exactDrawn; }
 
     /** Whether this device sorts splats on the GPU (compute and indirect draws, and the sorter allows it). */
     private static get _gpuSorts(): boolean {
@@ -164,6 +185,7 @@ export class SplatPasses {
 
     /** Keep every node's pages, order and colours up to date for this view. */
     public prepare(scene: Scene): void {
+        this._exactDrawn = false;
         // A thumbnail or a probe draws no splats, and says nothing of which captures are still wanted.
         if (this._failed || this._host.thumbnailMode || this._view.capturing) return;
         const nodes = scene.splatNodes;
@@ -243,13 +265,45 @@ export class SplatPasses {
         }
     }
 
-    /** Draw `nodes` (far to near) over the scene colour, in a pass of their own. */
+    /**
+     * Draw `nodes` (far to near), in a pass of their own: those in the scene's light over the scene colour, the Exact
+     * ones into their layer.
+     */
     public drawNodes(nodes: readonly SplatNode[]): void {
         if (nodes.length === 0 || this._failed) return;
-        const target = this._targets.scene.renderTarget;
-        const pipeline = this._drawPipeline(target);
+        const exactAllowed = !this._host.movieActive && !this._host.thumbnailMode && !this._view.capturing;
+        const inScene: SplatNode[] = [], exact: SplatNode[] = [];
+        for (const node of nodes) (node.colours === 'exact' && exactAllowed ? exact : inScene).push(node);
+        if (inScene.length > 0) this._draw(inScene, this._targets.scene.renderTarget, false);
+        if (exact.length > 0) {
+            const layer = this._exactLayer = sizedTarget(this._exactLayer,
+                () => new Framebuffer({ colorAttachments: 1, colorTextureOptions: { mipMap: false, precision: 'high' }, depth: false }),
+                this._host.renderWidth, this._host.renderHeight);
+            // The layer's colour with the scene's live depth: what is solid in front hides a splat.
+            const target = device.createRenderTarget({
+                label: 'splats.exact', colorViews: [layer.colors[0].attachmentView],
+                depthView: this._targets.scene.depth.attachmentView,
+            });
+            this._draw(exact, target, true);
+        }
+    }
+
+    /** Lay the Exact layer over the resolved image (into the canvas, or a preview pane's own image). */
+    public compositeExact(target?: RenderTarget): void {
+        if (!this._exactDrawn || !this._exactLayer) return;
+        const pass = this._passes.beginFullscreenPass(target ?? this._passes.screenTarget(), 'splats.exact', false);
+        this._fullscreen.bind(pass, 'overlayComposite', OverlayCompositeProgram, [this._exactLayer.colors[0]], OVERLAY_COMPOSITE_BLEND);
+        this._passes.drawFullscreenAndEnd(pass);
+    }
+
+    private _draw(nodes: readonly SplatNode[], target: RenderTarget, exact: boolean): void {
+        const pipeline = this._drawPipeline(target, exact);
         if (!pipeline) return;
-        const pass = this._passes.beginFullscreenPass(target, 'splats', false, undefined, false);
+        // The Exact layer is cleared by the frame's first draw into it.
+        const first = exact && !this._exactDrawn;
+        const pass = exact ? this._passes.beginFullscreenPass(target, 'splats.exact', first, [0, 0, 0, 0], false)
+            : this._passes.beginFullscreenPass(target, 'splats', false, undefined, false);
+        if (exact) this._exactDrawn = true;
         const shaders = ShaderManager.Instance;
         pass.setPipeline(pipeline);
         shaders.bind('splatDraw');
@@ -262,7 +316,7 @@ export class SplatPasses {
             const gpu = this._nodes.get(node);
             if (!gpu) continue;
             const colour = node.drawnShDegree > 0 && gpu.resolved ? gpu.resolved : gpu.colour;
-            pass.setBindGroup(0, this._group(gpu, pipeline, colour));
+            pass.setBindGroup(0, this._group(gpu, pipeline, colour, exact));
             mat4.multiply(this._viewModel, camera.viewMatrix, node.worldTransform);
             shaders.setUniform('u_viewProj', this._viewProj);
             shaders.setUniform('u_viewModel', this._viewModel);
@@ -274,7 +328,8 @@ export class SplatPasses {
             shaders.setUniform('u_cropMin', [node.cropMin[0], node.cropMin[1], node.cropMin[2], node.cropEnabled ? 1 : 0]);
             shaders.setUniform('u_cropMax', [node.cropMax[0], node.cropMax[1], node.cropMax[2], 0]);
             shaders.setUniform('u_mode', [node.stream.header?.antialiased ? 1 : 0, 0, 0, 0]);
-            shaders.setUniform('u_splatFrag', [this._view.preExposure, 0, 0, 0]);
+            // In the scene's light a colour is radiance, pre-exposed like every other; Exact, it is the display's own.
+            shaders.setUniform('u_splatFrag', [exact ? 1 : this._view.preExposure, 0, 0, 0]);
             pass.setVertexBuffer(0, gpu.order);
             if (gpu.sortedOnGpu && gpu.gpuSort) {
                 pass.setIndexBuffer(this._quadIndices(), 'uint16');
@@ -291,6 +346,8 @@ export class SplatPasses {
     public releaseAll(): void {
         for (const [node, gpu] of this._nodes) { this._release(gpu); node.sorter.release(); node.stream.forgetUploaded(); }
         this._nodes.clear();
+        this._exactLayer?.destroy();
+        this._exactLayer = null;
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -629,8 +686,9 @@ export class SplatPasses {
         return !(Math.hypot(eye[0] - e[0], eye[1] - e[1], eye[2] - e[2]) <= distance * COLOUR_MOVE_SHARE);
     }
 
-    private _group(gpu: SplatGpu, pipeline: RenderPipeline, colour: Texture): BindGroup {
-        const key = colour === gpu.resolved ? 'draw:resolved' : 'draw:base';
+    private _group(gpu: SplatGpu, pipeline: RenderPipeline, colour: Texture, exact: boolean): BindGroup {
+        // A group is made for one pipeline's layout: the Exact draw's own pipeline has its own.
+        const key = `${exact ? 'exact' : 'draw'}:${colour === gpu.resolved ? 'resolved' : 'base'}`;
         let group = gpu.groups.get(key);
         if (!group) {
             group = device.createBindGroup({
@@ -646,15 +704,15 @@ export class SplatPasses {
         return group;
     }
 
-    private _drawPipeline(target: RenderTarget): RenderPipeline | null {
+    private _drawPipeline(target: RenderTarget, exact = false): RenderPipeline | null {
         const color = target.colorViews[0].texture.format;
         const depth = target.depthView?.texture.format;
-        const key = `draw|${color}|${depth ?? '-'}`;
+        const key = `draw|${exact ? 'exact' : 'scene'}|${color}|${depth ?? '-'}`;
         return this._obtain(key, 'splatDraw', SplatDrawProgram, () => ({
             vertexLayouts: [this._orderLayout()],
             primitive: { topology: 'triangle-list' as const, cullMode: 'none' as const, frontFace: 'ccw' as const },
             ...(depth ? { depthStencil: { format: depth, depthWriteEnabled: false, depthCompare: 'less-equal' as const } } : {}),
-            colorTargets: [{ format: color, blend: PREMULTIPLIED_KEEP_ALPHA }],
+            colorTargets: [{ format: color, blend: exact ? PREMULTIPLIED : PREMULTIPLIED_KEEP_ALPHA }],
         }));
     }
 

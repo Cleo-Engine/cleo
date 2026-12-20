@@ -66,7 +66,7 @@ says what it shows and how its load is going.
 | **Eye-dome radius (px)** | How far around each point it looks. |
 | **Point budget** | The most points drawn at once. More is more detail and more work for the graphics card. |
 | **Detail** | How fine to go: above 1, more points come in while they are already close on screen; below 1, fewer. |
-| **Crop** | Draw only what is inside a box. Switched on, the box starts round the whole cloud, with handles on its six faces in the viewport: drag one to move that face. **Fit to the cloud**, under the crop rows, puts it round the whole cloud again. |
+| **Crop** | Draw only what is inside a box. Switched on, the box starts round the whole cloud, with handles on its six faces in the viewport: drag one to move that face. **Fit to the cloud**, under the crop rows, puts it round the whole cloud again. The node is then as large as what the box leaves: framing it (F, a viewer's Fit) frames that. |
 | **Crop from** | The box's lower corner, in the cloud's own metres. |
 | **Crop to** | Its upper corner. |
 | **Gradient** | The colours of the Height and Intensity modes, low to high. |

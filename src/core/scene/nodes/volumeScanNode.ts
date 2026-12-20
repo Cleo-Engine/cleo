@@ -1,3 +1,4 @@
+import { cropKey, croppedBounds } from "./cropBounds";
 import { v4 as uuidv4 } from 'uuid';
 import { mat4, vec3 } from 'gl-matrix';
 import { Node } from "./node";
@@ -443,10 +444,12 @@ export class VolumeScanNode extends Node implements BoundAssetTarget {
     // ---- Bounds and picking ----------------------------------------------------------------------------------------
 
     public override getBoundingBox(): { min: vec3, max: vec3 } {
-        const bounds = this.localBounds();
-        if (!bounds) return super.getBoundingBox();
-        const key = `${this.transformVersion}|${this.stream.assetId}`;
+        const whole = this.localBounds();
+        if (!whole) return super.getBoundingBox();
+        const key = `${this.transformVersion}|${this.stream.assetId}|${cropKey(this)}`;
         if (key !== this._boxKey) {
+            // What it draws: the scan's box, cut to the clip box while that is on.
+            const bounds = croppedBounds(whole.min, whole.max, this);
             const m = this.worldTransform;
             vec3.set(this._box.min, Infinity, Infinity, Infinity);
             vec3.set(this._box.max, -Infinity, -Infinity, -Infinity);
