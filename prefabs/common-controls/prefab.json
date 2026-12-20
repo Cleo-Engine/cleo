@@ -1,0 +1,206 @@
+{
+  "id": "cleo.common-controls",
+  "version": "1.0.0",
+  "name": "Common Controls",
+  "summary": "The cameras and tools a viewer is made of: orbit, fly, map and walk through; inspect, measure, saved views and numbered hotspots. They work together, and any one works alone.",
+  "category": "tool",
+  "tags": [
+    "viewer",
+    "camera",
+    "orbit",
+    "fly",
+    "map",
+    "walkthrough",
+    "inspect",
+    "select",
+    "measure",
+    "viewpoint",
+    "toolbar",
+    "hotspot",
+    "tour",
+    "navigation"
+  ],
+  "author": {
+    "name": "Cleo",
+    "url": "https://cleoengine.com"
+  },
+  "license": {
+    "id": "CC0-1.0",
+    "name": "CC0 1.0 Universal",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false,
+    "commercialUse": true
+  },
+  "folder": "Common Controls",
+  "minStudio": "1.3.1",
+  "order": 10,
+  "docsPage": "prefabs/common-controls",
+  "entries": [
+    {
+      "template": "Orbit Camera",
+      "label": "Orbit Camera",
+      "summary": "Turn round a point: drag to turn, right-drag to slide, the wheel to zoom toward the pointer.",
+      "placement": "copy",
+      "primary": true
+    },
+    {
+      "template": "Fly Camera",
+      "label": "Fly Camera",
+      "summary": "Fly where you look: drag to look, WASD to fly, E and Q to rise and sink.",
+      "placement": "copy"
+    },
+    {
+      "template": "Map Camera",
+      "label": "Map Camera",
+      "summary": "Look down on the ground: drag to slide it, right-drag to turn and tilt.",
+      "placement": "copy"
+    },
+    {
+      "template": "Walkthrough Visitor",
+      "label": "Walkthrough Visitor",
+      "summary": "Walk through at eye height. Dropped as a Start Point: the visitor starts there.",
+      "placement": "spawn"
+    },
+    {
+      "template": "Viewpoints Bar",
+      "label": "Viewpoints Bar",
+      "summary": "Home, fit, a button per viewpoint and per camera, orthographic, measure, fullscreen.",
+      "placement": "copy"
+    },
+    {
+      "template": "Viewpoint",
+      "label": "Viewpoint",
+      "summary": "A saved view: place it like a camera; the bar gives it a button.",
+      "placement": "copy"
+    },
+    {
+      "template": "Inspector",
+      "label": "Inspector",
+      "summary": "Hover to outline and name, click to select: a card with focus, hide and isolate.",
+      "placement": "copy"
+    },
+    {
+      "template": "Measure Tool",
+      "label": "Measure Tool",
+      "summary": "M turns it on: click one surface, then another.",
+      "placement": "copy"
+    },
+    {
+      "template": "Hotspot",
+      "label": "Hotspot",
+      "summary": "A numbered pin: drag one onto each point.",
+      "placement": "copy"
+    }
+  ],
+  "companions": [
+    {
+      "template": "Hotspot Card",
+      "label": "Hotspot Card",
+      "placement": "copy",
+      "why": "The card a hotspot opens, with Previous and Next: drag it into the scene once."
+    }
+  ],
+  "controls": [
+    {
+      "action": "View Drag",
+      "does": "Orbit: turn round. Fly: look round. Map: slide the ground"
+    },
+    {
+      "action": "View Drag Alt",
+      "does": "Orbit: slide the point. Fly: look round. Map: turn and tilt"
+    },
+    {
+      "action": "View Zoom",
+      "does": "Zoom toward the pointer. Fly: a step, or the speed while dragging"
+    },
+    {
+      "action": "View Pinch",
+      "does": "Zoom"
+    },
+    {
+      "action": "View Move",
+      "does": "Slide along the ground. Fly: fly forward, back and sideways"
+    },
+    {
+      "action": "View Lift",
+      "does": "Fly: rise and sink"
+    },
+    {
+      "action": "View Fit",
+      "does": "Fit everything in view"
+    },
+    {
+      "action": "View Home",
+      "does": "Back to where it started"
+    },
+    {
+      "action": "View Faster",
+      "does": "Move faster while held"
+    },
+    {
+      "action": "View Select",
+      "does": "Select; place a measure's end; walk to the floor tapped"
+    },
+    {
+      "action": "View Measure",
+      "does": "Turn measuring on and off"
+    },
+    {
+      "action": "View Measure Mode",
+      "does": "Measure: the next mode (distance, height, angle, area)"
+    },
+    {
+      "action": "Submit",
+      "does": "Measure: close an area"
+    },
+    {
+      "action": "Move",
+      "does": "Walkthrough: walk"
+    },
+    {
+      "action": "Look",
+      "does": "Walkthrough: look round (drag)"
+    },
+    {
+      "action": "Sprint",
+      "does": "Walkthrough: run while held"
+    },
+    {
+      "action": "Jump",
+      "does": "Walkthrough: jump"
+    },
+    {
+      "action": "Hotspot Next",
+      "does": "The next hotspot"
+    },
+    {
+      "action": "Hotspot Previous",
+      "does": "The hotspot before"
+    },
+    {
+      "action": "Cancel",
+      "does": "Let the selection go, put the card away, clear a measurement"
+    }
+  ],
+  "actions": [
+    "View Drag",
+    "View Drag Alt",
+    "View Zoom",
+    "View Pinch",
+    "View Look",
+    "View Move",
+    "View Lift",
+    "View Faster",
+    "View Fit",
+    "View Home",
+    "View Focus",
+    "View Select",
+    "View Measure",
+    "View Measure Mode",
+    "Hotspot Next",
+    "Hotspot Previous"
+  ],
+  "include": [
+    "/Prefabs/Common Controls/Core"
+  ]
+}

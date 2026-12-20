@@ -1,0 +1,17 @@
+{
+  "cleo": 1,
+  "guid": "a78aa772a7732eb5a4eec8a7c3c776d3",
+  "kind": "script",
+  "created": 1797748195419,
+  "record": {
+    "id": "a78aa772a7732eb5a4eec8a7c3c776d3",
+    "name": "Measure Overlay",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "module",
+    "variables": [],
+    "reflect": 3
+  }
+}

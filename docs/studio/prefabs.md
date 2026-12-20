@@ -121,22 +121,13 @@ the download of a Cleo prefab against the checksum its catalogue lists.
 
 ## Viewers
 
-The **Cameras** and **Tools** prefabs make an application for looking at something rather than playing it: a product
-shown from every side, a building walked through, a site seen from above. A camera moves the view; tools work in it;
-they share the [Viewer Core](../prefabs/viewer-core.md) kit, so any of them goes with any other. What each kind of
-viewer usually puts together:
-
-| Viewer | Camera | Tools |
-|---|---|---|
-| A product, a configurator | [Orbit Camera](../prefabs/orbit-camera.md), turning by itself when left alone, panning off | [Hotspots](../prefabs/hotspots.md), [Viewpoints](../prefabs/viewpoints.md) for its best views |
-| A building, a machine, a model to inspect | [Orbit Camera](../prefabs/orbit-camera.md), with a [Walkthrough](../prefabs/walkthrough.md) to go inside | [Inspector](../prefabs/inspector.md), [Measure](../prefabs/measure.md), [Viewpoints](../prefabs/viewpoints.md) |
-| An interior to walk through | [Walkthrough](../prefabs/walkthrough.md), with an [Orbit Camera](../prefabs/orbit-camera.md) for an overview | [Viewpoints](../prefabs/viewpoints.md) as a tour, [Hotspots](../prefabs/hotspots.md) |
-| A site, a plan, a city | [Map Camera](../prefabs/map-camera.md) | [Inspector](../prefabs/inspector.md), [Viewpoints](../prefabs/viewpoints.md) |
-| A large scan or level | [Fly Camera](../prefabs/fly-camera.md) | [Measure](../prefabs/measure.md), [Viewpoints](../prefabs/viewpoints.md) |
-
-Drop one camera, then the tools; with two cameras or more, the viewpoints bar switches between them. Every camera fits
-what the scene draws when it starts, goes home, flies to a viewpoint, and answers the same touch gestures: one finger
-turns, a pinch zooms, two fingers slide.
+**Common Controls**, in the **Tools** category, makes an application for looking at something rather than playing it:
+a product shown from every side, a building walked through, a site seen from above. It holds the cameras (Orbit, Fly,
+Map, and a Walkthrough visitor) and the tools that work in their view (Inspector, Measure, a Viewpoints bar and
+Hotspots). Each is a row of its Contents, dragged on its own: drop one camera, then the tools. With two cameras or
+more, the viewpoints bar switches between them. Every camera fits what the scene draws when it starts, goes home,
+flies to a viewpoint, and answers the same touch gestures: one finger turns, a pinch zooms, two fingers slide. Its
+docs page, [Common Controls](../prefabs/common-controls.md), says what each kind of viewer puts together.
 
 ## Network
 
@@ -152,10 +143,6 @@ the server starts: see `prefabs/README.md` there.
 - [First Person](../prefabs/first-person.md), [First Person Shooter](../prefabs/first-person-shooter.md),
   [Third Person](../prefabs/third-person.md), [Third Person Shooter](../prefabs/third-person-shooter.md),
   [Third Person Fine Motion](../prefabs/third-person-fine-motion.md)
-- [Orbit Camera](../prefabs/orbit-camera.md), [Fly Camera](../prefabs/fly-camera.md), [Map Camera](../prefabs/map-camera.md),
-  [Walkthrough](../prefabs/walkthrough.md)
-- [Inspector](../prefabs/inspector.md), [Viewpoints](../prefabs/viewpoints.md), [Hotspots](../prefabs/hotspots.md),
-  [Measure](../prefabs/measure.md)
-- The kits: [Gameplay Core](../prefabs/gameplay-core.md), [Shooter Core](../prefabs/shooter-core.md),
-  [Viewer Core](../prefabs/viewer-core.md)
+- [Common Controls](../prefabs/common-controls.md): the viewer cameras and tools
+- The kits: [Gameplay Core](../prefabs/gameplay-core.md), [Shooter Core](../prefabs/shooter-core.md)
 - [Asset sources](asset-sources.md), [Addons](addons.md), [Templates](scene-authoring.md)

@@ -12,6 +12,27 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Common Controls: a viewer's cameras and tools in one prefab.** The Orbit, Fly and Map cameras, the Walkthrough
+  visitor, the Inspector, the Measure tool, the Viewpoints bar and its Viewpoints, and Hotspots with their card are one
+  prefab, **Common Controls**, in the Prefabs tab's **Tools**. Each is a row of its Contents, dragged on its own, and
+  they work together: the bar gives every camera a button and turns measuring on. It replaces the nine viewer prefabs
+  and the Viewer Core kit they shared. Everything installs under `/Prefabs/Common Controls`, and a script of your own
+  imports the shared code from `@/Prefabs/Common Controls/Core/Scripts/` (Viewer Camera, Viewer Events, Pointer
+  Gesture, Framing, View Space). The bar has new icons. Fit, Focus, Measure and the Inspector now see volume scans and
+  Element Models: they framed and picked nothing on a scan, and a click on a BIM model selected one of its hidden
+  batches rather than the model. A viewer camera keeps what it looks at inside its clip range (a fit to a site a
+  kilometre across showed nothing past the Camera's 100 m far plane), and one that starts by fitting fits again while
+  what the scene draws grows or shrinks (a point cloud still arriving, a capture cropped as it arrives), until it is
+  moved. A measurement is drawn on the screen over the view, after everything has moved in a frame, so it reads the
+  same inside a see-through volume scan and never trails the camera: rounded bands with a dark edge, an end that
+  glides after the pointer, an angle's arc, and a ruler along a distance or a height, its marks a tenth of a metre on
+  a short line and a half metre, metre or 5 m as it grows, numbered where they fit (**Show scale**, **Scale gap**).
+  Its parts' looks are under the tool's `Overlay/Styles`. Measure has four modes, picked from buttons above the bar or with
+  N: a distance, a height (a vertical leg), the angle at a point, and an area of up to sixteen points on their own
+  plane, with its perimeter. A drag in the view holds the mouse while it lasts (**Capture drag**), so a long turn
+  never stops at the screen's edge, and the cursor comes back where the drag began. The bar's **Show measure** hides
+  its Measure button for a scene with a toolbar of its own.
+
 - **Import a batch of animation files in one review.** Every file of a selection is reviewed at once,
   grouped by the skeleton it was exported from. Files from the same character are one group even when each export
   numbers its bones differently. A group whose bones a skeleton asset already has (the character's own first) goes

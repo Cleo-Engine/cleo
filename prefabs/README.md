@@ -14,15 +14,7 @@ for its author.
 | `third-person` | Third Person | Gameplay Core |
 | `third-person-shooter` | Third Person Shooter | Third Person, Shooter Core |
 | `third-person-fine-motion` | Third Person Fine Motion | Third Person |
-| `viewer-core` | Viewer Core (a kit) | |
-| `orbit-camera` | Orbit Camera | Viewer Core |
-| `fly-camera` | Fly Camera | Viewer Core |
-| `map-camera` | Map Camera | Viewer Core |
-| `walkthrough` | Walkthrough | Viewer Core |
-| `inspector` | Inspector | Viewer Core |
-| `viewpoints` | Viewpoints | Viewer Core |
-| `hotspots` | Hotspots | Viewer Core |
-| `measure` | Measure | Viewer Core |
+| `common-controls` | Common Controls | |
 
 Beside the project, each folder holds:
 
