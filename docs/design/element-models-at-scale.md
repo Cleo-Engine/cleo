@@ -134,7 +134,8 @@ are zeros) and draws its type materials by box projection, so 32 of them hold no
 attributes and copies of the indices, between 120 and 190 bytes a vertex measured.
 
 **All six in one published application** (smoke, WebGPU, one GPU, 1280 x 720): 1.9M vertices, 119 MB of GPU buffers,
-a 236 MB JavaScript heap and a renderer process of 400 to 530 MB; the application ships 16.5 MB. Every view draws at the
+a 236 MB JavaScript heap and a renderer process of 330 to 530 MB; the application ships 9.5 MB with the shaders its
+program list names (16.5 MB with every shader). Every view draws at the
 display's 8.3 ms. The first model streamed from an element file (3.3 MB) shows its first batch after 0.10 s and is whole
 after 0.13 s.
 
@@ -154,9 +155,16 @@ after 0.13 s.
 The same element count as boxes (2.4M vertices) drew in 8.4 ms: a hundred thousand real elements are vertex-bound, and
 their buffers, not their draw calls, are what limits a model.
 
-On the default backend the smoke application took 80 s to show its first frame, synthetic or real, and logged
-"WebGL: too many errors"; on WebGPU it starts in 1.5 to 7 s. That is the smoke's WebGL path, not these models: worth a
-look of its own.
+On WebGL 2 (the player's backend when an application names none, as the smoke's does) the smoke application took about
+80 s to start on Windows, synthetic or real, where WebGPU took 1.5 to 7 s. None of it was the models. The smoke shipped
+the whole shader library with no program list, so the player built every variant there is, and ANGLE compiles the PBR
+programs' Extras variants (137 to 148 KB of GLSL each, skinned or not, with parallax or not) in 53 to 60 s the first time
+and the largest in about 35 s on later launches; the shader sweep held the scene until they were in. The smoke now names
+its programs as a publish does (collectPrograms: 47 of them), and starts on WebGL 2 in 15 s. An application whose
+materials use Extras still pays those compiles on WebGL 2. Its "WebGL: too many errors" was no error at all: auto
+exposure's readback logged a Chromium performance warning on every read ("READ-usage buffer was written, then fenced,
+but written again before being read back"), and after 256 of them Chromium reports nothing more for the context. A
+pack buffer now gets fresh storage for each read (webgl2Device.ts `_takePackBuffer`), and the warnings are gone.
 
 ## Limits and later work
 

@@ -159,7 +159,7 @@ server.close();
 
 const report = JSON.parse(readFileSync(path.join(out, 'report.json'), 'utf8'));
 if (!report || report.error || report.views.length < VIEWS.length) { console.error('FAIL', report?.error ?? (report ? `the application stopped after ${report.views.length} of ${VIEWS.length} views` : 'no report'), '\n' + (report?.log ?? []).join('\n')); process.exit(1); }
-console.log(`started in ${report.startS.toFixed(1)} s; ${madeInfo.buildings} x ${madeInfo.elements} elements, ${madeInfo.batches} batches, ${(madeInfo.vertices / 1e6).toFixed(1)}M vertices, ${(madeInfo.triangles / 1e6).toFixed(1)}M triangles; feed ${rate} records/s while a heat map shows`);
+console.log(`started in ${report.startS.toFixed(1)} s; ${madeInfo.buildings} x ${madeInfo.elements} elements, ${madeInfo.batches} batches, ${(madeInfo.vertices / 1e6).toFixed(1)}M vertices, ${(madeInfo.triangles / 1e6).toFixed(1)}M triangles, ${madeInfo.programs} shader programs; feed ${rate} records/s while a heat map shows`);
 if (real) for (const m of madeInfo.models) console.log(`  ${m.name}: ${m.elements} elements, ${m.fileMB} MB file, ${m.savedMB} MB as a project folder saves it`);
 const shaded = report.views.find(v => v.name === 'shaded') ?? report.views[0];
 console.log(`memory: ${shaded?.gpuMB} MB of GPU buffers (vertices, indices, element states), JavaScript heap ${shaded?.heapMB} MB, renderer process ${report.rendererMB} MB; published, the application ships ${madeInfo.shippedMB} MB`);

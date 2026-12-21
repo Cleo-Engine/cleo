@@ -12,6 +12,7 @@ import { packDataBinForPlay, packDataBinV3 } from '../../applications/studio/src
 import { encodeChunk } from '../../applications/studio/src/features/publish/chunkCodec';
 import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/studio/src/features/publish/playerManifest';
 import { selectShaders } from '../../applications/studio/src/features/publish/shaderSelection';
+import { collectPrograms } from '../../applications/studio/src/features/publish/collectProgramUsage';
 import { programModules } from '../../src/graphics/render/programs';
 import { enabledFeatures } from '../../src/modules/catalog';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillAppPage } from '../../src/core/screens/cleoPage';
@@ -199,8 +200,13 @@ export async function writeElementSmoke(out: string, buildings: number, elements
             features: [...enabledFeatures([])].sort(),
             data: { sources: [{ id: 'twin', name: 'Twin', transport: 'page', key: 'id' }, { id: 'content', name: 'Content', transport: 'page', key: 'id' }] },
         },
-        shaderLibrary: selectShaders(library, { programs: undefined, programModules: programModules(), webgl2: true, leaveOut: new Set() }),
     };
+    // The programs the application draws with, worked out from its scene, settings and scripts as a publish works them
+    // out (buildMultiSceneAppData): the player builds those at boot and the variants of no others ship. Without a list
+    // it built every variant there is, and on WebGL 2 waited a minute for PBR's Extras ones that nothing here draws.
+    const programs = collectPrograms({ scenes: data.scenes }, data.config.render, [driver(ids), PROGRESSIVE]);
+    data.config.graphics.programs = programs;
+    data.shaderLibrary = selectShaders(library, { programs, programModules: programModules(), webgl2: true, leaveOut: new Set() });
     const parts = playerFeaturesFor(data.config, build);
     const files = playerFilesFor(build, parts);
     for (const f of files) {
@@ -220,7 +226,7 @@ export async function writeElementSmoke(out: string, buildings: number, elements
     writeFileSync(path.join(dir, 'data.bin'), new Uint8Array(packed.buffer));
     writeFileSync(path.join(dir, 'app.scripts.js'), `window.CLEO_APP_SCRIPTS = { driver: ${driver(ids)}, streamBinding: ${PROGRESSIVE} };\nwindow.CLEO_APP_MODULES = {};\n`);
     return {
-        buildings: shown.length, elements: Math.round(ids.reduce((n, l) => n + l.length, 0) / shown.length), batches, vertices, triangles,
+        programs: programs.length, buildings: shown.length, elements: Math.round(ids.reduce((n, l) => n + l.length, 0) / shown.length), batches, vertices, triangles,
         models: shown.map((m, i) => ({ name: m.name, elements: ids[i].length, fileMB: m.fileMB, savedMB: m.savedMB })),
         bounds: all, firstBounds: { min: boxes[0].min.map((v, a) => v + placed[0][a]), max: boxes[0].max.map((v, a) => v + placed[0][a]) },
         streamBounds: { min: streamedBox.min.map((v, a) => v + streamAt[a]), max: streamedBox.max.map((v, a) => v + streamAt[a]) },
