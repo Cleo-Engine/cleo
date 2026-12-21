@@ -201,7 +201,7 @@ export class DecalPasses {
                         targets: 0,
                         vertex: 'model',
                         // Written for the terrain program, whatever draws it — see `_renderShadowCasters`.
-                        builtFor: material.type,
+                        builtFor: chunk.model.vertexProgram,
                     });
                     if (pipeline !== bound) {
                         this._shaderManager.bind('shadowMap');
@@ -277,8 +277,9 @@ export class DecalPasses {
                 depthStencil: DEPTH_WRITE,
                 targets: 0,
                 vertex: skinned ? 'model+skin' : 'model',
-                // The buffer under it was written for the material the node wears; see `_renderShadowCasters`.
-                builtFor: material.type,
+                // The buffer under it was written for the material the node wears (Model.vertexProgram); see
+                // `_renderShadowCasters`.
+                builtFor: model.vertexProgram,
                 target: target.renderTarget,
             });
             if (!pipeline) continue;

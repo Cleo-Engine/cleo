@@ -275,26 +275,31 @@ describe('an Element Model', () => {
         setDataSourceConfig([]);
     });
 
-    it('holds no texture coordinates or tangent frame for its batches, and packs zeros where the PBR vertex has room', () => {
+    it('holds no texture coordinates or tangent frame for its batches: its vertex is its position and normal', () => {
         const { node } = building();
         const [a] = chunkModels(node);
+        const [ghost] = ghostModels(node);
         const g = a.geometry;
         // The saved model had texture coordinates (zeros, as saved before); the batch keeps none, and works out no tangents.
         expect(g.uvs.length).toBe(0);
         expect(g.tangents.length).toBe(0);
         expect(g.bitangents.length).toBe(0);
-        const packed = g.getData(['position', 'normal', 'uv', 'tangent', 'bitangent']);
-        expect(packed.length).toBe(g.vertexCount * 14);
-        // Vertex 1: its position and normal, then eight zeros.
-        expect(Array.from(packed.subarray(14, 28))).toEqual([0.9, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0].map(v => Math.fround(v)));
-        expect(g.packedFloats(['position', 'normal', 'uv', 'tangent', 'bitangent'])).toBe(14);
+        // Its buffer is written for the element programs' vertex, which every pass drawing it names (Model.vertexProgram).
+        expect(a.vertexProgram).toBe('pbrElement');
+        expect(ghost.vertexProgram).toBe('pbrElement');
+        expect(g.packedFloats(['position', 'normal'])).toBe(6);
+        // An element program from an older shader library still declares a uv and a tangent frame: zeros fill their place.
+        expect(g.getData(['position', 'normal', 'uv', 'tangent', 'bitangent']).length).toBe(g.vertexCount * 14);
+        // A model of no Element Model keeps its material's.
+        a.elementDraw = null;
+        expect(a.vertexProgram).toBe('pbr');
     });
 
-    it('says what its batches hold on the GPU: vertices as the PBR programs pack them, indices and element states', () => {
+    it('says what its batches hold on the GPU: their position and normal, indices and element states', () => {
         const { node } = building();
-        // Two batches of 12 and 6 vertices, one triangle an element: position, normal, uv, tangent and bitangent are
-        // 14 floats a vertex, 16-bit indices, 4 bytes of element state a vertex.
-        const batchBytes = (vertices: number) => vertices * 14 * 4 + vertices * 2 + vertices * 4;
+        // Two batches of 12 and 6 vertices, one triangle an element: a position and a normal are 6 floats a vertex,
+        // 16-bit indices, 4 bytes of element state a vertex.
+        const batchBytes = (vertices: number) => vertices * 6 * 4 + vertices * 2 + vertices * 4;
         expect(node.gpuBytes).toBe(batchBytes(12) + batchBytes(6));
     });
 });

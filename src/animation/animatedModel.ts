@@ -756,6 +756,9 @@ export class AnimatedModel {
     public get mesh(): Mesh { return this._mesh; }
     /** The first material. Assigning replaces it, leaving any further submesh materials alone. */
     public get material(): Material { return this._materials[0]; }
+
+    /** The program its vertex buffer is written for (Model.vertexProgram): its material's, skinned or not. */
+    public get vertexProgram(): string { return this.material.type; }
     public set material(material: Material) { this._materials[0] = material; }
     public get materials(): Material[] { return this._materials; }
     public set materials(materials: Material[]) { if (materials.length) this._materials = materials; }

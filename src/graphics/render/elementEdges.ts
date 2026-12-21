@@ -114,7 +114,7 @@ export class ElementEdgePasses {
             const mark = (node as ModelNode & ElementEdgeMarked).elementEdges!;
             const model = node.model;
             const pipeline = this._pipelines.get('elementEdges', ElementEdgesProgram, {
-                depthStencil: DEPTH_WRITE, vertex: 'model', builtFor: model.material.type, targets: 2, cullMode: 'none',
+                depthStencil: DEPTH_WRITE, vertex: 'model', builtFor: model.vertexProgram, targets: 2, cullMode: 'none',
             });
             pass.setPipeline(pipeline);
             shaders.setUniform('u_model', node.drawnTransform(this._scratch));

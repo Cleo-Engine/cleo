@@ -393,7 +393,7 @@ export class GeometryPass {
             targets: GBUFFER_TARGETS,
             topology: material.config.wireframe ? 'line-list' : 'triangle-list',
             vertex: 'model+instance',
-            builtFor: material.type,
+            builtFor: first.model.vertexProgram,
         });
         if (!pipeline) return;
         pass.setPipeline(pipeline);

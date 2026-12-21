@@ -505,9 +505,9 @@ export class EditorOverlays {
             const drawModel = (node: ModelNode, only: readonly number[] | undefined) => {
                 const model = node.model;
                 const transform = node.drawnTransform(this._maskModelScratch);
-                if (!only && !node.hiddenSubmeshes) { drawWith(model.mesh, model.material.type, transform); return; }
+                if (!only && !node.hiddenSubmeshes) { drawWith(model.mesh, model.vertexProgram, transform); return; }
                 const ranges = drawRanges(model);
-                pipelineFor(model.material.type);
+                pipelineFor(model.vertexProgram);
                 this._shaderManager.setUniform('u_model', transform);
                 for (const i of only ?? ranges.map((_, k) => k)) {
                     const r = ranges[i];

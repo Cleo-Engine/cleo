@@ -1342,8 +1342,9 @@ export class ShadowPasses {
                 targets: 0,
                 vertex: skinned ? 'model+skin' : 'model',
                 // The shadow programs declare only position, but the buffer under them was written for
-                // whatever material the node wears — 20 bytes for an unlit caster, 56 for a lit one.
-                builtFor: material.type,   // skinned too — see `GeometryPass._drawGeometryNode`
+                // whatever material the node wears — 20 bytes for an unlit caster, 56 for a lit one, 24 for an
+                // Element Model batch (Model.vertexProgram).
+                builtFor: model.vertexProgram,   // skinned too — see `GeometryPass._drawGeometryNode`
                 // Resolved outside any pass. A depth-only pipeline takes no colour formats from it.
                 target: this.shadowCascadeFBO.renderTarget,
             });
@@ -2005,7 +2006,7 @@ export class ShadowPasses {
                 depthStencil: ShadowPasses.shadowDepthFor('none'),
                 targets: 0,
                 vertex: state.skinned ? 'model+skin' : 'model',
-                builtFor: state.material.type,
+                builtFor: state.model.vertexProgram,
                 target: this.shadowCascadeFBO.renderTarget,
             });
         }
@@ -2117,7 +2118,7 @@ export class ShadowPasses {
                         : m.config.side === 'back' ? 'front' : 'back';
                     const pipeline = this._pipelines.get(program, TINT_PROGRAMS[program], {
                         cullMode, blend: phase === 1 ? TINT_CAUSTIC_BLEND : TINT_MULTIPLY_BLEND, targets: 1,
-                        vertex: skinned ? 'model+skin' : 'model', builtFor: m.type, target,
+                        vertex: skinned ? 'model+skin' : 'model', builtFor: model.vertexProgram, target,
                     });
                     if (pipeline !== bound) {
                         pass.setPipeline(pipeline);

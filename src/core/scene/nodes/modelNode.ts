@@ -147,7 +147,8 @@ export class ModelNode extends Node implements BoundAssetTarget {
     }
 
     public initializeModel(): void {
-        const shader = ShaderManager.Instance.getShader(this._model.material.type);
+        // The program the buffer is written for (Model.vertexProgram): its material's, or an Element Model batch's own.
+        const shader = ShaderManager.Instance.getShader(this._model.vertexProgram);
         // Extracted rather than inline so the packing rule has one home: the stride is not constant —
         // a position-and-uv program packs to 20 bytes and a full PBR one to 56.
         const attributes = geometryAttributesFor(shader.attributes);

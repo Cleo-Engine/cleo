@@ -63,10 +63,13 @@ const ADDS_BINDINGS = new Set(['lit']);
 /**
  * Variants that ADD a vertex input on purpose: an Element Model batch's element states (graphics/elementStates.ts),
  * in a vertex buffer of their own that only an element batch's draw binds (render/elementStateBinding.ts). They are
- * chosen by name for those draws, never swapped in for the base, and keep every base input at its location.
+ * chosen by name for those draws, never swapped in for the base. They also LEAVE OUT the texture coordinates and the
+ * tangent frame: a batch's vertex is its position and normal (Model.vertexProgram), a buffer every pass drawing it
+ * reads by this program's layout. Every other base input stays at its location.
  */
 const ADDS_VERTEX_INPUT = new Set(['element', 'pcf.element', 'poisson.element', 'pcf.elementGhost', 'poisson.elementGhost']);
 const ELEMENT_INPUT = 'a_elementState';
+const ELEMENT_LEAVES_OUT = new Set(['a_texCoord', 'a_tangent', 'a_bitangent']);
 
 describe('shader variants are drop-in replacements for their base program', () => {
     it('has variant families to check', () => {
@@ -83,8 +86,10 @@ describe('shader variants are drop-in replacements for their base program', () =
             }
             if (ADDS_VERTEX_INPUT.has(tag)) {
                 const inputs = program.vertexInputs as { name: string }[];
-                expect(inputs.filter(i => i.name !== ELEMENT_INPUT), `${name}~${tag} vertex inputs`).toEqual(base.vertexInputs);
+                const baseInputs = (base.vertexInputs as { name: string }[]).filter(i => !ELEMENT_LEAVES_OUT.has(i.name));
+                expect(inputs.filter(i => i.name !== ELEMENT_INPUT), `${name}~${tag} vertex inputs`).toEqual(baseInputs);
                 expect(inputs.some(i => i.name === ELEMENT_INPUT), `${name}~${tag} reads the element states`).toBe(true);
+                expect(inputs.some(i => ELEMENT_LEAVES_OUT.has(i.name)), `${name}~${tag} reads no uv or tangent frame`).toBe(false);
             } else expect(program.vertexInputs, `${name}~${tag} vertex inputs`).toEqual(base.vertexInputs);
         }
     });

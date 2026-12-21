@@ -101,6 +101,12 @@ export function parseGeometry(g: any): Geometry {
     return geometry;
 }
 
+/**
+ * The program an Element Model batch's vertex buffer is written for (Model.vertexProgram): the element programs'
+ * vertex (modelVertex.wgsl `CLEO_ELEMENT`), its position and normal alone.
+ */
+export const ELEMENT_VERTEX_PROGRAM = 'pbrElement';
+
 export class Model {
     private _geometry: Geometry;
     // Bumped on every swap; `ModelNode` compares it to decide whether the upload is still valid.
@@ -124,6 +130,15 @@ export class Model {
      * elements this model's draws keep. Drawn through the element programs (graphics/elementStates.ts); runtime only.
      */
     public elementDraw: ElementDraw | null = null;
+
+    /**
+     * The program its vertex buffer is written for: what `ModelNode.initializeModel` packs it to, and every pass that
+     * draws it names as the buffer's (`builtFor`), whichever program draws. Its material's, except an Element Model
+     * batch's: the element programs' vertex, its position and normal alone (24 bytes where the PBR vertex is 56).
+     */
+    public get vertexProgram(): string {
+        return this.elementDraw ? ELEMENT_VERTEX_PROGRAM : this.material.type;
+    }
 
     constructor(geometry: Geometry, material: Material | Material[], submeshes: Submesh[] = []) {
         this._geometry = geometry;

@@ -15,16 +15,15 @@ import { elementAlignment, parseElementGeoref, type ElementAlignment, type Eleme
 import { groupRangesBy, windWithNormals, type IndexBlock } from "../../../elements/batchIndices";
 import type { Submesh } from "../../../graphics/model";
 import { shareElementProperties } from "../../../elements/elementProperties";
-import { MODEL_ATTRIBUTES, geometryAttributesFor } from "../../../graphics/rhi/vertexLayouts";
 
 /** The prefix of the child nodes an Element Model draws its batches with: never saved, never in the tree. */
 export const ELEMENT_CHUNK_PREFIX = '__element_chunk__';
-/** What a batch's vertices hold on the GPU before its program says (the PBR programs' five attributes). */
-const PBR_GEOMETRY_ATTRIBUTES = geometryAttributesFor(MODEL_ATTRIBUTES);
 /**
- * What a batch has none of, written as zeros where the PBR programs' vertex has room for them (Geometry.zeroAttributes):
- * its materials project by position (uvProjection 'box'), and its normals need no tangent frame. The CPU holds neither.
+ * What a batch's vertex holds before its program is known: its position and normal (Model.vertexProgram, the element
+ * programs' vertex). Its materials project by position (uvProjection 'box'), and its normals need no tangent frame.
  */
+const ELEMENT_GEOMETRY_ATTRIBUTES: readonly string[] = ['position', 'normal'];
+/** What a batch has none of, written as zeros should its program still ask for them (Geometry.zeroAttributes). */
 const ELEMENT_ZERO_ATTRIBUTES: ReadonlySet<string> = new Set(['uv', 'tangent', 'bitangent']);
 
 /** What an element can be made to look like, besides as authored. */
@@ -753,8 +752,8 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         // Drawn from both sides: many files face a ceiling's top down as well as its underside, and a slab, a covering or
         // an open shell is seen from both. A back face lights by its flipped normal (pbrGBuffer.wgsl), so it shades right.
         const baseJson = bothSides(modelJson.material ?? Material.parse(undefined).serialize());
-        // Its positions, normals and indices alone: texture coordinates a model saved before holds are zeros, and no
-        // tangent frame is worked out from them (ELEMENT_ZERO_ATTRIBUTES).
+        // Its positions, normals and indices alone, the element programs' vertex (Model.vertexProgram): texture
+        // coordinates a model saved before holds are zeros, and no tangent frame is worked out from them.
         const geometry = { positions: g.positions, normals: g.normals, indices: indicesCopy ?? g.indices, noTangents: true };
         const model = Model.parse({ ...modelJson, material: baseJson, geometry, geometryKey });
         model.geometry.zeroAttributes = ELEMENT_ZERO_ATTRIBUTES;
@@ -830,15 +829,15 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     }
 
     /**
-     * What its batches hold on the GPU, in bytes: each batch's vertices as its program packs them (once it has drawn;
-     * before, as the PBR programs would), its indices (16-bit where they fit, as Mesh writes them) and its element
-     * states. The renderer's own estimate (render/stats.ts) leaves vertex buffers out; the scale tools report this.
+     * What its batches hold on the GPU, in bytes: each batch's vertices as its program packs them (its position and
+     * normal: Model.vertexProgram), its indices (16-bit where they fit, as Mesh writes them) and its element states. The
+     * renderer's own estimate (render/stats.ts) leaves vertex buffers out; the scale tools report this.
      */
     public get gpuBytes(): number {
         let bytes = 0;
         for (const c of this._elementChunks) {
             const g = c.model.geometry;
-            const attributes = c.node.vertexAttributes.length ? c.node.vertexAttributes : PBR_GEOMETRY_ATTRIBUTES;
+            const attributes = c.node.vertexAttributes.length ? c.node.vertexAttributes : ELEMENT_GEOMETRY_ATTRIBUTES;
             bytes += g.vertexCount * g.packedFloats(attributes) * 4;
             bytes += g.indices.length * (g.vertexCount <= 0xffff ? 2 : 4);
             bytes += c.states.bytes.byteLength;

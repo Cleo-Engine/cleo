@@ -59,9 +59,11 @@ struct ModelTransform {
 fn vs_main(
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
+#if !CLEO_ELEMENT
     @location(2) texCoord: vec2<f32>,
     @location(3) tangent: vec3<f32>,
     @location(4) bitangent: vec3<f32>,
+#endif
 #if CLEO_LIGHTMAP_UV
     // In a vertex buffer of its own (Mesh.lightmapBuffer); zeros for a mesh with no lightmap uv set.
     @location(5) texCoord1: vec2<f32>,
@@ -75,6 +77,13 @@ fn vs_main(
     let model = objectModel(objectIndex);
     let params = objectParams(objectIndex);
     var out: VertexOutput;
+#if CLEO_ELEMENT
+    // An Element Model batch's vertex is its position and normal alone (Model.vertexProgram): its materials project by
+    // position (uvProjection 'box'), and fillVarying makes the tangent frame from the normal when it is given none.
+    let texCoord = vec2<f32>(0.0);
+    let tangent = vec3<f32>(0.0);
+    let bitangent = vec3<f32>(0.0);
+#endif
     fillVarying(&out, model, position, texCoord, normal, tangent, bitangent);
 #if CLEO_LIGHTMAP_UV
     let lightmap = objectLightmap(objectIndex);

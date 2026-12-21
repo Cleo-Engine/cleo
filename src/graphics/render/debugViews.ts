@@ -114,7 +114,7 @@ export class DebugViews {
             if (!node.initialized) node.initializeModel();
             const pipeline = this._pipelines.get('overdraw', OverdrawProgram, {
                 blend: DebugViews._OVERDRAW_BLEND, depthStencil: depthAlways,
-                cullMode: 'none', vertex: 'model', builtFor: node.model.material.type,
+                cullMode: 'none', vertex: 'model', builtFor: node.model.vertexProgram,
             });
             pass.setPipeline(pipeline);
             this._shaderManager.setUniform('u_model', node.worldTransform);

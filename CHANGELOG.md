@@ -29,6 +29,12 @@ Sections written before that are generated commit lists.
   vertex on the CPU, and a quarter of each batch's saved geometry. The batches now hold their positions and normals, and
   the PBR programs' vertex gets zeros where the rest goes. The six example models take from 3% (the Institute) to 64% (the
   Duplex) less heap, the Dental Clinic 28%.
+- **An Element Model's batches take half the GPU memory.** Their vertex buffers held the PBR programs' vertex (position,
+  normal, uv, tangent and bitangent, 56 bytes), though a batch has only a position and a normal. A batch's buffer is now
+  written for the element programs' own vertex, 24 bytes, and every pass that draws a model reads it by the program it
+  was written for (`Model.vertexProgram`). The six example models take 59 MB of GPU buffers instead of 119 MB; a hundred
+  thousand synthetic elements as large as real ones 650 MB instead of 1.13 GB, and draw a third faster (16.7 ms where
+  they took 25, 50 ms in X-ray where they took 67). Every view looks as it did, on WebGPU and WebGL 2.
 - **An imported element's duplicate vertices are made one.** Some readers hand an element over with every triangle's
   corners its own; the import welds exact duplicates (the same position and normal) within each element: 2 to 37% fewer
   vertices in the six example models, the Digital Hub's 37%.

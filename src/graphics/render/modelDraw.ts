@@ -411,9 +411,10 @@ export class ModelDraw {
                     ? GBUFFER_SURFACE_TARGETS : undefined,
                 topology,
                 vertex: animated ? 'model+skin' : 'model',
-                // `material.type` even when the mesh is SKINNED: `initializeModel` packs every mesh
-                // to its material program's attributes, so a Basic skinned model is 20 bytes.
-                builtFor: node.model.material.type,
+                // The model's vertex program (its material's, even when the mesh is SKINNED; an Element Model batch's
+                // own): `initializeModel` packs every mesh to that program's attributes, so a Basic skinned model is
+                // 20 bytes and an Element Model batch 24 (Model.vertexProgram).
+                builtFor: node.model.vertexProgram,
             });
             if (!pipeline) return false;
             pass.setPipeline(pipeline);
@@ -445,7 +446,7 @@ export class ModelDraw {
             targets: state.targets,
             topology,
             vertex: animated ? 'model+skin' : 'model',
-            builtFor: node.model.material.type,   // skinned too — see the custom branch
+            builtFor: node.model.vertexProgram,   // skinned too — see the custom branch
         });
         if (!pipeline) return false;
         pass.setPipeline(pipeline);

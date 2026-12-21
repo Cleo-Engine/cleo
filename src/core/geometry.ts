@@ -290,9 +290,10 @@ export class Geometry {
 
     /**
      * Attributes {@link getData} writes as zeros when it is asked for them and this geometry has none, so the stride is
-     * the one the asking program's layout expects. An Element Model batch sets uv, tangent and bitangent: it has none
-     * of them (its materials project by position, its normals need no tangent frame), and holds none on the CPU, while
-     * it draws with the PBR programs' vertex. Empty for every other geometry: an absent attribute is left out.
+     * the one the asking program's layout expects. An Element Model batch sets uv, tangent and bitangent: it has none of
+     * them (its materials project by position, its normals need no tangent frame) and its program reads none, but a
+     * shader library from before (an older data.bin's) has element programs that still declare them. Empty for every
+     * other geometry: an absent attribute is left out.
      */
     public zeroAttributes: ReadonlySet<string> = NO_ATTRIBUTES;
 

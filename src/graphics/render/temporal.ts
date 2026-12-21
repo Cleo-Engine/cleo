@@ -596,8 +596,9 @@ export class TemporalPasses {
                 topology,
                 vertex: skin ? 'model+skin' : 'model',
                 // As in the shadow pass: these programs declare a narrow attribute set, but the buffer
-                // under them was packed for whatever material the node wears.
-                builtFor: materialType,
+                // under them was packed for whatever material the node wears (Model.vertexProgram: an Element Model
+                // batch's own, 24 bytes).
+                builtFor: node.model.vertexProgram,
             });
             if (pipeline !== boundPipeline) {
                 pass.setPipeline(pipeline);
