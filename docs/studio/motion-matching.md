@@ -228,8 +228,7 @@ is going, or the path weights are too high.
 ## Adding your project's clips
 
 A database grows from the clips already in your project, a step at a time. Here with a third person character on
-motion matching (such as [Third Person Fine Motion](../prefabs/third-person-fine-motion.md)) and a few walking clips
-of your own:
+motion matching and a few walking clips of your own:
 
 1. **Pick clips that travel.** Motion matching compares where the frames take the character with where the player
    steers it: a clip that walks on the spot ("in place") has no path to compare, and only fits standing still. Open

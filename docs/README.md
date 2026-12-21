@@ -120,7 +120,6 @@ Ready-made gameplay from Studio's [Prefabs](studio/prefabs.md) tab, each page pa
 | [First Person Shooter](prefabs/first-person-shooter.md) | First Person with a rifle and a pistol, aiming, recoil and a HUD |
 | [Third Person](prefabs/third-person.md) | An animated mannequin with an orbiting camera |
 | [Third Person Shooter](prefabs/third-person-shooter.md) | Third Person with a pistol and an over-the-shoulder aim |
-| [Third Person Fine Motion](prefabs/third-person-fine-motion.md) | Third Person on motion matching: walking, running, strafing, turns, stops and jumps as they were captured; steers early round obstacles and people, vaults, climbs and drops by what is there |
 | [Gameplay Core](prefabs/gameplay-core.md) | The kit the players share: interactables, the interactor, health |
 | [Shooter Core](prefabs/shooter-core.md) | The kit the shooters share: weapons, targets, the HUD and a game manager |
 | [Common Controls](prefabs/common-controls.md) | The cameras and tools of a viewer: orbit, fly, map and walk through; inspect, measure, viewpoints and hotspots |

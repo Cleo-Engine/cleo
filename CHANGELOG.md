@@ -308,6 +308,9 @@ Sections written before that are generated commit lists.
 - **The Sandbox, Valley and Dungeon examples are retired**, with the test suites and helpers only they used. The
   gallery's data tools skip a folder that is gone rather than failing, and the local gallery drops its bundle.
 
+- **The Third Person Fine Motion prefab is retired.** The Prefabs tab no longer offers it. A project that installed it
+  keeps its copy under `/Prefabs/Third Person Fine Motion`.
+
 - **Motion matching no longer runs a long-capture project out of memory.** Every time a character's shared clips
   were put back onto it (Studio does this whenever a model's clips are re-applied, while editing and on Play), each
   clip became a new object, and every motion state measured its database again and kept the old measure, with a

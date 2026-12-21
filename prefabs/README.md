@@ -13,7 +13,6 @@ for its author.
 | `first-person-shooter` | First Person Shooter | First Person, Shooter Core |
 | `third-person` | Third Person | Gameplay Core |
 | `third-person-shooter` | Third Person Shooter | Third Person, Shooter Core |
-| `third-person-fine-motion` | Third Person Fine Motion | Third Person |
 | `common-controls` | Common Controls | |
 
 Beside the project, each folder holds:
@@ -31,8 +30,8 @@ it: from the Prefabs tab, or the agent's `asset_import {source:{from:"cleo-prefa
 against a Studio that serves the local catalogue. Installed assets carry the kit's stamp, so packing leaves them out and
 names the kit as a requirement instead. Change a kit in its own folder, never in a prefab that installed it.
 
-One kit asset is the exception: a prefab may add clips to a skeleton a kit installed (Third Person Fine Motion plays
-its own captures on Third Person's mannequin). Link them to the skeleton in the prefab's project as usual; the
+One kit asset is the exception: a prefab may add clips to a skeleton a kit installed (a prefab that plays its own
+captures on Third Person's mannequin). Link them to the skeleton in the prefab's project as usual; the
 packer carries them and records the link (`rigLinks` in its manifest), and installing the prefab links them to the
 project's copy of that skeleton again. The same goes for a posture the skeleton gives clips from the prefab's own
 source skeletons (its Retargeting section's **Posture**): the pose goes with the prefab and the installer sets it
