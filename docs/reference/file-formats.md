@@ -65,15 +65,19 @@ section starts on a four-byte boundary.
 | Bytes | What |
 |---|---|
 | 0..4 | `CLEL` |
-| 4..8 | The format version (1), u32 |
+| 4..8 | The format version (2), u32 |
 | 8..12 | The table of contents' length, u32 |
 | then | The table of contents, JSON: `version`, `elementCount`, `origin` (metres), `source` (`file`, `schema`), `table` and `properties` (`offset`, `length`), and `batches`: each `offset`, `length`, `vertices`, `indices`, `ranges`, `indexBytes` (2 or 4), `min`, `max` (its box) and `color` (its material's colour and opacity) |
 | `table` | The element table without property sets, JSON: `globalIds`, `names`, `types`, `storey`, `storeys` |
 | each batch | Largest box first: positions (int16 x3, a vertex's place across the batch's box), normals (octahedral, int8 x2), indices (u16 or u32), ranges (u32 `[element, first index, count]` triples), and each range's colour (one r, g, b, a word) |
-| `properties` | Last: each element's property sets, JSON (`null` for none) |
+| `properties` | Last: the property sets, JSON: `sets`, each distinct set once as `[name, { property: value }]`, and `of`, each element's sets as numbers into `sets` (`null` for an element whose sets are not known). Version 1 wrote one copy an element instead, still read |
 
 A reader takes the head, the table of contents and the element table, then each batch on its own (by range, from a
-server that answers one), and the property sets after the geometry.
+server that answers one), and the property sets after the geometry. A reader of version 1 refuses version 2 by its number.
+
+An Element Model saved in a project (`elementModel` of its node, in a scene, a template or a model asset) writes its
+property sets the same way, as the table's `propertySets` (`sets` and `of`). One saved before kept them as `properties`,
+one copy an element; it is still read, and saved again the new way.
 
 ## Project bundle — `.zip`
 

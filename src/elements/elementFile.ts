@@ -3,22 +3,25 @@
 // from an address can show it batch by batch, reading each part by range (src/remote/boundElementContent.ts).
 //
 //   bytes 0..4     'CLEL'
-//   bytes 4..8     the format version (1), u32 little-endian
+//   bytes 4..8     the format version (2), u32 little-endian
 //   bytes 8..12    the table of contents' length in bytes, u32
 //   then           the table of contents, JSON (ElementFileToc): every section's offset and length, each batch's
 //                  counts, box and colour
 //   then           the element table (JSON: GlobalIds, names, types, storeys), what a binding matches elements by
 //   then           the batches, largest first: each positions as int16 across its box, normals octahedral in two int8,
 //                  indices in 16 bits when they fit, its [element, first index, count] ranges and their colours
-//   last           the property sets (JSON), read after the geometry
+//   last           the property sets (JSON), read after the geometry: each distinct set once and each element's sets
+//                  by number (elementProperties.ts); version 1 wrote one copy an element, which is still read
 //
 // Every section starts on a four-byte boundary. Pure: no engine, no GL.
 
 import type { ElementBatch } from './batchElements';
 import type { ElementModelData, ElementProperties, ElementTable } from './elementData';
+import { isPackedElementProperties, packElementProperties, shareElementProperties, unpackElementProperties } from './elementProperties';
 
 export const ELEMENT_FILE_MAGIC = 'CLEL';
-export const ELEMENT_FILE_VERSION = 1;
+/** 2: the property sets each written once. A reader of 1 refuses it by its number; this one reads both. */
+export const ELEMENT_FILE_VERSION = 2;
 /** The extension Studio exports with and a binding's address is recognised by. */
 export const ELEMENT_FILE_EXTENSION = '.cleoelements';
 /** Bytes before the table of contents. */
@@ -136,7 +139,7 @@ export function writeElementFile(batches: readonly ElementBatch[], elements: Ele
     const ordered = [...batches].sort((a, b) => volume(b) - volume(a) || b.positions.length - a.positions.length);
     const { properties, ...table } = elements;
     const tableBytes = encoder.encode(JSON.stringify(table));
-    const propertyBytes = encoder.encode(JSON.stringify(properties));
+    const propertyBytes = encoder.encode(JSON.stringify(packElementProperties(properties)));
     const encoded = ordered.map(encodeBatch);
     const toc: ElementFileToc = {
         version: ELEMENT_FILE_VERSION, elementCount: elements.globalIds.length, origin, ...(source ? { source } : {}),
@@ -201,8 +204,9 @@ export function decodeElementTable(bytes: Uint8Array): ElementTable {
     return { ...t, properties: t.globalIds.map(() => null) };
 }
 
-/** The property sets section. */
+/** The property sets section: each element's, equal sets shared (version 2's sets written once, or version 1's copies). */
 export function decodeElementProperties(bytes: Uint8Array): (ElementProperties | null)[] {
     const p = JSON.parse(decoder.decode(bytes));
-    return Array.isArray(p) ? p : [];
+    if (isPackedElementProperties(p)) return unpackElementProperties(p, p.of.length);
+    return Array.isArray(p) ? shareElementProperties(p) : [];
 }

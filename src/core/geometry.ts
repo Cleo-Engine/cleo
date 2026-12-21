@@ -287,6 +287,14 @@ export class Geometry {
         this._boundingBox = undefined;
     }
 
+    /** Floats a vertex takes in {@link getData}'s array for `attributes`: those asked for and present, as it packs them. */
+    public packedFloats(attributes: readonly string[]): number {
+        if (this.vertexCount === 0) return 0;
+        const has = (name: string, array: { length: number }, size: number) => (array.length > 0 && attributes.includes(name) ? size : 0);
+        return (attributes.includes('position') ? 3 : 0) + has('normal', this._normals, 3) + has('uv', this._uvs, 2)
+             + has('tangent', this._tangents, 3) + has('bitangent', this._bitangents, 3) + (this.hasLightmapUVs && attributes.includes('uv2') ? 2 : 0);
+    }
+
     /** Interleaves the requested attributes into a single buffer ready for `Mesh.create` to upload. */
     public getData(attributes: string[] = []): Float32Array {
         const count = this.vertexCount;

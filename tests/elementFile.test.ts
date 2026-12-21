@@ -65,6 +65,29 @@ describe('the Element Model file', () => {
         expect(props).toEqual(data.elements.properties);
     });
 
+    it('writes each distinct property set once (version 2), and still reads version 1\'s copy an element', () => {
+        const shared = { FireRating: 'EI60' };
+        const data = syntheticElementData(syntheticBuilding(40, 3));
+        data.elements.properties = data.elements.properties.map((_, i) => (i % 2 ? { Pset_WallCommon: shared } : null));
+        const file = writeElementFile(batchesOfElementData(data), data.elements, [0, 0, 0]);
+        expect(new DataView(file.buffer, file.byteOffset).getUint32(4, true)).toBe(2);
+        const toc = parseElementToc(file.subarray(ELEMENT_FILE_HEAD, ELEMENT_FILE_HEAD + elementTocLength(file.subarray(0, ELEMENT_FILE_HEAD))));
+        expect(toc.version).toBe(2);
+        const section = JSON.parse(new TextDecoder().decode(file.subarray(toc.properties.offset, toc.properties.offset + toc.properties.length)));
+        expect(section.sets).toEqual([['Pset_WallCommon', shared]]);
+        const props = decodeElementProperties(file.subarray(toc.properties.offset, toc.properties.offset + toc.properties.length));
+        expect(props).toEqual(data.elements.properties);
+        expect(props[1]!.Pset_WallCommon).toBe(props[3]!.Pset_WallCommon);
+        // Version 1's section: one copy an element, equal sets shared once read.
+        const v1 = decodeElementProperties(new TextEncoder().encode(JSON.stringify([{ S: { a: 1 } }, null, { S: { a: 1 } }])));
+        expect(v1).toEqual([{ S: { a: 1 } }, null, { S: { a: 1 } }]);
+        expect(v1[0]!.S).toBe(v1[2]!.S);
+        // A reader of version 1 refuses version 2 by its number; this one refuses what is newer than 2.
+        const newer = file.slice(0, ELEMENT_FILE_HEAD);
+        new DataView(newer.buffer).setUint32(4, 3, true);
+        expect(() => elementTocLength(newer)).toThrow(/version 3/);
+    });
+
     it('orders its batches largest first, and writes data made by colour with each range in its batch\'s colour', () => {
         const { toc } = written(3000);
         const volume = (b: { min: number[]; max: number[] }) => (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]) * (b.max[2] - b.min[2]);

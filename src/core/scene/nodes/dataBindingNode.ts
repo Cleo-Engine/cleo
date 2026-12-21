@@ -50,6 +50,8 @@ interface ElementTarget {
     elementCount: number;
     /** Moves when its elements change (new element data): what makes a binding match them again. */
     elementVersion?: number;
+    /** Moves when its elements' property sets arrive later than they did: what makes a binding by a property match again. */
+    propertiesVersion?: number;
     elementKey(index: number, by: Exclude<DataMatchBy, 'variable'>, property?: string): string;
     /** Every key an element is matched by (several for a list: its systems); elementKey's alone when absent. */
     elementKeys?(index: number, by: Exclude<DataMatchBy, 'variable'>, property?: string): string[];
@@ -133,6 +135,7 @@ export class DataBindingNode extends Node {
     /** The Element Model matched and its element version, when matching elements. */
     private _bindElementModel: Node | null = null;
     private _bindElementVersion = -1;
+    private _bindPropertiesVersion = -1;
     /** What it last wrote to each element, by Element Model. */
     private _bindElementWritten = new Map<Node, Map<number, unknown>>();
     private _bindTargetsAt = -Infinity;
@@ -435,14 +438,18 @@ export class DataBindingNode extends Node {
         if (this.matchIn === 'elements') {
             // Matched again only when the model, or its elements, change: a hundred thousand keys are not cheap to make.
             const model = this.matchRootId ? scene.getNodeById(this.matchRootId) ?? null : this.parent;
+            const by = this.matchBy === 'variable' ? 'property' : this.matchBy;
             const version = model && isElementTarget(model) ? model.elementVersion ?? 0 : -1;
-            if (model === this._bindElementModel && version === this._bindElementVersion && this._bindTargetsAt !== -Infinity) return this._bindTargets;
+            // Only a match by a property reads the sets: one by GlobalId or name stays as it was when they arrive.
+            const propertiesVersion = by === 'property' && model && isElementTarget(model) ? model.propertiesVersion ?? 0 : -1;
+            if (model === this._bindElementModel && version === this._bindElementVersion && propertiesVersion === this._bindPropertiesVersion
+                && this._bindTargetsAt !== -Infinity) return this._bindTargets;
             this._bindElementModel = model;
             this._bindElementVersion = version;
+            this._bindPropertiesVersion = propertiesVersion;
             this._bindTargetsAt = this._bindClock;
             const out: BindTarget[] = [];
             if (model && isElementTarget(model)) {
-                const by = this.matchBy === 'variable' ? 'property' : this.matchBy;
                 for (let i = 0; i < model.elementCount; i++) {
                     if (model.elementKeys) {
                         for (const key of model.elementKeys(i, by, this.matchVariable)) if (key) out.push({ node: model, key, element: i });

@@ -9,14 +9,18 @@ import { ContentReveal } from "./contentSource";
 import type { BoundAssetAccess, BoundAssetRequest, BoundAssetState, BoundAssetTarget, BoundElementOptions } from "../boundAsset";
 import {
     decodeRanges, decodeWords, elementAtIndex, elementProperty, elementPropertyUnit, parseElementTable, readElementModelData,
-    type ElementInfo, type ElementModelData, type ElementProperties, type ElementPropertyValue, type ElementTable,
+    serializeElementModelData, type ElementInfo, type ElementModelData, type ElementProperties, type ElementPropertyValue, type ElementTable,
 } from "../../../elements/elementData";
 import { elementAlignment, parseElementGeoref, type ElementAlignment, type ElementGeoref } from "../../../elements/georef";
 import { groupRangesBy, windWithNormals, type IndexBlock } from "../../../elements/batchIndices";
 import type { Submesh } from "../../../graphics/model";
+import { shareElementProperties } from "../../../elements/elementProperties";
+import { MODEL_ATTRIBUTES, geometryAttributesFor } from "../../../graphics/rhi/vertexLayouts";
 
 /** The prefix of the child nodes an Element Model draws its batches with: never saved, never in the tree. */
 export const ELEMENT_CHUNK_PREFIX = '__element_chunk__';
+/** What a batch's vertices hold on the GPU before its program says (the PBR programs' five attributes). */
+const PBR_GEOMETRY_ATTRIBUTES = geometryAttributesFor(MODEL_ATTRIBUTES);
 
 /** What an element can be made to look like, besides as authored. */
 export type ElementLook = 'color' | 'visible' | 'highlight' | 'ghost';
@@ -151,6 +155,7 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     /** Live values written over the element table's properties (setElementProperty): runtime only, never saved. */
     private _liveProperties = new Map<number, ElementProperties>();
     private _elementVersion = 0;
+    private _propertiesVersion = 0;
 
     constructor(name: string, id: string = uuidv4()) {
         super(name, 'elementModel', id);
@@ -225,6 +230,13 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
 
     /** Moves each time it takes new element data: what a Data Binding matching its elements looks for again on. */
     public get elementVersion(): number { return this._elementVersion; }
+
+    /**
+     * Moves when its elements' property sets arrive after the rest of its data (a bound element file's, read after its
+     * geometry): the elements are the same ones, so a selection of them still holds, but what a binding matches by
+     * property, or a card listing an element's sets, is read again.
+     */
+    public get propertiesVersion(): number { return this._propertiesVersion; }
 
     /** A property of element `index` by `Set.Property`, or a bare property name: its live value first (setElementProperty). */
     public elementProperty(index: number, path: string): ElementPropertyValue | undefined {
@@ -808,6 +820,23 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         this.applyLooks();
     }
 
+    /**
+     * What its batches hold on the GPU, in bytes: each batch's vertices as its program packs them (once it has drawn;
+     * before, as the PBR programs would), its indices (16-bit where they fit, as Mesh writes them) and its element
+     * states. The renderer's own estimate (render/stats.ts) leaves vertex buffers out; the scale tools report this.
+     */
+    public get gpuBytes(): number {
+        let bytes = 0;
+        for (const c of this._elementChunks) {
+            const g = c.model.geometry;
+            const attributes = c.node.vertexAttributes.length ? c.node.vertexAttributes : PBR_GEOMETRY_ATTRIBUTES;
+            bytes += g.vertexCount * g.packedFloats(attributes) * 4;
+            bytes += g.indices.length * (g.vertexCount <= 0xffff ? 2 : 4);
+            bytes += c.states.bytes.byteLength;
+        }
+        return bytes;
+    }
+
     /** Bytes of element states uploaded since its batches were built (each look change costs its elements' vertices). */
     public get elementStateBytesUploaded(): number {
         return this._elementChunks.reduce((n, c) => n + c.states.uploadedBytes, 0);
@@ -913,10 +942,11 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     /** @internal The property sets of the binding's Element Model, read after its geometry. */
     public setBoundProperties(properties: readonly (ElementProperties | null)[]): void {
         const t = this._elementTable;
-        for (let i = 0; i < t.properties.length; i++) t.properties[i] = properties[i] ?? null;
+        // A new array, never the old one written over: a table's arrays are read, and saved as they were read.
+        t.properties = shareElementProperties(t.properties.map((_, i) => properties[i] ?? null));
         if (this._elementData) this._elementData.elements = t;
-        // Matching by a property: a binding matches again.
-        this._elementVersion++;
+        // The same elements with their sets: a binding matching by a property matches again (propertiesVersion).
+        this._propertiesVersion++;
     }
 
     /** The batches are drawn by these children; the data serializes them, the nodes are never saved. */
@@ -925,8 +955,8 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     }
 
     protected _serializePayload(): any {
-        // Its own data, never what a binding shows in it.
-        const out: Record<string, unknown> = this._ownData ? { elementModel: this._ownData } : {};
+        // Its own data, never what a binding shows in it; its property sets each written once (elementProperties.ts).
+        const out: Record<string, unknown> = this._ownData ? { elementModel: serializeElementModelData(this._ownData) } : {};
         // Only what differs from the defaults, so a model as it always was saves as it always did.
         const d = ELEMENT_LOOK_DEFAULTS;
         const look: Record<string, unknown> = {};

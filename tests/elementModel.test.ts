@@ -238,6 +238,50 @@ describe('an Element Model', () => {
         expect(node.isElementVisible(1)).toBe(false);
         setDataSourceConfig([]);
     });
+
+    it('saves its property sets once each, and reads them back', async () => {
+        const { node, json } = building(e => { e.properties[5] = { Pset_Pump: { Tag: 'P-101' } }; });
+        const saved = await node.serialize();
+        expect(saved.elementModel.elements.properties).toBeUndefined();
+        expect(saved.elementModel.elements.propertySets).toEqual({ sets: [['Pset_Pump', { Tag: 'P-101' }]], of: [null, null, null, null, [0], [0]] });
+        const scene = new Scene();
+        ElementModelNode.parse(scene.root, { ...json, elementModel: JSON.parse(JSON.stringify(saved.elementModel)) });
+        const back = scene.root.children[0] as ElementModelNode;
+        expect(back.elementProperty(4, 'Pset_Pump.Tag')).toBe('P-101');
+        expect(back.elementProperties(5)!.Pset_Pump).toBe(back.elementProperties(4)!.Pset_Pump);
+        expect(back.elementProperties(0)).toBeNull();
+    });
+
+    it('takes property sets that arrive after its elements as the same elements, and a binding by a property matches them', () => {
+        setDataSourceConfig([{ id: 'pumps', name: 'Pumps', transport: 'page', key: 'tag' }]);
+        const { node } = building(e => { e.properties = e.properties.map(() => null); });
+        const binding = new DataBindingNode('Binding');
+        node.addChild(binding);
+        Object.assign(binding, {
+            source: 'pumps', field: 'running', target: 'match', matchIn: 'elements', matchBy: 'property', matchVariable: 'Pset_Pump.Tag', property: 'color',
+            mapping: { kind: 'map', entries: [{ match: 'true', value: [0, 1, 0] }] },
+        });
+        dataHub().push('Pumps', [{ tag: 'P-101', running: true }]);
+        binding.applyNow();
+        expect(node.elementColor(4)).toBeNull();
+        const elementVersion = node.elementVersion, propertiesVersion = node.propertiesVersion;
+        node.setBoundProperties([null, null, null, null, { Pset_Pump: { Tag: 'P-101' } }, { Pset_Pump: { Tag: 'P-102' } }]);
+        // The same elements (a selection of them holds), with their sets.
+        expect(node.elementVersion).toBe(elementVersion);
+        expect(node.propertiesVersion).toBe(propertiesVersion + 1);
+        dataHub().push('Pumps', [{ tag: 'P-101', running: true }]);
+        binding.applyNow();
+        expect(node.elementColor(4)).toEqual([0, 1, 0]);
+        setDataSourceConfig([]);
+    });
+
+    it('says what its batches hold on the GPU: vertices as the PBR programs pack them, indices and element states', () => {
+        const { node } = building();
+        // Two batches of 12 and 6 vertices, one triangle an element: position, normal, uv, tangent and bitangent are
+        // 14 floats a vertex, 16-bit indices, 4 bytes of element state a vertex.
+        const batchBytes = (vertices: number) => vertices * 14 * 4 + vertices * 2 + vertices * 4;
+        expect(node.gpuBytes).toBe(batchBytes(12) + batchBytes(6));
+    });
 });
 
 describe('an Element Model\'s shading and ghosts', () => {

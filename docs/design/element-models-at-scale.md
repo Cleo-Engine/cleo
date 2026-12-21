@@ -42,6 +42,8 @@ Web BIM viewers that handle large models agree on a few techniques. The sources 
 | Batches | By colour, up to 1M vertices | By place (median splits along the longest side), up to 256k vertices and 64k elements; glass apart. Each range carries its element's own colour |
 | A Data Binding matching elements | Every element written on every new record, every element matched again every second | Only the elements whose keys changed (the hub's change log); matched again only when the model's elements change |
 | The model | Imported into the project | Also an element file or an IFC file at an address, or a template, named by live data |
+| Property sets | A copy an element, saved and held | Each distinct set saved once (`propertySets`, elementProperties.ts), held as one object the elements share |
+| Sets that arrive late | A new `elementVersion`: a selection let go of | `propertiesVersion`: the same elements; a binding by a property matches again |
 
 ## Measured
 
@@ -93,11 +95,76 @@ read an input their base does not, so on WebGL2 the input was never bound, read 
 and every element counted as a ghost. Variants that read their own vertex input now have no stand-in and are compiled
 at once (programVariants.ts `readsOwnVertexInput`).
 
+## Measured on real models
+
+The numbers above are boxes of 24 vertices. The BIM example's elements have 124 to 1,600 vertices each (281 in the
+Duplex, 163 in the Dental Clinic, 1,300 in the Digital Hub, 1,600 in the Bridge), so a count of elements that is light
+as boxes is heavy as a building. Both tools now measure real models, and their synthetic boxes have 150 vertices (each
+face cut into 4 x 4 quads; `--segments 1`, `SMOKE_SEGMENTS=1` for the old box):
+
+```
+NODE_OPTIONS=--expose-gc npx vite-node --config applications/studio/vitest.config.ts tools/elementBench.ts --model examples/bim/Assets/Models
+SMOKE_MODEL=examples/bim/Assets/Models SMOKE_BACKEND=webgpu node tools/elementSmoke.mjs
+```
+
+`--model` and `SMOKE_MODEL` take `.cleoelements`, `.model` (a project folder's model asset, its blobs read from the
+project's `Blobs/`) and `.ifc` files, or folders of them (tools/elementSmoke/models.ts). Besides the times, both report
+what a model takes: its batches' GPU buffers (`ElementModelNode.gpuBytes`: vertices as the program packs them, indices,
+element states; the renderer's own estimate leaves vertex buffers out), the heap (the JavaScript heap and the typed
+arrays outside it, after a collection), what a project folder saves for it, and, from the smoke, what the published
+application ships (data.bin and its packs, compressed as Publish writes them).
+
+**The six example models** (bench, CPU; the heap includes the model's own data as read):
+
+| Model | Elements | Vertices | Triangles | GPU buffers | Heap | Saved by v1.4 (JSON) | Saved now (JSON) |
+|---|---|---|---|---|---|---|---|
+| Bridge | 165 | 0.26M | 0.11M | 16.9 MB | 45 MB | 9.8 MB (0.33) | 9.7 MB (0.22) |
+| Dental Clinic | 2,586 | 0.42M | 0.17M | 27.0 MB | 78 MB | 23.7 MB (8.59) | 16.4 MB (1.23) |
+| Digital Hub | 705 | 0.92M | 0.31M | 58.5 MB | 110 MB | 33.3 MB (0.44) | 33.1 MB (0.21) |
+| Duplex | 215 | 0.06M | 0.03M | 3.8 MB | 14 MB | 2.9 MB (0.83) | 2.4 MB (0.30) |
+| Institute | 702 | 0.09M | 0.04M | 5.5 MB | 37 MB | 6.6 MB (3.51) | 4.6 MB (1.57) |
+| Office | 803 | 0.12M | 0.05M | 7.5 MB | 47 MB | 7.0 MB (2.87) | 4.6 MB (0.49) |
+
+"Saved now" is the property sets written once each (elementProperties.ts): the Dental Clinic's 24,395 sets are 2,438
+distinct ones. The rest of the JSON is the batches' ranges and colours and the small batches' arrays, written inline.
+
+A batch's vertex costs about 64 bytes on the GPU: position, normal, uv, tangent and bitangent as float32 (the PBR
+programs' layout), 4 of element state, and its share of the indices. An Element Model has no texture coordinates (they
+are zeros) and draws its type materials by box projection, so 32 of them hold nothing; the CPU keeps the same
+attributes and copies of the indices, between 120 and 190 bytes a vertex measured.
+
+**All six in one published application** (smoke, WebGPU, one GPU, 1280 x 720): 1.9M vertices, 119 MB of GPU buffers,
+a 236 MB JavaScript heap and a renderer process of 400 to 530 MB; the application ships 16.5 MB. Every view draws at the
+display's 8.3 ms. The first model streamed from an element file (3.3 MB) shows its first batch after 0.10 s and is whole
+after 0.13 s.
+
+**Synthetic buildings as large as real ones** (smoke, WebGPU), 4 x 25k elements at 150 vertices each: 15M vertices,
+19M triangles, 1.13 GB of GPU buffers, a 1.5 GB JavaScript heap, 1.7 GB for the renderer process.
+
+| View | Frame (median) | p95 | Draws |
+|---|---|---|---|
+| Shaded | 25 ms | 58 ms | 157 |
+| Heat map | 25 ms | 50 ms | 157 |
+| Heat map, near | 16.6 ms | 25 ms | 49, 44 culled |
+| Shaded with edges | 41.8 ms | 84 ms | 226 |
+| Flat | 25.2 ms | 58 ms | 157 |
+| X-ray | 66.7 ms | 100 ms | 294 |
+| Half ghosted | 66.7 ms | 100 ms | 294 |
+
+The same element count as boxes (2.4M vertices) drew in 8.4 ms: a hundred thousand real elements are vertex-bound, and
+their buffers, not their draw calls, are what limits a model.
+
+On the default backend the smoke application took 80 s to show its first frame, synthetic or real, and logged
+"WebGL: too many errors"; on WebGPU it starts in 1.5 to 7 s. That is the smoke's WebGL path, not these models: worth a
+look of its own.
+
 ## Limits and later work
 
 - **Selection outline.** Studio's selection outline draws a batch whole, hidden elements included.
-- **Memory.** Element states add 4 bytes a vertex. Vertices on the GPU are still float32: quantization lives in the
-  file only.
+- **Memory.** Element states add 4 bytes a vertex. Vertices on the GPU are still float32 with zero uvs and tangents
+  worked out from them (see Measured on real models): quantization lives in the file only.
+- **A large real model** (a hundred thousand elements or more) is not among the measured ones yet: the examples have
+  165 to 2,586.
 - **Repeated items** (windows, bolts) are each their own triangles: instancing them, with a cut-off below which they
   merge, is the next memory saving.
 - **Picking** stays on the CPU (a BVH a batch); a GPU id buffer would serve hover at no cost.

@@ -8,6 +8,15 @@
 //   SMOKE_BACKEND=webgl2|webgpu   the graphics API to run on (default: the engine's)
 //   SMOKE_RATE=<records a second> how fast the live source is fed while a heat map shows (default 5000)
 //   SMOKE_VIEWS=a,b               only those views
+//   SMOKE_SEGMENTS=<n>            a synthetic box's faces cut into n x n quads: 4 (150 vertices a box, as an IFC
+//                                 element has about) by default, 1 for the 24-vertex box measured before
+//   SMOKE_MODEL=<files>           real models instead of synthetic buildings, side by side: .cleoelements, .model (a
+//                                 project folder's asset, an example's) or .ifc files, or folders of them, comma-separated
+//                                 (tools/elementSmoke/models.ts); the streamed view streams the first of them
+//
+// Besides the frames, it reports what the models take: their batches' GPU buffers (ElementModelNode.gpuBytes), the
+// page's JavaScript heap and the renderer process's memory once they are shown, what a project folder saves for each
+// real model and what the published application ships (data.bin).
 //
 // The last view streams a building from an element file (by range, progressively) through a Data Binding, and an IFC
 // file through the IFC reader part, and reports how soon the first batch showed and how much was read.
@@ -59,10 +68,18 @@ const server = createServer((req, res) => {
 let bytesServed = 0, contentServed = 0, contentRequests = 0;
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 
-// The buildings stand in a row along X, 140 m apart, each 120 m a side.
+// Synthetic buildings stand in a row along X, 140 m apart, each 120 m a side; real models' cameras frame their box.
 const span = (Number(buildings) - 1) * 140;
-const far = { position: [0, 90 + span * 0.25, 160 + span * 0.6], target: [0, 20, 0] };
-const near = { position: [-span / 2 + 40, 30, 110], target: [-span / 2, 15, 0] };
+const centre = b => [0, 1, 2].map(a => (b.min[a] + b.max[a]) / 2);
+const size = b => Math.max(...[0, 1, 2].map(a => b.max[a] - b.min[a]), 1);
+const real = !!process.env.SMOKE_MODEL;
+// From the front and above, far enough for the box's width to fill most of the 60-degree view.
+const framing = b => { const c = centre(b), s = size(b); return { position: [c[0], c[1] + s * 0.45, c[2] + s * 0.75], target: c }; };
+const far = real ? framing(madeInfo.bounds) : { position: [0, 90 + span * 0.25, 160 + span * 0.6], target: [0, 20, 0] };
+const near = real
+  ? (b => { const c = centre(b), s = size(b); return { position: [c[0] - s * 0.1, c[1] + s * 0.12, b.max[2] + s * 0.15], target: [c[0] - s * 0.2, c[1], c[2]] }; })(madeInfo.firstBounds)
+  : { position: [-span / 2 + 40, 30, 110], target: [-span / 2, 15, 0] };
+const streamView = real ? framing(madeInfo.streamBounds) : { position: [0, 120, -180], target: [0, 20, -400] };
 const VIEWS = [
   { name: 'shaded', ...far },
   { name: 'heat', ...far, heat: true },
@@ -72,7 +89,7 @@ const VIEWS = [
   { name: 'xray', ...far, heat: true, shading: 'xray' },
   { name: 'ghosts', ...far, heat: true, ghosts: true },
   // A building streamed from an element file by a Data Binding (progressive), 400 m behind the row, and an IFC file.
-  { name: 'stream', position: [0, 120, -180], target: [0, 20, -400], stream: true },
+  { name: 'stream', ...streamView, stream: true },
 ];
 if (process.env.SMOKE_VIEWS) { const only = process.env.SMOKE_VIEWS.split(','); for (let i = VIEWS.length - 1; i >= 0; i--) if (!only.includes(VIEWS[i].name)) VIEWS.splice(i, 1); }
 const shots = path.join(out, `shots-${backend || 'default'}`);
@@ -107,6 +124,10 @@ app.whenReady().then(async () => {
     await sleep(500);
   }
   report.startS = (Date.now() - t0) / 1000;
+  // The renderer process's memory with the models shown (everything the page holds, the JavaScript heap's included).
+  const pid = win.webContents.getOSProcessId();
+  const metric = app.getAppMetrics().find(m => m.pid === pid);
+  report.rendererMB = metric ? Math.round((metric.memory.privateBytes ?? metric.memory.workingSetSize) / 1024) : null;
   for (const view of VIEWS) {
     await run('window.ELEMENT_VIEW = ' + JSON.stringify(view) + '; void 0');
     if (view.stream) {
@@ -138,7 +159,10 @@ server.close();
 
 const report = JSON.parse(readFileSync(path.join(out, 'report.json'), 'utf8'));
 if (!report || report.error || report.views.length < VIEWS.length) { console.error('FAIL', report?.error ?? (report ? `the application stopped after ${report.views.length} of ${VIEWS.length} views` : 'no report'), '\n' + (report?.log ?? []).join('\n')); process.exit(1); }
-console.log(`started in ${report.startS.toFixed(1)} s; ${madeInfo.buildings} x ${madeInfo.elements} elements, ${madeInfo.batches} batches, ${(madeInfo.vertices / 1e6).toFixed(1)}M vertices; feed ${rate} records/s while a heat map shows`);
+console.log(`started in ${report.startS.toFixed(1)} s; ${madeInfo.buildings} x ${madeInfo.elements} elements, ${madeInfo.batches} batches, ${(madeInfo.vertices / 1e6).toFixed(1)}M vertices, ${(madeInfo.triangles / 1e6).toFixed(1)}M triangles; feed ${rate} records/s while a heat map shows`);
+if (real) for (const m of madeInfo.models) console.log(`  ${m.name}: ${m.elements} elements, ${m.fileMB} MB file, ${m.savedMB} MB as a project folder saves it`);
+const shaded = report.views.find(v => v.name === 'shaded') ?? report.views[0];
+console.log(`memory: ${shaded?.gpuMB} MB of GPU buffers (vertices, indices, element states), JavaScript heap ${shaded?.heapMB} MB, renderer process ${report.rendererMB} MB; published, the application ships ${madeInfo.shippedMB} MB`);
 const streamed = report.views.find(v => v.name === 'stream')?.stream;
 if (streamed) console.log(`stream: ${streamed.phase}${streamed.message ? ' (' + streamed.message + ')' : ''}, ${streamed.elements} elements in ${streamed.batches} batches, first batch after ${streamed.firstBatchMs?.toFixed(0)} ms, whole after ${streamed.readyMs?.toFixed(0)} ms; ${contentRequests} range reads, ${(contentServed / 1e6).toFixed(1)} MB of ${madeInfo.streamedMB} MB; IFC ${streamed.ifc?.phase}${streamed.ifc?.message ? ' (' + streamed.ifc.message + ')' : ''}, ${streamed.ifc?.elements} elements`);
 for (const v of report.views)

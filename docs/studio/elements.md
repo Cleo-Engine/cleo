@@ -121,7 +121,9 @@ with a material while Shaded (`null` gives it its colours back, `typeMaterial(ty
 `elementProperty(i, 'Pset_WallCommon.FireRating')` read it (`elementPropertyUnit(i, path)` its unit, `element(i).typeName` its type's name, `elementGroups(i)` its materials,
 classifications and systems). `setElementProperty(i, 'Work.Status', 'open')` gives it a
 live value (never saved), read like its own properties; `clearLiveProperties()` takes them all away. A raycast hit on the model's batches names its element
-with `elementOfHit(hit.node, hit.triangle)`.
+with `elementOfHit(hit.node, hit.triangle)`. `elementVersion` moves when the model shows other elements (another file, a
+binding's), and `propertiesVersion` when the same elements' property sets arrive after them (an element file's, read
+after its geometry): a script that keeps a selection keeps it then, and reads the sets again.
 
 A page that embeds the application gets the element in its picks (`hit.element`), and `player.elements.find`, `.properties`,
 `.color`, `.setVisible`, `.highlight`, `.ghost`, `.isolate` and `.clear` ([Embedding](../scripting/embedding.md)).
@@ -135,7 +137,8 @@ A page that embeds the application gets the element in its picks (`hit.element`)
 - Elements with no geometry of their own (an assembly whose parts are drawn, a sensor, a space without a body) and
   elements whose geometry the reader could not make: in the table, found, matched and coloured like any other, never
   drawn. Openings are not elements.
-- Its GlobalId, name, type, its type's name (`Basic Wall:Exterior 300`), storey, and its property and quantity sets:
+- Its GlobalId, name, type, its type's name (`Basic Wall:Exterior 300`), storey, and its property and quantity sets,
+  each distinct set saved once however many elements have it (most elements share their type's and a standard's):
   - its type's sets first (where BIM tools put the manufacturer, the model and most shared values), then its own,
     which win property by property; two sets of one name are merged;
   - single values (text, numbers, on/off; an unknown logical reads `UNKNOWN`), enumerations and lists (one value as

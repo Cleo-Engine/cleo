@@ -118,9 +118,9 @@ describe('the game in data.bin', () => {
     // needed, each scene's deps, pack files); 111 a style's search tags; 112 the Element Models a binding names (`elementModels`);
     // 113 an Element Model's material per element type; 114 a Skybox's panorama and a binding under a Skybox; 115 the
     // Physical Camera; 116 data.bin, app.js and app.scripts.js, and the names that said "game" (the manifest's `app`, the
-    // embed's `app.*` messages, `ui`, `pausesApp`, `blocksAppInput`, `pausesWithApp`, the `app` channel and clock). The
-    // application's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(116);
+    // embed's `app.*` messages, `ui`, `pausesApp`, `blocksAppInput`, `pausesWithApp`, the `app` channel and clock); 117 an
+    // Element Model's property sets each saved once (`propertySets`). The application's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(117);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

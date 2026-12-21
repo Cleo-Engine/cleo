@@ -88,8 +88,12 @@ export function syntheticBuilding(count: number, seed = 1, offset: [number, numb
     return { elements, storeys };
 }
 
-/** A box's 24 vertices (4 a face, its own normal) and 36 indices, appended. */
-function pushBox(e: SyntheticElement, positions: number[], normals: number[], indices: number[]): void {
+/**
+ * A box appended: each face a grid of `segments` x `segments` quads, its own normal. One segment is 24 vertices and 36
+ * indices; four are 150 vertices a box, about what a real IFC element has (the BIM example's average 124 to 281, a
+ * curved one far more), which is what the scale tools build with.
+ */
+function pushBox(e: SyntheticElement, positions: number[], normals: number[], indices: number[], segments = 1): void {
     const [x0, y0, z0] = e.min, [x1, y1, z1] = e.max;
     const faces: [number[], number[][]][] = [
         [[1, 0, 0], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]],
@@ -99,21 +103,39 @@ function pushBox(e: SyntheticElement, positions: number[], normals: number[], in
         [[0, 0, 1], [[x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]]],
         [[0, 0, -1], [[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]]],
     ];
+    const s = Math.max(1, Math.floor(segments));
     for (const [n, quad] of faces) {
         const v = positions.length / 3;
-        for (const p of quad) { positions.push(p[0], p[1], p[2]); normals.push(n[0], n[1], n[2]); }
-        indices.push(v, v + 1, v + 2, v, v + 2, v + 3);
+        if (s === 1) {
+            for (const p of quad) { positions.push(p[0], p[1], p[2]); normals.push(n[0], n[1], n[2]); }
+            indices.push(v, v + 1, v + 2, v, v + 2, v + 3);
+            continue;
+        }
+        // A grid from corner a, along a -> b and a -> d, wound as the one-quad face is.
+        const [a, b, , d] = quad;
+        for (let j = 0; j <= s; j++) for (let i = 0; i <= s; i++) {
+            const u = i / s, w = j / s;
+            for (let k = 0; k < 3; k++) positions.push(a[k] + (d[k] - a[k]) * w + (b[k] - a[k]) * u);
+            normals.push(n[0], n[1], n[2]);
+        }
+        for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) {
+            const p = v + j * (s + 1) + i, q = p + s + 1;
+            indices.push(p, p + 1, q + 1, p, q + 1, q);
+        }
     }
 }
 
 /** Vertices a batch takes at most, as the IFC import (applications/studio/src/utils/ifcRead.ts). */
 const BATCH_VERTICES = 1_000_000;
 
-/** The building as an Element Model's data, batched as the IFC import batches: by place (src/elements/batchElements.ts). */
-export function syntheticElementData(building: SyntheticBuilding): ElementModelData {
+/**
+ * The building as an Element Model's data, batched as the IFC import batches: by place (src/elements/batchElements.ts).
+ * `segments` cuts each face of a box into a grid (see pushBox): 1, the tests' 24 vertices a box; 4, the scale tools'.
+ */
+export function syntheticElementData(building: SyntheticBuilding, { segments = 1 }: { segments?: number } = {}): ElementModelData {
     const pieces: ElementPiece[] = building.elements.map((e, i) => {
         const positions: number[] = [], normals: number[] = [], indices: number[] = [];
-        pushBox(e, positions, normals, indices);
+        pushBox(e, positions, normals, indices, segments);
         return { element: i, color: e.color, positions: new Float32Array(positions), normals: new Float32Array(normals), indices: new Uint32Array(indices) };
     });
     const els = building.elements;

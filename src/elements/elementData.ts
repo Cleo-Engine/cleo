@@ -9,12 +9,14 @@
 //   (batchElements.ts packColor). Batches made by place hold elements of many colours; without it, an element is
 //   drawn in its batch material's colour (as batches made by colour always were).
 // - `elements`: the element table, one entry per element: its id in the source (an IFC GlobalId), name, type,
-//   storey and property sets.
+//   storey and property sets. Saved, the sets are `propertySets`, each distinct set once (elementProperties.ts); held,
+//   they are `properties`, one object an element, sharing equal sets. A table saved before has `properties` as it is.
 // - `origin`: the world point the source's coordinates were moved by at import (metres), so a model kilometres from
 //   its source's zero stays precise in float32. Two models' origins are how far apart they stand (georef.ts).
 
 import type { ImportReport } from './importReport';
 import type { ElementGeoref } from './georef';
+import { isPackedElementProperties, isSharedElementProperties, packElementProperties, shareElementProperties, unpackElementProperties } from './elementProperties';
 
 export type ElementPropertyValue = string | number | boolean;
 /** An element's property sets: set name, then property name, then value (`Pset_WallCommon.FireRating`). */
@@ -137,14 +139,42 @@ export function parseElementTable(raw: unknown): ElementTable {
             return Number.isInteger(s) && s >= 0 && s < storeys.length ? s : -1;
         }),
         storeys,
-        properties: Array.from({ length: count }, (_, i) => {
-            const p = Array.isArray(r.properties) ? r.properties[i] : null;
-            return p && typeof p === 'object' ? p as ElementProperties : null;
-        }),
+        properties: propertiesOf(r, count),
         ...(Array.isArray(r.typeNames) ? { typeNames: strings(r.typeNames, count) } : {}),
         ...(r.units && typeof r.units === 'object' ? { units: stringRecord(r.units) } : {}),
         ...Object.fromEntries(ELEMENT_GROUP_COLUMNS.filter(c => Array.isArray(r[c])).map(c => [c, lists(r[c], count)])),
     };
+}
+
+/**
+ * The property sets of a table's `count` elements: from `propertySets` (each distinct set once), else from
+ * `properties` (a copy an element, as tables were saved before), equal sets shared either way.
+ */
+function propertiesOf(r: Record<string, any>, count: number): (ElementProperties | null)[] {
+    if (isPackedElementProperties(r.propertySets)) return unpackElementProperties(r.propertySets, count);
+    const list = Array.isArray(r.properties) ? r.properties : [];
+    // A table read before (shown again, or read from what was read): its sets are shared already.
+    if (list.length === count && isSharedElementProperties(list)) return list;
+    return shareElementProperties(Array.from({ length: count }, (_, i) => {
+        const p = list[i];
+        return p && typeof p === 'object' ? p as ElementProperties : null;
+    }));
+}
+
+/** What a table's properties were last saved as: a table's arrays are read, never written, so the same array saves the same. */
+const savedProperties = new WeakMap<readonly unknown[], ReturnType<typeof packElementProperties>>();
+
+/** An element table as it is saved: its property sets each written once (`propertySets`), not one copy an element. */
+export function serializeElementTable(table: ElementTable): Record<string, unknown> {
+    const { properties, ...rest } = table;
+    let packed = savedProperties.get(properties);
+    if (!packed) savedProperties.set(properties, packed = packElementProperties(properties));
+    return { ...rest, propertySets: packed };
+}
+
+/** Element Model data as it is saved (`elementModel` of a node's JSON): its table as {@link serializeElementTable} writes it. */
+export function serializeElementModelData(data: ElementModelData): Record<string, unknown> {
+    return { ...data, elements: serializeElementTable(data.elements) };
 }
 
 /** `v` as `count` lists of text, sharing equal lists. */
