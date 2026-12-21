@@ -15,7 +15,9 @@ export function elementModelDataFromBatches(batches: readonly ElementBatch[], el
             const [r, g, bl, a] = b.color;
             const material = Material.PBR({ baseColor: [r, g, bl], roughness: 0.85, metallic: 0, opacity: a }, { side: 'double', ...(a < 0.99 ? { transparent: true } : {}) });
             return {
-                geometry: { positions: b.positions, normals: b.normals, texCoords: new Float32Array((b.positions.length / 3) * 2), indices: b.indices },
+                // No texture coordinates: an Element Model draws its materials projected by position (uvProjection
+                // 'box'), and its batches are drawn with none (ElementModelNode). Data saved before has zeros there.
+                geometry: { positions: b.positions, normals: b.normals, indices: b.indices },
                 material: material.serialize(),
             };
         }),
@@ -35,7 +37,7 @@ export function batchesOfElementData(data: ElementModelData): ElementBatch[] {
     const out: ElementBatch[] = [];
     data.models.forEach((model: any, i: number) => {
         if (!model?.geometry) return;
-        const geometry = parseGeometry(model.geometry);
+        const geometry = parseGeometry({ ...model.geometry, noTangents: true });
         const positions = new Float32Array(geometry.positions), normals = new Float32Array(geometry.normals);
         const ranges = decodeRanges(data.ranges[i]);
         const material = model.material ? Material.parse(model.material) : null;

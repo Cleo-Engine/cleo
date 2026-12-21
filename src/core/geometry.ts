@@ -34,6 +34,7 @@ function toFlat(input: AttributeInput | undefined, stride: number): Float32Array
 
 const EMPTY_F32 = new Float32Array(0);
 const EMPTY_U32 = new Uint32Array(0);
+const NO_ATTRIBUTES: ReadonlySet<string> = new Set();
 
 type V3 = [number, number, number];
 type V2 = [number, number];
@@ -287,10 +288,19 @@ export class Geometry {
         this._boundingBox = undefined;
     }
 
+    /**
+     * Attributes {@link getData} writes as zeros when it is asked for them and this geometry has none, so the stride is
+     * the one the asking program's layout expects. An Element Model batch sets uv, tangent and bitangent: it has none
+     * of them (its materials project by position, its normals need no tangent frame), and holds none on the CPU, while
+     * it draws with the PBR programs' vertex. Empty for every other geometry: an absent attribute is left out.
+     */
+    public zeroAttributes: ReadonlySet<string> = NO_ATTRIBUTES;
+
     /** Floats a vertex takes in {@link getData}'s array for `attributes`: those asked for and present, as it packs them. */
     public packedFloats(attributes: readonly string[]): number {
         if (this.vertexCount === 0) return 0;
-        const has = (name: string, array: { length: number }, size: number) => (array.length > 0 && attributes.includes(name) ? size : 0);
+        const has = (name: string, array: { length: number }, size: number) =>
+            ((array.length > 0 || this.zeroAttributes.has(name)) && attributes.includes(name) ? size : 0);
         return (attributes.includes('position') ? 3 : 0) + has('normal', this._normals, 3) + has('uv', this._uvs, 2)
              + has('tangent', this._tangents, 3) + has('bitangent', this._bitangents, 3) + (this.hasLightmapUVs && attributes.includes('uv2') ? 2 : 0);
     }
@@ -300,12 +310,16 @@ export class Geometry {
         const count = this.vertexCount;
         if (count === 0) return EMPTY_F32;
 
-        // An attribute contributes only when requested AND present: no holes in the stride.
+        // An attribute contributes only when requested AND present (or written as zeros, `zeroAttributes`): no holes
+        // in the stride.
+        const zero = this.zeroAttributes;
         const wantPosition = attributes.includes('position');
-        const wantNormal = this._normals.length > 0 && attributes.includes('normal');
-        const wantUv = this._uvs.length > 0 && attributes.includes('uv');
-        const wantTangent = this._tangents.length > 0 && attributes.includes('tangent');
-        const wantBitangent = this._bitangents.length > 0 && attributes.includes('bitangent');
+        const wantNormal = (this._normals.length > 0 || zero.has('normal')) && attributes.includes('normal');
+        const wantUv = (this._uvs.length > 0 || zero.has('uv')) && attributes.includes('uv');
+        const wantTangent = (this._tangents.length > 0 || zero.has('tangent')) && attributes.includes('tangent');
+        const wantBitangent = (this._bitangents.length > 0 || zero.has('bitangent')) && attributes.includes('bitangent');
+        const hasNormal = this._normals.length > 0, hasUv = this._uvs.length > 0;
+        const hasTangent = this._tangents.length > 0, hasBitangent = this._bitangents.length > 0;
         const wantUv2 = this.hasLightmapUVs && attributes.includes('uv2');
 
         const stride = (wantPosition ? 3 : 0) + (wantNormal ? 3 : 0) + (wantUv ? 2 : 0)
@@ -319,17 +333,22 @@ export class Geometry {
             if (wantPosition) {
                 out[o++] = this._positions[i3]; out[o++] = this._positions[i3 + 1]; out[o++] = this._positions[i3 + 2];
             }
+            // An attribute it has none of is left at the array's zeros (`zeroAttributes`).
             if (wantNormal) {
-                out[o++] = this._normals[i3]; out[o++] = this._normals[i3 + 1]; out[o++] = this._normals[i3 + 2];
+                if (hasNormal) { out[o] = this._normals[i3]; out[o + 1] = this._normals[i3 + 1]; out[o + 2] = this._normals[i3 + 2]; }
+                o += 3;
             }
             if (wantUv) {
-                out[o++] = this._uvs[i2]; out[o++] = this._uvs[i2 + 1];
+                if (hasUv) { out[o] = this._uvs[i2]; out[o + 1] = this._uvs[i2 + 1]; }
+                o += 2;
             }
             if (wantTangent) {
-                out[o++] = this._tangents[i3]; out[o++] = this._tangents[i3 + 1]; out[o++] = this._tangents[i3 + 2];
+                if (hasTangent) { out[o] = this._tangents[i3]; out[o + 1] = this._tangents[i3 + 1]; out[o + 2] = this._tangents[i3 + 2]; }
+                o += 3;
             }
             if (wantBitangent) {
-                out[o++] = this._bitangents[i3]; out[o++] = this._bitangents[i3 + 1]; out[o++] = this._bitangents[i3 + 2];
+                if (hasBitangent) { out[o] = this._bitangents[i3]; out[o + 1] = this._bitangents[i3 + 1]; out[o + 2] = this._bitangents[i3 + 2]; }
+                o += 3;
             }
             if (wantUv2) {
                 out[o++] = this._lightmapUVs[i2]; out[o++] = this._lightmapUVs[i2 + 1];

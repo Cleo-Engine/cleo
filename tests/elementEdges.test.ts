@@ -32,7 +32,7 @@ function batch(mark: unknown, options: { visible?: boolean; initialized?: boolea
     } as any;
 }
 
-function passes(width = 64, height = 32) {
+function passes(width = 64, height = 32, visibility: { outsideFrustum(node: unknown): boolean } | null = null) {
     const log: string[] = [];
     const draws: [number, number][] = [];
     const pass = { setPipeline: () => {}, end: () => {} };
@@ -51,11 +51,18 @@ function passes(width = 64, height = 32) {
     const projection = { rasterProjection: (m: mat4) => m };
     const fullscreen = { bind: () => log.push('bind post') };
     const edges = new ElementEdgePasses({ renderWidth: width, renderHeight: height, thumbnailMode: false },
-        view as any, targets as any, encoder as any, pipelines as any, projection as any, fullscreen as any);
+        view as any, targets as any, encoder as any, pipelines as any, projection as any, fullscreen as any, visibility as any);
     return { edges, log, draws };
 }
 
 describe('Element Model edges', () => {
+    it('leaves out a marked batch the frame does not see (outside the frustum, or occluded)', () => {
+        const ghost = { kind: 'ghost', color: [0.4, 0.45, 0.5, 0.55] };
+        const seen = batch(ghost), unseen = batch(ghost);
+        const { edges } = passes(64, 32, { outsideFrustum: node => node === unseen });
+        expect(edges.markedNodes({ models: new Set([seen, unseen]) } as any)).toEqual([seen]);
+    });
+
     it('draws only the marked, visible, uploaded batches, in their current ranges', () => {
         const ghost = { kind: 'ghost', color: [0.4, 0.45, 0.5, 0.55] };
         const scene = { models: new Set([

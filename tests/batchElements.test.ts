@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batchElements, ElementBatcher, packColor, unpackColor, type ElementPiece } from '../src/elements/batchElements';
+import { batchElements, ElementBatcher, packColor, unpackColor, weldVertices, type ElementPiece } from '../src/elements/batchElements';
 
 // An Element Model's batches made by place (src/elements/batchElements.ts): every element's triangles kept once, each
 // batch within its size, glass apart, and each element's run carrying its own colour.
@@ -61,5 +61,42 @@ describe('batching pieces as a reader makes them', () => {
         expect(streamed).toEqual(batchElements(pieces, { maxVertices: 8 * 40 }));
         expect(batcher.pieces).toBe(0);
         expect(batcher.finish()).toEqual([]);
+    });
+});
+
+describe('welding an element\'s duplicate vertices', () => {
+    // Two triangles of one square, each with corners of its own (as some readers hand them over): six vertices, two of
+    // them twice over, and one with the same place but another normal (kept: it is another vertex of the surface).
+    const square = () => ({
+        positions: new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        indices: new Uint32Array([0, 1, 2, 3, 4, 5]),
+    });
+
+    it('makes exact duplicates one vertex, the triangles the same', () => {
+        const s = square();
+        const w = weldVertices(s.positions, s.normals, s.indices)!;
+        expect(w.positions.length / 3).toBe(4);
+        const corner = (i: number) => Array.from(w.positions.subarray(w.indices[i] * 3, w.indices[i] * 3 + 3));
+        expect([0, 1, 2, 3, 4, 5].map(corner)).toEqual([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 0, 0], [1, 1, 0], [0, 1, 0]]);
+        expect(Array.from(w.normals)).toEqual(Array.from({ length: 12 }, (_, i) => (i % 3 === 2 ? 1 : 0)));
+    });
+
+    it('keeps a vertex in the same place with another normal, and returns null when nothing repeats', () => {
+        const s = square();
+        s.normals.set([1, 0, 0], 9);   // vertex 3: the same place as vertex 0, facing another way
+        expect(weldVertices(s.positions, s.normals, s.indices)!.positions.length / 3).toBe(5);
+        expect(weldVertices(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), new Float32Array(9), new Uint32Array([0, 1, 2]))).toBeNull();
+    });
+
+    it('welds within an element, never across two: an element\'s look is written into its own vertices', () => {
+        const a = square(), b = square();
+        const [batch] = batchElements([
+            { element: 0, color: [1, 1, 1, 1], ...a }, { element: 1, color: [1, 1, 1, 1], ...b },
+        ]);
+        expect(batch.positions.length / 3).toBe(8);
+        expect(Array.from(batch.ranges)).toEqual([0, 0, 6, 1, 6, 6]);
+        expect(Math.max(...batch.indices.subarray(0, 6))).toBeLessThan(4);
+        expect(Math.min(...batch.indices.subarray(6))).toBeGreaterThanOrEqual(4);
     });
 });

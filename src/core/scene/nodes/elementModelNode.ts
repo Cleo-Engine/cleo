@@ -21,6 +21,11 @@ import { MODEL_ATTRIBUTES, geometryAttributesFor } from "../../../graphics/rhi/v
 export const ELEMENT_CHUNK_PREFIX = '__element_chunk__';
 /** What a batch's vertices hold on the GPU before its program says (the PBR programs' five attributes). */
 const PBR_GEOMETRY_ATTRIBUTES = geometryAttributesFor(MODEL_ATTRIBUTES);
+/**
+ * What a batch has none of, written as zeros where the PBR programs' vertex has room for them (Geometry.zeroAttributes):
+ * its materials project by position (uvProjection 'box'), and its normals need no tangent frame. The CPU holds neither.
+ */
+const ELEMENT_ZERO_ATTRIBUTES: ReadonlySet<string> = new Set(['uv', 'tangent', 'bitangent']);
 
 /** What an element can be made to look like, besides as authored. */
 export type ElementLook = 'color' | 'visible' | 'highlight' | 'ghost';
@@ -748,7 +753,11 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         // Drawn from both sides: many files face a ceiling's top down as well as its underside, and a slab, a covering or
         // an open shell is seen from both. A back face lights by its flipped normal (pbrGBuffer.wgsl), so it shades right.
         const baseJson = bothSides(modelJson.material ?? Material.parse(undefined).serialize());
-        const model = Model.parse({ ...modelJson, material: baseJson, geometry: indicesCopy ? { ...g, indices: indicesCopy } : g, geometryKey });
+        // Its positions, normals and indices alone: texture coordinates a model saved before holds are zeros, and no
+        // tangent frame is worked out from them (ELEMENT_ZERO_ATTRIBUTES).
+        const geometry = { positions: g.positions, normals: g.normals, indices: indicesCopy ?? g.indices, noTangents: true };
+        const model = Model.parse({ ...modelJson, material: baseJson, geometry, geometryKey });
+        model.geometry.zeroAttributes = ELEMENT_ZERO_ATTRIBUTES;
         windWithNormals(model.geometry.positions, model.geometry.normals, model.geometry.indices);
         // Each element type's triangles together, so a material per type is a range each (vertices do not move).
         const grouped = groupRangesBy(model.geometry.indices, decodeRanges(rangesData), e => this._typeGroupOfElement(e));

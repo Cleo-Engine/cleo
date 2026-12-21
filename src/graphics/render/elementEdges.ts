@@ -56,6 +56,9 @@ const EDGE_BLEND: BlendState = {
     alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' },
 };
 
+/** Whether a node is out of this frame's view: outside the frustum, or occluded (render/visibility.ts). */
+export interface ElementEdgeVisibility { outsideFrustum(node: ModelNode): boolean }
+
 export class ElementEdgePasses {
     constructor(private readonly _host: ElementEdgePassesHost,
                 private readonly _view: FrameView,
@@ -63,7 +66,8 @@ export class ElementEdgePasses {
                 private readonly _passes: PassEncoder,
                 private readonly _pipelines: PipelineCache,
                 private readonly _projection: ViewProjection,
-                private readonly _fullscreen: FullscreenPasses) {}
+                private readonly _fullscreen: FullscreenPasses,
+                private readonly _visibility: ElementEdgeVisibility | null = null) {}
 
     private _buffer: Framebuffer | null = null;
     private readonly _marked: ModelNode[] = [];
@@ -71,7 +75,11 @@ export class ElementEdgePasses {
     /** How many nodes the last frame drew edges for. */
     public drawnNodes = 0;
 
-    /** The model nodes this frame draws edges for: visible, uploaded, and marked by an Element Model. */
+    /**
+     * The model nodes this frame draws edges for: visible, uploaded, marked by an Element Model, and in view. The batches
+     * the G-buffer left out (outside the frustum, occluded) draw no edges either: every marked batch used to be drawn
+     * into the edge buffer whatever the camera saw.
+     */
     public markedNodes(scene: Scene): ModelNode[] {
         const out = this._marked;
         out.length = 0;
@@ -80,6 +88,7 @@ export class ElementEdgePasses {
             // On render layers the view does not draw (Visibility.layerHidden, FrameView.renderMask).
             if ((node.renderLayers & this._view.renderMask) === 0) continue;
             if (!edgeRanges(node).length) continue;
+            if (this._visibility?.outsideFrustum(node)) continue;
             out.push(node);
         }
         return out;

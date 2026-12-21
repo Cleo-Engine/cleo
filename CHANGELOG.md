@@ -19,6 +19,22 @@ Sections written before that are generated commit lists.
   them, and a model saved before is read the same way (its sets shared as it loads) and saved the new way. An element
   file (`.cleoelements`) writes its sets the same way, as version 2. The Dental Clinic's model asset is 1.2 MB of JSON
   instead of 8.6 MB; a published application's manifest carries the same table. Player contract 117.
+- **An Element Model's bulk is out of a project's JSON.** A project folder writes its property sets, and its batches'
+  ranges and range colours of 4 KB or more, to `Blobs/` beside its geometry, as a published application writes them into
+  its manifest's payloads (a new payload marker, `$json`: a JSON value as UTF-8). Re-saved, the Dental Clinic example's
+  model asset is 0.44 MB of JSON (it was 8.6 MB), the Institute's 0.12 MB (3.5 MB). A model saved before is written back
+  as it was read until it is saved again. Player contract 118.
+- **An Element Model's batches hold no texture coordinates or tangents.** They have none (their type materials project
+  by position), but the import saved zeros for them and every load worked out tangents from those zeros: 32 bytes a
+  vertex on the CPU, and a quarter of each batch's saved geometry. The batches now hold their positions and normals, and
+  the PBR programs' vertex gets zeros where the rest goes. The six example models take from 3% (the Institute) to 64% (the
+  Duplex) less heap, the Dental Clinic 28%.
+- **An imported element's duplicate vertices are made one.** Some readers hand an element over with every triangle's
+  corners its own; the import welds exact duplicates (the same position and normal) within each element: 2 to 37% fewer
+  vertices in the six example models, the Digital Hub's 37%.
+- **The edges of an Element Model's batches out of view are not drawn.** The edge pass drew every marked batch into its
+  buffer whatever the camera saw; it now leaves out those the G-buffer leaves out (outside the frustum, or occluded). A
+  mesh's picking tree also lets go of what only its build needed, twelve bytes a triangle.
 - **Property sets that arrive after an Element Model's elements leave its selection as it was.** An element file's sets
   are read after its geometry, and their arrival counted as new element data (`elementVersion`), so a script keeping a
   selection, the BIM Viewer's inspector among them, let go of it. It now moves `propertiesVersion`, and a Data Binding
@@ -37,9 +53,10 @@ Sections written before that are generated commit lists.
 ### Breaking changes
 
 - **Element Model property sets saved by this version are not read by older ones.** An older Studio or player finds no
-  `properties` in a table saved as `propertySets` and shows every element with none: its card, a Data Binding matching
-  by a property and an IDS check find nothing. Publish applications again (player contract 117), and an older reader of
-  element files refuses a version 2 file by its number.
+  `properties` in a table saved as `propertySets` (and in a project folder, no way to read the `$json` blob it is in)
+  and shows every element with none: its card, a Data Binding matching by a property and an IDS check find nothing.
+  Publish applications again (player contract 118), and an older reader of element files refuses a version 2 file by
+  its number.
 
 ## v1.4.0.0 — 2026-12-21
 

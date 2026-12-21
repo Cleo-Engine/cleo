@@ -65,6 +65,8 @@ export class BVH {
         this._order = new Uint32Array(this._triCount);
         this._centroids = new Float32Array(this._triCount * 3);
         if (this._triCount > 0) this._build();
+        // Only the build reads them: twelve bytes a triangle, held for as long as the mesh is pickable otherwise.
+        this._centroids = new Float32Array(0);
     }
 
     /**

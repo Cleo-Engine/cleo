@@ -713,7 +713,7 @@ export class Renderer {
                 get renderHeight() { return renderer._renderHeight; },
                 get renderWidth() { return renderer._renderWidth; },
                 get thumbnailMode() { return renderer._thumbnailMode; },
-            }, this._view, this._targets, this._passes, this._pipelines, this._projection, this._fullscreen)
+            }, this._view, this._targets, this._passes, this._pipelines, this._projection, this._fullscreen, this._visibility)
                 ?? createNullElementEdges(),
         } satisfies RenderSubsystems);
         this._ssil.ssaoEnabled = config.ssao !== false; // default: SSAO on

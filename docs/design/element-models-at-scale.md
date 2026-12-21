@@ -44,6 +44,10 @@ Web BIM viewers that handle large models agree on a few techniques. The sources 
 | The model | Imported into the project | Also an element file or an IFC file at an address, or a template, named by live data |
 | Property sets | A copy an element, saved and held | Each distinct set saved once (`propertySets`, elementProperties.ts), held as one object the elements share |
 | Sets that arrive late | A new `elementVersion`: a selection let go of | `propertiesVersion`: the same elements; a binding by a property matches again |
+| What a project keeps in JSON | Every element's property sets, each batch's ranges and colours | The property sets (`$json`), long ranges and colours (`$b64`) in `Blobs/`, as the geometry is (utils/payloads.ts) |
+| A batch on the CPU | Positions, normals, zero uvs, and tangents and bitangents worked out from them | Positions and normals: the PBR programs' vertex gets zeros where uvs and tangents go (Geometry.zeroAttributes) |
+| An element's vertices | Each triangle's corners as the reader gave them | Exact duplicates in one element made one vertex at import (batchElements.ts weldVertices) |
+| The edge pass | Every marked batch drawn into the edge buffer | Only the batches in view (outside the frustum or occluded: none) |
 
 ## Measured
 
@@ -116,22 +120,26 @@ application ships (data.bin and its packs, compressed as Publish writes them).
 
 **The six example models** (bench, CPU; the heap includes the model's own data as read):
 
-| Model | Elements | Vertices | Triangles | GPU buffers | Heap | Saved by v1.4 (JSON) | Saved now (JSON) |
-|---|---|---|---|---|---|---|---|
-| Bridge | 165 | 0.26M | 0.11M | 16.9 MB | 45 MB | 9.8 MB (0.33) | 9.7 MB (0.22) |
-| Dental Clinic | 2,586 | 0.42M | 0.17M | 27.0 MB | 78 MB | 23.7 MB (8.59) | 16.4 MB (1.23) |
-| Digital Hub | 705 | 0.92M | 0.31M | 58.5 MB | 110 MB | 33.3 MB (0.44) | 33.1 MB (0.21) |
-| Duplex | 215 | 0.06M | 0.03M | 3.8 MB | 14 MB | 2.9 MB (0.83) | 2.4 MB (0.30) |
-| Institute | 702 | 0.09M | 0.04M | 5.5 MB | 37 MB | 6.6 MB (3.51) | 4.6 MB (1.57) |
-| Office | 803 | 0.12M | 0.05M | 7.5 MB | 47 MB | 7.0 MB (2.87) | 4.6 MB (0.49) |
+| Model | Elements | Vertices | Triangles | GPU buffers | Heap, v1.4 | Heap now | Saved by v1.4 (JSON) | Saved now (JSON) |
+|---|---|---|---|---|---|---|---|---|
+| Bridge | 165 | 0.26M | 0.11M | 16.9 MB | 45 MB | 30 MB | 9.8 MB (0.33) | 9.7 MB (0.12) |
+| Dental Clinic | 2,586 | 0.42M | 0.17M | 27.0 MB | 78 MB | 56 MB | 23.7 MB (8.59) | 16.0 MB (0.44) |
+| Digital Hub | 705 | 0.92M | 0.31M | 58.5 MB | 110 MB | 99 MB | 33.3 MB (0.44) | 33.0 MB (0.17) |
+| Duplex | 215 | 0.06M | 0.03M | 3.8 MB | 14 MB | 5 MB | 2.9 MB (0.83) | 2.3 MB (0.17) |
+| Institute | 702 | 0.09M | 0.04M | 5.5 MB | 37 MB | 36 MB | 6.6 MB (3.51) | 4.1 MB (0.12) |
+| Office | 803 | 0.12M | 0.05M | 7.5 MB | 47 MB | 41 MB | 7.0 MB (2.87) | 4.4 MB (0.21) |
 
-"Saved now" is the property sets written once each (elementProperties.ts): the Dental Clinic's 24,395 sets are 2,438
-distinct ones. The rest of the JSON is the batches' ranges and colours and the small batches' arrays, written inline.
+"Saved now" is the property sets written once each (elementProperties.ts: the Dental Clinic's 24,395 sets are 2,438
+distinct ones), and those and the long ranges and colours in `Blobs/`. What JSON is left is the element table's names,
+GlobalIds and types, and the small batches' arrays written inline. These models were saved by v1.4: imported again,
+their vertices are welded (2% fewer in the Bridge, 13 to 22% in four of them, 37% in the Digital Hub), and they save no
+texture coordinates (a quarter of the geometry, which "Saved now" still counts).
 
 A batch's vertex costs about 64 bytes on the GPU: position, normal, uv, tangent and bitangent as float32 (the PBR
-programs' layout), 4 of element state, and its share of the indices. An Element Model has no texture coordinates (they
-are zeros) and draws its type materials by box projection, so 32 of them hold nothing; the CPU keeps the same
-attributes and copies of the indices, between 120 and 190 bytes a vertex measured.
+programs' layout), 4 of element state, and its share of the indices. An Element Model has no texture coordinates and
+draws its type materials by box projection, so 32 of them hold nothing; the CPU no longer holds them (the "heap now"
+column), and the GPU still does: the element programs and every pass that draws a batch read the PBR programs'
+vertex, which a smaller one has to change all together.
 
 **All six in one published application** (smoke, WebGPU, one GPU, 1280 x 720): 1.9M vertices, 119 MB of GPU buffers,
 a 236 MB JavaScript heap and a renderer process of 330 to 530 MB; the application ships 9.5 MB with the shaders its
@@ -169,8 +177,11 @@ pack buffer now gets fresh storage for each read (webgl2Device.ts `_takePackBuff
 ## Limits and later work
 
 - **Selection outline.** Studio's selection outline draws a batch whole, hidden elements included.
-- **Memory.** Element states add 4 bytes a vertex. Vertices on the GPU are still float32 with zero uvs and tangents
-  worked out from them (see Measured on real models): quantization lives in the file only.
+- **Memory.** Element states add 4 bytes a vertex. Vertices on the GPU are still float32 in the PBR programs' layout,
+  zeros where uvs and tangents go (see Measured on real models): a vertex of position and normal alone takes the
+  element variants (modelVertex.wgsl `CLEO_ELEMENT`) and a layout of their own in every pass that draws a batch — the
+  G-buffer, forward, ghost, shadow and edge passes, and the selection outline, debug views and decals, which pass the
+  material's program as the buffer's (`builtFor`). Quantization lives in the file only.
 - **A large real model** (a hundred thousand elements or more) is not among the measured ones yet: the examples have
   165 to 2,586.
 - **Repeated items** (windows, bolts) are each their own triangles: instancing them, with a cut-off below which they

@@ -91,9 +91,12 @@ export function serializeGeometry(geometry: Geometry): any {
     };
 }
 
-/** A {@link Geometry} from {@link serializeGeometry}'s shape (and the lightmap uv set when it has one). */
+/**
+ * A {@link Geometry} from {@link serializeGeometry}'s shape (and the lightmap uv set when it has one). `noTangents`
+ * (never saved: what an Element Model's batches are read with) works out no tangent frame for a mesh without one.
+ */
 export function parseGeometry(g: any): Geometry {
-    const geometry = new Geometry(g.positions, g.normals, g.texCoords, g.tangents, g.bitangents, g.indices);
+    const geometry = new Geometry(g.positions, g.normals, g.texCoords, g.tangents, g.bitangents, g.indices, g.noTangents !== true);
     if (g.lightmapUVs && g.lightmapUVs.length) geometry.setLightmapUVs(g.lightmapUVs);
     return geometry;
 }

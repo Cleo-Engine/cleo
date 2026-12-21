@@ -275,6 +275,21 @@ describe('an Element Model', () => {
         setDataSourceConfig([]);
     });
 
+    it('holds no texture coordinates or tangent frame for its batches, and packs zeros where the PBR vertex has room', () => {
+        const { node } = building();
+        const [a] = chunkModels(node);
+        const g = a.geometry;
+        // The saved model had texture coordinates (zeros, as saved before); the batch keeps none, and works out no tangents.
+        expect(g.uvs.length).toBe(0);
+        expect(g.tangents.length).toBe(0);
+        expect(g.bitangents.length).toBe(0);
+        const packed = g.getData(['position', 'normal', 'uv', 'tangent', 'bitangent']);
+        expect(packed.length).toBe(g.vertexCount * 14);
+        // Vertex 1: its position and normal, then eight zeros.
+        expect(Array.from(packed.subarray(14, 28))).toEqual([0.9, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0].map(v => Math.fround(v)));
+        expect(g.packedFloats(['position', 'normal', 'uv', 'tangent', 'bitangent'])).toBe(14);
+    });
+
     it('says what its batches hold on the GPU: vertices as the PBR programs pack them, indices and element states', () => {
         const { node } = building();
         // Two batches of 12 and 6 vertices, one triangle an element: position, normal, uv, tangent and bitangent are

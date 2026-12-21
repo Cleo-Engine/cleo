@@ -59,6 +59,55 @@ function glassClass(alpha: number): number {
     return alpha < 0.99 ? Math.max(1, Math.round(alpha * 10)) : 0;
 }
 
+/**
+ * `positions` and `normals` with exact duplicates made one vertex (the same position and normal, bit for bit), and
+ * `indices` pointing at what is left; null when there are none. A reader hands some elements over with every triangle's
+ * corners its own (the Digital Hub example: 3 vertices a triangle, 37% of them twice over). Within one element only:
+ * an element's look is written into its own vertices, so two elements never share one.
+ */
+export function weldVertices(positions: Float32Array, normals: Float32Array, indices: Uint32Array):
+    { positions: Float32Array; normals: Float32Array; indices: Uint32Array } | null {
+    const n = positions.length / 3;
+    if (n < 2 || normals.length !== positions.length) return null;
+    // Compared by their bits: equal floats are equal words (a -0 is kept apart from a 0, which only costs a vertex).
+    const p = new Uint32Array(positions.buffer, positions.byteOffset, positions.length);
+    const q = new Uint32Array(normals.buffer, normals.byteOffset, normals.length);
+    let size = 1;
+    while (size < n * 2) size <<= 1;
+    const mask = size - 1;
+    const table = new Int32Array(size).fill(-1);
+    const first = new Uint32Array(n);   // each kept vertex's first occurrence, to compare against
+    const remap = new Uint32Array(n);
+    let kept = 0;
+    for (let v = 0; v < n; v++) {
+        const o = v * 3;
+        let h = 0x811c9dc5;
+        h = Math.imul(h ^ p[o], 0x01000193); h = Math.imul(h ^ p[o + 1], 0x01000193); h = Math.imul(h ^ p[o + 2], 0x01000193);
+        h = Math.imul(h ^ q[o], 0x01000193); h = Math.imul(h ^ q[o + 1], 0x01000193); h = Math.imul(h ^ q[o + 2], 0x01000193);
+        let slot = (h ^ (h >>> 15)) & mask;
+        for (;;) {
+            const k = table[slot];
+            if (k < 0) { table[slot] = kept; first[kept] = v; remap[v] = kept++; break; }
+            const f = first[k] * 3;
+            if (p[f] === p[o] && p[f + 1] === p[o + 1] && p[f + 2] === p[o + 2] && q[f] === q[o] && q[f + 1] === q[o + 1] && q[f + 2] === q[o + 2]) {
+                remap[v] = k;
+                break;
+            }
+            slot = (slot + 1) & mask;
+        }
+    }
+    if (kept === n) return null;
+    const outP = new Float32Array(kept * 3), outN = new Float32Array(kept * 3);
+    for (let k = 0; k < kept; k++) {
+        const f = first[k] * 3, o = k * 3;
+        outP[o] = positions[f]; outP[o + 1] = positions[f + 1]; outP[o + 2] = positions[f + 2];
+        outN[o] = normals[f]; outN[o + 1] = normals[f + 1]; outN[o + 2] = normals[f + 2];
+    }
+    const outI = new Uint32Array(indices.length);
+    for (let i = 0; i < indices.length; i++) outI[i] = remap[indices[i]];
+    return { positions: outP, normals: outN, indices: outI };
+}
+
 /** Batch `pieces` by place: see-through ones apart, each group split along its longest side until it fits. */
 export function batchElements(pieces: readonly ElementPiece[], options: BatchOptions = {}): ElementBatch[] {
     const batcher = new ElementBatcher(options);
@@ -87,10 +136,15 @@ export class ElementBatcher {
     get pieces(): number { return this._pieces; }
     get vertices(): number { return this._vertices; }
 
-    /** Takes `piece` (it must not be changed after). One with no triangles is left out. */
+    /**
+     * Takes `piece` (it must not be changed after), its duplicate vertices made one (weldVertices). One with no triangles
+     * is left out.
+     */
     add(piece: ElementPiece): void {
+        if (piece.positions.length === 0 || piece.indices.length === 0) return;
+        const welded = weldVertices(piece.positions, piece.normals, piece.indices);
+        if (welded) piece = { ...piece, ...welded };
         const n = piece.positions.length / 3;
-        if (n === 0 || piece.indices.length === 0) return;
         let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
         const p = piece.positions;
         for (let i = 0; i < p.length; i += 3) {
