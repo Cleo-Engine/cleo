@@ -250,6 +250,11 @@ Sections written before that are generated commit lists.
 
 ### Fixes
 
+- **The selection outline costs a fraction of what it did.** It looked for the nearest outlined pixel by reading every
+  pixel within 10 pixels of each pixel of the screen, 317 reads a pixel, and while Studio's hover card showed on a
+  node that ran over the whole screen: with an Element Model selected and hovered, the outline took 9 ms of a frame on
+  an integrated GPU. It now finds the nearest along each row in one pass and down each column in the next, 21 reads a
+  pixel each, and draws the same border: 1.8 ms on the same frame.
 - **A checked Toggle shows a check mark.** Its box was a white square when on and a faint one when off, and a white
   square reads as an empty check box, so a checked toggle looked unchecked while its row showed the on colour. The box
   is now outlined and empty while off, and filled, with a check in the on colour, while on, in Studio, Play and the

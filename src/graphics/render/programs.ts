@@ -97,6 +97,7 @@ import VolumetricGodRaysProgram from '../shaders/wgsl/volumetricGodRays.wgsl';
 import GridProgram from '../shaders/wgsl/grid.wgsl';
 import ReferenceBackdropProgram from '../shaders/wgsl/referenceBackdrop.wgsl';
 import OutlinePostProgram from '../shaders/wgsl/outlinePost.wgsl';
+import OutlineDistanceProgram from '../shaders/wgsl/outlineDistance.wgsl';
 import MotionBlurVelocityProgram from '../shaders/wgsl/motionBlurVelocity.wgsl';
 import TaaResolveProgram from '../shaders/wgsl/taaResolve.wgsl';
 import MotionBlurTileMaxProgram from '../shaders/wgsl/motionBlurTileMax.wgsl';
@@ -214,7 +215,7 @@ export {
     WaterFlowGroundProgram, WaterFlowShiftProgram, WaterFlowAdvectProgram, WaterFlowLimitProgram, WaterFlowDepthProgram,
     WaterFlowAccelerateProgram, WaterFlowWavesProgram, WaterFlowSurfaceProgram, ReferenceBackdropProgram,
     TransparentFogBuildProgram, LightmapRadianceProgram, LightmapReduceProgram,
-    SubsurfaceBlurProgram, SubsurfaceCompositeProgram, ShadowMapCardProgram,
+    SubsurfaceBlurProgram, SubsurfaceCompositeProgram, ShadowMapCardProgram, OutlineDistanceProgram,
 };
 
 // Every program the renderer registers, by the name `ShaderManager` knows it as. Built through
@@ -447,6 +448,8 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         // Element Models' edges: the edge buffer and the screen pass (render/elementEdges.ts). APPENDED.
         ['elementEdges',                 ElementEdgesProgram],
         ['elementEdgesPost',             ElementEdgesPostProgram],
+        // The selection outline's first half: each mask row's nearest silhouette texels (render/postEffects.ts). APPENDED.
+        ['outlineDistance',              OutlineDistanceProgram],
     ];
 }
 

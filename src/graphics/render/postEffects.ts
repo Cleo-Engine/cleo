@@ -12,7 +12,7 @@ import type { RenderPipeline, RenderTarget } from '../rhi/resources';
 import { customShaderModules, screenShaderResources, screenUserSamplers, usesSunShadow, usesVelocity } from '../systems/customShaders';
 import { TextureManager } from '../systems/textureManager';
 import { Texture } from '../texture';
-import { PresentProgram, OutlinePostProgram, BloomProgram, BloomDownsampleProgram, BloomUpsampleProgram, ComposerProgram, DofCocProgram, DofGatherProgram, DofCompositeProgram, LensFlareProgram, LensFlareCompositeProgram, FxaaProgram, VignetteProgram, FilmGrainProgram, ChromaticAberrationProgram } from './programs';
+import { PresentProgram, OutlinePostProgram, OutlineDistanceProgram, BloomProgram, BloomDownsampleProgram, BloomUpsampleProgram, ComposerProgram, DofCocProgram, DofGatherProgram, DofCompositeProgram, LensFlareProgram, LensFlareCompositeProgram, FxaaProgram, VignetteProgram, FilmGrainProgram, ChromaticAberrationProgram } from './programs';
 import { FXAA_SEARCH_STEPS } from './settingsTypes';
 import type { FxaaQuality, ToneMapper } from './settingsTypes';
 import { displayExposure } from './frameView';
@@ -163,6 +163,11 @@ export class PostEffects {
     // Selection outline: a silhouette mask FBO plus a screen-space edge pass. `outlineActive` is set
     // per frame when something was drawn into the mask, so the pass is skipped with no selection.
     public outlineMaskFBO!: Framebuffer;
+    /**
+     * Per mask row, the distance to the nearest texel of each kind (outlineDistance.wgsl), which the outline pass
+     * reads down a column. Made the first time something is outlined, at the mask's size.
+     */
+    public outlineRowsFBO: Framebuffer | null = null;
     public outlineActive: boolean = false;
     public outlineColor: [number, number, number] = [1.0, 0.55, 0.1];
     /** This frame's outline colour in place of {@link outlineColor}: a script's (Scene.highlightColor), or null. */
@@ -458,13 +463,14 @@ export class PostEffects {
     // Screen-space selection outline: draws a border just outside the silhouette mask over the
     // final composited image. Renders to whatever framebuffer is currently bound (the screen).
     public outlinePass(source: Framebuffer, target?: RenderTarget): void {
+        const rows = this._outlineRows();
         // The clear moves in here with the pass: the caller used to unbind the scene FBO and clear the
         // screen by hand, which is the same thing said twice and only one of them portable. Into the
         // canvas, or a preview pane's own image (Renderer `_renderPreviews`).
         const pass = this._passes.beginFullscreenPass(target ?? this._passes.screenTarget(), 'outline', true);
         const lut = this.colorLut.volumeFor(this.colorGradingLut);
         this._fullscreen.bind(pass, 'outlinePost', OutlinePostProgram, [
-            source.colors[0], this.outlineMaskFBO.colors[0], lut, this.localExposure.texture,
+            source.colors[0], this.outlineMaskFBO.colors[0], lut, this.localExposure.texture, rows.colors[0],
         ]);
         this._shaderManager.setUniform('u_localExposure', this.localExposure.params());
         // This pass does the final resolve, so it carries the WHOLE grade and not just the exposure.
@@ -484,6 +490,26 @@ export class PostEffects {
         const hover = this.hoverOutline;
         this._shaderManager.setUniform('u_hover', [hover.width, hover.opacity, hover.fill, this.outlineHoverActive ? 1 : 0]);
         this._passes.drawFullscreenAndEnd(pass);
+    }
+
+    /**
+     * The outline's first half: each mask row's distance to the nearest texel of each kind, which the outline pass
+     * then reads down a column. Two short walks where the outline used to read the whole disc round every pixel.
+     */
+    private _outlineRows(): Framebuffer {
+        const mask = this.outlineMaskFBO;
+        // Read unfiltered: each texel is a distance, and a blend of two would be neither.
+        let rows = this.outlineRowsFBO;
+        if (!rows) rows = this.outlineRowsFBO = new Framebuffer({
+            colorTextureOptions: { mipMap: false, precision: 'high', minFilter: 'nearest', magFilter: 'nearest' }, depth: false,
+        });
+        if (rows.width !== mask.width || rows.height !== mask.height) rows.create(mask.width, mask.height);
+        const pass = this._passes.beginFullscreenPass(rows.renderTarget, 'outline.distance', true);
+        this._fullscreen.bind(pass, 'outlineDistance', OutlineDistanceProgram, [mask.colors[0]]);
+        // The outline pass's step, so a row here is the row it reads there.
+        this._shaderManager.setUniform('u_texelSize', [1 / this._host.renderWidth, 1 / this._host.renderHeight]);
+        this._passes.drawFullscreenAndEnd(pass);
+        return rows;
     }
 
     /**
