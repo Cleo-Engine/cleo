@@ -1,6 +1,6 @@
 {
   "name": "creator",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "description": "Cleo Creator: procedural asset generation (World Creator heightmaps, FX Creator flipbooks, Foliage Creator plants and rocks).",
   "scripts": {

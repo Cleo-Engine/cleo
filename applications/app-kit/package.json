@@ -1,6 +1,6 @@
 {
   "name": "@cleo/app-kit",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "description": "The UI shell, widgets, docs tooltips, viewport host and renderer panels shared by every Cleo application.",
   "scripts": {
