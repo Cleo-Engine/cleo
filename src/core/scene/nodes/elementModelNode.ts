@@ -8,10 +8,12 @@ import { ElementStates, ELEMENT_GHOST, ELEMENT_HIDDEN, ELEMENT_HIGHLIGHT } from 
 import { ContentReveal } from "./contentSource";
 import type { BoundAssetAccess, BoundAssetRequest, BoundAssetState, BoundAssetTarget, BoundElementOptions } from "../boundAsset";
 import {
-    decodeRanges, decodeWords, elementAtIndex, elementProperty, elementPropertyUnit, parseElementTable,
+    decodeRanges, decodeWords, elementAtIndex, elementProperty, elementPropertyUnit, parseElementTable, readElementModelData,
     type ElementInfo, type ElementModelData, type ElementProperties, type ElementPropertyValue, type ElementTable,
 } from "../../../elements/elementData";
 import { elementAlignment, parseElementGeoref, type ElementAlignment, type ElementGeoref } from "../../../elements/georef";
+import { groupRangesBy, windWithNormals, type IndexBlock } from "../../../elements/batchIndices";
+import type { Submesh } from "../../../graphics/model";
 
 /** The prefix of the child nodes an Element Model draws its batches with: never saved, never in the tree. */
 export const ELEMENT_CHUNK_PREFIX = '__element_chunk__';
@@ -73,6 +75,20 @@ interface Chunk {
     /** How many of its element runs are drawn solid, and as ghosts. */
     solid: number;
     ghosts: number;
+    /** Its index buffer's runs, one an element type (the node's type groups), what a material per type draws by. */
+    blocks: IndexBlock[];
+}
+
+/** A material an element type is drawn with while the model is Shaded (see ElementModelNode.setTypeMaterial). */
+interface TypeMaterial {
+    /** As it was given: what the node saves. */
+    source: any;
+    /** The project's material it came from (an instance of one, in Studio), or null. */
+    assetId: string | null;
+    /** What draws: the material made to suit an element batch (both sides, box-projected, no cutout). */
+    drawn: Material;
+    /** Its base colour as the element states hold it: what its elements' vertices carry. */
+    word: number;
 }
 
 /** What an element is drawn as. */
@@ -127,6 +143,11 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     private _edgeColor: [number, number, number] = [...ELEMENT_LOOK_DEFAULTS.edgeColor];
     private _flatColor: [number, number, number] = [...ELEMENT_LOOK_DEFAULTS.flatColor];
     private _elementLookup: { ids: Map<string, number>; names: Map<string, number> } | null = null;
+    /** Each element type's material while Shaded (setTypeMaterial): the node's own, kept across new element data. */
+    private _typeMaterials = new Map<string, TypeMaterial>();
+    /** The element types of the data shown, in the order its batches first met them: what a block's group names. */
+    private _typeGroups: string[] = [];
+    private _typeGroupOf = new Map<string, number>();
     /** Live values written over the element table's properties (setElementProperty): runtime only, never saved. */
     private _liveProperties = new Map<number, ElementProperties>();
     private _elementVersion = 0;
@@ -405,6 +426,59 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         this._lookChanged();
     }
 
+    /**
+     * Draw every element of type `type` (`IfcWall`) with `material` while the model is Shaded or Shaded with edges,
+     * instead of its own colour: concrete slabs, plastered walls, wooden doors. A PBR material only; it is drawn from
+     * both sides and, as an Element Model has no texture coordinates, projected onto each face in metres (box), with no
+     * cutout. A see-through material draws an element's see-through parts (a window's panes), an opaque one the rest.
+     * `null` gives the type its own colours back. `assetId` names the project's material it came from (saved with it).
+     * Kept when the model shows new element data. Returns false for a material it cannot draw.
+     */
+    public setTypeMaterial(type: string, material: Material | Record<string, unknown> | null, assetId: string | null = null): boolean {
+        if (!type) return false;
+        if (!material) {
+            if (!this._typeMaterials.delete(type)) return true;
+            this._lookChanged();
+            return true;
+        }
+        const source = material instanceof Material ? material.serialize() : material;
+        const drawn = elementMaterialOf(source);
+        if (!drawn) return false;
+        const color = colorOr(drawn.properties.get('baseColor'), [1, 1, 1]);
+        this._typeMaterials.set(type, { source, assetId: assetId || null, drawn, word: rgbWord(color) });
+        this._lookChanged();
+        return true;
+    }
+
+    /** The material element type `type` is drawn with while Shaded (as it draws), or null for its own colours. */
+    public typeMaterial(type: string): Material | null { return this._typeMaterials.get(type)?.drawn ?? null; }
+    /** The project's material `type`'s came from, or null. */
+    public typeMaterialAssetId(type: string): string | null { return this._typeMaterials.get(type)?.assetId ?? null; }
+    /** Every element type that has a material of its own. */
+    public get typeMaterialTypes(): string[] { return [...this._typeMaterials.keys()]; }
+
+    /** Whether elements are drawn with their type's material now: Shaded, or Shaded with edges. */
+    private _typedShading(): boolean {
+        return this._typeMaterials.size > 0 && (this._shading === 'shaded' || this._shading === 'edges');
+    }
+
+    /** Element type `group`'s material where it suits `chunk` (the same shading model and transparency), else null. */
+    private _typeMaterialIn(chunk: Chunk, type: string | undefined): TypeMaterial | null {
+        const tm = type !== undefined ? this._typeMaterials.get(type) : undefined;
+        if (!tm) return null;
+        const base = chunk.base;
+        return tm.drawn.type === base.type && !!tm.drawn.config.transparent === !!base.config.transparent ? tm : null;
+    }
+
+    /** The type group of element `e` (its type's place among the data's types), made when first met. */
+    private _typeGroupOfElement(e: number): number {
+        const type = this._elementTable.types[e];
+        if (type === undefined) return -1;
+        let g = this._typeGroupOf.get(type);
+        if (g === undefined) { g = this._typeGroups.length; this._typeGroups.push(type); this._typeGroupOf.set(type, g); }
+        return g;
+    }
+
     /** A setting the materials or every element's look are made from changed: they are made again. */
     private _lookChanged(): void {
         for (const chunk of this._elementChunks) chunk.ghost = null;
@@ -542,10 +616,12 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         const pack = this._packScratch;
         const rgb = override ?? (flat ? this._flatColor : null);
         if (rgb) { pack[0] = byte(rgb[0]); pack[1] = byte(rgb[1]); pack[2] = byte(rgb[2]); }
+        // Drawn with its type's material: its parts that material suits take that material's colour.
+        const type = !rgb && this._typedShading() ? this._elementTable.types[e] : undefined;
         for (let r = runs.first[e]; r < runs.first[e + 1]; r++) {
             const chunk = this._elementChunks[runs.chunk[r]];
             // Its own colour (with this element's flags) when nothing replaces it.
-            if (!rgb) this._packView[0] = runs.color[r];
+            if (!rgb) this._packView[0] = this._typeMaterialIn(chunk, type)?.word ?? runs.color[r];
             pack[3] = flags;
             const first = runs.vertex[r], count = runs.count[r];
             chunk.words.fill(this._packView[0], first, first + count);
@@ -564,8 +640,11 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     private _applyChunks(): void {
         const flat = this._shading === 'flat';
         const c = this._ghostColor;
+        const typed = this._typedShading();
         for (const chunk of this._elementChunks) {
-            chunk.model.material = flat ? this._flatFor(chunk) : chunk.base;
+            if (flat) chunk.model.drawWhole(this._flatFor(chunk));
+            else if (typed) this._drawByType(chunk);
+            else chunk.model.drawWhole(chunk.base);
             chunk.node.visible = chunk.solid > 0;
             chunk.node.elementEdges = this._shading === 'edges' ? { kind: 'solid', color: [...this._edgeColor, 1] } : null;
             const ghost = chunk.ghostNode;
@@ -575,6 +654,22 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
                 ghost.elementEdges = { kind: 'ghost', color: [c[0] * GHOST_EDGE_SHADE, c[1] * GHOST_EDGE_SHADE, c[2] * GHOST_EDGE_SHADE, GHOST_EDGE_OPACITY] };
             } else ghost.elementEdges = null;
         }
+    }
+
+    /**
+     * A batch drawn a range per element type, each with its type's material where it has one that suits the batch, the
+     * batch's own otherwise; neighbouring ranges of one material are one draw, and a batch of one material one draw.
+     */
+    private _drawByType(chunk: Chunk): void {
+        const ranges: Submesh[] = [], materials: Material[] = [];
+        for (const b of chunk.blocks) {
+            const m = (b.group >= 0 ? this._typeMaterialIn(chunk, this._typeGroups[b.group])?.drawn : null) ?? chunk.base;
+            const last = ranges.length - 1;
+            if (last >= 0 && materials[last] === m && ranges[last].start + ranges[last].count === b.start) ranges[last].count += b.count;
+            else { ranges.push({ start: b.start, count: b.count }); materials.push(m); }
+        }
+        if (materials.length > 1) chunk.model.setDrawRanges(ranges, materials);
+        else chunk.model.drawWhole(materials[0] ?? chunk.base);
     }
 
     /** A batch's Flat material: its own made plain (each element's colour comes from its look). */
@@ -598,6 +693,8 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         m.config.transparent = true;
         m.config.castShadow = false;
         m.config.probeable = false;
+        // One film, its near faces: a closed solid drawn from both sides would lay two (its far faces through it).
+        m.config.side = 'front';
         return chunk.ghost = m;
     }
 
@@ -633,15 +730,24 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         const count = this.elementCount;
         // Shared by key with its ghost batch: one geometry, and one upload where both draw in one vertex layout.
         const geometryKey = `element:${uuidv4()}`;
-        const model = Model.parse({ ...modelJson, geometryKey });
+        // Its own copy of the index buffer, made ready to draw (batchIndices.ts): the data's stays as it was saved.
+        const g = modelJson.geometry;
+        const indicesCopy = g.indices ? Uint32Array.from(g.indices as ArrayLike<number>) : undefined;
+        // Drawn from both sides: many files face a ceiling's top down as well as its underside, and a slab, a covering or
+        // an open shell is seen from both. A back face lights by its flipped normal (pbrGBuffer.wgsl), so it shades right.
+        const baseJson = bothSides(modelJson.material ?? Material.parse(undefined).serialize());
+        const model = Model.parse({ ...modelJson, material: baseJson, geometry: indicesCopy ? { ...g, indices: indicesCopy } : g, geometryKey });
+        windWithNormals(model.geometry.positions, model.geometry.normals, model.geometry.indices);
+        // Each element type's triangles together, so a material per type is a range each (vertices do not move).
+        const grouped = groupRangesBy(model.geometry.indices, decodeRanges(rangesData), e => this._typeGroupOfElement(e));
+        if (grouped.indices !== model.geometry.indices) model.geometry.indices.set(grouped.indices);
         const node: BatchNode = new ModelNode(`${ELEMENT_CHUNK_PREFIX}${i}`, model);
-        const baseJson = modelJson.material ?? model.material.serialize();
         const ghostModel = Model.parse({ geometryKey, material: baseJson });
         const ghostNode: BatchNode = new ModelNode(`${ELEMENT_CHUNK_PREFIX}ghost_${i}`, ghostModel);
         // A ghost is never picked: a click goes through it to what is behind.
         (ghostNode as ModelNode & { raycastNode?: () => null }).raycastNode = () => null;
         ghostNode.visible = false;
-        const ranges = decodeRanges(rangesData);
+        const ranges = grouped.ranges;
         const vertices = model.geometry.vertexCount;
         const states = new ElementStates(vertices);
         model.elementDraw = { states, pass: 'solid' };
@@ -662,8 +768,10 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
             const k = owner[v];
             let end = v + 1;
             while (end < vertices && owner[end] === k) end++;
+            // A range's colour by where the range was before its type's were put together.
+            const was = k >= 0 ? grouped.order[k] : -1;
             if (k >= 0) this._spans.push({ chunk: chunkIndex, element: ranges[k * 3], vertex: v, count: end - v,
-                                           color: k < colors.length ? colors[k] & 0x00ffffff : own });
+                                           color: was < colors.length ? colors[was] & 0x00ffffff : own });
             v = end;
         }
         // A hidden element's triangles are passed through by a pick, as a ghost's are.
@@ -673,7 +781,7 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         this.addChild(ghostNode);
         const words = new Uint32Array(states.bytes.buffer, states.bytes.byteOffset, vertices);
         this._elementChunks.push({ node, model, ghostNode, ghostModel, ghost: null, states, words, ranges, base: model.material,
-                                   flat: null, baseJson, color, solid: 0, ghosts: 0 });
+                                   flat: null, baseJson, color, solid: 0, ghosts: 0, blocks: grouped.blocks });
     }
 
     /** Put the runs in element order (element e's are first[e]..first[e + 1]), then write every element's look. */
@@ -719,6 +827,8 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         this._elementVersion++;
         this._elementTable = parseElementTable(data?.elements);
         this._elementLookup = null;
+        this._typeGroups = [];
+        this._typeGroupOf = new Map();
         this._restoreByGlobalId(carried);
         if (batches) this._buildChunks();
         else this._clearChunks();
@@ -826,6 +936,12 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         if (this._ghostOpacity !== d.ghostOpacity) look.ghostOpacity = this._ghostOpacity;
         if (!sameColor(this._edgeColor, d.edgeColor)) look.edgeColor = this._edgeColor.slice();
         if (!sameColor(this._flatColor, d.flatColor)) look.flatColor = this._flatColor.slice();
+        if (this._typeMaterials.size) {
+            const byType: Record<string, unknown> = {};
+            for (const [type, tm] of this._typeMaterials)
+                byType[type] = { material: tm.source, ...(tm.assetId ? { elementMaterialId: tm.assetId } : {}) };
+            look.typeMaterials = byType;
+        }
         if (Object.keys(look).length) out.elementLook = look;
         return out;
     }
@@ -839,21 +955,16 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         if (typeof look.ghostOpacity === 'number') node.ghostOpacity = look.ghostOpacity;
         if (look.edgeColor !== undefined) node.edgeColor = look.edgeColor;
         if (look.flatColor !== undefined) node.flatColor = look.flatColor;
+        if (look.typeMaterials && typeof look.typeMaterials === 'object')
+            for (const [type, entry] of Object.entries<any>(look.typeMaterials))
+                if (entry?.material && typeof entry.material === 'object')
+                    node.setTypeMaterial(type, entry.material, typeof entry.elementMaterialId === 'string' ? entry.elementMaterialId : null);
     }
 
     public static parse(parent: Node, json: any): void {
         const node = new ElementModelNode(json.name, json.id);
-        const d = json.elementModel;
-        if (d && typeof d === 'object' && Array.isArray(d.models)) {
-            node.setElementData({
-                models: d.models,
-                ranges: Array.isArray(d.ranges) ? d.ranges : [],
-                ...(Array.isArray(d.colors) ? { colors: d.colors } : {}),
-                elements: parseElementTable(d.elements),
-                origin: Array.isArray(d.origin) && d.origin.length === 3 ? [Number(d.origin[0]) || 0, Number(d.origin[1]) || 0, Number(d.origin[2]) || 0] : [0, 0, 0],
-                ...(d.source && typeof d.source === 'object' ? { source: d.source } : {}),
-            });
-        }
+        const data = readElementModelData(json.elementModel);
+        if (data) node.setElementData(data);
         ElementModelNode.readLook(node, json.elementLook);
         Node.finishParse(node, parent, json);
     }
@@ -875,6 +986,25 @@ function rgbWord(c: readonly number[]): number {
 
 function sameColor(a: readonly number[], b: readonly number[]): boolean {
     return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+}
+
+/**
+ * Material JSON `json` as an Element Model batch draws a type's elements with, or null when it is not a PBR material:
+ * from both sides; projected in metres when it maps by texture coordinates (an Element Model has none); with no cutout
+ * or anti-tiling, which the element programs do not draw, so the element shadow program still casts it.
+ */
+function elementMaterialOf(json: any): Material | null {
+    if (!json || typeof json !== 'object' || json.type !== 'pbr') return null;
+    const { maskMap: _mask, ...textures } = (json.textures && typeof json.textures === 'object' ? json.textures : {}) as Record<string, unknown>;
+    const projected = json.uvProjection === 'box' || json.uvProjection === 'triplanar' ? json.uvProjection : 'box';
+    const m = Material.parse({ ...json, textures, alphaCutoff: 0, uvProjection: projected, uvAntiTiling: 0,
+                               config: { ...(json.config ?? {}), side: 'double' } });
+    return (m.type as string) === 'pbr' ? m : null;
+}
+
+/** A copy of material JSON `json` drawn from both sides. */
+function bothSides(json: any): any {
+    return { ...json, config: { ...(json?.config ?? {}), side: 'double' } };
 }
 
 /** A material with no images: its colour alone (the Flat look, a ghost). */

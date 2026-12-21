@@ -231,7 +231,7 @@ export class DataBindingNode extends Node {
         const asset = typeof request?.asset === 'string' ? request.asset : '';
         if (recordSignal.aborted) return Promise.reject(new BoundAssetCancelled(asset));
         const parent = this._assetParent;
-        if (!parent) return this._refuse(new Error(`${this.name}: its parent cannot show a bound asset (a Model, Decal, Point Cloud, Gaussian Splats, Volume Scan, Sound or Sprite can, when its feature is installed)`));
+        if (!parent) return this._refuse(new Error(`${this.name}: its parent cannot show a bound asset (a Model, Decal, Element Model, Point Cloud, Gaussian Splats, Volume Scan, Sound, Sprite or Skybox can, when its feature is installed)`));
         if (!asset) return this._refuse(new Error(`${this.name}: a request names no asset`));
         const key = this._requestKey(request);
         if (key === this._pendingKey && this._pending) return this._pending;

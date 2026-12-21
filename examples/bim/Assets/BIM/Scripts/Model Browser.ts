@@ -1,6 +1,7 @@
-import { ElementModelNode, UIListNode, UIRootNode, UITextNode, UIToggleNode, type ElementShading, type Node, type NodeName } from 'cleo'
+import { Data, ElementModelNode, UIListNode, UIRootNode, UITextNode, UIToggleNode, assetRefOf, type ElementShading, type Node, type NodeName, type Texture } from 'cleo'
 import { attribute, child, eventListener } from 'cleo/decorators'
 import { applyView, elementModels, levelOf, resetView, typeLabel, viewOf } from '@/BIM/Scripts/Element Views'
+import { VIEWER_SOURCE } from '@/BIM/Scripts/Model Bar'
 import { markChoice, setText, setToggle } from '@/BIM/Scripts/Panel Kit'
 
 /** The shading buttons, by name. */
@@ -12,8 +13,9 @@ interface Row { name: string; count: number }
 /**
  * The model's browser, down the left of the view: its levels and its element types, each with a switch that shows or
  * hides everything in it (and **Only** beside a level, to show that level alone: a floor plan seen from above); a search
- * over names, IFC classes and GlobalIds, whose results select an element and fly to it; and how the model is drawn
- * (shaded, with edges, flat or X-ray, and whether hidden elements stay as ghosts).
+ * over names, IFC classes and GlobalIds, whose results select an element and fly to it; how the model is drawn
+ * (shaded, with edges, flat or X-ray, and whether hidden elements stay as ghosts); and the sky it stands under, one of
+ * the example's Poly Haven HDRIs, which the Skybox's Data Binding shows (each a 2:1 panorama of the project).
  */
 export default class ModelBrowserNode extends UIRootNode {
   /** The Element Model it browses. Empty: the scene's first. */
@@ -22,6 +24,11 @@ export default class ModelBrowserNode extends UIRootNode {
   @attribute('Browser', { min: 1, max: 50 }) maxResults = 12
   /** The Element Inspector a search result selects in. */
   @attribute('Browser') inspectorNode: NodeName = 'Element Inspector'
+  /** The skies offered, each a panorama texture, and their buttons' names (under Skies), in the same order. */
+  @attribute('Sky') skies: Texture[] = []
+  @attribute('Sky') skyNames: string[] = []
+  /** The sky shown first: its place in the list. */
+  @attribute('Sky', { min: 0, max: 16 }) startSky = 0
 
   @child('Level List', UIListNode) private levelList: UIListNode | null = null
   @child('Type List', UIListNode) private typeList: UIListNode | null = null
@@ -33,12 +40,41 @@ export default class ModelBrowserNode extends UIRootNode {
   private _browserLevels: Row[] = []
   private _browserTypes: Row[] = []
   private _browserResults: number[] = []
+  private _browserQuery = ''
+  /** The element data the lists were read from (ElementModelNode.elementVersion). */
+  private _browserVersion = -1
+  private _browserSky = ''
 
   onStart() {
     const named = this.modelNode ? this.scene?.findNode(this.modelNode) : null
     this._browserModel = named instanceof ElementModelNode ? named : elementModels(this.scene?.root ?? null)[0] ?? null
     this.readModel()
     this.search('')
+    const first = this.skyNames[this.startSky] ?? this.skyNames[0]
+    if (first) this.showSky(first)
+  }
+
+  onUpdate() {
+    // Another model shown (the bar's Data Binding loaded one): its levels and types, and the search again.
+    const m = this._browserModel
+    if (m && m.elementVersion !== this._browserVersion) {
+      this.readModel()
+      this.search(this._browserQuery)
+    }
+  }
+
+  /** The sky shown now (a name of skyNames), or ''. */
+  get sky(): string { return this._browserSky }
+
+  /** Show sky `name` (one of skyNames): the Skybox's Data Binding shows its panorama. */
+  showSky(name: string): void {
+    const at = this.skyNames.indexOf(name)
+    const id = at >= 0 ? assetRefOf(this.skies[at])?.id : undefined
+    // A texture the application does not have (a run with no renderer) leaves the field empty: nothing to show.
+    if (!id) return
+    this._browserSky = name
+    Data.push(VIEWER_SOURCE, { id: 'sky', asset: id })
+    markChoice(this.find('Skies') ?? null, name)
   }
 
   /** The model it browses. */
@@ -96,6 +132,7 @@ export default class ModelBrowserNode extends UIRootNode {
       }
     }
     this._browserResults = found
+    this._browserQuery = text
     this.resultList?.setItems(found, (entry, index: number) => {
       const info = m!.element(index)
       setText(entry.find('Result Name', UITextNode) ?? null, info?.name || info?.globalId || '')
@@ -124,6 +161,7 @@ export default class ModelBrowserNode extends UIRootNode {
     const m = this._browserModel
     if (!m) return
     if (button.parent?.name === 'Shading' && SHADINGS[button.name]) { m.shading = SHADINGS[button.name]; this.refresh(); return }
+    if (button.parent?.name === 'Skies') { this.showSky(button.name); return }
     if (button.name === 'Show Everything') { resetView(m); this.refresh(); return }
     const row = this.rowOf(button)
     if (button.name === 'Only' && row?.list === 'level') this.showLevelOnly(row.row.name)
@@ -160,6 +198,7 @@ export default class ModelBrowserNode extends UIRootNode {
   private readModel(): void {
     const m = this._browserModel
     if (!m) return
+    this._browserVersion = m.elementVersion
     const t = m.elements
     const levels = new Map<string, number>(), types = new Map<string, number>()
     for (const name of t.storeys) levels.set(name, 0)

@@ -1,0 +1,51 @@
+{
+  "id": "7982a682c87a1a47f73f215bdc84f26a",
+  "name": "Wood Table 001 · Model IfcDoor",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 1,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "uvProjection": "box",
+    "uvWorldSize": 1.5,
+    "textures": {
+      "baseColorTexture": "wood_table_001_diff_1k.jpg",
+      "metallicMap": "wood_table_001_arm_1k.jpg",
+      "roughnessMap": "wood_table_001_arm_1k.jpg",
+      "normalMap": "wood_table_001_nor_gl_1k.jpg",
+      "occlusionMap": "wood_table_001_arm_1k.jpg"
+    },
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "wood_table_001_diff_1k.jpg",
+    "wood_table_001_arm_1k.jpg",
+    "wood_table_001_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "06139bcb6c486cf84b4e923a0dec647d",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "847548b397c8d32acdce29172e870b4b",
+      "name": "Model IfcDoor"
+    }
+  }
+}

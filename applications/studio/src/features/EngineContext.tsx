@@ -26,9 +26,10 @@ import { setRenderLayerNames, setDataSourceConfig, setUITheme, setUIStrings, set
 import type { SaveDocument, AnimationStateMachine, PreparedScene, ExtractClipOptions, Animation, Skin } from "cleo";
 import { SharedGeometry, adoptResidentMeshes, uploadSceneMeshes, parseRuntimeSceneSliced } from "cleo";
 import { keyPlayGeometry } from "../utils/playGeometryKeys";
+import { libraryElementModelResolver } from "../utils/elementModelAssets";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
-import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
+import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, setElementModelAssetResolver, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
 import { defaultAudioProjectSettings, surfaceLibrary, faceLibrary, FaceNode, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
@@ -3834,6 +3835,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   terrainMaterialsRef.current = terrainMaterials;
   modelsRef.current = models;
   templatesRef.current = templates;
+  // The library's Element Models, which a Data Binding names by id or name (in Play, and a binding previewed in the editor).
+  useEffect(() => {
+    setElementModelAssetResolver(libraryElementModelResolver(() => modelsRef.current));
+    return () => setElementModelAssetResolver(null);
+  }, []);
 
   // Lets utils/foliageRules rebuild a rule's prototype geometry from the model library without the
   // library being threaded through parseTerrainMaterialAsset / applyTerrainMaterialToLayer and their
@@ -5936,6 +5942,23 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (changed) eventEmitter.current.emit('SCENE_CHANGED');
   };
 
+  /** And Element Models, which draw an element type with a copy of a Material asset (`elementMaterialId`). */
+  const syncElementTypeMaterials = (materialId: string, asset: MaterialAsset, exceptTabId?: string) => {
+    let changed = false;
+    for (const scene of liveScenes(exceptTabId)) {
+      for (const node of scene.nodes) {
+        if (node.nodeType !== 'elementModel') continue;
+        const model = node as unknown as { typeMaterialTypes: string[]; typeMaterialAssetId(t: string): string | null; setTypeMaterial(t: string, m: unknown, id: string | null): boolean };
+        for (const type of model.typeMaterialTypes)
+          if (model.typeMaterialAssetId(type) === materialId && model.setTypeMaterial(type, asset.material, materialId)) changed = true;
+      }
+    }
+    if (changed) {
+      eventEmitter.current.emit('TEXTURES_CHANGED');
+      eventEmitter.current.emit('SCENE_CHANGED');
+    }
+  };
+
   /** And the fifth: Water nodes, whose surface embeds a copy of a Water material asset (`waterMaterialId`). */
   const syncWaterMaterials = (materialId: string, asset: MaterialAsset, exceptTabId?: string) => {
     let changed = false;
@@ -7477,6 +7500,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       syncWeatherSnowMaterials(asset.id, asset, exceptTabId);
       // …and the Water nodes whose surface it draws.
       syncWaterMaterials(asset.id, asset, exceptTabId);
+      // …and the Element Models that draw an element type with it.
+      syncElementTypeMaterials(asset.id, asset, exceptTabId);
     });
     // …and the generated LOD levels derived from it — after their texture twins exist.
     void refreshLodLevelsForMaterial(asset.id, asset, exceptTabId);
@@ -9194,6 +9219,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // Templates are global and shared by every scene in the session, so they are registered here rather
     // than per-parse — a runtime App.loadScene must not drop what a script can still instantiate.
     registerTemplates(json.templates);
+    // The library's Element Models, which a Data Binding names by id or name: read from the library as it is when asked.
+    setElementModelAssetResolver(libraryElementModelResolver(() => modelsRef.current));
     // Their scripts compiled now, not on the first spawn (a gun's muzzle flash): compiling runs none of them.
     precompileTemplateScripts((json.templates ?? []).map((t: { node: unknown }) => t.node));
     // The materials and tilesets script fields name, once each: what a `skin: Material` field becomes.

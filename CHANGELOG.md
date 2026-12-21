@@ -204,8 +204,36 @@ Sections written before that are generated commit lists.
 - **Options ▸ Project ▸ Publishing.** The Published application section is now called Publishing, and Embedding is
   one of its parts instead of a section of its own, so the publish window shows it too: whether a web page may embed
   the application, the pages allowed and what they may do.
+- **A material per element type on an Element Model.** While it is Shaded (or Shaded with edges), its card's Types
+  section has a material slot under each type: the type gets an instance of the material of its own, and every
+  element of it draws with it instead of the file's colour. A material that maps by texture coordinates is projected
+  onto each face in metres, as an Element Model has none; a see-through one draws a type's see-through parts only.
+  Flat and X-ray draw no materials, and a colour from data still wins. Scripts: `setTypeMaterial(type, material)`,
+  `typeMaterial(type)`. Saved as `elementLook.typeMaterials` (player contract 113).
+- **One scene, any of the project's Element Models.** A Data Binding under an Element Model can name one of the
+  project's Element Models (an imported IFC file) by its name or id, read only when a record first names it. A published
+  application ships them apart from its scenes, each a record of its own, when a scene binds an Element Model's content
+  (`elementModels`, player contract 112); the player and the NetSync host read one when it is asked for.
+- **A Skybox from a panorama.** A Skybox can show a 2:1 panorama texture instead of six faces (its card's Panorama), which
+  the renderer wraps onto the cube and the scene saves by id; a Data Binding under one (Add ▸ Data ▸ Skybox (Data
+  Binding)) shows another while the application runs, a texture of the project or an image at an address. An HDRI
+  brought in from Poly Haven makes its panorama beside its faces (player contract 114).
+- **The BIM Viewer in one scene, under Poly Haven skies.** Its bar loads each of the six models into the scene's one
+  Element Model through its Data Binding; its browser switches between four Poly Haven skies; and each element type is
+  drawn in a Poly Haven material: concrete slabs, plastered walls and ceilings, wooden doors, steel railings,
+  aluminium frames.
 
 ### Fixes
+
+- **A checked Toggle shows a check mark.** Its box was a white square when on and a faint one when off, and a white
+  square reads as an empty check box, so a checked toggle looked unchecked while its row showed the on colour. The box
+  is now outlined and empty while off, and filled, with a check in the on colour, while on, in Studio, Play and the
+  published application alike.
+- **Element Models are drawn from both sides.** Seen from above, a ceiling whose file faces both its sides down (the
+  coverings of the Duplex, the Office and the Dental Clinic) showed the rooms under it. Every batch now draws both
+  sides, and a triangle wound against its normals (what a mirrored placement leaves, as half the Duplex's beams) is
+  turned round as the model is read, so it lights from the side it faces; the IFC reader turns a mirrored placement's
+  triangles back as it reads them.
 
 - **Studio no longer stays on "Loading Studio…" for good.** Its code is one set of modules fetched as the window
   opens, and a single one that did not arrive stopped all of it, with nothing on screen to say so. That happened when

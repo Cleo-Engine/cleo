@@ -105,6 +105,24 @@ export function decodeRanges(text: unknown): Uint32Array {
 const strings = (v: unknown, n: number): string[] =>
     Array.from({ length: n }, (_, i) => (Array.isArray(v) && typeof v[i] === 'string' ? v[i] : ''));
 
+/**
+ * Saved Element Model data (`elementModel` of a node's JSON: a scene's, a template's, a model asset's) as the node shows
+ * it, or null when it holds no batches. Its arrays are shared, not copied: the node reads them and never writes them.
+ */
+export function readElementModelData(raw: unknown): ElementModelData | null {
+    const d = raw as Record<string, any> | null;
+    if (!d || typeof d !== 'object' || !Array.isArray(d.models)) return null;
+    const o = d.origin;
+    return {
+        models: d.models,
+        ranges: Array.isArray(d.ranges) ? d.ranges : [],
+        ...(Array.isArray(d.colors) ? { colors: d.colors } : {}),
+        elements: parseElementTable(d.elements),
+        origin: Array.isArray(o) && o.length === 3 ? [Number(o[0]) || 0, Number(o[1]) || 0, Number(o[2]) || 0] : [0, 0, 0],
+        ...(d.source && typeof d.source === 'object' ? { source: d.source } : {}),
+    };
+}
+
 /** `raw` as an element table: every column `count` long. */
 export function parseElementTable(raw: unknown): ElementTable {
     const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;

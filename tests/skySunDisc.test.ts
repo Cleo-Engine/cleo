@@ -70,8 +70,9 @@ describe('the sun disc drawn per pixel', () => {
         expect(DRAW).toMatch(/if \(u_sky\.u_sunDisc != 0\) \{ c \+= sunDisc\(normalize\(in\.dir\)\); \}/);
         expect(SKY).toMatch(/const display = sky === atmo\.cubemap \? atmo\.displayCubemap : null;/);
         expect(SKY).toMatch(/this\._drawSky\(pass, display, this\.iblCubeMesh, camera\.viewMatrix, proj, true, atmo\.bakedSunDisc, atmo\.planetRadius\)/);
-        // A user skybox: no disc.
-        expect(SKY).toMatch(/this\._drawSky\(pass, node\.skybox\.texture, node\.skybox\.mesh, camera\.viewMatrix, proj, false\);/);
+        // A user skybox (its faces, or its panorama's cube): no disc.
+        expect(SKY).toMatch(/const cube = this\.skyboxCube\(node\);/);
+        expect(SKY).toMatch(/this\._drawSky\(pass, cube, node\.skybox\.mesh, camera\.viewMatrix, proj, false\);/);
     });
 
     it('takes the fog colour from the sky without the disc', () => {

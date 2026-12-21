@@ -94,6 +94,10 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // walked on for its textures.
     if (key === 'snowMaterialId') { push(out, 'material', val, key); continue }
     if (key === 'waterMaterialId') { push(out, 'material', val, key); continue }
+    // A Skybox's panorama, a 2:1 texture it shows as its sky.
+    if (key === 'panoramaId') { push(out, 'texture', val, key); continue }
+    // An Element Model's material for an element type, linked to the Material asset it is a copy of.
+    if (key === 'elementMaterialId') { push(out, 'material', val, key); continue }
     // A material instance's parent, and the textures its overrides name (a dormant, locked one too: it comes back
     // when the lock is lifted). utils/materialInstances.ts.
     if (key === 'instance' && val && typeof val === 'object' && typeof val.parentMaterialId === 'string') {

@@ -352,13 +352,14 @@ A handle dragged along a track. Moving it calls `onValueChanged(value)` on its o
 
 ### Toggle
 
-A switch with a label.
+A switch with a label: a check box at its left, then its text. The box is empty, outlined in the label's colour, while
+it is off, and filled with a check mark in the on colour while it is on.
 
 | Field | Meaning |
 |---|---|
 | **Label** | Its text. |
 | **Checked** | Whether it is on. |
-| **On color** / **Off color** | Its tint when on and when off. |
+| **On color** / **Off color** | Its tint when on and when off; the on colour is also its check mark's. |
 
 ### Text Input
 

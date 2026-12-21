@@ -297,7 +297,7 @@ the scene is lit and culled. The wind, the weather and water are in [Simulation]
 
 | Entry | What you get |
 |---|---|
-| **Skybox** | A sky drawn from six images, the faces of a cube round the world. Scene-wide, so it is not placed. **Removes any Sky Atmosphere.** |
+| **Skybox** | A sky drawn from six images, the faces of a cube round the world, or from one 2:1 panorama (its card's **Panorama**: a texture of the project, which the renderer wraps onto the cube and the scene saves by id; a Poly Haven HDRI brought in makes one beside its faces). A Sky Light lights the scene from either. Scene-wide, so it is not placed. **Removes any Sky Atmosphere.** **Add ▸ Data ▸ Skybox (Data Binding)** makes one whose panorama a record names while the application runs ([Assets from data](data.md#assets-from-data)). |
 | **Sky Atmosphere** | A physically based sky that follows the sun, with air and fog presets. Scene-wide, so it is not placed. **Removes any Skybox.** |
 | **Light Probe** | Captures the light and reflections round it for what is inside its `10 × 10 × 10` box: a room's own reflections. See [Light Probe](node-inspector.md#light-probe). |
 | **Exposure Volume** | A `10 × 10 × 10` box with its own exposure while the camera is inside. Overrides nothing until a field or preset is picked. |
@@ -354,7 +354,8 @@ What brings the world outside the application into it: readings from sensors, ma
 | **Gaussian Splats** | A place or object captured from photographs: pick its splat asset in its card, or drop the asset from the Assets panel instead ([Gaussian splats](splats.md)). |
 | **Volume Scan** | A CT, MRI or other 3D scan, with its labels: pick its volume scan asset in its card, or drop the asset from the Assets panel instead ([Volume scans](volume-scans.md)). |
 | **Model (Data Binding)** | An empty model with a Data Binding under it: a live record names the `.glb` (or template) it shows while the application runs ([Models from data](models-and-materials.md#models-from-data)). |
-| **Element Model (Data Binding)** | An empty Element Model with a Data Binding under it: a live record names the BIM model it shows while the application runs, an element file, an IFC file or a template ([Models from live data](elements.md#models-from-live-data)). |
+| **Element Model (Data Binding)** | An empty Element Model with a Data Binding under it: a live record names the BIM model it shows while the application runs, an element file, an IFC file, a template or one of the project's Element Models ([Models from live data](elements.md#models-from-live-data)). |
+| **Skybox (Data Binding)** | A Skybox with a Data Binding under it: a live record names the panorama it shows while the application runs, a texture of the project or an image at an address ([Assets from data](data.md#assets-from-data)). **Removes any Sky Atmosphere.** |
 | **Data Binding** | Under the selected node: it writes a field of a live data source into one of the node's properties each time a reading arrives (a colour, a level, a light, a text). Pick its **Source**, **Field** and **Property** in its card; **Writes to** ▸ Matching nodes colours a whole floor of rooms, each by its own sensor. |
 
 ### UI — Layout
@@ -1008,7 +1009,7 @@ its reflections.
 |---|---|
 | **Clear color** | Background where nothing is drawn. |
 | **Ambient** and **Ambient (lx)** | Scene-wide ambient fill: its colour, and its strength in lux. It lights every shadow evenly and does not darken with the sky; a [Sky Light](node-inspector.md#sky-light) scales it. A scene with a sky light or a light probe wants it near zero; one with neither needs it, or unlit surfaces go black. |
-| **Reflections** | The environment map PBR and Blinn-Phong materials reflect. **Use skybox** takes it from the scene's Skybox node, **Clear** removes it. It is saved inside the scene, so a scene with one is much bigger. |
+| **Reflections** | The environment map PBR and Blinn-Phong materials reflect. **Use skybox** takes it from the scene's Skybox node's six faces, **Clear** removes it. It is saved inside the scene, so a scene with one is much bigger. A Skybox showing a panorama has no faces to take: a Sky Light lights the scene from it and reflects it instead. |
 
 ## See also
 

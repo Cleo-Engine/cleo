@@ -12,7 +12,7 @@ import type { ContentAuth } from '../assets/httpRanges';
 import type { UrlUp } from '../assets/remotePayloads';
 
 /** @experimental The kinds of parent a binding can load content into. */
-export type BoundAssetKind = 'model' | 'pointCloud' | 'splat' | 'volumeScan' | 'sound' | 'sprite' | 'elementModel' | 'decal';
+export type BoundAssetKind = 'model' | 'pointCloud' | 'splat' | 'volumeScan' | 'sound' | 'sprite' | 'elementModel' | 'decal' | 'skybox';
 
 /** @experimental How a bound model's parts are made ready: the processing a binding script chooses. */
 export interface BoundModelOptions {
@@ -113,7 +113,10 @@ export interface BoundSoundOptions {
 
 /** @experimental What a binding asks its parent to show. */
 export interface BoundAssetRequest<Options = BoundModelOptions> {
-    /** An address (`https://…`, `/…`, `./…`), or the name or id of a template in the project. */
+    /**
+     * An address (`https://…`, `/…`, `./…`), or the name or id of a template in the project (under an Element Model,
+     * also the name or id of one of the project's Element Models).
+     */
     asset: string;
     options?: Options;
 }

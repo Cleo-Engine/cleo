@@ -65,5 +65,32 @@
     "trust": "coop",
     "allocator": "",
     "mode": ""
+  },
+  "data": {
+    "sources": [
+      {
+        "id": "viewer",
+        "name": "Viewer",
+        "transport": "page",
+        "url": "",
+        "topics": [],
+        "pollSeconds": 5,
+        "auth": "none",
+        "tokenParam": "access_token",
+        "username": "",
+        "format": "json",
+        "records": "",
+        "key": "id",
+        "time": "",
+        "fields": [
+          {
+            "name": "asset",
+            "path": "",
+            "type": "string"
+          }
+        ],
+        "staleAfter": 0
+      }
+    ]
   }
 }

@@ -902,6 +902,19 @@ export const ADD_ITEMS: AddItem[] = [
     },
   },
   {
+    // A Skybox whose sky comes from data: a record names a panorama (a texture of the project, or an image at an
+    // address), which it shows until the next. Its own sky is empty until its card gives it a panorama.
+    id: 'boundSkybox', label: 'Skybox (Data Binding)', icon: SkyboxIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async (ctx) => {
+      removeExistingSky(ctx, 'skybox')
+      const node = new SkyboxNode('Skybox', new Skybox(null))
+      const binding = new DataBindingNode('Data Binding')
+      binding.mode = 'asset'
+      node.addChild(binding)
+      return node
+    },
+  },
+  {
     // A Volume Scan, the same way: given a volume scan asset in its card, or made by dropping one.
     id: 'volumeScan', label: 'Volume Scan', icon: VolumeScanIcon, category: 'data', dimension: '3D', placeable: false,
     create: async () => new VolumeScanNode('Volume Scan'),

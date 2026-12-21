@@ -117,8 +117,10 @@ export default function SceneSettings() {
             </PropertyRow>
           </PropertyTable>
           <div className='mt-2 flex gap-1'>
-            <Button variant='subtle' size='sm' className='flex-1' disabled={!skybox}
-              title={skybox ? "Light this scene's materials with its skybox" : 'Add a Skybox node to the scene first'}
+            <Button variant='subtle' size='sm' className='flex-1' disabled={!skybox?.hasFaces}
+              title={!skybox ? 'Add a Skybox node to the scene first'
+                : !skybox.hasFaces ? "A Skybox showing a panorama lights the scene through a Sky Light, and reflects in it: add a Sky Light"
+                : "Light this scene's materials with its skybox"}
               onClick={setEnvFromSkybox}>
               Use skybox
             </Button>

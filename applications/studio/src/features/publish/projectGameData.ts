@@ -16,6 +16,7 @@ import { parseProjectSettings, projectSettingsConfig } from '../options/projectS
 import { settleScriptCopies } from '../../utils/folder/scriptCopies'
 import { expandStoredScene } from '../../utils/storedScenes'
 import { runtimeFaces } from '../../utils/faces'
+import { shippedElementModels } from '../../utils/elementModelAssets'
 
 export interface ProjectGameOptions {
   /** Physics backend to record in the application's config. Default: the project's, else the engine's. */
@@ -59,6 +60,9 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
     attachScriptModules(all, libs.scripts, scriptPaths)
     if (all.modules) data.modules = all.modules
   }
+  // The library's Element Models a binding may name, as Publish ships them.
+  const elementModels = shippedElementModels([...Object.values(scenes).map(e => e.scene), ...data.templates.map((t: any) => t.node)], libs.models ?? [])
+  if (elementModels.length) data.elementModels = elementModels
   const shared = sharedAnimationData(libs)
   if (shared.animations.length) {
     data.animations = shared.animations

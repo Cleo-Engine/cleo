@@ -4,7 +4,8 @@ import { Texture, Skybox, SkyboxNode } from 'cleo'
 // `cleo` to the engine source, where this subpath is not a module at all. Both make it type-only.
 import type { CubemapFaces } from 'cleo/graphics/texture';
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
+import { Hint, ICON_CATEGORY_TEXT, labelClass, cn } from '@cleo/app-kit/ui'
+import TextureSlotPicker from '../../texture/TextureSlotPicker'
 import { SkyboxIcon } from '../sectionIcons'
 import { useEventBus } from '../../EventBusContext';
 
@@ -94,11 +95,41 @@ function CubemapInspector(props: { skybox: Skybox }) {
     )
 }
 
+/**
+ * Its sky as a panorama: a 2:1 texture of the project (a Poly Haven HDRI brought in makes one beside its faces), which
+ * the renderer wraps onto the cube, and the scene saves by id. Empty: its six faces.
+ */
+function PanoramaRow(props: { node: SkyboxNode }) {
+  const eventEmitter = useEventBus();
+  const [, bump] = useState(0);
+  const set = (id: string | null) => {
+    props.node.panoramaId = id;
+    eventEmitter.emit('SCENE_CHANGED', { kind: 'texture' });
+    bump(n => n + 1);
+  };
+  return (
+    <div className='mb-2'>
+      <div className='flex items-start gap-2'>
+        <span className={cn(labelClass, 'w-[80px] shrink-0 pt-1')}>Panorama</span>
+        <div className='min-w-0 flex-1'>
+          <TextureSlotPicker value={props.node.panoramaId} onChange={set} fit='contain' />
+        </div>
+      </div>
+      <Hint className='mt-1'>
+        {props.node.panoramaId
+          ? 'A 2:1 panorama, wrapped onto the sky: the scene saves its id, not six images. A Data Binding under the Skybox can show another while the application runs.'
+          : 'Empty: the six faces below. A 2:1 panorama (an HDRI brought in from Poly Haven makes one) is lighter: the scene saves its id alone.'}
+      </Hint>
+    </div>
+  );
+}
+
 export default function SkyboxEditor(props: {node: SkyboxNode}) {
   return (
     <Collapsable title='Skybox' icon={<SkyboxIcon />} iconClassName={ICON_CATEGORY_TEXT.environment} persistKey='skybox'>
         <div className='p-2'>
-          <CubemapInspector skybox={props.node.skybox} />
+          <PanoramaRow node={props.node} />
+          {!props.node.panoramaId && props.node.hasFaces && <CubemapInspector skybox={props.node.skybox} />}
         </div>
     </Collapsable>
   )

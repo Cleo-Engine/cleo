@@ -5,12 +5,12 @@ import { startTask } from '@cleo/app-kit/feedback/progressStore'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { useCleoEngine } from '../EngineContext'
 import { toTextureConfig, type TextureAsset } from '../../utils/textureAssets'
-import { convertHdriToCube } from '../../workers/importClient'
+import { convertHdriToCube, convertHdriToPanorama } from '../../workers/importClient'
 import { dirOf } from '../../utils/vfs'
 import { placeAssetsIn } from '../../utils/vfsPlacements'
 import { committedVfs } from '../assets/VfsContext'
 import { assetSourceById } from './registry'
-import { facePng } from './skyFaces'
+import { facePng, rgbaPng } from './skyFaces'
 import { fileForTexture, missingSourceTextures, type MissingSourceGroup } from './repair'
 import { withSourceCredentials } from './sourceAccounts'
 
@@ -101,13 +101,20 @@ async function restoreGroup(g: MissingSourceGroup, signal: AbortSignal, onProgre
   }
   let n = 0
   if (download.kind === 'hdri') {
-    // A sky's faces were cut from the panorama, so cut them again.
-    const cube = await convertHdriToCube(download.file, { exposureEv: download.exposureEv })
-    for (const t of g.textures) {
-      const face = CUBE_FACES.indexOf(t.provenance?.part as (typeof CUBE_FACES)[number])
-      if (face < 0) continue
-      register(t, await facePng(cube.faces[face], cube.size, `${t.id}.png`))
-      n++
+    // A sky's faces were cut from the panorama, and its 2:1 panorama made from it: so cut and make them again.
+    const faces = g.textures.filter(t => CUBE_FACES.includes(t.provenance?.part as (typeof CUBE_FACES)[number]))
+    if (faces.length) {
+      const cube = await convertHdriToCube(download.file, { exposureEv: download.exposureEv })
+      for (const t of faces) {
+        const face = CUBE_FACES.indexOf(t.provenance?.part as (typeof CUBE_FACES)[number])
+        register(t, await facePng(cube.faces[face], cube.size, `${t.id}.png`))
+        n++
+      }
+    }
+    const panoramas = g.textures.filter(t => t.provenance?.part === 'panorama')
+    if (panoramas.length) {
+      const pano = await convertHdriToPanorama(download.file, { exposureEv: download.exposureEv })
+      for (const t of panoramas) { register(t, await rgbaPng(pano.pixels, pano.width, pano.height, `${t.id}.png`)); n++ }
     }
     return n
   }

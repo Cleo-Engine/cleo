@@ -59,8 +59,16 @@ describe.skipIf(!dataReady())('the viewer tools in a scene', { timeout: 300_000 
   let off: () => void
 
   beforeAll(async () => {
-    game = await openProject({ scene: 'Bridge' })
+    game = await openProject()
     game.step(0.5)
+    // On the Bridge, as a player gets there: its button in the bar, its model read by the Element Model's binding.
+    ;(game.find('Model Bar')!.find('Models')!.find('Bridge') as UIButtonNode).press()
+    const model = game.find('Model')!
+    for (let i = 0; i < 200 && !(model.boundAssetState?.asset === 'Bridge' && model.boundAssetState.phase === 'ready'); i++) {
+      game.step(0.05)
+      await new Promise(resolve => setTimeout(resolve, 0))
+    }
+    game.step(0.2)
     off = Events.on('measure:Done', (value: number, mode: string) => done.push([value, mode]))
   }, 300_000)
   afterAll(() => { off?.(); game?.dispose() })

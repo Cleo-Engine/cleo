@@ -1,4 +1,4 @@
-import { Scene, CameraNode, isDerivedTextureId, isInlineTilesetId, isBuiltinTextureId, particleSystemReferences, allTerrainFoliageRules, isAssetRef, SpriteEffectNode, spriteEffectTextureIds, parseSpriteEffect, isVideoTextureId, videoIdOfTexture } from 'cleo'
+import { Scene, CameraNode, type Material, isDerivedTextureId, isInlineTilesetId, isBuiltinTextureId, particleSystemReferences, allTerrainFoliageRules, isAssetRef, SpriteEffectNode, spriteEffectTextureIds, parseSpriteEffect, isVideoTextureId, videoIdOfTexture } from 'cleo'
 import type { AssetFieldKind } from 'cleo'
 import { getNodeMaterial, getMaterialIdsOf, MaterialAsset } from './materials'
 import { getScreenMaterialIds } from './screenMaterials'
@@ -93,6 +93,12 @@ export function collectSceneTextureIds(
       }
       collectFoliageLayerTextureIds(terrain.foliage, set)
     }
+    // An Element Model's materials by element type (their embedded copies).
+    for (const node of scene.nodes)
+      for (const m of elementTypeMaterials(node)) for (const id of m.textures.values()) if (!isDerivedTextureId(id)) set.add(id)
+    // A Skybox's panorama.
+    const sky = scene.skybox as { panoramaId?: string | null } | null
+    if (sky?.panoramaId) set.add(sky.panoramaId)
     // A weather volume's snow material (its embedded copy): the landscape draws its maps.
     // And its falling rain or snow's sprite sheet (the engine's own sprites are not assets).
     for (const w of scene.weatherVolumes ?? []) {
@@ -197,6 +203,9 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
     // A weather volume's falling rain or snow draws its sprite sheet from a bare texture id too.
     const weatherSprite = n?.weather?.precipitationSprite?.textureId
     if (typeof weatherSprite === 'string' && weatherSprite && !isBuiltinTextureId(weatherSprite)) set.add(weatherSprite)
+    // A Skybox showing a panorama names it by a bare id (its faces, when it has them, are base64 in the scene).
+    const panorama = n?.type === 'skybox' ? n.skybox?.panoramaId : undefined
+    if (typeof panorama === 'string' && panorama) set.add(panorama)
     for (const child of n?.children ?? []) walkTilesets(child)
   }
   walkTilesets(node)
@@ -258,6 +267,8 @@ export function collectSceneMaterialIds(scene: Scene | null | undefined): Set<st
     // A weather volume draws its snow with a copy of a Material asset.
     for (const w of scene.weatherVolumes ?? [])
       if (typeof w.snowMaterialId === 'string' && w.snowMaterialId) set.add(w.snowMaterialId)
+    // An Element Model draws an element type with a copy of a Material asset.
+    for (const node of scene.nodes) for (const id of elementTypeMaterialIds(node)) set.add(id)
     // A landscape material's slots take their surfaces from Material assets, and the landscape embeds
     // those landscape materials: a material used only as a rock slot is still used by this scene.
     for (const ln of scene.landscapes) {
@@ -871,4 +882,18 @@ export type SceneRefsShape = {
   soundSampleIds: string[]
   audioSourceIds: string[]
   foliageModelIds: string[]
+}
+
+/** What an Element Model node draws its element types with (its own copies), or nothing for any other node. */
+function elementTypeMaterials(node: unknown): Material[] {
+  const model = node as { nodeType?: string; typeMaterialTypes?: string[]; typeMaterial?: (t: string) => Material | null }
+  if (model?.nodeType !== 'elementModel' || !Array.isArray(model.typeMaterialTypes) || !model.typeMaterial) return []
+  return model.typeMaterialTypes.map(t => model.typeMaterial!(t)).filter((m): m is Material => !!m)
+}
+
+/** The Material assets an Element Model node's element types are drawn with copies of. */
+function elementTypeMaterialIds(node: unknown): string[] {
+  const model = node as { nodeType?: string; typeMaterialTypes?: string[]; typeMaterialAssetId?: (t: string) => string | null }
+  if (model?.nodeType !== 'elementModel' || !Array.isArray(model.typeMaterialTypes) || !model.typeMaterialAssetId) return []
+  return model.typeMaterialTypes.map(t => model.typeMaterialAssetId!(t)).filter((id): id is string => !!id)
 }

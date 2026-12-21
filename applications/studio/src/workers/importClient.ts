@@ -173,6 +173,16 @@ export async function convertHdriToCube(file: File, options: { faceSize?: number
 }
 
 /**
+ * An HDRI sky (a Radiance .hdr or OpenEXR panorama) as an 8-bit 2:1 panorama, off the main thread when possible: the
+ * texture a Skybox shows as its panorama. Rejects with `ImportCancelled` when `cancelAllImports()` fires.
+ */
+export async function convertHdriToPanorama(file: File, options: { width?: number; exposureEv?: number } = {}, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'hdriToPanorama', file, ...options }, onProgress)
+  if (result.kind !== 'hdriToPanorama') throw new Error('Unexpected import job result')
+  return result
+}
+
+/**
  * Parse animation clips (+ the source skeleton) out of any model file, off the main thread when possible.
  *
  * Rejects with `ImportCancelled` when `cancelAllImports()` fires.

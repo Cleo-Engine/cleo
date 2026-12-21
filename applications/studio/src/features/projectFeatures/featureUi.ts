@@ -22,7 +22,7 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   cloth: ['cloth'],
   vehicles: ['vehicle'],
   joints: ['joint'],
-  data: ['dataBinding'],
+  data: ['dataBinding', 'boundSkybox'],
   pointClouds: ['pointCloud'],
   splats: ['splats'],
   volumeScans: ['volumeScan'],

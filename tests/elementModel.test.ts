@@ -12,7 +12,7 @@ import { ElementModelNode, ELEMENT_CHUNK_PREFIX } from '../src/core/scene/nodes/
 import { DataBindingNode } from '../src/core/scene/nodes/dataBindingNode';
 import { dataHub } from '../src/data/hub';
 import { setDataSourceConfig } from '../src/core/data/dataConfig';
-import { decodeRanges, elementAtIndex, elementProperty, encodeRanges } from '../src/elements/elementData';
+import { decodeRanges, elementAtIndex, elementProperty, encodeRanges, encodeWords } from '../src/elements/elementData';
 import type { Model } from '../src/graphics/model';
 import { ELEMENT_GHOST, ELEMENT_HIDDEN, ELEMENT_HIGHLIGHT } from '../src/graphics/elementStates';
 
@@ -54,8 +54,9 @@ function batch(count: number, firstElement = 0) {
     };
 }
 
-function building(edit?: (elements: Record<string, any[]>) => void) {
+function building(edit?: (elements: Record<string, any[]>) => void, editModel?: (model: any) => void, editData?: (data: any) => void) {
     const a = batch(4, 0), b = batch(2, 4);
+    editModel?.(a.model);
     const json = {
         id: 'bim', name: 'Plant', type: 'elementModel', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [], variables: {},
         elementModel: {
@@ -68,6 +69,7 @@ function building(edit?: (elements: Record<string, any[]>) => void) {
         },
     };
     edit?.(json.elementModel.elements as unknown as Record<string, any[]>);
+    editData?.(json.elementModel);
     const scene = new Scene();
     ElementModelNode.parse(scene.root, json);
     const node = scene.root.children.find(c => c instanceof ElementModelNode) as ElementModelNode;
@@ -361,6 +363,154 @@ describe('an Element Model\'s shading and ghosts', () => {
     });
 });
 
+
+describe('an Element Model\'s materials by element type', () => {
+    // Shaded, each element type can be drawn with a material of its own (concrete slabs, wooden doors) instead of the
+    // file's colours: a batch draws a range a type, its elements' triangles put together as the model is read.
+    const concrete = () => Material.PBR({ baseColor: [0.6, 0.6, 0.55], roughness: 0.9 });
+    const wood = () => Material.PBR({ baseColor: [0.5, 0.3, 0.15], roughness: 0.6 });
+    const glass = () => Material.PBR({ baseColor: [0.8, 0.9, 1], opacity: 0.3 }, { transparent: true });
+    /** Batch A's four elements interleaved: wall, door, wall, door; batch A's ranges each a grey of its own. */
+    const greys = new Uint8Array([10, 10, 10, 0, 20, 20, 20, 0, 30, 30, 30, 0, 40, 40, 40, 0]);
+    const mixed = () => building(e => { e.types[1] = 'IFCDOOR'; e.types[3] = 'IFCDOOR'; }, undefined,
+        d => { d.colors = [encodeWords(new Uint32Array(greys.buffer)), encodeWords(new Uint32Array(2))]; });
+    const ranged = (model: Model) => model.submeshes.map(s => [s.start, s.count]);
+
+    it('puts each type\'s triangles together, and still names the element a pick lands on', () => {
+        const { scene, node } = mixed();
+        const a = chunkModels(node)[0];
+        // Walls (elements 0 and 2) first, then doors (1 and 3): their triangles moved, their vertices did not.
+        expect(Array.from(a.geometry.indices.subarray(0, 12))).toEqual([0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 11]);
+        scene.root.updateTransforms();
+        for (const [x, e] of [[0.2, 0], [1.2, 1], [2.2, 2], [3.2, 3]]) {
+            const hits = Raycaster.raycast({ origin: vec3.fromValues(x, 0.2, 5), direction: vec3.fromValues(0, 0, -1) } as any, [node, ...node.children]);
+            expect(node.elementOfHit(hits[0].node, hits[0].triangle)).toBe(e);
+        }
+        // Each element still in its own place and colour, its look on its own vertices.
+        expect([0, 3, 6, 9].map(v => stateOf(a, v))).toEqual([[10, 10, 10, 0], [20, 20, 20, 0], [30, 30, 30, 0], [40, 40, 40, 0]]);
+        node.setColor(1, [1, 0, 0]);
+        node.applyLooks();
+        expect(stateOf(a, 3)).toEqual([255, 0, 0, 0]);
+        expect(stateOf(a, 6)).toEqual([30, 30, 30, 0]);
+        expect(node.elementBounds(1)!.min[0]).toBeCloseTo(1, 5);
+    });
+
+    it('draws a type with its material while Shaded, a range a material, its elements in the material\'s colour', () => {
+        const { node } = mixed();
+        const [a, b] = chunkModels(node);
+        expect(node.setTypeMaterial('IFCWALL', concrete(), 'mat-concrete')).toBe(true);
+        node.applyLooks();
+        expect(a.hasSubmeshes).toBe(true);
+        expect(ranged(a)).toEqual([[0, 6], [6, 6]]);
+        expect(a.materials[0]).toBe(node.typeMaterial('IFCWALL'));
+        expect(a.materials[1].properties.get('baseColor')).toEqual([0.7, 0.7, 0.7]);
+        expect(stateOf(a, 0)).toEqual([153, 153, 140, 0]);
+        expect(stateOf(a, 3)).toEqual([20, 20, 20, 0]);
+        // Batch B holds no wall: one draw, as before.
+        expect(b.hasSubmeshes).toBe(false);
+        // Drawn to suit a batch: both sides, projected in metres, no cutout.
+        const drawn = node.typeMaterial('IFCWALL')!;
+        expect(drawn.config.side).toBe('double');
+        expect(drawn.properties.get('uvProjection')).toBe(1);
+        // Two types: a range each.
+        node.setTypeMaterial('IFCDOOR', wood());
+        node.applyLooks();
+        expect(a.materials.map(m => m.properties.get('baseColor'))).toEqual([[0.6, 0.6, 0.55], [0.5, 0.3, 0.15]]);
+        // A colour from data still wins.
+        node.setColor(0, [0, 1, 0]);
+        node.applyLooks();
+        expect(stateOf(a, 0)).toEqual([0, 255, 0, 0]);
+        node.setColor(0, null);
+        // Given back: the batch is one draw in its own colours again.
+        node.setTypeMaterial('IFCWALL', null);
+        node.setTypeMaterial('IFCDOOR', null);
+        node.applyLooks();
+        expect(a.hasSubmeshes).toBe(false);
+        expect(a.material.properties.get('baseColor')).toEqual([0.7, 0.7, 0.7]);
+        expect(stateOf(a, 0)).toEqual([10, 10, 10, 0]);
+    });
+
+    it('keeps the materials out of Flat and X-ray, and in Shaded with edges', () => {
+        const { node } = mixed();
+        const a = chunkModels(node)[0];
+        node.setTypeMaterial('IFCWALL', concrete());
+        node.shading = 'flat';
+        node.applyLooks();
+        expect(a.hasSubmeshes).toBe(false);
+        expect(stateOf(a, 0)).toEqual([209, 204, 194, 0]);
+        node.shading = 'xray';
+        node.applyLooks();
+        expect(a.hasSubmeshes).toBe(false);
+        node.shading = 'edges';
+        node.applyLooks();
+        expect(a.hasSubmeshes).toBe(true);
+        expect(stateOf(a, 0)).toEqual([153, 153, 140, 0]);
+    });
+
+    it('draws a see-through material only where its batch is see-through, and refuses what it cannot draw', () => {
+        const { node } = mixed();
+        const a = chunkModels(node)[0];
+        node.setTypeMaterial('IFCDOOR', glass());
+        node.applyLooks();
+        // Batch A is opaque: its doors keep their own material and colour.
+        expect(a.hasSubmeshes).toBe(false);
+        expect(stateOf(a, 3)).toEqual([20, 20, 20, 0]);
+        expect(node.setTypeMaterial('IFCWALL', Material.Basic({ color: [1, 0, 0] }))).toBe(false);
+        expect(node.typeMaterialTypes).toEqual(['IFCDOOR']);
+    });
+
+    it('saves each type\'s material with the project material it came from, and keeps them across new element data', async () => {
+        const { node, json } = mixed();
+        node.setTypeMaterial('IFCWALL', concrete(), 'mat-concrete');
+        const saved = await node.serialize();
+        expect(saved.elementLook.typeMaterials.IFCWALL.elementMaterialId).toBe('mat-concrete');
+        expect(saved.elementLook.typeMaterials.IFCWALL.material.baseColor).toEqual([0.6, 0.6, 0.55]);
+        const scene = new Scene();
+        ElementModelNode.parse(scene.root, saved);
+        const back = scene.root.children.find(c => c instanceof ElementModelNode) as ElementModelNode;
+        expect(back.typeMaterialAssetId('IFCWALL')).toBe('mat-concrete');
+        back.applyLooks();
+        expect(chunkModels(back)[0].hasSubmeshes).toBe(true);
+        // A model with no materials by type saves none.
+        expect((await building().node.serialize()).elementLook).toBeUndefined();
+        // New data (a binding's model): the walls of that one are concrete too.
+        node.showBoundData({ ...json.elementModel, elements: { ...json.elementModel.elements, types: ['IFCWALL', 'IFCWALL', 'IFCDOOR', 'IFCDOOR', 'IFCPUMP', 'IFCPUMP'] } } as any);
+        node.applyLooks();
+        expect(ranged(chunkModels(node)[0])).toEqual([[0, 6], [6, 6]]);
+    });
+});
+
+describe('an Element Model drawn from both sides', () => {
+    // Seen from above, a ceiling whose file faces both its sides down showed the rooms under it: every batch is drawn
+    // from both sides now, and a triangle wound against its normals (a mirrored placement) is turned round to face them.
+
+    it('draws its batches from both sides, its ghosts as one film', () => {
+        const { node, json } = building();
+        node.setGhosted(0);
+        node.applyLooks();
+        for (const m of chunkModels(node)) expect(m.material.config.side).toBe('double');
+        expect(ghostModels(node)[0].material.config.side).toBe('front');
+        node.shading = 'flat';
+        node.applyLooks();
+        expect(chunkModels(node)[0].material.config.side).toBe('double');
+        // The data it saves is as it was given.
+        expect(json.elementModel.models[0].material.config.side).toBe('front');
+    });
+
+    it('turns a triangle wound against its normals round, on its own copy, and its element is still the one picked', () => {
+        // Element 1 (indices 3..5) as a mirrored placement leaves it: wound backwards, its normals still +Z.
+        const { scene, node, json } = building(undefined, model => { const i = model.geometry.indices; [i[4], i[5]] = [i[5], i[4]]; });
+        const a = chunkModels(node)[0];
+        expect(Array.from(a.geometry.indices.subarray(0, 9))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+        // What it saves keeps the file's winding.
+        expect(Array.from((json.elementModel.models[0].geometry.indices as Uint32Array).subarray(3, 6))).toEqual([3, 5, 4]);
+        scene.root.updateTransforms();
+        const ray = { origin: vec3.fromValues(1.2, 0.2, 5), direction: vec3.fromValues(0, 0, -1) };
+        const hits = Raycaster.raycast(ray as any, [node, ...node.children]);
+        expect(hits.length).toBeGreaterThan(0);
+        expect(node.elementOfHit(hits[0].node, hits[0].triangle)).toBe(1);
+    });
+});
 
 describe('an Element Model with elements that have no geometry', () => {
     // An assembly, a sensor or a part whose geometry failed: in the table, matched and read like any element, never drawn.

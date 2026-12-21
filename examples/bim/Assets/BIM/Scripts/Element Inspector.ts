@@ -50,6 +50,8 @@ export default class ElementInspectorNode extends UIRootNode {
   private _bimSelected: Selection | null = null
   /** The model drawn as X-ray round the selection, and its shading before. */
   private _bimXray: { model: ElementModelNode; was: ElementShading } | null = null
+  /** The element data the selection and the hover are of (ElementModelNode.elementVersion). */
+  private _bimVersion = new WeakMap<ElementModelNode, number>()
 
   onStart() {
     this._bimPointer = new PointerGesture()
@@ -65,6 +67,7 @@ export default class ElementInspectorNode extends UIRootNode {
   }
 
   onUpdate(delta: number) {
+    this.dropStale()
     const pointer = this._bimPointer!
     pointer.update()
     if (!this._bimOn) return
@@ -87,11 +90,30 @@ export default class ElementInspectorNode extends UIRootNode {
     if (this._bimSelected && Input.started(this.cancelAction)) this.select(null)
   }
 
+  /**
+   * A model that shows another model now (its Data Binding loaded one): what was selected, pointed at or X-rayed in it
+   * is gone with it. The selection and the hover go, and the X-ray gives the model its shading back.
+   */
+  private dropStale(): void {
+    const stale = (m: ElementModelNode | undefined) => !!m && this._bimVersion.has(m) && this._bimVersion.get(m) !== m.elementVersion
+    const s = this._bimSelected, h = this._bimHover, x = this._bimXray
+    if (!stale(s?.model) && !stale(h?.model) && !stale(x?.model)) return
+    if (stale(h?.model)) this._bimHover = null
+    if (stale(x?.model)) { x!.model.shading = x!.was; this._bimXray = null }
+    if (stale(s?.model)) {
+      this._bimSelected = null
+      this.showCard()
+      Events.emit(ELEMENT_SELECTED, null, -1)
+    }
+    for (const m of [s?.model, h?.model, x?.model]) if (m) this._bimVersion.set(m, m.elementVersion)
+  }
+
   /** Select element `index` of `model` (null: nothing). */
   select(model: ElementModelNode | null, index = -1, point: [number, number, number] | null = null): void {
     const was = this._bimSelected
     if (was && (was.model !== model || was.index !== index)) was.model.highlight(was.index, false)
     this._bimSelected = model && index >= 0 ? { model, index, point } : null
+    if (model) this._bimVersion.set(model, model.elementVersion)
     if (this._bimSelected) model!.highlight(index, true)
     this.showCard()
     Events.emit(ELEMENT_SELECTED, model, index)
@@ -150,7 +172,7 @@ export default class ElementInspectorNode extends UIRootNode {
     const selected = this._bimSelected
     if (was && !(selected && selected.model === was.model && selected.index === was.index)) was.model.highlight(was.index, false)
     this._bimHover = next
-    if (next) next.model.highlight(next.index, true)
+    if (next) { this._bimVersion.set(next.model, next.model.elementVersion); next.model.highlight(next.index, true) }
   }
 
   private showCard(): void {

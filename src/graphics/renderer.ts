@@ -5,6 +5,7 @@ import { Camera } from '../core/camera';
 import { Scene } from '../core/scene/scene';
 import { LightNode } from '../core/scene/nodes/lightNode';
 import type { LightProbeNode } from '../core/scene/nodes/lightProbeNode';
+import type { SkyboxNode } from '../core/scene/nodes/skyboxNode';
 import type { Node } from '../core/scene/nodes/node';
 import type { CameraNode } from '../core/scene/nodes/cameraNode';
 import { type ExposureCurveKey, REFERENCE_ILLUMINANCE } from './lighting';
@@ -1779,6 +1780,9 @@ export class Renderer {
         if (screenMats) for (const mat of screenMats) this._ensurePanoramaCubes(mat);
         const cardMats = this._cameraPreview?.camera.screenMaterials;
         if (cardMats) for (const mat of cardMats) this._ensurePanoramaCubes(mat);
+        // A Skybox showing a panorama (its own, or a Data Binding's): its cube, wrapped before the sky draws.
+        const sky = (scene.skybox as SkyboxNode | null)?.shownPanoramaId;
+        if (sky) this._sky.panoramas.ensure(sky, this._view.frameIndex);
         this._sky.panoramas.sweep(this._view.frameIndex);
     }
 

@@ -389,10 +389,23 @@ export class SkyPasses {
         const skybox = scene.skybox as SkyboxNode | null;
         if (skybox) {
             if (!skybox.initialized) skybox.initializeSkybox();
-            if (skybox.skybox.texture) return { cube: skybox.skybox.texture, linear: false };
+            const cube = this.skyboxCube(skybox);
+            if (cube) return { cube, linear: false };
         }
         if (scene.environmentMap) return { cube: scene.environmentMap, linear: false };
         return null;
+    }
+
+    /**
+     * The cube a Skybox node shows now: its panorama's, wrapped by {@link panoramas} (the renderer has it ready before
+     * any pass, Renderer._ensurePackedTextures), else its six faces; null when it has neither yet (a panorama still
+     * reading, and no faces). A panorama's cube holds what its image holds, sRGB as authored, as its faces do.
+     */
+    public skyboxCube(node: SkyboxNode): Texture | null {
+        const id = node.shownPanoramaId;
+        const wrapped = id ? this.panoramas.cube(id) : null;
+        if (wrapped) return wrapped;
+        return node.hasFaces ? node.skybox.texture : null;
     }
 
     // Re-derive the sky light's spherical harmonics when the sky changes. Rides the sky's own re-bake
@@ -918,7 +931,9 @@ export class SkyPasses {
         if (scene.skybox) {
             const node = scene.skybox as SkyboxNode;
             if (!node.initialized) node.initializeSkybox();
-            this._drawSky(pass, node.skybox.texture, node.skybox.mesh, camera.viewMatrix, proj, false);
+            const cube = this.skyboxCube(node);
+            if (!cube) return false;
+            this._drawSky(pass, cube, node.skybox.mesh, camera.viewMatrix, proj, false);
             return true;
         }
         return false;

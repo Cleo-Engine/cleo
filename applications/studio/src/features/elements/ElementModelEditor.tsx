@@ -7,11 +7,17 @@ import { ElementModelIcon } from '../sceneInspector/nodeIcons'
 import DeclaredSections from '../properties/DeclaredSections'
 import { saveElementFile } from './exportElementFile'
 import { otherElementModels } from './otherElementModels'
+import { useCleoEngine } from '../EngineContext'
+import MaterialPicker, { liveMaterial } from '../terrainMaterials/MaterialPicker'
+import { isMaterialInstance } from '../../utils/materialInstances'
+import type { MaterialAsset } from '../../utils/materials'
+import { toast } from '@cleo/app-kit/feedback/toastStore'
 
 // The Element Model's card (docs/studio/elements.md): what it holds, its storeys and types shown or hidden, a search
 // over its elements with the found one's property sets, and a quick colouring by a property. The looks set here are
 // for looking at it while you work: they are not saved, and Play starts with every element as imported. Its Look rows
-// (shading, ghosts) are the node's own and are saved.
+// (shading, ghosts) are the node's own and are saved, as is the material each element type is drawn with while Shaded
+// (a slot under each type): an instance of a library material of the node's own, as a model's slot takes.
 
 const MAX_FOUND = 40
 
@@ -29,7 +35,27 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
   const [alignWith, setAlignWith] = useState('')
   const [ids, setIds] = useState<{ file: string; title: string; results: IdsSpecificationResult[]; error?: string } | null>(null)
   const eventEmitter = useEventBus()
+  const { createMaterialInstance } = useCleoEngine()
   const changed = () => { node.applyLooks(); bump(x => x + 1) }
+  // Shaded (with or without edges), each type can be drawn with a material of its own.
+  const typeSlots = node.shading === 'shaded' || node.shading === 'edges'
+  /** Draw every `type` element with `asset`: an instance of a plain material of this node's own, an instance as it is. */
+  const linkTypeMaterial = (type: string, asset: MaterialAsset) => {
+    const target = isMaterialInstance(asset) ? asset
+      : createMaterialInstance(asset, { owner: { kind: 'node', id: node.id, name: `${node.name} ${type}` } }) ?? asset
+    if (!node.setTypeMaterial(type, liveMaterial(target), target.id)) {
+      toast.warning(`“${asset.name}” is not a PBR material. An Element Model draws its types with PBR materials.`, { title: 'Material not used' })
+      return
+    }
+    eventEmitter.emit('TEXTURES_CHANGED')
+    eventEmitter.emit('SCENE_CHANGED')
+    changed()
+  }
+  const unlinkTypeMaterial = (type: string) => {
+    node.setTypeMaterial(type, null)
+    eventEmitter.emit('SCENE_CHANGED')
+    changed()
+  }
   const t = node.elements
 
   const storeyCounts = useMemo(() => t.storeys.map((_, s) => t.storey.filter(x => x === s).length), [t])
@@ -181,11 +207,28 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
           )}
 
           <SectionTitle title='Types' className='mt-3 mb-1' />
-          {typeCounts.slice(0, 30).map(([type, list]) => (
-            <div key={type} className='flex items-center gap-2 text-ui-sm'>
-              <Toggle checked={allIn(list)} title={`Show every ${type}`} onChange={v => { node.setVisible(list, v); changed() }} />
-              <span className='flex-1 truncate'>{type}</span>
-              <span className='text-muted tabular-nums'>{list.length}</span>
+          {typeSlots && <Hint className='mb-1'>Each type’s material, drawn while Shaded: none draws its elements in the file’s colours.</Hint>}
+          {typeCounts.map(([type, list]) => (
+            <div key={type} className={cn(typeSlots && 'mb-1.5')}>
+              <div className='flex items-center gap-2 text-ui-sm'>
+                <Toggle checked={allIn(list)} title={`Show every ${type}`} onChange={v => { node.setVisible(list, v); changed() }} />
+                <span className='flex-1 truncate'>{type}</span>
+                <span className='text-muted tabular-nums'>{list.length}</span>
+              </div>
+              {typeSlots && (
+                <div className='mt-0.5 flex items-start gap-1 pl-7'>
+                  <div className='min-w-0 flex-1'>
+                    <MaterialPicker value={node.typeMaterialAssetId(type)}
+                      placeholder={node.typeMaterial(type) ? '(its own material)' : '(the file’s colours)'} newName={() => `${type} material`}
+                      title={`The material every ${type} is drawn with while Shaded — drop one here too`}
+                      onPick={a => linkTypeMaterial(type, a)} />
+                  </div>
+                  {node.typeMaterial(type) && (
+                    <Button size='sm' variant='remove' className='px-1' title={`Draw every ${type} in the file’s colours again`}
+                      onClick={() => unlinkTypeMaterial(type)}>✕</Button>
+                  )}
+                </div>
+              )}
             </div>
           ))}
 

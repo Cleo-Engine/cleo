@@ -198,6 +198,12 @@ export interface PackManifest {
   /** Baked node templates for runtime scene.instantiate. Global, like textures — not per scene. */
   templates?: { id: string; name: string; node: any }[];
   /**
+   * The library's Element Models a Data Binding may name by id or name (utils/elementModelAssets.ts), each read only
+   * when one first does (player/gameContent.ts): `node` holds its Element Model inline (versions 1 and 2), or version 3
+   * keeps it a record of its own (`body`), its geometry in packs no scene loads. Player contract 112.
+   */
+  elementModels?: { id: string; name: string; node?: any; body?: PackRecordRef }[];
+  /**
    * Shared animation clips, ONCE for the whole application, in their source rig's space, plus which model asset
    * plays which. An asset-backed clip is absent from every serialized node; the player retargets these
    * onto each character at scene load (player/animations.ts). Both absent on older published applications. Version 3:
@@ -741,6 +747,16 @@ export async function packGameBinV3(data: any, encode: ChunkEncoder, options: { 
                body => { boot.body = body; });
   delete manifest.templates;
   delete manifest.assets;
+  // Each Element Model a binding may name a record of its own, laid out with its geometry, which no scene loads.
+  if (manifest.elementModels) {
+    const elementModels: NonNullable<PackManifest['elementModels']> = [];
+    for (const e of manifest.elementModels) {
+      const indexed: NonNullable<PackManifest['elementModels']>[number] = { id: e.id, name: e.name };
+      elementModels.push(indexed);
+      await record(e.node, [`elementModel:${e.id}`], body => { indexed.body = body; });
+    }
+    manifest.elementModels = elementModels;
+  }
   // Each animation asset's clips a record of its own, laid out with the scenes (or the boot set) that play it.
   if (manifest.animations) {
     const animations: NonNullable<PackManifest['animations']> = [];
@@ -891,7 +907,7 @@ async function sha256Hex20(bytes: Uint8Array): Promise<string> {
 }
 
 /** The parts of a manifest whose payloads a compressed pack moves into its `payloads` chunk; unpack.ts restores them. */
-export const PAYLOAD_ROOTS = (m: PackManifest): unknown[] => [m.scenes, m.templates, m.animations, m.assets];
+export const PAYLOAD_ROOTS = (m: PackManifest): unknown[] => [m.scenes, m.templates, m.animations, m.assets, m.elementModels];
 
 /** Payloads laid end to end, each at an 8-byte boundary (a float64 view needs it): offsets into one chunk. */
 class PayloadArena {
@@ -1114,6 +1130,9 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
   // instantiate one in any scene, so what they hold is the boot set's.
   writer.owner = 'boot';
   for (const t of (data?.templates ?? [])) visit(t?.node);
+  // An Element Model a binding may name: its geometry its own, read only when one does (a model a scene places too is
+  // that scene's as well).
+  for (const e of (data?.elementModels ?? [])) { writer.owner = `elementModel:${e?.id}`; visit(e?.node); }
   writer.owner = null;
 
   // --- Textures: original compressed bytes, no base64 anywhere ----------------------------------
@@ -1184,6 +1203,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     entry: data?.entry ?? '',
     scenes: data?.scenes ?? {},
     templates: data?.templates,
+    ...(Array.isArray(data?.elementModels) && data.elementModels.length ? { elementModels: data.elementModels } : {}),
     animations: data?.animations,
     modelAnimations: data?.modelAnimations,
     ...(data?.retargets ? { retargets: data.retargets } : {}),

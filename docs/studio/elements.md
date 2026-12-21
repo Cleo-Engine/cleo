@@ -71,6 +71,7 @@ settings: they are saved, and Play starts with them.
 | **Ghost hidden elements** | A hidden element is drawn as a ghost instead of not at all, so what is left keeps its place in the building. |
 | **Ghost colour** | A ghost's colour; its edges are a darker shade of it. |
 | **Ghost opacity** | How much of what is behind a ghost it hides: 0.12 by default, a faint film. |
+| **Material per type** | With Shaded or Shaded with edges: under each of the **Types**, the material its elements are drawn with instead of the file's colours (concrete slabs, plastered walls, wooden doors). Pick a library material, or **+ New material**; the type gets an instance of it of its own (`Concrete · Model IfcSlab`), which ✎ edits, so changing it changes no other model. It must be a PBR material. As an Element Model has no texture coordinates, a material that maps by them is projected onto each face in metres instead (**Box**), and it is drawn from both sides, with no cutout. A see-through material draws a type's see-through parts (a window's panes) and an opaque one the rest, so a window can take a frame material and keep its glass. A colour from data or a script still wins; Flat and X-ray draw no materials. ✕ gives the type the file's colours back. |
 
 **Ghosts** — a ghosted element is drawn as a faint see-through film with a thin outline of its shape: its edges where
 it stands against what is behind it, steps in depth, and folds between its faces, never the triangles it is made of.
@@ -93,6 +94,10 @@ is about, or the floor a sensor reports from, without it being imported into the
 - **An IFC file** (`.ifc`, or `.ifczip`): read whole and parsed in the background. A published application downloads the IFC reader
   (about 6 MB) only when it first reads one.
 - **A template** of the project holding an Element Model.
+- **An Element Model of the project** (an imported IFC file), by its name or id: one scene can show any of a project's
+  models, each read only when a record first names it. A published application ships every Element Model of the
+  project when one of its scenes binds an Element Model's content, each apart from the scenes, so none is downloaded
+  before a record asks for it.
 
 A new model keeps what the data did to the old one: colours, hidden, highlighted and ghosted elements, and live values,
 carried over by GlobalId, so a binding colouring elements goes on with the new revision. What a binding shows is never
@@ -111,7 +116,8 @@ elements writes only those whose readings arrived. The numbers, and how they wer
 
 A script reaches an element by its GlobalId or name: `findElement('2O2Fr$t4X7Zf8NOew3FLOH')`, then `setColor(i,
 [1, 0, 0])`, `setVisible(i, false)`, `highlight(i)`, `setGhosted(i)`, `isolate([...])` or `clearLooks()`; `shading`,
-`ghostHidden`, `ghostColor` and `ghostOpacity` set the look; `element(i)` and
+`ghostHidden`, `ghostColor` and `ghostOpacity` set the look, and `setTypeMaterial('IfcSlab', concrete)` draws a type
+with a material while Shaded (`null` gives it its colours back, `typeMaterial(type)` reads it); `element(i)` and
 `elementProperty(i, 'Pset_WallCommon.FireRating')` read it (`elementPropertyUnit(i, path)` its unit, `element(i).typeName` its type's name, `elementGroups(i)` its materials,
 classifications and systems). `setElementProperty(i, 'Work.Status', 'open')` gives it a
 live value (never saved), read like its own properties; `clearLiveProperties()` takes them all away. A raycast hit on the model's batches names its element
@@ -122,7 +128,10 @@ A page that embeds the application gets the element in its picks (`hit.element`)
 
 ## What is kept, and what is not
 
-- Each element's triangles, with the colour the file gives it (a transparent colour makes a glass batch).
+- Each element's triangles, with the colour the file gives it (a transparent colour makes a glass batch), drawn from
+  both sides: many files face both sides of a ceiling or a covering the same way, and a slab is seen from above and
+  below. A triangle wound against its normals (what a mirrored placement leaves) is turned round as the model is read,
+  so it lights from the side it faces.
 - Elements with no geometry of their own (an assembly whose parts are drawn, a sensor, a space without a body) and
   elements whose geometry the reader could not make: in the table, found, matched and coloured like any other, never
   drawn. Openings are not elements.

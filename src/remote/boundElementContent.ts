@@ -1,6 +1,7 @@
 // An Element Model a Data Binding shows in its parent Element Model node (src/core/scene/boundAsset.ts): a BIM model
-// read from an address — an element file (`.cleoelements`, src/elements/elementFile.ts) or an IFC file — or taken
-// from a project template, shown as the node's runtime content, never saved.
+// read from an address — an element file (`.cleoelements`, src/elements/elementFile.ts) or an IFC file — or one of the
+// project's own: a template holding one, or an Element Model asset by id or name, read only when it is asked for
+// (src/core/assets/elementModelAssets.ts). Shown as the node's runtime content, never saved.
 //
 // An element file is read part by part: its table of contents, its element table, then its batches largest first
 // (a few at a time, each by range), its property sets last. `progressive` shows each batch as it arrives; `ready` (the
@@ -12,6 +13,7 @@
 
 import { fetchBytes, openUrl } from '../core/assets/httpRanges';
 import { ifcFileParser } from '../core/assets/ifcParser';
+import { elementModelAssetResolver } from '../core/assets/elementModelAssets';
 import { getTemplate } from '../core/scene/templates';
 import type { ElementModelNode } from '../core/scene/nodes/elementModelNode';
 import {
@@ -24,7 +26,7 @@ import {
 } from '../elements/elementFile';
 import { elementModelDataFromBatches } from '../elements/fromBatches';
 import type { ElementBatch } from '../elements/batchElements';
-import type { ElementModelData } from '../elements/elementData';
+import { readElementModelData } from '../elements/elementData';
 
 /** Batches read at once from an element file. */
 const PARALLEL_READS = 3;
@@ -47,7 +49,7 @@ export async function applyBoundElements(node: ElementModelNode, request: BoundA
     reveal.follow(asset);
     state('loading', 0);
     try {
-        if (!isAssetAddress(asset)) showTemplate(node, asset);
+        if (!isAssetAddress(asset)) await showProjectModel(node, asset, signal);
         else if (/\.ifc(zip)?(\?|#|$)/i.test(asset)) await showIfc(node, asset, signal, access, p => state('loading', p));
         else await showElementFile(node, asset, options, signal, access, p => state('loading', p));
         throwIfCancelled(signal, asset);
@@ -59,17 +61,27 @@ export async function applyBoundElements(node: ElementModelNode, request: BoundA
     }
 }
 
-/** A template's Element Model: its data, shown at once. */
-function showTemplate(node: ElementModelNode, name: string): void {
+/**
+ * One of the project's own: a template holding an Element Model (its data, shown at once), else an Element Model asset
+ * by id or name, read when asked for (the host's resolver).
+ */
+async function showProjectModel(node: ElementModelNode, name: string, signal: AbortSignal): Promise<void> {
     const template = getTemplate(name);
-    if (!template) throw new Error(`There is no template '${name}' in the project`);
-    const find = (json: any): any => {
-        if (json?.type === 'elementModel' && json.elementModel) return json.elementModel;
-        for (const c of json?.children ?? []) { const hit = find(c); if (hit) return hit; }
-        return null;
-    };
-    const data = find(template.node) as ElementModelData | null;
-    if (!data) throw new Error(`Template '${name}' holds no Element Model`);
+    if (template) {
+        const find = (json: any): any => {
+            if (json?.type === 'elementModel' && json.elementModel) return json.elementModel;
+            for (const c of json?.children ?? []) { const hit = find(c); if (hit) return hit; }
+            return null;
+        };
+        const data = readElementModelData(find(template.node));
+        if (!data) throw new Error(`Template '${name}' holds no Element Model`);
+        node.showBoundData(data);
+        return;
+    }
+    const resolve = elementModelAssetResolver();
+    const data = readElementModelData(resolve ? await resolve(name, signal) : null);
+    throwIfCancelled(signal, name);
+    if (!data) throw new Error(`There is no template or Element Model '${name}' in the project`);
     node.showBoundData(data);
 }
 

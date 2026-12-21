@@ -106,8 +106,9 @@ empty Element Model.
 | **Volume Scan** | The address of a Cleo-built volume scan file, or a volume scan asset's id. | The scan, or a [sequence](volume-scans.md#the-volume-scan-card) of them. |
 | **Sound** | The address of an audio file, or a sound's id. | The sample it plays; voices playing start again with it. |
 | **Sprite** | The address of an image or a KTX2 file, or a texture's id. | The whole image, in place of its tile. |
+| **Skybox** | The address of a 2:1 panorama image or KTX2 file, or a texture's id (an HDRI brought in from Poly Haven makes one). | The sky, wrapped onto the cube; a Sky Light lights the scene from it. Its own sky shows again when the binding goes. |
 | **Model** or **Decal**, with **Shows in** set | The address of an image (PNG, JPEG, WebP, GIF) or a KTX2 file, or a texture's id. | The texture in that slot of its material ([Textures from data](#textures-from-data)). |
-| **Element Model** | The address of an element file (`.cleoelements`, **Export element file**) or of an `.ifc` file, or the name or id of a template holding an Element Model. | The BIM model, batch by batch when progressive; its elements' looks and live values carried over by GlobalId ([CAD and BIM models](elements.md#models-from-live-data)). |
+| **Element Model** | The address of an element file (`.cleoelements`, **Export element file**) or of an `.ifc` file; the name or id of a template holding an Element Model; or the name or id of one of the project's Element Models (an imported IFC file), read only when a record first names it. | The BIM model, batch by batch when progressive; its elements' looks and live values carried over by GlobalId ([CAD and BIM models](elements.md#models-from-live-data)). |
 
 Only the latest record's asset shows. A new record cancels one still loading, the same asset again loads nothing, and
 when a load fails the node keeps what it showed. Disabling the binding stops what is loading and keeps what shows;

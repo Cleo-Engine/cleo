@@ -615,13 +615,7 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
         applyLabelLook(style, look);
         style.cursor = 'pointer';
         writeLabel(binding, node.displayLabel, false);
-        if (binding.knob) {
-            const ks = binding.knob.style;
-            ks.width = ks.height = '12px';
-            ks.flex = '0 0 auto';
-            ks.borderRadius = '2px';
-            ks.background = node.checked ? '#fff' : 'rgba(255,255,255,0.35)';
-        }
+        if (binding.knob) applyCheckBox(binding.knob.style, node.checked, colorOf(look.textColor) ?? [1, 1, 1, 1], node.onTint);
         return;
     }
 
@@ -670,6 +664,49 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
     if (isUI(node, 'uiSpacer')) { style.background = ''; return; }
 
     applyBox(binding, look);
+}
+
+/** A Toggle's box, in pixels. */
+export const CHECK_BOX_SIZE = 14;
+
+/**
+ * A check mark, as an SVG `url()` drawn in `color`: what a checked box shows. Cached by colour, since the sync writes
+ * it every time the toggle changes.
+ */
+const checkMarks = new Map<string, string>();
+export function checkMarkUrl(color: string): string {
+    let url = checkMarks.get(color);
+    if (!url) {
+        const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'><path d='M3 7.4l2.7 2.7L11 4.6' fill='none' stroke='${color}' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>`;
+        url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+        checkMarks.set(color, url);
+    }
+    return url;
+}
+
+/**
+ * A Toggle's box: empty, outlined in the label's colour, while off; filled with the label's colour and marked with a
+ * check in the toggle's on colour while on. A box only filled reads as an EMPTY check box (a page's own check box is
+ * a white square), so the checked state carries a mark.
+ */
+export function applyCheckBox(ks: CSSStyleDeclaration, checked: boolean, label: UIColor, onTint: UIColor): void {
+    ks.width = ks.height = `${CHECK_BOX_SIZE}px`;
+    ks.flex = '0 0 auto';
+    ks.boxSizing = 'border-box';
+    ks.borderRadius = '3px';
+    ks.pointerEvents = 'none';
+    if (checked) {
+        ks.border = `1.5px solid ${cssColor(label)}`;
+        ks.backgroundColor = cssColor(label);
+        // The mark in the on colour, opaque so it shows against the box whatever the tint's alpha.
+        ks.backgroundImage = checkMarkUrl(cssColor([onTint[0], onTint[1], onTint[2], 1]));
+        ks.backgroundSize = '100% 100%';
+        ks.backgroundRepeat = 'no-repeat';
+    } else {
+        ks.border = `1.5px solid ${cssColor([label[0], label[1], label[2], label[3] * 0.7])}`;
+        ks.backgroundColor = 'transparent';
+        ks.backgroundImage = 'none';
+    }
 }
 
 /** Whether the element's style has a block of its own for `state`. */

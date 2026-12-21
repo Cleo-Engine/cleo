@@ -115,8 +115,10 @@ describe('the game in game.bin', () => {
     // shown in a slot of its parent's material; 106 render layers on nodes, cameras and lights, and one sun per view;
     // 107 videos (Video and UI Video nodes, and the files they play); 108 a motion database clip's stretch tags
     // (`tagSpans`); 109 a motion state's database sets, warping and steering; 110 layout version 3 (records read as
-    // needed, each scene's deps, pack files). The application's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(111);
+    // needed, each scene's deps, pack files); 111 a style's search tags; 112 the Element Models a binding names (`elementModels`);
+    // 113 an Element Model's material per element type; 114 a Skybox's panorama and a binding under a Skybox. The
+    // application's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(114);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

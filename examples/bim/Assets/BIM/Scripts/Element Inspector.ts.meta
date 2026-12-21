@@ -233,6 +233,15 @@
         "access": "private",
         "default": 0,
         "hidden": true
+      },
+      {
+        "name": "_bimVersion",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
       }
     ],
     "reflect": 3

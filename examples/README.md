@@ -5,7 +5,7 @@ Each folder here is a Cleo project folder, the same kind desktop Studio creates
 
 | Folder | Example |
 |---|---|
-| `bim/` | BIM Viewer: six IFC models, a scene each, to inspect element by element and measure ([docs](../docs/studio/bim-example.md)) |
+| `bim/` | BIM Viewer: six IFC models in one scene, loaded by a Data Binding, to inspect element by element and measure, under Poly Haven skies and materials ([docs](../docs/studio/bim-example.md)) |
 | `sciviz/` | Scientific Visualization: heart MRI scans, a lidar point cloud and Gaussian splats to probe, measure and label ([docs](../docs/studio/sciviz-example.md)) |
 | `duskwell/` | Duskwell: a small 2D action platformer ([docs](../docs/studio/duskwell-example.md)) |
 

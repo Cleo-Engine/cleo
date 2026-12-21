@@ -335,6 +335,26 @@ original publication, and the project confirmed that each may be redistributed i
 | Digital Hub | `FM_ARC_DigitalHub.ifc` (IFC4, 2020) | Autodesk Revit 2019 | web-ifc's public test set | as published by its source; redistribution confirmed |
 | Bridge | `ifcbridge-model01.ifc` (IFC4X2, 2019) | IFC Tools Project's IFC Java Toolbox | IFC Tools Project (ifctoolsproject.com), IFC Bridge example model | as published by its source; redistribution confirmed |
 
+### BIM Viewer: the skies and materials
+
+The BIM Viewer's four skies and five of its materials come from [Poly Haven](https://polyhaven.com), CC0 1.0
+(https://polyhaven.com/license): no attribution required, credited all the same, in the example's browser ("Skies and
+materials: Poly Haven (CC0)") and in each texture's provenance. The skies are the HDRIs at 2K, made 2:1 panorama
+textures as Studio's Poly Haven addon makes them; the materials are 1K texture sets (colour, OpenGL normal, packed
+ambient occlusion, roughness and metalness).
+
+| In the example | Poly Haven asset | Authors (as Poly Haven credits them) |
+|---|---|---|
+| Sky: Clear | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest |
+| Sky: Overcast | [Overcast Soil (Pure Sky)](https://polyhaven.com/a/overcast_soil_puresky) | Jarod Guest, Sergej Majboroda |
+| Sky: Sunset | [Belfast Sunset (Pure Sky)](https://polyhaven.com/a/belfast_sunset_puresky) | Greg Zaal, Dimitrios Savva, Jarod Guest |
+| Sky: Studio | [Studio Small 08](https://polyhaven.com/a/studio_small_08) | Sergej Majboroda |
+| Slabs, footings, columns, beams, stairs | [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) | Rob Tuytel |
+| Walls | [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) | Amal Kumar |
+| Ceilings and coverings | [White Plaster 02](https://polyhaven.com/a/white_plaster_02) | Rob Tuytel |
+| Doors | [Wood Table 001](https://polyhaven.com/a/wood_table_001) | Dimitrios Savva, Rico Cilliers |
+| Railings, bearings | [Metal Plate](https://polyhaven.com/a/metal_plate) | Rob Tuytel |
+
 ### Scientific Visualization: the heart scans
 
 The twenty heart MRI scans and their left atrium labels in the Scientific Visualization example (`examples/sciviz`,

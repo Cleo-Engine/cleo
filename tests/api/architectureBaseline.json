@@ -65,6 +65,7 @@
     "core/app.ts: hostVersion",
     "core/app.ts: movieRender",
     "core/app.ts: randomStream",
+    "core/assets/elementModelAssets.ts: resolver",
     "core/assets/gltfParser.ts: parser",
     "core/assets/ifcParser.ts: parser",
     "core/assets/payloadSources.ts: urlOpener",

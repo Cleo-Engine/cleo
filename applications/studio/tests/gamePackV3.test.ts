@@ -9,6 +9,8 @@ import {
   bootDeps, loadAnimationAssets, releaseAnimationAssets, unpackGameBin, type GameHeader,
 } from '../src/player/unpack';
 import { bufferSource, packsSource, type GameSource } from '../src/player/gameSource';
+import { installElementModelAssets } from '../src/player/gameContent';
+import { elementModelAssetResolver, setElementModelAssetResolver } from 'cleo';
 
 /**
  * Layout version 3 (features/publish/pack.ts): an index whose scenes, templates and clips are records read when they
@@ -260,3 +262,56 @@ describe('layout version 3', () => {
     }
   });
 });
+
+describe('Element Model assets a binding names', () => {
+  // The library's Element Models a Data Binding may show (utils/elementModelAssets.ts): each a record of its own, its
+  // geometry in packs no scene and not the boot set reads, read when a binding first names it (player/gameContent.ts).
+  const ranges = (count: number) => btoa(String.fromCharCode(...new Uint8Array(new Uint32Array([0, 0, count]).buffer)))
+  const withModels = async () => {
+    const data = await game()
+    const duplex = grid(48, 7)
+    data.elementModels = [
+      { id: 'em-duplex', name: 'Duplex', node: { type: 'elementModel', name: 'Duplex', elementModel: {
+        models: [{ geometry: duplex, material: { type: 'pbr', textures: {} } }], ranges: [ranges(duplex.indices.length)],
+        elements: { globalIds: ['W1'], names: ['Wall'], types: ['IfcWall'], storey: [-1], storeys: [], properties: [null] }, origin: [0, 0, 0],
+      } } },
+    ]
+    return { data, duplex }
+  }
+
+  it('packs each a record of its own, laid out apart from the scenes and the boot set, and reads it when asked', async () => {
+    const { data, duplex } = await withModels()
+    const packed = await packGameBinV3(data, storeChunks, { maxPack: 16 * 1024 })
+    const { index, open, reads } = sourceOf(packed)
+    const header = await readGameHeader(index, null, { openPacks: open })
+    const entry = header.manifest.elementModels![0]
+    expect(entry).toMatchObject({ id: 'em-duplex', name: 'Duplex' })
+    expect(entry.node).toBeUndefined()
+    expect(entry.body).toBeDefined()
+    const atBoot = new Set(reads.keys())
+    for (const id of ['main', 'other', 'third']) await inflatedScene(header, id)
+    const byScenes = new Set(reads.keys())
+    reads.clear()
+    installElementModelAssets({ source: header.source, header, claimed: new Set() }, header.manifest)
+    const read = await elementModelAssetResolver()!('Duplex') as any
+    expect(Array.from(read.models[0].geometry.positions)).toEqual(duplex.positions.map(v => Math.fround(v)))
+    expect(read.elements.types).toEqual(['IfcWall'])
+    expect(read.ranges[0]).toBe(ranges(duplex.indices.length))
+    // Its geometry lies in packs of its own: neither the boot set nor any scene read them.
+    expect([...reads.keys()].some(file => !atBoot.has(file) && !byScenes.has(file))).toBe(true)
+    expect(await elementModelAssetResolver()!('em-duplex')).not.toBeNull()
+    expect(await elementModelAssetResolver()!('Bridge')).toBeNull()
+    setElementModelAssetResolver(null)
+  })
+
+  it('keeps it inline in versions 1 and 2, read the same way', async () => {
+    for (const pack of [async (d: any) => packGameBin(d).buffer, async (d: any) => (await packGameBinCompressed(d, storeChunks)).buffer]) {
+      const { data, duplex } = await withModels()
+      const header = await readGameHeader(bufferSource(await pack(data)))
+      installElementModelAssets({ source: header.source, header, claimed: new Set() }, header.manifest)
+      const read = await elementModelAssetResolver()!('em-duplex') as any
+      expect(read.models[0].geometry.indices.length).toBe(duplex.indices.length)
+      setElementModelAssetResolver(null)
+    }
+  })
+})

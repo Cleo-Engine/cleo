@@ -213,6 +213,10 @@ export function remapDeep(obj: any, r: Remaps): void {
     if (key === 'snowMaterialId') { obj[key] = sub(r.mat, val); continue }
     // A Water node's link to the Water material its surface is drawn with.
     if (key === 'waterMaterialId') { obj[key] = sub(r.mat, val); continue }
+    // A Skybox's panorama texture.
+    if (key === 'panoramaId') { obj[key] = subTexture(r, val); continue }
+    // An Element Model's link to the Material asset an element type is drawn with.
+    if (key === 'elementMaterialId') { obj[key] = sub(r.mat, val); continue }
     // A material instance's parent, and the texture ids its overrides name (utils/materialInstances.ts).
     if (key === 'instance' && val && typeof val === 'object' && typeof val.parentMaterialId === 'string') {
       val.parentMaterialId = sub(r.mat, val.parentMaterialId)

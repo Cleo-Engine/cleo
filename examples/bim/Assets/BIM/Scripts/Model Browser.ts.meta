@@ -56,6 +56,53 @@
         }
       },
       {
+        "name": "skies",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "asset",
+            "asset": "texture"
+          }
+        },
+        "access": "public",
+        "default": [],
+        "hidden": false,
+        "attribute": {
+          "group": "Sky",
+          "tooltip": "The skies offered, each a panorama texture, and their buttons' names (under Skies), in the same order."
+        }
+      },
+      {
+        "name": "skyNames",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "string"
+          }
+        },
+        "access": "public",
+        "default": [],
+        "hidden": false,
+        "attribute": {
+          "group": "Sky"
+        }
+      },
+      {
+        "name": "startSky",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0,
+        "hidden": false,
+        "attribute": {
+          "group": "Sky",
+          "min": 0,
+          "max": 16,
+          "tooltip": "The sky shown first: its place in the list."
+        }
+      },
+      {
         "name": "levelList",
         "type": {
           "kind": "node",
@@ -165,6 +212,33 @@
         },
         "access": "private",
         "default": [],
+        "hidden": true
+      },
+      {
+        "name": "_browserQuery",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      },
+      {
+        "name": "_browserVersion",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": -1,
+        "hidden": true
+      },
+      {
+        "name": "_browserSky",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
         "hidden": true
       }
     ],

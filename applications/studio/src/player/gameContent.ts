@@ -5,10 +5,10 @@
 // the NetSync dedicated host (applications/host), which runs the same application headless. One implementation, so the
 // host simulates exactly the scene the players see.
 
-import { Scene, Logger, GiBakeRegistry, registerTemplates, addScriptModuleSources, parseRuntimeScene, parseRuntimeSceneSliced, registerAssetTable, SharedGeometry, parseGeometry, nextFrame, setPayloadResolver } from 'cleo';
+import { Scene, Logger, GiBakeRegistry, registerTemplates, addScriptModuleSources, parseRuntimeScene, parseRuntimeSceneSliced, registerAssetTable, SharedGeometry, parseGeometry, nextFrame, setPayloadResolver, setElementModelAssetResolver } from 'cleo';
 import type { PackManifest } from '../features/publish/pack';
 import type { GameSource } from './gameSource';
-import { inflateSceneGeometry, inflateTerrainData, inflateTilemapData, readChunkSet, collectSceneRefs, keySharedModels, readSceneJson, sceneDeps, bootDeps, loadAnimationAssets, releaseAnimationAssets, type GameHeader, type SceneRefs } from './unpack';
+import { inflateSceneGeometry, inflateTerrainData, inflateTilemapData, readChunkSet, collectSceneRefs, keySharedModels, readSceneJson, readRecord, sceneDeps, bootDeps, loadAnimationAssets, releaseAnimationAssets, type GameHeader, type SceneRefs } from './unpack';
 import { Residency } from './assetResidency';
 import { attachSharedAnimations, attachSharedAnimationSteps, attachTemplateAnimations } from './animations';
 import { decodeChunk } from './chunkDecode';
@@ -79,7 +79,28 @@ export async function installGameContent(at: GameContentSource): Promise<Set<str
   // engine compiles at parse, and carries the module SOURCES here, which it compiles on first import.
   addScriptModuleSources(data.modules);
   installScanSources(at, data);
+  installElementModelAssets(at, data);
   return permanentBakes;
+}
+
+/**
+ * Let a Data Binding show the application's Element Model assets by id or name (pack.ts `elementModels`): each read
+ * when one first names it, its record and its geometry, which no scene loads.
+ */
+export function installElementModelAssets(at: GameContentSource, data: PackManifest): void {
+  const list = data.elementModels ?? [];
+  if (!list.length) { setElementModelAssetResolver(null); return; }
+  setElementModelAssetResolver(async (key, signal) => {
+    const entry = list.find(e => e.id === key) ?? list.find(e => e.name === key);
+    if (!entry) return null;
+    // A fresh copy for this read: inflating writes the geometry into it.
+    const node = entry.node !== undefined ? structuredClone(entry.node) : entry.body ? await readRecord(at.header, entry.body) : null;
+    if (!node || signal?.aborted) return null;
+    const chunks = await readChunkSet(at.source, at.header, collectSceneRefs(node, data, { data: false }), at.claimed);
+    if (signal?.aborted) return null;
+    inflateSceneGeometry(node, chunks);
+    return node.elementModel ?? null;
+  });
 }
 
 /**

@@ -30,6 +30,7 @@ import { buildFieldAssetTable, collectAssetTableTextureIds } from '../../utils/f
 import { collectTextureIds } from '../../utils/nodeSubtree'
 import { expandStoredScene } from '../../utils/storedScenes'
 import { faceTextureIds, runtimeFaces } from '../../utils/faces'
+import { shippedElementModels } from '../../utils/elementModelAssets'
 
 // game.json v2: a multi-scene published application. The entry (main) scene runs first; scripts call
 // App.loadScene(name|id) to switch at runtime. Textures are serialized ONCE at the top level (they are
@@ -275,6 +276,10 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   }
   if (modules) out.modules = modules
   if (assets) out.assets = assets
+  // The library's Element Models, when a binding shows one in an Element Model: a record may name any, so all ship, each
+  // read only when a binding first names it (pack.ts writes each a record of its own).
+  const elementModels = shippedElementModels([...Object.values(scenes).map(e => e.scene), ...templates.map((t: any) => t.node)], src.libs.models ?? [])
+  if (elementModels.length) out.elementModels = elementModels
   const { animations, modelAnimations, retargets, postures } = sharedAnimationData(src.libs)
   if (retargets) out.retargets = retargets
   if (postures) out.postures = postures

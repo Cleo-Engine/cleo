@@ -17,14 +17,17 @@ export interface ElementView {
   hiddenElements: Set<number>
   /** Shown alone (null: no isolation). */
   isolated: Set<number> | null
+  /** The element data it is of (ElementModelNode.elementVersion): another model shown starts a view of its own. */
+  version: number
 }
 
 const views = new WeakMap<ElementModelNode, ElementView>()
 
-/** The view of `model` both panels share. */
+/** The view of `model` both panels share: of the model it shows now (a new one shown, everything shows again). */
 export function viewOf(model: ElementModelNode): ElementView {
   let view = views.get(model)
-  if (!view) views.set(model, view = { hiddenLevels: new Set(), hiddenTypes: new Set(), hiddenElements: new Set(), isolated: null })
+  if (!view || view.version !== model.elementVersion)
+    views.set(model, view = { hiddenLevels: new Set(), hiddenTypes: new Set(), hiddenElements: new Set(), isolated: null, version: model.elementVersion })
   return view
 }
 

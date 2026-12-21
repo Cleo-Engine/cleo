@@ -52,7 +52,11 @@ export function streamGeometry(api: IfcReader, model: number, issues: ImportIssu
           normals[v * 3 + 2] = tz / l
         }
         // The index view into the reader's memory is copied once, here: the next geometry reuses that memory.
-        add({ element: elementOf(mesh.expressID), color: [c.x, c.y, c.z, c.w], positions, normals, indices: idx.slice() })
+        const indices = idx.slice()
+        // A mirrored placement turns the winding inside out and not the normals (both go through the same matrix): its
+        // triangles are turned back, so each faces the way its normals do.
+        if (mirrors(m)) for (let t = 0; t + 2 < indices.length; t += 3) { const b = indices[t + 1]; indices[t + 1] = indices[t + 2]; indices[t + 2] = b }
+        add({ element: elementOf(mesh.expressID), color: [c.x, c.y, c.z, c.w], positions, normals, indices })
         triangles += idx.length / 3
       } catch {
         issues.note('geometry-failed', 'warning', 'Elements whose geometry the reader could not make are in the table but not drawn.', mesh.expressID)
@@ -62,4 +66,10 @@ export function streamGeometry(api: IfcReader, model: number, issues: ImportIssu
     }
   })
   return { linesOnly, triangles }
+}
+
+/** Whether a column-major 4x4 placement mirrors what it places: its 3x3 part's determinant is negative. */
+export function mirrors(m: ArrayLike<number>): boolean {
+  const det = m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2])
+  return det < 0
 }

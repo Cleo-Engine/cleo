@@ -11,11 +11,11 @@ import { renderMaterialAssetThumbnail, renderModelAssetThumbnail } from '../../u
 import { awaitTextureImage, awaitTexturesReady } from '../../utils/textureReady'
 import { normalizeFolder, placeAssetsIn, uniqueChildFolder } from '../../utils/vfsPlacements'
 import { defaultIngestFolder, folderSegment } from './ingestFolders'
-import { convertHdriToCube } from '../../workers/importClient'
+import { convertHdriToCube, convertHdriToPanorama } from '../../workers/importClient'
 import { assetSourceById } from './registry'
 import { findSourceAssets, type SourceLibraries } from './provenance'
 import { hintTexture } from './textureHints'
-import { facePng } from './skyFaces'
+import { facePng, rgbaPng } from './skyFaces'
 import { missingFor, missingSourceTextures } from './repair'
 import { restoreSourceTextures, textureHasBytes } from './useSourceRepair'
 import { materialFromMaps, type MaterialMapIds } from './materialFromMaps'
@@ -32,14 +32,16 @@ import { usePrefabIngest, type PrefabIngestResult } from '../prefabs/usePrefabIn
 //  - a model through the model import wizard (importModelFiles: the review modal opens, normalize off where the
 //    source's models are in metres, on where they come at any scale: SourceDownload.normalizeSize);
 //  - a material as a PBR material asset over its maps (materialFromMaps);
-//  - an HDRI cut into six sky faces, kept as textures (utils/hdri, in the import worker).
+//  - an HDRI cut into six sky faces, and made a 2:1 panorama, kept as textures (utils/hdri, in the import worker): the
+//    faces are what a drop on the viewport makes the scene's sky, the panorama what a Skybox's Panorama or a Data
+//    Binding under one names.
 // Everything it makes carries the download's provenance and lands in one folder: the one asked for, or
 // `/<Source>/<Models|Materials|HDRIs>/<Name>`. Placing the result is the caller's.
 
 export type IngestResult =
   | { kind: 'model'; models: ModelAsset[]; materials: MaterialAsset[]; reused: boolean }
   | { kind: 'material'; material: MaterialAsset; reused: boolean }
-  | { kind: 'hdri'; name: string; faces: CubemapFaces; faceTextureIds: string[]; reused: boolean }
+  | { kind: 'hdri'; name: string; faces: CubemapFaces; faceTextureIds: string[]; panoramaTextureId?: string; reused: boolean }
   | PrefabIngestResult
 
 export interface IngestOptions {
@@ -236,7 +238,7 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
     if (found.kind === 'model') return { kind: 'model', models: found.models, materials: found.materials, reused: true }
     if (found.kind === 'material') return { kind: 'material', material: found.material, reused: true }
     const faces = await facesOf(found.faceTextureIds)
-    return faces ? { kind: 'hdri', name: found.name, faces, faceTextureIds: found.faceTextureIds, reused: true } : null
+    return faces ? { kind: 'hdri', name: found.name, faces, faceTextureIds: found.faceTextureIds, ...(found.panoramaTextureId ? { panoramaTextureId: found.panoramaTextureId } : {}), reused: true } : null
   }
 
   function thumbnailModels(made: readonly ModelAsset[]) {
@@ -300,10 +302,17 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
       TextureManager.Instance.addTextureFromFile(png, { wrapping: 'clamp' }, id)
       ids.push(id)
     }
+    // The same sky as one 2:1 panorama, for a Skybox that shows a panorama (and the scene saves its id alone).
+    const pano = await convertHdriToPanorama(file, { exposureEv })
+    const png = await rgbaPng(pano.pixels, pano.width, pano.height, `${name} ${provenance.variant} panorama.png`)
+    const panoramaTextureId = uniqueTextureId(png.name)
+    hintTexture(panoramaTextureId, { ...provenance, part: 'panorama' })
+    placeAssetsIn(folder, 'texture', [panoramaTextureId])
+    TextureManager.Instance.addTextureFromFile(png, { wrapping: 'clamp' }, panoramaTextureId)
     callsRef.current.eventEmitter.emit('TEXTURES_CHANGED')
     const faces = await facesOf(ids)
     if (!faces) throw new Error('the sky faces did not decode')
-    return { kind: 'hdri', name, faces, faceTextureIds: ids, reused: false }
+    return { kind: 'hdri', name, faces, faceTextureIds: ids, panoramaTextureId, reused: false }
   }
 }
 

@@ -35,7 +35,7 @@ const matches = (p: AssetProvenance | undefined, ref: SourceAssetRef): p is Asse
 export type FoundSourceAssets =
   | { kind: 'model'; models: ModelAsset[]; materials: MaterialAsset[] }
   | { kind: 'material'; material: MaterialAsset }
-  | { kind: 'hdri'; faceTextureIds: string[]; name: string }
+  | { kind: 'hdri'; faceTextureIds: string[]; name: string; panoramaTextureId?: string }
 
 /**
  * What the project already holds of `ref`, or null. A model is every model asset of its download (an import that
@@ -65,7 +65,9 @@ export function findSourceAssets(libs: SourceLibraries, ref: SourceAssetRef): Fo
   for (const faces of byVariant.values()) {
     if (!CUBE_FACES.every(f => faces.has(f))) continue
     const first = faces.get(CUBE_FACES[0])!
-    return { kind: 'hdri', faceTextureIds: CUBE_FACES.map(f => faces.get(f)!.id), name: first.provenance!.name }
+    // Its panorama, when the download made one (a sky brought in before panoramas has none).
+    const panorama = faces.get('panorama')
+    return { kind: 'hdri', faceTextureIds: CUBE_FACES.map(f => faces.get(f)!.id), name: first.provenance!.name, ...(panorama ? { panoramaTextureId: panorama.id } : {}) }
   }
   return null
 }

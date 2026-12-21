@@ -706,6 +706,7 @@ export {
 // A model a Data Binding reads from an address: its file parsed off the page's thread by the host's parser.
 export { setGltfFileParser, gltfFileParser, type GltfFileParser } from "./core/assets/gltfParser";
 export { setIfcFileParser, ifcFileParser, type IfcFileParser, type IfcParseResult } from "./core/assets/ifcParser";
+export { setElementModelAssetResolver, elementModelAssetResolver, type ElementModelAssetResolver } from "./core/assets/elementModelAssets";
 export {
     CONTENT_CHANNEL, ContentReveal, BoundScanContent, contentLoadState, streamKeyOf,
     type ContentEventInfo, type ContentObserver,

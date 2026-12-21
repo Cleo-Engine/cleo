@@ -13,7 +13,7 @@ export function elementModelDataFromBatches(batches: readonly ElementBatch[], el
     return {
         models: batches.map(b => {
             const [r, g, bl, a] = b.color;
-            const material = Material.PBR({ baseColor: [r, g, bl], roughness: 0.85, metallic: 0, opacity: a }, a < 0.99 ? { transparent: true } : undefined);
+            const material = Material.PBR({ baseColor: [r, g, bl], roughness: 0.85, metallic: 0, opacity: a }, { side: 'double', ...(a < 0.99 ? { transparent: true } : {}) });
             return {
                 geometry: { positions: b.positions, normals: b.normals, texCoords: new Float32Array((b.positions.length / 3) * 2), indices: b.indices },
                 material: material.serialize(),

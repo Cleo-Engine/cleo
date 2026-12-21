@@ -5,6 +5,7 @@ import { DataBindingNode } from '../src/core/scene/nodes/dataBindingNode';
 import { isBoundAssetTarget, BoundAssetCancelled } from '../src/core/scene/boundAsset';
 import { applyBoundElements } from '../src/remote/boundElementContent';
 import { setIfcFileParser } from '../src/core/assets/ifcParser';
+import { setElementModelAssetResolver } from '../src/core/assets/elementModelAssets';
 import { registerTemplates, clearTemplates } from '../src/core/scene/templates';
 import { writeElementFile } from '../src/elements/elementFile';
 import { batchesOfElementData } from '../src/elements/fromBatches';
@@ -191,6 +192,46 @@ describe('an Element Model as a binding\'s target', () => {
         expect(node.elementCount).toBe(30);
         await expect(applyBoundElements(node, { asset: 'Nope' }, new AbortController().signal)).rejects.toThrow(/no template/);
         clearTemplates();
+    });
+
+    it('shows one of the project\'s Element Model assets by id or name, read only when it is asked for', async () => {
+        const { node } = twin();
+        const duplex = syntheticElementData(syntheticBuilding(12, 4)), office = syntheticElementData(syntheticBuilding(18, 5));
+        const library = [{ id: 'm-duplex', name: 'Duplex', data: duplex }, { id: 'm-office', name: 'Office', data: office }];
+        const asked: string[] = [];
+        setElementModelAssetResolver(async key => {
+            asked.push(key);
+            return (library.find(m => m.id === key) ?? library.find(m => m.name === key))?.data ?? null;
+        });
+        try {
+            await applyBoundElements(node, { asset: 'Duplex' }, new AbortController().signal);
+            expect(node.elementCount).toBe(12);
+            expect(node.boundAssetState).toMatchObject({ phase: 'ready', asset: 'Duplex' });
+            await applyBoundElements(node, { asset: 'm-office' }, new AbortController().signal);
+            expect(node.elementCount).toBe(18);
+            expect(batchCount(node)).toBeGreaterThan(0);
+            expect(asked).toEqual(['Duplex', 'm-office']);
+            await expect(applyBoundElements(node, { asset: 'Bridge' }, new AbortController().signal)).rejects.toThrow(/no template or Element Model 'Bridge'/);
+            // What it saves is still none of them.
+            expect((await node.serialize()).elementModel).toBeUndefined();
+        } finally { setElementModelAssetResolver(null); }
+    });
+
+    it('drops an Element Model asset a newer request overtook while it was being read', async () => {
+        const { node } = twin();
+        let release!: () => void;
+        const gate = new Promise<void>(r => { release = r; });
+        setElementModelAssetResolver(async key => { if (key === 'Slow') await gate; return syntheticElementData(syntheticBuilding(key === 'Slow' ? 9 : 14, 6)); });
+        try {
+            const first = new AbortController();
+            const slow = applyBoundElements(node, { asset: 'Slow' }, first.signal);
+            first.abort();
+            release();
+            await expect(slow).rejects.toBeInstanceOf(BoundAssetCancelled);
+            expect(node.elementCount).toBe(0);
+            await applyBoundElements(node, { asset: 'Fast' }, new AbortController().signal);
+            expect(node.elementCount).toBe(14);
+        } finally { setElementModelAssetResolver(null); }
     });
 
     it('is fed by a Data Binding in asset mode, the record naming the model', async () => {

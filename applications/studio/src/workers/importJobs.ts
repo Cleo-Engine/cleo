@@ -25,6 +25,7 @@ import { objPbrOf, objAsParseResult } from 'cleo/graphics/utils/objMaterials'
 import { decodeRadianceHdr } from '../utils/hdri/rgbe'
 import { decodeExr, isExr } from '../utils/hdri/exr'
 import { equirectToCubeFaces } from '../utils/hdri/equirectToCube'
+import { equirectToLdr } from '../utils/hdri/equirectToLdr'
 import { ifcResultTransferables, type IfcReader, type IfcReadResult } from '../utils/ifcRead'
 import { readerSlot } from '../utils/ifcReaders'
 import { ifcLiteBackend, readIfcWithFallback, webIfcBackend } from '../utils/ifcBackends'
@@ -96,6 +97,18 @@ export interface HdriToCubeJob {
   exposureEv?: number
 }
 
+/**
+ * An HDRI sky as an 8-bit 2:1 panorama (utils/hdri/equirectToLdr.ts): the texture a Skybox shows as its panorama, or
+ * a Data Binding names for one.
+ */
+export interface HdriToPanoramaJob {
+  kind: 'hdriToPanorama'
+  file: File
+  /** The panorama's width in pixels; default the HDRI's, at most 4096. */
+  width?: number
+  exposureEv?: number
+}
+
 /** .ifc — a building or plant model, read into an Element Model's batches and element table (utils/ifcRead.ts). */
 export interface ParseIfcJob {
   kind: 'parseIfc'
@@ -156,7 +169,7 @@ export interface AddVolumeLabelsJob {
   files: File[]
 }
 
-export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob | HdriToCubeJob | ParseIfcJob
+export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob | HdriToCubeJob | HdriToPanoramaJob | ParseIfcJob
   | ProbeScanJob | BuildPointCloudJob | BuildSplatsJob
   | ProbeVolumesJob | BuildVolumeJob | ReleaseVolumesJob | AddVolumeLabelsJob
 
@@ -189,6 +202,14 @@ export interface HdriToCubeResult {
   /** Each face's size, and the six faces' RGBA8 pixels in +X, -X, +Y, -Y, +Z, -Z order, row 0 at the top. */
   size: number
   faces: Uint8ClampedArray[]
+}
+
+export interface HdriToPanoramaResult {
+  kind: 'hdriToPanorama'
+  /** The panorama's RGBA8 pixels, row 0 at the top. */
+  width: number
+  height: number
+  pixels: Uint8ClampedArray
 }
 
 export interface ParseIfcResult {
@@ -244,7 +265,7 @@ export interface AddVolumeLabelsResult {
   skipped: string[]
 }
 
-export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult | HdriToCubeResult | ParseIfcResult
+export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult | HdriToCubeResult | HdriToPanoramaResult | ParseIfcResult
   | ProbeScanResult | BuildPointCloudResult | BuildSplatsResult
   | ProbeVolumesResult | BuildVolumeResult | ReleaseVolumesResult | AddVolumeLabelsResult
 
@@ -333,6 +354,15 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
         result: { kind: 'hdriToCube', width: image.width, height: image.height, size, faces },
         transfer: faces.map(f => f.buffer),
       }
+    }
+    case 'hdriToPanorama': {
+      onProgress(0.05, 'Reading the HDRI')
+      const bytes = new Uint8Array(await job.file.arrayBuffer())
+      const image = isExr(bytes) ? await decodeExr(bytes) : decodeRadianceHdr(bytes)
+      onProgress(0.4, 'Building the panorama')
+      const { width, height, pixels } = equirectToLdr(image, { width: Math.min(4096, job.width ?? image.width), exposureEv: job.exposureEv })
+      onProgress(0.95, 'Built')
+      return { result: { kind: 'hdriToPanorama', width, height, pixels }, transfer: [pixels.buffer] }
     }
     case 'parseModel': {
       onProgress(0.05, 'Reading model')

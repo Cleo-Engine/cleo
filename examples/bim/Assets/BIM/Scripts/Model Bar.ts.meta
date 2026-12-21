@@ -13,30 +13,6 @@
     "kind": "class",
     "variables": [
       {
-        "name": "title",
-        "type": {
-          "kind": "string"
-        },
-        "access": "public",
-        "default": "Model",
-        "hidden": false,
-        "attribute": {
-          "group": "Bar"
-        }
-      },
-      {
-        "name": "subtitle",
-        "type": {
-          "kind": "string"
-        },
-        "access": "public",
-        "default": "",
-        "hidden": false,
-        "attribute": {
-          "group": "Bar"
-        }
-      },
-      {
         "name": "modelNode",
         "type": {
           "kind": "name",
@@ -47,7 +23,20 @@
         "hidden": false,
         "attribute": {
           "group": "Bar",
-          "tooltip": "The Element Model it describes. Empty: the scene's first."
+          "tooltip": "The Element Model it describes and loads into. Empty: the scene's first."
+        }
+      },
+      {
+        "name": "startModel",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Duplex",
+        "hidden": false,
+        "attribute": {
+          "group": "Bar",
+          "tooltip": "The model shown first."
         }
       },
       {
@@ -91,6 +80,43 @@
           "kind": "child",
           "name": "Stats"
         }
+      },
+      {
+        "name": "_barModel",
+        "type": {
+          "kind": "node",
+          "className": "ElementModelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_barAsked",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      },
+      {
+        "name": "_barVersion",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": -1,
+        "hidden": true
+      },
+      {
+        "name": "_barFitted",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
       }
     ],
     "reflect": 3

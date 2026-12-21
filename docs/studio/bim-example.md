@@ -1,13 +1,14 @@
 # BIM Viewer (the IFC model example)
 
-Six IFC models, each in a scene of its own: a duplex apartment, an office building, an institute, a medical-dental
-clinic, a digital hub and a bridge. Inspect them element by element, show or hide their levels and element types, find
-elements, and measure on them. Open it from the example gallery (**BIM Viewer**) and press Play.
+Six IFC models in one scene: a duplex apartment, an office building, an institute, a medical-dental clinic, a digital
+hub and a bridge, under a Poly Haven sky, each element type in a Poly Haven material. Inspect them element by element,
+show or hide their levels and element types, find elements, and measure on them. Open it from the example gallery
+(**BIM Viewer**) and press Play.
 
 It is edited in desktop Studio, as the project folder `examples/bim` ([examples/README.md](../../examples/README.md)).
 Its own scripts are under `Assets/BIM/Scripts`; the cameras, the bar along the bottom and the Measure tool are the
-[Common Controls](../prefabs/common-controls.md) prefab. Each model is an [Element Model](elements.md) imported from its
-IFC file.
+[Common Controls](../prefabs/common-controls.md) prefab. Each model is an [Element Model](elements.md) asset imported from
+its IFC file, and the scene's one Element Model shows whichever the bar asks for.
 
 ## Playing
 
@@ -24,7 +25,8 @@ IFC file.
 | The next measuring mode | N, or the buttons above the bar | the buttons above the bar |
 
 **The bar at the top left** names the model, the file it came from and what it holds, and has a button for each model:
-it opens that model's scene.
+it loads that model in place of the one showing (the view frames it once it is in). What was selected, hidden or shown
+alone in the model before goes with it.
 
 ## Inspecting
 
@@ -56,8 +58,12 @@ The panel at the left:
 - **Element types**: each IFC class, most common first, with a switch that shows or hides every element of it.
 - **Find**: type part of a name, an IFC class (`IfcDoor`) or a GlobalId, and the matches are listed; a match selects
   that element and flies to it, and Enter opens the first.
-- **Drawn as**: **Shaded**, **Edges** (with a line along every edge), **Flat** (one plain colour, so the shapes read)
-  or **X-ray**; **Hidden elements as ghosts** keeps what is hidden as a faint film, so what is left keeps its place.
+- **Drawn as**: **Shaded** (each element type in its material: concrete slabs, footings, columns, beams and stairs,
+  plastered walls, plaster ceilings, wooden doors, steel railings, aluminium window frames and mullions, glass panels;
+  furniture and fittings in their file's colours), **Edges** (the same, with a line along every edge), **Flat** (one
+  plain colour, so the shapes read) or **X-ray**; **Hidden elements as ghosts** keeps what is hidden as a faint film,
+  so what is left keeps its place.
+- **Sky**: **Clear**, **Overcast**, **Sunset** or **Studio**, four Poly Haven HDRIs. The sky lights the model too.
 - **Show everything** puts every level, type and element back.
 
 The browser and the inspector share what is hidden: an element shows when no level, type, Hide or Isolate hides it.
@@ -72,14 +78,24 @@ The browser and the inspector share what is hidden: an element shows when no lev
   Row** templates) and its search results (**Result Row**), and sets `shading` and `ghostHidden`.
 - **Element Views** (`Element Views.ts`) is what both share: which levels, types and elements are hidden, and what is
   shown alone, applied with `setVisible`.
-- **Model Bar** (`Model Bar.ts`) opens a model's scene with `App.loadScene`.
+- **Model Bar** (`Model Bar.ts`) asks for a model through the **Viewer** data source (`transport: page`):
+  `Data.push('Viewer', { id: 'model', asset: 'Office' })`. The Element Model's **Model Binding** (a [Data
+  Binding](data.md#assets-from-data) in asset mode, key `model`, field `asset`) loads the Element Model asset of that
+  name, read only when asked for; a published application ships the six apart from the scene, so none is downloaded
+  before its button is pressed. The bar, the browser and the inspector see a new model by its `elementVersion`.
+- **The sky** is a Skybox showing a 2:1 panorama texture (each HDRI as Studio's Poly Haven addon brings it in), its
+  **Sky Binding** showing the one the browser pushes (key `sky`); a Sky Light lights the model from it. The browser
+  names its skies in its `skies` field (textures), which also loads them with the scene.
+- **The materials** are the Element Model's own (its card's **Types**, a slot under each type while Shaded): an instance
+  of a Poly Haven material for each IFC class, projected onto each face in metres. They stay as the bar swaps models,
+  so every model wears them.
 
 See [CAD and BIM models](elements.md) for the Element Model itself, and [From scripts and the
 page](elements.md#from-scripts-and-the-page) for everything a script can do with one.
 
 ## The models
 
-| Scene | File | Source |
+| Model | File | Source |
 |---|---|---|
 | Duplex | `duplex.ifc` (IFC2X3) | NIBS buildingSMART alliance, Common Building Information Model Files |
 | Office | `Office_A_20110811.ifc` (IFC2X3) | NIBS buildingSMART alliance, Common Building Information Model Files |
@@ -88,10 +104,10 @@ page](elements.md#from-scripts-and-the-page) for everything a script can do with
 | Digital Hub | `FM_ARC_DigitalHub.ifc` (IFC4) | web-ifc's public test set |
 | Bridge | `ifcbridge-model01.ifc` (IFC4X2) | IFC Tools Project, IFC Bridge example model |
 
-See [ATTRIBUTIONS.md](../../ATTRIBUTIONS.md).
+The skies and materials are Poly Haven's (CC0). See [ATTRIBUTIONS.md](../../ATTRIBUTIONS.md).
 
 ## Tests
 
-`npm test` in `examples/bim`: the checks every example is held to, every model's scene played headless, and the
-viewer's tools used as clicks use them: the card and its buttons, the levels, types and search, the shading, and the
-bar opening each model.
+`npm test` in `examples/bim`: the checks every example is held to, the scene played headless, and the viewer's tools
+used as clicks use them: the card and its buttons, the levels, types and search, the shading and the materials by type,
+and the bar loading each model into the scene's Element Model.

@@ -18,6 +18,10 @@ import { setDevice } from '../src/graphics/rhi/deviceHandle';
 import { clearTemplates, registerTemplates } from '../src/core/scene/templates';
 import { Logger } from '../src/core/logger';
 import { anything, glbOf } from './helpers/glb';
+import { SkyboxNode } from '../src/core/scene/nodes/skyboxNode';
+import { Skybox } from '../src/graphics/skybox';
+import { Texture } from '../src/graphics/texture';
+import { TextureManager } from '../src/graphics/systems/textureManager';
 
 // A Data Binding in asset mode (milestone 5 of docs/design/engine-architecture-plan.md): each new record goes to its
 // onRecord, which has the parent load and show the asset it names. Only the latest request shows.
@@ -312,5 +316,67 @@ describe('a Model node showing what a binding asks for', () => {
         node.removeChild(binding);
         expect(node.boundParts).toHaveLength(0);
         expect(node.boundAssetState).toBeNull();
+    });
+});
+
+describe('a Skybox showing what a binding asks for', () => {
+    // A Skybox's sky can be a panorama, a 2:1 texture of the project the renderer wraps onto a cube: its own (saved as
+    // an id), or one a Data Binding names while the application runs (the BIM Viewer's bundled skies).
+    /** A texture of the project, as the renderer wraps a panorama from (its image is not needed here). */
+    const panorama = (id: string) => TextureManager.Instance.addTexture(new Texture({ wrapping: 'clamp' }), id);
+    const skybox = (own: string | null = null) => {
+        const scene = new Scene();
+        const node = new SkyboxNode('Sky', new Skybox(null));
+        node.panoramaId = own;
+        scene.addNode(node);
+        return { scene, node };
+    };
+    beforeEach(() => setDevice(anything()));
+
+    it('saves its own panorama as an id, and reads it back', async () => {
+        const { node } = skybox('sky-clear');
+        expect(node.boundAssetKind).toBe('skybox');
+        expect(node.hasFaces).toBe(false);
+        const saved = await node.serialize();
+        expect(saved.skybox).toEqual({ panoramaId: 'sky-clear' });
+        const scene = new Scene();
+        SkyboxNode.parse(scene.root, saved);
+        const back = scene.root.children.find(c => c instanceof SkyboxNode) as SkyboxNode;
+        expect(back.panoramaId).toBe('sky-clear');
+        expect(back.shownPanoramaId).toBe('sky-clear');
+    });
+
+    it('shows the panorama a record names, its own again when the binding goes, and saves only its own', async () => {
+        panorama('sky-sunset');
+        const { node } = skybox('sky-clear');
+        const source = freshSource();
+        const binding = new DataBindingNode('Sky Binding');
+        Object.assign(binding, { source, field: 'asset', key: 'sky', mode: 'asset' });
+        node.addChild(binding);
+        dataHub().push(source, [{ id: 'sky', asset: 'sky-sunset' }]);
+        binding.applyAssetNow();
+        for (let i = 0; i < 50 && node.boundAssetState?.phase !== 'ready'; i++) await new Promise(r => setTimeout(r, 5));
+        expect(node.boundAssetState).toMatchObject({ phase: 'ready', asset: 'sky-sunset' });
+        expect(node.shownPanoramaId).toBe('sky-sunset');
+        expect((await node.serialize()).skybox).toEqual({ panoramaId: 'sky-clear' });
+        node.removeChild(binding);
+        expect(node.shownPanoramaId).toBe('sky-clear');
+        expect(node.boundAssetState).toBeNull();
+    });
+
+    it('says why a panorama it cannot find shows nothing, and keeps what showed', async () => {
+        panorama('sky-overcast');
+        const { node } = skybox();
+        await node.applyBoundAsset({ asset: 'sky-overcast' }, new AbortController().signal);
+        expect(node.shownPanoramaId).toBe('sky-overcast');
+        await expect(node.applyBoundAsset({ asset: 'sky-none' }, new AbortController().signal)).rejects.toThrow(/no texture 'sky-none'/);
+        expect(node.boundAssetState?.phase).toBe('failed');
+        expect(node.shownPanoramaId).toBe('sky-overcast');
+        // A request its binding gave up on before it began shows nothing.
+        const gone = new AbortController();
+        gone.abort();
+        panorama('sky-dusk');
+        await expect(node.applyBoundAsset({ asset: 'sky-dusk' }, gone.signal)).rejects.toBeInstanceOf(BoundAssetCancelled);
+        expect(node.shownPanoramaId).toBe('sky-overcast');
     });
 });

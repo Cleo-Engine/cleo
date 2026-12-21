@@ -307,6 +307,16 @@ export class Model {
     }
 
     /**
+     * Draw the whole index buffer in one draw again, with `material` (the first material by default): what undoes
+     * {@link setDrawRanges}, whose ranges would otherwise stay as the model's submeshes.
+     */
+    public drawWhole(material: Material = this._materials[0]): void {
+        this._submeshes = [];
+        this._explicitRanges = false;
+        this._materials = [material];
+    }
+
+    /**
      * Which submesh (material slot) holds `triangle`, a triangle index into the geometry (a raycast hit's
      * `triangle`): the slot whose index range covers its first index. 0 for a single-draw model, and for a
      * triangle no range covers.
