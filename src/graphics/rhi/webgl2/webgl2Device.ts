@@ -580,15 +580,20 @@ export class WebGL2Device implements Device {
         });
     }
 
-    /** A pixel-pack buffer of at least `bytes`, reused from a finished readback when one is free. */
+    /**
+     * A pixel-pack buffer for `bytes`: the name reused from a finished readback when one is free, its storage given
+     * anew each time. Chromium keeps a shadow copy of a READ-usage buffer that was written and fenced, to serve the
+     * read without a stall, and writing the same storage again counts as writing it before it was read back, though
+     * it was: every reuse logged "READ-usage buffer was written, then fenced, but written again before being read
+     * back", and after 256 of them "WebGL: too many errors" left the context reporting no GL error at all (auto
+     * exposure reads back every few frames). Fresh storage (`bufferData`) is what a new buffer would have.
+     */
     private _takePackBuffer(bytes: number): { handle: WebGLBuffer; bytes: number } {
         const pack = this._packBuffers.pop() ?? { handle: gl.createBuffer()!, bytes: 0 };
-        if (pack.bytes < bytes) {
-            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack.handle);
-            gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
-            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-            pack.bytes = bytes;
-        }
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack.handle);
+        gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        pack.bytes = bytes;
         return pack;
     }
 

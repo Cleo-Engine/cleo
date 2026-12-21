@@ -99,16 +99,23 @@ describe('WebGL2 readPixels', () => {
         expect(names()).toContain('deleteSync');
     });
 
-    it('reuses the pack buffer of a finished read, growing it only when a larger read needs it', async () => {
+    it('reuses the pack buffer of a finished read, its storage given anew for each read', async () => {
         stub.signalled = true;
         await device.readPixels(view(), 0, 0, 1, 1);
         await device.readPixels(view(), 0, 0, 1, 1);
         expect(stub.buffersCreated).toBe(1);
+        // Writing the same storage again after a fenced read is, to Chromium, a READ-usage buffer written again
+        // before it was read back: a performance warning every read, until "WebGL: too many errors" hid the rest.
         const sized = () => stub.calls.filter(c => c.name === 'bufferData').map(c => c.args[1]);
-        expect(sized()).toEqual([4]);
+        expect(sized()).toEqual([4, 4]);
         await device.readPixels(view(), 0, 0, 4, 4);
         expect(stub.buffersCreated).toBe(1);
-        expect(sized()).toEqual([4, 64]);
+        expect(sized()).toEqual([4, 4, 64]);
+        // Given anew before the copy into it, never between the copy and the read.
+        const order = names();
+        const lastData = order.lastIndexOf('bufferData');
+        expect(order.indexOf('readPixels', lastData)).toBeGreaterThan(lastData);
+        expect(order.lastIndexOf('getBufferSubData')).toBeGreaterThan(order.lastIndexOf('readPixels'));
     });
 
     it('returns the target as it stood at the call: the copy is queued before readPixels returns', async () => {

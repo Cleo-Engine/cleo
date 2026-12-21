@@ -23,6 +23,11 @@ Sections written before that are generated commit lists.
   are read after its geometry, and their arrival counted as new element data (`elementVersion`), so a script keeping a
   selection, the BIM Viewer's inspector among them, let go of it. It now moves `propertiesVersion`, and a Data Binding
   matching by a property matches again on it.
+- **WebGL 2 no longer floods the console until it stops reporting errors.** Auto exposure reads the frame's brightness
+  back every few frames, and each read wrote again into the pixel-pack buffer the last one had used, which Chromium
+  takes for a buffer written before it was read back: a performance warning every read ("READ-usage buffer was
+  written, then fenced, but written again before being read back"), and after 256 of them "WebGL: too many errors",
+  past which the context reports no GL error at all. Each read now gives its pack buffer fresh storage.
 - **Element Models measured on real models.** `tools/elementBench.ts --model` and `SMOKE_MODEL` for
   `tools/elementSmoke.mjs` take `.cleoelements`, `.model` (a project folder's asset, an example's) and `.ifc` files, and
   report what a model takes: its batches' GPU buffers (`ElementModelNode.gpuBytes`), the heap, what a project folder
