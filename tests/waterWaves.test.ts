@@ -11,6 +11,8 @@ import { waterFoamPixels, WATER_FOAM_SIZE } from '../src/water/waterTextures';
 // shaders cannot run here, so what is held to account is the arithmetic they are handed and share: the wave
 // operator's kernel, and the scheme (carry, then propagate) through its CPU reference.
 
+const extended = it.skipIf(process.env.CLEO_SHORT_WATER === '1');
+
 describe('the wave kernel', () => {
     const P = WAVE_SIM_REACH;
 
@@ -85,7 +87,7 @@ describe('the wave scheme', () => {
         expect(Math.abs(on[0]) + Math.abs(on[2]) + Math.abs(on[3])).toBe(0);
     });
 
-    it('swings a standing wave at the frequency water has for its length and depth', () => {
+    extended('swings a standing wave at the frequency water has for its length and depth', () => {
         // A patch of waves at rest, let go: its middle falls through level and comes back, half a period
         // between the two crossings.
         const N = 96;
@@ -107,7 +109,7 @@ describe('the wave scheme', () => {
         }
     });
 
-    it('leaves a wake that stands still, downstream, behind a push that stands still in a current', () => {
+    extended('leaves a wake that stands still, downstream, behind a push that stands still in a current', () => {
         // What the shader's stones are (waterWaveStep.wgsl): up over the top, down round it, no water added.
         const nx = 110, nz = 64, kernel = waveSimKernel(0.6), speed = 2;
         const force = new Float32Array(nx * nz), sx = 30, sz = nz / 2, radius = 0.25 / WAVE_SIM_CELL;
@@ -151,7 +153,7 @@ describe('the wave scheme', () => {
         expect(lopsided).toBeLessThan(1.4);
     }, 60_000);
 
-    it('throws back a wave that reaches something standing in the water, and holds none inside it', () => {
+    extended('throws back a wave that reaches something standing in the water, and holds none inside it', () => {
         // A wall across a still channel (what waterWaveStep.wgsl makes of a static collider), a wave train
         // 1.8 m long heading for it; and the same channel open.
         const nx = 220, nz = 16, kernel = waveSimKernel(0.8), wall = 120;
@@ -281,7 +283,7 @@ describe('the waves a body raises', { timeout: 60_000 }, () => {
         expect(bodyWavePush(0, 0, { ...still, vy: -40 })).toBe(bodyWavePush(0, 0, { ...still, vy: -BODY_SPEED_CAP }));
     });
 
-    it('throws a ring a few centimetres high that runs outward', () => {
+    extended('throws a ring a few centimetres high that runs outward', () => {
         const peakAt: number[] = [];
         let ringAt2m = 0;
         drop(C, 0, waveDamping(0), 91, (s, eta) => {
@@ -304,7 +306,7 @@ describe('the waves a body raises', { timeout: 60_000 }, () => {
         expect(ringAt2m).toBeLessThan(0.08);
     });
 
-    it('lets the current carry the rings off downstream', () => {
+    extended('lets the current carry the rings off downstream', () => {
         const drift = (flow: number, x0: number) => {
             let cx = 0;
             drop(x0, flow, waveDamping(0), 121, (s, eta) => {
@@ -322,7 +324,7 @@ describe('the waves a body raises', { timeout: 60_000 }, () => {
         expect(carried).toBeLessThan(2.2);
     });
 
-    it('keeps them for seconds on still water, where running water forgets them', () => {
+    extended('keeps them for seconds on still water, where running water forgets them', () => {
         expect(waveDamping(0)).toBe(WAVE_DAMPING_STILL);
         expect(waveDamping(1.5)).toBe(WAVE_DAMPING_RUNNING);
         const energyAt4s = (damping: number) => {

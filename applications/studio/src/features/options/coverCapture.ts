@@ -3,11 +3,11 @@ import { loadPaneState, paneCount } from '../viewportPanes/paneState'
 import { findCamera, mainCamera, paneCameraName } from '../viewportPanes/paneCameras'
 import { applyAdd, applyDelete, joinPath, KIND_EXT, SOURCE_FOLDER, uniquePath, type VfsIndex } from '../../utils/vfs'
 import { deleteTextures } from '../../utils/textureStore'
-import { textureSourceBlob } from '../publish/gameIcons'
+import { textureSourceBlob } from '../publish/appIcons'
 import type { TextureAsset } from '../../utils/textureAssets'
 import { encodeRgba } from '../../utils/encodeImage'
 
-// Options ▸ Project ▸ Published game ▸ Cover: the project's picture, captured from the editing view.
+// Options ▸ Project ▸ Publishing ▸ Cover: the project's picture, captured from the editing view.
 //
 // The capture is the engine's `captureStill`: the movie path, which draws into a target of its own and composites
 // nothing of Studio (grid, gizmos, collider wireframes, icons, the selection outline), at the movie's full
@@ -52,7 +52,7 @@ export function primaryPaneCamera(scene: Scene): CameraNode | null {
 export function coverCaptureBlocked(opts: { engine: CleoEngine | null; scene: Scene | null; isPlayMode: boolean }): string | null {
   const { engine, scene, isPlayMode } = opts
   if (!engine || !scene) return 'The scene is still loading'
-  if (isPlayMode) return 'Stop the game first'
+  if (isPlayMode) return 'Stop the application first'
   if (engine.scene !== scene) return 'Switch to the scene tab: the open tab shows something else'
   if (engine.renderer.movieActive) return 'A movie is rendering'
   if (!primaryPaneCamera(scene)) return 'The scene has no editor camera'

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { mat4, vec3 } from 'gl-matrix';
 import { Raycaster, uiProjectToScreen, type CleoEngine, type Node } from 'cleo';
-import type { GizmoOverlayModel } from './gizmoDrag';
+import type { GizmoOverlayLine, GizmoOverlayModel } from './gizmoDrag';
 import { snapSteps } from './gizmoDrag';
 import { FineCursor, beginAltGuard, endAltGuard, isFine, isSnap } from './gizmoKeys';
 import { closestPointOnAxisToRay } from './gizmoMath';
@@ -11,14 +11,15 @@ import {
   collisionHandles, dimensionReadout, handleDirection, handleKey, handlePoint, handleTitle, shapeFrame,
   type CollisionHandle, type OwnerPose,
 } from './collisionGizmoMath';
-import { applyVolumeDrag, volumeAsBoxShape } from './boxVolumeGizmoMath';
+import { applyOffsetVolumeDrag, applyVolumeDrag, volumeAsBoxShape } from './boxVolumeGizmoMath';
 import { fitOverlayToView, viewRectOf } from '../engine/viewRect';
 
 /**
- * Face handles for a BOX centred on a node — Studio's light probes and exposure volumes, Cleo Creator's
+ * Face handles for a BOX on a node — Studio's light probes and exposure volumes, a scan's crop box, Cleo Creator's
  * simulation region — the same square handles the collision shapes use (CollisionGizmo), on the six faces.
  *
- * Dragging one moves that face alone: the opposite face stays put and the node follows by half the change.
+ * Dragging one moves that face alone: the opposite face stays put and the node follows by half the change. A box
+ * with a centre of its own (`VolumeTarget.centre`, a crop box) moves that centre instead, and the node stays.
  * Alt grows both faces about the centre, Ctrl snaps the size to the Options translate step, and Escape puts
  * the box back. The node's own move/rotate/scale gizmo stays up alongside.
  *
@@ -33,6 +34,14 @@ export interface VolumeTarget {
   size: () => [number, number, number];
   setSize: (size: [number, number, number]) => void;
   minSize: number;
+  /**
+   * The box's centre in the node's own frame (pre-scale), for a box that does not sit on the node's origin: a
+   * one-sided drag moves it, not the node. Absent: the box is centred on the node.
+   */
+  centre?: () => [number, number, number];
+  setCentre?: (centre: [number, number, number]) => void;
+  /** Draw the box's edges too: for a box nothing else in the viewport draws (a crop box). */
+  outline?: boolean;
 }
 
 export interface BoxVolumeGizmoViewProps {
@@ -55,6 +64,7 @@ interface VolumeDrag {
   handle: CollisionHandle;
   beforeSize: [number, number, number];
   beforePosition: [number, number, number];
+  beforeCentre: [number, number, number] | null;
   world: mat4;
   worldScale: vec3;
   parentWorld: mat4 | null;
@@ -72,6 +82,18 @@ interface VolumeDrag {
 const VOLUME_COLOR = '#ff9933';
 const AXIS_OVERLAY = ['x', 'y', 'z'] as const;
 const HANDLES = collisionHandles(volumeAsBoxShape([1, 1, 1]));
+
+/** The twelve edges of a box of `size` about `centre` in `node`'s own frame, in the world, as overlay lines. */
+function boxEdges(node: Node, centre: ArrayLike<number>, size: ArrayLike<number>): GizmoOverlayLine[] {
+  const corner = (x: number, y: number, z: number) => vec3.transformMat4(vec3.create(), [
+    centre[0] + x * size[0] / 2, centre[1] + y * size[1] / 2, centre[2] + z * size[2] / 2], node.worldTransform);
+  const lines: GizmoOverlayLine[] = [];
+  for (const z of [-1, 1]) {
+    lines.push({ points: [corner(-1, -1, z), corner(1, -1, z), corner(1, 1, z), corner(-1, 1, z), corner(-1, -1, z)], color: 'neutral' });
+  }
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) lines.push({ points: [corner(x, y, -1), corner(x, y, 1)], color: 'neutral' });
+  return lines;
+}
 
 const ownerPose = (node: Node): OwnerPose => ({ position: node.worldPosition, quaternion: node.worldQuaternion, scale: node.worldScale });
 
@@ -100,11 +122,15 @@ export default function BoxVolumeGizmoView({ instance, bus: eventEmitter, node, 
     return v ? Raycaster.screenToRay(clientX - v.rect.left, clientY - v.rect.top, v.rect.width, v.rect.height, v.cam) : null;
   };
 
-  /** Write a size and position onto the node and tell the scene and the inspector. */
-  const write = (n: Node, target: VolumeTarget, size: [number, number, number], position: [number, number, number]) => {
+  /** Write a size and position (or the box's own centre) onto the node and tell the scene and the inspector. */
+  const write = (n: Node, target: VolumeTarget, size: [number, number, number], position: [number, number, number],
+                 centre: [number, number, number] | null = null) => {
     target.setSize(size);
-    n.setPosition(position);
-    n.updateTransforms(n.parent ? n.parent.worldTransform : null);
+    if (centre && target.setCentre) target.setCentre(centre);
+    else {
+      n.setPosition(position);
+      n.updateTransforms(n.parent ? n.parent.worldTransform : null);
+    }
     editedRef.current?.(n);
   };
 
@@ -126,7 +152,7 @@ export default function BoxVolumeGizmoView({ instance, bus: eventEmitter, node, 
       root.style.display = '';
       fitOverlayToView(root, viewportRef.current, v.rect);
       const owner = ownerPose(n);
-      const shape = volumeAsBoxShape(target.size());
+      const shape = volumeAsBoxShape(target.size(), target.centre?.());
       const frame = shapeFrame(owner, shape);
       for (const h of HANDLES) {
         const el = handleRefs.current.get(handleKey(h));
@@ -142,14 +168,16 @@ export default function BoxVolumeGizmoView({ instance, bus: eventEmitter, node, 
       }
 
       const drag = dragRef.current;
-      if (drag) {
-        const point = handlePoint(frame, drag.handle);
-        const opposite = handlePoint(frame, { ...drag.handle, side: drag.handle.side > 0 ? -1 : 1 });
-        const color = AXIS_OVERLAY[drag.handle.axis];
-        const model: GizmoOverlayModel = {
-          lines: [{ points: [opposite, point], color, dashed: true }],
-          labels: [{ at: point, text: dimensionReadout(shape, drag.handle, owner.scale), color }],
-        };
+      const edges = target.outline ? boxEdges(n, shape.offset, target.size()) : [];
+      if (drag || edges.length) {
+        const model: GizmoOverlayModel = { lines: edges, labels: [] };
+        if (drag) {
+          const point = handlePoint(frame, drag.handle);
+          const opposite = handlePoint(frame, { ...drag.handle, side: drag.handle.side > 0 ? -1 : 1 });
+          const color = AXIS_OVERLAY[drag.handle.axis];
+          model.lines.push({ points: [opposite, point], color, dashed: true });
+          model.labels.push({ at: point, text: dimensionReadout(shape, drag.handle, owner.scale), color });
+        }
         const host = viewportRef.current?.getBoundingClientRect();
         overlayRef.current?.draw(model, { viewProj: v.viewProj, width: v.rect.width, height: v.rect.height,
                                           left: host ? v.rect.left - host.left : 0, top: host ? v.rect.top - host.top : 0 });
@@ -161,7 +189,7 @@ export default function BoxVolumeGizmoView({ instance, bus: eventEmitter, node, 
     return () => cancelAnimationFrame(raf);
   }, [instance]);
 
-  const revertDrag = (drag: VolumeDrag) => write(drag.node, drag.target, drag.beforeSize, drag.beforePosition);
+  const revertDrag = (drag: VolumeDrag) => write(drag.node, drag.target, drag.beforeSize, drag.beforePosition, drag.beforeCentre);
 
   const endDrag = (commit: boolean) => {
     const drag = dragRef.current;
@@ -183,14 +211,15 @@ export default function BoxVolumeGizmoView({ instance, bus: eventEmitter, node, 
     const ray = rayAt(event.clientX, event.clientY);
     if (!ray) return;
     const size = target.size();
-    const frame = shapeFrame(ownerPose(n), volumeAsBoxShape(size));
+    const centre = target.centre?.() ?? null;
+    const frame = shapeFrame(ownerPose(n), volumeAsBoxShape(size, centre ?? undefined));
     const anchor = handlePoint(frame, handle);
     const dir = handleDirection(frame, handle);
     const hit = closestPointOnAxisToRay(anchor, dir, ray.origin, ray.direction);
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
       node: n, target, handle, beforeSize: size,
-      beforePosition: [n.position[0], n.position[1], n.position[2]],
+      beforePosition: [n.position[0], n.position[1], n.position[2]], beforeCentre: centre,
       world: mat4.clone(n.worldTransform), worldScale: vec3.clone(n.worldScale),
       parentWorld: n.parent ? mat4.clone(n.parent.worldTransform) : null,
       anchor, dir, grab: hit.degenerate ? 0 : hit.s,
@@ -210,13 +239,19 @@ export default function BoxVolumeGizmoView({ instance, bus: eventEmitter, node, 
     // Sighting straight down the handle's line leaves no answer; hold the last one rather than jump.
     const hit = closestPointOnAxisToRay(drag.anchor, drag.dir, ray.origin, ray.direction);
     if (hit.degenerate) return;
+    const options = {
+      // The shared gizmo keys (gizmoKeys): Shift grows both sides about the centre, Alt snaps the size.
+      symmetric: event.shiftKey,
+      snap: isSnap(event) ? snapSteps.translate : 0,
+      minSize: drag.target.minSize,
+    };
+    if (drag.beforeCentre) {
+      const moved = applyOffsetVolumeDrag(drag.beforeSize, drag.beforeCentre, drag.worldScale, drag.handle, hit.s - drag.grab, options);
+      write(drag.node, drag.target, moved.size, drag.beforePosition, moved.centre);
+      return;
+    }
     const next = applyVolumeDrag(drag.beforeSize, drag.world, drag.worldScale, drag.parentWorld, drag.beforePosition,
-      drag.handle, hit.s - drag.grab, {
-        // The shared gizmo keys (gizmoKeys): Shift grows both sides about the centre, Alt snaps the size.
-        symmetric: event.shiftKey,
-        snap: isSnap(event) ? snapSteps.translate : 0,
-        minSize: drag.target.minSize,
-      });
+      drag.handle, hit.s - drag.grab, options);
     write(drag.node, drag.target, next.size, next.position);
   };
 

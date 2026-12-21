@@ -6,7 +6,7 @@ Landscapes are heightfields with a layered surface and scattered foliage. Add on
 Landscape mode is only available in **3D scenes**. **Tab** in the viewport switches between Scene mode and Landscape
 mode; entering it with a landscape selected edits that landscape.
 
-![Landscape mode on the Valley: the sculpt tools, the brush and the layer stack](../media/landscape-editor.jpg)
+![Landscape mode on a 2 km valley: the sculpt tools, the brush and the layer stack](../media/landscape-editor.jpg)
 
 ## The node versus the brushes
 
@@ -275,7 +275,7 @@ past the distance beside it, which a bake fills in.
 
 | Kind | What it is | Use for |
 |---|---|---|
-| **Octahedral** (default) | 8 × 8 views of the model over the upper hemisphere, with their normals, drawn on one camera-facing quad that blends the three nearest views. Lit by the scene like the mesh. | Trees and anything seen from several sides or from above. Holds up much closer than a card, so the mesh levels can hand over sooner. |
+| **Octahedral** (default) | 8 × 8 views of the model over the upper hemisphere, with their normals, drawn on one card facing the camera that shows the three nearest views blended (from below, the views from the horizon). Lit by the scene like the mesh. | Trees and anything seen from several sides or from above. Holds up much closer than a card, so the mesh levels can hand over sooner. |
 | **Flat card** | One front view on two crossed quads, lit into the texture. | Small plants, where one view is plenty and memory matters. |
 
 The octahedral bake is made from the rule's **last** LOD level — the one it takes over from — so the
@@ -376,7 +376,7 @@ landscape material on a landscape in the viewport to paint it with that material
 A landscape made this way **follows** its geometry. What you sculpt and paint on it is kept as its own edits, a
 difference from the geometry. When the geometry changes, every landscape following it takes the new shape with its own
 edits on top. The geometry changes when the Creator saves the world again, or when another scene uses **Save edits to
-asset**. The scene still saves the landscape's full shape, so it opens even without the geometry, and a published game
+asset**. The scene still saves the landscape's full shape, so it opens even without the geometry, and a published application
 never needs it.
 
 In the Landscape node's inspector:

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { runLengthSeconds, toToolResult, toolDefinitions } from '../src/tools.mjs';
+import { runLengthSeconds, toToolResult, toolDefinitions, withApiHints } from '../src/tools.mjs';
 import { ALL_ADD_TYPES, ASSET_KINDS, TYPES_2D, addTypesText } from '../src/catalog.mjs';
 
 const defs = toolDefinitions({ call: async () => ({}) });
@@ -19,12 +19,17 @@ test('every tool loads up front, and execute_js asks for no per-call approval', 
 
 test('the whole catalog stays within budget', () => {
     const total = defs.reduce((n, d) => n + size(d), 0);
-    // Raised with the game UI tools: game_ui (27,000) and the UI presets and nodes in scene_edit's type list (28,000).
+    // Raised with the UI tools: ui (27,000) and the UI presets and nodes in scene_edit's type list (28,000).
     // scene_edit's own raised again (7,700 -> 8,000) with the 23 primitive and complex geometries in its type list.
     // 0.8 (asset_read/asset_write, project, asset_import, world_edit, folders, batches): 37,500, with scene_edit's
     // type list cut to a brief one so that it shrinks.
-    assert.ok(total < 37_500, `catalog: ${total} characters`);
-    assert.ok(size(tool('scene_edit')) < 8_000, `scene_edit: ${size(tool('scene_edit'))} characters`);
+    // asset_search (the asset-source addons, ~1,000 with asset_import's source fields): 39,500.
+    // 0.11 (engine_api docs search and batches, capture camera/compare/pane each/window, editor_status brief): 40,500.
+    // 0.14 (volume scans: asset_import's `volume`, the volumeScan type): 41,000.
+    // Videos (asset_import's video files and their captions, the video asset kind): 41,200.
+    assert.ok(total < 41_200, `catalog: ${total} characters`);
+    // And again (8,000 -> 8,100) with the point cloud and Gaussian splats nodes in it.
+    assert.ok(size(tool('scene_edit')) < 8_200, `scene_edit: ${size(tool('scene_edit'))} characters`);
     // Claude Code cuts up-front descriptions at 4,096 characters.
     for (const d of defs) assert.ok(d.config.description.length < 4096, d.name);
 });
@@ -61,8 +66,8 @@ test('play_control takes input and watch, and its timeout covers the input', () 
     assert.equal(runLengthSeconds({ action: 'run' }), 1.5);
 });
 
-test('game_ui reads, presses and navigates, with steps named rather than keys', () => {
-    const ui = schema(tool('game_ui'));
+test('ui reads, presses and navigates, with steps named rather than keys', () => {
+    const ui = schema(tool('ui'));
     assert.ok(ui.safeParse({ action: 'tree', root: '/Pause Menu' }).success);
     assert.ok(ui.safeParse({ action: 'press', node: '/Pause Menu/Volume', value: 0.5 }).success);
     assert.ok(ui.safeParse({ action: 'press', node: 'Name', value: 'Ada', submit: true }).success);
@@ -98,4 +103,48 @@ test('a relayed call carries the request\'s abort signal to the bridge', async (
 
 test('results are compact JSON', () => {
     assert.equal(toToolResult({ data: { a: 1, b: [1, 2] } }).content[0].text, '{"a":1,"b":[1,2]}');
+});
+
+test('type errors about the engine API come back with what was probably meant', async () => {
+    const api = {
+        load: async () => {},
+        memberHint: (type, member) => (type === 'CharacterNode' ? `${type} has no "${member}". Closest: CharacterNode.jump()` : null),
+        exportHint: name => `'cleo' exports no "${name}". Closest: ColliderNode.`,
+    };
+    const text = [
+        'Created script "Player".',
+        'Type check: 3 error(s), 0 warning(s). Fix them and call script_write again:',
+        "  4:10 TS2339 error: Property 'jmp' does not exist on type 'CharacterNode'.",
+        "  6:3 TS2339 error: Property 'speed' does not exist on type 'PlayerNode'.",
+        `  1:10 TS2305 error: Module '"cleo"' has no exported member 'ColliderNod'.`,
+    ].join('\n');
+    const out = await withApiHints({ text, isError: false }, /** @type {any} */ (api));
+    assert.match(out.text, /API hints \(from the engine's declarations\):\n {2}CharacterNode has no "jmp"\. Closest: CharacterNode\.jump\(\)\n {2}'cleo' exports no "ColliderNod"/);
+    assert.doesNotMatch(out.text, /PlayerNode has no/, 'a script\'s own class, with nothing said of what it extends, gets no hint');
+    // The class's own type: looked up on the engine class it extends, from the source the call sent.
+    const own = await withApiHints({ text: "  6:3 TS2339 error: Property 'jmp' does not exist on type 'PlayerNode'.", isError: false }, /** @type {any} */ (api),
+        { source: 'export default class PlayerNode extends CharacterNode {}' });
+    assert.match(own.text, /CharacterNode has no "jmp"/);
+    const clean = { text: 'Type check: no errors.', isError: false };
+    assert.equal(await withApiHints(clean, /** @type {any} */ (api)), clean);
+});
+
+test('Studio\'s progress becomes notifications/progress only when the client sent a progressToken', async () => {
+    const sent = [];
+    const call = async (_m, _p, opts) => {
+        opts.onProgress?.({ message: 'Downloading', progress: 5, total: 10 });
+        opts.onProgress?.({ message: 'Importing' });
+        return { text: 'ok' };
+    };
+    const tool = toolDefinitions({ call }).find(d => d.name === 'asset_import');
+    await tool.handler({ source: { from: 'x', id: 'y' } }, { mcpReq: { signal: new AbortController().signal, _meta: { progressToken: 't1' }, notify: async n => { sent.push(n); } } });
+    assert.deepEqual(sent.map(n => n.params.progress), [1, 2], 'progress only grows');
+    assert.equal(sent[0].method, 'notifications/progress');
+    assert.equal(sent[0].params.progressToken, 't1');
+    assert.equal(sent[0].params.message, 'Downloading (50%)');
+    assert.equal(sent[1].params.message, 'Importing');
+
+    const quiet = [];
+    await tool.handler({ source: { from: 'x', id: 'y' } }, { mcpReq: { signal: new AbortController().signal, notify: async n => { quiet.push(n); } } });
+    assert.deepEqual(quiet, [], 'no token: no notifications');
 });

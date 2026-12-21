@@ -325,7 +325,7 @@ describe('desktop updater: what the installers must keep', () => {
   it('ships the updater and electron-builder, both as dependencies, unpacked', () => {
     expect(build.files).toContain('desktopUpdater.js');
     expect(PKG.dependencies['electron-updater']).toBeTruthy();
-    // Publishing a game's installer runs electron-builder inside packaged Studio.
+    // Publishing an application's installer runs electron-builder inside packaged Studio.
     expect(PKG.dependencies['electron-builder']).toBeTruthy();
     expect(PKG.devDependencies['electron-builder']).toBeUndefined();
     expect(PKG.scripts.dist).toContain('ALLOW_ELECTRON_BUILDER_AS_PRODUCTION_DEPENDENCY=true');

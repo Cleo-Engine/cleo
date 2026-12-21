@@ -62,11 +62,20 @@ describe('release.yml: what a merge ships', () => {
     expect(decide).toContain('"no-release"');
   });
 
+  it('requires a same-repository merge for reuse and checks main before writing', () => {
+    const verify = step('gate', 'Verify full PR checks');
+    expect(verify).toContain("github.event_name == 'pull_request'");
+    expect(verify).toContain('github.event.pull_request.head.repo.full_name == github.repository');
+    expect(verify).toContain('node tools/ci/reuseTests.mjs');
+    expect(job('tests')).not.toContain('full_');
+    expect(step('release', 'Ensure main still matches the tested tree')).toContain('$GITHUB_SHA^{tree}');
+  });
+
   it('tests the same areas it ships, through the same tests.yml as ci.yml', () => {
     const tests = job('tests');
     expect(tests).toContain('uses: ./.github/workflows/tests.yml');
     for (const area of ['engine', 'appkit', 'studio', 'creator', 'companion'])
-      expect(tests).toContain(`${area}: \${{ needs.gate.outputs.${area} == 'true' }}`);
+      expect(tests).toContain(`${area}: \${{ needs.gate.outputs.${area} == 'true' && !contains(needs.gate.outputs.reuse, '${area}') }}`);
     // The example projects' suites never run in CI/CD (tests.yml): an examples change is shipped, not tested.
     expect(tests).not.toContain('examples:');
   });

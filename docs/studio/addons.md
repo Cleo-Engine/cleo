@@ -35,7 +35,7 @@ Addons that add to Studio itself: its panels, its tools and where its assets com
   [Asset sources](asset-sources.md).
 - **Cleo Prefabs** — Cleo's ready-made gameplay in a **Prefabs** dock tab: a first-person or third-person player, a
   shooter, and the kits they build on. Drag one onto the viewport and it is installed in `/Prefabs` and placed, a
-  player as a Player Spawn. On for every new project. See [Prefabs](prefabs.md).
+  player as a Start Point. On for every new project. See [Prefabs](prefabs.md).
 - **Poly Haven** *(experimental)* — Poly Haven's free CC0 models, materials and HDRI skies in a **Poly Haven** dock tab.
   Drag one onto the viewport or the Assets explorer and it is downloaded, imported and placed. Off until a project
   turns it on. See [Poly Haven](poly-haven.md) and [Asset sources](asset-sources.md).
@@ -49,22 +49,26 @@ Addons that add to Studio itself: its panels, its tools and where its assets com
 Addons that let an AI agent work on the project.
 
 - **MCP server** — the Cleo MCP server and the agent link, through which an AI agent reads and edits the
-  open project: Claude Code in Studio, in a terminal or in an IDE, or Claude Desktop. While it is on, the
-  **Agent** chip in the menu bar shows the link. Turning it off closes the link, so no agent can reach the
+  open project: Claude Code or Codex in Studio, in a terminal or in an IDE, or Claude Desktop. While it is on, the
+  **Agent** chip in the [status bar](interface.md#status-bar) shows the link. Turning it off closes the link, so no agent can reach the
   project. In web Studio and the desktop app, the agent host runs in the Cleo Companion, a small app you
   install once. See [AI agent link](ai-agent-link.md).
-- **Claude Code** *(experimental)* — a Claude Code terminal beside Studio, working on the open project through the MCP
-  server. It needs the **MCP server** addon. Turning it off ends its running session; the agent link stays
-  up for other agents.
+- **Claude Code** *(experimental)* — Claude Code in the Agent window beside Studio, signed in with your Claude account,
+  working on the open project through the MCP server. It needs the **MCP server** addon. Turning it off ends its
+  running session; the agent link stays up for other agents. See [AI agents in Studio](ai-agent-link.md#ai-agents-in-studio).
+- **Codex** *(experimental)* — OpenAI's Codex in the Agent window, signed in with your ChatGPT account, working on the
+  open project through the MCP server, beside Claude Code when both are on (the window's selector picks the one shown).
+  It needs the **MCP server** addon. Turning it off ends its running session. Off until a project turns it on. See
+  [Codex](ai-agent-link.md#codex).
 
-A project made before addons existed has both AI addons on, and so does a project whose Claude Code was on before the
-MCP server became an addon of its own. A new project chooses in the new-project dialog; the AI addons and Cleo Prefabs start on
-there, and ambientCG, Poly Haven and Sketchfab start off.
+A project made before addons existed has the MCP server and Claude Code on, and so does a project whose Claude Code was
+on before the MCP server became an addon of its own. A new project chooses in the new-project dialog; the MCP server,
+Claude Code and Cleo Prefabs start on there, and Codex, ambientCG, Poly Haven and Sketchfab start off.
 
 ## Addon dock tabs
 
 An addon's dock tab opens beside the panel it belongs with the first time the addon is turned on, and from then on
-stays where you put it, like any other panel. It hides while a game plays and in Options mode, the way the Logger
+stays where you put it, like any other panel. It hides while an application plays and in Options mode, the way the Logger
 does, and Reset Layout, in a mode that shows it, puts it back in its first place. Turning the addon off closes its tab.
 
 Addons come with Studio. Each one other than Studio's own is a folder of Studio's source, written against one public

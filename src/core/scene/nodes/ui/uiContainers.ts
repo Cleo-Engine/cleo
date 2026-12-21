@@ -270,8 +270,8 @@ export class UIGridNode extends UINode {
 /**
  * A scrolling view: its children are laid out in a content area as tall (or as wide) as they reach, and it shows the
  * part its `scroll` points at, clipping the rest, which takes no clicks either. The mouse wheel scrolls it while the
- * game runs, a script with `scroll`, `scrollBy` and `scrollIntoView`, and the focus moving onto an element out of view
- * brings it in.
+ * application runs, a script with `scroll`, `scrollBy` and `scrollIntoView`, and the focus moving onto an element out
+ * of view brings it in.
  */
 export class UIScrollNode extends UINode {
     private _horizontal: boolean = false;
@@ -407,7 +407,8 @@ export type UIListBinder<T> = (entry: UINode, item: T, index: number) => void;
  * A data list: a scrolling Column (or Row) of entries, one per item a script hands it (`setItems`), each a copy of
  * `itemTemplate`. Entries are reused as the items change (only the extra ones are made or dropped), filled by the
  * binder (or, without one, a text item written into the entry's first Text), focusable so the arrow keys and pad walk
- * them, and kept in view as the focus moves. They exist only while the game runs: a list's entries are never saved.
+ * them, and kept in view as the focus moves. They exist only while the application runs: a list's entries are never
+ * saved.
  */
 export class UIListNode extends UIScrollNode {
     private _itemTemplate: string = '';
@@ -488,7 +489,7 @@ export class UIListNode extends UIScrollNode {
         sendUIEvent(this, 'Selected', i, this._items[i]);
     }
 
-    /** @internal The Game UI feature's step: the entry holding the focus is the selected one. */
+    /** @internal The UI feature's step: the entry holding the focus is the selected one. */
     public _trackSelection(): void {
         for (let i = 0; i < this._entries.length; i++) {
             const e = this._entries[i];

@@ -89,9 +89,9 @@ function migrate(from, to) {
 
 /**
  * Point userData at the data folder the installer recorded, before anything uses it. Nothing to do (null) in a dev
- * or unpackaged build, when `--user-data-dir` is given (the e2e harness's profile wins, as a published game's does),
- * or without the file. Returns `{ folder, userData, projects, migrated }`, or `{ error, folder }` when the folder
- * cannot be made (an unplugged drive, a folder that lost its permissions): main.js says so and quits.
+ * or unpackaged build, when `--user-data-dir` is given (the e2e harness's profile wins, as a published application's
+ * does), or without the file. Returns `{ folder, userData, projects, migrated }`, or `{ error, folder }` when the
+ * folder cannot be made (an unplugged drive, a folder that lost its permissions): main.js says so and quits.
  */
 function apply(app, { env = process.env, installDir } = {}) {
   applied = null;

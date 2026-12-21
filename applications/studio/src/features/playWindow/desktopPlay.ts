@@ -1,24 +1,24 @@
 // Typed view of the play-window half of `window.cleoDesktop` (app-kit/desktop/preload.js -> playWindow.js),
 // in the same shape as app-kit/src/platform/desktopShell.ts.
 //
-// On the desktop the game window is a BrowserWindow the MAIN process creates — never `window.open`, which
+// On the desktop the application window is a BrowserWindow the MAIN process creates — never `window.open`, which
 // the shell's window-open handler would give Studio's preload (and its file-system IPC) and, most
 // likely, Studio's own renderer process. The main process builds the URL itself from the session id.
 
 export interface PlayWindowOpenOptions {
   sessionId: string
-  /** The game window's content size, from the project's published-window options. */
+  /** The application window's content size, from the project's published-window options. */
   width: number
   height: number
   title: string
   /**
-   * Attach the script debugger to the window (playDebugger.js), with exceptions stopping the game or not.
-   * Left out, the game runs with no debugger session.
+   * Attach the script debugger to the window (playDebugger.js), with exceptions stopping the application or not.
+   * Left out, the application runs with no debugger session.
    */
   debug?: { pauseOnExceptions: boolean }
   /**
    * Play › Multiplayer: the local dev host this window joins, and as whom (see player/netsyncJoin.ts). The shell
-   * checks every value (a host on this machine only) before it goes into the game page's address.
+   * checks every value (a host on this machine only) before it goes into the application page's address.
    */
   join?: PlayWindowJoin
   /** With `join`: where the player's window goes (screen pixels, its top-left), so the players' windows spread. */
@@ -54,10 +54,10 @@ export type PlayWindowEvent =
   | { sessionId?: undefined; type: 'vscode-status'; listening: boolean; port: number; clients: number }
   /** VS Code's debugger has its breakpoints in on this window (it sent Runtime.runIfWaitingForDebugger). */
   | { sessionId: string; type: 'vscode-ready' }
-  /** The game stopped, or ran on, in VS Code's debugger. */
+  /** The application stopped, or ran on, in VS Code's debugger. */
   | { sessionId: string; type: 'vscode-paused' }
   | { sessionId: string; type: 'vscode-resumed' }
-  /** VS Code's Continue (not a step): the player goes back to the game window. */
+  /** VS Code's Continue (not a step): the player goes back to the application window. */
   | { sessionId: string; type: 'vscode-continued' }
 
 export interface DesktopPlayBridge {
@@ -70,7 +70,7 @@ export interface DesktopPlayBridge {
 
 /** The script debugger's half of the bridge. A shell from before the debugger has none of it. */
 export interface DesktopDebugBridge {
-  /** One allowlisted protocol command to the session's game window. Never rejects. */
+  /** One allowlisted protocol command to the session's application window. Never rejects. */
   debug(sessionId: string, method: string, params?: object): Promise<{ ok: boolean; result?: any; error?: string }>
   debugAttach(sessionId: string, options: { pauseOnExceptions: boolean }): Promise<{ ok: boolean; error?: string }>
   raiseEditor(): Promise<{ ok: boolean }>
@@ -118,7 +118,7 @@ export function desktopDevHost(): DesktopDevHostBridge | undefined {
 export interface DesktopDebugPortBridge {
   /** On (on `port`), off, or onto another port. Never rejects; `error` says why it could not listen. */
   debugPort(options: { enabled: boolean; port?: number }): Promise<{ ok: boolean; port?: number; error?: string }>
-  /** Let a game stopped in VS Code go, so a command from Studio reaches it. */
+  /** Let an application stopped in VS Code go, so a command from Studio reaches it. */
   vscodeRelease(sessionId: string): Promise<{ ok: boolean }>
 }
 

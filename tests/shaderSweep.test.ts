@@ -150,9 +150,10 @@ describe('a sweep frame', () => {
     it('runs the post effects the project can switch on, whatever their settings', () => {
         const body = methodBody('_buildPostGraph');
         expect(body).toContain('const forced = (effect: SwitchableEffect) => this._sweepForces(effect);');
-        for (const gate of ["chromaticAberrationStrength <= 0 && !forced('chromatic')", "this._post.dofMaxBlur <= 0) && !forced('depthOfField')",
-                            "lensFlareIntensity <= 0 && !forced('lensFlare')", "vignetteStrength <= 0 && !forced('vignette')",
-                            "filmGrainIntensity <= 0 && !forced('filmGrain')"])
+        // Depth of field, the vignette and the grain ask PostEffects, which answers for a physical camera's lens too.
+        for (const gate of ["chromaticAberrationStrength <= 0 && !forced('chromatic')", "!this._post.depthOfFieldWanted(scene) && !forced('depthOfField')",
+                            "lensFlareIntensity <= 0 && !forced('lensFlare')", "!this._post.vignetteWanted() && !forced('vignette')",
+                            "!this._post.filmGrainWanted() && !forced('filmGrain')"])
             expect(body).toContain(gate);
     });
 

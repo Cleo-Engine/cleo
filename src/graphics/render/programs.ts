@@ -97,6 +97,7 @@ import VolumetricGodRaysProgram from '../shaders/wgsl/volumetricGodRays.wgsl';
 import GridProgram from '../shaders/wgsl/grid.wgsl';
 import ReferenceBackdropProgram from '../shaders/wgsl/referenceBackdrop.wgsl';
 import OutlinePostProgram from '../shaders/wgsl/outlinePost.wgsl';
+import OutlineDistanceProgram from '../shaders/wgsl/outlineDistance.wgsl';
 import MotionBlurVelocityProgram from '../shaders/wgsl/motionBlurVelocity.wgsl';
 import TaaResolveProgram from '../shaders/wgsl/taaResolve.wgsl';
 import MotionBlurTileMaxProgram from '../shaders/wgsl/motionBlurTileMax.wgsl';
@@ -124,6 +125,16 @@ import GeometryFoliageBillboardProgram from '../shaders/wgsl/geometryFoliageBill
 import GeometryFoliageImpostorProgram from '../shaders/wgsl/geometryFoliageImpostor.wgsl';
 import OcclusionBoxProgram from '../shaders/wgsl/occlusionBox.wgsl';
 import ShadowMapImpostorProgram from '../shaders/wgsl/shadowMapImpostor.wgsl';
+import ShadowMapCardProgram from '../shaders/wgsl/shadowMapCard.wgsl';
+import PointCloudProgram from '../shaders/wgsl/pointCloud.wgsl';
+import PointCloudForwardProgram from '../shaders/wgsl/pointCloudForward.wgsl';
+import PointCloudEdlProgram from '../shaders/wgsl/pointCloudEdl.wgsl';
+import SplatDrawProgram from '../shaders/wgsl/splatDraw.wgsl';
+import SplatColorProgram from '../shaders/wgsl/splatColor.wgsl';
+import VolumeScanProgram from '../shaders/wgsl/volumeScan.wgsl';
+// An Element Model's edges, found in the image (render/elementEdges.ts).
+import ElementEdgesProgram from '../shaders/wgsl/elementEdges.wgsl';
+import ElementEdgesPostProgram from '../shaders/wgsl/elementEdgesPost.wgsl';
 import GeometryBasicProgram from '../shaders/wgsl/geometryBasic.wgsl';
 import GeometryBasicSkinnedProgram from '../shaders/wgsl/geometryBasicSkinned.wgsl';
 import DeferredLightingProgram from '../shaders/wgsl/deferredLighting.wgsl';
@@ -171,6 +182,7 @@ import MovieAccumulateProgram from '../shaders/wgsl/movieAccumulate.wgsl';
 import SpriteProgram from '../shaders/wgsl/sprite.wgsl';
 
 export {
+    ElementEdgesProgram, ElementEdgesPostProgram,
     BasicProgram, BasicInstancedProgram, BasicSkinnedProgram, BlinnPhongProgram,
     BlinnPhongSkinnedProgram, CelProgram, CelSkinnedProgram, CelInstancedProgram, OutlineProgram,
     ShadowMapProgram, ShadowMapSkinnedProgram, ShadowMapInstancedProgram, ShadowMapInstancedCutoutProgram,
@@ -203,7 +215,7 @@ export {
     WaterFlowGroundProgram, WaterFlowShiftProgram, WaterFlowAdvectProgram, WaterFlowLimitProgram, WaterFlowDepthProgram,
     WaterFlowAccelerateProgram, WaterFlowWavesProgram, WaterFlowSurfaceProgram, ReferenceBackdropProgram,
     TransparentFogBuildProgram, LightmapRadianceProgram, LightmapReduceProgram,
-    SubsurfaceBlurProgram, SubsurfaceCompositeProgram,
+    SubsurfaceBlurProgram, SubsurfaceCompositeProgram, ShadowMapCardProgram, OutlineDistanceProgram,
 };
 
 // Every program the renderer registers, by the name `ShaderManager` knows it as. Built through
@@ -422,12 +434,28 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         // The Subsurface extra's screen-space scattering, horizontal then vertical (render/subsurface.ts). APPENDED.
         ['subsurfaceBlur',               SubsurfaceBlurProgram],
         ['subsurfaceComposite',          SubsurfaceCompositeProgram],
+        // A sprite effect's sun shadow: its frame on a card turned to the light (render/shadows.ts). APPENDED.
+        ['shadowMapCard',                ShadowMapCardProgram],
+        // Point Clouds: the G-buffer and forward draws, and the eye-dome lighting (render/pointClouds.ts). APPENDED.
+        ['pointCloud',                   PointCloudProgram],
+        ['pointCloudForward',            PointCloudForwardProgram],
+        ['pointCloudEdl',                PointCloudEdlProgram],
+        // Gaussian Splats: the draw and the view-dependent colours (render/splats.ts). APPENDED.
+        ['splatDraw',                    SplatDrawProgram],
+        ['splatColor',                   SplatColorProgram],
+        // Volume Scans: the march (render/volumeScans.ts). APPENDED.
+        ['volumeScan',                   VolumeScanProgram],
+        // Element Models' edges: the edge buffer and the screen pass (render/elementEdges.ts). APPENDED.
+        ['elementEdges',                 ElementEdgesProgram],
+        ['elementEdgesPost',             ElementEdgesPostProgram],
+        // The selection outline's first half: each mask row's nearest silhouette texels (render/postEffects.ts). APPENDED.
+        ['outlineDistance',              OutlineDistanceProgram],
     ];
 }
 
 /**
  * The shader module each program-table entry is built from, by the entry's name: 'pbr' -> 'wgsl/pbr.wgsl'.
- * A publish reads it to ship the variants a game's program list names (`pbr~pcf` is module wgsl/pbr.wgsl,
+ * A publish reads it to ship the variants an application's program list names (`pbr~pcf` is module wgsl/pbr.wgsl,
  * variant `pcf`) from the player's shader library (src/graphics/shaderLibrary.ts).
  */
 export function programModules(): Record<string, string> {
@@ -442,6 +470,8 @@ export function programModules(): Record<string, string> {
 /** WGSL reflection for the depth-only shadow programs, reachable by the name the pass picks. */
 export const SHADOW_PROGRAMS: Record<string, { resources: readonly ShaderResource[] }> = {
     shadowMap: ShadowMapProgram,
+    // An Element Model batch's casters (graphics/elementStates.ts): only its solid elements.
+    shadowMapElement: ShadowMapProgram,
     shadowMapSkinned: ShadowMapSkinnedProgram,
     shadowMapCutout: ShadowMapCutoutProgram,
     shadowMapSkinnedCutout: ShadowMapSkinnedCutoutProgram,
@@ -486,6 +516,9 @@ export const FORWARD_PROGRAMS: Record<string, { resources: readonly ShaderResour
     blinn_phongSkinnedExtras: BlinnPhongSkinnedProgram,
     celExtras: CelProgram,
     celSkinnedExtras: CelSkinnedProgram,
+    // An Element Model batch's glass and ghosts (graphics/elementStates.ts).
+    pbrElement: PBRProgram,
+    pbrElementGhost: PBRProgram,
     // Basic's transparency extras.
     basicExtras: BasicProgram,
     basicSkinnedExtras: BasicSkinnedProgram,
@@ -522,6 +555,8 @@ export const GEOMETRY_PROGRAMS: Record<string, { resources: readonly ShaderResou
     pbrGeometryInstancedPom: GeometryPBRInstancedProgram,
     pbrGeometryInstancedFoliage: GeometryPBRInstancedProgram,
     pbrGeometryOpaque: GeometryPBRProgram,
+    // An Element Model batch (graphics/elementStates.ts).
+    pbrGeometryElement: GeometryPBRProgram,
     pbrGeometrySkinnedOpaque: GeometryPBRSkinnedProgram,
     pbrGeometryInstancedOpaque: GeometryPBRInstancedProgram,
     pbrGeometryInstancedLean: GeometryPBRInstancedProgram,

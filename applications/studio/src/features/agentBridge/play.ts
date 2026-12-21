@@ -10,10 +10,10 @@ import { formatTrace, planEnd, planInput, yawOf, type InputStep, type WatchSampl
 import { withCapture } from './shots'
 import { UIPointerRouter, domHitAt, domPointerEmit, type PointerEl } from './uiPointer'
 
-// play_control: Play, Simulate, a run of a game already going, pause, stop. A run lasts `runSeconds` (or
+// play_control: Play, Simulate, a run of an application already going, pause, stop. A run lasts `runSeconds` (or
 // until its last input is let go), returns early on the first error, and can drive the player with input
-// and sample nodes as numbers, so one call is a test. The game always runs in the EDITOR: a game in its own
-// window (Play target "Window") has no scene, camera or state this side can read, only a stop and a pause.
+// and sample nodes as numbers, so one call is a test. The application always runs in the EDITOR: an application in its
+// own window (Play target "Window") has no scene, camera or state this side can read, only a stop and a pause.
 
 /** How often a watched node is sampled, in seconds, and how many samples one node keeps. */
 const SAMPLE_EVERY = 0.25
@@ -21,7 +21,7 @@ const MAX_SAMPLES = 40
 
 interface Watch { path: string; node: Node; props: string[]; samples: WatchSample[] }
 
-/** The game window's state, when one is running; never creates the controller just to ask. */
+/** The application window's state, when one is running; never creates the controller just to ask. */
 function windowSession() {
   return isWindowPlayActive() ? windowPlay().getSnapshot() : null
 }
@@ -30,7 +30,7 @@ function playState(getHost: GetHost): string {
   const e = getHost().engine
   if (e.isPlayMode) return `${e.isSimulating ? 'simulate' : 'play'}${e.instance?.isPaused ? ' (paused)' : ''}`
   const win = windowSession()
-  return win ? `editing; a game is running in its own window (${win.status}${win.scene ? `, scene "${win.scene}"` : ''})` : 'editing'
+  return win ? `editing; an application is running in its own window (${win.status}${win.scene ? `, scene "${win.scene}"` : ''})` : 'editing'
 }
 
 /** The `key` a KeyboardEvent carries for a code, for scripts that read it: "KeyW" -> "w", "Digit1" -> "1". */
@@ -43,7 +43,7 @@ function keyOf(code: string): string {
 
 /**
  * Plays a plan into the page as the sampler sees it: keys on the window, the mouse on the render canvas, except a
- * press on game UI, which goes to the element under the cursor as a player's would (uiPointer.ts).
+ * press on UI, which goes to the element under the cursor as a player's would (uiPointer.ts).
  */
 /**
  * The agent's gamepads: standard-mapping pads put in front of `navigator.getGamepads` while a run plays, so the
@@ -140,7 +140,7 @@ export class InputDriver {
         break
       case 'mousedown':
         this.buttons.add(s.button)
-        // Over game UI the element takes the press, and the game does not hear it.
+        // Over UI the element takes the press, and the application does not hear it.
         if (!this.ui.down(at.clientX, at.clientY, s.button))
           this.canvas.dispatchEvent(new MouseEvent('mousedown', { ...at, button: s.button, buttons: 1 << s.button }))
         break
@@ -155,7 +155,7 @@ export class InputDriver {
         this.y = s.y
         const clientX = rect.left + s.x, clientY = rect.top + s.y
         this.ui.move(clientX, clientY)
-        // The game keeps the cursor's position over UI too, so Input.mouse.overUI can say where it is.
+        // The application keeps the cursor's position over UI too, so Input.mouse.overUI can say where it is.
         this.canvas.dispatchEvent(new MouseEvent('mousemove', { ...at, clientX, clientY, movementX: dx, movementY: dy } as MouseEventInit))
         break
       }
@@ -241,7 +241,7 @@ function sample(w: Watch, t: number): WatchSample {
   return s
 }
 
-/** The watch list resolved in the running game; refs that miss are notes, not failures (the game started). */
+/** The watch list resolved in the running application; refs that miss are notes, not failures (the application started). */
 function resolveWatch(h: BridgeHost, scene: Scene, list: unknown[] | undefined): { watches: Watch[]; notes: string[] } {
   const watches: Watch[] = []
   const notes: string[] = []
@@ -256,11 +256,12 @@ function resolveWatch(h: BridgeHost, scene: Scene, list: unknown[] | undefined):
   return { watches, notes }
 }
 
-/** Keep the running game going: input, samples, logs; early on the first error; then capture and stop. */
+/** Keep the running application going: input, samples, logs; early on the first error; then capture and stop. */
 async function run(getHost: GetHost, p: any, steps: InputStep[], cursor: number, signal?: AbortSignal): Promise<CommandResult> {
   const h = getHost()
   const engine = h.engine.instance!
   const length = Math.max(p.runSeconds ?? 1.5, steps.length ? planEnd(steps) + 0.3 : 0)
+  if (!engine.scene) throw new Error('No play scene is running.')
   const { watches, notes } = resolveWatch(h, engine.scene, p.watch)
   const driver = new InputDriver(steps, engine.renderer.canvas)
   const started = performance.now()
@@ -308,7 +309,7 @@ async function run(getHost: GetHost, p: any, steps: InputStep[], cursor: number,
   if (p.stopAfter || cancelled) {
     if (getHost().engine.isPlayMode) {
       getHost().engine.stopPlay()
-      await until(() => !getHost().engine.isPlayMode, 20000, 'the game to stop')
+      await until(() => !getHost().engine.isPlayMode, 20000, 'the application to stop')
     }
     result = { ...result, text: `${result.text}\nStopped; back to editing.` }
   }
@@ -322,26 +323,26 @@ export async function playControl(p: any, getHost: GetHost, signal?: AbortSignal
     case 'status':
       return {
         text: `State: ${playState(getHost)}. Play target: ${readPlayTarget()} (play_control always plays in Studio). `
-          + `${win ? 'The window game\'s logs arrive scoped "Game/<scope>"; play_control stop or pause reach it. ' : ''}Log cursor: ${logCursor()}.`,
+          + `${win ? 'The application window\'s logs arrive scoped "App/<scope>"; play_control stop or pause reach it. ' : ''}Log cursor: ${logCursor()}.`,
       }
     case 'play':
     case 'simulate': {
-      if (win) throw new Error(`A game is running in its own window (${win.status}): stop it first with play_control {"action":"stop"}.`)
+      if (win) throw new Error(`An application is running in its own window (${win.status}): stop it first with play_control {"action":"stop"}.`)
       if (h.engine.isPlayMode) return { text: `Already running (${playState(getHost)}). Use run to keep it going, or stop first to restart.` }
       if (p.input?.length && p.action === 'simulate')
         throw new Error('input drives the player, and Simulate controls none (its Gameplay input is off): use play.')
-      // Checked before the game starts: a bad key or an unknown action costs no run.
+      // Checked before the application starts: a bad key or an unknown action costs no run.
       const steps = planInput(p.input ?? [], h.engine.inputMap)
       const cursor = logCursor()
       if (p.action === 'play') h.engine.startPlay(); else h.engine.startSimulate()
-      await until(() => getHost().engine.isPlayMode, 20000, 'the game to start', signal)
+      await until(() => getHost().engine.isPlayMode, 20000, 'the application to start', signal)
       return run(getHost, p, steps, cursor, signal)
     }
     case 'run': {
       if (!h.engine.isPlayMode) throw new Error(`Nothing is running in Studio (${playState(getHost)}): play or simulate first.`)
       if (p.input?.length && h.engine.isSimulating)
         throw new Error('input drives the player, and Simulate controls none (its Gameplay input is off): stop and play.')
-      // A paused game resumes: starting the session it is already in un-pauses it (SET_PLAY_STATE).
+      // A paused application resumes: starting the session it is already in un-pauses it (SET_PLAY_STATE).
       if (h.engine.instance?.isPaused) { if (h.engine.isSimulating) h.engine.startSimulate(); else h.engine.startPlay() }
       const steps = planInput(p.input ?? [], h.engine.inputMap)
       return run(getHost, p, steps, logCursor(), signal)
@@ -359,12 +360,12 @@ export async function playControl(p: any, getHost: GetHost, signal?: AbortSignal
     case 'stop':
       if (win) {
         windowPlay().stop()
-        await until(() => !isWindowPlayActive(), 15000, 'the game window to close', signal)
-        return { text: 'Stopped the game running in its own window.' }
+        await until(() => !isWindowPlayActive(), 15000, 'the application window to close', signal)
+        return { text: 'Stopped the application running in its own window.' }
       }
       if (!h.engine.isPlayMode) return { text: 'Already editing.' }
       h.engine.stopPlay()
-      await until(() => !getHost().engine.isPlayMode, 20000, 'the game to stop', signal)
+      await until(() => !getHost().engine.isPlayMode, 20000, 'the application to stop', signal)
       return { text: 'Stopped; back to editing. Anything changed during play was discarded.' }
     default:
       throw new Error(`Unknown action ${JSON.stringify(p.action)}.`)

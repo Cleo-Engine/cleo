@@ -55,7 +55,9 @@ import { deterministicInstanceId, isMaterialInstance, rematerialize, type Materi
 import { MATERIAL_INSTANCES_FOLDER } from '../../utils/vfs'
 import { buildModelAsset, type ModelAsset, type ModelLodDef } from '../../utils/models'
 import { flattenModelAsset } from '../../utils/modelClips'
-import { buildParticleSystemAsset, type ParticleSystemAsset } from '../../utils/particleSystems'
+import type { ParticleSystemAsset } from '../../utils/particleSystems'
+import type { SpriteEffectAsset } from '../../utils/spriteEffects'
+import { mergeCreatorEffect, spriteEffectFromBake } from './creatorFx'
 import { parseViews } from 'cleo/particles/particleSystemAsset'
 import { deleteTextures } from '../../utils/textureStore'
 import type { AssetKind } from '../../utils/vfs'
@@ -94,6 +96,7 @@ export interface CreatorSyncHost {
   models(): ModelAsset[]
   materials(): MaterialAsset[]
   particleSystems(): ParticleSystemAsset[]
+  spriteEffects(): SpriteEffectAsset[]
   /** Add or replace a material. */
   putMaterial(asset: MaterialAsset): void
   /**
@@ -108,6 +111,9 @@ export interface CreatorSyncHost {
   removeModel(id: string): void
   removeMaterial(id: string): void
   removeParticleSystem(id: string): void
+  /** Add or replace a sprite effect and re-embed it in the Sprite Effect nodes that use it. */
+  commitSpriteEffect(asset: SpriteEffectAsset): void
+  removeSpriteEffect(id: string): void
   animations(): AnimationAsset[]
   /** Add or replace an animation asset. */
   putAnimation(asset: AnimationAsset): void
@@ -546,7 +552,7 @@ export class CreatorSync {
   private async upsertFx(meta: CreatorAssetMeta, files: CreatorFile[], prev: CreatorLink | undefined): Promise<CreatorLink | null> {
     const output = (meta.sidecar?.output ?? {}) as {
       particleFlipbook?: Record<string, unknown>; outputs?: Record<string, unknown>; medium?: string
-      views?: { ring?: number; ring45?: boolean; top?: boolean; yaw?: number }
+      views?: { octahedral?: number; anchor?: number[] }
     }
     // The colour atlas: `<name>_flipbook.png`, not one of the other atlases that share the suffix.
     const atlas = files.find(f => /_flipbook\.png$/i.test(f.name) && !/_(albedo|normal|orm|decal|decal_normal|decal_orm)_flipbook\.png$/i.test(f.name))
@@ -563,6 +569,11 @@ export class CreatorSync {
     }
     await this.dropTextures((prev?.textureIds ?? []).filter(id => !textureIds.includes(id) && !this.host.isUsed('texture', id)))
 
+    // The bake as a sprite effect: what plays it in a scene (creatorFx.ts). Look fields the user changed stay theirs.
+    const sfxId = creatorIds.spriteEffect(meta.id)
+    const effect = mergeCreatorEffect(spriteEffectFromBake(meta.id, meta.sidecar as any), this.host.spriteEffects().find(e => e.id === sfxId), sfxId, meta.name)
+
+    // A particle system an earlier sync made for this bake keeps following it; none is made any more.
     const psId = creatorIds.particleSystem(meta.id)
     const existing = this.host.particleSystems().find(p => p.id === psId)
     const flipbook = output.particleFlipbook as any
@@ -575,7 +586,7 @@ export class CreatorSync {
     // Six-way lightmaps: the emitter is lit by them (smoke that glows on the side facing the light).
     const sixWay = output.outputs?.sixWay as { positive?: string; negative?: string } | undefined
     const posId = mapId(sixWay?.positive), negId = mapId(sixWay?.negative)
-    // Several views baked (a plume from the side and from above): the camera-facing billboard draws the nearest.
+    // Views from every angle: the camera-facing billboard draws the nearest, blended on one card.
     const views = parseViews({ ...(output.views ?? {}), randomYaw: 0 })
     const tw = Number((output as { tileWidth?: unknown }).tileWidth), th = Number((output as { tileHeight?: unknown }).tileHeight)
     const tileAspect = tw > 0 && th > 0 ? Math.round((tw / th) * 1e4) / 1e4 : 1
@@ -607,30 +618,27 @@ export class CreatorSync {
       if (tileAspect !== 1 && !views) render.aspect = tileAspect
       else delete render.aspect
     }
-    let asset: ParticleSystemAsset
+    let asset: ParticleSystemAsset | null = null
     if (existing) {
       // Only what the Creator owns changes: the atlases on the emitters drawing one of its textures.
       // Anything set here (spawn rate, colour over life, more emitters) survives the next bake.
       asset = structuredClone(existing)
       asset.name = meta.name
       for (const e of asset.system.emitters) if (e.render.textureId && ours.has(e.render.textureId)) draw(e.render, false)
-    } else {
-      asset = { ...buildParticleSystemAsset(meta.name), id: psId }
-      const render = asset.system.emitters[0].render
-      render.blend = 'alpha'
-      // A liquid's tiles are its body colour, lit by the bake's neutral light: the scene lights them.
-      if (output.medium === 'liquid') render.lit = true
-      draw(render, true)
     }
 
     const materialIds = this.putDecalMaterials(meta, output.outputs?.decal as DecalSidecar | undefined)
     for (const id of prev?.materialIds ?? [])
       if (!materialIds.includes(id) && !this.host.isUsed('material', id)) this.host.removeMaterial(id)
 
-    const link: CreatorLink = { kind: 'fx', name: meta.name, revision: meta.revision, folder, particleSystemId: psId, materialIds, textureIds }
+    const link: CreatorLink = {
+      kind: 'fx', name: meta.name, revision: meta.revision, folder, spriteEffectId: sfxId,
+      ...(asset ? { particleSystemId: psId } : {}), materialIds, textureIds,
+    }
     this.links = { ...this.links, [meta.id]: link }
     this.publishPins()
-    this.host.commitParticleSystem(asset)
+    this.host.commitSpriteEffect(effect)
+    if (asset) this.host.commitParticleSystem(asset)
     this.host.texturesChanged()
     return link
   }
@@ -911,6 +919,7 @@ export class CreatorSync {
     // The asset's own parts referring to each other (its model to its materials) are not a use.
     const own = new Set([
       ...(link.modelId ? [`model:${link.modelId}`] : []), ...(link.particleSystemId ? [`particleSystem:${link.particleSystemId}`] : []),
+      ...(link.spriteEffectId ? [`spriteEffect:${link.spriteEffectId}`] : []),
       ...link.materialIds.map(m => `material:${m}`), ...(link.instanceIds ?? []).map(m => `material:${m}`),
       ...(link.landscapeGeometryId ? [`landscapeGeometry:${link.landscapeGeometryId}`] : []),
       ...(link.terrainMaterialId ? [`terrainMaterial:${link.terrainMaterialId}`] : []),
@@ -920,6 +929,7 @@ export class CreatorSync {
       || (link.animationIds ?? []).some(a => this.host.isUsed('animation', a, own))
       || (link.poseAssetId && this.host.isUsed('pose', link.poseAssetId, own))
       || (link.particleSystemId && this.host.isUsed('particleSystem', link.particleSystemId, own))
+      || (link.spriteEffectId && this.host.isUsed('spriteEffect', link.spriteEffectId, own))
       || link.materialIds.some(m => this.host.isUsed('material', m, own))
       || (link.instanceIds ?? []).some(m => this.host.isUsed('material', m, own))
       || (link.landscapeGeometryId && this.host.isUsed('landscapeGeometry', link.landscapeGeometryId, own))
@@ -931,6 +941,7 @@ export class CreatorSync {
     } else {
       if (link.modelId) this.host.removeModel(link.modelId)
       if (link.particleSystemId) this.host.removeParticleSystem(link.particleSystemId)
+      if (link.spriteEffectId) this.host.removeSpriteEffect(link.spriteEffectId)
       if (link.animationId) this.host.removeAnimation(link.animationId)
       for (const a of link.animationIds ?? []) this.host.removeAnimation(a)
       if (link.poseAssetId) this.host.removePoseAsset(link.poseAssetId)
@@ -1000,6 +1011,7 @@ export class CreatorSync {
       }
       put('model', link.modelId)
       put('particleSystem', link.particleSystemId)
+      put('spriteEffect', link.spriteEffectId)
       put('animation', link.animationId)
       for (const a of link.animationIds ?? []) put('animation', a)
       put('pose', link.poseAssetId)

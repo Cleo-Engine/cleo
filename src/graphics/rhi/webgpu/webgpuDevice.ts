@@ -10,7 +10,7 @@ import {
     gpuTextureFormat, rhiTextureFormat, gpuTextureDimension, gpuViewDimension, layersForDimension,
     gpuBufferUsage, gpuTextureUsage, gpuAddressMode, gpuFilterMode, gpuCompare,
     gpuBlendFactor, gpuBlendOperation, gpuCullMode, gpuFrontFace, gpuTopology, gpuIndexFormat,
-    gpuVertexFormat, gpuStepMode, gpuLoadOp, gpuStoreOp, gpuColorWriteMask,
+    gpuVertexFormat, gpuStepMode, gpuLoadOp, gpuStoreOp, gpuColorWriteMask, COMPRESSION_FEATURES,
 } from './webgpuEnums';
 import type { BindGroupEntry,
     Device, DeviceCapabilities, BackendKind, BufferDescriptor, TextureDescriptor,
@@ -31,8 +31,10 @@ import type { PrimitiveTopology,
     ShaderStageFlags, IndexFormat, BlendState, ShaderResource, TextureConfigureDescriptor, AddressMode,
 } from '../types';
 import { resolveSampler, samplerKey } from '../samplerState';
-import { TEXTURE_FORMAT_INFO, textureByteSize, isDepthFormat, ShaderStage, TextureUsage,
-         isTriangleTopology } from '../types';
+import { nativeApiName } from '../gpuName';
+import { TEXTURE_FORMAT_INFO, textureByteSize, isDepthFormat, TextureUsage,
+         isTriangleTopology, isCompressedFormat, compressedLevelLayout, compressedSizeError,
+         COMPRESSED_TEXTURE_FORMATS } from '../types';
 
 const SCOPE = 'WebGPU';
 
@@ -288,6 +290,7 @@ class WebGPUTexture implements Texture {
     public upload2D(image: TexImageSource | null, width: number, height: number, mipMap: boolean): void {
         // A null image means "allocate, do not fill", which `setSize` has already done.
         if (!image) return this._requireSize(width, height, 'upload2D(null)');
+        this._requireUncompressed('upload2D');
         this._copyExternal(image, width, height, 0, 0);
         if (mipMap && this.mipLevelCount > 1) this.generateMipmaps();
     }
@@ -318,6 +321,7 @@ class WebGPUTexture implements Texture {
     }
 
     public uploadRegion(x: number, y: number, width: number, height: number, data: Uint8Array): void {
+        this._requireUncompressed('uploadRegion');
         this._queue.writeTexture(
             { texture: this.handle, mipLevel: 0, origin: { x, y, z: 0 } },
             data as ArrayBufferView<ArrayBuffer>,
@@ -355,6 +359,13 @@ class WebGPUTexture implements Texture {
                         `texture is ${this.width}x${this.height} - call setSize before uploading`);
     }
 
+    // Pixels cannot be written into block storage: they would have to be encoded first, which is the encoder's job.
+    private _requireUncompressed(operation: string): void {
+        if (isCompressedFormat(this.format))
+            throw new Error(`${this.label}: ${operation} writes pixels, and ${this.format} holds blocks; ` +
+                            'use writeCompressedLevel');
+    }
+
     /** Recorded, not applied: a comparison sampler is a SAMPLER here, for the bind group to pair with. */
     public setCompareMode(enabled: boolean): void {
         this._compare = enabled;
@@ -362,8 +373,41 @@ class WebGPUTexture implements Texture {
     private _compare = false;
     public get compareEnabled(): boolean { return this._compare; }
 
+    /**
+     * Block-compressed storage. A GPUTexture is immutable, so this IS `setSize` with the level count, behind the
+     * checks a block format needs: whole blocks at level 0, and a usage that never renders into it (WebGPU refuses
+     * RENDER_ATTACHMENT and STORAGE_BINDING on every compressed format).
+     */
+    public allocateCompressed(width: number, height: number, levels: number): void {
+        const sizeError = compressedSizeError(this.format, width, height);
+        if (sizeError) throw new Error(`${this.label}: ${sizeError}`);
+        if (this.usage & (TextureUsage.RENDER_ATTACHMENT | TextureUsage.STORAGE_BINDING))
+            throw new Error(`${this.label}: a ${this.format} texture can only be sampled; create it without ` +
+                            'RENDER_ATTACHMENT or STORAGE_BINDING usage');
+        this.setSize(width, height, 1, Math.max(1, levels));
+    }
+
+    public writeCompressedLevel(level: number, data: ArrayBufferView): void {
+        if (!isCompressedFormat(this.format))
+            throw new Error(`${this.label}: writeCompressedLevel needs a block-compressed format, not ${this.format}`);
+        if (level < 0 || level >= this.mipLevelCount)
+            throw new Error(`${this.label}: no mip ${level} (it has ${this.mipLevelCount})`);
+        const layout = compressedLevelLayout(this.format, this.width, this.height, level);
+        if (data.byteLength !== layout.byteLength)
+            throw new Error(`${this.label}: mip ${level} of ${this.format} is ${layout.byteLength} bytes, ` +
+                            `not ${data.byteLength}`);
+        // The extent is the level in WHOLE blocks: a 2x2 tail level is copied as the 4x4 block that holds it.
+        this._queue.writeTexture(
+            { texture: this.handle, mipLevel: level, origin: { x: 0, y: 0, z: 0 } },
+            data as ArrayBufferView<ArrayBuffer>,
+            { offset: 0, bytesPerRow: layout.bytesPerRow, rowsPerImage: layout.blocksHigh },
+            { width: layout.physicalWidth, height: layout.physicalHeight, depthOrArrayLayers: 1 });
+    }
+
     /** Build this texture's mip chain by rendering each level from the one above. */
     public generateMipmaps(encoder?: CommandEncoder): void {
+        if (isCompressedFormat(this.format))
+            throw new Error(`${this.label}: a ${this.format} texture cannot build its own mips; upload every level`);
         if (!this._mips)
             throw new Error(`${this.label}: no mip generator — this texture was not created by the device`);
         this._mips.generate(this, encoder ? (encoder as WebGPUCommandEncoder).raw : null);
@@ -401,17 +445,38 @@ class WebGPUTexture implements Texture {
 
     private _copyExternal(source: TexImageSource, width: number, height: number,
                           mipLevel: number, layer: number): void {
-        this._queue.copyExternalImageToTexture(
-            { source: source as GPUCopyExternalImageSource, flipY: this._config?.flipY ?? true },
+        const video = typeof HTMLVideoElement !== 'undefined' && source instanceof HTMLVideoElement;
+        const copy = (from: TexImageSource) => this._queue.copyExternalImageToTexture(
+            { source: from as GPUCopyExternalImageSource, flipY: this._config?.flipY ?? true },
             { texture: this.handle, mipLevel, origin: { x: 0, y: 0, z: layer } },
             { width, height, depthOrArrayLayers: 1 });
+        if (!video || this._videoCopies !== false) {
+            try { copy(source); if (video) this._videoCopies = true; return; }
+            catch (e) {
+                // Firefox's copy takes no <video> yet (Mozilla bug 1922098) and says so with a TypeError: from then on
+                // this texture's frames go through a canvas, drawn from the video first.
+                if (!video || this._videoCopies === true) throw e;
+                this._videoCopies = false;
+            }
+        }
+        copy(this._drawnFrame(source as HTMLVideoElement, width, height));
     }
 
-    // Refuse an operation that would allocate storage on WebGL2: a GPUTexture already has its own and
-    // cannot grow one. Closing this means `graphics/texture.ts` sizing at creation.
-    private _needsCreationTimeSize(operation: string): never {
-        throw new Error(`${this.label}: ${operation} allocates storage, and a GPUTexture fixes its ` +
-                        'size at creation. The texture has to be created at its final dimensions.');
+    /** Whether a <video> copies straight in (null until the first one tried). */
+    private _videoCopies: boolean | null = null;
+    private _frameCanvas: OffscreenCanvas | HTMLCanvasElement | null = null;
+
+    /** `video`'s current frame drawn into a canvas of this texture's own, for a copy that takes no video. */
+    private _drawnFrame(video: HTMLVideoElement, width: number, height: number): OffscreenCanvas | HTMLCanvasElement {
+        let canvas = this._frameCanvas;
+        if (!canvas) {
+            canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(width, height) : document.createElement('canvas');
+            this._frameCanvas = canvas;
+        }
+        if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+        const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+        ctx?.drawImage(video, 0, 0, width, height);
+        return canvas;
     }
 
     public get byteSize(): number {
@@ -1008,6 +1073,8 @@ class TimestampCollector {
 
     /** True when a pass should be given `timestampWrites`. */
     public get active(): boolean { return this._enabled; }
+    /** See Device.timedPassPrefix. */
+    public prefix = '';
     public get querySet(): GPUQuerySet | null { return this._querySet; }
 
     public setEnabled(enabled: boolean, sink: (label: string, ms: number) => void): void {
@@ -1191,7 +1258,7 @@ class WebGPUCommandEncoder implements CommandEncoder {
         const queryIndex = this._timedPasses.length * 2;
         const timed = timestamps?.active && timestamps.querySet !== null
                       && queryIndex + 1 < TIMESTAMP_QUERY_CAPACITY;
-        if (timed) this._timedPasses.push(descriptor.label);
+        if (timed) this._timedPasses.push(timestamps!.prefix + (descriptor.label ?? 'render-pass'));
 
         const queries = descriptor.occlusionQuerySet as WebGPUOcclusionQuerySet | undefined;
         return new WebGPURenderPassEncoder(this._encoder.beginRenderPass({
@@ -1313,9 +1380,11 @@ export class WebGPUDevice implements Device {
     private _createGpuTexture(descriptor: TextureDescriptor): GPUTexture {
         const dimension = descriptor.dimension ?? '2d';
         // Clamped to 1: `graphics/texture.ts` creates every texture at 0x0, and WebGPU rejects a zero
-        // extent ASYNCHRONOUSLY — a wall of uncaptured validation errors that buries the real one.
-        const width = Math.max(1, descriptor.width);
-        const height = Math.max(1, descriptor.height);
+        // extent ASYNCHRONOUSLY — a wall of uncaptured validation errors that buries the real one. A block format's
+        // placeholder is one whole block, the smallest extent it accepts.
+        const block = TEXTURE_FORMAT_INFO[descriptor.format]?.block;
+        const width = Math.max(block?.width ?? 1, descriptor.width);
+        const height = Math.max(block?.height ?? 1, descriptor.height);
         return this._device.createTexture({
             label: descriptor.label ?? 'texture',
             format: gpuTextureFormat(descriptor.format),
@@ -1754,6 +1823,8 @@ export class WebGPUDevice implements Device {
     public writeTexture(texture: Texture, data: ArrayBufferView, width: number, height: number,
                         mipLevel: number = 0, arrayLayer: number = 0, x: number = 0, y: number = 0): void {
         const tex = texture as WebGPUTexture;
+        if (isCompressedFormat(tex.format))
+            throw new Error(`writeTexture writes texels; ${tex.label} is ${tex.format} - use writeCompressedLevel`);
         const bytesPerTexel = TEXTURE_FORMAT_INFO[tex.format].bytesPerTexel;
         this._device.queue.writeTexture(
             { texture: tex.handle, mipLevel, origin: { x, y, z: arrayLayer } },
@@ -1832,6 +1903,9 @@ export class WebGPUDevice implements Device {
     /** See {@link Device.collectTimestamps}. */
     public collectTimestamps(): void { this._timestamps.collect(); }
 
+    public get timedPassPrefix(): string { return this._timestamps.prefix; }
+    public set timedPassPrefix(value: string) { this._timestamps.prefix = value; }
+
     /**
      * Read a colour attachment back to the CPU. Rows must start on 256-byte boundaries, the copy must
      * be submitted before it can be mapped, and the padding is stripped to give callers a tight buffer.
@@ -1859,6 +1933,8 @@ export class WebGPUDevice implements Device {
         const format = source.texture.format;
         if (isDepthFormat(format))
             throw new Error(`readPixels cannot read the depth format ${format}`);
+        if (isCompressedFormat(format))
+            throw new Error(`readPixels cannot read the block-compressed format ${format}`);
 
         const bytesPerTexel = TEXTURE_FORMAT_INFO[format].bytesPerTexel;
         const tightBytesPerRow = width * bytesPerTexel;
@@ -1934,7 +2010,20 @@ const OPTIONAL_FEATURES: GPUFeatureName[] = [
     'float32-filterable',
     'timestamp-query',
     'depth32float-stencil8',
+    // Block-compressed sampling, by family. A device has whichever its GPU has: BC on desktops, ETC2 and ASTC on
+    // phones and Apple; the texture loader picks among what is enabled (DeviceCapabilities.compressedFormats).
+    ...Object.values(COMPRESSION_FEATURES),
 ];
+
+/** The compressed formats a device can sample: every format of each family whose feature it enabled. */
+function enabledCompressedFormats(device: GPUDevice): Set<TextureFormat> {
+    const formats = new Set<TextureFormat>();
+    for (const format of COMPRESSED_TEXTURE_FORMATS) {
+        const family = TEXTURE_FORMAT_INFO[format].block!.family;
+        if (device.features.has(COMPRESSION_FEATURES[family])) formats.add(format);
+    }
+    return formats;
+}
 
 // How many bind groups the engine's shaders declare: 0 textures, 1 uniforms, 2 probe cubes, and 3 for
 // the per-frame lighting — the shadow maps and the clustered light grid, which SHARE it. See
@@ -1993,7 +2082,12 @@ export async function acquireWebGPUDevice(
         }
     }
 
-    const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo }).info;
+    // `backend`, `type` and `driver` are Chromium's, given only to a page with its WebGPU developer features on
+    // (Studio's desktop app turns them on); everywhere else they are absent, and `device` and `description` are ''.
+    const info = (adapter as GPUAdapter & {
+        info?: GPUAdapterInfo & { backend?: string; type?: string; driver?: string };
+    }).info;
+    const nativeApi = nativeApiName(info?.backend ?? '');
     const limits = device.limits;
     const capabilities: DeviceCapabilities = {
         backend: 'webgpu',
@@ -2013,6 +2107,7 @@ export async function acquireWebGPUDevice(
         hasIndirectDraw: true,
         hasOcclusionQuery: true,
         hasTimestampQuery: device.features.has('timestamp-query'),
+        compressedFormats: enabledCompressedFormats(device),
         // WebGPU has no anisotropy limit query; 16 is the ceiling every implementation accepts.
         maxAnisotropy: 16,
         preferredCanvasFormat,
@@ -2031,6 +2126,11 @@ export async function acquireWebGPUDevice(
                     architecture: info.architecture ?? '',
                     device: info.device ?? '',
                     description: info.description ?? '',
+                    ...(info.description ? { name: info.description } : {}),
+                    ...(nativeApi ? { nativeApi } : {}),
+                    ...(info.type ? { type: info.type } : {}),
+                    ...(info.driver ? { driver: info.driver } : {}),
+                    ...(info.isFallbackAdapter ? { software: true } : {}),
                 },
             }
             : {}),

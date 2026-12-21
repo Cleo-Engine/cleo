@@ -5,7 +5,7 @@ import {
     Events, EventChannel, ANY_EVENT, getChannel, resetScriptChannels, sendEvent, targetListenerCount, hasScriptListeners,
     eventNames, isChannelName,
 } from '../src/core/events';
-import { GameEvents } from '../src/core/scripting/scriptEvents';
+import { AppEvents } from '../src/core/scripting/scriptEvents';
 import '../src/cleo';
 
 // Listening to a whole channel ('lights:*') and to several names at once: in the hub, on channels, at nodes.
@@ -87,7 +87,7 @@ describe('a whole channel', () => {
         expect(() => c.post('*')).toThrow(/cannot be sent/);
         expect(() => Events.post('nosend:*')).toThrow(/cannot be sent/);
         expect(() => sendEvent('nosend:*', [], null)).toThrow(/cannot be sent/);
-        expect(() => GameEvents.emit('nosend:*')).toThrow(/cannot be sent/);
+        expect(() => AppEvents.emit('nosend:*')).toThrow(/cannot be sent/);
         const { leaf } = chain();
         expect(() => leaf.dispatchEvent('nosend:*')).toThrow(/cannot be sent/);
         // The name is still a name elsewhere: only the whole of it is the wildcard.
@@ -151,11 +151,11 @@ describe('several names at once', () => {
         expect(eventNames(['x', 'x', 'y'])).toEqual(['x', 'y']);
     });
 
-    it('GameEvents and this.listen take lists too', () => {
+    it('AppEvents and this.listen take lists too', () => {
         const heard: unknown[] = [];
-        const off = GameEvents.on(['Won', 'quest:Won'], p => heard.push(p));
-        GameEvents.emit('Won', 1);
-        GameEvents.emit('quest:Won', 2);
+        const off = AppEvents.on(['Won', 'quest:Won'], p => heard.push(p));
+        AppEvents.emit('Won', 1);
+        AppEvents.emit('quest:Won', 2);
         off();
         const { root, scene } = chain();
         root.listen(['A', 'combat:*'], p => heard.push(p));

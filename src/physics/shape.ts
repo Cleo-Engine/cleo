@@ -22,10 +22,11 @@ const absScale = (s: vec3): vec3 => [Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[
 export class Shape {
     /** The shape, as every physics backend reads it. */
     public readonly desc: ShapeDesc;
-    private _debugGeometry: Geometry | null;
+    // The wireframe, made the first time it is asked for: a scene loads hundreds of shapes and draws none of them.
+    private _debugGeometry: Geometry | (() => Geometry) | null;
     private _debugModel: Model | null = null;
 
-    constructor(desc: ShapeDesc, debugGeometry?: Geometry) {
+    constructor(desc: ShapeDesc, debugGeometry?: Geometry | (() => Geometry)) {
         this.desc = desc;
         this._debugGeometry = debugGeometry ?? null;
     }
@@ -33,13 +34,13 @@ export class Shape {
     public static Box(width: number, height: number, depth: number, scale: vec3 = NO_SCALE): Shape {
         const [sx, sy, sz] = absScale(scale);
         const w = width * sx, h = height * sy, d = depth * sz;
-        return new Shape({ kind: 'box', halfExtents: [w / 2, h / 2, d / 2] }, Geometry.Cube(w + EPSILON, h + EPSILON, d + EPSILON));
+        return new Shape({ kind: 'box', halfExtents: [w / 2, h / 2, d / 2] }, () => Geometry.Cube(w + EPSILON, h + EPSILON, d + EPSILON));
     }
 
     public static Sphere(radius: number, scale: vec3 = NO_SCALE): Shape {
         const [sx, sy, sz] = absScale(scale);
         const r = radius * Math.max(sx, sy, sz);
-        return new Shape({ kind: 'sphere', radius: r }, Geometry.Sphere(16, r + EPSILON));
+        return new Shape({ kind: 'sphere', radius: r }, () => Geometry.Sphere(16, r + EPSILON));
     }
 
     public static Cylinder(radiusTop: number, radiusBottom: number, height: number, numSegments: number, scale: vec3 = NO_SCALE): Shape {
@@ -60,8 +61,8 @@ export class Shape {
         const cyl = Math.max(0, height * sy - 2 * r);
 
         if (cyl <= EPSILON)
-            return [{ shape: new Shape({ kind: 'sphere', radius: r }, Geometry.Sphere(16, r + EPSILON)), offset: [0, 0, 0] }];
-        return [{ shape: new Shape({ kind: 'capsule', radius: r, height: cyl, segments: numSegments }, Geometry.Capsule(numSegments, r + EPSILON, cyl)), offset: [0, 0, 0] }];
+            return [{ shape: new Shape({ kind: 'sphere', radius: r }, () => Geometry.Sphere(16, r + EPSILON)), offset: [0, 0, 0] }];
+        return [{ shape: new Shape({ kind: 'capsule', radius: r, height: cyl, segments: numSegments }, () => Geometry.Capsule(numSegments, r + EPSILON, cyl)), offset: [0, 0, 0] }];
     }
 
     public static Plane(): Shape {
@@ -78,7 +79,8 @@ export class Shape {
         const [sx, sy, sz] = absScale(scale);
 
         const scaled = vertices.map(v => [v[0] * sx, v[1] * sy, v[2] * sz] as [number, number, number]);
-        return new Shape({ kind: 'convex', vertices: scaled, faces: faces.map(f => [...f]) }, Geometry.ConvexHull(scaled, faces));
+        const own = faces.map(f => [...f]);
+        return new Shape({ kind: 'convex', vertices: scaled, faces: own }, () => Geometry.ConvexHull(scaled, own));
     }
 
     /**
@@ -100,8 +102,10 @@ export class Shape {
     }
 
     public get debugModel(): Model | null {
-        if (!this._debugModel && this._debugGeometry)
-            this._debugModel = new Model( this._debugGeometry, Material.Basic({}, {wireframe: true, side: 'double' }) );
+        if (!this._debugModel && this._debugGeometry) {
+            const geometry = typeof this._debugGeometry === 'function' ? this._debugGeometry() : this._debugGeometry;
+            this._debugModel = new Model(geometry, Material.Basic({}, { wireframe: true, side: 'double' }));
+        }
         return this._debugModel;
     }
 

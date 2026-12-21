@@ -5,7 +5,7 @@ import type {
     BodyDesc, BodyHandle, BodyPin, BodyType, ColliderDesc, ColliderPart, JointDesc, JointDrive, JointHandle, JointMotor, JointSpring, MassProperties, Out,
     RayHit, RayOptions, ShapeDesc, StepProfile, V3,
 } from '../types';
-import { heldRotation, mulQ, normalizeJoint, type JointRecordV2 } from '../joint/jointDesc';
+import { heldRotation, normalizeJoint, type JointRecordV2 } from '../joint/jointDesc';
 import { JOINT_BROKEN, JointState, checkBreak, writeLoads } from '../joint/jointState';
 import { measureJoint } from '../joint/jointMeasure';
 import { jointAxisMasses, sizeJointSprings } from '../joint/jointMass';
@@ -194,7 +194,6 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord>, ReplicaJoints
     private readonly _native: Native = { jolt: null, owned: [], groups: new Map() };
     private _system!: JoltNS.PhysicsSystem;
     private _bi!: JoltNS.BodyInterface;
-    private _lock!: JoltNS.BodyLockInterfaceNoLock;
     private _query!: JoltNS.NarrowPhaseQuery;
     private _bpFilter!: JoltNS.DefaultBroadPhaseLayerFilter;
     private _layerFilter!: JoltNS.DefaultObjectLayerFilter;
@@ -236,7 +235,6 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord>, ReplicaJoints
 
     // Reused native scratch (freed with the world).
     private readonly _vec: JoltNS.Vec3;
-    private readonly _vec2: JoltNS.Vec3;
     private readonly _rvec: JoltNS.RVec3;
     private readonly _quat: JoltNS.Quat;
     private readonly _spring: JoltNS.SpringSettings;
@@ -256,7 +254,6 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord>, ReplicaJoints
         this._gravity = [gravity[0], gravity[1], gravity[2]];
         const own = <T>(o: T): T => { this._native.owned.push(o); return o; };
         this._vec = own(new J.Vec3(0, 0, 0));
-        this._vec2 = own(new J.Vec3(0, 0, 0));
         this._rvec = own(new J.RVec3(0, 0, 0));
         this._quat = own(new J.Quat(0, 0, 0, 1));
         this._spring = own(new J.SpringSettings());
@@ -1336,7 +1333,6 @@ export class JoltWorld implements DescribedWorld<JoltJointRecord>, ReplicaJoints
         J.destroy(settings);
         this._system = world.GetPhysicsSystem();
         this._bi = this._system.GetBodyInterfaceNoLock();
-        this._lock = this._system.GetBodyLockInterfaceNoLock();
         this._query = this._system.GetNarrowPhaseQueryNoLock();
         this._system.SetContactListener(this._listener);
         this._system.SetGravity(this._v3(this._gravity[0], this._gravity[1], this._gravity[2]));

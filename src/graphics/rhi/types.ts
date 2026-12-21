@@ -20,7 +20,33 @@ export type TextureFormat =
     | 'rgba16float'
     | 'rgba32float'
     | 'depth24plus'
-    | 'depth32float';
+    | 'depth32float'
+    // Block-compressed, sampled only: written whole level by whole level (Texture.writeCompressedLevel),
+    // never rendered into, never mip-generated, never read back. Each needs its device to report it in
+    // DeviceCapabilities.compressedFormats. All UNORM: the shaders decode colour themselves (pow 2.2), so
+    // an sRGB block format would decode twice.
+    | 'bc1-rgba-unorm'
+    | 'bc3-rgba-unorm'
+    | 'bc4-r-unorm'
+    | 'bc5-rg-unorm'
+    | 'bc6h-rgb-ufloat'
+    | 'bc7-rgba-unorm'
+    | 'etc2-rgb8unorm'
+    | 'etc2-rgba8unorm'
+    | 'eac-r11unorm'
+    | 'eac-rg11unorm'
+    | 'astc-4x4-unorm';
+
+/** The hardware family a block format belongs to: what a device enables (or lacks) as a whole. */
+export type CompressionFamily = 'bc' | 'etc2' | 'astc';
+
+/** The block a compressed format is stored in. */
+export interface TextureBlock {
+    readonly width: number;
+    readonly height: number;
+    readonly bytes: number;
+    readonly family: CompressionFamily;
+}
 
 /** What a format holds. Depth formats are never colour-attachable and never blendable. */
 export type TextureAspect = 'color' | 'depth';
@@ -41,7 +67,15 @@ export interface TextureFormatInfo {
     readonly renderable: boolean;
     /** Can be sampled with a linear filter *without* an optional feature being present. */
     readonly filterable: boolean;
+    /**
+     * Present for a block-compressed format, whose texels exist only as whole blocks. `bytesPerTexel` is then the
+     * block's average (0.5 for BC1), right for budgets and wrong for addressing: size rows with the block.
+     */
+    readonly block?: TextureBlock;
 }
+
+const block = (family: CompressionFamily, bytes: number, width = 4, height = 4): TextureBlock =>
+    ({ width, height, bytes, family });
 
 export const TEXTURE_FORMAT_INFO: Readonly<Record<TextureFormat, TextureFormatInfo>> = {
     'r8unorm':         { aspect: 'color', bytesPerTexel: 1,  channels: 1, renderable: true, filterable: true  },
@@ -53,7 +87,72 @@ export const TEXTURE_FORMAT_INFO: Readonly<Record<TextureFormat, TextureFormatIn
     'rgba32float':     { aspect: 'color', bytesPerTexel: 16, channels: 4, renderable: true, filterable: false },
     'depth24plus':     { aspect: 'depth', bytesPerTexel: 4,  channels: 1, renderable: true, filterable: false },
     'depth32float':    { aspect: 'depth', bytesPerTexel: 4,  channels: 1, renderable: true, filterable: false },
+    'bc1-rgba-unorm':  { aspect: 'color', bytesPerTexel: 0.5, channels: 4, renderable: false, filterable: true, block: block('bc', 8) },
+    'bc3-rgba-unorm':  { aspect: 'color', bytesPerTexel: 1,   channels: 4, renderable: false, filterable: true, block: block('bc', 16) },
+    'bc4-r-unorm':     { aspect: 'color', bytesPerTexel: 0.5, channels: 1, renderable: false, filterable: true, block: block('bc', 8) },
+    'bc5-rg-unorm':    { aspect: 'color', bytesPerTexel: 1,   channels: 2, renderable: false, filterable: true, block: block('bc', 16) },
+    'bc6h-rgb-ufloat': { aspect: 'color', bytesPerTexel: 1,   channels: 3, renderable: false, filterable: true, block: block('bc', 16) },
+    'bc7-rgba-unorm':  { aspect: 'color', bytesPerTexel: 1,   channels: 4, renderable: false, filterable: true, block: block('bc', 16) },
+    'etc2-rgb8unorm':  { aspect: 'color', bytesPerTexel: 0.5, channels: 3, renderable: false, filterable: true, block: block('etc2', 8) },
+    'etc2-rgba8unorm': { aspect: 'color', bytesPerTexel: 1,   channels: 4, renderable: false, filterable: true, block: block('etc2', 16) },
+    'eac-r11unorm':    { aspect: 'color', bytesPerTexel: 0.5, channels: 1, renderable: false, filterable: true, block: block('etc2', 8) },
+    'eac-rg11unorm':   { aspect: 'color', bytesPerTexel: 1,   channels: 2, renderable: false, filterable: true, block: block('etc2', 16) },
+    'astc-4x4-unorm':  { aspect: 'color', bytesPerTexel: 1,   channels: 4, renderable: false, filterable: true, block: block('astc', 16) },
 };
+
+/** Every block-compressed format, in the table's order. */
+export const COMPRESSED_TEXTURE_FORMATS: readonly TextureFormat[] =
+    (Object.keys(TEXTURE_FORMAT_INFO) as TextureFormat[]).filter(f => TEXTURE_FORMAT_INFO[f].block);
+
+/** Whether `format` is block-compressed: sampled only, uploaded a whole level at a time. */
+export function isCompressedFormat(format: TextureFormat): boolean {
+    return TEXTURE_FORMAT_INFO[format].block !== undefined;
+}
+
+/**
+ * How one mip level of a block-compressed format is laid out: rows of whole blocks, tightly packed. A level smaller
+ * than a block (the 2x2 and 1x1 tail) still occupies one whole block per axis.
+ */
+export interface CompressedLevelLayout {
+    /** Blocks across and down. */
+    readonly blocksWide: number;
+    readonly blocksHigh: number;
+    readonly bytesPerRow: number;
+    readonly byteLength: number;
+    /** The level in whole blocks' texels: what a WebGPU copy of the whole level names as its extent. */
+    readonly physicalWidth: number;
+    readonly physicalHeight: number;
+}
+
+/** The layout of level `level` of a `width` x `height` texture in compressed `format`. Throws for any other format. */
+export function compressedLevelLayout(format: TextureFormat, width: number, height: number, level: number = 0): CompressedLevelLayout {
+    const b = TEXTURE_FORMAT_INFO[format].block;
+    if (!b) throw new Error(`${format} is not a block-compressed format`);
+    const w = Math.max(1, Math.floor(width) >> level);
+    const h = Math.max(1, Math.floor(height) >> level);
+    const blocksWide = Math.ceil(w / b.width);
+    const blocksHigh = Math.ceil(h / b.height);
+    return {
+        blocksWide, blocksHigh,
+        bytesPerRow: blocksWide * b.bytes,
+        byteLength: blocksWide * blocksHigh * b.bytes,
+        physicalWidth: blocksWide * b.width,
+        physicalHeight: blocksHigh * b.height,
+    };
+}
+
+/**
+ * Why a `width` x `height` texture of compressed `format` cannot be allocated, or null when it can. The base level
+ * must be whole blocks on both APIs (WebGL's S3TC and WebGPU without `texture-compression-unaligned`); the encoder pads.
+ */
+export function compressedSizeError(format: TextureFormat, width: number, height: number): string | null {
+    const b = TEXTURE_FORMAT_INFO[format].block;
+    if (!b) return `${format} is not a block-compressed format`;
+    if (width <= 0 || height <= 0) return `a ${format} texture needs a size, not ${width}x${height}`;
+    if (width % b.width || height % b.height)
+        return `a ${format} texture must be whole ${b.width}x${b.height} blocks, not ${width}x${height}`;
+    return null;
+}
 
 /** Whether `format` carries depth rather than colour. */
 export function isDepthFormat(format: TextureFormat): boolean {
@@ -67,13 +166,16 @@ export function isDepthFormat(format: TextureFormat): boolean {
 export function textureByteSize(
     format: TextureFormat, width: number, height: number, depthOrLayers: number = 1, mipCount: number = 1,
 ): number {
-    const texel = TEXTURE_FORMAT_INFO[format].bytesPerTexel;
+    const info = TEXTURE_FORMAT_INFO[format];
+    const texel = info.bytesPerTexel;
+    const b = info.block;
     const layers = Math.max(1, Math.floor(depthOrLayers));
     let total = 0;
     let w = Math.max(1, Math.floor(width));
     let h = Math.max(1, Math.floor(height));
     for (let level = 0; level < Math.max(1, mipCount); level++) {
-        total += w * h * layers * texel;
+        // A block format allocates whole blocks, so a 2x2 tail level costs a full 4x4 block.
+        total += b ? Math.ceil(w / b.width) * Math.ceil(h / b.height) * b.bytes * layers : w * h * layers * texel;
         if (w === 1 && h === 1) break;
         w = Math.max(1, w >> 1);
         h = Math.max(1, h >> 1);

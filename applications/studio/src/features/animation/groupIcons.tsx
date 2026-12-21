@@ -59,3 +59,8 @@ export const ClipIcon = (props: IconProps) => (
 export const FrameCharacterIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4' /><circle cx='12' cy='9' r='1.6' /><path d='M12 11v4M9.5 12.5h5M12 15l-1.8 2.5M12 15l1.8 2.5' /></Glyph>
 )
+
+/** Two arrows passing each other: a style plays this state otherwise (another clip, other tags). */
+export const StyleIcon = (p: IconProps) => (
+  <Glyph {...p}><path d='M4 8h13l-3-3M20 16H7l3 3' /></Glyph>
+)

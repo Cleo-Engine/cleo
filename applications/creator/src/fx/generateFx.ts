@@ -6,8 +6,8 @@ import { encodePngRgba8 } from '../core/png';
 import { SILENT_CONTEXT, sidecar, yieldToUi, GenerationCancelled, type ExportFile, type GenerateContext } from '../core/generator';
 import { FluidCpu, fluidDims, type FluidDims, type SceneWind } from './fluidCpu';
 import { atlasLayout, blitTile, fadeEdges, loopBlend, particleFlipbook, planViewAtlas, tilesetJson, VIEW_ATLAS_MAX, type AtlasLayout } from './flipbook';
-import { isMultiView, liquidVoxelSize, MAX_VOXELS, normaliseFx, tileDims, type FxParams } from './fxParams';
-import { viewCount, viewDirection, type ParticleViews } from 'cleo/particles/particleViews';
+import { isMultiView, liquidVoxelSize, MAX_VOXELS, normaliseFx, octahedralSideOf, tileDims, type FxParams } from './fxParams';
+import { fitViewAnchor, parseViewAnchor, viewCount, viewDirection, type ParticleViews } from 'cleo/particles/particleViews';
 import { bakeFireLut, cropTile, renderTile, tileAspectOf, viewBasis, type RenderMode } from './volumeRender';
 import { LiquidCpu } from './liquidCpu';
 import {
@@ -137,12 +137,33 @@ export interface FxViewsInfo {
   reducedTile?: number;
 }
 
-/** The views a multi-view bake of `p` renders: its eye-level ring from `view` (and `yaw`) round, the 45° ring, the top. */
-export function fxViewSet(p: Pick<FxParams, 'view' | 'yaw' | 'viewRing' | 'viewRing45' | 'viewTop'>): Omit<ParticleViews, 'randomYaw'> {
-  return {
-    ring: p.viewRing === 4 || p.viewRing === 8 ? p.viewRing : 1, ring45: !!p.viewRing45, top: !!p.viewTop,
-    yaw: p.view === 'side' ? 90 : p.view === 'angle' ? p.yaw : 0,
-  };
+/**
+ * Where the effect's body sits (particles/particleViews.ts `anchor`, tiles from the middle, the effect's frame), found
+ * from where each view shows it: the centre of mass of its frames' coverage, a point fitted to all of them. Every view
+ * is framed on the region's middle, so a plume low in its box shows low from the side and nearer the middle from
+ * above; lined up on this point, the views agree where the engine blends them. Undefined: nothing to place.
+ */
+export function viewAnchorOf(set: Omit<ParticleViews, 'randomYaw'>, perView: readonly (readonly Uint8Array[])[], tile: number): [number, number, number] | undefined {
+  const offsets = perView.map(frames => {
+    let sx = 0, sy = 0, sa = 0;
+    for (const t of frames) {
+      for (let y = 0; y < tile; y++) {
+        for (let x = 0; x < tile; x++) {
+          const a = t[(y * tile + x) * 4 + 3];
+          sx += a * (x + 0.5); sy += a * (y + 0.5); sa += a;
+        }
+      }
+    }
+    // Rows run top first: image up is the tile's -y.
+    return sa > 0 ? { x: sx / sa / tile - 0.5, y: 0.5 - sy / sa / tile, weight: sa } : { x: 0, y: 0, weight: 0 };
+  });
+  const p = fitViewAnchor(set, offsets);
+  return p ? parseViewAnchor(p) : undefined;
+}
+
+/** The views a bake of `p` from every angle renders: N x N over the upper hemisphere (particles/particleViews.ts). */
+export function fxViewSet(p: Pick<FxParams, 'viewOctahedral'>): Omit<ParticleViews, 'randomYaw'> {
+  return { octahedral: octahedralSideOf(p) };
 }
 
 export interface GenerateFxOptions {
@@ -253,9 +274,10 @@ async function generateViews(p0: FxParams, ctx: GenerateContext, opts: GenerateF
       outputs[kind] = { atlas, frames };
     }
     const color = outputs.color!;
+    const anchor = viewAnchorOf(set, perView.map(o => o.color!.frames), tile);
     return {
       layout: plan.layout, atlas: color.atlas, frames: color.frames, outputs, backend: sim.kind, dims, fps: Math.round(1 / p.frameTime),
-      views: { set, count, framesPerView: p.frames, ...(plan.reduced ? { reducedTile: plan.tile } : {}) },
+      views: { set: anchor ? { ...set, anchor } : set, count, framesPerView: p.frames, ...(plan.reduced ? { reducedTile: plan.tile } : {}) },
     };
   } finally {
     sim.dispose();
@@ -435,6 +457,28 @@ const OUTPUT_FILES: Record<Exclude<FxOutputKind, 'color'>, string> = {
   decal: 'decal_flipbook', decalNormal: 'decal_normal_flipbook', decalOrm: 'decal_orm_flipbook',
 };
 
+/**
+ * What a tile of `out` shows of the world: its width and height in metres, and where the region's floor centre (the
+ * effect's foot) lies in it, 0..1 across and up. The bake's own framing (`viewBasis`), measured on the region in
+ * millimetres, so Studio places a sprite effect at the size and height it was simulated at with nothing to set.
+ * A multi-view bake's tiles share the widest view's framing; a view from the top has its foot at the centre.
+ */
+export function bakeFrame(params: FxParams, out: Pick<FxOutput, 'views'>): { size: [number, number]; pivot: [number, number] } {
+  const p = normaliseFx(params);
+  const v = 0.001;
+  const dims = { nx: p.regionSize[0] / v + 1, ny: p.regionSize[1] / v + 1, nz: p.regionSize[2] / v + 1 };
+  const aspect = out.views ? 1 : tileAspectOf(p);
+  const half = out.views
+    ? Math.max(...Array.from({ length: out.views.count }, (_, k) => viewDirection(out.views!.set, k))
+        .map(d => viewBasis(dims, 'angle', d.yaw, 1, d.pitch).half))
+    : viewBasis(dims, p.view, p.yaw, aspect).half;
+  const square = 2 * half * v;
+  const width = square * Math.min(1, aspect), height = square * Math.min(1, 1 / aspect);
+  const round = (x: number) => Math.round(x * 1e4) / 1e4;
+  const foot = p.view === 'top' && !out.views ? 0.5 : 0.5 - p.regionSize[1] / 2 / height;
+  return { size: [round(width), round(height)], pivot: [0.5, round(Math.min(1, Math.max(0, foot)))] };
+}
+
 /** The atlas PNG, a `.tileset` for it, and the sidecar with the particle flipbook block to paste. */
 export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Promise<ExportFile[]> {
   const png = `${name}_flipbook.png`;
@@ -511,12 +555,16 @@ export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Pr
     fps: out.fps,
     voxels: out.dims,
     solver: out.backend,
+    // The tile's size in the world and where the effect's foot is in it (a Studio sprite effect stands so).
+    frame: bakeFrame(params, out),
+    glows,
     // Paste into a particle system's Render module (`flipbook`), with `textureId` set to the tileset.
     particleFlipbook: particleFlipbook(out.layout, framesPerView, out.fps, params.loopBlend > 0),
     ...(Object.keys(extras).length ? { outputs: extras } : {}),
     ...(out.views ? { views: {
-      convention: 'View-major blocks of `frames` cells: the eye-level ring (`ring` yaws from `yaw` round, degrees about +Y, 0 looking along +Z), then a ring at 45° when `ring45`, then one view straight down when `top`; every atlas (six-way included, each view lit from its own sides) in the same cells. A camera-facing particle draws the views nearest its camera, blended (Cleo engine particles/particleViews.ts).',
-      ring: out.views.set.ring, ring45: out.views.set.ring45, top: out.views.set.top, yaw: out.views.set.yaw,
+      convention: 'View-major blocks of `frames` cells: `octahedral` (N) x N views from every angle, view k at cell (k mod N, k div N) of a hemi-octahedral map of the upper hemisphere (the front view looks along +Z, +Y up). Every atlas (six-way included, each view lit from its own sides) in the same cells. Drawn on one card facing the camera, the views nearest it blended (Cleo engine particles/particleViews.ts), lined up on `anchor`: where the effect\'s body sits, in tiles from the tile\'s middle (x, y, z in the effect\'s frame).',
+      octahedral: out.views.set.octahedral,
+      ...(out.views.set.anchor ? { anchor: out.views.set.anchor } : {}),
       count: out.views.count, framesPerView: out.views.framesPerView, order: 'view-major',
     } } : {}),
   });

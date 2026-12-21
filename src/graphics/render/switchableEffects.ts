@@ -1,6 +1,6 @@
 import type { RenderSettings } from './settingsTypes';
 
-// The effects a game can switch on in play (`Game.updateRenderSettings`), and which of them a project can use.
+// The effects an application can switch on in play (`App.updateRenderSettings`), and which of them a project can use.
 //
 // A scene's shaders are built before it opens (Renderer.prepareShaders), and an effect off in its settings would
 // otherwise compile the first time a script turned it on, a stall in play. So the sweep prepares the switchable
@@ -12,7 +12,7 @@ import type { RenderSettings } from './settingsTypes';
 // switches bloom on. Erring toward including is the point: an effect named and never used costs one prepared
 // pipeline, one missed costs a stall.
 
-/** An effect a game can switch on in play, whose shaders a sweep prepares only when the project can use it. */
+/** An effect an application can switch on in play, whose shaders a sweep prepares only when the project can use it. */
 export type SwitchableEffect =
     | 'bloom' | 'chromatic' | 'depthOfField' | 'lensFlare' | 'vignette' | 'filmGrain' | 'fxaa'
     | 'motionBlur' | 'taa' | 'ssr' | 'ssil' | 'autoExposure' | 'shadowFilter';
@@ -78,7 +78,7 @@ const EFFECT_PROGRAM: Readonly<Record<Exclude<SwitchableEffect, 'shadowFilter'>,
 };
 
 /**
- * The effects a published game's program list ships (programUsage.ts, built from its settings and scripts): the
+ * The effects a published application's program list ships (programUsage.ts, built from its settings and scripts): the
  * ones it can switch on. `shadowFilter` when it ships the deferred lighting of both filters.
  */
 export function effectsShippedIn(programs: Iterable<string>): Set<SwitchableEffect> {

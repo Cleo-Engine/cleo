@@ -1,18 +1,22 @@
-// A game's shared animation clips as publish ships them (game.bin `animations`, `modelAnimations`, `retargets`)
+// An application's shared animation clips as publish ships them (data.bin `animations`, `modelAnimations`, `retargets`)
 // and as the player reads them back (player/animations.ts). Its own module, free of editor state, so the NetSync
-// host can build a game from an example folder with the same rules.
+// host can build an application from an example folder with the same rules.
 
 import { sourceSkinFor } from '../../utils/rigAssets'
 import { posesForRig } from '../../utils/poseAssets'
+import { postureBonesFor } from '../../utils/animationResolve'
 import type { AssetLibs } from '../../utils/assetHash'
 
 /**
- * A game's shared animation data, as the player reads it (player/animations.ts): the clips the shipped models
+ * An application's shared animation data, as the player reads it (player/animations.ts): the clips the shipped models
  * play, once, in their source rig's space (`animations`), which model asset plays which (`modelAnimations`), and
  * the rig retarget corrections flattened to (model, animation) pairs (`retargets`, absent when there are none).
  */
-export function sharedAnimationData(libs: AssetLibs): { animations: any[]; modelAnimations: Record<string, string[]>; retargets?: Record<string, Record<string, unknown[]>> } {
-  // Shared animation clips ONCE for the whole game, in their source rig's space, plus a map of which model
+export function sharedAnimationData(libs: AssetLibs): {
+  animations: any[]; modelAnimations: Record<string, string[]>; retargets?: Record<string, Record<string, unknown[]>>
+  postures?: Record<string, Record<string, { bones: { name: string; rotation?: number[]; translation?: number[] }[]; weight: number }>>
+} {
+  // Shared animation clips ONCE for the whole application, in their source rig's space, plus a map of which model
   // asset uses which. `AnimatedModel.serialize` drops an asset-backed clip, so the scenes above carry
   // none; the player resolves and retargets at load. Narrowed to what a shipped model references.
   const modelAnimations: Record<string, string[]> = {}
@@ -31,14 +35,14 @@ export function sharedAnimationData(libs: AssetLibs): { animations: any[]; model
   // FLATTEN the rig back into each shipped animation.
   //
   // `player/animations.ts` retargets using `asset.sourceSkin`; with no skeleton on the asset it falls
-  // through to playing the clips UNRETARGETED — silently wrong animation in the published game, with
+  // through to playing the clips UNRETARGETED — silently wrong animation in the published application, with
   // nothing logged. New assets carry `rigId` instead of an embedded skin, so publish resolves it here.
   // Deliberately not a `rigs` table in the pack: that would be a runtime format change (and a player
   // rebuild) for a bundle that is a flattened artifact anyway.
   //
   // The rig's shared POSES ride along for the same reason. A clip's `poseOffset` edit names one by id and
   // `applyClipEdits` resolves it against the SOURCE rig — which is not shipped — so without this the
-  // published game plays every posed clip with its offset silently missing. Same failure mode as the
+  // published application plays every posed clip with its offset silently missing. Same failure mode as the
   // skeleton above, and just as invisible: the clip still plays, it is simply not the clip the artist saw.
   const animations = (libs.animations ?? [])
     .filter(a => wantedAnims.has(a.id))
@@ -54,6 +58,17 @@ export function sharedAnimationData(libs: AssetLibs): { animations: any[]; model
   // Stored on the target rig keyed by SOURCE rig; the player has a model and an animation, so publish
   // resolves the two hops here rather than shipping a rig table.
   const retargets: Record<string, Record<string, unknown[]>> = {}
+  // The rig postures likewise (RigAsset.retargetPostures): the pose's bones, resolved here, per (model, animation).
+  const postures: Record<string, Record<string, { bones: { name: string; rotation?: number[]; translation?: number[] }[]; weight: number }>> = {}
+  for (const m of libs.models ?? []) {
+    const rigId = (m as { nativeRigId?: string }).nativeRigId ?? m.rigId
+    const rig = rigId ? (libs.rigs ?? []).find(r => r.id === rigId) : undefined
+    if (!rig?.retargetPostures) continue
+    for (const id of modelAnimations[m.id] ?? []) {
+      const posture = postureBonesFor(rig, animations.find(a => a.id === id)?.rigId, libs.poseAssets ?? [])
+      if (posture) (postures[m.id] ??= {})[id] = posture
+    }
+  }
   for (const m of libs.models ?? []) {
     // The model's OWN skeleton's rig: the corrections map onto it, also while it plays another skeleton.
     const rigId = (m as { nativeRigId?: string }).nativeRigId ?? m.rigId
@@ -66,5 +81,9 @@ export function sharedAnimationData(libs: AssetLibs): { animations: any[]; model
       ;(retargets[m.id] ??= {})[id] = overrides
     }
   }
-  return Object.keys(retargets).length ? { animations, modelAnimations, retargets } : { animations, modelAnimations }
+  return {
+    animations, modelAnimations,
+    ...(Object.keys(retargets).length ? { retargets } : {}),
+    ...(Object.keys(postures).length ? { postures } : {}),
+  }
 }

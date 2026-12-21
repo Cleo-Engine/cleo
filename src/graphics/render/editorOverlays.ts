@@ -72,10 +72,12 @@ export interface EditorOverlaysHost {
  * whole (an inactive LOD level, a node switched off, one past its draw distance), and so are shadow-only nodes,
  * landscape chunks and editor chrome (a body's collider wireframe is a CHILD of the node it follows), except the
  * viewport icons standing for nodes in it (SpriteNode.editorIcon), so a selected GI volume's icon is outlined.
+ * A node with neither a mesh nor a sprite but a box of its own ({@link BoxOutlined}) is outlined as that box.
  */
-export function selectionDrawables(root: Node | null | undefined): { models: ModelNode[]; sprites: SpriteNode[] } {
+export function selectionDrawables(root: Node | null | undefined): { models: ModelNode[]; sprites: SpriteNode[]; boxes?: Node[] } {
     const models: ModelNode[] = [];
     const sprites: SpriteNode[] = [];
+    const boxes: Node[] = [];
     const walk = (node: Node) => {
         // A branch that is not drawn is left out whole; a node the editor hid on its own (Node.editorHidden,
         // a model tab's hidden part) is left out alone, its children answering for themselves.
@@ -89,19 +91,30 @@ export function selectionDrawables(root: Node | null | undefined): { models: Mod
                 if (!node.shadowOnly && !node.isTerrainChunk) models.push(node);
             } else if (node instanceof SpriteNode) {
                 if (!node.shadowOnly) sprites.push(node);
+            } else if (typeof (node as Node & BoxOutlined).selectionBox === 'function') {
+                boxes.push(node);
             }
         }
         for (const child of node.children) walk(child);
     };
     if (root) walk(root);
-    return { models, sprites };
+    return boxes.length ? { models, sprites, boxes } : { models, sprites };
+}
+
+/**
+ * A node the selection outlines as a box, because what it draws is no mesh the mask could redraw (a scan of millions of
+ * points). Duck-typed: those nodes belong to optional features.
+ */
+export interface BoxOutlined {
+    /** The world matrix that makes a unit cube round the origin the node's box, into `out`; null when it has none yet. */
+    selectionBox?(out: mat4): mat4 | null;
 }
 
 /**
  * What the selection outline draws, split by how it is outlined: see {@link selectionDrawableSets}. `ranges`
  * narrows a model to some of its sub-meshes (by index); a model not in it is drawn whole.
  */
-export interface SelectionDrawables { models: ModelNode[]; sprites: SpriteNode[]; ranges?: Map<ModelNode, readonly number[]> }
+export interface SelectionDrawables { models: ModelNode[]; sprites: SpriteNode[]; boxes?: Node[]; ranges?: Map<ModelNode, readonly number[]> }
 
 /**
  * A selected PART of a model (Renderer.setSelectedParts): node `nodeId` with everything under it, or, given
@@ -160,14 +173,51 @@ export function selectionDrawableSets(scene: Scene, ids: Iterable<string>, prima
     const primaryRoot = primaryId ? scene.getNodeById(primaryId) : null;
     const primary = selectionDrawables(primaryRoot);
     const others: SelectionDrawables = { models: [], sprites: [] };
-    const seen = new Set<Node>([...primary.models, ...primary.sprites]);
+    const seen = new Set<Node>([...primary.models, ...primary.sprites, ...(primary.boxes ?? [])]);
     for (const id of ids) {
         if (id === primaryId) continue;
-        const { models, sprites } = selectionDrawables(scene.getNodeById(id));
+        const { models, sprites, boxes } = selectionDrawables(scene.getNodeById(id));
         for (const m of models) if (!seen.has(m)) { seen.add(m); others.models.push(m); }
         for (const s of sprites) if (!seen.has(s)) { seen.add(s); others.sprites.push(s); }
+        for (const b of boxes ?? []) if (!seen.has(b)) { seen.add(b); (others.boxes ??= []).push(b); }
     }
     return { primary, others };
+}
+
+const isEmptySet = (set: SelectionDrawables) => set.models.length === 0 && set.sprites.length === 0 && !set.boxes?.length;
+
+/**
+ * Studio's selection sets with what a script outlines (Scene.setHighlight) added. With nothing of Studio's selected
+ * (always, in a published application), the script's first node is the primary, its others the rest, and its hovered
+ * node the hover; the outline takes the scene's `highlightColor`. Beside a Studio selection, the script's nodes join
+ * the others and its hover stands in only for no Studio hover, all in Studio's colour. `color` is null for the
+ * standard outline colour.
+ */
+export function withSceneHighlight(
+    scene: Scene,
+    sets: { primary: SelectionDrawables; others: SelectionDrawables; hover: SelectionDrawables },
+): { primary: SelectionDrawables; others: SelectionDrawables; hover: SelectionDrawables; color: [number, number, number] | null } {
+    const { selected, hovered } = scene.highlightIds;
+    if (selected.length === 0 && !hovered) return { ...sets, color: null };
+    const studioSelects = !isEmptySet(sets.primary) || !isEmptySet(sets.others);
+    const studioHovers = !isEmptySet(sets.hover);
+    let { primary, others, hover } = sets;
+    if (selected.length > 0) {
+        const scripted = selectionDrawableSets(scene, selected, studioSelects ? null : selected[0]);
+        if (!studioSelects) ({ primary, others } = scripted);
+        else {
+            const seen = new Set<Node>([...primary.models, ...primary.sprites, ...others.models, ...others.sprites]);
+            others = { ...others, models: [...others.models], sprites: [...others.sprites] };
+            for (const m of [...scripted.primary.models, ...scripted.others.models]) if (!seen.has(m)) { seen.add(m); others.models.push(m); }
+            for (const s of [...scripted.primary.sprites, ...scripted.others.sprites]) if (!seen.has(s)) { seen.add(s); others.sprites.push(s); }
+        }
+    }
+    if (hovered && !studioHovers) {
+        const { models, sprites } = selectionDrawables(scene.getNodeById(hovered));
+        hover = { models, sprites };
+    }
+    const color = !studioSelects && !studioHovers ? scene.highlightColor : null;
+    return { primary, others, hover, color };
 }
 
 /**
@@ -259,8 +309,6 @@ export class EditorOverlays {
     /** A reference picture behind the scene (Renderer.setReferenceBackdrop): its texture, placed and faded. */
     public referenceBackdrop: { texture: Texture; rect: [number, number, number, number]; opacity: number; flipX: boolean } | null = null;
 
-    /** Every GI Volume's probes shown (Renderer.setGiProbesVisible); a selected volume shows its own anyway. */
-    public giProbesVisible: boolean = false;
     private readonly _giProbeNodes: GIVolumeNode[] = [];
     private _overlaySphereMesh: Mesh | null = null;
     private _overlayBoneMesh: Mesh | null = null;
@@ -418,8 +466,8 @@ export class EditorOverlays {
                                hover: SelectionDrawables = { models: [], sprites: [] }): void {
         const hovering = hover.models.length > 0 || hover.sprites.length > 0;
         this._post.outlineHoverActive = hovering;
-        this._post.outlineActive = primary.models.length > 0 || primary.sprites.length > 0
-            || others.models.length > 0 || others.sprites.length > 0 || hovering;
+        this._post.outlineActive = primary.models.length > 0 || primary.sprites.length > 0 || !!primary.boxes?.length
+            || others.models.length > 0 || others.sprites.length > 0 || !!others.boxes?.length || hovering;
 
         // Opened and cleared even with nothing selected, or a silhouette from the previous selection
         // survives. `clearValue`, not the standing clear colour: the mask wants transparent black.
@@ -487,6 +535,12 @@ export class EditorOverlays {
                     if (laidOut) drawWith(this._sprites.iconBadgeDisc, 'sprite', laidOut);
                     else drawWith(this._sprites.spriteQuad, 'sprite', this._sprites.spriteBillboardMatrix(node));
                 }
+
+                // A box for what no mesh stands for: the position-only cube, through the vertex layout it was built for.
+                for (const node of set.boxes ?? []) {
+                    const box = (node as Node & BoxOutlined).selectionBox?.(this._maskModelScratch);
+                    if (box) drawWith(this._sys.sky.iblCubeMesh, 'irradiance', box);
+                }
             };
             drawSet(hover, MASK_HOVER);
             drawSet(others, MASK_OTHER);
@@ -497,7 +551,8 @@ export class EditorOverlays {
 
     /**
      * What this frame's selection mask draws, from the renderer's selection: its parts when Studio selected
-     * parts (Renderer.setSelectedParts), else each selected node's subtree; and the hovered part.
+     * parts (Renderer.setSelectedParts), else each selected node's subtree; and the hovered part. What a script
+     * outlines (Scene.setHighlight) joins it, see {@link withSceneHighlight}, which also picks the outline's colour.
      */
     public selectionToDraw(scene: Scene): { primary: SelectionDrawables; others: SelectionDrawables; hover: SelectionDrawables } {
         const parts = this._host.selectedParts;
@@ -506,7 +561,9 @@ export class EditorOverlays {
             : selectionDrawableSets(scene, this._host.selectedNodeIds, this._host.selectedNodeId);
         const hovered = this._host.hoveredPart;
         const hover = hovered ? partDrawableSets(scene, [hovered], hovered).primary : { models: [], sprites: [] };
-        return { primary, others, hover };
+        const sets = withSceneHighlight(scene, { primary, others, hover });
+        this._post.outlineColorOverride = sets.color;
+        return sets;
     }
 
     /**
@@ -555,8 +612,9 @@ export class EditorOverlays {
      */
     public renderEditorOverlay(scene: Scene, helperNodes: ModelNode[], gizmoNodes: ModelNode[]): void {
         // A capture wants the asset and nothing else. `_applyPostProcessing` also returns before the
-        // composite node is ever built, so this is belt and braces — but it is the cheap half.
-        if (this._host.thumbnailMode) return;
+        // composite node is ever built, so this is belt and braces — but it is the cheap half. Nor the camera
+        // preview card, which shows what the application will draw (FrameView.feed): no grid, icon or gizmo.
+        if (this._host.thumbnailMode || this._view.feed) return;
 
         // The overlay buffer is DISPLAY-referred (composited after the post chain), so the programs it
         // shares with the scene — basic, sprites — draw here at pre-exposure 1, not the frame's.
@@ -839,14 +897,14 @@ export class EditorOverlays {
         return z >= x ? 1 : 2;
     }
 
-    /** The GI Volumes whose probes show: all of them with the menu's switch on, else the selected one. */
+    /** The GI Volume whose probes show: the selected one, if it is on. Selecting a volume is how its probes are seen. */
     private _giProbeVolumes(scene: Scene): GIVolumeNode[] {
         const out = this._giProbeNodes;
         out.length = 0;
         const selected = this._host.selectedNodeId;
+        if (!selected) return out;
         for (const node of scene.giVolumes) {
-            if (!node.enabled) continue;
-            if (this.giProbesVisible || node.id === selected) out.push(node);
+            if (node.enabled && node.id === selected) out.push(node);
         }
         return out;
     }
@@ -854,7 +912,7 @@ export class EditorOverlays {
     private _renderGizmos(gizmoNodes: ModelNode[]): void {
         // Always on top: depth test off. Depth WRITES are off too, and that is a change — the pass
         // used to write into `_targets.scene.depth`, which it shares with the scene, so a gizmo silently
-        // occluded every game sprite drawn after it. Now that the overlay borrows the same attachment
+        // occluded every scene sprite drawn after it. Now that the overlay borrows the same attachment
         // the bug would be structural rather than incidental, so it goes. WebGPU has no separate
         // 'test off', hence compare 'always'.
         const pass = this._beginOverlayPass('gizmos');

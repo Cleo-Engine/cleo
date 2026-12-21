@@ -17,15 +17,15 @@ const entry = (slug: string, extra: Record<string, unknown> = {}) =>
 
 describe('the examples index', () => {
   it('replaces the rebuilt entries and keeps the others', () => {
-    const current = { version: 2, examples: [entry('valley', { zip: 'valley-old.zip' }), entry('duskwell')] };
-    const next = mergeIndex(current, [entry('valley', { zip: 'valley-new.zip' })], ['valley', 'duskwell']);
+    const current = { version: 2, examples: [entry('sciviz', { zip: 'sciviz-old.zip' }), entry('duskwell')] };
+    const next = mergeIndex(current, [entry('sciviz', { zip: 'sciviz-new.zip' })], ['sciviz', 'duskwell']);
     expect(next.version).toBe(2);
-    expect(next.examples.map((e: any) => e.zip).sort()).toEqual(['duskwell-00000000.zip', 'valley-new.zip']);
+    expect(next.examples.map((e: any) => e.zip).sort()).toEqual(['duskwell-00000000.zip', 'sciviz-new.zip']);
   });
 
   it('drops an example examples/ no longer has', () => {
-    const current = { version: 2, examples: [entry('valley'), entry('gone')] };
-    expect(mergeIndex(current, [], ['valley']).examples.map((e: any) => e.slug)).toEqual(['valley']);
+    const current = { version: 2, examples: [entry('sciviz'), entry('gone')] };
+    expect(mergeIndex(current, [], ['sciviz']).examples.map((e: any) => e.slug)).toEqual(['sciviz']);
   });
 
   it('starts from nothing, and sorts by order, then name', () => {
@@ -34,12 +34,12 @@ describe('the examples index', () => {
   });
 
   it('references its zips, its thumbnails and itself, and nothing else', () => {
-    const index = { version: 2, examples: [entry('valley', { thumbnail: 'valley-1234abcd.png' }), entry('duskwell')] };
-    expect([...referencedAssets(index)].sort()).toEqual(['duskwell-00000000.zip', 'index.json', 'valley-00000000.zip', 'valley-1234abcd.png']);
+    const index = { version: 2, examples: [entry('sciviz', { thumbnail: 'sciviz-1234abcd.png' }), entry('duskwell')] };
+    expect([...referencedAssets(index)].sort()).toEqual(['duskwell-00000000.zip', 'index.json', 'sciviz-00000000.zip', 'sciviz-1234abcd.png']);
   });
 
   it('names an asset by its content', () => {
-    expect(assetName('valley', 'abcdef0123456789', '.zip')).toBe('valley-abcdef01.zip');
+    expect(assetName('sciviz', 'abcdef0123456789', '.zip')).toBe('sciviz-abcdef01.zip');
   });
 });
 

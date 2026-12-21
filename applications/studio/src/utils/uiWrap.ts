@@ -1,7 +1,7 @@
 import { UINode, UIPanelNode, UIRootNode, type Node } from 'cleo'
 import { moveRefusal, topLevelOf, uniqueChildName, type OpContext, type OpHistory } from './sceneNodeOps'
 
-// Group for game UI: the selected elements into a new Panel round them, each staying exactly where it was on screen.
+// Group for UI: the selected elements into a new Panel round them, each staying exactly where it was on screen.
 // What Ctrl+G and "Group under new node" do to UI elements, which a plain node would cut off from their layout (a
 // screen element is laid out by its UI parent, never by a transform).
 

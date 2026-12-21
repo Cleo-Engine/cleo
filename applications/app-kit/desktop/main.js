@@ -5,8 +5,8 @@ const os = require('os');
 const fsp = fs.promises;
 const { pathToFileURL } = require('url');
 const {
-  GAME_INSTALLER_NSH, WEB_HEADERS, gamePackageJson, gameReadme, writeDesktopShell, gameAppId, isAppId, isGameVersion,
-} = require('./gameTemplates');
+  APP_INSTALLER_NSH, WEB_HEADERS, appPackageJson, appReadme, writeDesktopShell, appIdFor, isAppId, isAppVersion,
+} = require('./appTemplates');
 const projectFolder = require('./projectFolder');
 const controlPipe = require('./controlPipe');
 const movieFiles = require('./movieFiles');
@@ -17,6 +17,7 @@ const devHostProcess = require('./devHostProcess');
 const agentCompanion = require('./agentCompanion');
 const debugPort = require('./debugPort');
 const windowControls = require('./windowControls');
+const crashRecovery = require('./crashRecovery');
 const desktopUpdater = require('./desktopUpdater');
 const dataLocation = require('./dataLocation');
 const { createDialogFolders } = require('./dialogFolders');
@@ -25,9 +26,14 @@ const { ensureDxcompiler } = require('./dxcompiler');
 const isDev = process.env.CLEO_DEV === '1';
 
 // HTML-in-Canvas (`<canvas layoutsubtree>`, `drawElementImage`): a movie's frames and an agent's screenshots draw the
-// game UI the page shows into the captured frame (studio gameUi/uiElementCapture.ts). Chromium ships it behind this
-// switch until Electron 46; it only adds the API, so nothing else on the page changes.
+// application UI the page shows into the captured frame (studio ui/uiElementCapture.ts). Chromium ships it behind
+// this switch until Electron 46; it only adds the API, so nothing else on the page changes.
 app.commandLine.appendSwitch('enable-blink-features', 'CanvasDrawElement');
+
+// The WebGPU adapter then names the GPU, its driver and the native API under WebGPU (Options ▸ Engine ▸ Runtime shows
+// them), which Chromium keeps from ordinary pages. Studio's shell only: a published build has its own
+// (appTemplates.js), without it.
+app.commandLine.appendSwitch('enable-webgpu-developer-features');
 
 // --- The data folder ----------------------------------------------------------------------------
 //
@@ -189,6 +195,19 @@ function proceedWithUnload(win, id, action) {
   else win.webContents.reload();
 }
 
+// The renderer is alive and still answering (its dialog is up, or it is keeping the unsaved work for a reload):
+// the watchdog starts over. Only a renderer that stops saying so is taken for hung.
+ipcMain.on('shell:unload-hold', (event) => {
+  const id = event.sender.id;
+  const pending = awaitingAnswer.get(id);
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pending.timer = setTimeout(() => {
+    awaitingAnswer.delete(id);
+    proceedWithUnload(BrowserWindow.fromWebContents(event.sender), id, pending.action);
+  }, UNLOAD_ANSWER_TIMEOUT_MS);
+});
+
 ipcMain.on('shell:unload-response', (event, allow) => {
   const id = event.sender.id;
   const pending = awaitingAnswer.get(id);
@@ -269,10 +288,14 @@ function openCreatorWindows(win) {
     return { action: 'deny' };
   });
   // The Creator window can open Studio's links too.
-  win.webContents.on('did-create-window', (child) => {
+  win.webContents.on('did-create-window', (child, details) => {
     child.setMenuBarVisibility(false);
     windowControls.track(child);
     openCreatorWindows(child);
+    // A crashed Creator page loads again and brings its unsaved work back, as Studio's does.
+    let creator = false;
+    try { creator = new URL(details && details.url).pathname.startsWith('/creator'); } catch { /* not a URL */ }
+    crashRecovery.watch(child, creator ? 'Cleo Creator' : 'Cleo Studio');
   });
 }
 
@@ -337,16 +360,19 @@ function createWindow() {
     awaitingAnswer.delete(rendererId);
     closeAttempts.delete(rendererId);
     clearedToUnload.delete(rendererId);
-    // Its game window goes with it (Play in window).
+    // Its application window goes with it (Play in window).
     play.closeOwnedBy(rendererId);
   });
   // ...and so it does when Studio's page goes away under it: a reload (only once the unload guard let it
   // through -- a navigation starts after `beforeunload`), or a crash. Studio's own pagehide does the same,
-  // and so does the game page once Studio's session lock frees; this one needs no page to be alive.
+  // and so does the application page once Studio's session lock frees; this one needs no page to be alive.
   win.webContents.on('did-start-navigation', (details) => {
     if (details && details.isMainFrame && !details.isSameDocument) play.closeOwnedBy(rendererId);
   });
   win.webContents.on('render-process-gone', () => play.closeOwnedBy(rendererId));
+  // ...and the page loads again, its unsaved work recovered. Not while a close or reload is waiting for an
+  // answer the crashed page will never give: the watchdog above carries that one out.
+  crashRecovery.watch(win, 'Cleo Studio', () => !awaitingAnswer.has(rendererId));
 
   // Dev: Studio's Vite dev server. Prod: the built editor bundle over app://.
   // `desktop:dev` starts Vite and Electron side by side, so on a cold start the window can open before the
@@ -354,8 +380,10 @@ function createWindow() {
   if (isDev) {
     const DEV_URL = HOSTED_APP.devUrl;
     win.webContents.on('did-fail-load', (_e, code, _desc, url, isMainFrame) => {
-      // -102 ERR_CONNECTION_REFUSED / -105 name not resolved: the server is not up yet.
-      if (isMainFrame && url.startsWith(DEV_URL) && (code === -102 || code === -105)) {
+      // -102 ERR_CONNECTION_REFUSED / -105 name not resolved: the server is not up yet. -21 ERR_NETWORK_CHANGED,
+      // -101 ERR_CONNECTION_RESET, -324 ERR_EMPTY_RESPONSE: the request was cut off (a network adapter came or went,
+      // the server was still starting). The page's own code is retried by its boot guard (studio/index.html).
+      if (isMainFrame && url.startsWith(DEV_URL) && [-102, -105, -21, -101, -324].includes(code)) {
         setTimeout(() => { if (!win.isDestroyed()) win.loadURL(DEV_URL); }, 500);
       }
     });
@@ -465,7 +493,7 @@ async function pickDirectory(win, title, defaultPath) {
   return res.filePaths[0];
 }
 
-// The game's name as a folder name: Windows rejects <>:"/\|?*, control characters, trailing dots/spaces
+// The application's name as a folder name: Windows rejects <>:"/\|?*, control characters, trailing dots/spaces
 // and device names (CON, NUL, COM1…), and every platform rejects separators.
 function safeFolderName(name) {
   let s = String(name || '')
@@ -476,7 +504,7 @@ function safeFolderName(name) {
     .slice(0, 100)
     .trim();
   if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(s)) s = '_' + s;
-  return s || 'Cleo Game';
+  return s || 'Cleo App';
 }
 
 // The folder each kind of dialog last ended in (dialogFolders.js): since Electron 43 a dialog with no default
@@ -484,26 +512,72 @@ function safeFolderName(name) {
 let dialogFoldersMemo = null;
 const dialogFolders = () => dialogFoldersMemo ??= createDialogFolders(path.join(app.getPath('userData'), 'dialog-folders.json'));
 
-// Ask where to save the game, then save it in a folder named after the game inside that location. It opens where the
-// last publish went.
-async function pickGameDirectory(win, kind, name) {
+// Ask where to save the application, then save it in a folder named after the application inside that location. It
+// opens where the last publish went.
+async function pickAppDirectory(win, kind, name) {
   const folder = safeFolderName(name);
   const parent = await pickDirectory(win, `Choose where to save the ${kind} build ("${folder}" folder)`, dialogFolders().get('publish'));
   if (parent) dialogFolders().set('publish', parent);
   return parent ? { dir: path.join(parent, folder), name: folder } : null;
 }
 
-// Write the files that make up a published game into `dir`: index.html, the player's modules, game.scripts.js
-// and game.bin. All game data — scenes, meshes and textures — is in the single binary game.bin; only scripts
-// are a separate file.
-// A player module's path inside the game folder (game.js, chunks/x-1a2b.js): relative, forward slashes, no
+// Write the files that make up a published application into `dir`: index.html, the player's modules, app.scripts.js,
+// data.bin and the pack files beside it. All application data — scenes, meshes and textures — is in data.bin (an
+// index) and its packs/; only scripts are a separate file.
+// A player module's path inside the application folder (app.js, chunks/x-1a2b.js): relative, forward slashes, no
 // dot segments. The paths arrive over IPC from the renderer, so they are checked before anything is written.
 const PLAYER_FILE = /^(?:[\w-]+\/)*[\w-][\w.-]*\.js$/;
+/** A pack file's path (Studio's features/publish/pack.ts names them by their content's hash). Checked like the above. */
+const PACK_FILE = /^packs\/[0-9a-f]{20}\.bin$/;
+
+/**
+ * The folders pack files are staged in before a publish moves them into place, by token: the renderer sends a large
+ * application's packs one at a time (publish:stage-pack), so none of its messages carries them all at once.
+ */
+const PACK_STAGES = new Map();
+
+ipcMain.handle('publish:stage', async () => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'cleo-packs-'));
+  const token = path.basename(dir);
+  PACK_STAGES.set(token, dir);
+  return token;
+});
+
+ipcMain.handle('publish:stage-pack', async (_event, token, file, bytes) => {
+  const dir = PACK_STAGES.get(token);
+  if (!dir) throw new Error('No such publish stage');
+  if (typeof file !== 'string' || !PACK_FILE.test(file)) throw new Error(`Refusing to stage an unexpected pack file: ${file}`);
+  const target = path.join(dir, ...file.split('/'));
+  await fsp.mkdir(path.dirname(target), { recursive: true });
+  await fsp.writeFile(target, Buffer.from(bytes));
+  return true;
+});
+
+/** Let go of a stage and its files: after the publish that took it, a cancelled one, or one that failed. */
+async function dropPackStage(token) {
+  const dir = token && PACK_STAGES.get(token);
+  if (!dir) return;
+  PACK_STAGES.delete(token);
+  await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+}
+
+app.on('will-quit', () => {
+  for (const dir of PACK_STAGES.values()) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* the OS cleans its temp */ } }
+});
+
+/** Move `from` to `to`, copying where the two are on different volumes. */
+async function moveFile(from, to) {
+  try { await fsp.rename(from, to); } catch (e) {
+    if (!e || e.code !== 'EXDEV') throw e;
+    await fsp.copyFile(from, to);
+    await fsp.rm(from, { force: true });
+  }
+}
 
 async function writeWebFiles(dir, files) {
   await fsp.mkdir(dir, { recursive: true });
   await fsp.writeFile(path.join(dir, 'index.html'), files.indexHtml, 'utf-8');
-  // The player: game.js, physics-worker.js and the chunks this game needs (see Studio's playerManifest.ts).
+  // The player: app.js, physics-worker.js and the chunks this application needs (see Studio's playerManifest.ts).
   for (const [file, text] of Object.entries(files.playerFiles || {})) {
     if (!PLAYER_FILE.test(file) || file.split('/').some(part => part.startsWith('.')))
       throw new Error(`Refusing to write an unexpected player file: ${file}`);
@@ -511,23 +585,42 @@ async function writeWebFiles(dir, files) {
     await fsp.mkdir(path.dirname(target), { recursive: true });
     await fsp.writeFile(target, text, 'utf-8');
   }
-  await fsp.writeFile(path.join(dir, 'game.scripts.js'), files.scriptsJs || 'window.CLEO_GAME_SCRIPTS = {};\nwindow.CLEO_GAME_MODULES = {};\n', 'utf-8');
-  await fsp.writeFile(path.join(dir, 'game.bin'), Buffer.from(files.gameBin));
-  // The game's icon (Options ▸ Project ▸ Published game ▸ Icon), made in Studio: the web page's favicon, the
+  await fsp.writeFile(path.join(dir, 'app.scripts.js'), files.scriptsJs || 'window.CLEO_APP_SCRIPTS = {};\nwindow.CLEO_APP_MODULES = {};\n', 'utf-8');
+  await fsp.writeFile(path.join(dir, 'data.bin'), Buffer.from(files.dataBin));
+  const packs = files.packs || [];
+  // Packs staged first (publish:stage-pack) arrive here by name only, and are moved in from the stage.
+  const stage = files.packsStage ? PACK_STAGES.get(files.packsStage) : null;
+  if (files.packsStage && !stage) throw new Error('The pack files staged for this publish are gone');
+  for (const pack of packs) {
+    if (!pack || !PACK_FILE.test(pack.file)) throw new Error(`Refusing to write an unexpected pack file: ${pack && pack.file}`);
+    const target = path.join(dir, ...pack.file.split('/'));
+    await fsp.mkdir(path.dirname(target), { recursive: true });
+    if (pack.bytes) await fsp.writeFile(target, Buffer.from(pack.bytes));
+    else if (stage) await moveFile(path.join(stage, ...pack.file.split('/')), target);
+    else throw new Error(`No bytes were sent for ${pack.file}`);
+  }
+  // A folder published again keeps no pack of an earlier publish the new data.bin does not name: only files named as
+  // a publish names its packs are touched.
+  const wanted = new Set(packs.map(p => p.file));
+  const old = await fsp.readdir(path.join(dir, 'packs')).catch(() => []);
+  for (const name of old) {
+    if (PACK_FILE.test(`packs/${name}`) && !wanted.has(`packs/${name}`)) await fsp.rm(path.join(dir, 'packs', name), { force: true });
+  }
+  // The application's icon (Options ▸ Project ▸ Publishing ▸ Icon), made in Studio: the web page's favicon, the
   // desktop window's icon, and the executable's and installer's.
-  for (const [file, bytes] of Object.entries(gameIconFiles(files.icons))) await fsp.writeFile(path.join(dir, file), bytes);
+  for (const [file, bytes] of Object.entries(appIconFiles(files.icons))) await fsp.writeFile(path.join(dir, file), bytes);
   // What the page's splash shows: Cleo's logo and typeface, and the project's splash pictures (Studio's splashFiles.ts).
   for (const [file, bytes] of Object.entries(splashImageFiles(files.images))) {
     const target = path.join(dir, ...file.split('/'));
     await fsp.mkdir(path.dirname(target), { recursive: true });
     await fsp.writeFile(target, bytes);
   }
-  // Who made the downloaded assets the game ships, and under which license (Studio's assetSources/credits.ts).
+  // Who made the downloaded assets the application ships, and under which license (Studio's assetSources/credits.ts).
   const credits = creditsText(files.credits);
   if (credits) await fsp.writeFile(path.join(dir, CREDITS_FILE), credits, 'utf-8');
 }
 
-/** The credits' file beside index.html (and, in an installed game, beside its executable). */
+/** The credits' file beside index.html (and, in an installed application, beside its executable). */
 const CREDITS_FILE = 'CREDITS.txt';
 const CREDITS_MAX_BYTES = 1024 * 1024;
 
@@ -584,7 +677,7 @@ const ICON_FILES = {
 const ICON_MAX_BYTES = 8 * 1024 * 1024;
 
 /** The icon files a publish writes, `{ 'icon.png': Buffer, 'icon.ico': Buffer }`, from what Studio sent. */
-function gameIconFiles(icons) {
+function appIconFiles(icons) {
   const out = {};
   if (!icons || typeof icons !== 'object') return out;
   for (const [key, file] of [['png', 'icon.png'], ['ico', 'icon.ico']]) {
@@ -600,7 +693,7 @@ function gameIconFiles(icons) {
 ipcMain.handle('publish:web', async (event, files, options) => {
   try {
     const win = BrowserWindow.fromWebContents(event.sender);
-    const picked = await pickGameDirectory(win, 'web', options && options.name);
+    const picked = await pickAppDirectory(win, 'web', options && options.name);
     if (!picked) return { ok: false, canceled: true };
     const { dir } = picked;
     await writeWebFiles(dir, files);
@@ -609,25 +702,30 @@ ipcMain.handle('publish:web', async (event, files, options) => {
     await fsp.writeFile(
       path.join(dir, 'README.txt'),
       'Cleo web build. Serve this folder over HTTP (e.g. `npx http-server`) and open index.html.\n\n' +
-      'The game runs smoother where the host sends two headers with every file, which give the page\n' +
+      'data.bin is the index of the application\'s data, which is in packs/: keep the two together. Every pack file is\n' +
+      'named by its content, so a host may let browsers keep them for good; data.bin, index.html and app.scripts.js\n' +
+      'change with each publish. No file is larger than 24 MiB (Cloudflare Pages takes up to 25 MiB a file).\n\n' +
+      'The application runs smoother where the host sends two headers with every file, which give the page\n' +
       'SharedArrayBuffer (the physics worker then hands its results back through shared memory):\n' +
       '  Cross-Origin-Opener-Policy: same-origin\n' +
       '  Cross-Origin-Embedder-Policy: credentialless\n' +
       'Netlify and Cloudflare Pages read them from the _headers file in this folder. Without them the\n' +
-      'game runs all the same.\n' +
+      'application runs all the same.\n' +
       (creditsText(files.credits)
-        ? '\nCREDITS.txt names who made the downloaded assets the game uses and their licenses. Keep it with\n' +
-          'the game wherever it is hosted: those licenses ask that players can read it.\n'
+        ? '\nCREDITS.txt names who made the downloaded assets the application uses and their licenses. Keep it with\n' +
+          'the application wherever it is hosted: those licenses ask that players can read it.\n'
         : ''),
       'utf-8',
     );
     return { ok: true, path: dir };
   } catch (e) {
     return { ok: false, error: String(e && e.stack ? e.stack : e) };
+  } finally {
+    await dropPackStage(files && files.packsStage);
   }
 });
 
-// electron-builder packs a game's installer from inside this process, so it is one of the shell's dependencies
+// electron-builder packs an application's installer from inside this process, so it is one of the shell's dependencies
 // rather than a build tool. Packaged Studio keeps its dependencies unpacked beside app.asar (`asarUnpack` in
 // package.json), and loads this one from there: the build runs with `process.noAsar` set (see below), under which
 // nothing inside the archive can be read -- electron-builder's own lazily required modules included.
@@ -639,51 +737,51 @@ function loadElectronBuilder() {
 ipcMain.handle('publish:desktop', async (event, files, options) => {
   try {
     const win = BrowserWindow.fromWebContents(event.sender);
-    const picked = await pickGameDirectory(win, 'desktop', options && options.name);
+    const picked = await pickAppDirectory(win, 'desktop', options && options.name);
     if (!picked) return { ok: false, canceled: true };
     const { dir, name } = picked;
     const installer = !!(options && options.installer);
 
-    // The installer is built from a scratch copy of the runnable game, so the game folder ends up holding
+    // The installer is built from a scratch copy of the runnable application, so the application folder ends up holding
     // only the installer — nothing electron-builder needed along the way (scaffold, win-unpacked, logs).
     const stage = installer ? await fsp.mkdtemp(path.join(os.tmpdir(), 'cleo-publish-')) : dir;
     try {
-      // 1) The web files + Electron scaffold. main.js serves the folder over game:// (gameProtocol.js), game.bin
-      // a byte range at a time; its preload (gamePreload.js) only lends the page its save files (gameSaves.js).
+      // 1) The web files + Electron scaffold. main.js serves the folder over app:// (appProtocol.js), data.bin
+      // a byte range at a time; its preload (appPreload.js) only lends the page its save files (appSaves.js).
       await writeWebFiles(stage, files);
       // The running shell's Electron: its npm package is a devDependency, absent from packaged Studio.
       const electronVersion = process.versions.electron;
       const win0 = (options && options.window) || {};
       const title = typeof win0.title === 'string' && win0.title.trim() ? win0.title.trim().slice(0, 120) : '';
-      // Who the game is (Options ▸ Project ▸ Published game): its app id, which every installer of it must share to
-      // install over the last one, and its version. A project from before them sends none: the id is then the one
-      // its installers were always given, made from its name.
-      const appId = isAppId(options && options.appId) ? options.appId : gameAppId(name);
-      const gameVersion = isGameVersion(options && options.version) ? options.version : '1.0.0';
+      // Who the application is (Options ▸ Project ▸ Publishing): its app id, which every installer of it
+      // must share to install over the last one, and its version. A project from before them sends none: the id is then
+      // the one its installers were always given, made from its name.
+      const appId = isAppId(options && options.appId) ? options.appId : appIdFor(name);
+      const appVersion = isAppVersion(options && options.version) ? options.version : '1.0.0';
       // The project's window options (size, fullscreen, title), and the data folder its saves go in
-      // (Options ▸ Project ▸ Saves); the game's main.js reads them at launch.
+      // (Options ▸ Project ▸ Saves); the application's main.js reads them at launch.
       writeDesktopShell(stage, {
         window: { ...win0, title },
         savesFolder: safeFolderName((options && options.savesFolder) || title || name),
-        appId, version: gameVersion,
+        appId, version: appVersion,
       });
-      // A folder published before had a preload that read all of game.bin into the page; nothing loads it now.
+      // A folder published before had a preload that read all of data.bin into the page; nothing loads it now.
       await fsp.rm(path.join(stage, 'preload.js'), { force: true });
-      await fsp.writeFile(path.join(stage, 'package.json'), gamePackageJson(name, electronVersion, gameVersion), 'utf-8');
+      await fsp.writeFile(path.join(stage, 'package.json'), appPackageJson(name, electronVersion, appVersion), 'utf-8');
 
       // The runnable folder is played with `npm install && npm start`, which its README explains.
       if (!installer) {
-        await fsp.writeFile(path.join(dir, 'README.md'), gameReadme(name), 'utf-8');
+        await fsp.writeFile(path.join(dir, 'README.md'), appReadme(name), 'utf-8');
         return { ok: true, path: dir };
       }
 
       // 2) Package a native installer with electron-builder (downloads Electron; needs network).
       // electron-builder runs inside this Electron process, whose patched fs treats any path through an
-      // `.asar` as an archive to read — so writing the game's app.asar fails with "Invalid package …".
+      // `.asar` as an archive to read — so writing the application's app.asar fails with "Invalid package …".
       // noAsar makes fs plain for the duration of the build.
       const outDir = path.join(stage, 'installer');
       const nsisInclude = path.join(stage, 'installer.nsh');
-      await fsp.writeFile(nsisInclude, GAME_INSTALLER_NSH, 'utf-8');
+      await fsp.writeFile(nsisInclude, APP_INSTALLER_NSH, 'utf-8');
       const prevNoAsar = process.noAsar;
       process.noAsar = true;
       try {
@@ -695,7 +793,7 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
         await builder.build({
           projectDir: stage,
           // Nothing is uploaded from here: the publish block below exists so electron-builder writes the update
-          // files (latest.yml, the block map) a future updater reads. See docs/design/game-updates.md.
+          // files (latest.yml, the block map) a future updater reads. See docs/design/app-updates.md.
           publish: 'never',
           config: {
             appId,
@@ -704,9 +802,9 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
             npmRebuild: false,
             directories: { output: outDir },
             files: ['**/*', '!installer/**', '!installer.nsh', '!node_modules/**'],
-            // A plain file beside app.asar, not an entry inside it: gameProtocol.js reads byte ranges of it, which
+            // A plain file beside app.asar, not an entry inside it: appProtocol.js reads byte ranges of it, which
             // a file inside the archive does not reliably give.
-            asarUnpack: ['game.bin'],
+            asarUnpack: ['data.bin', 'packs/**'],
             // The credits beside the installed executable, where a player can open them (not only inside app.asar).
             ...(hasCredits ? { extraFiles: [{ from: CREDITS_FILE, to: CREDITS_FILE }] } : {}),
             // Windows: a wizard, not one-click — the player picks the install folder, then which shortcuts
@@ -724,8 +822,8 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
             // A placeholder feed that never resolves (.invalid): the shell has no updater yet, but with a publish
             // provider electron-builder writes latest.yml and app-update.yml, which an update needs to be offered.
             publish: [{ provider: 'generic', url: `https://updates.invalid/${appId}/` }],
-            // Windows: the game's WebGPU compiles its shaders with DXC, which needs dxcompiler.dll beside the exe
-            // (without it Chromium falls back to FXC, many times slower, and a cache that misses big shaders).
+            // Windows: the application's WebGPU compiles its shaders with DXC, which needs dxcompiler.dll beside the
+            // exe (without it Chromium falls back to FXC, many times slower, and a cache that misses big shaders).
             // The Electron electron-builder downloaded ships it; this one's own (the same version) stands in if not.
             afterPack: async (ctx) => {
               if (ctx.electronPlatformName !== 'win32') return;
@@ -761,6 +859,8 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
     }
   } catch (e) {
     return { ok: false, error: String(e && e.stack ? e.stack : e) };
+  } finally {
+    await dropPackStage(files && files.packsStage);
   }
 });
 
@@ -820,7 +920,7 @@ windowControls.registerIpc({ ipcMain, BrowserWindow, screen });
 
 // --- Play window IPC ---------------------------------------------------------------------------
 //
-// Play ▸ Play in window: the game in a window, and a renderer process, of its own; see playWindow.js.
+// Play ▸ Play in window: the application in a window, and a renderer process, of its own; see playWindow.js.
 // Registered before any window exists (this runs at load), so `play` is there for createWindow's handlers.
 
 const play = playWindow.registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, icon: APP_ICON });

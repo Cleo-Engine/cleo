@@ -2,26 +2,20 @@
 
 **Options ▸ Engine** has the **Renderer** and **Performance** pages, over a live render (see
 [Options](options.md)). Render settings are saved with the open scene and carried into a published build.
-Each scene keeps its own: when a game switches scenes, the scene it loads brings its exposure, shadows
-and post with it, in Studio's Play and in a published game alike. Changes made during Play are
+Each scene keeps its own: when an application switches scenes, the scene it loads brings its exposure, shadows
+and post with it, in Studio's Play and in a published application alike. Changes made during Play are
 undone by **Stop**, whether a script made them or the panel did.
 
-![The Dungeon example in Play: torch and fire point lights, shadows, bloom](../media/dungeon-torches.jpg)
+![A dungeon scene in Play: torch and fire point lights, shadows, bloom](../media/dungeon-torches.jpg)
 
 Every field with its type and default is in [Render settings](../reference/render-settings.md); this
-page is about using them.
+page is about using them. Which graphics API draws it all, WebGPU or WebGL 2, is a setting of this machine, under
+[Options ▸ Engine ▸ Runtime](options.md#runtime).
 
 ## Renderer Settings
 
-The **Renderer** page, section by section in panel order. The debug channels and the graphics API
-are ways of looking at a scene rather than part of it, so neither is saved with the scene.
-
-### Graphics API
-
-Which API drives the renderer, **WebGL 2** or **WebGPU**. The choice is a request, applied on the
-next editor reload: a graphics context cannot change API underneath the buffers, textures and
-programs already built on it. It belongs to this machine, not to the scene or the project. The API
-in use is marked *running*; a WebGPU request that could not be met says why and runs on WebGL 2.
+The **Renderer** page, section by section in panel order. The debug channels are a way of looking at a
+scene rather than part of it, so they are not saved with the scene.
 
 ### 2D Scenes
 
@@ -41,7 +35,7 @@ this look wrong":
 Reflections, Refl. Share, GI, GI Share, Baked Light, Shadow, Cascades, Bloom, Bloom Mask, Velocity, TAA History,
 Overdraw.**
 
-![Final, Albedo, Normal and Cascades on the same view of the Valley](../media/debug-views.jpg)
+![Final, Albedo, Normal and Cascades on the same view of a landscape](../media/debug-views.jpg)
 
 **SSAO** is the screen-space occlusion; **Indirect** is the bounce light the same pass gathers, before
 it is multiplied by each surface's colour.
@@ -100,6 +94,8 @@ buckets draw indirectly. On WebGL2 the toggle is disabled and foliage is packed 
 | **Grass Density** | How much billboard grass thins with distance, 0.1 to 1 (1 = none). Mesh props such as trees are never thinned: dropping one at a LOD switch is a visible pop. |
 | **LOD1 Dist** / **LOD2 Dist** | The camera distance past which a terrain chunk drops to its first / second detail step (½, ¼ or ⅛ of the vertices along each side). |
 | **Surface Tex** | The size every landscape surface is resampled to: 512, 1024 or 2048. They share one texture array, and an array has one size, so this is not a per-material choice; changing it re-bakes them all. |
+| **Texture detail** | How sharp a published application reads its streamed textures (those encoded for the GPU): **screen** reads each at the size it is drawn, each step down a level softer (a quarter of the memory), each step up a level sharper. The Low quality tier sets it one step down. Studio's own textures are not streamed. |
+| **Texture budget** | Megabytes those textures may hold on the GPU; 0 picks 512, or 192 on phones and tablets. Past it, textures out of view give their finer levels back, then every texture is read a level softer until they fit ([publishing](publishing.md)). |
 
 ### Tone and post
 
@@ -115,7 +111,7 @@ scene, so a cave and a hillside can each carry their own. Within one scene, an
 [Exposure Volume](node-inspector.md#exposure-volume) overrides these settings in a region while the
 camera is inside it.
 
-**Light intensity vs exposure.** A light keeps one value for the whole game — the sun its lux, a torch
+**Light intensity vs exposure.** A light keeps one value for the whole application — the sun its lux, a torch
 its lumens — and never needs scaling for the time of day or the room it is in. Auto exposure is the
 eye: at noon it meters near EV 15 and a 1,000 lm torch is lost in the sun; at midnight or underground
 it opens up to EV 3–5 and the same torch carries the scene. This is how physically based renderers
@@ -243,11 +239,11 @@ snow fall through the scene's wind field, its gusts and its veer, so a storm swe
 a rate or a wind that changes thins, fills and slants them where they are. Heavy rain also thickens the air
 round the camera into sheets that drift with the wind, as far as the volumetric fog reaches.
 
-**Follow Time Scale** — runs the render clock at the game's speed (`Game.timeScale`, a hit-stop's slow
+**Follow Time Scale** — runs the render clock at the application's speed (`App.timeScale`, a hit-stop's slow
 motion included): the wind and its gusts, the clouds' drift, fog, flickering lights, water ripples and
 custom materials' `u_time` all go twice as fast at ×2, so a sped-up day reads as a time-lapse rather than
-only the sun moving faster. While the game is paused they keep real time. Off by default, where they keep
-real time whatever the game's speed.
+only the sun moving faster. While the application is paused they keep real time. Off by default, where they keep
+real time whatever the application's speed.
 
 ### Volumetric Fog
 
@@ -591,8 +587,8 @@ presets; deferred PBR and landscape surfaces only.
 Like the indirect light, it reflects only what is on screen, and last frame's image of it: something
 behind the camera, or hidden behind another object, cannot appear in a reflection. Transparent
 surfaces, particles and sprites are not reflected. A transparent custom material can reflect the
-screen itself with `cleoScreenReflection` (see [Rendering](../scripting/rendering.md)), as the Valley's
-pond does. The **Reflections** channel shows the reflected
+screen itself with `cleoScreenReflection` (see [Rendering](../scripting/rendering.md)), as a
+pond's water can. The **Reflections** channel shows the reflected
 light, and **Refl. Share** how much of each pixel's reflection the screen supplied (white) rather than
 the environment (black).
 
@@ -632,7 +628,7 @@ doing.
 
 ### Grid
 
-Studio's reference grid, on the XZ or XY plane. Editor-only: never rendered in a published game.
+Studio's reference grid, on the XZ or XY plane. Editor-only: never rendered in a published application.
 
 ## What is *not* in this panel
 
@@ -647,7 +643,7 @@ Studio's reference grid, on the XZ or XY plane. Editor-only: never rendered in a
 
 The **Performance** page, beside Renderer: what the frame costs, and where. The **Show in Play** lock
 at its top keeps the page docked beside the viewport in Play, which otherwise hides every editor panel,
-so you can read the game's own frames while you play. It is remembered on this machine, for every
+so you can read the application's own frames while you play. It is remembered on this machine, for every
 project; click it again (in Play or out) to unlock.
 
 The page measures only while it is on screen. Behind another tab, or on another page, nothing is sampled, and
@@ -765,7 +761,7 @@ make the cost constant and higher, not lower. The **Shadow layers** rows under G
 shadow maps were drawn and kept each frame, and how many draws and triangles they took.
 
 Every number here is also readable from script — see
-[Math and utilities](../scripting/math-and-utils.md#statistics) — so you can build an in-game debug
+[Math and utilities](../scripting/math-and-utils.md#statistics) — so you can build an in-application debug
 overlay from the same data.
 
 ## Quality presets
@@ -774,7 +770,7 @@ Low, Medium, High (default), Ultra, and Custom. Choosing one moves several setti
 exact table is in [Render settings](../reference/render-settings.md#quality). Touching anything
 afterwards puts you in Custom, which touches nothing.
 
-Presets are the right thing to offer players in an options menu, and `Game.updateRenderSettings`
+Presets are the right thing to offer players in an options menu, and `App.updateRenderSettings`
 applies one at runtime.
 
 ## See also

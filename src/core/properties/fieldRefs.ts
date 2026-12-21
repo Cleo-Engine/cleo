@@ -4,12 +4,12 @@
 //   @attribute skin: Material = null      stored { $asset: 'material', id: 'm_12' }   ->  the Material
 //   @attribute door: LightNode = null     stored { $nodePath: '../Gate/Light' }        ->  that node, or null
 //
-// The stored forms are plain JSON and say what they are, so a published game -- which ships no script schema
+// The stored forms are plain JSON and say what they are, so a published application -- which ships no script schema
 // -- needs no field types to resolve them. Studio only ever holds the stored forms (its nodes never run
 // their scripts), which keeps template overrides, variants and undo plain JSON too.
 //
 // An asset is found by id: a texture in the TextureManager, a sound in the AudioManager, and a material or a
-// tileset in the game's ONE asset table (registerAssetTable), where each is stored once however many fields
+// tileset in the application's ONE asset table (registerAssetTable), where each is stored once however many fields
 // name it, parsed the first time a field asks, and shared from then on. `src/` has no asset library: the host
 // hands over the table, as it hands over its templates (registerTemplates).
 
@@ -49,7 +49,7 @@ export function nodePathRef(path: string): NodePathRef {
 /* Assets                                                                      */
 /* -------------------------------------------------------------------------- */
 
-/** Finds the asset `id` of one kind, or nothing when the game has none by that id. */
+/** Finds the asset `id` of one kind, or nothing when the application has none by that id. */
 export type AssetResolver = (id: string) => object | null | undefined;
 
 const resolvers = new Map<string, AssetResolver>();
@@ -79,22 +79,23 @@ export function rememberAssetRef(obj: object, kind: AssetFieldKind, id: string):
 }
 
 /**
- * The game's shared asset table: each material or tileset a script field names, once, as its serialized
- * JSON. Built by Studio's game data (Play, Play in window, publish), handed over before the scene parses.
+ * The application's shared asset table: each material or tileset a script field names, once, as its serialized
+ * JSON. Built by Studio's application data (Play, Play in window, publish), handed over before the scene parses.
  */
 export interface AssetTable {
     materials?: Record<string, unknown>;
     tilesets?: Record<string, unknown>;
+    spriteEffects?: Record<string, unknown>;
 }
 
-type TableKind = 'material' | 'tileset';
-const TABLE_KEYS: Record<TableKind, keyof AssetTable> = { material: 'materials', tileset: 'tilesets' };
+type TableKind = 'material' | 'tileset' | 'spriteEffect';
+const TABLE_KEYS: Record<TableKind, keyof AssetTable> = { material: 'materials', tileset: 'tilesets', spriteEffect: 'spriteEffects' };
 
-const tableJson: Record<TableKind, Map<string, unknown>> = { material: new Map(), tileset: new Map() };
-const tableParsed: Record<TableKind, Map<string, object>> = { material: new Map(), tileset: new Map() };
+const tableJson: Record<TableKind, Map<string, unknown>> = { material: new Map(), tileset: new Map(), spriteEffect: new Map() };
+const tableParsed: Record<TableKind, Map<string, object>> = { material: new Map(), tileset: new Map(), spriteEffect: new Map() };
 const tableParsers = new Map<TableKind, (json: any) => object>();
 
-/** How a table kind's JSON becomes its object (assetKinds.ts: Material.parse, Tileset.parse). */
+/** How a table kind's JSON becomes its object (assetKinds.ts: Material.parse, Tileset.parse, SpriteEffect.parse). */
 export function registerAssetParser(kind: TableKind, parse: (json: any) => object): void {
     tableParsers.set(kind, parse);
     registerAssetResolver(kind, id => tableAsset(kind, id));
@@ -111,13 +112,13 @@ function tableAsset(kind: TableKind, id: string): object | null {
         tableParsed[kind].set(id, made);
         return made;
     } catch (e) {
-        Logger.error(`The ${kind} '${id}' in the game's asset table could not be read: ${(e as Error)?.message ?? e}`, 'Script');
+        Logger.error(`The ${kind} '${id}' in the application's asset table could not be read: ${(e as Error)?.message ?? e}`, 'Script');
         return null;
     }
 }
 
 /**
- * Add the entries of `table` to the game's asset table. An id already there keeps its object unless the new
+ * Add the entries of `table` to the application's asset table. An id already there keeps its object unless the new
  * JSON is a different one (Play again after an edit), which replaces it for the fields that resolve next.
  */
 export function registerAssetTable(table: AssetTable | null | undefined): void {
@@ -133,7 +134,7 @@ export function registerAssetTable(table: AssetTable | null | undefined): void {
     }
 }
 
-/** Forget the whole asset table (a new game in the same page). */
+/** Forget the whole asset table (a new application in the same page). */
 export function clearAssetTable(): void {
     for (const kind of Object.keys(TABLE_KEYS) as TableKind[]) {
         tableJson[kind].clear();
@@ -216,7 +217,7 @@ export function resolveAssetFields(node: Node): void {
             if (!isAssetRef(v)) return v;
             const found = resolveAsset(v.$asset, v.id);
             if (!found) reportOnce(`asset:${node.name}:${field}:${v.$asset}:${v.id}`,
-                `'${node.name}': '${field}' names the ${v.$asset} '${v.id}', which this game does not have, so it stays empty.`);
+                `'${node.name}': '${field}' names the ${v.$asset} '${v.id}', which this application does not have, so it stays empty.`);
             return found;
         };
         const value = Array.isArray(entry.stored) ? entry.stored.map(one) : one(entry.stored);

@@ -1,9 +1,9 @@
-// Where an agent's mouse lands when game UI is under it. The UI layer sits over the render canvas, so a player's
-// press on a button reaches the button, and the game's own mouse actions never hear it: an agent's press must go the
-// same way, or play_control could never click a menu and every click on one would also fire the game's Fire. The
-// router works on what `elementFromPoint` finds, which honours pointer-events, so a screen that blocks what is below
-// takes the click exactly as it would from a player. Pure over `emit`, so it is tested with fake elements; play.ts
-// and gameUi.ts give it the page.
+// Where an agent's mouse lands when UI is under it. The UI layer sits over the render canvas, so a player's
+// press on a button reaches the button, and the application's own mouse actions never hear it: an agent's press must go
+// the same way, or play_control could never click a menu and every click on one would also fire the application's Fire.
+// The router works on what `elementFromPoint` finds, which honours pointer-events, so a screen that blocks what is
+// below takes the click exactly as it would from a player. Pure over `emit`, so it is tested with fake elements;
+// play.ts and ui.ts give it the page.
 
 /** The part of an Element the router reads. */
 export interface PointerEl {
@@ -29,7 +29,7 @@ export type PointerEmit = (target: PointerEl, type: string, init: PointerInit) =
 export const UI_ELEMENT = '[data-ui-id]'
 
 export class UIPointerRouter {
-  /** The UI element under the cursor (the innermost one hit), or null over the game. */
+  /** The UI element under the cursor (the innermost one hit), or null over the application. */
   private over: PointerEl | null = null
   /** The UI element each held button was pressed on: it hears the moves and the release, as pointer capture would. */
   private pressed = new Map<number, PointerEl>()
@@ -38,14 +38,14 @@ export class UIPointerRouter {
 
   /**
    * @param hitAt the element at a client point (`document.elementFromPoint`), null when there is none
-   * @param game the render canvas: what is under the cursor when no UI is
+   * @param application the render canvas: what is under the cursor when no UI is
    */
-  constructor(private hitAt: (x: number, y: number) => PointerEl | null, private game: PointerEl, private emit: PointerEmit) {}
+  constructor(private hitAt: (x: number, y: number) => PointerEl | null, private app: PointerEl, private emit: PointerEmit) {}
 
-  /** The UI element at a client point, or null when the game (or anything else) is there. */
+  /** The UI element at a client point, or null when the application (or anything else) is there. */
   uiAt(x: number, y: number): PointerEl | null {
     const hit = this.hitAt(x, y)
-    return hit && hit !== this.game && hit.closest(UI_ELEMENT) ? hit : null
+    return hit && hit !== this.app && hit.closest(UI_ELEMENT) ? hit : null
   }
 
   /** Whether a press of `button` is held on UI. */
@@ -69,8 +69,8 @@ export class UIPointerRouter {
     this.y = y
     const now = this.uiAt(x, y)
     if (now === this.over) return
-    const from = this.over ?? this.game
-    const to = now ?? this.game
+    const from = this.over ?? this.app
+    const to = now ?? this.app
     this.emit(from, 'pointerout', this.init(-1, to))
     this.emit(to, 'pointerover', this.init(-1, from))
     this.over = now
@@ -83,7 +83,7 @@ export class UIPointerRouter {
     if (target) this.emit(target, 'pointermove', this.init(-1))
   }
 
-  /** A button went down at a client point. True when UI took it: the game must not hear it. */
+  /** A button went down at a client point. True when UI took it: the application must not hear it. */
   down(x: number, y: number, button: number): boolean {
     this.cross(x, y)
     const target = this.over
@@ -104,7 +104,7 @@ export class UIPointerRouter {
     this.pressed.delete(button)
     this.cross(x, y)
     this.emit(from, 'pointerup', this.init(button))
-    this.emit(this.over ?? this.game, 'mouseup', this.init(button))
+    this.emit(this.over ?? this.app, 'mouseup', this.init(button))
     if (button === 0 && this.over) {
       const common = commonAncestor(from, this.over)
       if (common?.closest(UI_ELEMENT)) this.emit(common, 'click', this.init(button))
@@ -122,8 +122,8 @@ export class UIPointerRouter {
     if (this.over) {
       const from = this.over
       this.over = null
-      this.emit(from, 'pointerout', this.init(-1, this.game))
-      this.emit(this.game, 'pointerover', this.init(-1, from))
+      this.emit(from, 'pointerout', this.init(-1, this.app))
+      this.emit(this.app, 'pointerover', this.init(-1, from))
     }
   }
 }
@@ -150,7 +150,7 @@ export function domPointerEmit(target: PointerEl, type: string, init: PointerIni
   ;(target as unknown as Element).dispatchEvent(event)
 }
 
-/** The page's `elementFromPoint`, or nothing while the mouse is captured: then every press goes to the game. */
+/** The page's `elementFromPoint`, or nothing while the mouse is captured: then every press goes to the application. */
 export function domHitAt(x: number, y: number): PointerEl | null {
   if (document.pointerLockElement) return null
   return document.elementFromPoint(x, y) as unknown as PointerEl | null

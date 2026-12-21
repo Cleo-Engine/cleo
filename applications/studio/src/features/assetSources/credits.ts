@@ -7,17 +7,17 @@ import type { AssetProvenance } from './types'
 
 // Who made the downloaded assets a project uses, and under which license: the credits. Most of Sketchfab's models
 // are Creative Commons Attribution, whose license asks that whoever meets the work can see who made it; Sketchfab's
-// own terms ask that the attribution of what a user builds and shares reaches everyone who uses it. For a game,
-// that is its players. So a publish writes CREDITS.txt beside the game (MenuBar's runPublish), listing every
-// downloaded asset the game ships, Project ▸ Credits lists them in Studio, and the Publish window warns about the
-// licenses that limit what the game may be (not for sale, no changed versions).
+// own terms ask that the attribution of what a user builds and shares reaches everyone who uses it. For an application,
+// that is its players. So a publish writes CREDITS.txt beside the application (MenuBar's runPublish), listing every
+// downloaded asset the application ships, Project ▸ Credits lists them in Studio, and the Publish window warns about
+// the licenses that limit what the application may be (not for sale, no changed versions).
 //
 // One credit per downloaded asset (its provenance key), however many models, materials and textures the download
-// made. It "ships" when any of them is in the game: what the built game data names (collectPublishedAssetIds, for
-// the file) or, before a build, what the scenes that ship reach through the asset graph (shippedIdsFromGraph, for
-// the window and Project ▸ Credits).
+// made. It "ships" when any of them is in the application: what the built application data names
+// (collectPublishedAssetIds, for the file) or, before a build, what the scenes that ship reach through the asset graph
+// (shippedIdsFromGraph, for the window and Project ▸ Credits).
 
-/** The ids of the models, materials and textures a game ships. */
+/** The ids of the models, materials and textures an application ships. */
 export interface ShippedIds {
   readonly models: ReadonlySet<string>
   readonly materials: ReadonlySet<string>
@@ -28,7 +28,7 @@ export interface SourceCredit {
   /** The download's provenanceKey. */
   readonly key: string
   readonly provenance: AssetProvenance
-  /** Whether the game ships any asset made from it (true when what ships was not asked). */
+  /** Whether the application ships any asset made from it (true when what ships was not asked). */
   readonly ships: boolean
 }
 
@@ -37,8 +37,8 @@ type Provenanced = { readonly id: string; readonly provenance?: AssetProvenance 
 const withProvenance = <T extends Provenanced>(list: readonly T[]) => list.filter(a => !!a.provenance)
 
 /**
- * The downloaded assets a built game's data (buildMultiSceneGameData's output) names: every string in its scenes,
- * templates and asset table that is the id of a library model or material with a provenance (a JSON list in a
+ * The downloaded assets a built application's data (buildMultiSceneAppData's output) names: every string in its
+ * scenes, templates and asset table that is the id of a library model or material with a provenance (a JSON list in a
  * string, `__materialIds`, read too), and the textures whose bytes it carries.
  */
 export function collectPublishedAssetIds(data: any, libs: SourceLibraries): ShippedIds {
@@ -100,7 +100,7 @@ export function shippedIdsFromGraph(roots: readonly string[], dependencies: (key
 
 /**
  * The project's credits: one per downloaded asset, from the provenance its models, materials and textures keep,
- * marked by whether the game ships it when `ships` is given. Sorted by source, then name.
+ * marked by whether the application ships it when `ships` is given. Sorted by source, then name.
  */
 export function sourceCredits(libs: SourceLibraries, ships?: ShippedIds): SourceCredit[] {
   const byKey = new Map<string, { provenance: AssetProvenance; ships: boolean }>()
@@ -146,10 +146,10 @@ export function creditEntry(p: AssetProvenance): string {
 }
 
 /**
- * CREDITS.txt for `game`: the credits that ship, grouped by source under the line each source asks for. Empty
+ * CREDITS.txt for `app`: the credits that ship, grouped by source under the line each source asks for. Empty
  * when nothing downloaded ships (and then no file is written).
  */
-export function creditsText(credits: readonly SourceCredit[], game: { name: string }): string {
+export function creditsText(credits: readonly SourceCredit[], app: { name: string }): string {
   const shipped = credits.filter(c => c.ships)
   if (!shipped.length) return ''
   const groups = new Map<string, SourceCredit[]>()
@@ -159,9 +159,9 @@ export function creditsText(credits: readonly SourceCredit[], game: { name: stri
     groups.set(c.provenance.sourceName, list)
   }
   const out = [
-    `Credits: ${game.name}`,
+    `Credits: ${app.name}`,
     '',
-    'Assets made by others that this game uses, who made them, and the licenses they are used under.',
+    'Assets made by others that this application uses, who made them, and the licenses they are used under.',
   ]
   for (const [sourceName, list] of groups) {
     const heading = list.find(c => c.provenance.sourceCredit)?.provenance.sourceCredit ?? `From ${sourceName}`
@@ -176,7 +176,7 @@ const names = (list: readonly SourceCredit[]) => {
   return list.length > 3 ? `${shown.join(', ')} and ${list.length - 3} more` : shown.join(list.length === 2 ? ' and ' : ', ')
 }
 
-/** The Publish window's lines about the downloaded assets a game ships (PublishCheck's shape: publishChecks.ts). */
+/** The Publish window's lines about the downloaded assets an application ships (PublishCheck's shape: publishChecks.ts). */
 export function licenseChecks(credits: readonly SourceCredit[]): { severity: 'warning' | 'info'; message: string }[] {
   const shipped = credits.filter(c => c.ships)
   if (!shipped.length) return []
@@ -187,9 +187,9 @@ export function licenseChecks(credits: readonly SourceCredit[]): { severity: 'wa
   const noDerivatives = shipped.filter(c => l(c).noDerivatives)
   const shareAlike = shipped.filter(c => l(c).shareAlike)
   if (editorial.length)
-    out.push({ severity: 'warning', message: `${names(editorial)} ${editorial.length === 1 ? 'has' : 'have'} an editorial license: only for news and events of public interest, not for a game.` })
+    out.push({ severity: 'warning', message: `${names(editorial)} ${editorial.length === 1 ? 'has' : 'have'} an editorial license: only for news and events of public interest, not for an application.` })
   if (nonCommercial.length)
-    out.push({ severity: 'warning', message: `${names(nonCommercial)} ${nonCommercial.length === 1 ? 'is' : 'are'} not for commercial use: the game may not be sold or earn money while it ships ${nonCommercial.length === 1 ? 'it' : 'them'}.` })
+    out.push({ severity: 'warning', message: `${names(nonCommercial)} ${nonCommercial.length === 1 ? 'is' : 'are'} not for commercial use: the application may not be sold or earn money while it ships ${nonCommercial.length === 1 ? 'it' : 'them'}.` })
   if (noDerivatives.length)
     out.push({ severity: 'warning', message: `${names(noDerivatives)} may not be shared changed (NoDerivatives): ship ${noDerivatives.length === 1 ? 'it' : 'them'} as downloaded, at the original texture size.` })
   if (shareAlike.length)
@@ -197,7 +197,7 @@ export function licenseChecks(credits: readonly SourceCredit[]): { severity: 'wa
   const credited = shipped.filter(c => l(c).attributionRequired).length
   out.push({
     severity: 'info',
-    message: `CREDITS.txt, beside the game, names the ${shipped.length} downloaded asset${shipped.length === 1 ? '' : 's'} it ships${credited ? ` (${credited} of them must be credited)` : ''}. Keep it with the game.`,
+    message: `CREDITS.txt, beside the application, names the ${shipped.length} downloaded asset${shipped.length === 1 ? '' : 's'} it ships${credited ? ` (${credited} of them must be credited)` : ''}. Keep it with the application.`,
   })
   return out
 }

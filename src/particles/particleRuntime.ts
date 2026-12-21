@@ -243,6 +243,17 @@ export class EmitterRuntime {
         this._random = seededRandom(this.seed ^ 0x9E3779B9);
     }
 
+    /**
+     * Its particles were lost (the GPU state that held them was freed): a playing emitter spawns again from the start
+     * of its cycle, from an empty pool. Anything else is left as it is.
+     */
+    public rewind(): void {
+        if (this._state !== 'playing') return;
+        this.clear();
+        this._state = 'idle';
+        this.play();
+    }
+
     /** Stop spawning; live particles finish their lives. */
     public stop(): void {
         if (this._state === 'playing') this._state = 'stopping';
@@ -443,7 +454,7 @@ export class ParticleSystemRuntime {
 
     private static _stableStep(defs: readonly EmitterDef[]): number {
         // Past 1/30 s a step tunnels through what depth or plane collision is meant to stop. Everything
-        // else (drag, noise, forces) stays well-behaved to 1/20 s, which keeps a game running just under
+        // else (drag, noise, forces) stays well-behaved to 1/20 s, which keeps an application running just under
         // 30 fps at one step a frame instead of two.
         return defs.some(d => activeModule(d, 'collision')) ? 1 / 30 : 1 / 20;
     }

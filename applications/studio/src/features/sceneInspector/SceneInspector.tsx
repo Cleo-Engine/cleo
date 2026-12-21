@@ -1,11 +1,14 @@
 import { useProjectFeatures, experimentalTitle } from '../projectFeatures/featureUi';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { NodeRendererProps, Tree, TreeApi } from 'react-arborist'
+import { NodeRendererProps, Tree, TreeApi, type NodeApi, type RowRendererProps } from 'react-arborist'
 import { experimentalFeatureOfNodeType } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import { CleoEngine, Logger, Node, isEditorOwnedName, isUINodeType } from 'cleo';
 import type { SceneChange } from 'cleo';
 import { NEW_NODE_MIME, addItemTo, findAddItem } from './addCatalog';
+import { carriesScan, scanNodeFor, scanOfDrop } from '../../utils/scanNodes';
+import { carriesVideo, videoOfDrop } from '../video/videoNodes';
+import { nodeForDroppedVideo } from '../video/videoDrop';
 import { noteAdded } from './addPrefs';
 import { twoDOf } from '../options/projectSettings';
 import { TEMPLATE_ID_VAR } from '../../utils/templates';
@@ -17,16 +20,17 @@ import { useElementSize } from '@cleo/app-kit/utils/useElementSize';
 import { useScopedDndManager } from '../../utils/treeDnd';
 import { useTreeFocusGuard } from '../../utils/treeFocusGuard';
 import { Button, TextInput, useContextMenu } from '@cleo/app-kit/ui';
-import { filterSceneTree, nameMatches, type NodeDescription } from './sceneGraphLayout';
-import { Chevron, GameTreeIcon, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField, plainNodeRole } from './sceneNodeParts';
+import { filterSceneTree, nameMatches, pinnedParentCount, scrollClearOfPins, type NodeDescription } from './sceneGraphLayout';
+import { ParentArrowIcon } from './menuIcons';
+import { Chevron, AppTreeIcon, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField, plainNodeRole } from './sceneNodeParts';
 import { LightTintsProvider, useLightTints } from './lightTints';
-import LiveGameTree from './LiveGameTree';
+import LiveAppTree from './LiveAppTree';
 import { useWindowPlay } from '../playWindow/windowPlay';
-import { liveGame, useLiveGame } from '../playWindow/liveGame';
+import { liveApp, useLiveApp } from '../playWindow/liveApp';
 import SceneGraphView, { type GraphMove } from './SceneGraphView';
 import { useSceneNodeActions } from './useSceneNodeActions';
 import { selectSet, setPanelSelection, subscribePanelSelection } from './panelSelection';
-import { addChildRefusal, copyLockApplies, hasEditableChildren, isLockedInCopy, isTemplateNode, restructureRefusal, EDITABLE_CHILDREN_VAR } from '../../utils/copyEditing';
+import { addChildRefusal, copyLockApplies, hasEditableChildren, isLockedInCopy, isTemplateNode, lockedCopiesAround, restructureRefusal, EDITABLE_CHILDREN_VAR } from '../../utils/copyEditing';
 
 /** The panel's two views of one hierarchy. The choice is kept across sessions. */
 type SceneView = 'tree' | 'graph';
@@ -51,7 +55,8 @@ const SCRIPT_MIME = 'text/cleo-script';
  * so they are hidden separately.
  */
 const isHiddenInTree = (node: Node): boolean =>
-  isEditorOwnedName(node.name) || node.name.startsWith('__terrain_chunk__');
+  isEditorOwnedName(node.name) || node.name.startsWith('__terrain_chunk__') || node.name.startsWith('__element_chunk__')
+  || node.name.startsWith('__content_part__');
 
 /** A parent's children as the tree shows them — the index space react-arborist reports drops in. */
 const shownChildren = (node: Node): Node[] => node.children.filter(child => !isHiddenInTree(child));
@@ -64,16 +69,82 @@ const isAncestorOf = (maybeAncestor: Node, node: Node): boolean => {
 /**
  * The faint vertical rules tying a child to its parent: one per level, absolutely positioned and centred
  * on that level's ancestor chevron. Drawn inside the row rather than as padding, so hover and selection
- * fills still sweep the full width.
+ * fills still sweep the full width. `upTo` leaves the parent's own rule out (the selected row draws its arrow there).
  */
-const IndentGuides = ({ level }: { level: number }) => (
+const IndentGuides = ({ level, upTo = level }: { level: number; upTo?: number }) => (
   <>
-    {Array.from({ length: level }, (_, i) => (
+    {Array.from({ length: upTo }, (_, i) => (
       <span key={i} aria-hidden className='absolute inset-y-0 w-px bg-fg/[0.08] pointer-events-none'
             style={{ left: GUTTER + i * INDENT + CHEVRON / 2 }} />
     ))}
   </>
 );
+
+/**
+ * The tree's row element: react-arborist's own, but no wider than the list. Arborist gives every row
+ * `min-width: max-content`, so a long name widened its row past the panel, the name never truncated, and the row's
+ * buttons (the eye, the edit-template pen) scrolled out of sight.
+ */
+function SceneTreeRow({ node, attrs, innerRef, children }: RowRendererProps<NodeDescription>) {
+  return (
+    <div {...attrs} style={{ ...attrs.style, minWidth: 0 }} ref={innerRef}
+         onFocus={(e) => e.stopPropagation()} onClick={node.handleClick}>
+      {children}
+    </div>
+  );
+}
+
+/** A row's text colour and fill: selected, a drop target, or plain (a UI element's tinted). */
+function rowTone(data: NodeDescription, selected: boolean, dropTarget = false): string {
+  // UI elements are tinted so a HUD subtree is distinguishable from world geometry. A SELECTED row drops
+  // the tint for the standard indigo fill and white text: selection must never be ambiguous.
+  return selected ? 'bg-primary/40 text-fg cursor-default'
+    : dropTarget ? 'bg-primary/20 cursor-pointer'
+      : `${isUINodeType(data.type) ? 'text-node-ui ' : 'text-fg '}hover:bg-fg/[0.06] cursor-pointer`;
+}
+
+/**
+ * What a row shows after its indent: the disclosure chevron, the type glyph and name (dimmed while dormant or
+ * off-feature), and the row's buttons. The tree's rows and the pinned parents above them both draw it, so the two
+ * cannot drift apart. `name` replaces the name (the rename field).
+ */
+function SceneRowBody({ data, level, open, onToggle, name }: {
+  data: NodeDescription; level: number; open: boolean; onToggle?: () => void; name?: React.ReactNode;
+}) {
+  // A node of a feature the project leaves out (Project ▸ Features) stays in the scene, but a published application
+  // drops it: the row says so.
+  const offFeature = useProjectFeatures().offFeatureOfNodeType(data.type);
+  const experimental = experimentalFeatureOfNodeType(data.type);
+  return (
+    <>
+      {/* Always occupied, so names line up whether or not a row can be opened. */}
+      <span className='flex items-center justify-center w-[16px] shrink-0 text-muted hover:text-fg z-[1]'
+            onClick={(e) => { e.stopPropagation(); if (data.children.length) onToggle?.(); }}>
+        { data.children.length > 0 && <Chevron open={open} /> }
+      </span>
+      {/* Dormant nodes (spawnOnStart off) read as "present but asleep": the row is dimmed, but stays fully
+          interactive — it is still authored here, and the only way to select it. */}
+      {/* A locked copy's insides, shown while a part of it is selected, are greyed too: selectable, nothing more. */}
+      <div className={`flex items-center min-w-0 flex-1 ${data.spawnOnStart === false || offFeature || data.inLockedCopy ? 'opacity-50' : ''}`}
+           title={[offFeature ? `Not shipped: the ${offFeature.label} feature is off for this project (Project ▸ Features)`
+             : data.spawnOnStart === false ? 'Dormant until a script spawns it' : '',
+             data.inLockedCopy ? 'Inside a placed template: it is as its template has it. Change it in the template, or turn on Editable Children' : '',
+             data.fromTemplate ? 'From its template: it keeps its name and place in the copy' : '',
+             experimental ? experimentalTitle(experimental) : ''].filter(Boolean).join(String.fromCharCode(10)) || undefined}>
+        <NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} role={plainNodeRole(level === 0, data.children.length)}
+                       className='align-middle shrink-0' />
+        { name ?? <span className={`truncate ${offFeature ? 'line-through' : ''} ${data.fromTemplate ? 'italic text-muted' : ''}`}>{data.name}</span> }
+      </div>
+      <NodeControls data={data} />
+    </>
+  );
+}
+
+/** Select `id` in the tree as a click on its row would (Studio's selection follows), and bring its row into view. */
+function selectInTree(tree: TreeApi<NodeDescription>, id: string): void {
+  tree.select(id);
+  void tree.scrollTo(id)?.catch(() => undefined);
+}
 
 /** The tree's rename field: arborist's own submit/reset. */
 function RenameInput({ node }: { node: NodeRendererProps<NodeDescription>['node'] }) {
@@ -81,20 +152,16 @@ function RenameInput({ node }: { node: NodeRendererProps<NodeDescription>['node'
 }
 
 /**
- * One row: type icon, script/template shortcuts, visibility toggle, dormant dimming and UI tint.
+ * One row: type icon, script/template shortcuts, visibility toggle, dormant dimming and UI tint. The selected row
+ * shows an arrow in its parent's guide column that selects the parent.
  * react-arborist's `style` (its indent, as padding) is re-derived below instead of applied, so the row can
  * add its own gutter and paint the guides behind a fill that runs the full width.
  */
 function SceneNodeRow({ node, dragHandle }: NodeRendererProps<NodeDescription>) {
   const data = node.data;
   const selected = node.isSelected;
-  // UI elements are tinted so a HUD subtree is distinguishable from world geometry. A SELECTED row drops
-  // the tint for the standard indigo fill and white text: selection must never be ambiguous.
-  const isUI = isUINodeType(data.type);
-  // A node of a feature the project leaves out (Project ▸ Features) stays in the scene, but a published game
-  // drops it: the row says so.
-  const offFeature = useProjectFeatures().offFeatureOfNodeType(data.type);
-  const experimental = experimentalFeatureOfNodeType(data.type);
+  // The parent this row's arrow selects: any row but the top one has one.
+  const parent = selected && node.level > 0 && node.parent && !node.parent.isRoot ? node.parent : null;
 
   const handleDragStart = (event: React.DragEvent<HTMLDivElement>) => {
     // react-dnd carries moves within the tree; these are for targets outside it (the Assets explorer,
@@ -112,26 +179,39 @@ function SceneNodeRow({ node, dragHandle }: NodeRendererProps<NodeDescription>) 
       style={{ paddingLeft: GUTTER + node.level * INDENT }}
       // The full row height, no margin: the indent guides run unbroken from row to row.
       className={`scene-item group relative flex items-center h-full pr-[6px] rounded-md overflow-hidden whitespace-nowrap ${
-        selected ? 'bg-primary/40 text-fg cursor-default'
-          : node.willReceiveDrop ? 'bg-primary/20 cursor-pointer'
-            : `${isUI ? 'text-node-ui ' : 'text-fg '}hover:bg-fg/[0.06] cursor-pointer`}`}>
-      <IndentGuides level={node.level} />
-      {/* Always occupied, so names line up whether or not a row can be opened. */}
-      <span className='flex items-center justify-center w-[16px] shrink-0 text-muted hover:text-fg z-[1]'
-            onClick={(e) => { e.stopPropagation(); if (data.children.length) node.toggle(); }}>
-        { data.children.length > 0 && <Chevron open={node.isOpen} /> }
-      </span>
-      {/* Dormant nodes (spawnOnStart off) read as "present but asleep": the row is dimmed, but stays fully
-          interactive — it is still authored here, and the only way to select it. */}
-      <div className={`flex items-center min-w-0 flex-1 ${data.spawnOnStart === false || offFeature ? 'opacity-50' : ''}`}
-           title={[offFeature ? `Not shipped: the ${offFeature.label} feature is off for this project (Project ▸ Features)`
-             : data.spawnOnStart === false ? 'Dormant until a script spawns it' : '',
-             data.fromTemplate ? 'From its template: it keeps its name and place in the copy' : '',
-             experimental ? experimentalTitle(experimental) : ''].filter(Boolean).join(String.fromCharCode(10)) || undefined}>
-        <NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} role={plainNodeRole(node.level === 0, data.children.length)} />
-        { node.isEditing ? <RenameInput node={node} /> : <span className={`truncate ${offFeature ? 'line-through' : ''} ${data.fromTemplate ? 'italic text-muted' : ''}`}>{data.name}</span> }
-      </div>
-      <NodeControls data={data} />
+        rowTone(data, selected, node.willReceiveDrop)}`}>
+      <IndentGuides level={node.level} upTo={parent ? node.level - 1 : node.level} />
+      { parent && (
+        <button type='button' title='Select its parent' aria-label='Select its parent'
+                onClick={(e) => { e.stopPropagation(); selectInTree(node.tree, parent.id); }}
+                onDoubleClick={(e) => e.stopPropagation()}
+                className='absolute inset-y-0 z-[1] flex items-center justify-center w-[12px] text-muted hover:text-highlight'
+                style={{ left: GUTTER + (node.level - 1) * INDENT + CHEVRON / 2 - 6 }}>
+          <span className='w-[10px] h-[10px]'><ParentArrowIcon /></span>
+        </button>
+      ) }
+      <SceneRowBody data={data} level={node.level} open={node.isOpen} onToggle={() => node.toggle()}
+                    name={node.isEditing ? <RenameInput node={node} /> : undefined} />
+    </div>
+  );
+}
+
+/**
+ * The selected node's parents pinned at the top of the tree, as sticky headers: each once its own row has scrolled
+ * up out of view (pinnedParentCount), the root never. A click selects that parent and scrolls to its row.
+ */
+function PinnedParents({ parents, width, onSelect }: { parents: readonly NodeApi<NodeDescription>[]; width: number; onSelect: (id: string) => void }) {
+  if (!parents.length) return null;
+  return (
+    <div className='absolute left-0 top-0 z-[2] bg-surface-raised border-b border-fg/10 shadow-sm' style={{ width }}>
+      {parents.map(p => (
+        <div key={p.id} onClick={() => onSelect(p.id)} title={`${p.data.name}: one of the selected node's parents`}
+             style={{ height: ROW_HEIGHT, paddingLeft: GUTTER + p.level * INDENT }}
+             className={`scene-item relative flex items-center pr-[6px] rounded-md overflow-hidden whitespace-nowrap ${rowTone(p.data, false)}`}>
+          <IndentGuides level={p.level} />
+          <SceneRowBody data={p.data} level={p.level} open />
+        </div>
+      ))}
     </div>
   );
 }
@@ -150,14 +230,15 @@ export default function SceneInspector() {
   // `inspectedScene` is the running play scene while Simulating, so the tree shows the live simulation (spawns,
   // despawns, renames). Every structural edit below stays gated on isPlayMode, which Simulate keeps true.
   const { inspectedScene: editorScene, isSimulating, eventEmitter, isPlayMode, editorMode, editingTemplate, templateRootId,
-          attachScriptToNode, activeTab, sceneList, openSceneId, selectedNode, instance, viewDimension, projectSettings } = useCleoEngine()
+          attachScriptToNode, activeTab, sceneList, openSceneId, selectedNode, instance, viewDimension, projectSettings,
+          pointClouds, splatAssets, volumeScanAssets, videoAssets } = useCleoEngine()
   const [ nodes, setNodes ] = useState<NodeDescription | null>(null);
   const [ filter, setFilter ] = useState('');
   // A light's row glyph shows the light's colour (lightTints.tsx).
   const lightTints = useLightTints(editorScene, eventEmitter);
-  // Play in window: the panel can show the running game's tree instead (playWindow/liveGame.ts).
+  // Play in window: the panel can show the running application's tree instead (playWindow/liveApp.ts).
   const windowPlaying = useWindowPlay().active;
-  const liveView = useLiveGame().viewing && windowPlaying;
+  const liveView = useLiveApp().viewing && windowPlaying;
   const filtering = filter.trim() !== '';
   const [ view, setViewState ] = useState<SceneView>(readView);
   const viewRef = useRef(view);
@@ -171,6 +252,8 @@ export default function SceneInspector() {
   // drag-and-drop backend, which would otherwise disable every native drop in Studio (see treeDnd).
   const { ref: viewportRef, element: viewportEl, size } = useElementSize<HTMLDivElement>();
   const dndManager = useScopedDndManager(viewportEl);
+  // How far the tree is scrolled: which of the selected node's parents are pinned above it follows from it.
+  const [ scrollTop, setScrollTop ] = useState(0);
   // Abandoning a rename by clicking into another field must not have the row take the keyboard back.
   useTreeFocusGuard(viewportEl, treeRef);
 
@@ -190,26 +273,39 @@ export default function SceneInspector() {
     templateRootId ? editorScene.getNodeById(templateRootId) : editorScene.root,
     [editorScene, templateRootId]);
 
-  const generateNodeList = useCallback(function build(node: Node): NodeDescription {
-    // Template instance roots collapse to a single leaf row in scene mode, unless their Editable Children is on. The
-    // mode guard is essential: in template mode the tree is rooted at the template's own instance root, which carries
-    // the marker.
-    const templateId = editorMode === 'scene' ? node.getVariable(TEMPLATE_ID_VAR) : undefined;
-    const editableChildren = !!templateId && hasEditableChildren(node);
-    return {
-      id: node.id,
-      name: node.name,
-      type: node.nodeType,
-      visible: node.visible,
-      spawnOnStart: node.spawnOnStart,
-      locked: isLockedSelf(node),
-      templateId,
-      editableChildren,
-      fromTemplate: editorMode === 'scene' && isTemplateNode(node),
-      scriptId: getScriptIdOf(node),
-      children: templateId && !editableChildren ? [] : shownChildren(node).map(build),
-    }
-  }, [editorMode]);
+  // The placed copies the selection is inside of, by a second click into one in the viewport (copyEditing.ts
+  // pickTarget): their locked insides show, greyed and fixed, down to the selected part. As a key, so the tree is
+  // rebuilt only when it moves into, out of or between copies, not on every selection.
+  const selectedObject = selectedNode ? editorScene?.getNodeById(selectedNode) ?? null : null;
+  const openCopiesKey = editorMode === 'scene' ? lockedCopiesAround(selectedObject).map(n => n.id).join(',') : '';
+
+  const generateNodeList = useCallback((top: Node): NodeDescription => {
+    const openCopies = new Set(openCopiesKey ? openCopiesKey.split(',') : []);
+    const build = (node: Node, inLockedCopy: boolean): NodeDescription => {
+      // Template instance roots collapse to a single leaf row in scene mode, unless their Editable Children is on, or
+      // the selection is inside them. The mode guard is essential: in template mode the tree is rooted at the
+      // template's own instance root, which carries the marker.
+      const templateId = editorMode === 'scene' ? node.getVariable(TEMPLATE_ID_VAR) : undefined;
+      const editableChildren = !!templateId && hasEditableChildren(node);
+      const opened = !!templateId && !editableChildren && openCopies.has(node.id);
+      return {
+        id: node.id,
+        name: node.name,
+        type: node.nodeType,
+        visible: node.visible,
+        spawnOnStart: node.spawnOnStart,
+        locked: isLockedSelf(node),
+        templateId,
+        editableChildren,
+        fromTemplate: editorMode === 'scene' && isTemplateNode(node),
+        scriptId: getScriptIdOf(node),
+        ...(inLockedCopy ? { inLockedCopy } : {}),
+        ...(opened ? { openedCopy: true } : {}),
+        children: templateId && !editableChildren && !opened ? [] : shownChildren(node).map(c => build(c, inLockedCopy || opened)),
+      }
+    };
+    return build(top, false);
+  }, [editorMode, openCopiesKey]);
 
   useEffect(() => {
     const rebuild = () => {
@@ -223,7 +319,7 @@ export default function SceneInspector() {
     // Only structural changes (add/remove/rename/visibility) alter the tree; ignore the per-setter
     // transform/material events, or a gizmo drag rebuilds the tree 60x/sec.
     //
-    // Coalesced: one rebuild per burst, not per event. A running game adds and removes nodes all the
+    // Coalesced: one rebuild per burst, not per event. A running application adds and removes nodes all the
     // time (every hit spawns several effects), and each event used to walk the whole tree and re-render
     // it synchronously. While playing the tree only needs to keep up loosely, so it waits longer.
     let pending = 0;
@@ -294,7 +390,8 @@ export default function SceneInspector() {
     // tree already holds it selected (a viewport click's set reaches the tree before the primary does).
     if (revealedRef.current !== selectedNode) {
       revealedRef.current = selectedNode;
-      void tree.scrollTo(selectedNode)?.catch(() => undefined);
+      const id = selectedNode;
+      void tree.scrollTo(id)?.then(() => keepClearOfPins(id)).catch(() => undefined);
     }
     if (tree.selectedIds.has(selectedNode)) return;
     // The row may sit inside a collapsed subtree: scrollTo opens its parents and waits for it to exist,
@@ -308,6 +405,39 @@ export default function SceneInspector() {
     // dndManager/height are in here because the tree renders one pass after this panel does: without them
     // a selection made before it mounted would never reach it.
   }, [selectedNode, nodes, dndManager, size.height]);
+
+  // --- the pinned parents --------------------------------------------------------------------------
+
+  /** `id`'s parents in the tree, outermost first, the top row (the scene's or the template's root) left out. */
+  const parentRowsOf = (tree: TreeApi<NodeDescription>, id: string): NodeApi<NodeDescription>[] => {
+    const chain: NodeApi<NodeDescription>[] = [];
+    for (let p = tree.get(id)?.parent; p && !p.isRoot && p.level > 0; p = p.parent) chain.unshift(p);
+    return chain;
+  };
+
+  /** The selected node's parents pinned above the list now (none in the Graph view, under a rename, or with no selection). */
+  const pinnedParents = (): NodeApi<NodeDescription>[] => {
+    const tree = treeRef.current;
+    if (!tree || !selectedNode || tree.isEditing) return [];
+    const chain = parentRowsOf(tree, selectedNode);
+    return chain.slice(0, pinnedParentCount(chain.map(p => p.rowIndex ?? -1), scrollTop, ROW_HEIGHT));
+  };
+
+  /** Scroll `id`'s row out from under its pinned parents, when a reveal left it there. */
+  const keepClearOfPins = (id: string) => {
+    const tree = treeRef.current;
+    const list = tree?.listEl.current;
+    const row = tree?.get(id)?.rowIndex;
+    if (!tree || !list || row == null) return;
+    const top = scrollClearOfPins(row, parentRowsOf(tree, id).map(p => p.rowIndex ?? -1), list.scrollTop, ROW_HEIGHT);
+    if (top !== list.scrollTop) list.scrollTop = top;
+  };
+
+  /** A pinned parent clicked: selected as its row would be, and its row brought into view. */
+  const selectPinned = (id: string) => {
+    const tree = treeRef.current;
+    if (tree) selectInTree(tree, id);
+  };
 
   // The Graph view's selection. Held here, not in the view, so Delete, F2 and Edit ▸ Delete reach it.
   const [ graphSelected, setGraphSelected ] = useState<ReadonlySet<string>>(() => new Set(selectedNode ? [selectedNode] : []));
@@ -520,7 +650,17 @@ export default function SceneInspector() {
   handleDeleteRef.current = handleDelete;
 
   // The graph's rename gate: the tree's `disableEdit`, inverted.
-  const canEditNode = (id: string) => !(isPlayMode || structureLocked || id === rootId);
+  const canEditNode = (id: string) => !(isPlayMode || structureLocked || id === rootId || insideOpenCopy(id));
+  /** Whether `id` is a row of a locked copy's insides, shown because a part of it is selected. */
+  const insideOpenCopy = (id: string): boolean => {
+    const find = (d: NodeDescription | null): NodeDescription | null => {
+      if (!d) return null;
+      if (d.id === id) return d;
+      for (const c of d.children) { const hit = find(c); if (hit) return hit; }
+      return null;
+    };
+    return !!find(nodes)?.inLockedCopy;
+  };
 
   // --- the right-click menu -------------------------------------------------------------------------
 
@@ -594,7 +734,8 @@ export default function SceneInspector() {
   // What this panel accepts from elsewhere in Studio. Node-to-node moves must NOT be listed: they
   // belong to react-arborist, and leaving them out stops both drag systems acting on one drop.
   const nativeDrag = (types: readonly string[]) =>
-    types.includes(SCRIPT_MIME) ? 'script' : types.includes(NEW_NODE_MIME) ? 'new-node' : null;
+    types.includes(SCRIPT_MIME) ? 'script' : types.includes(NEW_NODE_MIME) ? 'new-node' : carriesScan(types) ? 'scan'
+      : carriesVideo(types) ? 'video' : null;
 
   /*
    * Both handlers run in the CAPTURE phase and stop propagation, so these drags never reach the react-dnd
@@ -633,15 +774,41 @@ export default function SceneInspector() {
       return;
     }
 
-    // A new node from the Add section: parent it under the row it was dropped on, or under the tree root.
-    const item = findAddItem(event.dataTransfer.getData(NEW_NODE_MIME));
+    // A new node from the Add section, or a scan from the Assets explorer: parent it under the row it was dropped on,
+    // or under the tree root.
+    const item = kind === 'new-node' ? findAddItem(event.dataTransfer.getData(NEW_NODE_MIME)) : undefined;
     const parent = targetElement ? editorScene?.getNodeById(targetElement.id) : treeRoot();
-    if (!item || !parent) return;
+    if (!parent || (kind === 'new-node' && !item)) return;
     const closed = copyLockApplies(editorMode, editingTemplate) ? addChildRefusal(parent) : null;
     if (closed) {
       Logger.warn(`Cannot add a node there: ${closed}`, 'Studio');
       return;
     }
+
+    // A point cloud or a splat capture: a node showing it, at its parent's origin (a scan keeps the positions it was
+    // measured at), added and selected as the viewport's drop does.
+    if (kind === 'scan') {
+      const scan = scanOfDrop(event.dataTransfer);
+      const asset = scan ? (scan.kind === 'pointCloud' ? pointClouds : scan.kind === 'volumeScan' ? volumeScanAssets : splatAssets).find(a => a.id === scan.id) : undefined;
+      if (!scan || !asset) return;
+      const node = scanNodeFor(scan.kind, asset.id, asset.name);
+      parent.addChild(node);
+      eventEmitter.emit('SCENE_CHANGED');
+      eventEmitter.emit('SELECT_NODE', node.id);
+      return;
+    }
+    // A video: a Video Screen of its shape at its parent's origin, or, dropped on a UI element, a UI Video in it.
+    if (kind === 'video') {
+      const videoId = videoOfDrop(event.dataTransfer);
+      const asset = videoId ? videoAssets.find(v => v.id === videoId) : undefined;
+      if (!asset) return;
+      const node = nodeForDroppedVideo(asset, isUINodeType(parent.nodeType));
+      parent.addChild(node);
+      eventEmitter.emit('SCENE_CHANGED');
+      eventEmitter.emit('SELECT_NODE', node.id);
+      return;
+    }
+    if (!item) return;
     addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: treeRoot(), copiesLock: copyLockApplies(editorMode, editingTemplate),
                               dimension: viewDimension, twoD: twoDOf(projectSettings) })
       .then(() => noteAdded(item.id)).catch(err => console.error(err));
@@ -704,7 +871,7 @@ export default function SceneInspector() {
 
   return (
     <div className='flex flex-col text-fg bg-surface-raised w-full h-full min-h-[40px] overflow-hidden'
-         /* The Game tree is the running game's: the scene's keys, menu and drops act on the scene, so they are off. */
+         /* The Application tree is the running application's: the scene's keys, menu and drops act on the scene, so they are off. */
          data-node-shortcuts={liveView ? undefined : true}
          onDragOverCapture={liveView ? undefined : handleDragOver} onDropCapture={liveView ? undefined : handleDrop}
          onKeyDownCapture={liveView ? undefined : handleKeyDown}
@@ -725,10 +892,10 @@ export default function SceneInspector() {
           <Button
             variant='ghost' size='icon'
             active={liveView} aria-pressed={liveView}
-            onClick={() => liveGame.setViewing(!liveView)}
-            title={liveView ? 'Back to the scene' : "Game tree: the nodes of the game running in its window, live"}
+            onClick={() => liveApp.setViewing(!liveView)}
+            title={liveView ? 'Back to the scene' : "Application tree: the nodes of the application running in its window, live"}
             className='shrink-0 w-[24px] h-[24px] p-[4px] rounded-md'>
-            <GameTreeIcon />
+            <AppTreeIcon />
           </Button>
         )}
         {!liveView && <Button
@@ -743,7 +910,7 @@ export default function SceneInspector() {
       {/* The graph is deliberately NOT inside viewportRef: the tree's react-dnd backend is scoped to that
           element, and it would cancel the graph's native drops (see treeDnd). */}
       <LightTintsProvider tints={lightTints}>
-      { liveView ? <LiveGameTree filter={filter} />
+      { liveView ? <LiveAppTree filter={filter} />
         : view === 'graph'
         ? <div className='flex-1 min-h-0'>
             <SceneGraphView
@@ -763,7 +930,10 @@ export default function SceneInspector() {
               onMove={handleGraphMove}
               canAddToTemplate={(dragIds, copyId) => !actionsRef.current?.addToTemplateWhy(dragIds, copyId)} />
           </div>
-        : <div ref={viewportRef} className='flex-1 min-h-0'>
+        : <div ref={viewportRef} className='relative flex-1 min-h-0'>
+            {/* Above the list, not in it: the rows scroll under the strip, as under sticky headers. */}
+            <PinnedParents parents={pinnedParents()} width={treeRef.current?.listEl.current?.clientWidth ?? size.width}
+                           onSelect={selectPinned} />
             { dndManager && size.height > 0 &&
               <Tree<NodeDescription>
                 ref={setTreeApi}
@@ -776,6 +946,8 @@ export default function SceneInspector() {
                 openByDefault
                 initialOpenState={treeOpenState}
                 onToggle={handleTreeToggle}
+                onScroll={({ scrollOffset }) => setScrollTop(scrollOffset)}
+                renderRow={SceneTreeRow}
                 selectionFollowsFocus
                 searchTerm={filter}
                 searchMatch={(node, term) => nameMatches(node.data.name, term)}
@@ -783,8 +955,11 @@ export default function SceneInspector() {
                 onMove={handleMove}
                 onRename={handleRename}
                 onDelete={handleDelete}
-                disableEdit={(d) => isPlayMode || structureLocked || d.id === rootId}
+                disableEdit={(d) => isPlayMode || structureLocked || d.id === rootId || !!d.inLockedCopy}
+                // A locked copy's insides, shown while a part of it is selected: they stand where the template puts them.
+                disableDrag={(d) => !!d.inLockedCopy}
                 disableDrop={({ parentNode, dragNodes }) => isPlayMode || structureLocked || !editorScene?.getNodeById(parentNode.id)
+                  || !!parentNode.data.inLockedCopy || !!parentNode.data.openedCopy
                   // ONTO a placed copy (it shows no children, so any drop in it is onto it): its template takes them. A copy
                   // whose children are editable takes them itself.
                   || (!!parentNode.data.templateId && !parentNode.data.editableChildren && !!actionsRef.current?.addToTemplateWhy(dragNodes.map(d => d.id), parentNode.id))}

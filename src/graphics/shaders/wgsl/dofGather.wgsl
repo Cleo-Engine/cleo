@@ -19,6 +19,13 @@ struct DofGatherUniforms {
     /** The CoC clamp, expressed in HALF-resolution pixels — this pass works in that grid. */
     u_maxCocHalfPx: f32,
     u_texelSize: vec2<f32>,
+    /**
+     * The iris (core/physicalCamera.ts ApertureShape): blades (0 = a circle), the radius of a rounded blade's arc
+     * (0 = straight blades) and how far behind the centre that arc's centre sits, all over the opening's radius.
+     */
+    u_aperture: vec3<f32>,
+    /** An anamorphic lens's squeeze: the bokeh is this much narrower than it is tall. 1 = round. */
+    u_squeeze: f32,
 };
 @group(1) @binding(0) var<uniform> u_dofGather: DofGatherUniforms;
 
@@ -26,6 +33,25 @@ struct DofGatherUniforms {
 const TAPS: i32 = 48;
 /** 2.39996… — the golden angle, in radians. */
 const GOLDEN_ANGLE: f32 = 2.3999632;
+const PI: f32 = 3.14159265;
+
+/**
+ * How far the iris's edge is in the direction `a` (radians), over its radius: 1 at the corners. Each blade is a
+ * chord (straight) or an arc of the wide-open circle (rounded), centred on the blade's normal.
+ */
+fn irisBoundary(a: f32) -> f32 {
+    let blades = u_dofGather.u_aperture.x;
+    if (blades < 3.0) { return 1.0; }
+    let sector = 2.0 * PI / blades;
+    let half = 0.5 * sector;
+    // The angle from the nearest blade's normal, in -half..half.
+    let phi = a - sector * floor(a / sector + 0.5);
+    let arc = u_dofGather.u_aperture.y;
+    if (arc <= 0.0) { return cos(half) / cos(phi); }
+    let c = u_dofGather.u_aperture.z;
+    let s = sin(phi);
+    return -c * cos(phi) + sqrt(max(0.0, arc * arc - c * c * s * s));
+}
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
@@ -48,7 +74,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let t = (f32(i) + 0.5) / f32(TAPS);
         let r = sqrt(t) * radius;
         let a = f32(i) * GOLDEN_ANGLE;
-        let offset = vec2<f32>(cos(a), sin(a)) * r;
+        // Shaped like the iris, and narrowed by an anamorphic squeeze: the tap keeps its place in the disc
+        // (`r`, what its reach is tested against below), only its position follows the opening's shape.
+        var offset = vec2<f32>(cos(a), sin(a)) * (r * irisBoundary(a));
+        offset.x = offset.x / max(1.0, u_dofGather.u_squeeze);
 
         // Explicit LOD: this is a loop, so the sample sits in non-uniform control flow as far as the
         // compiler is concerned, and an implicit derivative there is undefined in WGSL.

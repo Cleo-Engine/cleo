@@ -70,10 +70,11 @@ export function BakePanel({ params, setParams, output, liveFrames, running, onBa
           <span className='text-ui-xs text-muted pr-1'>View</span>
           {Array.from({ length: views.count }, (_, k) => {
             const d = viewDirection(views.set, k);
-            const label = d.pitch >= 90 ? 'Top' : `${d.pitch ? '45° ' : ''}${Math.round(((d.yaw % 360) + 360) % 360)}°`;
+            const yaw = Math.round(((d.yaw % 360) + 360) % 360), up = Math.round(d.pitch);
+            const label = up >= 90 ? 'Top' : `${up ? `${up}° ` : ''}${yaw}°`;
             return (
               <button key={k} onClick={() => setView(k)}
-                      title={d.pitch >= 90 ? 'Seen from straight above' : `Seen from ${d.pitch ? '45° up, ' : 'eye level, '}${Math.round(d.yaw)}° round`}
+                      title={up >= 90 ? 'Seen from straight above' : `Seen from ${up ? `${up}° up, ` : 'eye level, '}${yaw}° round`}
                       className={`h-[22px] px-1.5 rounded text-ui-xs tabular-nums cursor-pointer ${k === shownView ? 'bg-primary/25 text-fg' : 'text-muted hover:bg-surface-raised hover:text-fg'}`}>
                 {label}
               </button>

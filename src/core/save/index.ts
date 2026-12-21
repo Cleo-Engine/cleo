@@ -1,9 +1,9 @@
-// Saving and loading game state. Scripts use `SaveGame`; hosts (the player, Studio's play mode) build
+// Saving and loading application state. Scripts use `Saves`; hosts (the player, Studio's play mode) build
 // runtime scenes through `parseRuntimeScene` and install a store with `setSaveStore`.
 
-export { SaveGame, setSaveStore, getSaveStore } from './saveGame';
-export type { SaveOptions, LoadOptions, SaveStoreOptions } from './saveGame';
-export { parseRuntimeScene, resetSaveSession, beginSaveSessionFrom, captureOutgoing, sessionPlayTime } from './session';
+export { Saves, setSaveStore, getSaveStore } from './saves';
+export type { SaveOptions, LoadOptions, SaveStoreOptions } from './saves';
+export { parseRuntimeScene, parseRuntimeSceneSliced, resetSaveSession, beginSaveSessionFrom, captureOutgoing, sessionPlayTime } from './session';
 export { captureScene } from './capture';
 export {
     createMemorySaveStore, createIndexedDbSaveStore, createBridgeSaveStore, createTextSaveStore, SAVES_CHANNEL,

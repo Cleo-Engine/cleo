@@ -5,7 +5,7 @@ import { Body, Sphere, Vec3 } from 'cannon-es';
 import { PhysicsSystem } from '../src/physics/physicsSystem';
 import { Ragdoll } from '../src/physics/ragdoll';
 
-// The game must cover the same ground at any frame rate. Physics used to keep its own clock (cannon's
+// The application must cover the same ground at any frame rate. Physics used to keep its own clock (cannon's
 // accumulator, capped at 5 substeps and abandoned after 16.7 ms of wall time, remainder discarded), so
 // a heavy or slow frame silently simulated LESS time than the scripts and the animator advanced by: a
 // character whose run/sprint blend is driven by measured speed walked at low fps. These pin the rule

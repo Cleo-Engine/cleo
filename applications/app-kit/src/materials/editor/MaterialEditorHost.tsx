@@ -6,6 +6,14 @@ import type { ModelNode } from 'cleo';
 // editor where the app has one. Studio provides its own bus, its atlas import and its shader editor; the Creator
 // its bus and an upload that keeps the image with the Material asset being edited.
 
+/** A video a texture slot can show: its picture is the texture `video:<id>` (engine core/assets/videoSources.ts). */
+export interface MaterialEditorVideo {
+  id: string;
+  name: string;
+  /** A small frame of it, as a data URL. */
+  thumbnail?: string | null;
+}
+
 /** The part of an app's event bus the editor uses. */
 export interface MaterialEditorBus {
   emit(event: string, ...args: unknown[]): unknown;
@@ -22,6 +30,8 @@ export interface MaterialEditorHostValue {
   upload?: (file: File) => Promise<string | null>;
   /** The custom (shader) material's editor, where the app has one; absent, a custom material shows only its type. */
   renderCustom?: (node: ModelNode, submesh: number) => ReactNode;
+  /** The app's videos, offered by the texture picker as `video:<id>` (Studio's video assets). Absent: none. */
+  videos?: readonly MaterialEditorVideo[];
 }
 
 const Host = createContext<MaterialEditorHostValue | null>(null);

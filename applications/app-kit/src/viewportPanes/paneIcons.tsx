@@ -69,6 +69,16 @@ export const PRESET_ICONS: Record<PanePreset, Icon> = {
   right: cube('right'),
 };
 
+/** A camera of the scene's own (the application's, a security camera): a film camera body and its lens. */
+export const SceneCameraIcon: Icon = () => (
+  <Glyph strokeWidth='1.6'>
+    <rect x='2.5' y='7.5' width='13' height='10' rx='1.5' />
+    <path d='M15.5 11 21.5 7.5v10l-6-3.5Z' />
+    <circle cx='6.5' cy='5' r='2' />
+    <circle cx='11.5' cy='5' r='2' />
+  </Glyph>
+);
+
 // --- Pane toggles ----------------------------------------------------------------------------------
 
 /** Realtime: a pulse, the pane redrawn live every frame. */

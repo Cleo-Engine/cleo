@@ -1,20 +1,20 @@
 # Rendering from script
 
 Materials, lights, cameras and post-processing at runtime. Most of this is authored rather than
-scripted; come here when a game needs to *change* the look — a damage flash, a night falling, a
+scripted; come here when an application needs to *change* the look — a damage flash, a night falling, a
 scope overlay.
 
 ## Render settings
 
 ```ts
-Game.getRenderSettings(): RenderSettings | undefined
-Game.updateRenderSettings(settings: Partial<RenderSettings>): void
+App.getRenderSettings(): RenderSettings | undefined
+App.updateRenderSettings(settings: Partial<RenderSettings>): void
 ```
 
 Partial-safe, so you write only what you are changing:
 
 ```ts
-Game.updateRenderSettings({ saturation: 0.4, vignetteStrength: 0.6 })
+App.updateRenderSettings({ saturation: 0.4, vignetteStrength: 0.6 })
 ```
 
 Every field is in [Render settings](../reference/render-settings.md).
@@ -27,7 +27,7 @@ undoes it in Studio.
 ```ts
 onUpdate(delta: number) {
   const t = this.progress                       // 0 at dusk, 1 at dawn
-  Game.updateRenderSettings({
+  App.updateRenderSettings({
     saturation:       lerp(0.7, 1.0, t),
     vignetteStrength: lerp(0.55, 0.15, t),
   })
@@ -41,7 +41,7 @@ Saturation and vignette are cheap and safe to write every frame.
 > `exposureCompensationCurve` (`[ev100, stops]` keys on the metered EV), set once:
 >
 > ```ts
-> Game.updateRenderSettings({ exposureCompensationCurve: [[-2, -2.5], [4, -1.75], [9, -0.5], [12, 0]] })
+> App.updateRenderSettings({ exposureCompensationCurve: [[-2, -2.5], [4, -1.75], [9, -0.5], [12, 0]] })
 > ```
 >
 > With auto-exposure on, the renderer ignores `exposure` entirely. And `exposureMinEV` is a
@@ -241,14 +241,14 @@ reads as moving, and the world sliding past as still. Both are zero on the first
 naming either helper makes the renderer draw the buffer even with TAA and motion blur off; only such a
 material gets it, so no other material's WGSL changes.
 
-On WebGPU, a published game has no GLSL translator: a custom material renders from the WGSL saved
+On WebGPU, a published application has no GLSL translator: a custom material renders from the WGSL saved
 with it (`compiledWgsl`), which the material inspector writes when it compiles the shader, and which is
 ignored if the source or the engine prelude changed since (`compiledWgslHash`). Play in Studio
 translates a camera's screen materials afresh, so they draw there either way; open the material once to
 save a current translation before publishing.
 
-A screen material's shader is built when a camera first shows it, which for a game camera is Play. On
-WebGPU that build happens in the background: the game starts at once, and the effect appears when its
+A screen material's shader is built when a camera first shows it, which for an application camera is Play. On
+WebGPU that build happens in the background: the application starts at once, and the effect appears when its
 shader is ready (a few seconds for a large one, longer the first time on an older GPU driver).
 
 > A custom material's `type` is a **content hash of its shader source**, so it changes on every
@@ -328,6 +328,30 @@ cam.postChain = [...]
 A camera that names a focus target measures the distance to that node and ignores
 `dofFocusDistance`.
 
+### Physical cameras
+
+A [`PhysicalCameraNode`](../reference/node-types.md#physicalcameranode--physicalcamera) is set as a real camera is.
+Its picture follows from its settings: the angle of view, the exposure, the depth of field and its bokeh, the
+motion blur, the vignetting, the noise and the white balance.
+
+```ts
+const cam = this.findNode('Camera') as PhysicalCameraNode
+cam.focalLength = 85            // mm
+cam.aperture = 1.8              // f/1.8: shallow focus, and more light
+cam.shutterSpeed = 1 / 50       // seconds: more light, longer motion blur
+cam.iso = 400
+cam.ndFilter = 3                // ND8, to shoot wide open in sunlight
+cam.focusDistance = 2.5         // m, unless cam.focusTarget is set
+cam.whiteBalance = 3200         // K: tungsten white, daylight blue
+```
+
+The exposure is manual, so the camera never adapts by itself. Its light meter still reads the scene. Expose by it
+by moving ISO, the shutter or the aperture:
+
+```ts
+if (Number.isFinite(cam.meteredEv100)) cam.iso *= Math.pow(2, -cam.exposureLevel)
+```
+
 ### Post-processing chain
 
 The chain is the **middle** of the pipeline only — `compose`, `exposure` and `present` are fixed
@@ -351,6 +375,30 @@ matters because the position is authored data you do not want to lose by togglin
 
 Screen materials run in camera order and only for the **active** camera.
 
+## Outlining nodes
+
+A script outlines nodes with the outline Studio draws round its selection: a full border round what is selected, a
+thin one with a faint fill round what is pointed at. A node is outlined with everything it draws under it, so a
+template copy of two models is outlined as one shape, and an outline shows through what stands in front of it.
+
+```ts
+scene.setHighlight(selected: Node | Node[] | null, hovered?: Node | null): void   // replaces the last call's
+scene.clearHighlight(): void
+scene.highlighted: Node[]                 // the selected ones still in the scene, the brightest first
+scene.highlightedHover: Node | null
+scene.highlightColor: [r, g, b] | null    // as shown on screen, 0..1; null for the standard colour
+```
+
+```ts
+onUpdate() {
+  const hit = Input.mouse.pick()
+  this.scene.setHighlight(this.picked ? [this.picked] : [], hit?.node ?? null)
+}
+```
+
+The first node selected is drawn brightest, the others a shade darker. A node that leaves the scene stops being
+outlined. In Studio's Play, a node Studio has selected keeps its own outline beside the script's.
+
 ## Textures
 
 ```ts
@@ -361,6 +409,24 @@ TextureManager.Instance.removeTexture(id: string): void
 
 Channel-packed maps (metallic/roughness/occlusion combined) are **engine-owned**: their ids are
 identified by `isDerivedTextureId` and they are never assignable or serializable.
+
+### Compressed and streamed textures
+
+A published application's textures are KTX2 files (Basis Universal), converted on load to the GPU's own block format and
+streamed a mip level at a time ([Publishing](../studio/publishing.md)). A script can load one of its own:
+
+```ts
+// A KTX2 file in memory, or its bytes still on the way (then `index` says what it is).
+TextureManager.Instance.addCompressedTexture(bytes, config?, id?, index?): { id: string; loaded: Promise<boolean> }
+// A KTX2 file read a range at a time: its small levels first, then as large as it is drawn on screen.
+TextureManager.Instance.addStreamedTexture(index, { read(offset, length) }, config?, id?, { maxSize? }?)
+TextureManager.Instance.streamer.stats()   // what streamed textures hold, want and are reading
+```
+
+`index` is the file's level index, read from its first bytes with `readKtx2Index` (`cleo/graphics/ktx2/ktx2Index`).
+Both need the transcoder a published application installs; in Studio it is installed too. A compressed texture keeps no
+pixels: it has no `data`, and a loading screen or splash showing it as an image gets a PNG of its largest level. To show a texture from an address
+in a material, a [Data Binding](../studio/data.md#textures-from-data) is simpler: it reads images and KTX2 files alike.
 
 ## Screenshots
 

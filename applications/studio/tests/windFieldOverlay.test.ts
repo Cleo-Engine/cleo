@@ -215,10 +215,12 @@ describe('when it is up', () => {
     expect(windOverlayWanted(false, particlesOnly, scene)).toBe(true)
   })
 
-  it('a wind source alone (no Wind node) is enough to draw', () => {
+  it('draws nothing without a Wind node, whatever moves the air', () => {
     const scene = newScene()
-    scene.addNode(new ForceFieldNode('whirl', { kind: 'vortex', affectsWind: true }))
-    expect(windOverlayWanted(true, null, scene)).toBe(true)
+    const whirl = new ForceFieldNode('whirl', { kind: 'vortex', affectsWind: true })
+    scene.addNode(whirl)
+    expect(windOverlayWanted(true, null, scene)).toBe(false)
+    expect(windOverlayWanted(false, whirl, scene)).toBe(false)
   })
 
   it('builds once, writes every layer each frame, and drops cleanly', () => {

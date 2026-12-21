@@ -1,4 +1,5 @@
-import { Scene, Node, CameraNode, AnimatedSpriteNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
+import { Scene, Node, CameraNode, isCameraType, AnimatedSpriteNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
+
 import { refreshInstancedPrototypes } from '../features/instancedModels/instancedModelOps'
 import { parseMusic } from 'cleo'
 import { linkMusicToNode } from './musicAssets'
@@ -22,6 +23,7 @@ import { captureAnimationState, restoreAnimationState, applyIkRig, applySockets,
 import { disposeModelSubtree, ModelNode } from 'cleo'
 import { reembedMachine } from './animationControllers'
 import { reembedParticleSystems } from './particleSystems'
+import { reembedSpriteEffects, spriteEffectIdsInScene, detachSpriteEffect } from './spriteEffects'
 import { reembedSequences, sequenceNodesOf } from './sequenceAssets'
 
 // Pull-based cross-scene propagation: re-resolves every asset link a stored scene carries (__materialId /
@@ -345,6 +347,7 @@ export function resyncScene(
     const machineLibs = {
       controllers: libs.animControllers, boneMasks: libs.boneMasks, poses: libs.poseAssets,
       animationFields: libs.animationFields ?? [],
+      ...(libs.motionDatabases ? { motionDatabases: libs.motionDatabases } : {}),
     }
     for (const node of Array.from(scene.nodes)) {
       if (!(node instanceof ModelNode) || !node.animator) continue
@@ -388,7 +391,7 @@ export function resyncScene(
       if (!asset) { unlinkMaterialAt(node, slot); changed = true }
       else if (changedSince('material', matId, hashOf(asset))) { applyMaterialAsset(node, asset, slot); changed = true }
     }
-    if (node.nodeType === 'camera') {
+    if (isCameraType(node.nodeType)) {
       const cam = node as CameraNode
       const ids = getScreenMaterialIds(cam)
       if (ids.length) {
@@ -462,6 +465,13 @@ export function resyncScene(
       if (node.particleSystemId && !known.has(node.particleSystemId)) { node.particleSystemId = null; changed = true }
     }
     if (reembedParticleSystems(scene, libs.particleSystems)) changed = true
+  }
+
+  // --- Sprite effects: the same pull-side refresh of each linked Sprite Effect node ---
+  if (libs.spriteEffects) {
+    const known = new Set(libs.spriteEffects.map(e => e.id))
+    for (const id of spriteEffectIdsInScene(scene)) if (!known.has(id) && detachSpriteEffect(scene, id)) changed = true
+    if (reembedSpriteEffects(scene, libs.spriteEffects)) changed = true
   }
 
   // --- Sequences: the same pull-side refresh of each linked Sequence node's timeline ---

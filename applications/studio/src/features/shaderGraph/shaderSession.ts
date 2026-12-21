@@ -187,7 +187,7 @@ export class ShaderSession {
       // Must be stamped AFTER refreshType: `compiledWgslType` records the hash this WGSL came from.
       this.mat.compiledWgsl = res.wgsl
       this.mat.compiledWgslType = res.wgsl ? this.mat.type : null
-      // What a published game (no translator) checks before trusting the stored WGSL.
+      // What a published application (no translator) checks before trusting the stored WGSL.
       this.mat.compiledWgslHash = res.wgsl ? customWgslHash(this.mat.renderMode, src, this.mat.uniforms) : null
     }
     this.compiledUniforms = uniformSig(this.mat.uniforms)

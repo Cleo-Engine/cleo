@@ -65,8 +65,8 @@ Everything below Aim is shown only when the source is AI.
 
 ### Actions (player source)
 
-Shown for the Player source: the input action behind each of **Move**, **Look**, **Jump**, **Sprint**
-and **Crouch**. These are **action names**, not keys. What drives them is authored in the
+Shown for the Player source: the input action behind each of **Move**, **Look**, **Jump**, **Sprint**,
+**Walk** and **Crouch**. These are **action names**, not keys. What drives them is authored in the
 [Input panel](input.md), so a player can rebind anything and the controller keeps working. Leave one
 empty to leave it unbound.
 
@@ -76,6 +76,7 @@ empty to leave it unbound.
 | **Look** | The action that turns the aim. |
 | **Jump** | The action that jumps (a vehicle's hand brake). |
 | **Sprint** | The action held to run. |
+| **Walk** | The action held to walk slowly, at the Character's **Slow walk** speed. Empty (the default): no slow walk. |
 | **Crouch** | The action held to crouch (pressed to crouch, and again to stand, with **Crouch toggles** on). |
 | **Crouch toggles** | On: a press of Crouch crouches and the next stands, a sprint or a jump standing it up too. Off: it crouches while the action is held. A Character crouches only with a crouch height set. |
 
@@ -86,7 +87,7 @@ yaw, which is what makes movement camera-relative.
 
 | Field | Meaning |
 |---|---|
-| **Basis** | **Camera rig under the character** (the first Camera Rig found walking the character's children — the usual third-person setup), **A specific node** (picked below it), or **World** (yaw 0, so movement is world-relative — what a top-down game wants). |
+| **Basis** | **Camera rig under the character** (the first Camera Rig found walking the character's children — the usual third-person setup), **A specific node** (picked below it), or **World** (yaw 0, so movement is world-relative — what a top-down application wants). |
 | **Node** | With **A specific node**: the node whose yaw is the aim. |
 | **Drive the camera rig** | Push the look input into that rig. On by default; leave it on unless something else already drives the rig, or the camera turns at double speed. Not shown for World. |
 
@@ -197,7 +198,7 @@ no brain, the **Goal** section above is in charge.
 ## Navigation meshes
 
 The walkable surface AI pathfinds over, baked from the scene's colliders and terrain inside the
-node's box. Add **Gameplay ▸ Nav Mesh**, size its box, and press **Bake**.
+node's box. Add **Logic ▸ Nav Mesh**, size its box, and press **Bake**.
 
 In the viewport a navmesh is selected by its green icon, at the node's position. Clicking anywhere
 else inside its box (the landscape it covers) selects what you clicked, not the navmesh. It can also be
@@ -276,18 +277,21 @@ What does not carve:
 
 ### The preview
 
-While a navmesh node is selected you get two overlays:
+While a navmesh node is selected, and only then, you get three overlays:
 
 - a **wireframe box** showing the bake volume — cyan when bounded, dimmed and covering the whole
   level when unbounded,
-- a **cyan translucent surface** showing what is currently walkable.
+- a **light-blue translucent surface** showing what is walkable now, which is what a bake would keep,
+- the **bake** itself, a translucent **orange** surface over the light blue (no wireframe).
+
+Where the bake covers the floor it hides the light blue, so after the level changes, the light blue that
+still shows is exactly what is walkable but not baked yet: a new floor, a moved wall's old footprint.
+Re-bake and it turns orange. Orange with nothing walkable under it is baked floor that is gone or
+blocked now. There is no eye-menu entry for any of this: selecting the node is how you see it.
 
 The preview runs the **same walkability test the bake does**, so it cannot disagree with the result.
-Above a triangle cap it switches off and the panel says how many triangles it skipped — the box is
-still drawn.
-
-The separate **Navigation mesh** entry in the debug eye menu controls the *baked* wireframe, which
-is independent of this selection-time preview.
+Above a triangle cap it switches off and the panel says how many triangles it skipped — the box and the
+bake are still drawn.
 
 ### 2D navigation
 
@@ -302,9 +306,9 @@ flier); **Clear** discards the graph; **Fit** sizes the box round the level's ti
 for jumps. With no box (a width or height of 0) the bake covers the whole level. The panel says when the tiles, the
 colliders, the box or the agent have changed since the bake: re-bake then.
 
-In the 2D view the selected box has grips to size it, and the **Navigation mesh** entry in the eye menu draws the
-baked graph: a tick on every point an agent can stand on, the walks along the surfaces (cyan), the jumps as arcs
-(amber) and the drops off ledges (violet), or a flier's open air as its outline.
+In the 2D view the selected box has grips to size it, and the selected node draws its baked graph: a tick on
+every point an agent can stand on, the walks along the surfaces (cyan), the jumps as arcs (amber) and the drops
+off ledges (violet), or a flier's open air as its outline.
 
 | Field | Meaning |
 |---|---|
@@ -360,4 +364,4 @@ an agent thinks it is doing.
 
 ## See also
 
-[AI brains](ai-brains.md) · [AI (scripting)](../scripting/ai.md) · [Characters and controllers](../scripting/characters-and-controllers.md) · [Dungeon example](../../examples/dungeon/docs/SOULS_DEMO.md)
+[AI brains](ai-brains.md) · [AI (scripting)](../scripting/ai.md) · [Characters and controllers](../scripting/characters-and-controllers.md)

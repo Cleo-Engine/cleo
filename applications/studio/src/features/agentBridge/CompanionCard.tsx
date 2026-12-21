@@ -9,7 +9,7 @@ import {
 
 // What Studio says while it has no agent host to link to and cannot start one itself: web Studio and the
 // installed desktop app, whose host is the Cleo Companion (companion.ts). Shown in the Agent chip's popover and in
-// the Claude panel. It tells what the link is waiting for -- the user to connect, the companion to run, the user's
+// the Agent window. It tells what the link is waiting for -- the user to connect, the companion to run, the user's
 // answer in the companion -- and offers what fits: Connect, the companion's start link, its download.
 
 const LINK = 'text-highlight underline-offset-2 hover:underline'
@@ -57,7 +57,7 @@ export default function CompanionCard({ onAction }: { onAction?: () => void }) {
     return (
       <div className='flex flex-col gap-2'>
         <div className='text-fg'>Install the Cleo Companion</div>
-        <div className='text-dim'>The MCP server and Claude Code run in the Cleo Companion, a small app beside Studio.</div>
+        <div className='text-dim'>The MCP server and the agents run in the Cleo Companion, a small app beside Studio.</div>
         {downloadLine ?? <div className='text-dim break-words'>{host.error}</div>}
         <div><Button size='sm' variant='primary' onClick={connect}>Check again</Button></div>
       </div>

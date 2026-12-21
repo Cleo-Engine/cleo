@@ -436,14 +436,12 @@ export function sourceGlyph(sources: ArrayLike<number>, index: number): { kind: 
 
 /**
  * Whether the overlay should be up: the eye menu's switch, or a selection that is about the wind — the
- * Wind node, or a Force Field that moves the air — in a scene that has any wind to draw.
+ * Wind node, or a Force Field that moves the air — in a scene that has a Wind node. Without one there is no
+ * wind field to show (and the eye menu has no Wind field row).
  */
 export function windOverlayWanted(show: boolean, selected: Node | null, scene: Scene): boolean {
-  const aboutWind = selected instanceof WindNode || (selected instanceof ForceFieldNode && selected.affectsWind);
-  if (!show && !aboutWind) return false;
-  if (scene.wind) return true;
-  for (const f of scene.forceFields) if (f.affectsWind) return true;
-  return false;
+  if (!scene.wind) return false;
+  return show || selected instanceof WindNode || (selected instanceof ForceFieldNode && selected.affectsWind);
 }
 
 /** Builds a layer's line node (injectable for tests). */

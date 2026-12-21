@@ -20,7 +20,7 @@ import { ByteReader, ByteWriter } from '../bytes';
 import { FIRST_APP_TYPE } from '../session/messages';
 import type { Animator } from '../../animation/animator';
 import type { Node } from '../../core/scene/nodes/node';
-import type { HostPeer, HostSession } from '../session/hostSession';
+import type { HostSession } from '../session/hostSession';
 import type { PeerSession } from '../session/peerSession';
 import type { SyncHost } from './syncHost';
 import type { SyncPeer } from './syncPeer';

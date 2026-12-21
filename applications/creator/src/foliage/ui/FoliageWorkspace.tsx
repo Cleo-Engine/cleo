@@ -5,7 +5,7 @@ import { useCreatorEngine } from '../../app/CreatorEngine';
 import { creatorZoomContext } from '../../app/zoomPick';
 import { CreatorWorkspace, ViewportOverlay } from '../../app/workspace';
 import { downloadAll } from '../../core/download';
-import { createCreatorAsset, useCreatorAsset, type TabStart } from '../../core/useCreatorAsset';
+import { BakeButton, createCreatorAsset, useCreatorAsset, type TabStart } from '../../core/useCreatorAsset';
 import { applyPreset, presetsFor } from '../foliagePresets';
 import { useStageCapture } from '../../core/stageCapture';
 import type { CreatorFile } from '@cleo/app-kit/creatorLibrary';
@@ -28,15 +28,14 @@ import { ExportPanel, FoliageStageExtra, LodPanel, MaterialsPanel, ParametersPan
 // weather in the viewport's Stage menu. Files are named after the saved asset (`untitled` on Scratch).
 //
 // Generation runs in a worker on every edit (debounced), and the preview loads the exact .glb files the
-// export would write -- through the engine's importer -- so there is no "export to see it".
+// export would write -- through the engine's importer -- so there is no "export to see it". The asset in the library
+// (what Studio receives) changes only on Bake: an edit is kept with it, marked unbaked (core/useCreatorAsset.tsx).
 
 const DOC_KEY = 'cleo_creator_foliage_doc_v1';
 const STAGE_KEY = 'cleo_creator_foliage_stage_v1';
 /** Variants saved before they were library assets: moved into the library once (see the workspace). */
 const VARIANTS_KEY = 'cleo_creator_foliage_variants_v1';
 const REBUILD_DEBOUNCE_MS = 180;
-/** A saved tree's impostor is re-baked once edits pause this long (a bake costs a second or two). */
-const IMPOSTOR_IDLE_MS = 3000;
 /** Private files of a saved asset: `override/<texture key>/<gl|dx>/<file name>`. */
 const OVERRIDE_PREFIX = 'override/';
 const SAVE_DEBOUNCE_MS = 250;
@@ -90,6 +89,7 @@ export function FoliageWorkspace() {
   const [seedHistory, setSeedHistory] = useState<number[]>([doc.seed]);
   const [impostorPreview, setImpostorPreview] = useState<{ albedoUrl: string; normalUrl: string } | null>(null);
   const exportJob = useGeneration({ title: 'Exporting the foliage' });
+  const bakeJob = useGeneration({ title: 'Baking the foliage' });
 
   const client = useRef<FoliageClient | null>(null);
   const stageRef = useRef<FoliageStage | null>(null);
@@ -158,7 +158,6 @@ export function FoliageWorkspace() {
         await stageRef.current?.show(result, copies);
         builtFrom.current = from;
         setBuild(result);
-        publishBuild(result, from);
         if (framedKind.current !== doc.kind) frameAsset(result);
       } catch (e) {
         console.error(e);
@@ -203,58 +202,61 @@ export function FoliageWorkspace() {
   };
   useEffect(() => () => { for (const o of Object.values(overrides)) if (o) URL.revokeObjectURL(o.url); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // --- The saved asset: every build of it goes to the Creator library, which Studio follows. ---
-  const docRef = useRef(doc);
-  docRef.current = doc;
+  // --- The asset: an edit (the document, a texture override) is kept with it, unbaked; Bake builds it (a tree's
+  // impostor too) and writes the files Studio receives. ---
   /** The document the shown build was made from. */
   const builtFrom = useRef<FoliageDoc | null>(null);
-  /** The last impostor baked for the saved asset; published with every build until a newer one lands. */
-  const impostorBake = useRef<{ doc: FoliageDoc; bake: NonNullable<FoliageBuild['impostor']> } | null>(null);
-  const restoreOverrides = (files: CreatorFile[]) => {
+  /** The asset whose texture overrides are all back (restored after an open): edits are kept from then on. */
+  const [restoredFor, setRestoredFor] = useState<string | null>(null);
+  /** The latest restore: one overtaken by another (a quick tab switch) does not mark its asset restored. */
+  const restoreSeq = useRef(0);
+  const restoreOverrides = (files: CreatorFile[], id: string) => {
+    const seq = ++restoreSeq.current;
     for (const k of Object.keys(overrides) as TextureKey[]) void setOverride(k, null);
-    for (const f of files) {
+    const loads = files.map(f => {
       const [, key, flip, ...name] = f.name.slice(OVERRIDE_PREFIX.length - 1).split('/');
-      if (!f.name.startsWith(OVERRIDE_PREFIX) || !key) continue;
-      void setOverride(key as TextureKey, new File([f.blob], name.join('/'), { type: f.mime }), { flipGreen: flip === 'dx' });
-    }
+      if (!f.name.startsWith(OVERRIDE_PREFIX) || !key) return null;
+      return setOverride(key as TextureKey, new File([f.blob], name.join('/'), { type: f.mime }), { flipGreen: flip === 'dx' });
+    });
+    void Promise.all(loads).then(() => { if (seq === restoreSeq.current) setRestoredFor(id); });
   };
   const capture = useStageCapture();
-  const asset = useCreatorAsset<FoliageDoc>('foliage', doc, d => { impostorBake.current = null; setDoc(normaliseFoliage(d)); }, restoreOverrides, capture,
-                                            { tabs: FOLIAGE_TABS });
+  const asset = useCreatorAsset<FoliageDoc>('foliage', doc, d => { setRestoredFor(null); setDoc(normaliseFoliage(d)); }, restoreOverrides, capture,
+                                            { tabs: FOLIAGE_TABS, manualBake: true });
   const wantsImpostor = (d: FoliageDoc) => d.kind === 'tree' && d.tree.impostor;
-  function publishBuild(result: FoliageBuild, from: FoliageDoc) {
-    if (!asset.active) return;
-    const impostor = wantsImpostor(from) ? impostorBake.current?.bake ?? null : null;
-    const privateFiles: ExportFile[] = (Object.entries(overrides) as [TextureKey, TextureOverride][]).map(([k, o]) => ({
-      name: `${OVERRIDE_PREFIX}${k}/${o.flipGreen ? 'dx' : 'gl'}/${o.fileName}`, mime: o.mime, bytes: o.bytes,
-    }));
-    asset.publish({ from, files: exportFoliage(normaliseFoliage(from), { ...result.summary, name: asset.name }, result.files, impostor), privateFiles });
-  }
-  // Saving (or opening) an asset publishes what is on screen, without waiting for an edit.
+  const overrideFiles = (): ExportFile[] => (Object.entries(overrides) as [TextureKey, TextureOverride][]).map(([k, o]) => ({
+    name: `${OVERRIDE_PREFIX}${k}/${o.flipGreen ? 'dx' : 'gl'}/${o.fileName}`, mime: o.mime, bytes: o.bytes,
+  }));
+  /** What counts as a change: the document and the texture overrides (by file). */
+  const bakeSignature = (d: FoliageDoc) => JSON.stringify([d, overrideFiles().map(f => `${f.name}:${f.bytes.byteLength}`)]);
+  // The overrides go with an edit only when they changed (they can weigh megabytes).
+  const keptOverrides = useRef<{ id: string; overrides: typeof overrides } | null>(null);
   useEffect(() => {
-    if (build && builtFrom.current === doc) publishBuild(build, doc);
+    if (!asset.active || restoredFor !== asset.active.id) return;
+    // The first keep after an open has the overrides the asset already holds.
+    const changed = keptOverrides.current?.id === asset.active.id && keptOverrides.current.overrides !== overrides;
+    keptOverrides.current = { id: asset.active.id, overrides };
+    asset.keep(doc, { signature: bakeSignature(doc), ...(changed ? { privateFiles: overrideFiles() } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asset.active?.id]);
-  // A saved tree's impostor follows its edits once they pause: the bake re-builds the tree, so it waits. Not for a
-  // draft (no Studio project has it): saving it bakes then.
-  useEffect(() => {
-    if (!asset.shared || !build || builtFrom.current !== doc || !wantsImpostor(doc) || impostorBake.current?.doc === doc) return;
+  }, [doc, overrides, restoredFor, asset.active?.id]);
+  const bakeAsset = async () => {
+    const c = client.current;
+    const id = asset.active?.id;
+    if (!c || !id) return;
     const from = doc;
-    const t = setTimeout(async () => {
-      const c = client.current;
-      if (!c || docRef.current !== from) return;
-      try {
-        const result = await c.build(from, overrideImages, true);
-        if (!result?.impostor || docRef.current !== from) return;
-        impostorBake.current = { doc: from, bake: result.impostor };
-        publishBuild(result, from);
-      } catch (e) {
-        console.error(e);
-      }
-    }, IMPOSTOR_IDLE_MS);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [build, asset.active?.id, asset.shared]);
+    const signature = bakeSignature(from);
+    const privateFiles = overrideFiles();
+    const withImpostor = wantsImpostor(from);
+    const result = await bakeJob.run(async ctx => {
+      // The build on screen serves when it is of this document and no impostor is wanted.
+      if (!withImpostor && build && builtFrom.current === from) return build;
+      ctx.progress(0.1, withImpostor ? 'Building and baking the impostor' : 'Building');
+      return c.build(from, overrideImages, withImpostor);
+    });
+    if (!result) return;
+    const files = exportFoliage(normaliseFoliage(from), { ...result.summary, name: asset.name }, result.files, withImpostor ? result.impostor ?? null : null);
+    if (await asset.bake({ from, files, privateFiles }, { id, signature })) toast.success(`Baked ${asset.name}: ${files.length} files.`);
+  };
 
   const bakeImpostorPreview = async () => {
     const c = client.current;
@@ -329,6 +331,7 @@ export function FoliageWorkspace() {
       <CreatorWorkspace
         id='foliage' page='creator/foliage'
         assetState={asset}
+        asset={asset.active && <BakeButton state={asset} onBake={() => void bakeAsset()} busy={bakeJob.status.running} />}
         toolbar={<>
           <SegmentedControl<FoliageKind> size='sm' value={doc.kind} options={kindOptions}
                                          onChange={k => setDoc({ ...doc, kind: k, name: doc.name === doc.kind ? k : doc.name })} />

@@ -24,6 +24,7 @@ const PART_DOC: Record<WorkspacePart, { doc: string }> = {
   clips: { doc: 'studio/animation::Clips' },
   animator: { doc: 'studio/animation::Animator' },
   blendSpace: { doc: 'studio/animation::Blend Spaces' },
+  motion: { doc: 'studio/animation::Motion Matching' },
   skeleton: { doc: 'studio/animation::Skeleton' },
 }
 
@@ -35,18 +36,19 @@ function PartLabel({ part }: { part: WorkspacePart }) {
 
 export default function WorkspaceBar() {
   const { tabs, activeTabId, setActiveTab, dirtyTabs, saveTabs, closeTabs } = useDocument()
-  const { rigs, animations, animationFields, animControllers } = useAssetLibrary()
+  const { rigs, animations, animationFields, motionDatabases, animControllers } = useAssetLibrary()
   const {
     enterRigEditor, enterClipEditor, openAnimController,
     enterAnimationFieldEditor, createAnimationFieldForModel, modelsOnRig,
+    enterMotionDatabaseEditor, createMotionDatabaseForRig,
   } = useEditorSessions()
   const { isPlayMode } = usePlayback()
 
   const workspace = useMemo(() => {
-    const entry = groupTabStrip(tabs, { rigs, animations, animationFields })
+    const entry = groupTabStrip(tabs, { rigs, animations, animationFields, motionDatabases })
       .find(e => e.type === 'workspace' && e.memberIds.includes(activeTabId))
     return entry?.type === 'workspace' ? entry : null
-  }, [tabs, rigs, animations, animationFields, activeTabId])
+  }, [tabs, rigs, animations, animationFields, motionDatabases, activeTabId])
 
   if (!workspace) return null
   const rig = rigs.find(r => r.id === workspace.rigId)
@@ -61,6 +63,7 @@ export default function WorkspaceBar() {
   const animators = animControllers.filter(c => c.rigId === rig.id)
   const characterAnimators = members.filter(t => t.kind === 'stateMachine' && !t.controllerId)
   const fields = animationFields.filter(f => f.rigId === rig.id)
+  const databases = motionDatabases.filter(d => d.rigId === rig.id)
   const previewModel = modelsOnRig(rig.id)[0]
 
   /** The open member for an item, if any — focusing it keeps its unsaved work instead of reopening. */
@@ -149,6 +152,23 @@ export default function WorkspaceBar() {
           hint={previewModel ? 'Mix this skeleton’s clips on a 1D or 2D plot' : 'Needs a character on this skeleton to preview on'}
           onClick={() => { close(); if (previewModel) createAnimationFieldForModel(previewModel.id) }}>
           + New blend space
+        </MenuItem>
+      </>
+    ),
+    motion: close => (
+      <>
+        {databases.map(d => (
+          <MenuItem key={d.id} active={!!openMember(t => t.kind === 'motionDatabase' && t.motionDatabaseId === d.id)}
+            onClick={() => { close(); focusOr(t => t.kind === 'motionDatabase' && t.motionDatabaseId === d.id, () => enterMotionDatabaseEditor(d.id)) }}>
+            {d.name}
+          </MenuItem>
+        ))}
+        {!databases.length && empty('No motion databases yet.')}
+        <div className='border-t border-control my-1' />
+        <MenuItem disabled={!previewModel}
+          hint={previewModel ? 'Long captures of this skeleton, played by whichever frame fits where the character goes' : 'Needs a character on this skeleton to drive'}
+          onClick={() => { close(); createMotionDatabaseForRig(rig.id, `${rig.name} Motion`) }}>
+          + New motion database
         </MenuItem>
       </>
     ),

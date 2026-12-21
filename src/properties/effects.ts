@@ -95,7 +95,7 @@ declareProperties(MusicNode, 'Music', [
         { key: 'playOnStart', label: 'Play on start', type: Boolean, divider: true },
         { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db', divider: true },
         { key: 'intensity', type: Number, min: 0, max: 1, step: 0.01, unit: '%', divider: true },
-        { key: 'pausesWithGame', label: 'Pauses with game', type: Boolean, divider: true },
+        { key: 'pausesWithApp', label: 'Pauses with application', type: Boolean, divider: true },
         { key: 'channel', type: String },
     ] },
 ], { docs: 'studio/music', section: 'the-music-node' });

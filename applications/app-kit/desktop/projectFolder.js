@@ -35,8 +35,11 @@ const GIT_QUIET_MS = 750;
 const MAX_BATCH_BYTES = 64 * 1024 * 1024;
 
 const PROJECT_FILE = 'project.cleo';
-/** Hashed, watched, reported. Blobs/ is watched and listed but never hashed: a blob's name is its hash. */
-const DATA_DIRS = ['Assets', 'ProjectSettings', 'Derived', 'Baked'];
+/**
+ * Hashed, watched, reported. Blobs/ is watched and listed but never hashed: a blob's name is its hash. Scans/ holds
+ * the payloads of point clouds and Gaussian splats, one file per asset.
+ */
+const DATA_DIRS = ['Assets', 'ProjectSettings', 'Derived', 'Baked', 'Scans'];
 const BLOBS_DIR = 'Blobs';
 const WATCHED_DIRS = [...DATA_DIRS, BLOBS_DIR];
 const LOCAL_DIR = path.join('.cleo', 'local');

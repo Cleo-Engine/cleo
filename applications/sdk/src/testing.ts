@@ -18,7 +18,7 @@
 //     })
 //   })
 //
-// Scripts run through the engine's own script compiler, exactly as in the game — their imports of other
+// Scripts run through the engine's own script compiler, exactly as in the application — their imports of other
 // scripts ('@/Shared/Math', './Util'), their decorators, the 'cleo' they import — never through the test
 // runner's TypeScript. Every script of the project is registered as a module, so imports resolve.
 
@@ -29,8 +29,8 @@ import type { Node } from 'cleo'
 import { folderToBundle } from '../../studio/src/utils/folder/projectCodec'
 import { hashOfBlobRel, isDataRel } from '../../studio/src/utils/folder/layout'
 import { settleScriptCopies } from '../../studio/src/utils/folder/scriptCopies'
-import { projectGameData } from '../../studio/src/features/publish/projectGameData'
-import { packGameBin } from '../../studio/src/features/publish/pack'
+import { projectAppData } from '../../studio/src/features/publish/projectAppData'
+import { packDataBin } from '../../studio/src/features/publish/pack'
 import { HostRuntime } from '../../host/src/hostRuntime'
 
 /** The project folder: CLEO_PROJECT, else the nearest folder up from the working directory with project.cleo. */
@@ -178,7 +178,7 @@ export interface TestWorld {
   spawn<T extends Node = Node>(options: SpawnOptions): T & Record<string, any>
   /** Start the scene: every script's onStart runs. */
   start(): void
-  /** Advance `seconds` of game time at `fps` frames a second; `each` runs before every frame. */
+  /** Advance `seconds` of application time at `fps` frames a second; `each` runs before every frame. */
   step(seconds?: number, fps?: number, each?: () => void): void
   /** A node by its name. */
   find<T extends Node = Node>(name: string): (T & Record<string, any>) | undefined
@@ -188,7 +188,7 @@ export interface TestWorld {
 let serial = 0
 
 export function createTestWorld(options: { moveActions?: string | string[] } = {}): TestWorld {
-  // A test plays the game, never Studio's authoring view of it.
+  // A test plays the application, never Studio's authoring view of it.
   CleoEngine.authoringMode = false
   if (!registered) useProjectScripts()
   const scene = new Scene()
@@ -285,18 +285,18 @@ export async function readProject(root = projectRoot()): Promise<any> {
   return read.bundle
 }
 
-/** A project's game, running headless (see {@link openProject}). */
-export interface TestGame {
-  /** The running game: its engine, its scene switching, its tick statistics. */
+/** A project's application, running headless (see {@link openProject}). */
+export interface TestApp {
+  /** The running application: its engine, its scene switching, its tick statistics. */
   runtime: HostRuntime
   /** The scene playing now. */
   readonly scene: Scene
   input: FakeInput
-  /** Advance `seconds` of game time, a tick at a time (`each` runs before every tick). */
+  /** Advance `seconds` of application time, a tick at a time (`each` runs before every tick). */
   step(seconds?: number, each?: () => void): void
   /** A node of the scene playing now, by its name. */
   find<T extends Node = Node>(name: string): (T & Record<string, any>) | undefined
-  /** Switch to another scene of the project, by name or id, as Game.loadScene does. */
+  /** Switch to another scene of the project, by name or id, as App.loadScene does. */
   loadScene(nameOrId: string): Promise<void>
   dispose(): void
 }
@@ -310,7 +310,7 @@ export interface OpenProjectOptions {
   tickRate?: number
   /** Physics backend ('jolt', 'rapier', 'cannon'; default: the project's). */
   physicsBackend?: string
-  /** Change the game data before it is loaded (a test raising a match's bot count, say). */
+  /** Change the application data before it is loaded (a test raising a match's bot count, say). */
   edit?: (data: Record<string, any>) => void
   /** The vector actions `input.setMove` sets (default 'Move'). */
   moveActions?: string | string[]
@@ -319,21 +319,21 @@ export interface OpenProjectOptions {
 }
 
 /**
- * The whole project, playing: its main scene (or `scene`) loaded on the headless engine the way a published game
+ * The whole project, playing: its main scene (or `scene`) loaded on the headless engine the way a published application
  * loads — every model with its animator and clips (no GPU), templates, scripts and their imports, physics, AI —
  * and stepped tick by tick.
  *
- *   const game = await openProject()
- *   game.input.setMove(0, 1)
- *   game.step(2)
- *   expect(game.find('Player')!.worldPosition[2]).toBeLessThan(-1)
- *   game.dispose()
+ *   const application = await openProject()
+ *   app.input.setMove(0, 1)
+ *   app.step(2)
+ *   expect(app.find('Player')!.worldPosition[2]).toBeLessThan(-1)
+ *   app.dispose()
  */
-export async function openProject(options: OpenProjectOptions = {}): Promise<TestGame> {
+export async function openProject(options: OpenProjectOptions = {}): Promise<TestApp> {
   const bundle = await readProject(options.root)
-  const data = projectGameData(bundle, { physicsBackend: options.physicsBackend, edit: options.edit })
+  const data = projectAppData(bundle, { physicsBackend: options.physicsBackend, edit: options.edit })
   const tickRate = options.tickRate ?? 60
-  const runtime = await HostRuntime.open({ bin: new Uint8Array(packGameBin(data).buffer) }, {
+  const runtime = await HostRuntime.open({ bin: new Uint8Array(packDataBin(data).buffer) }, {
     tickRate,
     physicsBackend: options.physicsBackend,
     logging: options.logging !== false,
@@ -343,7 +343,7 @@ export async function openProject(options: OpenProjectOptions = {}): Promise<Tes
   })
   if (options.scene) await runtime.loadScene(options.scene)
   const input = fakeInput(options.moveActions)
-  const game: TestGame = {
+  const app: TestApp = {
     runtime,
     get scene() { return runtime.scene },
     input,
@@ -364,5 +364,5 @@ export async function openProject(options: OpenProjectOptions = {}): Promise<Tes
     loadScene: (nameOrId) => runtime.loadScene(nameOrId),
     dispose() { input.restore(); runtime.dispose() },
   }
-  return game
+  return app
 }

@@ -1,0 +1,32 @@
+{
+  "cleo": 1,
+  "guid": "9c4d6a97e911caae5760a7dff88553eb",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "9c4d6a97e911caae5760a7dff88553eb",
+    "name": "Start Menu",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "fallbackScene",
+        "type": {
+          "kind": "name",
+          "name": "scene"
+        },
+        "access": "public",
+        "default": "Heart",
+        "hidden": false,
+        "attribute": {
+          "group": "Menu",
+          "tooltip": "The scene a card opens when it has no Scene variable of its own."
+        }
+      }
+    ],
+    "reflect": 3
+  }
+}

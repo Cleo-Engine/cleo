@@ -1,5 +1,5 @@
 // How far and how wide an agent sees, and how long it remembers: the tuning a controller keeps and round-trips
-// whether or not the game has the AI feature that does the seeing (ai/perception.ts, on yuka).
+// whether or not the application has the AI feature that does the seeing (ai/perception.ts, on yuka).
 import { clamp, finiteOr } from "../core/math";
 
 export interface PerceptionTuning {

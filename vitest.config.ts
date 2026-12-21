@@ -1,7 +1,11 @@
-import { defineConfig, mergeConfig } from 'vitest/config';
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 import engineConfig from './vite.config';
 import { EXAMPLE_WORKER_EXEC_ARGV, exampleDirs, exampleProjects } from './tools/exampleKit/vitestPreset';
+// @ts-expect-error: a plain ES module tool, without typings.
+import { SLOW_SUITE_GLOBS } from './tools/testSuites.mjs';
+// @ts-expect-error -- plain ESM shared with the CI planner.
+import { longPhysics, longWater, smokeBackends } from './tools/ci/testSelection.mjs';
 
 // The engine is overwhelmingly WebGL2-bound and not testable without a GL context. What IS testable is
 // the pure math/data core — BVH traversal, ray-triangle intersection, convex hull generation, base64 —
@@ -20,10 +24,17 @@ import { EXAMPLE_WORKER_EXEC_ARGV, exampleDirs, exampleProjects } from './tools/
 const PHYSICS_SUITES = [
     'characterGround', 'physicsOverlap', 'physicsTriggerOverlap', 'terrainCollider', 'foliageColliderPose', 'waterVolumeNode',
     'characterLightBodies', 'characterSlopeHold', 'characterCrouch', 'vehicleNodes', 'vehiclePresets', 'colliderSuspend',
-    'jointNodes', 'vehicleJointed',
+    'jointNodes', 'vehicleJointed', 'characterJump',
 ];
 /** The backends besides cannon that the engine suites run on. */
 const OTHER_BACKENDS = ['rapier', 'jolt'];
+// Fast is for local feedback. The PR profile keeps integration checks and backend smoke tests.
+const nightly = process.env.CLEO_NIGHTLY === '1';
+const engineFiles = nightly ? [...longPhysics, ...longWater, 'waterWaves'].map(name => `tests/${name}.test.ts`) : ['tests/**/*.test.ts'];
+const shortPhysics = process.env.CLEO_SHORT_PHYSICS === '1';
+const shortWater = process.env.CLEO_SHORT_WATER === '1';
+const deferred = [...(shortPhysics ? longPhysics : []), ...(shortWater ? longWater : [])];
+const FAST = process.env.CLEO_TEST_FAST === '1';
 
 export default mergeConfig(engineConfig, defineConfig({
     resolve: {
@@ -44,20 +55,28 @@ export default mergeConfig(engineConfig, defineConfig({
         // steps a WASM world twice, ran past it whenever the machine was busy. Studio's suite runs at 30 s too.
         testTimeout: 30_000,
         projects: [
-            { extends: true, test: { name: 'engine', include: ['tests/**/*.test.ts'] } },
+            {
+                extends: true,
+                test: {
+                    name: 'engine',
+                    include: engineFiles,
+                    exclude: [...configDefaults.exclude, ...(FAST ? SLOW_SUITE_GLOBS : []),
+                        ...deferred.map(name => `tests/${name}.test.ts`)],
+                },
+            },
             // The suites about what the engine does with its physics (not cannon's bits), again on each other
             // backend: their PhysicsSystems take the backend from tests/helpers/testPhysics.ts.
-            ...OTHER_BACKENDS.map(backend => ({
+            ...(FAST ? [] : OTHER_BACKENDS).map(backend => ({
                 extends: true,
                 test: {
                     name: `engine on ${backend}`,
-                    include: PHYSICS_SUITES.map(name => `tests/${name}.test.ts`),
+                    include: PHYSICS_SUITES.filter(name => !shortPhysics || smokeBackends.includes(name)).map(name => `tests/${name}.test.ts`),
                     env: { CLEO_TEST_PHYSICS: backend },
                     setupFiles: ['tests/helpers/backendSetup.ts'],
                 },
             })),
             // The example projects (examples/<slug>/tests): their own setup, the same as `npm test` in each folder.
-            ...exampleDirs().flatMap(exampleProjects),
+            ...(FAST ? [] : exampleDirs().flatMap(exampleProjects)),
         ],
         coverage: {
             // istanbul, not v8: the v8 provider under this vite version reports branch coverage as a flat

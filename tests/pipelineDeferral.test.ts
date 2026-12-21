@@ -130,7 +130,7 @@ describe('a pipeline a draw finds missing', () => {
 });
 
 // Renderer.prepareShaders builds what a scene can draw before Studio shows it: pipelines no frame asks for
-// yet (a game camera's screen materials), and a warm-up it has to wait for to the end.
+// yet (an application camera's screen materials), and a warm-up it has to wait for to the end.
 describe('a pipeline built ahead of its draw', () => {
     it('is built off the main thread whatever the frame deferral says, and found by the draw that wants it', async () => {
         const f = fakeDevice();

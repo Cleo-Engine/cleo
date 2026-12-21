@@ -18,9 +18,14 @@ export const GI_BAKE_STORE = 'giBakes';
  * lossless WebP). Never project data: clearing it only makes the next publish slower.
  */
 export const PUBLISH_CACHE_STORE = 'publishCache';
-// 3 added the 'audio' store, 4 the 'giBakes' store, 5 'publishCache'. The upgrade handler creates whatever is
-// missing, so an older database gains them without touching a single existing row.
-const VERSION = 5;
+/**
+ * Scan payloads (a point cloud's octree, a splat capture's parts) keyed by asset id, each held as ONE Blob that is
+ * read a slice at a time and never whole (see Studio's scanStore.ts).
+ */
+export const SCAN_STORE = 'scans';
+// 3 added the 'audio' store, 4 the 'giBakes' store, 5 'publishCache', 6 'scans'. The upgrade handler creates
+// whatever is missing, so an older database gains them without touching a single existing row.
+const VERSION = 6;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -36,6 +41,7 @@ export function openDB(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(AUDIO_STORE)) db.createObjectStore(AUDIO_STORE);
       if (!db.objectStoreNames.contains(GI_BAKE_STORE)) db.createObjectStore(GI_BAKE_STORE);
       if (!db.objectStoreNames.contains(PUBLISH_CACHE_STORE)) db.createObjectStore(PUBLISH_CACHE_STORE);
+      if (!db.objectStoreNames.contains(SCAN_STORE)) db.createObjectStore(SCAN_STORE);
     };
     // Another tab holds the DB open at the old version. Must surface: a silent hang here looks like
     // Studio failing to load.

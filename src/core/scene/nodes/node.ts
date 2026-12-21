@@ -26,6 +26,7 @@ import type { CleoEvent } from "../../events/event";
 import type { Emitter, EventListenerFn, ListenOptions } from "../../events/emitter";
 import { decomposeTRS, eulerFromQuatDeg } from "../../math";
 import { asksLooseSeeThrough } from "./cameraLayersLegacy";
+import { DEFAULT_RENDER_LAYER, storedRenderMask } from "../../renderLayers";
 import type { FaceController } from "../../../animation/faceController";
 // Type-only: actionMap is a pure leaf with no imports of its own, so this closes no cycle.
 import type { ActionState } from "../../../input/actionMap";
@@ -106,13 +107,13 @@ function postNodeDirty(node: Node, aspect: DirtyAspect): void {
 export type MotionBlurMode = 'full' | 'objectOnly' | 'none';
 
 /**
- * Whether a node runs (its `onUpdate`, its actions, its timers, a controller's brain) while the game plays and while it
- * is paused. `'inherit'` (the default) takes the parent's mode; a scene's root runs as `'pausable'`.
- * - `'pausable'`: while the game plays; it stops while paused (the default for everything).
- * - `'whenPaused'`: only while the game is paused (a pause menu).
+ * Whether a node runs (its `onUpdate`, its actions, its timers, a controller's brain) while the application plays and
+ * while it is paused. `'inherit'` (the default) takes the parent's mode; a scene's root runs as `'pausable'`.
+ * - `'pausable'`: while the application plays; it stops while paused (the default for everything).
+ * - `'whenPaused'`: only while the application is paused (a pause menu).
  * - `'always'`: whether paused or not (a pause menu that also opens it, a clock, a music director).
  * - `'disabled'`: never.
- * Physics, despawn fades and the deferred events stay with the game: they stop while it is paused.
+ * Physics, despawn fades and the deferred events stay with the application: they stop while it is paused.
  */
 export type ProcessMode = 'inherit' | 'pausable' | 'whenPaused' | 'always' | 'disabled';
 
@@ -225,6 +226,11 @@ export class Node {
   // See shadowOnly: drawn into shadow maps alone.
   protected _shadowOnly = false;
 
+  // See renderLayers. `_renderLayersOwn` is what this node set itself (null: as its parent), `_renderLayers` what it
+  // is on, kept current down the tree so a per-view test is one AND.
+  protected _renderLayersOwn: number | null = null;
+  protected _renderLayers: number = DEFAULT_RENDER_LAYER;
+
   // See SocketAttachment. Read by the scene's late socket pass.
   protected _socketAttachment: SocketAttachment | null = null;
 
@@ -308,7 +314,7 @@ export class Node {
    * Runs after {@link onSpawn} and after node variables and script fields are restored, so it is the
    * first place both are safe to read.
    *
-   * May be `async` — use {@link wait} to sequence over game time. Throwing is contained: the error is
+   * May be `async` — use {@link wait} to sequence over application time. Throwing is contained: the error is
    * logged and the rest of the scene still starts.
    */
   public onStart(): void {}
@@ -325,7 +331,7 @@ export class Node {
    *
    * @param delta Seconds since the previous frame. Multiply per-second rates by this — never assume a
    *              fixed frame time.
-   * @param time  Seconds of unpaused game time since the scene started.
+   * @param time  Seconds of unpaused application time since the scene started.
    */
   public onUpdate(delta: number, time: number): void {}
 
@@ -422,7 +428,7 @@ export class Node {
   public onDespawn(): void {}
 
   /**
-   * Called when the game is saved (`SaveGame.save`) and when the player leaves this node's scene: return
+   * Called when the application is saved (`Saves.save`) and when the player leaves this node's scene: return
    * whatever this node needs back later, as plain data (numbers, strings, booleans, arrays, plain objects,
    * other nodes). It comes back to {@link onRestore}. Implementing it makes the node take part in saves.
    *
@@ -441,7 +447,7 @@ export class Node {
   public onRestore(data: unknown): void {}
 
   /**
-   * Called on a running node whose script was saved in Studio while the game runs (hot reload), once the new
+   * Called on a running node whose script was saved in Studio while the application runs (hot reload), once the new
    * version is on it: its fields kept their values, new ones have their defaults, and it neither spawned nor
    * started again. The place to redo what `onStart` set up from fields the new version reads differently.
    */
@@ -479,7 +485,7 @@ export class Node {
    * this way fires {@link onSpawn} but not {@link onDespawn}.
    *
    * Fires the child's {@link onStart} immediately if this node has already started, so a node spawned
-   * mid-game is initialized on attach rather than waiting for the next scene start.
+   * mid-application is initialized on attach rather than waiting for the next scene start.
    *
    * The child keeps its *local* transform, so its world position moves with the new parent.
    *
@@ -501,6 +507,8 @@ export class Node {
     else this._children.splice(index, 0, node);
     // A child attached under a distance-culled node (a weapon spawned into a far enemy) is hidden with it.
     if (this._drawCullDepth) node._shiftDrawCull(this._drawCullDepth);
+    // And on its new parent's render layers, unless it sets its own.
+    node._refreshRenderLayers();
 
     // Scene FIRST, then the handlers: onStart routinely calls this.after/this.every, which go through
     // `this.scene`, and start() below reads `scene.spawnRulesEnabled`.
@@ -592,6 +600,7 @@ export class Node {
     node.scene = null;
     this._children.splice(index, 1);
     if (this._drawCullDepth) node._shiftDrawCull(-this._drawCullDepth);
+    node._refreshRenderLayers();
     // The detach half of a re-parent is flagged so a recorder can ignore it — the addChild that follows
     // describes the same move in full.
     engineEventBus.emit('SCENE_CHANGED', {
@@ -824,7 +833,7 @@ export class Node {
   /** What a dissolve reaches: things that draw. Typed by `nodeType`, since this module sits beneath them all. */
   private static _fadeable(n: Node): boolean {
     const t = n._nodeType;
-    return t === 'model' || t === 'character' || t === 'light' || t === 'particleSystem' || t === 'decal'
+    return t === 'model' || t === 'character' || t === 'light' || t === 'particleSystem' || t === 'spriteEffect' || t === 'decal'
       || t === 'sprite' || t === 'animatedSprite';
   }
 
@@ -861,7 +870,7 @@ export class Node {
    */
   /**
    * @internal What a built-in node does once it is woken in a running scene, after the scripts' onSpawn and
-   * onStart (a Player Spawn makes its player). Not onSpawn, which a script replaces. Named so no script's own
+   * onStart (a Start Point makes its player). Not onSpawn, which a script replaces. Named so no script's own
    * member can shadow it.
    */
   protected _cleoAfterWake(): void {}
@@ -1014,17 +1023,17 @@ export class Node {
       child._forEachInSubtree(fn);
   }
 
-  /** Resolves after `seconds` of unpaused game time. For `async onStart/onUpdate/...` handlers. */
+  /** Resolves after `seconds` of unpaused application time. For `async onStart/onUpdate/...` handlers. */
   public wait(seconds: number): Promise<void> {
     return new Promise((resolve) => this.after(seconds, resolve));
   }
 
-  /** Calls `cb` once after `seconds` of unpaused game time. Returns a function that cancels it early. */
+  /** Calls `cb` once after `seconds` of unpaused application time. Returns a function that cancels it early. */
   public after(seconds: number, cb: () => void): () => void {
     return this.scene ? this.scene.scheduleAfter(this, seconds, cb) : () => {};
   }
 
-  /** Calls `cb` every `seconds` of unpaused game time until cancelled (or this node despawns). Returns
+  /** Calls `cb` every `seconds` of unpaused application time until cancelled (or this node despawns). Returns
    *  the cancel function. */
   public every(seconds: number, cb: () => void): () => void {
     return this.scene ? this.scene.scheduleEvery(this, seconds, cb) : () => {};
@@ -1062,7 +1071,7 @@ export class Node {
 
   /**
    * Dispatch `name` at this node with every option: `mode` (`'sync'`, `'async'`, `'deferred'`), `bubbles`,
-   * `broadcast`, and `to` (`'local'`, or in a NetSync game `'host'`, `'peers'`, `'all'`). Returns the event
+   * `broadcast`, and `to` (`'local'`, or in a NetSync application `'host'`, `'peers'`, `'all'`). Returns the event
    * (sync), a promise of it (async), or null (deferred, or not delivered on this machine).
    */
   public sendEvent(name: string, args: unknown[] = [], options: SendOptions = {}): CleoEvent | Promise<CleoEvent> | null {
@@ -1178,6 +1187,7 @@ export class Node {
       ...(this._motionBlur !== 'full' ? { motionBlur: this._motionBlur } : {}),
       ...(this._viewmodel ? { viewmodel: true } : {}),
       ...(this._shadowOnly ? { shadowOnly: true } : {}),
+      ...(this._renderLayersOwn !== null ? { renderLayers: this._renderLayersOwn } : {}),
       ...(this._drawDistance > 0 ? { drawDistance: this._drawDistance } : {}),
       ...(this._processMode !== 'inherit' ? { processMode: this._processMode } : {}),
       ...(this._groups?.length ? { groups: [...this._groups] } : {}),
@@ -1188,7 +1198,7 @@ export class Node {
     };
   }
 
-  // Editor-play path: the script is a source string in the scene JSON, compiled here. Published games ship
+  // Editor-play path: the script is a source string in the scene JSON, compiled here. Published applications ship
   // pre-compiled factories instead. A script that fails to compile is reported and skipped.
   //
   // `path` is the script asset's project path ('/Enemies/Hollow'), stamped by Studio's play build as
@@ -1300,6 +1310,12 @@ export class Node {
     if (asksLooseSeeThrough(json) && Node._colliderParseDepth === 0 && !parent.collider) Node._warnLooseSeeThrough(json.name);
     if (json.viewmodel === true) node._viewmodel = true;
     if (json.shadowOnly === true) node._shadowOnly = true;
+    // Absent: as its parent, which is every save from before render layers. Taken as what it is on until the
+    // trailing addChild below puts it under its parent.
+    if (typeof json.renderLayers === 'number' && Number.isFinite(json.renderLayers)) {
+      node._renderLayersOwn = storedRenderMask(json.renderLayers);
+      node._renderLayers = node._renderLayersOwn;
+    }
     if (typeof json.drawDistance === 'number' && json.drawDistance > 0) node._drawDistance = json.drawDistance;
     if (PROCESS_MODES.includes(json.processMode)) node._processMode = json.processMode;
     if (Array.isArray(json.groups)) {
@@ -1335,7 +1351,7 @@ export class Node {
       Node._parseScript(node, json.script, typeof json.scriptPath === 'string' ? json.scriptPath : undefined);
     else {
       // No-eval (published) path: the source was stripped at publish time and lives as a real function in
-      // game.scripts.js. `__sourceId` is the template's original id, the key those factories use.
+      // app.scripts.js. `__sourceId` is the template's original id, the key those factories use.
       const factory = resolveNodeScript(json.__sourceId ?? json.id);
       if (factory) {
         try { attachScriptFactory(node, factory); }
@@ -1622,7 +1638,7 @@ export class Node {
   }
 
   /**
-   * Whether this node is SAVED: a save (`SaveGame.save`), and the scene's memory when the player leaves and
+   * Whether this node is SAVED: a save (`Saves.save`), and the scene's memory when the player leaves and
    * comes back, keep its local transform, whether it is spawned, its body's velocity and its node variables,
    * and remember it if it is removed. A Saved node instantiated from a template comes back after a load.
    * Off by default; the inspector's Save card sets it. Script fields tagged `@save` and an {@link onSave}
@@ -1754,6 +1770,41 @@ export class Node {
     if (prev !== this._shadowOnly) this._notifyChange('component', 'shadowOnly', prev, this._shadowOnly);
   }
 
+  /**
+   * The render layers this node is on (src/core/renderLayers.ts), as a bit mask: a camera draws it when this meets
+   * the camera's Renders mask (`Camera.renderMask`), and a light lights a camera when its own layers meet that
+   * camera's Lit by mask (`Camera.lightMask`). As its parent's unless set here, so putting a model holder on a layer
+   * puts its meshes there; the root, and a node with no parent, are on Default. Setting it on a node stops it
+   * following its parent; {@link inheritRenderLayers} makes it follow again.
+   *
+   *   this.renderLayers = renderLayer('IR')     // only cameras that render IR draw this beam
+   */
+  public get renderLayers(): number { return this._renderLayers; }
+  public set renderLayers(value: number) {
+    const prev = this._renderLayersOwn;
+    this._renderLayersOwn = storedRenderMask(value);
+    this._refreshRenderLayers();
+    if (prev !== this._renderLayersOwn) this._notifyChange('component', 'renderLayers', prev, this._renderLayersOwn);
+  }
+  /** Whether this node is on its parent's render layers (it sets none of its own). */
+  public get renderLayersInherited(): boolean { return this._renderLayersOwn === null; }
+  /** Follow the parent's render layers again (see {@link renderLayers}). */
+  public inheritRenderLayers(): void {
+    const prev = this._renderLayersOwn;
+    if (prev === null) return;
+    this._renderLayersOwn = null;
+    this._refreshRenderLayers();
+    this._notifyChange('component', 'renderLayers', prev, null);
+  }
+
+  /** Recompute what this node is on from its own and its parent's, and pass a change down to the children that follow it. */
+  protected _refreshRenderLayers(): void {
+    const next = this._renderLayersOwn ?? this._parent?._renderLayers ?? DEFAULT_RENDER_LAYER;
+    if (next === this._renderLayers) return;
+    this._renderLayers = next;
+    for (const child of this._children) if (child._renderLayersOwn === null) child._refreshRenderLayers();
+  }
+
   /** The socket this node is pinned to, or null. See {@link SocketAttachment}. */
   public get socketAttachment(): SocketAttachment | null { return this._socketAttachment; }
 
@@ -1769,8 +1820,8 @@ export class Node {
    * running; see {@link drawCulled}.
    */
   /**
-   * Whether this node runs while the game plays and while it is paused: see {@link ProcessMode}. Its children inherit
-   * it unless they have their own.
+   * Whether this node runs while the application plays and while it is paused: see {@link ProcessMode}. Its children
+   * inherit it unless they have their own.
    *
    *   onStart() { this.processMode = 'always' }   // a pause menu: hears the key that closes it while paused
    */
@@ -1803,14 +1854,20 @@ export class Node {
    * if it is one, else one under this node or an ancestor: a Face node drives its parent's models), else the first
    * one under it. `face.set('happy', 1)`, `face.lookAt(player)`, `face.play('Laugh')`. Null when there is none.
    */
-  public get face(): FaceController | null {
+  public get face(): FaceController | null { return Node.faceControllerOf(this); }
+
+  /**
+   * @internal What {@link face} answers, for the engine's own readers (a Dialogue node's speaker): a script may
+   * declare a `face` member of its own, which hides the getter on the nodes it runs on.
+   */
+  public static faceControllerOf(node: Node): FaceController | null {
     const faceOf = (n: Node): FaceController | null => (n.nodeType === 'face' ? (n as unknown as { controller: FaceController }).controller : null);
-    for (let n: Node | null = this; n; n = n._parent) {
+    for (let n: Node | null = node; n; n = n._parent) {
       const own = faceOf(n);
       if (own) return own;
       for (const c of n._children) { const f = faceOf(c); if (f) return f; }
     }
-    const queue: Node[] = [...this._children];
+    const queue: Node[] = [...node._children];
     for (let i = 0; i < queue.length; i++) {
       const f = faceOf(queue[i]);
       if (f) return f;
@@ -2233,7 +2290,7 @@ export class Node {
    * Scene re-filters only on structural kinds, so this is the one place the whole flood can be stopped.
    *
    * The structural emits elsewhere in this class stamp `editorOwned` as a GETTER, evaluated only when a
-   * listener reads it. They are not gated on authoring, nothing in a published game reads the stamp, and a
+   * listener reads it. They are not gated on authoring, nothing in a published application reads the stamp, and a
    * recursive `visible` write emits once per descendant, so an eager ancestor walk per event made toggling
    * a big subtree several times slower for a value nobody looks at. A getter is safe because every listener
    * runs inside the synchronous dispatch, before the tree can change. A removal is the exception and stamps
@@ -2374,7 +2431,7 @@ export class Node {
 
   /**
    * What this node's script knows about the network (docs/design/netsync.md §6.9): `this.net.isHost`,
-   * `isOwner`, `caller`, `emit(...)`. Offline (a single-player game) it says host.
+   * `isOwner`, `caller`, `emit(...)`. Offline (a single-player application) it says host.
    */
   public get net(): NodeNet { return this._net ??= new NodeNet(this); }
   private _net?: NodeNet;

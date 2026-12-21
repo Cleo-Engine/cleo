@@ -10,7 +10,7 @@ import type { ModelAsset } from '../src/utils/models'
 import type { MaterialAsset } from '../src/utils/materials'
 import type { TextureAsset } from '../src/utils/textureAssets'
 
-// The credits of a project's downloaded assets: which of them a game ships (from its built data, or before a
+// The credits of a project's downloaded assets: which of them an application ships (from its built data, or before a
 // build from the asset graph), the CREDITS.txt a publish writes, and the Publish window's license warnings.
 
 const sketchfab = (over: Partial<AssetProvenance> & { slug?: string } = {}): AssetProvenance => ({
@@ -38,8 +38,8 @@ const libs = {
   textures: [texture('chair_baseColor.png', chair), texture('vase_baseColor.png', vase)],
 }
 
-describe('what a game ships', () => {
-  it("reads the built game's scenes, templates and textures", () => {
+describe('what an application ships', () => {
+  it("reads the built application's scenes, templates and textures", () => {
     const data = {
       scenes: {
         s1: { scene: { children: [{ variables: { __modelId: { value: 'chair-model' } } }, { variables: { __materialIds: { value: '["vase-mat","x"]' } } }] } },
@@ -92,13 +92,13 @@ describe('CREDITS.txt', () => {
 })
 
 describe('the Publish window on downloaded assets', () => {
-  it('warns about licenses that limit the game, for what it ships only', () => {
+  it('warns about licenses that limit the application, for what it ships only', () => {
     const shipping = sourceCredits(libs)
     const checks = licenseChecks(shipping)
     expect(checks.filter(c => c.severity === 'warning').map(c => c.message)).toEqual([
-      '"Vase" is not for commercial use: the game may not be sold or earn money while it ships it.',
+      '"Vase" is not for commercial use: the application may not be sold or earn money while it ships it.',
     ])
-    expect(checks.at(-1)).toEqual({ severity: 'info', message: 'CREDITS.txt, beside the game, names the 3 downloaded assets it ships (2 of them must be credited). Keep it with the game.' })
+    expect(checks.at(-1)).toEqual({ severity: 'info', message: 'CREDITS.txt, beside the application, names the 3 downloaded assets it ships (2 of them must be credited). Keep it with the application.' })
     const nd = licenseChecks([{ key: 'k', provenance: sketchfab({ slug: 'by-nd' }), ships: true }])
     expect(nd[0].message).toMatch(/may not be shared changed/)
     expect(licenseChecks(sourceCredits(libs, { models: new Set(), materials: new Set(), textures: new Set() }))).toEqual([])

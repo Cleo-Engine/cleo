@@ -5,7 +5,7 @@
 // unknown modules are dropped, missing params take their defaults, and nothing in an old or hand-edited
 // file can make an emitter the GPU cannot run.
 
-import { hasViews, type ParticleViews } from './particleViews';
+import { OCTAHEDRAL_VIEW_SIDES, parseViewAnchor, type ParticleViews } from './particleViews';
 import { v4 as uuidv4 } from 'uuid';
 import { billboardAspect, moduleDefinition, defaultRenderSettings, type ParticleStage, type RenderSettings } from './particleModules';
 import { parseParticleMesh } from './particleMesh';
@@ -153,15 +153,16 @@ function parseStretchRange(raw: unknown): [number, number] {
     return [Math.min(a, b), Math.max(a, b)];
 }
 
-/** A multi-view flipbook's views, or null for one view (absent, or nothing past a single eye-level view). */
+/**
+ * A flipbook's views from every angle, or null for one view. Only the sets a bake makes. A set of rings (an older bake:
+ * eye-level, 45° and top views) reads as null: drawn as its first view, which leads its view-major atlas.
+ */
 export function parseViews(raw: any): ParticleViews | null {
     if (!raw || typeof raw !== 'object') return null;
-    const ring = [1, 4, 8].includes(Math.round(Number(raw.ring))) ? Math.round(Number(raw.ring)) : 1;
-    const views: ParticleViews = {
-        ring, ring45: raw.ring45 === true, top: raw.top === true,
-        yaw: finiteOr(raw.yaw, 0), randomYaw: Math.min(180, Math.max(0, finiteOr(raw.randomYaw, 0))),
-    };
-    return hasViews(views) ? views : null;
+    const side = Math.round(Number(raw.octahedral));
+    if (!(OCTAHEDRAL_VIEW_SIDES as readonly number[]).includes(side)) return null;
+    const anchor = parseViewAnchor(raw.anchor);
+    return { octahedral: side, randomYaw: Math.min(180, Math.max(0, finiteOr(raw.randomYaw, 0))), ...(anchor ? { anchor } : {}) };
 }
 
 function parseRender(raw: any): RenderSettings {
@@ -212,7 +213,15 @@ function parseRender(raw: any): RenderSettings {
         ...(Number(raw.occlusion) >= 0 && Number(raw.occlusion) < 1 && raw.occlusion !== null && raw.occlusion !== '' ? { occlusion: Number(raw.occlusion) } : {}),
         ...(parseViews(raw.views) ? { views: parseViews(raw.views)! } : {}),
         ...(Number(raw.aspect) > 0 && Number(raw.aspect) !== 1 ? { aspect: billboardAspect(raw) } : {}),
+        ...(parsePivot(raw.pivot) ? { pivot: parsePivot(raw.pivot)! } : {}),
     };
+}
+
+/** A billboard's pivot (RenderSettings.pivot), clamped to its tile, or null for the middle (absent or [0.5, 0.5]). */
+function parsePivot(raw: unknown): [number, number] | null {
+    if (!Array.isArray(raw)) return null;
+    const u = Math.min(1, Math.max(0, finiteOr(raw[0], 0.5))), v = Math.min(1, Math.max(0, finiteOr(raw[1], 0.5)));
+    return u === 0.5 && v === 0.5 ? null : [u, v];
 }
 
 export function parseEmitter(raw: any, index = 0): EmitterDef {

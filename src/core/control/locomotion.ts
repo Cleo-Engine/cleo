@@ -11,7 +11,7 @@
  * {@link LocomotionSense} as plain numbers, and everything that must survive to the next frame rides in
  * {@link LocomotionState}, which the caller owns and gets back — the same shape as `resolveFrame` and
  * `stepTouchGestures`. That is what makes a jump-buffer window or a slope projection something a test can
- * drive in three lines instead of something you verify by playing the game.
+ * drive in three lines instead of something you verify by playing the application.
  *
  * ## The handedness
  *
@@ -32,7 +32,7 @@
  *
  * ## Gravity
  *
- * Nothing here assumes +Y. The vertical channel is the component along `sense.up`, so a game with
+ * Nothing here assumes +Y. The vertical channel is the component along `sense.up`, so an application with
  * inverted or sideways gravity keeps working — which the script it replaces did not, having hard-coded
  * `moveY = -n[1] * into`.
  */
@@ -81,6 +81,20 @@ export interface LocomotionTuning {
      * once, as it always did; a look-at character waits a little here too, so its head is seen to turn first.
      */
     turnSettleFarSeconds: number;
+    /**
+     * Degrees per second a STANDING body turns toward the aim itself once a turn-in-place engages (`facingMode`
+     * 'aim'). **0 (the default) leaves it to a turn-in-place clip's root motion**, which is what rotates it then.
+     * For a character with no such clips: one whose motion-matching state picks its turning steps from what this
+     * predicts, so the turn must be in the prediction.
+     */
+    turnInPlaceSpeed: number;
+    /**
+     * With `facingMode` 'aim': the speed going sideways and going backward, as shares (0.1..1) of the speed ahead
+     * of the aim. A person strafes and backpedals slower than they go forward; between the directions the speed
+     * follows an ellipse through the three. 1, the default, is the same speed every way.
+     */
+    sideSpeed: number;
+    backSpeed: number;
     /** Time constant, seconds, smoothing `moveDir` so a blend probe glides between strafes. */
     directionSmoothing: number;
     /**
@@ -97,6 +111,11 @@ export interface LocomotionTuning {
      * characters are normally authored. A value below about `g * sin(slope)` cannot climb that slope.
      */
     acceleration: number;
+    /**
+     * Units/s² it slows at when asked to go slower than it goes (let go, or asked back the other way): a hard stop
+     * above `acceleration`, a slide below it. **0 is off**: `acceleration` brakes too.
+     */
+    braking: number;
     /**
      * Per second: how fast a moving body's velocity TURNS toward a new direction, keeping its speed (a ground
      * friction; 8 is a typical value). **0 is off**: `acceleration` alone then moves the velocity
@@ -128,8 +147,12 @@ export const LOCOMOTION_DEFAULTS: LocomotionTuning = {
     turnReleaseAngle: 10,
     turnSettleSeconds: 0.12,
     turnSettleFarSeconds: 0,
+    turnInPlaceSpeed: 0,
+    sideSpeed: 1,
+    backSpeed: 1,
     directionSmoothing: 0.12,
     acceleration: 0,
+    braking: 0,
     turnFriction: 0,
     moveDirSource: 'input',
     airControl: 1,
@@ -137,6 +160,27 @@ export const LOCOMOTION_DEFAULTS: LocomotionTuning = {
     jumpLockoutSeconds: 0.15,
     facingMode: 'aim',
 };
+
+/** The least share `sideSpeed` and `backSpeed` take: at 0 the ellipse they draw would divide by zero. */
+export const MIN_DIRECTION_SPEED = 0.1;
+
+/**
+ * The share of the speed a strafing character (`facingMode` 'aim') goes at in world direction `dirX`, `dirZ` (unit),
+ * aiming at `aimYaw` degrees: 1 straight ahead of the aim, `sideSpeed` square to it, `backSpeed` straight behind, and
+ * on the ellipse through them between. 1 for any other facing.
+ */
+export function directionSpeed(tuning: Pick<LocomotionTuning, 'facingMode' | 'sideSpeed' | 'backSpeed'>, dirX: number, dirZ: number, aimYaw: number): number {
+    if (tuning.facingMode !== 'aim' || (tuning.sideSpeed >= 1 && tuning.backSpeed >= 1)) return 1;
+    const a = aimYaw * Math.PI / 180;
+    const sinA = Math.sin(a), cosA = Math.cos(a);
+    // The direction in the aim's own frame: ahead, and across (the module header's handedness: right is -X at yaw 0).
+    const ahead = dirX * sinA + dirZ * cosA;
+    const across = -dirX * cosA + dirZ * sinA;
+    const along = ahead >= 0 ? 1 : Math.max(MIN_DIRECTION_SPEED, tuning.backSpeed);
+    const side = Math.max(MIN_DIRECTION_SPEED, tuning.sideSpeed);
+    const r = Math.hypot(ahead / along, across / side);
+    return r > 1e-9 ? Math.min(1, 1 / r) : 1;
+}
 
 /** Every field defaulted and clamped, so a partial, stale or junk record passes. Mirrors `motionConfig`. */
 export function locomotionTuning(over?: Partial<LocomotionTuning> | null): LocomotionTuning {
@@ -153,8 +197,12 @@ export function locomotionTuning(over?: Partial<LocomotionTuning> | null): Locom
         turnReleaseAngle: clamp(finiteOr(o.turnReleaseAngle, d.turnReleaseAngle), 0, turnThreshold - 0.5),
         turnSettleSeconds: clamp(finiteOr(o.turnSettleSeconds, d.turnSettleSeconds), 0, 5),
         turnSettleFarSeconds: clamp(finiteOr(o.turnSettleFarSeconds, d.turnSettleFarSeconds), 0, 5),
+        turnInPlaceSpeed: Math.max(0, finiteOr(o.turnInPlaceSpeed, d.turnInPlaceSpeed)),
+        sideSpeed: clamp(finiteOr(o.sideSpeed, d.sideSpeed), MIN_DIRECTION_SPEED, 1),
+        backSpeed: clamp(finiteOr(o.backSpeed, d.backSpeed), MIN_DIRECTION_SPEED, 1),
         directionSmoothing: Math.max(0, finiteOr(o.directionSmoothing, d.directionSmoothing)),
         acceleration: Math.max(0, finiteOr(o.acceleration, d.acceleration)),
+        braking: Math.max(0, finiteOr(o.braking, d.braking)),
         turnFriction: Math.max(0, finiteOr(o.turnFriction, d.turnFriction)),
         moveDirSource: (MOVE_DIR_SOURCES as readonly string[]).includes(o.moveDirSource as string)
             ? o.moveDirSource as MoveDirSource : d.moveDirSource,
@@ -278,7 +326,7 @@ export function stepLocomotion(
 
     const speedScale = clamp(finiteOr(intent.speedScale, 1), 0, 1);
     const baseSpeed = intent.sprint ? tuning.runSpeed : tuning.walkSpeed;
-    const speed = moving ? baseSpeed * magnitude * speedScale : 0;
+    const speed = moving ? baseSpeed * magnitude * speedScale * directionSpeed(tuning, dirX, dirZ, intent.aimYaw) : 0;
 
     let targetX = dirX * speed;
     let targetZ = dirZ * speed;
@@ -419,8 +467,12 @@ export function stepLocomotion(
     // renormalizing afterwards. It is a CLOSED loop - the gap is measured against the body's real
     // post-solver velocity, so sustained external resistance throttles the ramp too, by design: that is
     // what lets an impulse, a conveyor or a wall compose with it instead of being fought by it.
-    if (tuning.acceleration > 0 && dt > 0) {
-        const maxStep = tuning.acceleration * dt;
+    // Slowing down (asked for less speed than it has, or to go back the other way): at its braking rate, where it has one.
+    const slowing = Math.hypot(targetX, targetY, targetZ) < Math.hypot(curX, curY, curZ) - 1e-6
+        || targetX * curX + targetY * curY + targetZ * curZ < 0;
+    const rate = slowing && tuning.braking > 0 ? tuning.braking : tuning.acceleration;
+    if (rate > 0 && dt > 0) {
+        const maxStep = rate * dt;
         const dx = targetX - curX;
         const dy = targetY - curY;
         const dz = targetZ - curZ;
@@ -553,6 +605,11 @@ export function stepLocomotion(
             next.turning = false;
             next.turnCode = 0;
             turnRequest = 0;
+        }
+        // A body that turns itself standing: the engaged turn swings it toward the aim at its own rate.
+        if (next.turning && tuning.turnInPlaceSpeed > 0) {
+            const maxStep = tuning.turnInPlaceSpeed * dt;
+            yaw = shortestAngle(sense.bodyYaw + (Math.abs(diff) > maxStep ? Math.sign(diff) * maxStep : diff));
         }
     } else {
         next.turning = false;

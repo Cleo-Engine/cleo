@@ -66,7 +66,7 @@ const RIPPLE_LINGER = 10;
 const RIPPLE_FADE = 2;
 /** Metres the live waves lift or lower the surface at most, for the culling boxes. */
 const LIVE_REACH = 0.3;
-/** Milliseconds a node's list of what crosses its surface stays news (a paused game's goes stale). */
+/** Milliseconds a node's list of what crosses its surface stays news (a paused application's goes stale). */
 const DISTURBANCE_FRESH_MS = 250;
 
 /**
@@ -145,7 +145,8 @@ export class WaterPasses {
         for (const node of scene.waterVolumes as Set<WaterVolumeNode>)
             // A legacy volume drawing its water with a Surface model (surfaceNodeId) keeps that look: drawing
             // a surface of its own too would put two waters on top of each other.
-            if (node.enabled && node.visible && node.resolved() && !node.surfaceNodeId) nodes.push(node);
+            if (node.enabled && node.visible && node.resolved() && !node.surfaceNodeId
+                && !this._sys.visibility.layerHidden(node)) nodes.push(node);
         this._forget(scene);
         this.tilesDrawn = 0;
         if (!nodes.length) return;
@@ -228,7 +229,7 @@ export class WaterPasses {
             const fine = (flowUp > 0 || liveUp > 0) && this._liveSim ? [this._liveSim.origin[0], this._liveSim.origin[1], WAVE_SIM_SIDE] : null;
             const tiles = this._tilesOf(node, info, oceanLevel, up + surfUp, side, fine, water.tileDrawn, water.tileSteep);
             if (!tiles.length) continue;
-            // The waves' clock: the physics' drawn time while the game runs (so floaters ride what is drawn),
+            // The waves' clock: the physics' drawn time while the application runs (so floaters ride what is drawn),
             // else the frame's; the node's wave speed applied, as physics applies it.
             const clock = waterTime(this._view.windTime);
             const t = clock * node.waveSpeed;
@@ -918,8 +919,9 @@ export class WaterPasses {
         // The sun as the deferred lighting has it: dimmed and whitened by the cloud cover (lighting.ts
         // `_uploadDirectional`), so the glint fades under an overcast exactly as the land's light does.
         const grade = this._sys.lighting.cloudGrade(scene);
-        for (const node of scene.lights) {
-            if (node.type !== 'directional') continue;
+        // The view's sun (render/viewSun.ts): the one its surfaces are shaded with.
+        const node = this._sys.lighting.viewSunOf(scene);
+        if (node) {
             const light = node.light as DirectionalLight;
             const key = node === this._sys.lighting.keyLightNode ? this._sys.lighting.keyLight : null;
             const k = (key ? key.intensity : light.internalIntensity) * grade.sun;
@@ -928,7 +930,6 @@ export class WaterPasses {
             for (let i = 0; i < 3; i++) sunColor[i] = (c[i] + (lum - c[i]) * grade.white) * k;
             const f = this._sys.lighting.dirOf(node);
             sunDir[0] = -f[0]; sunDir[1] = -f[1]; sunDir[2] = -f[2];
-            break;
         }
         const ambient = this._sys.lighting.internalAmbient(scene);
         const skyNode = scene.skyLight;

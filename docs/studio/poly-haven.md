@@ -16,7 +16,7 @@ skies. See [The browser](asset-sources.md#the-browser) for its controls. A first
 catalogue of that kind once, so searching and sorting it after that cost no requests. A search with words is also
 ranked by Poly Haven's own search, which knows what the words mean.
 
-The tab shows only while the project has the addon on, and hides while a game plays and in Options mode, like the
+The tab shows only while the project has the addon on, and hides while an application plays and in Options mode, like the
 Logger.
 
 ## What each kind becomes
@@ -26,8 +26,10 @@ Logger.
 - **Materials** — a PBR material asset. It uses the colour map, the OpenGL normal map, the packed `arm` map
   (ambient occlusion, roughness and metalness, which the engine reads as its ORM map) and the height map as parallax.
   The size Poly Haven gives for one repeat sets the material's box projection, so it tiles at its real size.
-- **HDRIs** — the `.hdr` panorama, cut into a Skybox's six faces. It becomes the scene's sky and environment map.
-  HDRIs larger than 8K are not offered.
+- **HDRIs** — the `.hdr` panorama, cut into a Skybox's six faces, and made a 2:1 panorama texture beside them
+  (`<name> <resolution> panorama`). Dropped on the viewport, the faces become the scene's sky and environment map. The
+  panorama is what a Skybox's **Panorama** shows (the scene then saves its id alone, not six images), and what a Data
+  Binding under a Skybox names to change the sky while the application runs. HDRIs larger than 8K are not offered.
 
 ## Settings
 

@@ -1,0 +1,17 @@
+{
+  "cleo": 1,
+  "guid": "99a2302d1ecac2e99853ad28673bef82",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "99a2302d1ecac2e99853ad28673bef82",
+    "name": "Panel Kit",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "module",
+    "variables": [],
+    "reflect": 3
+  }
+}

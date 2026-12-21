@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { isSignInRequired, type AssetSource, type SourceCredentials, type SourceUser } from './types'
+import { SignInRequiredError, isSignInRequired, type AssetSource, type SourceCredentials, type SourceUser } from './types'
 import { requestSignIn, withdrawSignIn } from './signInStore'
 
 // The accounts the user has signed in to asset sources with (AssetSource.account): the token each source's site
@@ -136,16 +136,19 @@ const notSignedIn = () => new DOMException('Not signed in', 'AbortError')
  * Run `run` (a download) with the user's credentials for `source`. With no token yet, the user is asked to sign in
  * first; a token the source refuses is forgotten and the user asked again, once. A source without accounts runs
  * with none. Declining to sign in rejects with an AbortError whose message is 'Not signed in'; `signal` aborting
- * while the sign-in is asked for takes the question back.
+ * while the sign-in is asked for takes the question back. With `prompt: false` (a caller acting for the user, the
+ * AI agent) nobody is asked: it rejects with a SignInRequiredError instead.
  */
 export async function withSourceCredentials<T>(
   source: AssetSource,
   run: (credentials?: SourceCredentials) => Promise<T>,
   signal?: AbortSignal,
+  options: { prompt?: boolean } = {},
 ): Promise<T> {
   if (!source.account) return run(undefined)
   const ask = async (reason: 'missing' | 'rejected'): Promise<string> => {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    if (options.prompt === false) throw new SignInRequiredError(source.id, reason)
     const onAbort = () => withdrawSignIn(source.id)
     signal?.addEventListener('abort', onAbort, { once: true })
     let signedIn: boolean

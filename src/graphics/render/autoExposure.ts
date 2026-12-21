@@ -16,10 +16,42 @@ import type { BindGroupCache } from './bindGroups';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { RenderSubsystems } from './subsystems';
 import { renderNow } from './renderClock';
+import { viewPhysicalCamera } from './physicalView';
+import type { PhysicalCameraNode } from '../../core/scene/nodes/physicalCameraNode';
 
 /** What AutoExposure reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface AutoExposureHost {
     readonly ev100: number;
+}
+
+/**
+ * What the exposure keeps for ONE view: the exposure volumes found round its camera, its pre-exposure hysteresis, its
+ * two 1x1 metering targets and the readback in flight, and the adapted value. The editing (or application) view has
+ * one; Studio's camera preview card has its own (Renderer.setCameraPreview), so it meters and adapts to what its
+ * camera sees without moving the main view's exposure. {@link AutoExposure.withViewState} puts one in force; the
+ * fields below are AutoExposure's, documented there, and the settings stay AutoExposure's own.
+ */
+export class ExposureViewState {
+    effExposureLayers: ExposureLayer[] = [];
+    effExposureVolumes: { id: string, weight: number }[] = [];
+    effAutoWas: boolean = true;
+    effManualFromVolume: boolean = false;
+    scenePreExposure: number = 1;
+    lastSceneExposure: number = 2.0;
+    exposureFBOs: Framebuffer[] = [];
+    exposureWrite: number = 0;
+    exposureMetered: boolean = false;
+    easeFromSeed: boolean = false;
+    exposureReadPending: boolean = false;
+    exposureReadDue: number = -1;
+    pendingRead: Promise<void> | null = null;
+    exposureEV: number = 0;
+    exposureTargetEV: number = 0;
+    lastExposureMs: number = renderNow();
+    /** The physical camera the last meter pass measured for, which its reading is reported to; null for any other. */
+    meterCamera: PhysicalCameraNode | null = null;
+    /** The EV100 a physical camera was exposed at last frame, or NaN when the view was not drawn through one. */
+    physicalEv: number = NaN;
 }
 
 /**
@@ -31,12 +63,25 @@ export interface AutoExposureHost {
 export class AutoExposure {
     private readonly _shaderManager = ShaderManager.Instance;
 
+    /** The view state in force: the main view's, or another view's for the length of {@link withViewState}. */
+    private _s: ExposureViewState = new ExposureViewState();
+
+    /**
+     * Run `body` with `state` as the view's exposure state: what it meters into, reads back into, adapts and resolves
+     * volumes for. The settings (compensation, speeds, the authored exposure) are shared by every view.
+     */
+    public withViewState<T>(state: ExposureViewState, body: () => T): T {
+        const previous = this._s;
+        this._s = state;
+        try { return body(); } finally { this._s = previous; }
+    }
+
     constructor(private readonly _host: AutoExposureHost,
                 private readonly _view: FrameView,
                 private readonly _targets: FrameTargets,
                 private readonly _passes: PassEncoder,
-                private readonly _pipelines: PipelineCache,
-                private readonly _bindGroups: BindGroupCache,
+                _pipelines: PipelineCache,
+                _bindGroups: BindGroupCache,
                 private readonly _fullscreen: FullscreenPasses,
                 private readonly _sys: RenderSubsystems) {}
 
@@ -93,16 +138,20 @@ export class AutoExposure {
     }
 
     /** The volumes around the camera at the last `resolveExposure`, as blend layers. */
-    private _effExposureLayers: ExposureLayer[] = [];
+    private get _effExposureLayers(): ExposureLayer[] { return this._s.effExposureLayers; }
+    private set _effExposureLayers(v: ExposureLayer[]) { this._s.effExposureLayers = v; }
 
     /** The same volumes, by id and weight, for the inspector. */
-    public effExposureVolumes: { id: string, weight: number }[] = [];
+    public get effExposureVolumes(): { id: string, weight: number }[] { return this._s.effExposureVolumes; }
+    public set effExposureVolumes(v: { id: string, weight: number }[]) { this._s.effExposureVolumes = v; }
 
     /** Whether metering was in force at the last `resolveExposure`, to catch a volume switching it on. */
-    private _effAutoWas: boolean = true;
+    private get _effAutoWas(): boolean { return this._s.effAutoWas; }
+    private set _effAutoWas(v: boolean) { this._s.effAutoWas = v; }
 
     /** A volume around the camera sets the manual EV; otherwise the authored `baseExposure` stands exactly. */
-    private _effManualFromVolume: boolean = false;
+    private get _effManualFromVolume(): boolean { return this._s.effManualFromVolume; }
+    private set _effManualFromVolume(v: boolean) { this._s.effManualFromVolume = v; }
 
     /**
      * Pre-exposure on or off (`RenderSettings.preExposure`). Off pins it at 1 — the frame then stores
@@ -111,10 +160,12 @@ export class AutoExposure {
     public preExposureEnabled: boolean = true;
 
     /** The last scene frame's pre-exposure, so a preview frame in between does not reset the hysteresis. */
-    private _scenePreExposure: number = 1;
+    private get _scenePreExposure(): number { return this._s.scenePreExposure; }
+    private set _scenePreExposure(v: number) { this._s.scenePreExposure = v; }
 
     /** The last scene frame's absolute exposure: what the next one is predicted to render at. */
-    private _lastSceneExposure: number = AutoExposure.PREVIEW_EXPOSURE;
+    private get _lastSceneExposure(): number { return this._s.lastSceneExposure; }
+    private set _lastSceneExposure(v: number) { this._s.lastSceneExposure = v; }
 
     /**
      * Decide this frame's pre-exposure, before anything uploads a light (see graphics/preExposure.ts).
@@ -144,18 +195,22 @@ export class AutoExposure {
     }
 
     /** Two 1x1 metering targets. See `exposurePass` for why they are read a frame late. */
-    public exposureFBOs: Framebuffer[] = [];
-    private _exposureWrite: number = 0;
+    public get exposureFBOs(): Framebuffer[] { return this._s.exposureFBOs; }
+    public set exposureFBOs(v: Framebuffer[]) { this._s.exposureFBOs = v; }
+    private get _exposureWrite(): number { return this._s.exposureWrite; }
+    private set _exposureWrite(v: number) { this._s.exposureWrite = v; }
 
     /** True once a readback has landed; until then the hand-set exposure stands. */
-    public exposureMetered: boolean = false;
+    public get exposureMetered(): boolean { return this._s.exposureMetered; }
+    public set exposureMetered(v: boolean) { this._s.exposureMetered = v; }
 
     /**
      * The next sample EASES from `exposureEV` instead of snapping to the metered value. Set by
      * `seedAdaptation`: switching metering on mid-scene should fade from the picture on screen. A scene's
      * very first sample still snaps, or every load would open on a fade.
      */
-    private _easeFromSeed: boolean = false;
+    private get _easeFromSeed(): boolean { return this._s.easeFromSeed; }
+    private set _easeFromSeed(v: boolean) { this._s.easeFromSeed = v; }
 
     /**
      * Jump to the metered target now instead of easing there: a movie's first frame must show the scene at
@@ -177,10 +232,12 @@ export class AutoExposure {
         this.exposureMetered = false;
         this._easeFromSeed = true;
     }
-    private _exposureReadPending: boolean = false;
+    private get _exposureReadPending(): boolean { return this._s.exposureReadPending; }
+    private set _exposureReadPending(v: boolean) { this._s.exposureReadPending = v; }
 
     /** Which metering target the end of the frame should read, or -1 for none. */
-    private _exposureReadDue: number = -1;
+    private get _exposureReadDue(): number { return this._s.exposureReadDue; }
+    private set _exposureReadDue(v: number) { this._s.exposureReadDue = v; }
 
     /**
      * Frames between readbacks. Metering runs every frame — it is 256 fetches into one fragment — but
@@ -197,10 +254,12 @@ export class AutoExposure {
     public readInterval = AutoExposure.EXPOSURE_READ_INTERVAL;
 
     /** The readback in flight, or null: what a movie render awaits before its next frame. */
-    public pendingRead: Promise<void> | null = null;
+    public get pendingRead(): Promise<void> | null { return this._s.pendingRead; }
+    public set pendingRead(v: Promise<void> | null) { this._s.pendingRead = v; }
 
     /** The adapted value, in EV100. Seeded from the initial exposure so frame one does not jump. */
-    public exposureEV: number = 0;
+    public get exposureEV(): number { return this._s.exposureEV; }
+    public set exposureEV(v: number) { this._s.exposureEV = v; }
 
     /** Must match LOG_LUM_MIN/MAX in exposureMeter.wgsl. */
     private static readonly LOG_LUMINANCE_WINDOW: [number, number] = [-22.0, 8.0];
@@ -239,6 +298,8 @@ export class AutoExposure {
         this._shaderManager.setUniform('u_logPreExposure', Math.log2(this._view.preExposure > 0 ? this._view.preExposure : 1));
         this._passes.drawFullscreenAndEnd(pass);
         this._exposureWrite = read;
+        // A physical camera's light meter: the reading goes to the camera, and drives nothing.
+        this._s.meterCamera = viewPhysicalCamera(this._view);
 
         // The READ does not happen here. `readPixels` binds a scratch framebuffer of its own and
         // unbinds to the default one when it is done, so calling it between two passes leaves the
@@ -257,9 +318,18 @@ export class AutoExposure {
         this._adaptExposure(dtSeconds);
     }
 
-    /** Is metering driving the exposure this frame? The project's setting AND this host's permission. */
+    /**
+     * Does the meter run this frame? The project's setting AND this host's permission, or a physical camera, whose
+     * light meter reads the scene for it (`PhysicalCameraNode.meteredEv100`) without exposing by it.
+     */
     public meteringActive(): boolean {
-        return this.effExposure.autoExposureEnabled && this.exposureMeteringAllowed && !this._view.flat2D;
+        if (!this.exposureMeteringAllowed || this._view.flat2D) return false;
+        return this.effExposure.autoExposureEnabled || viewPhysicalCamera(this._view) !== null;
+    }
+
+    /** Is the meter driving the exposure this frame? Not for a physical camera, whose exposure is its settings'. */
+    public adaptationActive(): boolean {
+        return this.meteringActive() && this.effExposure.autoExposureEnabled && viewPhysicalCamera(this._view) === null;
     }
 
     /** The scene's own exposure settings, with no volume over them. */
@@ -325,6 +395,21 @@ export class AutoExposure {
             this._view.exposure = AutoExposure.PREVIEW_EXPOSURE;
             return;
         }
+        // A physical camera is exposed as it is set: EV100 from its aperture, shutter, ISO and ND filter. Nothing
+        // metered, no exposure volume: the camera's settings are the exposure. Leaving it, the adaptation starts
+        // from the picture it showed, so an auto-exposed camera cut to afterwards eases rather than snaps.
+        const physical = viewPhysicalCamera(this._view);
+        if (physical) {
+            const ev = physical.ev100;
+            this._s.physicalEv = ev;
+            this._view.exposure = REFERENCE_ILLUMINANCE / (1.2 * Math.pow(2, ev));
+            this._lastSceneExposure = this._view.exposure;
+            return;
+        }
+        if (Number.isFinite(this._s.physicalEv)) {
+            this.exposureEV = this._s.physicalEv;
+            this._s.physicalEv = NaN;
+        }
         this._updateEffectiveExposure();
         // Metering allowed but switched off (for the project, or by a volume around the camera): the
         // manual exposure stands — the artist's, blended toward any volume's in EV.
@@ -363,10 +448,12 @@ export class AutoExposure {
         if (!target || target.colors.length === 0) return;
 
         this._exposureReadPending = true;
+        // The sample lands in the view state that asked for it, whichever is in force when it arrives.
+        const state = this._s;
         this.pendingRead = device.readPixels(target.colors[0].attachmentView, 0, 0, 1, 1)
-            .then(px => { this._onExposureSample((px[0] + px[1] / 255) / 255); })
+            .then(px => { this.withViewState(state, () => this._onExposureSample((px[0] + px[1] / 255) / 255)); })
             .catch(() => { /* a resize can invalidate the view mid-flight; the next read recovers */ })
-            .finally(() => { this._exposureReadPending = false; this.pendingRead = null; });
+            .finally(() => { state.exposureReadPending = false; state.pendingRead = null; });
     }
 
     /** Decode one metering sample into the target EV100 the adaptation is chasing. */
@@ -382,6 +469,7 @@ export class AutoExposure {
         // clamps and the compensation below are in the unit the inspector already speaks.
         const wanted = AutoExposure.EXPOSURE_KEY / Math.max(avgLuminance, 1e-9);
         this._exposureTargetEV = Math.log2(REFERENCE_ILLUMINANCE / (1.2 * Math.max(1e-9, wanted)));
+        this._s.meterCamera?.reportMeterReading(this._exposureTargetEV);
         if (!this.exposureMetered) {
             // First sample: snap rather than ease, or the opening second of every scene is a fade-in —
             // unless metering was switched on mid-scene (`seedAdaptation`), which eases from the seed.
@@ -391,8 +479,10 @@ export class AutoExposure {
         }
     }
 
-    private _exposureTargetEV: number = 0;
-    public lastExposureMs: number = renderNow();
+    private get _exposureTargetEV(): number { return this._s.exposureTargetEV; }
+    private set _exposureTargetEV(v: number) { this._s.exposureTargetEV = v; }
+    public get lastExposureMs(): number { return this._s.lastExposureMs; }
+    public set lastExposureMs(v: number) { this._s.lastExposureMs = v; }
 
     private _clampExposureEV(ev: number): number {
         // Compensation is SUBTRACTED: +1 stop of exposure compensation means a brighter picture, which

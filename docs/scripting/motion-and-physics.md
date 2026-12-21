@@ -98,7 +98,7 @@ A Collider's `physicsEnabled` (Play only, never saved) takes its body out of the
 nothing collides with it, gravity leaves it be, and its node moves freely meanwhile — carried by a parent it was
 moved under, set by a script, or moved by an animator's root motion. Turned back on, the body comes back where the
 node is then, at rest. A Character in it neither walks nor falls while it is off, and is still standing when it
-comes back if it was standing when it left. The Sandbox's driver rides in its car's seat this way.
+comes back if it was standing when it left. A driver rides in its car's seat this way.
 
 ```ts
 const body = this.collider as ColliderNode
@@ -262,7 +262,6 @@ const off = hitbox.onContact(c => { if (c.phase === 'enter') this.strike(c.node,
   returned remover and call it when you are done.
 - Overlap queries see hurtbox triggers with `{ includeTriggers: true, layerMask: HURTBOX }`; a disabled
   trigger is never found.
-- The Dungeon example's combat (`examples/dungeon/Assets/Core/Scripts/SoulsHitbox.ts`) is built exactly like this.
 
 ```ts
 export default class PickupNode extends Node {
@@ -385,8 +384,7 @@ heightfields and planes are not tested at all — these queries are for hitting 
 
 A **sweep** is what makes fast things reliable. A sword swung through 90° in one frame at 30 fps never
 overlaps the enemy at either end pose; `sweepCapsule` from last frame's blade to this frame's samples
-the poses in between (no further apart than the radius) and catches it. The Hollow Keep example's
-combat is built exactly this way — see `examples/dungeon/Assets/Core/Scripts/SoulsHitbox.ts`:
+the poses in between (no further apart than the radius) and catches it:
 
 ```ts
 const hits = this.scene.physics.sweepCapsule(prev.a, prev.b, blade.a, blade.b, blade.radius, {
@@ -418,12 +416,12 @@ own setting is `body.simulationMode` (`'project' | 'always' | 'custom'`) with `b
 wake one frozen for range — an AI steering every frame would otherwise undo the freeze. An impulse or a
 hit wakes either.
 
-`Game.gravity` is the same value, reachable without going through the scene.
+`App.gravity` is the same value, reachable without going through the scene.
 
 ## 2D physics
 
-A 2D game's characters are `CharacterBody2DNode`s, moved by the scene's 2D physics through tilemaps' tiles
-and `Body2DNode` colliders every frame the game plays (see [Tilemaps and 2D](../studio/tilemap-2d.md#2d-physics)).
+A 2D application's characters are `CharacterBody2DNode`s, moved by the scene's 2D physics through tilemaps' tiles
+and `Body2DNode` colliders every frame the application plays (see [Tilemaps and 2D](../studio/tilemap-2d.md#2d-physics)).
 
 ```ts
 const body = this as unknown as CharacterBody2DNode   // a script on the body
@@ -439,7 +437,7 @@ body.teleport(x, y)                                  // at once, at rest
 setMove2D(body.drive(), -1, 0)
 ```
 
-A game's own moves — a dash, a double jump, a wall jump — go in the body script's `onMove2D(dt, substep)`,
+An application's own moves — a dash, a double jump, a wall jump — go in the body script's `onMove2D(dt, substep)`,
 run every physics substep; see [2D characters](characters-and-controllers.md#2d-characters).
 
 A `TriggerNode` in a 2D scene is a 2D trigger box (`size`, `offset`): it reports `onTriggerEnter` /
@@ -453,7 +451,7 @@ scene.physics2D.raycast(x, y, dx, dy, maxDistance)   // { x, y, distance, owner 
 scene.physics2D.overlapsSolid(minX, minY, maxX, maxY)
 ```
 
-`scene.physics2D` is null in a game published without the 2D physics feature (Project ▸ Features).
+`scene.physics2D` is null in an application published without the 2D physics feature (Project ▸ Features).
 
 ## Wind
 

@@ -1,9 +1,9 @@
-// The save SESSION: the game state that outlives a scene — `SaveGame` globals and every visited scene's
+// The save SESSION: the application state that outlives a scene — `Saves` globals and every visited scene's
 // memory — for one play session. A save writes it out; a load replaces it and rebuilds the scene from it.
 //
 // Hosts (Studio's play mode, the published player) build every runtime scene through
 // parseRuntimeScene, so a scene the player returns to comes back as they left it, and a loaded save lands in
-// the scene it was made in. Game.loadScene records the scene being left (captureOutgoing).
+// the scene it was made in. App.loadScene records the scene being left (captureOutgoing).
 
 import type { Scene } from '../scene/scene';
 import { CleoEngine } from '../engine';
@@ -14,13 +14,13 @@ import { applyLive, patchSceneJson } from './apply';
 import { indexNodeJson, livePathOf } from './nodePaths';
 
 interface SaveSession {
-    /** `SaveGame.set` values, JSON-encoded (values.ts). */
+    /** `Saves.set` values, JSON-encoded (values.ts). */
     globals: Map<string, unknown>;
-    /** Every visited scene's memory, by scene key (its id in the game's scene table). */
+    /** Every visited scene's memory, by scene key (its id in the application's scene table). */
     scenes: Map<string, SceneMemory>;
     /** Seconds of play carried in from the save this session began from. */
     playTimeBase: number;
-    /** The engine's game clock (ms) when the session began. */
+    /** The engine's application clock (ms) when the session began. */
     clockMark: number;
     /** The slot this session was loaded from, if any. */
     loadedFrom: string | null;
@@ -34,7 +34,7 @@ function freshSession(): SaveSession {
 
 let session: SaveSession = freshSession();
 
-/** Listeners a reset must clear (SaveGame keeps its migrators here, so this module stays the one owner). */
+/** Listeners a reset must clear (Saves keeps its migrators here, so this module stays the one owner). */
 const resetHooks = new Set<() => void>();
 
 /** @internal The live session. */
@@ -49,7 +49,7 @@ export function onSaveSessionReset(fn: () => void): void {
 
 /**
  * Start a new, empty session: no globals, no scene memory, play time from zero. Studio calls this when
- * Play starts and stops; a published game starts with one.
+ * Play starts and stops; a published application starts with one.
  */
 export function resetSaveSession(): void {
     session = freshSession();
@@ -57,7 +57,7 @@ export function resetSaveSession(): void {
     for (const fn of resetHooks) fn();
 }
 
-/** A new game in the same session: globals and scene memory cleared, play time from zero. */
+/** A new application in the same session: globals and scene memory cleared, play time from zero. */
 export function clearSaveSession(): void {
     session = freshSession();
 }
@@ -89,7 +89,7 @@ export function rememberScene(scene: Scene, name?: string): SceneMemory | null {
 }
 
 /**
- * Record the running scene before it is left (Game.loadScene). Never throws: a capture that fails must not
+ * Record the running scene before it is left (App.loadScene). Never throws: a capture that fails must not
  * stop the player from changing scene.
  */
 export function captureOutgoing(sceneName?: string): void {
@@ -99,8 +99,24 @@ export function captureOutgoing(sceneName?: string): void {
     catch (e) { Logger.error(`Save: could not record scene "${sceneName ?? scene.saveState.key}" before leaving it: ${(e as Error)?.message ?? e}`, 'Save'); }
 }
 
+/** The session, and its memory of the scene's key, each runtime scene was built from (see sceneMemoryIsCurrent). */
+const builtFrom = new WeakMap<Scene, { session: SaveSession; memory: SceneMemory | null }>();
+
 /**
- * Parse `json` (a scene: `{ scene, textures }`) into `scene` the way a running game must: with the session's
+ * Whether `scene` was built from what the session remembers of it NOW. A scene built ahead of time (App.preloadScene)
+ * took its key's memory as it was then: leaving that scene since, loading a save or starting a new application makes it
+ * a scene the player would not come back to, and it must be built again. True for a scene not built through the
+ * session.
+ */
+export function sceneMemoryIsCurrent(scene: Scene): boolean {
+    const from = builtFrom.get(scene);
+    if (!from) return true;
+    const key = scene.saveState.key;
+    return from.session === session && from.memory === (key ? session.scenes.get(key) ?? null : null);
+}
+
+/**
+ * Parse `json` (a scene: `{ scene, textures }`) into `scene` the way a running application must: with the session's
  * memory for `sceneKey` written in before the parse and applied after it. Every host builds its runtime
  * scenes through this. Does not start the scene.
  *
@@ -108,15 +124,41 @@ export function captureOutgoing(sceneName?: string): void {
  * parse a fresh copy per visit).
  */
 export function parseRuntimeScene(scene: Scene, json: { scene: any; textures?: any }, sceneKey: string | null, useCache: boolean = false): void {
+    const prepared = beforeRuntimeParse(scene, json, sceneKey);
+    scene.parse(json, useCache);
+    afterRuntimeParse(scene, prepared);
+}
+
+/**
+ * {@link parseRuntimeScene} through Scene.parseSliced: a few milliseconds a frame, for a scene built while another
+ * plays (App.preloadScene). Resolves false, the scene half built (dispose it), when `options.signal` aborts.
+ */
+export async function parseRuntimeSceneSliced(scene: Scene, json: { scene: any; textures?: any }, sceneKey: string | null,
+                                              useCache: boolean = false,
+                                              options: Parameters<Scene['parseSliced']>[2] = {}): Promise<boolean> {
+    const prepared = beforeRuntimeParse(scene, json, sceneKey);
+    if (!await scene.parseSliced(json, useCache, options)) return false;
+    afterRuntimeParse(scene, prepared);
+    return true;
+}
+
+type RuntimeParse = { mem: SceneMemory | null; index: ReturnType<typeof indexNodeJson> | null; plan: ReturnType<typeof patchSceneJson> | null };
+
+/** The session's memory for `sceneKey` written into `json` before the parse. */
+function beforeRuntimeParse(scene: Scene, json: { scene: any }, sceneKey: string | null): RuntimeParse {
     const st = scene.saveState;
     st.key = sceneKey;
     const mem = sceneKey ? session.scenes.get(sceneKey) ?? null : null;
     // The authored tree's index, taken BEFORE the patch prunes it: paths are authored paths.
     const index = mem && json?.scene ? indexNodeJson(json.scene) : null;
     const plan = mem && index ? patchSceneJson(mem, index) : null;
+    builtFrom.set(scene, { session, memory: mem });
+    return { mem, index, plan };
+}
 
-    scene.parse(json, useCache);
-
+/** And applied to the built scene after it. */
+function afterRuntimeParse(scene: Scene, { mem, index, plan }: RuntimeParse): void {
+    const st = scene.saveState;
     const root = scene.root;
     for (const node of st.participants) {
         const path = index ? (index.pathOf.get(index.byId.get(node.id)) ?? livePathOf(root, node)) : livePathOf(root, node);

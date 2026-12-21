@@ -9,7 +9,7 @@
 import { mat4, vec3 } from 'gl-matrix';
 import { device } from '../rhi/deviceHandle';
 import {
-    BufferUsage, ShaderStage, DEFAULT_BLEND, type BlendState, type ShaderResource, type VertexBufferLayout,
+    BufferUsage, ShaderStage, DEFAULT_BLEND, type BlendState, type VertexBufferLayout,
 } from '../rhi/types';
 import type {
     BindGroup, Buffer as GpuBuffer, ComputePipeline, RenderPipeline, RenderTarget,
@@ -346,6 +346,8 @@ function pipelineId(p: RenderPipeline | ComputePipeline): number {
 const NO_VIEWS = [0, 0, 0, 0];
 export class ParticleRenderer {
     private readonly _systems = new Map<ParticleSystemNode, SystemGpu>();
+    /** Systems whose state {@link _sweep} freed while they stayed in a scene: they replay their particles when drawn again. */
+    private readonly _lost = new WeakSet<ParticleSystemNode>();
     private readonly _meshes = new Map<string, MeshGpu>();
     private _frame = 0;
     private _simUniforms: UniformSet | null = null;
@@ -456,6 +458,8 @@ export class ParticleRenderer {
             if (!node.scene || this._frame - gpu.lastSeen > 240) {
                 this._release(gpu);
                 this._systems.delete(node);
+                // Still in a scene: its particles are lost, and it plays them again when it is next drawn.
+                if (node.scene) this._lost.add(node);
             }
         }
     }
@@ -547,6 +551,8 @@ export class ParticleRenderer {
         try {
             for (const node of systems) {
                 if (!ParticleRenderer._active(node)) continue;
+                // Its state was freed while it went unseen: its particles are born again (from the next step on).
+                if (this._lost.has(node)) { this._lost.delete(node); node.replayLostParticles(); }
                 const runtime = node.runtime;
                 if (node.offscreen && node.pausesOffscreen && node.isPlaying) frameStats.particleSystemsCulled++;
                 // Nothing queued (stopped, paused, culled, never played): no work, and above all no state
@@ -1037,8 +1043,8 @@ export class ParticleRenderer {
 
     /**
      * Build one recorded particle pipeline ahead of use, off the main thread: a remembered recipe (Studio's last
-     * sessions) or one a published game shipped. Resolves true when it built one. Null when there is nothing to do
-     * (built, building, or this device has no off-thread builds).
+     * sessions) or one a published application shipped. Resolves true when it built one. Null when there is nothing to
+     * do (built, building, or this device has no off-thread builds).
      */
     public warmRecipe(recipe: ParticleRecipe): Promise<boolean> | null {
         if (!device.capabilities.conventions.pipelineCreationCompiles) return null;
@@ -1372,6 +1378,7 @@ export class ParticleRenderer {
                     shaders.setUniform('u_stretchRange', packed.draw.u_stretchRange);
                     shaders.setUniform('u_viewport', [frame.width, frame.height, packed.draw.aspect?.[0] ?? 1, 0]);
                     shaders.setUniform('u_views', packed.draw.u_views ?? NO_VIEWS);
+                    shaders.setUniform('u_pivot', packed.draw.u_pivot ?? NO_VIEWS);
                     shaders.setUniform('u_fragParams', packed.frag.u_fragParams);
                     shaders.setUniform('u_depthParams', [frame.near, frame.far, frame.orthographic ? 1 : 0, frame.depth ? 1 : 0]);
                     shaders.setUniform('u_fragMask', [sprite ? 1 : 0, render.lit ? 1 : 0, 1 / frame.width, 1 / frame.height]);
@@ -1384,7 +1391,8 @@ export class ParticleRenderer {
                     const fillUp = render.lit ? hemisphereFill(ambient, frame.ambient, frame.ambientUp ?? frame.ambient) : frame.ambient;
                     shaders.setUniform('u_ambientUp', [fillUp[0] + lights.fill[0] / Math.PI, fillUp[1] + lights.fill[1] / Math.PI,
                                                        fillUp[2] + lights.fill[2] / Math.PI, perPixel ? 1 : 0]);
-                    shaders.setUniform('u_lightParams', [render.occlusion ?? 1, 0, 0, 0]);
+                    const plane = render.lit ? node.sunShadowPlane(frame.sunDirection) : null;
+                    shaders.setUniform('u_lightParams', [render.occlusion ?? 1, plane ?? 0, plane === null ? 0 : 1, 0]);
                     shaders.setUniform('u_sunDir', [frame.sunDirection[0], frame.sunDirection[1], frame.sunDirection[2], render.nearFade ?? 0]);
                     shaders.setUniform('u_sunColor', [frame.sunColor[0], frame.sunColor[1], frame.sunColor[2], render.lit ? render.translucency ?? 0 : 0]);
                     shaders.setUniform('u_keyDir', [lights.keyDirection[0], lights.keyDirection[1], lights.keyDirection[2], 0]);
@@ -1463,7 +1471,7 @@ export class ParticleRenderer {
         try {
             return shaders.getShader(particleDrawProgramName(mesh, true)) !== shaders.find(particleDrawProgramName(mesh, false));
         } catch {
-            // Not shipped (a published game whose program list left it out): the base program serves.
+            // Not shipped (a published application whose program list left it out): the base program serves.
             return false;
         }
     }

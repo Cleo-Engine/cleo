@@ -65,6 +65,9 @@ describe('asset icons', () => {
     expect(ASSET_CATEGORY.music).toBe(nodeCategoryOf('music'))
     expect(ASSET_CATEGORY.dialogue).toBe(nodeCategoryOf('dialogue'))
     expect(ASSET_CATEGORY.model).toBe(nodeCategoryOf('model'))
+    // A scan is the colour of the node that shows it.
+    expect(ASSET_CATEGORY.pointCloud).toBe(nodeCategoryOf('pointCloud'))
+    expect(ASSET_CATEGORY.splats).toBe(nodeCategoryOf('splats'))
   })
 })
 

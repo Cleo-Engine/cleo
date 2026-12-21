@@ -12,7 +12,7 @@ scene, drop it from the Assets tab into the viewport, which adds a Sequence node
 Sequence node's **Timeline** slot.
 
 A Sequence node keeps its own copy of the sequence it plays, the way a Particle System node keeps its effect:
-a published game needs no sequence library. Saving the asset updates every node in the open scene that plays
+a published application needs no sequence library. Saving the asset updates every node in the open scene that plays
 it (the scene is then marked unsaved), and a scene opened or published later picks up the saved version.
 Deleting the asset leaves each node playing the copy it has; only the link goes.
 
@@ -68,14 +68,14 @@ actors.
 | Track | What it does |
 |---|---|
 | **Path** | Moves its slot's node along a smooth path through its points, at constant speed or eased, looking ahead, at a point, at another node or along a second path. A camera also takes the section's roll and field of view. |
-| **Camera cut** | Which slot's camera the game looks through. A sequence has one; each section is a shot. |
-| **Property** | Animates a dotted path on a slot's node (`opacity`, `camera.fov`, a script field such as `hour`), on the renderer's settings (`ssrMaxDistance`), or on the game (`timeScale`). Numbers and vectors interpolate; text and on/off values step. |
+| **Camera cut** | Which slot's camera the application looks through. A sequence has one; each section is a shot. |
+| **Property** | Animates a dotted path on a slot's node (`opacity`, `camera.fov`, a script field such as `hour`), on the renderer's settings (`ssrMaxDistance`), or on the application (`timeScale`). Numbers and vectors interpolate; text and on/off values step. |
 | **Events** | Keys that call a method at a moment: on the Sequence node's own script (the director) or on a slot's node. They fire as playback passes them, never on a scrub. |
 | **Presets** | Blends a Volumetric Clouds, Wind or Weather node into one of its own presets (the ones its inspector's **Presets** menu applies) over each section, eased. A section starts from its **From** preset, else from where the section before it ended, else from the node as the sequence found it: a row of sections morphs the sky from Clear to Thunderstorm and back. Numbers and colours blend; a kind switches halfway. |
 | **Foliage** | Changes a landscape's foliage layers live (all of them, or the ones ticked): **Density** thins them, **Draw distance** and **Impostor distance** bring their distances in, as multipliers on each layer's own (1 = as authored), and **Shadows** switches their shadow casting. A thinned layer draws a share of every cell, spread evenly and nested, so going from 0.1 back to 1 fills the field in without one plant swapping for another; what is thinned out of sight no longer collides either. |
 | **Script** | Calls a method of the director (the Sequence node's own script) or of a slot's node over each section: as it is entered, every frame inside it and as it is left. A section can hold the playback at its end until the script lets it go. See [Script tracks](#script-tracks). |
 | **Animation** | Plays a clip on a slot's animator over each section, as an action over whatever its controller does, its clip time locked to the timeline. See [Animation tracks](#animation-tracks). |
-| **Audio** | Plays a slot's Sound node over each section, from an offset into its sample, at a keyed volume. See [Audio tracks](#audio-tracks). |
+| **Audio** | Plays a slot's Sound or Video node over each section, from an offset into its sample, at a keyed volume. See [Audio tracks](#audio-tracks). |
 | **Spawn** | Instantiates a template over each section and removes it after, optionally filling a slot so the other tracks drive the new node. See [Spawn tracks](#spawn-tracks). |
 | **Control** | Makes a slot's controller control the character in another slot over each section, and hands back what it had after. See [Control tracks](#control-tracks). |
 
@@ -83,7 +83,7 @@ Tracks hold **sections**: spans of time that own their keys, so moving a section
 section eases in over whatever value was there before it, and **When finished** decides whether its target
 keeps the last value or goes back to what it was.
 
-**+ Track** lists the sequence's own tracks (Camera cut, Events, Director script, Spawn, a renderer or game
+**+ Track** lists the sequence's own tracks (Camera cut, Events, Director script, Spawn, a renderer or application
 property), then, under each slot, what its node can take: Path, Property and Script on any node; Presets on a
 node with a preset list; Foliage on a landscape; Animation on a node with an animator, its own or a model's
 below it (a character); Audio on a Sound node; Control on a controller. An unbound slot (one a spawn fills,
@@ -108,6 +108,10 @@ for Control.
     either to retime it;
   - double-click an empty lane to add a section (or an event);
   - right-click a section to split, duplicate or delete it;
+  - Ctrl + click (Cmd on a Mac) picks several sections, keys, events and markers, or takes one out:
+    dragging one of them moves them all by the same time, and **Delete** deletes them all;
+  - the wheel zooms about the pointer, and a right-drag (or Shift + wheel) pans; the wheel over the
+    outliner scrolls the tracks;
   - a script section that holds shows a pause sign at its end;
   - the ruler scrubs, and its flags are markers.
 - **Details:** what is selected, editable. A path section lists its points: **Add from viewport** appends
@@ -115,7 +119,7 @@ for Control.
   **Key current value** adds a key at the playhead holding what the target shows now. A preset section
   picks the preset it blends to and where it starts from; a foliage section keys each channel (**Key**
   adds one at the playhead), and the Foliage track's details pick its layers. Script, animation, audio,
-  spawn and control sections are described under [Gameplay tracks](#gameplay-tracks).
+  spawn and control sections are described under [Logic tracks](#logic-tracks).
 
 Every edit is one undo step; a drag records once, when you let go.
 
@@ -133,7 +137,9 @@ While the timeline has focus. **Help ▸ Keyboard Shortcuts** lists them in Sequ
 | **M** | Add a marker at the playhead. |
 | **Delete** | Delete what is selected. |
 | **Ctrl+D** | Duplicate the selected section after itself. |
-| **Ctrl+wheel** | Zoom about the pointer. |
+| **Wheel** | Zoom about the pointer (over the outliner: scroll the tracks). |
+| **Right-drag** | Pan along the timeline (so do a sideways swipe and **Shift**+wheel). |
+| **Ctrl+click** | Add a section, key, event or marker to the selection, or take it out. |
 
 ## Previewing
 
@@ -146,16 +152,16 @@ The viewport keeps the Studio camera while you preview. **Pilot** looks through 
 instead, and puts the Studio camera back where it was when you turn it off.
 
 Scripts do not run while you edit, so a property track on a script field changes only the field, and what
-the script makes of it shows only in Play. Key the nodes themselves instead: the Valley's day keys the Sun's
+the script makes of it shows only in Play. Key the nodes themselves instead: a day-and-night cycle keys the Sun's
 rotation, colour and lux, the Sky Light, the sky's mist and god rays and the fog volumes, so scrubbing moves
 the sun and light probes set to **Follow the sun** relight as it turns. UI the sequence animates (a
-letterbox, a fade) shows in the viewport with the **Game UI** overlay on.
+letterbox, a fade) shows in the viewport with the **UI** overlay on.
 
 For the same reason a script track calls nothing while you preview, and a spawn track spawns nothing (the
-scene being edited is not a game's): both are authored here and do their work in Play. Studio also keeps
+scene being edited is not an application's): both are authored here and do their work in Play. Studio also keeps
 the scene's sounds quiet, so an audio track is heard in Play only.
 
-## Gameplay tracks
+## Logic tracks
 
 ### Script tracks
 
@@ -206,6 +212,10 @@ joins the sample at the moment the timeline is at. When the timeline leaves a se
 Splitting a section starts the second half's sample at the cut (**Offset** + the seconds into the section),
 the volume keys split like any curve; trimming the start skips that much of the sample. Sounds stay quiet
 while you edit, so an audio track is heard in Play only.
+
+A slot holding a [Video](video.md) node (or a UI Video) takes an audio track too: the track plays the video from
+**Offset** seconds, fades its sound with the keys, and seeks it back into step when it drifts more than a fifth of a
+second from the timeline.
 
 ### Spawn tracks
 
@@ -277,7 +287,7 @@ export default class IntroDirector extends SequenceNode {
 
 **Render…** on the toolbar renders the sequence to a movie: an MP4, or a folder of PNG frames. It plays the
 scene as **Play** would (scripts, physics, particles, the sequence as you have it, saved or not), but
-**offline**: every frame is exactly one frame-length of the game after the last, however long it takes to
+**offline**: every frame is exactly one frame-length of the application after the last, however long it takes to
 draw. A frame that takes ten seconds shows the same as one that takes ten milliseconds, so the movie never
 stutters, whatever the machine.
 
@@ -307,17 +317,17 @@ stutters, whatever the machine.
   (lower is better). Every frame is encoded to the same quality, not the same size.
 
 Before the first frame the light is settled (GI, light probes and the sky converged, the exposure metered),
-and before every frame each program it needs is built and each texture loaded: nothing pops in. The game UI
+and before every frame each program it needs is built and each texture loaded: nothing pops in. The UI
 is drawn into the frames at the movie's resolution by the page itself, exactly as it shows, every style and
 world-space panel included. The desktop Studio can do this; Studio in a browser that cannot draw page elements
 into a canvas films the scene without its UI, and says so in the console. While the render runs Studio is busy: the dialog shows the latest frame, how far it has got and
 how long is left. **Cancel** keeps the frames rendered so far as a shorter, valid movie.
 
-A game that starts its cinematic from a menu of its own can see what is being filmed in `Game.movieRender`
-([Sequences in scripts](../scripting/scene-and-game.md#movies)). A sequence that plays by itself (**Autoplay**, as the
-Valley's tour does) is filmed from where the render starts.
+An application that starts its cinematic from a menu of its own can see what is being filmed in `App.movieRender`
+([Sequences in scripts](../scripting/scene-and-app.md#movies)). A sequence that plays by itself (**Autoplay**, as a
+looping tour does) is filmed from where the render starts.
 
-It takes as long as it takes: samples x frames renders. The Valley's tour at 1080p, 30 fps and 16 samples
+It takes as long as it takes: samples x frames renders. A tour of six and a half minutes at 1080p, 30 fps and 16 samples
 is about 190,000 renders. Leave desktop Studio rendering in the background; a browser tab must stay
 visible, or the browser slows it down.
 
@@ -329,6 +339,6 @@ diff each time it is exported again.
 
 ## See also
 
-- [Sequences in scripts](../scripting/scene-and-game.md#sequences): `Game.playSequence`, `play()`, `stop()`,
+- [Sequences in scripts](../scripting/scene-and-app.md#sequences): `App.playSequence`, `play()`, `stop()`,
   events and the director.
 - [Node inspector: Sequence](node-inspector.md#sequence).

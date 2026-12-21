@@ -1699,7 +1699,36 @@
                     "Armature"
                   ]
                 ],
-                "ikRig": null
+                "ikRig": {
+                  "feet": [
+                    {
+                      "thigh": 57,
+                      "shin": 56,
+                      "foot": 55,
+                      "toe": 54
+                    },
+                    {
+                      "thigh": 62,
+                      "shin": 61,
+                      "foot": 60,
+                      "toe": 59
+                    }
+                  ],
+                  "hips": 63,
+                  "footHeight": 0.122,
+                  "traceUp": 0.5,
+                  "traceDown": 0.45,
+                  "maxHipDrop": 0.35,
+                  "maxSlopeDeg": 40,
+                  "swingRelease": 0.02,
+                  "smoothing": 0.1,
+                  "footLock": 1,
+                  "lockBlendIn": 0.04,
+                  "lockRelease": 0.2,
+                  "lockBlendCurve": "smooth",
+                  "lockCatchSpeed": 0.6,
+                  "lockDistance": 0.5
+                }
               },
               "jointIndices": {
                 "$idx": {
@@ -1830,27 +1859,49 @@
                   "name": "aiming",
                   "type": "bool",
                   "default": false
+                },
+                {
+                  "name": "forward",
+                  "type": "variable",
+                  "default": 0,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "forwardSpeed",
+                    "varType": "number",
+                    "source": "builtin"
+                  }
+                },
+                {
+                  "name": "left",
+                  "type": "variable",
+                  "default": 0,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "lateralSpeed",
+                    "varType": "number",
+                    "source": "builtin"
+                  }
                 }
               ],
               "states": [
                 {
                   "name": "Idle",
-                  "clipName": "Idle_Loop",
+                  "clipName": "Idle",
                   "loop": true,
                   "speed": 1
                 },
                 {
                   "name": "Walk",
-                  "clipName": "Walk_Loop",
+                  "clipName": "Walk",
                   "loop": true,
-                  "speed": 1.0204,
+                  "speed": 1.2642,
                   "speedScaleParam": "speed"
                 },
                 {
                   "name": "Jog",
-                  "clipName": "Jog_Fwd_Loop",
+                  "clipName": "Jog",
                   "loop": true,
-                  "speed": 0.1786,
+                  "speed": 0.579,
                   "speedScaleParam": "speed"
                 },
                 {
@@ -1891,9 +1942,133 @@
                   "clipName": "Jump_Land",
                   "loop": false,
                   "speed": 1.2
+                },
+                {
+                  "name": "Aim Move",
+                  "clipName": "",
+                  "fieldId": "63451aeec19ebffcde6a6a08d790e46e",
+                  "fieldInputs": {
+                    "x": "left",
+                    "y": "forward"
+                  },
+                  "loop": true,
+                  "speed": 1,
+                  "field": {
+                    "mode": "2d",
+                    "xAxis": {
+                      "name": "Left",
+                      "min": -1.4,
+                      "max": 1.4
+                    },
+                    "samples": [
+                      {
+                        "clipName": "Idle",
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "clipName": "Walk",
+                        "x": -0.04,
+                        "y": 0.79,
+                        "phaseOffset": 0.508
+                      },
+                      {
+                        "clipName": "Jog",
+                        "x": -0.08,
+                        "y": 1.73,
+                        "phaseOffset": 0.917
+                      },
+                      {
+                        "clipName": "Walk Back",
+                        "x": 0.02,
+                        "y": -0.66,
+                        "phaseOffset": 0.19199999999999995
+                      },
+                      {
+                        "clipName": "Jog Back",
+                        "x": 0.13,
+                        "y": -0.99,
+                        "phaseOffset": 0.7669999999999999
+                      },
+                      {
+                        "clipName": "Walk Left",
+                        "x": 0.58,
+                        "y": 0.07,
+                        "phaseOffset": 0.579
+                      },
+                      {
+                        "clipName": "Walk Right",
+                        "x": -0.57,
+                        "y": 0.11,
+                        "phaseOffset": 0.817
+                      },
+                      {
+                        "clipName": "Jog Left",
+                        "x": 1.25,
+                        "y": -0.02,
+                        "phaseOffset": 0.742
+                      },
+                      {
+                        "clipName": "Jog Right",
+                        "x": -1.33,
+                        "y": 0.02,
+                        "phaseOffset": 0.31299999999999994
+                      }
+                    ],
+                    "yAxis": {
+                      "name": "Forward",
+                      "min": -1.8,
+                      "max": 1.8,
+                      "wrap": false
+                    }
+                  }
                 }
               ],
               "transitions": [
+                {
+                  "from": "Idle",
+                  "to": "Aim Move",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Walk",
+                  "to": "Aim Move",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Jog",
+                  "to": "Aim Move",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Sprint",
+                  "to": "Aim Move",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
                 {
                   "from": "Idle",
                   "to": "Jump",
@@ -2131,12 +2306,23 @@
                 },
                 {
                   "from": "Land",
+                  "to": "Aim Move",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Land",
                   "to": "Jog",
                   "conditions": [
                     {
                       "param": "speed",
                       "op": "gt",
-                      "value": 2.5
+                      "value": 1.3
                     }
                   ],
                   "blendTime": 0.25,
@@ -2272,7 +2458,7 @@
                     {
                       "param": "speed",
                       "op": "gt",
-                      "value": 2.5
+                      "value": 1.3
                     }
                   ],
                   "blendTime": 0.2
@@ -2296,8 +2482,8 @@
                     {
                       "param": "speed",
                       "op": "gt",
-                      "value": 2.5,
-                      "hysteresis": 0.4
+                      "value": 1.3,
+                      "hysteresis": 0.2
                     }
                   ],
                   "blendTime": 0.25
@@ -2309,8 +2495,8 @@
                     {
                       "param": "speed",
                       "op": "lt",
-                      "value": 2.5,
-                      "hysteresis": 0.4
+                      "value": 1.3,
+                      "hysteresis": 0.2
                     }
                   ],
                   "blendTime": 0.25
@@ -2322,7 +2508,7 @@
                     {
                       "param": "speed",
                       "op": "gt",
-                      "value": 5.8,
+                      "value": 4,
                       "hysteresis": 0.4
                     }
                   ],
@@ -2347,7 +2533,7 @@
                     {
                       "param": "speed",
                       "op": "lt",
-                      "value": 5.8,
+                      "value": 4,
                       "hysteresis": 0.4
                     }
                   ],
@@ -2364,6 +2550,55 @@
                     }
                   ],
                   "blendTime": 0.3
+                },
+                {
+                  "from": "Aim Move",
+                  "to": "Jump",
+                  "conditions": [
+                    {
+                      "param": "jumping",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.1
+                },
+                {
+                  "from": "Aim Move",
+                  "to": "Fall",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "false"
+                    },
+                    {
+                      "param": "airTime",
+                      "op": "gt",
+                      "value": 0.25
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Aim Move",
+                  "to": "Crouch Idle",
+                  "conditions": [
+                    {
+                      "param": "crouched",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Aim Move",
+                  "to": "Idle",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "false"
+                    }
+                  ],
+                  "blendTime": 0.25
                 }
               ],
               "events": [],
@@ -2569,7 +2804,7 @@
               "aimDistance": 1.8,
               "hipShoulder": 0,
               "aimShoulder": -0.55,
-              "aimWalkSpeed": 2.2,
+              "aimWalkSpeed": 1.2,
               "easeTime": 0.15
             }
           },
@@ -3285,7 +3520,7 @@
         ],
         "variables": {},
         "spawnOnStart": true,
-        "walkSpeed": 4.5,
+        "walkSpeed": 2.2,
         "runSpeed": 7,
         "jumpSpeed": 4.5,
         "turnSpeed": 720,
@@ -3293,6 +3528,7 @@
         "turnReleaseAngle": 10,
         "turnSettleSeconds": 0.12,
         "turnSettleFarSeconds": 0,
+        "turnInPlaceSpeed": 0,
         "directionSmoothing": 0.1,
         "acceleration": 20,
         "turnFriction": 0,
@@ -3305,7 +3541,7 @@
         "facingMode": "velocity",
         "driveWithoutController": false,
         "crouchCapsuleHeight": 1.2,
-        "crouchSpeed": 0.27
+        "crouchSpeed": 0.55
       }
     ],
     "variables": {},
@@ -3466,27 +3702,49 @@
                   "name": "aiming",
                   "type": "bool",
                   "default": false
+                },
+                {
+                  "name": "forward",
+                  "type": "variable",
+                  "default": 0,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "forwardSpeed",
+                    "varType": "number",
+                    "source": "builtin"
+                  }
+                },
+                {
+                  "name": "left",
+                  "type": "variable",
+                  "default": 0,
+                  "variable": {
+                    "nodeRef": "bodied",
+                    "varName": "lateralSpeed",
+                    "varType": "number",
+                    "source": "builtin"
+                  }
                 }
               ],
               "states": [
                 {
                   "name": "Idle",
-                  "clipName": "Idle_Loop",
+                  "clipName": "Idle",
                   "loop": true,
                   "speed": 1
                 },
                 {
                   "name": "Walk",
-                  "clipName": "Walk_Loop",
+                  "clipName": "Walk",
                   "loop": true,
-                  "speed": 1.0204,
+                  "speed": 1.2642,
                   "speedScaleParam": "speed"
                 },
                 {
                   "name": "Jog",
-                  "clipName": "Jog_Fwd_Loop",
+                  "clipName": "Jog",
                   "loop": true,
-                  "speed": 0.1786,
+                  "speed": 0.579,
                   "speedScaleParam": "speed"
                 },
                 {
@@ -3527,6 +3785,663 @@
                   "clipName": "Jump_Land",
                   "loop": false,
                   "speed": 1.2
+                },
+                {
+                  "name": "Aim Move",
+                  "clipName": "",
+                  "fieldId": "63451aeec19ebffcde6a6a08d790e46e",
+                  "fieldInputs": {
+                    "x": "left",
+                    "y": "forward"
+                  },
+                  "loop": true,
+                  "speed": 1,
+                  "field": {
+                    "mode": "2d",
+                    "xAxis": {
+                      "name": "Left",
+                      "min": -1.4,
+                      "max": 1.4
+                    },
+                    "samples": [
+                      {
+                        "clipName": "Idle",
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "clipName": "Walk",
+                        "x": -0.04,
+                        "y": 0.79,
+                        "phaseOffset": 0.508
+                      },
+                      {
+                        "clipName": "Jog",
+                        "x": -0.08,
+                        "y": 1.73,
+                        "phaseOffset": 0.917
+                      },
+                      {
+                        "clipName": "Walk Back",
+                        "x": 0.02,
+                        "y": -0.66,
+                        "phaseOffset": 0.19199999999999995
+                      },
+                      {
+                        "clipName": "Jog Back",
+                        "x": 0.13,
+                        "y": -0.99,
+                        "phaseOffset": 0.7669999999999999
+                      },
+                      {
+                        "clipName": "Walk Left",
+                        "x": 0.58,
+                        "y": 0.07,
+                        "phaseOffset": 0.579
+                      },
+                      {
+                        "clipName": "Walk Right",
+                        "x": -0.57,
+                        "y": 0.11,
+                        "phaseOffset": 0.817
+                      },
+                      {
+                        "clipName": "Jog Left",
+                        "x": 1.25,
+                        "y": -0.02,
+                        "phaseOffset": 0.742
+                      },
+                      {
+                        "clipName": "Jog Right",
+                        "x": -1.33,
+                        "y": 0.02,
+                        "phaseOffset": 0.31299999999999994
+                      }
+                    ],
+                    "yAxis": {
+                      "name": "Forward",
+                      "min": -1.8,
+                      "max": 1.8,
+                      "wrap": false
+                    }
+                  }
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "Idle",
+                  "to": "Aim Move",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Walk",
+                  "to": "Aim Move",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Jog",
+                  "to": "Aim Move",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Sprint",
+                  "to": "Aim Move",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Idle",
+                  "to": "Jump",
+                  "conditions": [
+                    {
+                      "param": "jumping",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.1
+                },
+                {
+                  "from": "Idle",
+                  "to": "Fall",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "false"
+                    },
+                    {
+                      "param": "airTime",
+                      "op": "gt",
+                      "value": 0.25
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Walk",
+                  "to": "Jump",
+                  "conditions": [
+                    {
+                      "param": "jumping",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.1
+                },
+                {
+                  "from": "Walk",
+                  "to": "Fall",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "false"
+                    },
+                    {
+                      "param": "airTime",
+                      "op": "gt",
+                      "value": 0.25
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Jog",
+                  "to": "Jump",
+                  "conditions": [
+                    {
+                      "param": "jumping",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.1
+                },
+                {
+                  "from": "Jog",
+                  "to": "Fall",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "false"
+                    },
+                    {
+                      "param": "airTime",
+                      "op": "gt",
+                      "value": 0.25
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Sprint",
+                  "to": "Jump",
+                  "conditions": [
+                    {
+                      "param": "jumping",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.1
+                },
+                {
+                  "from": "Sprint",
+                  "to": "Fall",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "false"
+                    },
+                    {
+                      "param": "airTime",
+                      "op": "gt",
+                      "value": 0.25
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Crouch Idle",
+                  "to": "Jump",
+                  "conditions": [
+                    {
+                      "param": "jumping",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.1
+                },
+                {
+                  "from": "Crouch Idle",
+                  "to": "Fall",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "false"
+                    },
+                    {
+                      "param": "airTime",
+                      "op": "gt",
+                      "value": 0.25
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Crouch Walk",
+                  "to": "Jump",
+                  "conditions": [
+                    {
+                      "param": "jumping",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.1
+                },
+                {
+                  "from": "Crouch Walk",
+                  "to": "Fall",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "false"
+                    },
+                    {
+                      "param": "airTime",
+                      "op": "gt",
+                      "value": 0.25
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Land",
+                  "to": "Jump",
+                  "conditions": [
+                    {
+                      "param": "jumping",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.1
+                },
+                {
+                  "from": "Land",
+                  "to": "Fall",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "false"
+                    },
+                    {
+                      "param": "airTime",
+                      "op": "gt",
+                      "value": 0.25
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Jump",
+                  "to": "Land",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "true"
+                    },
+                    {
+                      "param": "jumping",
+                      "op": "false"
+                    }
+                  ],
+                  "blendTime": 0.08,
+                  "minDwell": 0.25
+                },
+                {
+                  "from": "Jump",
+                  "to": "Fall",
+                  "conditions": [],
+                  "hasExitTime": true,
+                  "exitTime": 0.4,
+                  "blendTime": 0.3
+                },
+                {
+                  "from": "Fall",
+                  "to": "Land",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.08
+                },
+                {
+                  "from": "Land",
+                  "to": "Crouch Idle",
+                  "conditions": [
+                    {
+                      "param": "crouched",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Land",
+                  "to": "Aim Move",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Land",
+                  "to": "Jog",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "gt",
+                      "value": 1.3
+                    }
+                  ],
+                  "blendTime": 0.25,
+                  "minDwell": 0.1
+                },
+                {
+                  "from": "Land",
+                  "to": "Walk",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "gt",
+                      "value": 0.3
+                    }
+                  ],
+                  "blendTime": 0.25,
+                  "minDwell": 0.2
+                },
+                {
+                  "from": "Land",
+                  "to": "Idle",
+                  "conditions": [],
+                  "hasExitTime": true,
+                  "exitTime": 0.5,
+                  "blendTime": 0.3
+                },
+                {
+                  "from": "Idle",
+                  "to": "Crouch Idle",
+                  "conditions": [
+                    {
+                      "param": "crouched",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Walk",
+                  "to": "Crouch Idle",
+                  "conditions": [
+                    {
+                      "param": "crouched",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Jog",
+                  "to": "Crouch Idle",
+                  "conditions": [
+                    {
+                      "param": "crouched",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Sprint",
+                  "to": "Crouch Idle",
+                  "conditions": [
+                    {
+                      "param": "crouched",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Crouch Idle",
+                  "to": "Idle",
+                  "conditions": [
+                    {
+                      "param": "crouched",
+                      "op": "false"
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Crouch Walk",
+                  "to": "Walk",
+                  "conditions": [
+                    {
+                      "param": "crouched",
+                      "op": "false"
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Crouch Idle",
+                  "to": "Crouch Walk",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "gt",
+                      "value": 0.15
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Crouch Walk",
+                  "to": "Crouch Idle",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "lt",
+                      "value": 0.12
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Idle",
+                  "to": "Walk",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "gt",
+                      "value": 0.15
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Idle",
+                  "to": "Jog",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "gt",
+                      "value": 1.3
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Walk",
+                  "to": "Idle",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "lt",
+                      "value": 0.12
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Walk",
+                  "to": "Jog",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "gt",
+                      "value": 1.3,
+                      "hysteresis": 0.2
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Jog",
+                  "to": "Walk",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "lt",
+                      "value": 1.3,
+                      "hysteresis": 0.2
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Jog",
+                  "to": "Sprint",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "gt",
+                      "value": 4,
+                      "hysteresis": 0.4
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Jog",
+                  "to": "Idle",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "lt",
+                      "value": 0.12
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Sprint",
+                  "to": "Jog",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "lt",
+                      "value": 4,
+                      "hysteresis": 0.4
+                    }
+                  ],
+                  "blendTime": 0.3
+                },
+                {
+                  "from": "Sprint",
+                  "to": "Idle",
+                  "conditions": [
+                    {
+                      "param": "speed",
+                      "op": "lt",
+                      "value": 0.12
+                    }
+                  ],
+                  "blendTime": 0.3
+                },
+                {
+                  "from": "Aim Move",
+                  "to": "Jump",
+                  "conditions": [
+                    {
+                      "param": "jumping",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.1
+                },
+                {
+                  "from": "Aim Move",
+                  "to": "Fall",
+                  "conditions": [
+                    {
+                      "param": "grounded",
+                      "op": "false"
+                    },
+                    {
+                      "param": "airTime",
+                      "op": "gt",
+                      "value": 0.25
+                    }
+                  ],
+                  "blendTime": 0.25
+                },
+                {
+                  "from": "Aim Move",
+                  "to": "Crouch Idle",
+                  "conditions": [
+                    {
+                      "param": "crouched",
+                      "op": "true"
+                    }
+                  ],
+                  "blendTime": 0.2
+                },
+                {
+                  "from": "Aim Move",
+                  "to": "Idle",
+                  "conditions": [
+                    {
+                      "param": "aiming",
+                      "op": "false"
+                    }
+                  ],
+                  "blendTime": 0.25
                 }
               ],
               "layers": [
@@ -3650,7 +4565,7 @@
               "aimDistance": 1.8,
               "hipShoulder": 0,
               "aimShoulder": -0.55,
-              "aimWalkSpeed": 2.2,
+              "aimWalkSpeed": 1.2,
               "easeTime": 0.15
             }
           }

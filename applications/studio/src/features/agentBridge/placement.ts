@@ -6,8 +6,8 @@ import type { AssetKind } from '../../utils/vfs'
 
 // Where what the agent makes is filed in the Assets explorer. Every tool that creates an asset takes a `folder`
 // ("/Characters/Player/Scripts"); without one the asset goes to its kind's folder below, never the project root:
-// a game an agent builds must be as findable as one a person filed by hand. The placement is recorded BEFORE the
-// asset joins its library (utils/vfsPlacements.ts), so the explorer's next reconcile indexes it straight into the
+// an application an agent builds must be as findable as one a person filed by hand. The placement is recorded BEFORE
+// the asset joins its library (utils/vfsPlacements.ts), so the explorer's next reconcile indexes it straight into the
 // folder, which it creates on the way.
 
 /** The tool kinds (catalog.mjs) whose explorer kind is named otherwise. */
@@ -27,14 +27,20 @@ export const DEFAULT_FOLDERS: Record<string, string> = {
   surface: '/Audio/Surfaces',
   aiBrain: '/AI',
   particleSystem: '/Effects',
+  spriteEffect: '/Effects',
   sequence: '/Cinematics',
   spriteAnim: '/Sprites/Animations',
   tileset: '/Sprites/Tilesets',
   terrainMaterial: '/Landscape',
   animController: '/Animation',
   animationField: '/Animation',
+  motionDatabase: '/Animation',
   animation: '/Animation',
   face: '/Animation/Faces',
+  pointCloud: '/Scans',
+  splats: '/Scans',
+  volumeScan: '/Scans',
+  video: '/Video',
 }
 
 export function explorerKind(kind: string): AssetKind {

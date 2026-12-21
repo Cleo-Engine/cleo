@@ -1171,17 +1171,17 @@ export class WaterVolumeNode extends Node {
 
     /**
      * What crossed the surface at the last update, on the layers the water {@link reactsTo}: each body's
-     * waterline and its motion against the water's own. Only while the game runs (Play, Simulate): in Edit the
+     * waterline and its motion against the water's own. Only while the application runs (Play, Simulate): in Edit the
      * list is empty. The renderer's live waves are raised by it (render/waterWaves.ts).
      *
      * Reading it asks for it: the node gathers the list only while something reads it (within a second), so a
-     * game with nothing drawing its water (a headless host) pays nothing for it.
+     * application with nothing drawing its water (a headless host) pays nothing for it.
      */
     public get disturbances(): readonly WaterDisturbance[] {
         this._disturbancesRead = typeof performance !== 'undefined' ? performance.now() : Date.now();
         return this._disturbances;
     }
-    /** When {@link disturbances} was last gathered (performance.now() ms): a paused game's list goes stale. */
+    /** When {@link disturbances} was last gathered (performance.now() ms): a paused application's list goes stale. */
     public get disturbancesAt(): number { return this._disturbancesAt; }
     private _disturbancesAt = -Infinity;
     private _disturbancesRead = -Infinity;

@@ -5,6 +5,9 @@ import type { FoliageInteractor } from "../../graphics/foliageInteraction";
 import { Texture } from "../../graphics/texture";
 import { TextureManager } from "../../graphics/systems/textureManager";
 import { Node, type ProcessMode } from "./nodes/node";
+import { SceneIndex } from './sceneIndex';
+import { SceneScheduler } from './sceneScheduler';
+import { ResourceScope } from '../resourceScope';
 import { ModelNode, disposeModelSubtree } from "./nodes/modelNode";
 import { LodGroupNode } from "./nodes/lodGroupNode";
 import { CameraRigNode } from "./nodes/cameraRigNode";
@@ -12,6 +15,9 @@ import { SoundNode } from "./nodes/soundNode";
 import { AudioManager } from "../../audio/audioManager";
 import type { LandscapeNode } from "./nodes/landscapeNode";
 import type { InstancedModelNode } from "./nodes/instancedModelNode";
+import type { PointCloudNode } from "./nodes/pointCloudNode";
+import type { SplatNode } from "./nodes/splatNode";
+import type { VolumeScanNode } from "./nodes/volumeScanNode";
 import type { TilemapNode } from "./nodes/tilemapNode";
 import { LightNode } from "./nodes/lightNode";
 import { LightProbeNode } from "./nodes/lightProbeNode";
@@ -37,7 +43,10 @@ import { SpriteNode } from "./nodes/spriteNode";
 import type { UINode } from "./nodes/ui/uiNode";
 import type { UIRootNode } from "./nodes/ui/uiRoot";
 import { parseNodeJson } from "./nodes/parseNodeJson";
-import { spawnScenePlayers } from "./nodes/playerSpawnNode";
+import { hasLegacyPhysics } from "./nodes/physicsLegacy";
+import { collectParseWork, nextParseFrame, type ParseJob } from "./parseWork";
+import { parseChild } from "./nodes/childParser";
+import { spawnScenePlayers } from "./nodes/startPointNode";
 import { InputSystem } from "../../input/inputSystem";
 import { CharacterNode } from "./nodes/characterNode";
 import { ControllerNode } from "./nodes/controllerNode";
@@ -50,6 +59,7 @@ import { Logger } from '../logger'
 import { logScriptError } from '../scripting/scriptErrors'
 import { membersOfNode, type ScriptMember } from '../scripting/decorators'
 import type { SceneNet } from '../net/sceneNet'
+import type { RaycastQuery } from '../../physics/ports';
 import type { PhysicsSystem } from "../../physics/physicsSystem";
 import { sceneStats, resetSceneStats, SceneStats } from "./sceneStats";
 import { resetAIStats } from "../../ai/aiStats";
@@ -57,7 +67,7 @@ import type { AISystem } from "../../ai/aiSystem";
 import type { SceneChange } from "../eventBus";
 import { authoring } from "../eventBus";
 import { discardQueuedFor, flushChannels } from "../events/hub";
-import { releaseNodeEvents } from "./nodes/nodeScripting";
+import { releaseNodeEvents, unwrapScriptNode } from "./nodes/nodeScripting";
 import { cloneNodeJson, regenerateNodeIds } from "./nodeJson";
 import { v4 as uuidv4 } from 'uuid';
 import { getTemplate, templateNames } from "./templates";
@@ -76,7 +86,8 @@ import type { Body2DNode } from "./nodes/body2DNode";
 import type { TriggerNode } from "./nodes/triggerNode";
 import type { World2D } from "../../physics2d/world2d";
 import { K } from "./sceneKinds";
-import { featureFactory, featureNodeKinds, featuresVersion, onFeaturesChanged } from "../features/registry";
+import { featureFactory, featureNodeKinds, featuresVersion, featureCache } from "../features/registry";
+import { isBoundAssetTarget } from "./boundAsset";
 
 /** Object-space up, rotated by the camera's world orientation to give the audio listener its up axis. */
 const UP_AXIS: vec3 = vec3.fromValues(0, 1, 0);
@@ -202,7 +213,7 @@ export interface InstantiateOptions {
     scale?: number[];
     /**
      * @internal Every node's id from its id in the template, instead of fresh ones (`id` still wins for the root):
-     * what a Player Spawn uses, so the copy it makes at start has the same ids on every machine that loads the
+     * what a Start Point uses, so the copy it makes at start has the same ids on every machine that loads the
      * scene and in every run of it, like a placed node.
      */
     idFrom?: (templateNodeId: string) => string;
@@ -210,7 +221,7 @@ export interface InstantiateOptions {
 
 /** @internal What the save system (src/core/save) keeps on a scene. */
 export interface SceneSaveState {
-    /** The scene's key in the game's scene table (its id) when a save host built it; null otherwise. */
+    /** The scene's key in the application's scene table (its id) when a save host built it; null otherwise. */
     key: string | null;
     /** Every node taking part in saves (see Node.refreshSaveParticipation): what a capture visits. */
     participants: Set<Node>;
@@ -220,15 +231,6 @@ export interface SceneSaveState {
     memoryIn: unknown;
     /** Restored nodes waiting for their onRestore, with what their onSave returned. */
     pendingRestore: Map<Node, unknown>;
-}
-
-/** One scheduled `this.after`/`this.every` call. `interval === null` means one-shot. */
-interface ScheduledTimer {
-    node: Node;
-    remaining: number;
-    interval: number | null;
-    cb: () => void;
-    cancelled: boolean;
 }
 
 /** How long a despawn dissolves by default during play, in seconds. See `Scene.despawnFadeSeconds`. */
@@ -242,20 +244,15 @@ export function sceneDimensionOf(sceneJson: { dimension?: unknown } | null | und
     return sceneJson?.dimension === '2D' ? '2D' : '3D';
 }
 
-let kindTable: [number, Function][] | null = null;
-const kindsByConstructor = new Map<Function, number>();
-// An optional feature installed (or restricted out) since brings classes of its own: work the masks out again.
-onFeaturesChanged(() => { kindTable = null; kindsByConstructor.clear(); });
+const kindCache = Symbol('scene node kinds');
 
 /**
  * Which typed lists a node of this class belongs to, as a bitmask, worked out once per class. The class tests
  * are `instanceof` ones (a subclass of a ModelNode is a model), so they are evaluated against the prototype chain
  * the first time a constructor is seen and remembered.
  */
-function kindsOf(ctor: Function): number {
-    let mask = kindsByConstructor.get(ctor);
-    if (mask !== undefined) return mask;
-    kindTable ??= [
+function buildKindCache() {
+    const kindTable: [number, Function][] = [
         [K.LIGHT, LightNode], [K.MODEL, ModelNode], [K.SPRITE, SpriteNode], [K.CAMERA, CameraNode],
         [K.LOD_GROUP, LodGroupNode], [K.CAMERA_RIG, CameraRigNode], [K.CHARACTER, CharacterNode], [K.CONTROLLER, ControllerNode],
         [K.EXPOSURE, ExposureVolumeNode], [K.OCCLUSION, OcclusionVolumeNode], [K.SOUND, SoundNode],
@@ -264,6 +261,13 @@ function kindsOf(ctor: Function): number {
         // The optional features' node classes, each in the list of its kind (src/core/features/registry.ts).
         ...featureNodeKinds().map(([cls, bit]) => [bit, cls] as [number, Function]),
     ];
+    return { kindTable, kindsByConstructor: new Map<Function, number>() };
+}
+
+function kindsOf(ctor: Function): number {
+    const { kindTable, kindsByConstructor } = featureCache(kindCache, buildKindCache);
+    let mask = kindsByConstructor.get(ctor);
+    if (mask !== undefined) return mask;
     mask = 0;
     for (const [bit, cls] of kindTable) if (ctor === cls || ctor.prototype instanceof cls) mask |= bit;
     kindsByConstructor.set(ctor, mask);
@@ -271,13 +275,18 @@ function kindsOf(ctor: Function): number {
 }
 
 export class Scene {
+    private readonly _resources = new ResourceScope();
     private _root: Node = new Node('root');
     private _nodes: Set<Node>;
     private _cameras: Set<CameraNode> = new Set();
     // The camera a host has claimed for its viewport, or null to let the scan below pick one. Order
     // in `_cameras` is breadth-first, so without a pin whichever camera happens to sit earliest in
-    // the tree wins — which is how Studio's viewport camera lost to a game camera loaded ahead of it.
+    // the tree wins — which is how Studio's viewport camera lost to an application camera loaded ahead of it.
     private _pinnedCamera: CameraNode | null = null;
+    // What a script outlines (setHighlight): node ids, so a node that leaves the scene simply stops being drawn.
+    private _highlighted: string[] = [];
+    private _highlightedHover: string | null = null;
+    private _highlightColor: [number, number, number] | null = null;
     private _lights: Set<LightNode>;
     private _models: Set<ModelNode>;
     /** `_models` minus the landscapes' generated chunks (see {@link modelsExceptTerrain}). */
@@ -285,6 +294,9 @@ export class Scene {
     private _sprites: Set<SpriteNode>;
     private _landscapes: Set<LandscapeNode>;
     private _instancedModels: Set<InstancedModelNode> = new Set();
+    private _pointClouds: Set<PointCloudNode> = new Set();
+    private _splatNodes: Set<SplatNode> = new Set();
+    private _volumeScanNodes: Set<VolumeScanNode> = new Set();
     private _tilemaps: Set<TilemapNode> = new Set();
     private _lodGroups: Set<LodGroupNode> = new Set();
     private _drawDistanceNodes: Set<Node> = new Set();
@@ -336,9 +348,7 @@ export class Scene {
     private readonly _listenerUp: vec3 = vec3.create();
     // Reused across frames: the UI pass must not allocate a matrix per world-space root per frame.
     private readonly _uiViewProj: mat4 = mat4.create();
-    // Built alongside _nodes, so getNodesByName/getNodeById are an O(1) lookup rather than a scan.
-    private _nodesByName: Map<string, Node[]> = new Map();
-    private _nodesById: Map<string, Node> = new Map();
+    private readonly _index = new SceneIndex();
     private _skybox: SkyboxNode | null;
     private _volumetricClouds: VolumetricCloudsNode | null = null;
     private _skyAtmosphere: SkyAtmosphereNode | null = null;
@@ -359,8 +369,6 @@ export class Scene {
     private _ambientLight: vec3 = vec3.fromValues(DEFAULT_SCENE_AMBIENT_LUX, DEFAULT_SCENE_AMBIENT_LUX,
                                                   DEFAULT_SCENE_AMBIENT_LUX);
     private _dirty: boolean = true;
-    // Spawned nodes by group (Node.groups), built when first asked for and dropped on any change.
-    private _groupIndex: Map<string, Node[]> | null = null;
     // Whether any node has a processMode of its own: without one, the frame runs on `paused` alone.
     private _hasProcessModes = false;
     private _hasStarted: boolean = false;
@@ -370,7 +378,7 @@ export class Scene {
     private _soundsEnabled: boolean = true;
     private _physics2DEnabled: boolean = true;
     // When false, Node.spawnOnStart is ignored and every node starts spawned. Studio sets it false on
-    // editing scenes: spawnOnStart is a RUNTIME rule, honoured only in Play mode and a published game.
+    // editing scenes: spawnOnStart is a RUNTIME rule, honoured only in Play mode and a published application.
     private _spawnRulesEnabled: boolean = true;
     // Nodes present in the tree but asleep (see Node.despawn). Kept out of _nodes and every type-filtered
     // list, so they reach no consumer; held here only so the removal sweep can still free one.
@@ -383,17 +391,17 @@ export class Scene {
 
     /** The physics system driving this scene (set by PhysicsSystem.set scene). Reachable from a script
      *  as `scene.physics`. */
-    public physics!: PhysicsSystem;
+    public physics?: PhysicsSystem;
 
     /**
      * Whether particle systems simulate while Studio is AUTHORING this scene (play mode and a
-     * published game always simulate). The viewport's "Preview particles" toggle; on by default.
+     * published application always simulate). The viewport's "Preview particles" toggle; on by default.
      */
     public particlePreview: boolean = true;
 
     /**
      * The network this scene runs on: set by NetSync on a host or a peer (docs/design/netsync.md §6.9); null in a
-     * single-player game. What `this.net` and `@netcall` read.
+     * single-player application. What `this.net` and `@netcall` read.
      */
     public net: SceneNet | null = null;
 
@@ -432,14 +440,14 @@ export class Scene {
     /**
      * The rain and snow falling from this scene's weather volumes (WeatherNode `precipitation`): one
      * particle system per kind round the camera, outside the tree. See PrecipitationRig (feature `weather`); in a
-     * game built without weather, a stand-in where nothing falls (scenePrecipitation.ts).
+     * application built without weather, a stand-in where nothing falls (scenePrecipitation.ts).
      */
     public readonly precipitation: ScenePrecipitation =
-        featureFactory<(scene: Scene) => ScenePrecipitation>('precipitation')?.(this) ?? createNullPrecipitation();
+        featureFactory('precipitation')?.(this) ?? createNullPrecipitation();
 
     /**
      * The spray this scene's flowing water throws (water/spray/waterSprayRig.ts): droplets, mist and foam off its
-     * rapids, falls and what stands in it; or, in a game built without water, a stand-in that throws none.
+     * rapids, falls and what stands in it; or, in an application built without water, a stand-in that throws none.
      */
     public readonly waterSpray: SceneWaterSpray =
         featureFactory<(scene: Scene) => SceneWaterSpray>('waterSpray')?.(this) ?? createNullWaterSpray();
@@ -460,8 +468,8 @@ export class Scene {
     private _numAreaLights = 0;
 
     // Backs this.wait/after/every. Ticked once per Scene.update and gated like node.update, so timers
-    // pause with the game; cancelled per-node on despawn.
-    private _timers: ScheduledTimer[] = [];
+    // pause with the application; cancelled per-node on despawn.
+    private readonly _scheduler = new SceneScheduler();
     /** Nodes with `@onHold` / `@onTap` methods that are awake: polled for input every frame (see runTimedInput). */
     public readonly inputRouted: Set<Node> = new Set();
 
@@ -492,6 +500,9 @@ export class Scene {
         // Held in a field, not written inline: the bus is process-global and the closure captures `this`,
         // so without a handle to unsubscribe, every scene ever built stays resident forever. See dispose().
         CleoEngine.eventEmitter.on('SCENE_CHANGED', this._onSceneChanged);
+        this._resources.own(() => this.waterSpray.dispose());
+        this._resources.own(() => this.precipitation.dispose());
+        this._resources.own(() => CleoEngine.eventEmitter.off('SCENE_CHANGED', this._onSceneChanged));
     }
 
     /** Bound once so {@link dispose} can unsubscribe it — `off` matches by identity. */
@@ -554,7 +565,7 @@ export class Scene {
 
     /**
      * Release everything this scene owns, for a scene being thrown away for good — the play scene behind
-     * a Stop, or the one a runtime `Game.loadScene` replaced.
+     * a Stop, or the one a runtime `App.loadScene` replaced.
      *
      * Call it ONLY on a scene the caller is discarding: it frees GPU meshes and physics bodies, so
      * running it on Studio's own scene would gut the viewport. Nothing else does this work — the
@@ -566,37 +577,14 @@ export class Scene {
      * its nodes afterwards keeps that node, not the scene.
      */
     public dispose(): void {
-        CleoEngine.eventEmitter.off('SCENE_CHANGED', this._onSceneChanged);
+        if (this._resources.signal.aborted) return;
+        this._resources.close();
         this.stop();
         // Nodes, held by the save index: a disposed scene must not keep its tree through them.
         this.saveState.participants.clear();
         this.saveState.pendingRestore.clear();
         this.saveState.authored.clear();
         this.saveState.memoryIn = null;
-        this.precipitation.dispose();
-        this.waterSpray.dispose();
-
-        // Both are idempotent, and each falls back to the World it registered with, so no world argument
-        // is needed here.
-        // Voices outlive the scene that started them — a Howl is owned by the AudioManager, not here —
-        // so a scene torn down mid-play would otherwise keep sounding over the next one.
-        for (const sound of this.sounds) sound.stop();
-        // Music is no Howl: its stems are buffer sources scheduled ahead on the shared context, and a looping section's
-        // has no end. Nothing else stops them once the scene is dropped (a Stop releases the play scene this way, with no
-        // despawn), so they would play on under the next scene, a looping one forever. A dialogue's voice and caption too.
-        for (const music of this.musics) music.dispose();
-        for (const dialogue of this.dialogues) dialogue.stop(false);
-
-        for (const landscape of this.landscapes) landscape.terrain.dispose();
-        for (const tilemap of this.tilemaps) tilemap.tilemap.dispose();
-        for (const node of this.instancedModels) { node.disposeColliders(); node.disposeLayer(); }
-
-        // The VBO/IBO/VAO behind every model are driver objects the GC cannot reach. Safe on a play
-        // scene: it re-parsed its own geometry, and Model.dispose touches only the mesh, never the
-        // shared TextureManager textures.
-        disposeModelSubtree(this._root);
-
-        // After everything above: each of those walks the tree.
         this._severNodeGraph();
     }
 
@@ -615,9 +603,21 @@ export class Scene {
         for (const node of Array.from(this._fadingNodes)) node.cancelFade();
         this._fadingNodes.clear();
 
-        // The whole tree, dormant nodes included: walked from the root, not from the cached lists.
+        this._disposeTree(this._root);
+
+        this._scheduler.clear();
+        this._lateUpdates.clear();
+        this.foliageInteractors.clear();
+        this._pinnedCamera = null;
+        this._physics2D = null;
+        this._dirty = true;
+        this._breadthFirstTraversal();
+    }
+
+    /** Includes dormant nodes and provisional trees that never entered the scene indexes. */
+    private _disposeTree(root: Node): void {
         const all: Node[] = [];
-        const queue: Node[] = [this._root];
+        const queue: Node[] = [root];
         for (let head = 0; head < queue.length; head++) {
             const node = queue[head];
             all.push(node);
@@ -625,24 +625,44 @@ export class Scene {
         }
         // Before the cut: a script's listeners (decorated, `this.listen`, `addEventListener`) hold their node, and the
         // event channels outlive every scene.
-        for (const node of all) releaseNodeEvents(node);
+        for (const node of all) {
+            releaseNodeEvents(node);
+            // Plain fallback nodes retain the omitted feature’s type name, without its resources.
+            if (node.constructor === Node) continue;
+            try {
+                // What a Data Binding loaded into it was the scene's alone: a sample or an image read from an address.
+                if (isBoundAssetTarget(node)) node.clearBoundAsset();
+                if (node instanceof SoundNode) node.stop();
+                switch (node.nodeType) {
+                    case 'music': (node as MusicNode).dispose(); break;
+                    case 'dialogue': (node as DialogueNode).stop(false); break;
+                    case 'landscape': (node as LandscapeNode).terrain.dispose(); break;
+                    case 'tilemap': (node as TilemapNode).tilemap.dispose(); break;
+                    case 'instancedModel':
+                        (node as InstancedModelNode).disposeColliders();
+                        (node as InstancedModelNode).disposeLayer();
+                        break;
+                    case 'pointCloud': case 'splats':
+                        (node as PointCloudNode | SplatNode).stream.dispose();
+                        break;
+                    case 'volumeScan': (node as VolumeScanNode).releaseStreams(); break;
+                }
+            } catch (error) { Logger.error(error); }
+        }
+        // Only scene-owned meshes. Shared textures and payloads remain with their caches.
+        for (const node of all) {
+            if (node instanceof ModelNode) {
+                try { node.dispose(); } catch (error) { Logger.error(error); }
+            }
+        }
         // And what is still queued about them (NODE_DIRTY, an animator's StateEnter, a deferred dispatch): a queue
         // must neither keep this scene's nodes alive nor tell the next scene about them.
         discardQueuedFor(new Set(all));
-        this._root.scene = null; // recurses through the whole tree, emitting nothing
+        root.scene = null; // recurses through the whole tree, emitting nothing
         for (const node of all) {
             node.parent = null;
             node.children.length = 0;
         }
-
-        this._timers.length = 0;
-        this._lateUpdates.clear();
-        this.foliageInteractors.clear();
-        this._pinnedCamera = null;
-        this._physics2D = null;
-        // Every typed list, the singletons and the name/id maps, rebuilt from the now childless root.
-        this._dirty = true;
-        this._breadthFirstTraversal();
     }
 
     /** When false, skinned-model animators are not driven by scene.update (they hold bind pose). */
@@ -671,7 +691,7 @@ export class Scene {
 
     /**
      * When false, `Node.spawnOnStart` is ignored and every node starts spawned — set false on editing
-     * scenes. True (the default) for Play mode and published games.
+     * scenes. True (the default) for Play mode and published applications.
      */
     public get spawnRulesEnabled(): boolean { return this._spawnRulesEnabled; }
     public set spawnRulesEnabled(value: boolean) { this._spawnRulesEnabled = value; }
@@ -696,7 +716,7 @@ export class Scene {
     }
 
     /**
-     * The `remove()` sweep: detach, and — in a running game — free the GPU buffers of every model in the
+     * The `remove()` sweep: detach, and — in a running application — free the GPU buffers of every model in the
      * subtree. A removed node is gone for good there (an effect that ran out, a corpse, a projectile), and
      * every instantiate builds fresh buffers, so nothing else can be drawing them. Without this each one
      * stayed allocated for the rest of the session: every respawned enemy left its whole skinned mesh
@@ -808,7 +828,7 @@ export class Scene {
     public unregisterFading(node: Node): void { this._fadingNodes.delete(node); }
 
     /**
-     * One frame. `delta` is GAME time (the engine's time scale applied: what scripts, timers, animators and
+     * One frame. `delta` is APPLICATION time (the engine's time scale applied: what scripts, timers, animators and
      * physics see); `unscaledDelta` the frame's real delta, which camera rigs step by so their damping and
      * shake stay responsive through a hit-stop or slow motion.
      */
@@ -824,7 +844,7 @@ export class Scene {
             sceneStats.transformMs = performance.now() - transformStart;
 
             // What runs this frame (Node.processMode). With no node holding a mode of its own, that is everything
-            // while the game plays and nothing while it is paused, as it always was; otherwise each node's mode
+            // while the application plays and nothing while it is paused, as it always was; otherwise each node's mode
             // decides, read once per node per frame.
             const started = this._hasStarted;
             // The node lists brought up to date first (the loop below would anyway): they say whether any mode is set.
@@ -845,7 +865,7 @@ export class Scene {
 
             if (live) {
                 const timerStart = performance.now();
-                this._updateTimers(delta, modes ? runs : null);
+                this._scheduler.update(delta, modes ? runs : null);
                 // Copied: a finished dissolve despawns its node, which unregisters it mid-iteration.
                 if (!paused && this._fadingNodes.size > 0)
                     for (const node of Array.from(this._fadingNodes)) node.advanceFade(delta);
@@ -902,7 +922,7 @@ export class Scene {
                     try {
                         for (const sequence of sequences) {
                             // A sequence plays by its process mode as any node does: one under a pause menu set to
-                            // Always (its intro, a looping background) keeps playing while the game is paused.
+                            // Always (its intro, a looping background) keeps playing while the application is paused.
                             let running = this._hasStarted && !paused;
                             if (this._hasStarted && this._hasProcessModes) {
                                 const mode = sequence.effectiveProcessMode;
@@ -970,8 +990,8 @@ export class Scene {
 
             // THE 2D PHYSICS PASS. After every script has said what its body wants (a jump, a steer), before
             // the cameras follow: 2D colliders with mass fall, 2D character bodies move through the tilemaps
-            // and 2D colliders, and 2D triggers report who came and went. Only while the game plays.
-            // A game built without the 2D physics feature has no world to step (`physics2D` is null).
+            // and 2D colliders, and 2D triggers report who came and went. Only while the application plays.
+            // An application built without the 2D physics feature has no world to step (`physics2D` is null).
             const world2D = (this._bodies2D.size > 0 || this._areas2D.size > 0 || this._colliders2D.size > 0)
                 && this._hasStarted && !paused && !CleoEngine.authoringMode && this._physics2DEnabled ? this.physics2D : null;
             if (world2D) {
@@ -1036,7 +1056,7 @@ export class Scene {
                 sceneStats.rigMs = performance.now() - rigStart;
             }
             // The 2D cameras, beside the rigs and for the same reason: every target has moved and the
-            // transform pass above made its world position current. They move only while the game plays.
+            // transform pass above made its world position current. They move only while the application plays.
             if (cameras2D.size > 0) {
                 const playing = this._hasStarted && !paused && !CleoEngine.authoringMode;
                 authoring.derived++;
@@ -1080,7 +1100,7 @@ export class Scene {
             this._updateAudio(this._hasStarted && paused && !CleoEngine.authoringMode);
 
             this._solveUI();
-            // Game UI's screens and focus, on this frame's layout: the menu being navigated hears the UI map, paused or
+            // UI's screens and focus, on this frame's layout: the menu being navigated hears the UI map, paused or
             // not. Also with no UI left: a scene loaded from inside a menu gets back what the menu took (the screens').
             if (this._hasStarted && !CleoEngine.authoringMode) this._stepUIFrame(unscaledDelta);
 
@@ -1100,7 +1120,7 @@ export class Scene {
      * what it moves: the place to read final world poses, e.g. an overlay drawn over held weapons, which
      * would trail them by a frame if it placed itself in its own onUpdate. Runs whether or not the scene is
      * playing — and while paused, which makes it the place a pause menu listens for the key that closes it.
-     * Writes made in it count as derived, never as edits. `delta` is game time (time scale applied),
+     * Writes made in it count as derived, never as edits. `delta` is application time (time scale applied),
      * `unscaledDelta` the frame's real delta. Returns the remover.
      */
     public addLateUpdate(fn: (delta: number, unscaledDelta: number) => void): () => void {
@@ -1152,7 +1172,7 @@ export class Scene {
      * pushed in the same pass so both ends of every spatial relationship are sampled at one instant —
      * split across two passes, a fast pan smears the stereo image.
      */
-    private _updateAudio(gamePaused: boolean): void {
+    private _updateAudio(appPaused: boolean): void {
         // The listener first: the reverb zones, the environment and occlusion are all worked out from where it is.
         // The camera looks down its own +Z (see CameraNode.update, which aims `eye` that way), and its up axis is the
         // Y column of its world orientation.
@@ -1163,11 +1183,11 @@ export class Scene {
         }
         // Always, sound nodes or not, and in Studio's authoring scene too (a sample previewed there still ducks music):
         // the mixer, the environment, music and dialogue have work of their own every frame.
-        AudioManager.Instance.frame(gamePaused && this._soundsEnabled, this);
+        AudioManager.Instance.frame(appPaused && this._soundsEnabled, this);
         if (!this._soundsEnabled) return;
         // Music keeps its own clock: its sections, beats and events, sound nodes or not.
-        for (const music of this.musics) music.frame(gamePaused);
-        for (const dialogue of this.dialogues) dialogue.frame(gamePaused);
+        for (const music of this.musics) music.frame(appPaused);
+        for (const dialogue of this.dialogues) dialogue.frame(appPaused);
         const sounds = this.sounds;
         if (sounds.size === 0) return;
 
@@ -1176,7 +1196,7 @@ export class Scene {
             if (sound.bounded) sound.syncArea();
         }
         this._spatialBudget(sounds);
-        this._occlusionPass(sounds);
+        this._occlusionPass(sounds, this.physics);
     }
 
     private readonly _spatialScratch: { node: SoundNode; voice: number; distance: number }[] = [];
@@ -1200,8 +1220,7 @@ export class Scene {
      * from the listener to each, through what stands still (moving bodies, the emitter's own prop and characters do
      * not block), on the layers it names.
      */
-    private _occlusionPass(sounds: Set<SoundNode>): void {
-        const physics = this.physics;
+    private _occlusionPass(sounds: Set<SoundNode>, physics?: RaycastQuery): void {
         if (!physics) return;
         let any = false;
         for (const sound of sounds) if (sound.wantsOcclusionTest) { any = true; break; }
@@ -1280,7 +1299,7 @@ export class Scene {
         sceneStats.uiMs = performance.now() - uiStart;
     }
 
-    /** The Game UI feature's per-frame step (focus and navigation), looked up again only when the features change. */
+    /** The UI feature's per-frame step (focus and navigation), looked up again only when the features change. */
     private _uiFrameHook: ((scene: Scene, unscaledDelta: number) => void) | null = null;
     private _uiFrameHookVersion = -1;
 
@@ -1291,7 +1310,7 @@ export class Scene {
         }
         if (!this._uiFrameHook) return;
         try { this._uiFrameHook(this, unscaledDelta); }
-        catch (e) { logScriptError(`Error in the game UI's focus`, e, 'Runtime'); }
+        catch (e) { logScriptError(`Error in the UI's focus`, e, 'Runtime'); }
     }
 
     /**
@@ -1318,24 +1337,10 @@ export class Scene {
     public get stats(): SceneStats { return sceneStats; }
 
     /** @internal A node's groups changed (Node.addToGroup and kin): the index is built again when next asked for. */
-    public _invalidateGroups(): void { this._groupIndex = null; }
+    public _invalidateGroups(): void { this._index.invalidateGroups(); }
 
     /** @internal A node took a processMode of its own (Node.processMode). */
     public _noteProcessMode(mode: ProcessMode): void { if (mode !== 'inherit') this._hasProcessModes = true; }
-
-    private _groupsNow(): Map<string, Node[]> {
-        if (this._groupIndex && !this._dirty) return this._groupIndex;
-        const index = new Map<string, Node[]>();
-        // `nodes` first: it rebuilds the spawned set (and drops the index) when the tree changed.
-        for (const node of this.nodes)
-            for (const group of node.groups) {
-                const list = index.get(group);
-                if (list) list.push(node);
-                else index.set(group, [node]);
-            }
-        this._groupIndex = index;
-        return index;
-    }
 
     /**
      * The spawned nodes in group `name` (see Node.groups), in tree order: a fresh array, safe to change. A dormant node
@@ -1344,12 +1349,12 @@ export class Scene {
      *   for (const enemy of this.scene.nodesInGroup('enemies')) enemy.despawn()
      */
     public nodesInGroup(name: string): Node[] {
-        return [...(this._groupsNow().get(String(name ?? '').trim()) ?? [])];
+        return this._index.inGroup(name, this.nodes);
     }
 
     /** The first spawned node in group `name`, in tree order, or undefined. */
     public firstInGroup(name: string): Node | undefined {
-        return this._groupsNow().get(String(name ?? '').trim())?.[0];
+        return this._index.firstInGroup(name, this.nodes);
     }
 
     /**
@@ -1379,64 +1384,30 @@ export class Scene {
         const subtree = new Set<Node>();
         const walk = (n: Node) => { subtree.add(n); for (const c of n.children) walk(c); };
         walk(node);
-        const timers = this._timers.filter(t => subtree.has(t.node));
-        if (timers.length) this._timers = this._timers.filter(t => !subtree.has(t.node));
         const routed = [...subtree].filter(n => this.inputRouted.delete(n));
         // A re-parent, not a removal: no despawn, no cancelled timers, no released script life.
         node.parent?.removeChild(node, true);
         to.root.addChild(node);
-        to._timers.push(...timers);
+        this._scheduler.transfer(subtree, to._scheduler);
         for (const n of routed) to.inputRouted.add(n);
     }
 
     /** Backs `this.after(seconds, cb)`. Returns a function that cancels this one timer. */
     public scheduleAfter(node: Node, seconds: number, cb: () => void): () => void {
-        const timer: ScheduledTimer = { node, remaining: Math.max(0, seconds), interval: null, cb, cancelled: false };
-        this._timers.push(timer);
-        return () => { timer.cancelled = true; };
+        return this._scheduler.schedule(node, seconds, false, cb);
     }
 
     /** Backs `this.every(seconds, cb)`. Returns a function that cancels this one repeat. */
     public scheduleEvery(node: Node, seconds: number, cb: () => void): () => void {
-        // A period of 0 or less would refire every tick forever, so it is floored.
-        const timer: ScheduledTimer = { node, remaining: Math.max(0.0001, seconds), interval: Math.max(0.0001, seconds), cb, cancelled: false };
-        this._timers.push(timer);
-        return () => { timer.cancelled = true; };
+        return this._scheduler.schedule(node, seconds, true, cb);
     }
 
     /** Cancels every pending timer scheduled by `node` — called on despawn so a removed node's
      *  this.after/this.every callbacks never fire against a node no longer in the scene. */
     public cancelTimers(node: Node): void {
-        for (const timer of this._timers)
-            if (timer.node === node) timer.cancelled = true;
+        this._scheduler.cancel(node);
     }
 
-    private _updateTimers(delta: number, runs: ((node: Node) => boolean) | null = null): void {
-        if (this._timers.length === 0) return;
-
-        const surviving: ScheduledTimer[] = [];
-        for (const timer of this._timers) {
-            if (timer.cancelled) continue;
-            // A timer waits, without counting down, while its node does not run (see Node.processMode).
-            if (runs && !runs(timer.node)) { surviving.push(timer); continue; }
-
-            timer.remaining -= delta;
-            if (timer.remaining > 0) { surviving.push(timer); continue; }
-
-            try { timer.cb(); }
-            catch (e) { logScriptError(`Error in a scheduled timer for node ${timer.node.name}`, e, 'Script'); }
-
-            // The callback may have cancelled its own repeat (or the node may have despawned from
-            // inside it) — re-check before deciding whether it keeps its slot.
-            if (timer.cancelled) continue;
-            if (timer.interval !== null) {
-                timer.remaining += timer.interval;
-                surviving.push(timer);
-            }
-        }
-        this._timers = surviving;
-    }
-    
     private _breadthFirstTraversal(): void {
         const visited: Set<Node> = new Set();
         const active: Set<Node> = new Set();
@@ -1465,12 +1436,12 @@ export class Scene {
         this._nodes = active;
         this._dormant = dormant;
         this._dirty = false;
-        this._groupIndex = null;
+        this._index.rebuild(visited);
         let modes = false;
         for (const node of visited) if (node.processMode !== 'inherit') { modes = true; break; }
         this._hasProcessModes = modes;
 
-        this._filterByType(visited);
+        this._filterByType();
     }
 
     /**
@@ -1478,7 +1449,7 @@ export class Scene {
      * makes despawn reach every consumer at once. The name/id indexes are built from `visited` instead,
      * dormant nodes included: `findNode('Door').spawn()` is the only way back for a dormant node.
      */
-    private _filterByType(visited: Set<Node> = this._nodes): void {
+    private _filterByType(): void {
         // This seems unoptimized, TODO: Fix later
         this._uiRoots = new Set();
         this._uiNodes = new Set();
@@ -1489,6 +1460,9 @@ export class Scene {
         this._sprites = new Set();
         this._landscapes = new Set();
         this._instancedModels = new Set();
+        this._pointClouds = new Set();
+        this._splatNodes = new Set();
+        this._volumeScanNodes = new Set();
         this._tilemaps = new Set();
         this._lodGroups = new Set();
         this._drawDistanceNodes = new Set();
@@ -1527,8 +1501,6 @@ export class Scene {
         this._wind = null;
         this._weather = null;
         this._weatherVolumes = new Set();
-        this._nodesByName = new Map();
-        this._nodesById = new Map();
         for (const node of this._nodes) {
             // One lookup by constructor for the whole `instanceof` ladder this loop used to run per node (45 tests
             // x every node, on every structural change: each spawned effect and each removal).
@@ -1545,6 +1517,10 @@ export class Scene {
             if (kinds === 0 && node.nodeType === 'trigger' && this.dimension === '2D') this._areas2D.add(node as TriggerNode);
             // Nor an Instanced Model, which can ride one too.
             if (kinds === 0 && node.nodeType === 'instancedModel') this._instancedModels.add(node as InstancedModelNode);
+            // Scans: no kind bit of their own (all are taken), filed by type like the Instanced Model.
+            if (kinds === 0 && node.nodeType === 'pointCloud') this._pointClouds.add(node as PointCloudNode);
+            if (kinds === 0 && node.nodeType === 'splats') this._splatNodes.add(node as SplatNode);
+            if (kinds === 0 && node.nodeType === 'volumeScan') this._volumeScanNodes.add(node as VolumeScanNode);
             if (kinds === 0 && !node.socketAttachment && !(node.drawDistance > 0)) continue;
             if (kinds & K.LIGHT)
                 this._lights.add(node as LightNode);
@@ -1625,34 +1601,26 @@ export class Scene {
             if (kinds & K.UI_ROOT)
                 this._uiRoots.add(node as UIRootNode);
         }
-
-        for (const node of visited) {
-            const byName = this._nodesByName.get(node.name);
-            if (byName) byName.push(node); else this._nodesByName.set(node.name, [node]);
-            this._nodesById.set(node.id, node);
-        }
     }
 
     public getNodesByName(name: string): Node[] {
         if (this._dirty)
             this._breadthFirstTraversal();
 
-        // Copied out: this is the list backing the index, and a caller may mutate its own result.
-        const nodes = this._nodesByName.get(name);
-        return nodes ? [...nodes] : [];
+        return this._index.byName(name);
     }
 
     /** First node with this name, or undefined. The scripting shorthand for getNodesByName(name)[0]. */
     public findNode(name: string): Node | undefined {
         if (this._dirty)
             this._breadthFirstTraversal();
-        return this._nodesByName.get(name)?.[0];
+        return this._index.firstNamed(name);
     }
 
     public getNodeById(id: string): Node | undefined {
         if (this._dirty)
             this._breadthFirstTraversal();
-        return this._nodesById.get(id);
+        return this._index.byId(id);
     }
 
     public serialize(useCache: boolean = false): Promise<any> {
@@ -1688,15 +1656,133 @@ export class Scene {
     }
 
     public parse(json: any, useCache: boolean = false): void {
+        const newScene = this._beginParse(json);
+        // What node parses leave for once the tree is built (parseWork.ts), run right after it.
+        const jobs: ParseJob[] = [];
+        collectParseWork(jobs, () => Node.parse(newScene, json.scene));
+        for (const job of jobs) job();
+        this._endParse(json, useCache, newScene);
+    }
+
+    /**
+     * {@link parse}, a few milliseconds at a time (`budgetMs`, 4 by default), yielding a frame between: for a scene
+     * built while another plays (App.preloadScene), which must never hold a frame up for long.
+     *
+     * The tree is parsed a subtree at a time, in order. A big plain group (a `node` with many descendants, no physics
+     * to migrate) is parsed on its own first and its children after, one by one, so one group of hundreds of props
+     * is not one long step; anything else (a model, a character, a collider) is parsed whole, as its parse may need
+     * its children. Then the work the nodes left for later (parseWork.ts: a landscape's chunks), likewise paced.
+     * The result is the scene {@link parse} builds.
+     *
+     * Resolves false and releases the provisional tree when aborted. The caller still owns this scene.
+     */
+    public async parseSliced(json: any, useCache: boolean = false, options: {
+        budgetMs?: number;
+        signal?: AbortSignal;
+        /** Resolves when the next slice may run. Default: the next animation frame. */
+        nextSlice?: () => Promise<void>;
+    } = {}): Promise<boolean> {
+        const cancelled = () => this._resources.signal.aborted || !!options.signal?.aborted;
+        if (cancelled()) return false;
+        const budget = options.budgetMs ?? 4;
+        const nextSlice = options.nextSlice ?? nextParseFrame;
+        let sliceStart = performance.now();
+        /** Yield once this slice has used its budget. False once aborted. */
+        const pace = async (): Promise<boolean> => {
+            if (performance.now() - sliceStart >= budget) {
+                await nextSlice();
+                sliceStart = performance.now();
+            }
+            return !cancelled();
+        };
+
+        const newScene = this._beginParse(json);
+        let discarded = false;
+        const discard = () => {
+            if (discarded) return;
+            discarded = true;
+            this._disposeTree(newScene);
+        };
+        options.signal?.addEventListener('abort', discard);
+        this._resources.signal.addEventListener('abort', discard);
+        try {
+            const jobs: ParseJob[] = [];
+            const rootJson = json.scene ?? {};
+            // The root is a plain node: parsed alone, its children after.
+            collectParseWork(jobs, () => Node.parse(newScene, { ...rootJson, children: [] }));
+            const root = newScene.getChildByName('root')[0] as Node | undefined;
+            if (!root) {
+                // Not a scene root (no node named 'root'): parsed whole, as parse would.
+                for (const child of [...newScene.children]) newScene.removeChild(child);
+                collectParseWork(jobs, () => Node.parse(newScene, rootJson));
+            } else {
+                const queue: { parent: Node; json: any }[] = (rootJson.children ?? []).map((c: any) => ({ parent: root, json: c }));
+                // Depth first, in order: a group's children come before its next sibling, as parse visits them.
+                while (queue.length) {
+                    if (!await pace()) return false;
+                    const { parent, json: child } = queue.shift()!;
+                    if (Scene._parsesInParts(child)) {
+                        collectParseWork(jobs, () => parseChild(parent, { ...child, children: [] }));
+                        const group = parent.children[parent.children.length - 1];
+                        queue.unshift(...(child.children as any[]).map(c => ({ parent: group, json: c })));
+                    } else {
+                        collectParseWork(jobs, () => parseChild(parent, child));
+                    }
+                }
+            }
+            for (const job of jobs) {
+                if (!await pace()) return false;
+                job();
+            }
+            if (cancelled()) return false;
+            this._endParse(json, useCache, newScene);
+            return true;
+        } catch (error) {
+            discard();
+            throw error;
+        } finally {
+            options.signal?.removeEventListener('abort', discard);
+            this._resources.signal.removeEventListener('abort', discard);
+        }
+    }
+
+    /** Below this many nodes, a group is parsed whole by {@link parseSliced}. */
+    private static readonly SLICED_GROUP_NODES = 24;
+
+    /**
+     * Whether {@link parseSliced} may parse `json` on its own and its children after: a plain group (type `node`,
+     * no physics properties that migrate into other nodes, not a stand-in for a placed copy) big enough to be worth
+     * it. A plain node's parse needs nothing of its children: it attaches them as they come, then itself.
+     */
+    private static _parsesInParts(json: any): boolean {
+        if (!json || typeof json !== 'object' || !Array.isArray(json.children) || json.children.length === 0) return false;
+        if (json.type !== undefined && json.type !== 'node') return false;
+        if (json.instance || hasLegacyPhysics(json)) return false;
+        let count = 0;
+        const stack: any[] = [json];
+        while (stack.length && count < Scene.SLICED_GROUP_NODES) {
+            const n = stack.pop();
+            count++;
+            if (Array.isArray(n?.children)) for (const c of n.children) stack.push(c);
+        }
+        return count >= Scene.SLICED_GROUP_NODES;
+    }
+
+    /** What every parse does before the tree: returns the holder the tree's root is parsed under. */
+    private _beginParse(json: any): Node {
         // The incoming tree replaces the old one wholesale, so a pin on a node of the outgoing tree is
         // stale. Hosts re-pin after parsing (Studio does so in ensureEditorCamera).
         this._pinnedCamera = null;
-        let newScene = new Node('root');
+        this.clearHighlight();
+        const newScene = new Node('root');
         newScene.scene = this;
         // Before the tree: a Trigger builds a 3D sensor or none (a 2D scene's are the 2D world's) as it parses.
         this.dimension = sceneDimensionOf(json.scene);
-        Node.parse(newScene, json.scene);
+        return newScene;
+    }
 
+    /** What every parse does once the tree is built under `newScene`. */
+    private _endParse(json: any, useCache: boolean, newScene: Node): void {
         // Absent means a pre-photometric save: recover the fill from the directional light that
         // used to carry it, and fall back to the default rather than to black.
         const ambient = json.scene?.ambientLight ?? legacyAmbientFromSceneJson(json);
@@ -1710,6 +1796,7 @@ export class Scene {
         for (const node of Array.from(this._fadingNodes)) node.cancelFade();
         this._fadingNodes.clear();
 
+        const parsedRoot = newScene.getChildByName('root')[0] as Node;
         const env = json.scene?.environmentMap;
         if (env) {
             const createImage = (src: string): Promise<HTMLImageElement> => {
@@ -1723,6 +1810,7 @@ export class Scene {
                 createImage(env.positiveZ),
                 createImage(env.negativeZ)
             ]).then(images => {
+                if (this._resources.signal.aborted || this._root !== parsedRoot) return;
                 const tex = new Texture({ target: 'cubemap', flipY: true });
                 tex.create({
                     posX: images[0], negX: images[1], posY: images[2], negY: images[3], posZ: images[4], negZ: images[5]
@@ -1735,7 +1823,7 @@ export class Scene {
             for (const texture of json.textures)
                 TextureManager.Instance.addTextureFromBase64(texture.data, texture.config, texture.id);
         this._dirty = true;
-        this._root = newScene.getChildByName('root')[0] as Node;
+        this._root = parsedRoot;
         // Must happen before anyone can read a node list: scene.start() is deferred behind a timeout by both
         // hosts and frames render in between, so dormant nodes would show for a beat. _dirty is already set.
         this._root.applySpawnRules();
@@ -1805,7 +1893,7 @@ export class Scene {
     /**
      * Claim `node` as the camera this scene renders through, independently of tree order and of any other
      * active camera. Studio uses it for its viewport camera so that cameras authored into the scene
-     * stay inert while editing — a game camera must never capture the viewport, nor be driven by
+     * stay inert while editing — an application camera must never capture the viewport, nor be driven by
      * Studio's navigation. `null` restores the default first-active-in-breadth-first-order scan.
      * Cleared by `parse`, whose incoming tree makes any pin stale.
      */
@@ -1815,6 +1903,59 @@ export class Scene {
 
     /** The camera claimed with {@link setActiveCamera}, or null when the default scan picks one. */
     public get pinnedCamera(): CameraNode | null { return this._pinnedCamera; }
+
+    /**
+     * Outline nodes on screen, as the selection is outlined in Studio: `selected` with a full border (the first the
+     * brightest), `hovered` with a thin one and a faint fill. Each node is outlined with everything it draws under it
+     * (its models and sprites), so a template copy is outlined as one shape. Replaces what was highlighted before;
+     * a node that leaves the scene stops being outlined.
+     *
+     *   this.scene.setHighlight([picked], hoverNode)
+     */
+    public setHighlight(selected: Node | readonly Node[] | null, hovered: Node | null = null): void {
+        const list = selected == null ? [] : Array.isArray(selected) ? selected : [selected as Node];
+        const ids: string[] = [];
+        for (const entry of list) {
+            const node = unwrapScriptNode(entry);
+            if (node instanceof Node && !ids.includes(node.id)) ids.push(node.id);
+        }
+        this._highlighted = ids;
+        const hover = unwrapScriptNode(hovered);
+        this._highlightedHover = hover instanceof Node ? hover.id : null;
+    }
+
+    /** Outline nothing: {@link setHighlight} with no nodes. */
+    public clearHighlight(): void {
+        this._highlighted = [];
+        this._highlightedHover = null;
+    }
+
+    /** The nodes {@link setHighlight} outlines, still in the scene, the brightest first. */
+    public get highlighted(): Node[] {
+        const out: Node[] = [];
+        for (const id of this._highlighted) { const node = this.getNodeById(id); if (node) out.push(node); }
+        return out;
+    }
+
+    /** The node {@link setHighlight} outlines as hovered, or null. */
+    public get highlightedHover(): Node | null {
+        return this._highlightedHover ? this.getNodeById(this._highlightedHover) ?? null : null;
+    }
+
+    /** The ids {@link setHighlight} holds, for the renderer: the selected (brightest first) and the hovered. */
+    public get highlightIds(): { readonly selected: readonly string[]; readonly hovered: string | null } {
+        return { selected: this._highlighted, hovered: this._highlightedHover };
+    }
+
+    /**
+     * The colour of the outline {@link setHighlight} draws, RGB 0..1 as it shows on screen (no exposure or grade reaches
+     * it), or null for the standard outline colour. Kept with the scene, like the highlight itself.
+     */
+    public get highlightColor(): [number, number, number] | null { return this._highlightColor; }
+    public set highlightColor(color: readonly [number, number, number] | null) {
+        this._highlightColor = color && color.length >= 3 && color.every(c => Number.isFinite(c))
+            ? [color[0], color[1], color[2]] : null;
+    }
 
     /** Every reverb zone in the scene. */
     public get reverbZones(): Set<ReverbZoneNode> {
@@ -1858,6 +1999,27 @@ export class Scene {
         return this._instancedModels;
     }
 
+    /** Every Point Cloud ({@link PointCloudNode}) in the scene. */
+    public get pointClouds(): Set<PointCloudNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._pointClouds;
+    }
+
+    /** Every Gaussian Splats node ({@link SplatNode}) in the scene. */
+    public get splatNodes(): Set<SplatNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._splatNodes;
+    }
+
+    /** Every Volume Scan ({@link VolumeScanNode}) in the scene. */
+    public get volumeScanNodes(): Set<VolumeScanNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._volumeScanNodes;
+    }
+
     /** Every {@link SequenceNode} in the scene. */
     public get sequences(): Set<SequenceNode> {
         if (this._dirty)
@@ -1872,7 +2034,7 @@ export class Scene {
         return this._cameras;
     }
 
-    /** Every 2D game camera ({@link Camera2DNode}) in the scene. */
+    /** Every 2D camera ({@link Camera2DNode}) in the scene. */
     public get cameras2D(): Set<Camera2DNode> {
         if (this._dirty)
             this._breadthFirstTraversal();
@@ -1915,10 +2077,10 @@ export class Scene {
     }
 
     /**
-     * The scene's 2D physics (src/physics2d): what moves its 2D bodies every frame the game plays, and what a
+     * The scene's 2D physics (src/physics2d): what moves its 2D bodies every frame the application plays, and what a
      * script queries -- `raycast(x, y, dx, dy, maxDistance)`, `overlapsSolid(minX, minY, maxX, maxY)`. Made on
      * first use; the world it queries is the one the last step built (or a fresh one, made here, before any).
-     * Null in a game built without the 2D physics feature (src/modules/physics2d), which steps no 2D bodies.
+     * Null in an application built without the 2D physics feature (src/modules/physics2d), which steps no 2D bodies.
      */
     public get physics2D(): World2D | null {
         if (!this._physics2D) {

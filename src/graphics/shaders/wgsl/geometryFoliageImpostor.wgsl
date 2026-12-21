@@ -1,8 +1,10 @@
 // Deferred geometry pass for OCTAHEDRAL foliage impostors (terrain/octahedralImpostor.ts).
 //
-// Each instance is one camera-facing quad. Its view direction, taken into the instance's own space, picks
-// the three nearest of the N x N baked views (hemi-octahedral grid) and their barycentric weights; each
-// quad corner is reprojected into each of the three frames, so the fragment stage only samples and blends.
+// Each instance is ONE camera-facing card. Its view direction, taken into the instance's own space, picks
+// the three nearest of the N x N baked views (hemi-octahedral grid) and their barycentric weights, and each
+// frame is sampled at the card's own uv turned to that frame's image axes as they lie on the card
+// (`frameCardUv`): never re-projected onto each frame's own plane, which made three blended frames read as
+// three crossing cards. Below the horizon the frames are picked as from the horizon (`pickDirection`).
 // The bake is UNLIT albedo plus a model-space normal, so the G-buffer gets a real surface and the impostor
 // is lit, shadowed and fogged like the mesh it stands in for — and wetted and snowed on like it: the weather
 // volumes are read per instance at its root, as the mesh levels read them (chunks/instancedVertex.wgsl
@@ -105,21 +107,36 @@ fn frameRight(d: vec3<f32>) -> vec3<f32> {
     return normalize(cross(up, d));
 }
 
+/** The direction the frames are picked by: `view` brought up to the horizon (nothing is baked from underneath). */
+fn pickDirection(view: vec3<f32>) -> vec3<f32> {
+    let lifted = vec3<f32>(view.x, max(view.y, 0.0), view.z);
+    if (dot(lifted, lifted) < 1e-8) { return vec3<f32>(0.0, 0.0, -1.0); }
+    return normalize(lifted);
+}
+
 /**
- * Where the quad point `p` (model space) lands in the frame of `cell`: the view ray through it (along
- * `-view`) meets the frame's plane through the centre, and that point projects into the frame's image.
- * Affine in `p`, so it is exact to compute per corner and interpolate.
+ * Where the card point `q` (model space, from the capture centre, square to `view`) samples the frame of
+ * `cell`: the card's own position turned by the frame's image axes as they best lie on the card, height
+ * counting four times breadth so a trunk stays in line from frame to frame (core/math.ts `viewAxesOnCard`), at
+ * one scale for every frame. Linear in `q`, so it is exact to compute per corner and interpolate. `cardRight`
+ * is the card's right. As octahedralImpostor.ts `frameCardUv`.
  */
-fn frameUvOf(cell: vec2<f32>, p: vec3<f32>, view: vec3<f32>) -> vec2<f32> {
+fn frameCardUv(cell: vec2<f32>, q: vec3<f32>, view: vec3<f32>, cardRight: vec3<f32>) -> vec2<f32> {
     let n = u_transform.u_impostor.x - 1.0;
     let d = hemiOctDecode(cell / n);
-    let c = u_transform.u_impostorCenter.xyz;
-    let r2 = 2.0 * u_transform.u_impostor.y;
-    let along = max(dot(view, d), 0.05);
-    let q = p - view * (dot(p - c, d) / along) - c;
     let t = frameRight(d);
-    let b = cross(d, t);
-    return vec2<f32>(dot(q, t) / r2 + 0.5, dot(q, b) / r2 + 0.5);
+    let fb = cross(d, t);
+    let rc = normalize(cardRight);
+    let uc = cross(view, rc);
+    let w = vec3<f32>(1.0, 4.0, 1.0);
+    let a = dot(rc * w, t) + dot(uc * w, fb);
+    let b = dot(uc * w, t) - dot(rc * w, fb);
+    let l = length(vec2<f32>(a, b));
+    let cs = select(vec2<f32>(1.0, 0.0), vec2<f32>(a, b) / max(l, 1e-6), l > 1e-6);
+    let r = rc * cs.x + uc * cs.y;
+    let u = uc * cs.x - rc * cs.y;
+    let r2 = 2.0 * u_transform.u_impostor.y;
+    return vec2<f32>(dot(q, r) / r2 + 0.5, dot(q, u) / r2 + 0.5);
 }
 
 @vertex
@@ -153,11 +170,12 @@ fn vs_main(
     // Into the instance's own space (model units), where the frames were captured.
     let toLocal = transpose(m3) * (1.0 / (s * s));
     let view = normalize(toLocal * toEye);
-    let local = u_transform.u_impostorCenter.xyz + toLocal * (world - centre.xyz);
+    let q = toLocal * (world - centre.xyz);
+    let cardRight = normalize(toLocal * right);
 
     // The three frames around the view direction: the corners of its grid triangle, barycentric weights.
     let n = u_transform.u_impostor.x - 1.0;
-    let g = clamp(hemiOctEncode(view) * n, vec2<f32>(0.0), vec2<f32>(n - 1e-4));
+    let g = clamp(hemiOctEncode(pickDirection(view)) * n, vec2<f32>(0.0), vec2<f32>(n - 1e-4));
     let c = floor(g);
     let f = g - c;
     var c0 = c;
@@ -172,8 +190,8 @@ fn vs_main(
     }
 
     var out: ImpostorVarying;
-    out.frameUv01 = vec4<f32>(frameUvOf(c0, local, view), frameUvOf(c1, local, view));
-    out.frameUv2 = frameUvOf(c2, local, view);
+    out.frameUv01 = vec4<f32>(frameCardUv(c0, q, view, cardRight), frameCardUv(c1, q, view, cardRight));
+    out.frameUv2 = frameCardUv(c2, q, view, cardRight);
     out.cells01 = vec4<f32>(c0, c1);
     out.cell2 = c2;
     out.weights = vec4<f32>(w, 1.0 / u_transform.u_impostor.x);

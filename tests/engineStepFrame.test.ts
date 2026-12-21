@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { EngineContext } from '../src/core/engineContext';
+import { InputSystem } from '../src/input/inputSystem';
 import { CleoEngine } from '../src/core/engine';
 import { TimeDilation } from '../src/core/timeDilation';
 
@@ -11,10 +13,12 @@ function stubEngine() {
     const calls: string[] = [];
     const engine = Object.create(CleoEngine.prototype) as CleoEngine & Record<string, unknown>;
     Object.assign(engine, {
+        context: new EngineContext(InputSystem.instance),
         _paused: false,
         _ready: true,
         _loopDetached: false,
-        _rafHandle: 0,
+        _rafHandle: null,
+        _frameDepth: 0,
         _lastTimestamp: performance.now(),
         _maxFrameDelta: 0.1,
         _timeSinceStart: 0,
@@ -66,7 +70,7 @@ describe('CleoEngine.stepFrame', () => {
         const { engine } = stubEngine();
         engine.detachLoop();
         expect(engine.loopDetached).toBe(true);
-        (engine as unknown as { _gameLoop(): void })._gameLoop();
+        (engine as unknown as { _appLoop(): void })._appLoop();
         engine.stepFrame(1 / 60);
         expect(raf).not.toHaveBeenCalled();
         engine.attachLoop();

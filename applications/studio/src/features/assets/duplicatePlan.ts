@@ -28,8 +28,8 @@ export function copyBaseName(name: string): string {
  * everything in it. A folder and something inside it, both selected, copy once (as the folder).
  *
  * Nothing is made inside Poly Haven, Sketchfab or Creator (utils/assetRoots.ts): a copy of something there lands in
- * `landing`, the folder being browsed when that is a game folder, else the game's root. The roots themselves are not
- * copied.
+ * `landing`, the folder being browsed when that is an application folder, else the application's root. The roots
+ * themselves are not copied.
  */
 export function planDuplicate(vfs: VfsIndex, paths: readonly string[], opts: { roots: readonly string[]; landing: string }): DuplicatePlan {
   const folderSet = new Set(vfs.folders)
@@ -87,7 +87,7 @@ const DERIVED_KIND: Partial<Record<AssetKind, AssetKind>> = { image: 'texture', 
 /**
  * `copies` without the image of a texture (the audio file of a sound sample) copied with it. Both carry the same id:
  * the texture's copy already reads the image's bytes, and a copy of the image as well would come back on the next
- * load as a third asset, a texture of its own under a hash name at the top of the game's files. An image copied
+ * load as a third asset, a texture of its own under a hash name at the top of the application's files. An image copied
  * without its texture stays. Duplicate and Copy then Paste both go through it.
  */
 export function withoutSharedSources<T extends { source: Pick<VfsEntry, 'kind' | 'assetId'> }>(copies: readonly T[]): T[] {

@@ -7,8 +7,8 @@ import { hotReloadScripts } from '../src/core/scripting/hotReload';
 import { Logger } from '../src/core/logger';
 import '../src/cleo';
 
-// Hot reload: a script saved while the game runs takes effect on the nodes running it, without a restart. The node
-// keeps its field values and does not start again; what the new version adds comes in.
+// Hot reload: a script saved while the application runs takes effect on the nodes running it, without a restart. The
+// node keeps its field values and does not start again; what the new version adds comes in.
 
 const V1 = `import { Node } from 'cleo'
 export default class Spinner extends Node {

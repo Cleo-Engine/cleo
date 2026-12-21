@@ -1,4 +1,4 @@
-import { AnimatedSpriteNode, CharacterBody2DNode, Game, Input, Node } from 'cleo'
+import { AnimatedSpriteNode, CharacterBody2DNode, App, Input, Node } from 'cleo'
 import type { Camera2DNode, NodeName } from 'cleo'
 import { save, child, attribute, animAction, animParam, animTrigger, eventDispatch, observable, onAction, onEnter, onExit } from 'cleo/decorators'
 
@@ -405,7 +405,7 @@ export default class DuskPlayer extends CharacterBody2DNode {
     if (this._dead || this._invulnLeft > 0) return
     this.health = Math.max(0, this.health - damage)
     this._camera?.shake(this.shakeStrength, this.shakeSeconds)
-    Game.hitStop(this.hitStopSeconds)
+    App.hitStop(this.hitStopSeconds)
     this._endCombo()
     this._dashLeft = 0
     this.gravityScale = this._baseGravity

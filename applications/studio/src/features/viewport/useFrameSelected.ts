@@ -11,7 +11,7 @@ import { matchesKey } from '../keymap/studioKeymap';
  * View ▸ Frame Selected, and its F key: bring the selection (every selected node) into the middle of the editing camera's
  * view without turning the camera (`frameKeepingView`). The editing camera is the scene's active camera --
  * in a split viewport, the camera of the pane being edited. Only a Studio camera moves: not in Play,
- * where the game's camera is in charge. In Simulate the node is looked up in the running scene.
+ * where the application's camera is in charge. In Simulate the node is looked up in the running scene.
  *
  * `listen` installs the F key; mount it once (the menu bar does).
  */

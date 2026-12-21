@@ -19,7 +19,7 @@ export const MAX_WEATHER_VOLUMES = 4;
 export const WEATHER_REACH = 400;
 /**
  * Seconds the weather clock (`u_weatherInfo.y`, what the ground's raindrops animate by) wraps at, so it
- * keeps its precision in a float however long the game runs. Every drop period divides it exactly
+ * keeps its precision in a float however long the application runs. Every drop period divides it exactly
  * (RAINDROP_PERIODS), so the wrap never shows.
  */
 export const WEATHER_CLOCK_WRAP = 4096;

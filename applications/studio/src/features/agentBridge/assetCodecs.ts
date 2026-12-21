@@ -4,14 +4,16 @@ import { buildMusicAsset, type MusicAsset } from '../../utils/musicAssets'
 import { buildDialogueAsset, type DialogueAsset } from '../../utils/dialogueAssets'
 import { buildAiBrainAsset, type AiBrainAsset } from '../../utils/aiBrains'
 import { buildParticleSystemAsset, type ParticleSystemAsset } from '../../utils/particleSystems'
+import { buildSpriteEffectAsset, type SpriteEffectAsset } from '../../utils/spriteEffects'
 import { buildSequenceAsset, type SequenceAsset } from '../../utils/sequenceAssets'
 import { buildSpriteAnimAsset, readSpriteAnimAsset, type SpriteAnimAsset } from '../../utils/spriteAnimAssets'
 import { buildSurfaceAsset, type SurfaceAsset } from '../../utils/surfaces'
 import { buildFaceAsset, readFaceAsset, type FaceAsset } from '../../utils/faces'
 import { buildTilesetAsset, normalizeTilesetAsset, resliceTileset, toRuntimeTileset, type TilesetAsset } from '../../utils/tilesets'
 import { buildTerrainMaterialAsset, parseTerrainMaterialAsset, type TerrainMaterialAsset } from '../../utils/terrainMaterials'
-import { buildControllerAsset, controllerMachineOf, type AnimControllerAsset } from '../../utils/animationControllers'
+import { buildControllerAsset, controllerMachineOf, instantiateController, type AnimControllerAsset } from '../../utils/animationControllers'
 import { buildAnimationFieldAsset, type AnimationFieldAsset } from '../../utils/animationFields'
+import { buildMotionDatabaseAsset, type MotionDatabaseAsset } from '../../utils/motionDatabases'
 import { DEFAULT_TEXTURE_SETTINGS, fromTextureConfig, toTextureConfig, type TextureAsset, type TextureSettings } from '../../utils/textureAssets'
 import type { SoundSampleAsset } from '../../utils/soundSamples'
 import { atlasTileSize } from '../tileset/atlasGrid'
@@ -120,6 +122,14 @@ const machineLayers = (m: cleo.AnimationStateMachine): { name: string; states: c
 function controllerData(e: Engine, a: AnimControllerAsset) {
   const machine = clone(a.machine)
   for (const layer of machineLayers(machine)) for (const st of layer.states) {
+    // A motion state names its database, and carries no embedded copy either.
+    if (st.motion?.databaseId) {
+      const db = e.motionDatabases.find(d => d.id === st.motion!.databaseId)
+      if (db) st.motion.databaseId = db.name
+      delete st.motion.database
+    }
+    // A set of databases searched as one, by name too.
+    if (st.motion?.databaseIds?.length) st.motion.databaseIds = st.motion.databaseIds.map(id => e.motionDatabases.find(d => d.id === id)?.name ?? id)
     const field = st.fieldId ? e.animationFields.find(f => f.id === st.fieldId) : undefined
     if (!field) continue
     st.fieldId = field.name
@@ -143,6 +153,29 @@ function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimCo
       if (!st || typeof st.name !== 'string' || !st.name) throw new Error('Every state has a name (and a clipName: the clip it plays, or fieldId: the blend space).')
       if (names.has(st.name)) throw new Error(`Two states are named "${st.name}" on the ${layer.name}.`)
       names.add(st.name)
+      // A motion state by its database's name (or id): the state keeps the id, and its copy is embedded when applied.
+      if (st.motion) {
+        if (layer.name !== 'base layer') throw new Error(`State "${st.name}": motion matching plays on the base layer only.`)
+        if (st.motion.database) throw new Error(`State "${st.name}": \`motion.database\` is the copy Studio embeds; name the database in motion.databaseId and leave database out.`)
+        const db = e.motionDatabases.find(d => d.id === st.motion!.databaseId) ?? byName(e.motionDatabases, String(st.motion.databaseId ?? ''))
+        if (!db) throw notFound('motion database', String(st.motion.databaseId ?? ''), e.motionDatabases)
+        if (rigId && db.rigId && db.rigId !== rigId) throw new Error(`State "${st.name}": motion database "${db.name}" is written for another rig's clips.`)
+        st.motion.databaseId = db.id
+        // A set: its first is the one above; each by name (or id), on the same rig.
+        if (st.motion.databaseIds !== undefined) {
+          if (!Array.isArray(st.motion.databaseIds)) throw new Error(`State "${st.name}": motion.databaseIds is a list of databases searched as one, the first motion.databaseId.`)
+          const ids = st.motion.databaseIds.map(ref => {
+            const d = e.motionDatabases.find(x => x.id === ref) ?? byName(e.motionDatabases, String(ref ?? ''))
+            if (!d) throw notFound('motion database', String(ref ?? ''), e.motionDatabases)
+            if (rigId && d.rigId && d.rigId !== rigId) throw new Error(`State "${st.name}": motion database "${d.name}" is written for another rig's clips.`)
+            return d.id
+          })
+          const set = [db.id, ...ids.filter(id => id !== db.id)].filter((id, i, all) => all.indexOf(id) === i)
+          if (set.length > 32) throw new Error(`State "${st.name}": a set searches at most 32 databases; this one names ${set.length}.`)
+          if (set.length > 1) st.motion.databaseIds = set
+          else delete st.motion.databaseIds
+        }
+      }
       if (st.fieldId === undefined || st.fieldId === null) continue
       // A blend space by its name (or id): the state keeps the id, and its copy is embedded when the animator is applied.
       if (st.field) throw new Error(`State "${st.name}": \`field\` is the copy Studio embeds; name the blend space in fieldId and leave field out.`)
@@ -172,6 +205,31 @@ function controllerWith(e: Engine, a: AnimControllerAsset, raw: unknown): AnimCo
       })
     }
   }
+  // Styles: a name each, conditions on parameters (as a transition's), and what they swap (tags for tags, clips for clips)
+  // or search (databases of a set, tags).
+  if (machine.styles !== undefined) {
+    if (!Array.isArray(machine.styles)) throw new Error('machine.styles is a list.')
+    const seen = new Set<string>()
+    for (const st of machine.styles) {
+      if (!st || typeof st.name !== 'string' || !st.name) throw new Error('Every style has a name, conditions, and tags and/or clips it swaps.')
+      if (seen.has(st.name)) throw new Error(`Two styles are named "${st.name}".`)
+      seen.add(st.name)
+      if (st.conditions !== undefined && !Array.isArray(st.conditions)) throw new Error(`Style "${st.name}": conditions is a list.`)
+      cleo.forEachCondition(st.condition, st.conditions ?? [], c => {
+        if (!c || typeof c.param !== 'string') throw new Error(`Style "${st.name}": a condition is {param, op, value}, not ${JSON.stringify(c)}.`)
+        if (!params.has(c.param)) throw new Error(`Style "${st.name}": condition on "${c.param}", which is no parameter: ${paramList()}.`)
+        if (!(cleo.CONDITION_OPS as readonly string[]).includes(c.op)) throw new Error(`Style "${st.name}": op "${String(c.op)}" is none of ${cleo.CONDITION_OPS.join(', ')}.`)
+      })
+      for (const [tag, into] of Object.entries(st.tags ?? {}))
+        if (!Array.isArray(into) || into.some(x => typeof x !== 'string' || !x)) throw new Error(`Style "${st.name}": tags.${tag} is the list of tags searched in its place.`)
+      for (const [clip, into] of Object.entries(st.clips ?? {}))
+        if (typeof into !== 'string' || !into) throw new Error(`Style "${st.name}": clips.${clip} is the name of the clip played in its place.`)
+      for (const key of ['databases', 'searchTags'] as const)
+        if (st[key] !== undefined && (!Array.isArray(st[key]) || st[key].some((x: unknown) => typeof x !== 'string' || !x))) throw new Error(`Style "${st.name}": ${key} is a list of names.`)
+      if (!st.tags && !st.clips && !st.databases?.length && !st.searchTags?.length)
+        throw new Error(`Style "${st.name}" does nothing: give it tags {tag: [tags]} or clips {clip: clip} to swap, or databases or searchTags [names] to search.`)
+    }
+  }
   const full = { ...{ parameters: [], states: [], transitions: [], events: [] }, ...machine } as cleo.AnimationStateMachine
   const out: AnimControllerAsset = { ...a, machine: controllerMachineOf(full) }
   if (rigId) out.rigId = rigId
@@ -196,7 +254,11 @@ const finite = (v: unknown, what: string): number => {
 
 /** One axis, with only the fields an axis has (anything else is reported as not a field). */
 function fieldAxis(raw: unknown, fallback: cleo.AnimationFieldAxis, which: string): cleo.AnimationFieldAxis {
-  const d = { ...fallback, ...obj(raw) } as Record<string, unknown>
+  // An axis given is the whole axis: what it leaves out is off, not the old one's (a new 2D blend space's Forward
+  // axis would otherwise wrap like the default Direction axis it replaced). Its name and range still fall back.
+  const given = raw !== undefined && raw !== null
+  const { name: fbName, min: fbMin, max: fbMax } = fallback
+  const d = (given ? { name: fbName, min: fbMin, max: fbMax, ...obj(raw) } : { ...fallback }) as Record<string, unknown>
   const name = typeof d.name === 'string' && d.name.trim() ? d.name.trim() : fallback.name
   const min = finite(d.min, `${which}.min`), max = finite(d.max, `${which}.max`)
   if (!(max > min)) throw new Error(`${which}: max (${max}) must be above min (${min}).`)
@@ -261,6 +323,104 @@ function fieldWith(e: Engine, a: AnimationFieldAsset, raw: unknown): AnimationFi
 }
 
 /** A blend space as the agent reads and writes it: its rig by name. */
+/** A motion database as the agent writes it: a rig by name, entries naming that rig's clips, optional settings. */
+function motionDatabaseWith(e: Engine, a: MotionDatabaseAsset, raw: unknown): MotionDatabaseAsset {
+  const d = obj(raw)
+  const rigId = d.rig !== undefined && d.rig !== null ? rigRef(e, d.rig) : a.rigId
+  if (!rigId) throw new Error('A motion database plays one rig\'s clips: give rig, the rig\'s name (asset_list {kind:"rig"}).')
+  const rawEntries = d.entries ?? a.database.entries
+  if (!Array.isArray(rawEntries)) throw new Error('entries is a list: [{clip, ranges?, exclude?, tags?, tagSpans?: {tag: [[start, end]]}, mirror?, traverse?: {contact, height, depth?}, jump?: {takeoff, land}, bias?: [[start, end, cost]], noEntry?, playThrough?, values?: {attribute: number | [[start, end, value]]}}].')
+  const clips = rigClipNames(e, rigId)
+  // The attributes the entries' values may name: the ones given now, else the database's.
+  let attributes: cleo.MotionAttribute[] | undefined
+  if (d.attributes !== undefined && d.attributes !== null) {
+    if (!Array.isArray(d.attributes)) throw new Error('attributes is a list: [{name, weight?, scale?, default?}], each a number the frames carry (slope in degrees, stairs) that a motion state matches against a parameter.')
+    attributes = d.attributes.map((x: unknown, i: number) => {
+      const o = obj(x), name = String(o.name ?? '').trim()
+      if (!name) throw new Error(`attributes.${i}.name is the attribute's name, such as "slope".`)
+      return { name, ...(o.weight !== undefined ? { weight: finite(o.weight, `attributes.${i}.weight`) } : {}), ...(o.scale !== undefined ? { scale: finite(o.scale, `attributes.${i}.scale`) } : {}), ...(o.default !== undefined ? { default: finite(o.default, `attributes.${i}.default`) } : {}) }
+    })
+  }
+  const attributeNames = new Set((attributes ?? a.database.attributes ?? []).map(x => x.name))
+  const span = (v: unknown, at: string): [number, number][] | undefined => {
+    if (v === undefined || v === null) return undefined
+    if (!Array.isArray(v)) throw new Error(`${at} is a list of [start, end] seconds.`)
+    return v.map((p, i) => {
+      if (!Array.isArray(p) || p.length !== 2) throw new Error(`${at}.${i} is [start, end] in seconds.`)
+      const s0 = finite(p[0], `${at}.${i}.0`), s1 = finite(p[1], `${at}.${i}.1`)
+      if (!(s1 > s0)) throw new Error(`${at}.${i}: the end comes after the start.`)
+      return [s0, s1] as [number, number]
+    })
+  }
+  const entries = rawEntries.map((raw, i) => {
+    const en = obj(raw)
+    const at = `entries.${i}`
+    const clip = String(en.clip ?? '')
+    if (!clips.has(clip)) { const all = [...clips]; throw new Error(`${at}.clip "${clip}" is not a clip of that rig. Its clips: ${all.slice(0, 40).join(', ')}${all.length > 40 ? ', ...' : ''}.`) }
+    const ranges = span(en.ranges, `${at}.ranges`), exclude = span(en.exclude, `${at}.exclude`)
+    const tags = en.tags === undefined ? undefined : (Array.isArray(en.tags) ? en.tags.map(String).filter(Boolean) : (() => { throw new Error(`${at}.tags is a list of words.`) })())
+    // Tags for stretches of the clip only: a tag -> its [start, end] stretches.
+    let tagSpans: Record<string, [number, number][]> | undefined
+    if (en.tagSpans !== undefined && en.tagSpans !== null) {
+      tagSpans = {}
+      for (const [k, v] of Object.entries(obj(en.tagSpans))) {
+        if (!k.trim()) throw new Error(`${at}.tagSpans: a tag is a word, not empty.`)
+        const spans = span(v, `${at}.tagSpans.${k}`)
+        if (spans?.length) tagSpans[k.trim()] = spans
+      }
+    }
+    let traverse: cleo.MotionTraverse | undefined
+    if (en.traverse !== undefined && en.traverse !== null) {
+      const t = obj(en.traverse)
+      traverse = { contact: finite(t.contact, `${at}.traverse.contact`), height: finite(t.height, `${at}.traverse.height`), ...(t.depth !== undefined ? { depth: finite(t.depth, `${at}.traverse.depth`) } : {}) }
+    }
+    let jump: cleo.MotionJump | undefined
+    if (en.jump !== undefined && en.jump !== null) {
+      const j = obj(en.jump)
+      jump = { takeoff: finite(j.takeoff, `${at}.jump.takeoff`), land: finite(j.land, `${at}.jump.land`) }
+    }
+    const triples = (v: unknown, where: string, what: string): [number, number, number][] | undefined => {
+      if (v === undefined || v === null) return undefined
+      if (!Array.isArray(v)) throw new Error(`${where} is a list of [start, end, ${what}].`)
+      return v.map((p, k) => {
+        if (!Array.isArray(p) || p.length !== 3) throw new Error(`${where}.${k} is [start, end, ${what}].`)
+        const s0 = finite(p[0], `${where}.${k}.0`), s1 = finite(p[1], `${where}.${k}.1`)
+        if (!(s1 > s0)) throw new Error(`${where}.${k}: the end comes after the start.`)
+        return [s0, s1, finite(p[2], `${where}.${k}.2`)] as [number, number, number]
+      })
+    }
+    const bias = triples(en.bias, `${at}.bias`, 'cost')
+    const noEntry = span(en.noEntry, `${at}.noEntry`), playThrough = span(en.playThrough, `${at}.playThrough`)
+    let values: Record<string, number | [number, number, number][]> | undefined
+    if (en.values !== undefined && en.values !== null) {
+      values = {}
+      for (const [k, v] of Object.entries(obj(en.values))) {
+        if (!attributeNames.has(k)) throw new Error(`${at}.values.${k}: the database has no attribute "${k}". Its attributes: ${[...attributeNames].join(', ') || 'none (give attributes: [{name, weight?, scale?, default?}])'}.`)
+        values[k] = typeof v === 'number' ? finite(v, `${at}.values.${k}`) : triples(v, `${at}.values.${k}`, 'value')!
+      }
+    }
+    return {
+      clip, ...(ranges?.length ? { ranges } : {}), ...(exclude?.length ? { exclude } : {}), ...(tags?.length ? { tags } : {}), ...(tagSpans && Object.keys(tagSpans).length ? { tagSpans } : {}), ...(en.mirror ? { mirror: true } : {}), ...(traverse ? { traverse } : {}), ...(jump ? { jump } : {}),
+      ...(bias?.length ? { bias } : {}), ...(noEntry?.length ? { noEntry } : {}), ...(playThrough?.length ? { playThrough } : {}), ...(values && Object.keys(values).length ? { values } : {}),
+    }
+  })
+  const allTags = cleo.motionTags({ entries })
+  if (allTags.length > cleo.MAX_MOTION_TAGS) throw new Error(`A motion database's frames carry at most ${cleo.MAX_MOTION_TAGS} tags; these entries use ${allTags.length}. Past the limit: ${allTags.slice(cleo.MAX_MOTION_TAGS).join(', ')}. Reuse tags, or split the clips across databases.`)
+  const database: cleo.MotionDatabase = { ...a.database, entries, ...(attributes ? { attributes } : {}) }
+  for (const key of ['hipsVelocity', 'sampleRate', 'searchInterval', 'blendHalfLife', 'continuingBias', 'reselectHistory'] as const)
+    if (d[key] !== undefined) database[key] = finite(d[key], key)
+  if (d.trajectory !== undefined) database.trajectory = obj(d.trajectory) as cleo.MotionDatabase['trajectory']
+  if (d.bones !== undefined) {
+    if (!Array.isArray(d.bones)) throw new Error('bones is a list: [{slot, position?, velocity?}], slot a humanoid slot such as "foot.L".')
+    database.bones = d.bones.map((b: unknown) => { const x = obj(b); return { slot: String(x.slot ?? ''), ...(x.position !== undefined ? { position: finite(x.position, 'bones.position') } : {}), ...(x.velocity !== undefined ? { velocity: finite(x.velocity, 'bones.velocity') } : {}) } })
+  }
+  return { ...a, rigId, database }
+}
+
+function motionDatabaseData(e: Engine, a: MotionDatabaseAsset) {
+  return { rig: e.rigs.find(r => r.id === a.rigId)?.name ?? a.rigId, ...clone(a.database) }
+}
+
 function fieldData(e: Engine, a: AnimationFieldAsset) {
   return {
     rig: e.rigs.find(r => r.id === a.rigId)?.name ?? a.rigId,
@@ -331,6 +491,18 @@ export const CODECS: Record<string, AssetCodec> = {
     save: (e, a) => e.saveParticleSystem(a),
     remove: (e, id) => e.removeParticleSystem(id),
   } satisfies AssetCodec<ParticleSystemAsset>,
+  spriteEffect: {
+    label: 'sprite effect',
+    list: e => e.spriteEffects,
+    data: (_e, a: SpriteEffectAsset) => clone(a.effect),
+    example: () => cleo.defaultSpriteEffect(),
+    build: (_e, name, data) => buildSpriteEffectAsset(name, cleo.parseSpriteEffect(clone(data))),
+    with: (_e, a: SpriteEffectAsset, data) => ({ ...a, effect: cleo.parseSpriteEffect(clone(data)) }),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addSpriteEffect(a),
+    save: (e, a) => e.saveSpriteEffect(a),
+    remove: (e, id) => e.removeSpriteEffect(id),
+  } satisfies AssetCodec<SpriteEffectAsset>,
   sequence: {
     label: 'sequence',
     list: e => e.sequences,
@@ -490,6 +662,22 @@ export const CODECS: Record<string, AssetCodec> = {
     save: (e, a) => e.saveAnimationField(a),
     remove: (e, id) => e.removeAnimationField(id),
   } satisfies AssetCodec<AnimationFieldAsset>,
+  motionDatabase: {
+    label: 'motion database',
+    list: e => e.motionDatabases,
+    data: (e, a: MotionDatabaseAsset) => motionDatabaseData(e, a),
+    example: () => ({
+      rig: '<rig name>',
+      entries: [{ clip: 'Walk Take', tags: ['walk'], mirror: true }, { clip: 'Idle Take', tags: ['idle'], ranges: [[1, 30]] }],
+    }),
+    build: (e, name, data) => motionDatabaseWith(e, buildMotionDatabaseAsset(name, ''), data),
+    with: (e, a: MotionDatabaseAsset, data) => motionDatabaseWith(e, a, data),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addMotionDatabase(a),
+    // As the tab saves: every state playing it takes the new copy through the library change.
+    save: (e, a) => e.saveMotionDatabase(a),
+    remove: (e, id) => e.removeMotionDatabase(id),
+  } satisfies AssetCodec<MotionDatabaseAsset>,
   texture: {
     label: 'texture',
     importOnly: true,
@@ -561,6 +749,12 @@ export const LINKS: Record<string, AssetLink> = {
     list: e => e.particleSystems,
     apply: (e, node, asset) => { e.linkParticleSystemToNode(node as cleo.ParticleSystemNode, asset?.id ?? null); return `particles=${asset?.name ?? 'none'}` },
   },
+  spriteEffect: {
+    takes: 'a Sprite Effect node',
+    fits: n => n instanceof cleo.SpriteEffectNode,
+    list: e => e.spriteEffects,
+    apply: (e, node, asset) => { e.linkSpriteEffectToNode(node as cleo.SpriteEffectNode, asset?.id ?? null); return `spriteEffect=${asset?.name ?? 'none'}` },
+  },
   spriteAnim: {
     takes: 'an Animated Sprite',
     fits: n => n instanceof cleo.AnimatedSpriteNode,
@@ -595,6 +789,26 @@ export const LINKS: Record<string, AssetLink> = {
     list: e => e.surfaces,
     apply: (_e, node, asset) => { (node as any).surface = asset?.id ?? null; return `surface=${asset?.name ?? 'default'}` },
   },
+  // A character's animator, as the inspector's Animator picker sets it: the node runs the shared one's copy (with every
+  // blend space, mask, pose and motion database it names) and follows its edits. Unlinking keeps what it runs, as its
+  // own machine.
+  animController: {
+    takes: 'a character (a model with a skeleton)',
+    fits: n => n instanceof cleo.ModelNode && !!n.animator,
+    list: e => e.animControllers,
+    apply: (e, node, asset) => {
+      const animator = (node as cleo.ModelNode).animator!
+      const sm = animator.getStateMachine()
+      const full = asset ? e.animControllers.find(c => c.id === asset.id) : undefined
+      if (!full) {
+        if (sm?.controllerId) { const { controllerId: _c, clipOverrides: _o, ...own } = sm; animator.setStateMachine(own) }
+        return 'animator=own'
+      }
+      const libs = { animationFields: e.animationFields, boneMasks: e.boneMasks, poses: e.poseAssets, motionDatabases: e.motionDatabases }
+      animator.setStateMachine(instantiateController(full, libs, sm?.controllerId === full.id ? sm.clipOverrides : undefined))
+      return `animator=${full.name}`
+    },
+  },
   // Named by id like a surface: unlinking a Face node sets it back to Automatic (the face its models link).
   face: {
     takes: 'a Face node',
@@ -622,8 +836,8 @@ export const LINKS: Record<string, AssetLink> = {
     },
   },
   playerTemplate: {
-    takes: 'a Player Spawn',
-    fits: n => n instanceof cleo.PlayerSpawnNode,
+    takes: 'a Start Point',
+    fits: n => n instanceof cleo.StartPointNode,
     list: e => e.templates,
     check: (e, asset) => {
       const t = e.templates.find(x => x.id === asset.id)
@@ -632,7 +846,7 @@ export const LINKS: Record<string, AssetLink> = {
       const fit = e.templates.filter(x => cleo.isPlayerTemplate(x.nodeJson)).map(x => x.name)
       return `Template "${asset.name}" cannot be a player: ${problem}. Templates a player can be made from: ${fit.join(', ') || 'none (make one from a Character and a player Controller)'}.`
     },
-    apply: (_e, node, asset) => { (node as cleo.PlayerSpawnNode).templateId = asset?.id ?? null; return `playerTemplate=${asset?.name ?? 'none'}` },
+    apply: (_e, node, asset) => { (node as cleo.StartPointNode).templateId = asset?.id ?? null; return `playerTemplate=${asset?.name ?? 'none'}` },
   },
 }
 

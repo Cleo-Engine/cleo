@@ -1,23 +1,33 @@
 import { TextureManager, uniqueTextureId } from 'cleo'
-import { isModelFile } from '../../utils/importGrouping'
+import { groupImportFiles, isModelFile } from '../../utils/importGrouping'
 import { AUDIO_EXTS } from '../../utils/vfs'
 import { IMAGE_EXTS } from '../assets/uploadRouter'
-import { assetSourceById, assetSources } from '../assetSources/registry'
-import type { SourceAssetKind } from '../assetSources/types'
 import { ready, sleep, until, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
+import type { ProgressReporter } from './bridgeClient'
 import { CODECS } from './assetCodecs'
 import { filedNote, folderFor } from './placement'
-import { placeAssetsIn } from '../../utils/vfsPlacements'
+import { importFromSource } from './sources'
+import { placeAssetsIn, uniqueChildFolder } from '../../utils/vfsPlacements'
+import { folderSegment } from '../assetSources/ingestFolders'
 import { AUDIO_USES, BATCH, audioImportOpen, defaultAudioChoice, type AudioImportChoice, type AudioUse } from '../sound/audioImport'
 import { importAudioFiles } from '../sound/importAudio'
 import { extractPeaks } from '../sound/waveform'
+import { scanFilesOf } from '../assets/uploadRouter'
+import { runScanImport, type ScanLibrary } from '../scans/useScanImport'
+import { defaultScanChoice, scanImportOpen } from '../scans/scanImport'
+import { volumeFilesOf } from '../assets/uploadRouter'
+import { runVolumeImport, type VolumeLibrary } from '../volumeScans/useVolumeImport'
+import { defaultVolumeChoice, volumeImportOpen } from '../volumeScans/volumeImportRequest'
+import { videoFilesOf } from '../assets/uploadRouter'
+import { runVideoImport, type VideoLibrary } from '../video/videoImport'
 
 // asset_import: content from outside the project. Files the MCP server read for the agent (a path on this machine,
 // a URL, or bytes it was handed: applications/mcp/src/importFiles.mjs) arrive here as base64 and go through Studio's
 // own ingestion, as a drop on the Assets explorer would: images become textures, audio what `audio.as` says (a sound
 // effect, a UI sound, music, a voice line: the audio window's choice, sound/importAudio.ts), a model (with its .bin and
-// textures) the model importer's work, without their windows (the call says what the window would). An asset source (Poly Haven, ambientCG) is searched, or one of its assets
-// downloaded and imported the way its browser does. Everything lands in the folder asked for, never the root.
+// textures) the model importer's work, without their windows (the call says what the window would). An asset of an
+// asset source the project has on is downloaded and imported the way its browser does (sources.ts, with which
+// asset_search finds them). Everything lands in the folder asked for, never the root.
 // Imports are not undo steps, as in Studio: the answer names what was made, for asset_files to remove.
 
 interface InFile { name: string; data: string }
@@ -102,70 +112,123 @@ async function importSounds(h: BridgeHost, getHost: GetHost, files: File[], fold
     : `${d.file}: sound "${getHost().engine.soundSamples.find(s => s.id === d.sampleId)?.name ?? d.sampleId}" as ${d.made}, ${await filedNote('sound', d.sampleId)}`))
 }
 
+/**
+ * Where a model file's import goes: a folder of its own inside the one asked for (`/Props/Crate`), as Studio's import
+ * makes one inside the folder being browsed, so its materials' folders and Shared/ stay together. Several model files
+ * are each given theirs by the import itself, inside `parent`.
+ */
+export function modelImportFolder(parent: string, bundles: readonly { name: string }[], name?: string): string {
+  return bundles.length === 1 ? uniqueChildFolder(parent, folderSegment(name || bundles[0].name)) : parent
+}
+
 async function importModels(h: BridgeHost, files: File[], p: any): Promise<string[]> {
   if (h.engine.pendingModelImport) throw new Error('A model import is waiting for its review in Studio: the user finishes or cancels it first.')
   const normalize = p.normalize === false ? { normalize: false } : { normalize: true, targetSize: typeof p.normalize === 'number' ? p.normalize : 2 }
+  const parent = folderFor('model', p.folder)
+  const folder = modelImportFolder(parent, groupImportFiles(files), p.name)
   const res = await h.engine.importModelFiles(files, {
     ...(p.name ? { name: p.name } : {}),
-    folder: folderFor('model', p.folder),
+    folder,
     decision: { ...normalize, separate: !!p.separate, merge: !!p.merge },
   })
   if (!res.models.length) throw new Error('The model import made nothing (see logs_read for why).')
   return [
     ...res.models.map(m => `model "${m.name}" (scene_edit create {model:"${m.name}"} places it)`),
     ...(res.materials.length ? [`${res.materials.length} material${res.materials.length === 1 ? '' : 's'}: ${res.materials.map(m => m.name).slice(0, 8).join(', ')}`] : []),
-    `filed under ${folderFor('model', p.folder)}`,
+    `filed under ${folder}${folder === parent ? '' : ' (its materials in folders of their own inside it)'}`,
   ]
 }
 
-async function fromSource(h: BridgeHost, p: any, signal?: AbortSignal): Promise<CommandResult> {
-  const s = p.source
-  const enabled = assetSources()
-  const source = assetSourceById(s.from) ?? enabled.find(x => x.name.toLowerCase() === String(s.from).toLowerCase())
-  if (!source) throw new Error(`No asset source "${s.from}"${enabled.length ? `: the project has ${enabled.map(x => `${x.id} (${x.name})`).join(', ')}` : ': turn one on in Project ▸ Addons (Poly Haven, ambientCG)'}.`)
-  if (source.account) throw new Error(`${source.name} downloads need the user's own sign-in: the user adds it from its dock tab in Studio.`)
-  const kind = (s.kind ?? 'model') as SourceAssetKind
-  if (!source.kinds.includes(kind)) throw new Error(`${source.name} has ${source.kinds.join(', ')}, not ${kind}.`)
-  if (!s.id) {
-    const page = await source.search({ kind, text: s.query ?? '', limit: 12 }, signal)
-    if (!page.items.length) return { text: `${source.name}: no ${kind} matches "${s.query ?? ''}".` }
+/**
+ * Point clouds and splat captures, with no review: each built as the review would start it (its format's up axis, the
+ * units the file names, centred, every point), changed by `p.scan` (`{ as: 'pointCloud' | 'splats', up, units, centre,
+ * maxPoints, minOpacity }`).
+ */
+async function importScans(h: BridgeHost, files: File[], p: any): Promise<string[]> {
+  if (scanImportOpen()) throw new Error('A scan import is waiting for its review in Studio: the user finishes or cancels it first.')
+  const o = p.scan ?? {}
+  const ids = await runScanImport(files, () => h.engine as unknown as ScanLibrary, async items => items.map(item => {
+    const base = defaultScanChoice(item)
+    const kind = o.as === 'splats' && (item.probe.kind === 'splats' || item.probe.canBeSplats) ? 'splats'
+      : o.as === 'pointCloud' && item.probe.canBePoints ? 'pointCloud' : base.kind
     return {
-      text: `${source.name} ${kind}s for "${s.query ?? ''}"${page.total !== undefined ? ` (${page.total} in all)` : ''}: import one with source {from:"${source.id}", kind:"${kind}", id}.\n`
-        + page.items.map(i => `  ${i.id}: ${i.name}${i.tags.length ? ` [${i.tags.slice(0, 5).join(', ')}]` : ''}${(i as any).license ? ` (${(i as any).license.name ?? (i as any).license.id ?? ''})` : ''}`).join('\n'),
+      ...base, kind,
+      ...(o.up === 'z' || o.up === 'y' || o.up === '-y' ? { up: o.up } : {}),
+      ...(typeof o.units === 'string' ? { units: o.units } : {}),
+      ...(typeof o.centre === 'boolean' ? { centre: o.centre } : {}),
+      ...(typeof o.maxPoints === 'number' ? { maxPoints: o.maxPoints } : {}),
+      ...(typeof o.minOpacity === 'number' ? { minOpacity: o.minOpacity } : {}),
+      ...(files.length === 1 && p.name ? { name: String(p.name) } : {}),
     }
-  }
-  if (!h.ingest) throw new Error('Studio cannot download from asset sources here.')
-  const details = await source.details(kind, s.id, signal)
-  const variant = s.variant ?? details.defaultVariant
-  if (!details.variants.some(v => v.id === variant)) throw new Error(`"${variant}" is no download of it: ${details.variants.map(v => v.id).join(', ')}.`)
-  const res = await h.ingest({ sourceId: source.id, kind, itemId: s.id, variant, name: details.name }, p.folder ? { folder: folderFor(kind === 'model' ? 'model' : kind === 'material' ? 'material' : 'texture', p.folder) } : {})
-  if (!res) throw new Error('The download was cancelled or failed (logs_read says why).')
-  const licence = `${details.license?.name ?? 'see its page'} by ${details.authors.map(a => a.name).join(', ') || source.name} (${details.pageUrl})`
-  const what = res.kind === 'model' ? `model${res.models.length > 1 ? 's' : ''} ${res.models.map(m => `"${m.name}"`).join(', ')}`
-    : res.kind === 'material' ? `material "${res.material.name}"`
-    : res.kind === 'prefab' ? `prefab "${res.name}" under /Prefabs${res.place ? ` (its ${res.place.placement === 'spawn' ? 'player template, for a Player Spawn' : 'template'}: "${res.place.label}")` : ''}`
-    : `sky "${res.name}" (six face textures)`
-  if (res.kind === 'prefab')
-    return { text: `${res.reused ? 'Already in the project' : 'Installed'} from ${source.name}: ${what}. Licence: ${details.license?.name ?? 'see its docs'}. Place it with scene_edit (a Player Spawn naming a player template, or a copy).` }
-  return { text: `${res.reused ? 'Already in the project' : 'Imported'} from ${source.name}: ${what}. Licence: ${licence}. Credited in the published game's CREDITS.txt.` }
+  }))
+  if (!ids.length) throw new Error('The scan import made nothing (logs_read {scope:"Import"} says why).')
+  return ids.map(id => `scan asset ${id} (scene_edit create {type:"pointCloud", pointCloudId} or {type:"splats", splatsId} places it)`)
 }
 
-export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal): Promise<CommandResult> {
+/**
+ * Volume scans (NIfTI, NRRD, DICOM series, their labels), with no review: each built as the review would start it
+ * (16-bit, its labels kept, made smaller only when it would not fit), changed by `p.volume` (`{ precision, shrink, labels }`).
+ */
+async function importVolumes(h: BridgeHost, files: File[], p: any): Promise<string[]> {
+  if (volumeImportOpen()) throw new Error('A volume scan import is waiting for its review in Studio: the user finishes or cancels it first.')
+  const o = p.volume ?? {}
+  const ids = await runVolumeImport(files, () => h.engine as unknown as VolumeLibrary, undefined, async (items, limits) => items.map(item => {
+    const base = defaultVolumeChoice(item, limits)
+    const shrink = typeof o.shrink === 'number' ? Math.max(1, Math.min(16, Math.round(o.shrink))) : null
+    return {
+      ...base,
+      ...(o.precision === 8 || o.precision === 16 ? { precision: o.precision } : {}),
+      ...(shrink ? { shrink: [shrink, shrink, shrink] as [number, number, number] } : {}),
+      ...(typeof o.labels === 'boolean' ? { labels: o.labels && item.probe.labels.length > 0 } : {}),
+      ...(items.length === 1 && p.name ? { name: String(p.name) } : {}),
+    }
+  }))
+  if (!ids.length) throw new Error('The volume scan import made nothing (logs_read {scope:"Import"} says why).')
+  return ids.map(id => `volume scan asset ${id} (scene_edit create {type:"volumeScan", volumeId} places it)`)
+}
+
+/**
+ * Videos (.mp4 .m4v .mov .mkv, a .webm with a picture), each stored as it came, with the captions files (.vtt .srt)
+ * named as it is. `p.name` names a single video.
+ */
+async function importVideos(h: BridgeHost, files: File[], p: any): Promise<string[]> {
+  const folder = folderFor('video', p.folder)
+  const ids = await runVideoImport(files, () => h.engine as unknown as VideoLibrary, () => folder, p.name ? String(p.name) : undefined)
+  if (!ids.length) throw new Error('The video import made nothing (logs_read {scope:"Import"} says why).')
+  return ids.map(id => `video asset ${id} in ${folder} (a Video Screen or a Video node plays it: its videoId; a material slot shows it as texture "video:${id}")`)
+}
+
+export async function assetImport(p: any, getHost: GetHost, signal?: AbortSignal, progress?: ProgressReporter): Promise<CommandResult> {
   const h = ready(getHost)
-  if (p.source) return fromSource(h, p, signal)
+  if (p.source) return importFromSource(h, getHost, p, signal, progress)
   const files: InFile[] = p.files ?? []
   if (!files.length) throw new Error('asset_import needs path, url, base64 or source.')
-  const all = files.map(toFile)
-  const models = all.filter(isModelFile)
-  const lines: string[] = []
-  if (models.length) {
+  let all = files.map(toFile)
+  // Videos, and their captions: before audio, as a .webm is either (only one with a picture is a video).
+  const videos = await videoFilesOf(all)
+  const videoLines = videos.length ? await importVideos(h, videos, p) : []
+  all = all.filter(f => !videos.includes(f))
+  if (!all.length) return { text: `Imported:\n  ${videoLines.join('\n  ')}\nNot an undo step (as in Studio): asset_files delete removes an import.` }
+  // Volume scans: their files go together (a series' slices, a scan and its labels).
+  const volumes = await volumeFilesOf(all)
+  if (volumes.length) {
+    const lines = [...videoLines, ...await importVolumes(h, volumes, p)]
+    return { text: `Imported:\n  ${lines.join('\n  ')}\nNot an undo step (as in Studio): asset_files delete removes an import.` }
+  }
+  // A PLY with faces is a model; any other is a scan.
+  const scans = await scanFilesOf(all)
+  const models = all.filter(f => isModelFile(f) && !scans.includes(f))
+  const lines: string[] = [...videoLines]
+  if (scans.length) {
+    lines.push(...await importScans(h, scans, p))
+  } else if (models.length) {
     // A model takes its .bin and textures with it; a loose image beside it is its texture too.
     lines.push(...await importModels(h, all, p))
   } else {
     const images = all.filter(f => isImage(f.name))
     const sounds = all.filter(f => isAudio(f.name))
     const other = all.filter(f => !isImage(f.name) && !isAudio(f.name))
-    if (other.length) throw new Error(`Not images, audio or models: ${other.map(f => f.name).join(', ')}.`)
+    if (other.length) throw new Error(`Not images, audio, models or videos: ${other.map(f => f.name).join(', ')}.`)
     if (images.length) lines.push(...await importTextures(h, getHost, images, folderFor('texture', p.folder), !!p.pixelArt, signal))
     if (sounds.length) lines.push(...await importSounds(h, getHost, sounds, p.folder, p.audio, signal))
   }

@@ -15,7 +15,7 @@
 // (docs/studio/node-inspector.md), as every inspector row's is. Setters keep their own invariants (a clamp, a
 // cone that must stay wider than another), so a row needs no code of the card's.
 //
-// Part of the full engine only (src/cleo.ts): a published game never reads a declaration, and ships none.
+// Part of the full engine only (src/cleo.ts): a published application never reads a declaration, and ships none.
 
 import { typeOfToken, type AssetFieldKind, type PropertyTokenLike, type PropertyType } from '../core/properties/types';
 import { isAssetRef, isNodePathRef } from '../core/properties/fieldRefs';
@@ -40,8 +40,11 @@ export interface PropertyDeclaration<N = any> {
     readout?: (value: number) => string;
     /** Where a slider's values sit: `log` gives each doubling the same travel (a frequency, a distance). */
     scale?: 'linear' | 'log';
-    /** Show and type the number in these terms ("2.5 kHz", "250 ms", "+3 st", "40 %"); over `readout`. */
-    unit?: 'db' | 'hz' | 's' | 'st' | '%' | 'ratio';
+    /**
+     * Show and type the number in these terms ("2.5 kHz", "250 ms", "+3 st", "40 %"), or a camera setting's ("35 mm",
+     * "f/2.8", "1/500 s", "ISO 400", "5600 K", "3 stops", "2.5 m"); over `readout`.
+     */
+    unit?: 'db' | 'hz' | 's' | 'st' | '%' | 'ratio' | 'mm' | 'fstop' | 'shutter' | 'iso' | 'kelvin' | 'stops' | 'm';
     /** The number is a linear gain (1 = full) shown and typed in dB, on a fader's taper. */
     display?: 'db';
     /** Shown only while this holds (a spot light's cone, an area light's shape). */

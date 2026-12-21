@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { TextureManager, isDerivedTextureId } from 'cleo'
+import { TextureManager, isDerivedTextureId, isVideoTextureId } from 'cleo'
 import type { TerrainFoliageRule } from 'cleo'
 import { Button, TextInput, cn, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { placeAnchored } from '@cleo/app-kit/ui/anchoredPosition'
@@ -28,12 +28,12 @@ export type FoliagePick =
 const MODEL_FILE = /\.(glb|gltf|obj)$/i
 
 /**
- * Textures a grass card can be: not the engine's placeholder, an editor or debug internal, a derived channel pack, or
- * a baked impostor (an atlas of views, not a picture of a plant).
+ * Textures a grass card can be: not the engine's placeholder, an editor or debug internal, a derived channel pack, a
+ * baked impostor (an atlas of views, not a picture of a plant), or a playing video's picture.
  */
 const cardTextureIds = (): string[] =>
   Array.from(TextureManager.Instance.textures.keys()).filter(id => !(id === 'Null' || id.includes('__editor__')
-    || id.includes('__debug__') || id.includes('__impostor') || isDerivedTextureId(id)))
+    || id.includes('__debug__') || id.includes('__impostor') || isDerivedTextureId(id) || isVideoTextureId(id)))
 
 /** The DataTransfer types a slot takes: a model or texture from Assets, or files. */
 const accepts = (e: React.DragEvent): boolean => {

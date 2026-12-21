@@ -38,13 +38,15 @@ struct BlinnPhongGeometryMaterial {
     alphaCutoff: f32,
     /**
      * Texture mapping — chunks/uvProjection.wgsl. Tiling u/v and offset u/v (every mode); projection
-     * 0 mesh uv / 1 box / 2 triplanar; space 0 object / 1 world; metres per repeat; triplanar sharpness.
+     * 0 mesh uv / 1 box / 2 triplanar; space 0 object / 1 world; metres per repeat; triplanar sharpness;
+     * anti-tiling strength (0 off .. 1, projections only).
      */
     uvTransform: vec4<f32>,
     uvProjection: i32,
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+    uvAntiTiling: f32,
 #include "./foliageSurfaceMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: BlinnPhongGeometryMaterial;
@@ -52,7 +54,7 @@ struct BlinnPhongGeometryMaterial {
 /** This material's mapping settings, for chunks/uvProjection.wgsl. */
 fn materialUv() -> UvParams {
     return UvParams(u_material.uvTransform, u_material.uvProjection, u_material.uvSpace,
-                    u_material.uvWorldSize, u_material.uvBlend);
+                    u_material.uvWorldSize, u_material.uvBlend, u_material.uvAntiTiling);
 }
 
 struct GBuffer {

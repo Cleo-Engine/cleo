@@ -373,13 +373,12 @@ export function applyBuoyancy(world: BuoyancyWorld, h: BodyHandle, mass: number,
             const fu = u - ci, fv = v - cj;
             const n00 = _patch[cj * PATCH + ci], n10 = _patch[cj * PATCH + ci + 1];
             const n01 = _patch[(cj + 1) * PATCH + ci], n11 = _patch[(cj + 1) * PATCH + ci + 1];
-            let surface: number, rest: number, floor: number, fx: number, fz: number, wvx: number, wvy: number, wvz: number, k: number;
+            let surface: number, floor: number, fx: number, fz: number, wvx: number, wvy: number, wvz: number, k: number;
             let slopeX = 0, slopeZ = 0, restSlopeX = 0, restSlopeZ = 0, volume: number;
             if (n00.wet && n10.wet && n01.wet && n11.wet) {
                 const w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv;
                 const lerp = (a: number, b: number, c: number, d: number) => a * w00 + b * w10 + c * w01 + d * w11;
                 surface = lerp(n00.surface, n10.surface, n01.surface, n11.surface);
-                rest = lerp(n00.rest, n10.rest, n01.rest, n11.rest);
                 floor = lerp(n00.floor, n10.floor, n01.floor, n11.floor);
                 fx = lerp(n00.flowX, n10.flowX, n01.flowX, n11.flowX); fz = lerp(n00.flowZ, n10.flowZ, n01.flowZ, n11.flowZ);
                 wvx = lerp(n00.waveVX, n10.waveVX, n01.waveVX, n11.waveVX);
@@ -400,7 +399,7 @@ export function applyBuoyancy(world: BuoyancyWorld, h: BodyHandle, mass: number,
                 // At the water's edge: the nearest corner that has water, flat.
                 const near = (fu < 0.5 ? (fv < 0.5 ? [n00, n01, n10, n11] : [n01, n00, n11, n10]) : (fv < 0.5 ? [n10, n11, n00, n01] : [n11, n10, n01, n00])).find(n => n.wet);
                 if (!near) continue;
-                surface = near.surface; rest = near.rest; floor = near.floor; fx = near.flowX; fz = near.flowZ;
+                surface = near.surface; floor = near.floor; fx = near.flowX; fz = near.flowZ;
                 wvx = near.waveVX; wvy = near.waveVY; wvz = near.waveVZ; k = near.waveK; volume = near.volume;
             }
             if (wy < floor) continue;

@@ -1,8 +1,8 @@
-// Intro cards: full-screen logos (a studio's, "Made with Cleo Engine") shown one after another as a game starts,
-// before its first scene. `Splash.play(cards)` plays them whenever a script likes; the cards the game plays as it
-// starts are the project's settings (Options ▸ Project ▸ Published game ▸ Splash and loading), or what the startup
-// script sets with `Splash.atStart()`. The published player plays them over its loading screen, and holds the first
-// scene's start until they end, so loading goes on behind them.
+// Intro cards: full-screen logos (a studio's, "Made with Cleo Engine") shown one after another as an application
+// starts, before its first scene. `Splash.play(cards)` plays them whenever a script likes; the cards the application
+// plays as it starts are the project's settings (Options ▸ Project ▸ Publishing ▸ Splash and loading), or
+// what the startup script sets with `Splash.atStart()`. The published player plays them over its loading screen, and
+// holds the first scene's start until they end, so loading goes on behind them.
 
 import {
     ensureScreenStyles, onResetScreens, resolveImageRef, screenAssets, type ImageRef,
@@ -99,13 +99,13 @@ export function madeWithCleoCard(): SplashCard {
     return { image: screenAssets()?.logo, text: 'Made with Cleo Engine', seconds: SPLASH_DEFAULT_SECONDS };
 }
 
-/** Host: the cards the project's settings play as the game starts, and whether Cleo's card comes first. */
+/** Host: the cards the project's settings play as the application starts, and whether Cleo's card comes first. */
 export function setBaseStartCards(cards: readonly SplashCard[] | null, options: { madeWithCleo?: boolean } = {}): void {
     baseCards = [...(cards ?? [])];
     madeWithCleo = !!options.madeWithCleo;
 }
 
-/** Host: the cards the game plays as it starts: the startup script's, else the project's. */
+/** Host: the cards the application plays as it starts: the startup script's, else the project's. */
 export function startCards(): SplashCard[] {
     const cards = scriptCards !== undefined ? (scriptCards ?? []) : baseCards;
     return madeWithCleo && scriptCards === undefined ? [madeWithCleoCard(), ...cards] : [...cards];
@@ -153,7 +153,7 @@ async function playCards(cards: readonly SplashCard[], options: SplashPlayOption
             await new Promise<void>(resolve => {
                 let last = performance.now();
                 const tick = (now: number) => {
-                    // At most a tenth of a second a frame: the game loads behind the cards, and a long stall (a
+                    // At most a tenth of a second a frame: the application loads behind the cards, and a long stall (a
                     // shader build) must not skip a card the player never saw.
                     const frame = timeline.advance(Math.min(0.1, Math.max(0, now - last) / 1000));
                     last = now;
@@ -181,8 +181,8 @@ export const Splash = {
         return playCards(Array.isArray(cards) ? cards : [], options);
     },
     /**
-     * The cards the game plays as it starts, instead of the project's (null: none). From the startup script: by the
-     * time any other script runs, the game has started.
+     * The cards the application plays as it starts, instead of the project's (null: none). From the startup script: by
+     * the time any other script runs, the application has started.
      */
     atStart(cards: readonly SplashCard[] | null): void {
         scriptCards = cards === null ? null : [...cards];

@@ -5,8 +5,9 @@ import type { ProjectMeta } from './sceneStorage'
 import { loadSceneData } from './sceneStorage'
 import { referencedTextureIds } from './textureStore'
 import { exportBundleJob } from '../workers/workerClient'
+import { getScan } from './scanStore'
 import {
-  BundleData, BundleLibraries, BundleManifest, BundleTexture, BundleAudio, BUNDLE_FORMAT_VERSION,
+  BundleData, BundleLibraries, BundleManifest, BundleTexture, BundleAudio, BundleScan, BUNDLE_FORMAT_VERSION,
 } from './bundle'
 
 export type ExportKind = 'project' | 'assetpack'
@@ -100,7 +101,16 @@ export async function exportBundle(opts: {
     ? GiBakeRegistry.ids().map(id => ({ id, bytes: GiBakeRegistry.get(id)!.slice().buffer as ArrayBuffer }))
     : []
 
-  const bundle: BundleData = { manifest, scenes, libraries, vfs: exportedVfs, textures, audio, giBakes }
+  // Scans: the payload of every scan record the libraries carry, a project's or an asset pack's alike (a scan is an
+  // asset, not a scene's), and every video's file, which the scan store keeps the same way. Handed over as the store's
+  // Blobs: the worker reads each one where it packs it.
+  const scans: BundleScan[] = []
+  for (const record of [...(libraries.pointClouds ?? []), ...(libraries.splatAssets ?? []), ...(libraries.volumeScanAssets ?? []), ...(libraries.videoAssets ?? [])]) {
+    const stored = await getScan(record.id)
+    if (stored) scans.push({ id: stored.id, kind: stored.kind, bytes: stored.blob })
+  }
+
+  const bundle: BundleData = { manifest, scenes, libraries, vfs: exportedVfs, textures, audio, giBakes, scans }
   const zip = await exportBundleJob(bundle)
   const slug = (projectName || 'project').trim().replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'project'
   const filename = kind === 'project' ? `${slug}.cleoproj.zip` : 'assets.cleopack.zip'

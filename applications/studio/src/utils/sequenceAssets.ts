@@ -9,7 +9,7 @@ import { cryptoRandomId } from './ids'
  * ## Embedded, not referenced
  *
  * Same model as particle systems (utils/particleSystems.ts): `SequenceNode.sequence` stays what plays, a full
- * copy, and `sequenceId` records which asset it mirrors. A published game therefore plays the copy inside the
+ * copy, and `sequenceId` records which asset it mirrors. A published application therefore plays the copy inside the
  * serialized scene and ships no sequence library. {@link reembedSequences} carries a saved edit out to the
  * nodes that hold an older copy; opening or publishing a scene does the same through `resyncScene`.
  */

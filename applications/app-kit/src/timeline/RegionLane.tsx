@@ -23,8 +23,13 @@ export interface RegionLaneProps {
   /** Bounds, shortest length and snapping for drags (see regionMath). */
   limits?: RegionDragLimits;
   onSelect?: (id: string | null, event: React.PointerEvent) => void;
-  /** A region moved or resized; `final` on release (one undo step per drag: coalesce until then). */
-  onChange?: (id: string, range: TimeRange, final: boolean) => void;
+  /**
+   * A region moved or resized; `final` on release (one undo step per drag: coalesce until then). `part` says which:
+   * a moved body ('move') is what a selection of several follows, by the same time.
+   */
+  onChange?: (id: string, range: TimeRange, final: boolean, part: RegionPart) => void;
+  /** A press on a region let go without dragging, after `onSelect`: e.g. narrow a selection of several to it. */
+  onRegionClick?: (id: string, event: PointerEvent) => void;
   /** Dragging across empty lane makes a new region over the span; absent: no creating. */
   onCreate?: (range: TimeRange) => void;
   /** Double-click a region's label to rename it inline. */
@@ -47,7 +52,7 @@ export interface RegionLaneProps {
  * TimeRuler with the same `pxPerSec` and `gutter`.
  */
 export function RegionLane({
-  regions, pxPerSec, gutter = 0, height = 22, limits, onSelect, onChange, onCreate, onRename, onContextMenu,
+  regions, pxPerSec, gutter = 0, height = 22, limits, onSelect, onChange, onRegionClick, onCreate, onRename, onContextMenu,
   onBackgroundClick, className, regionTitle, renameRequest,
 }: RegionLaneProps) {
   const laneRef = useRef<HTMLDivElement>(null);
@@ -72,9 +77,9 @@ export function RegionLane({
       startPointerDrag(e, {
         onMove: dx => {
           last = dragRegion(region, part, dx / pxPerSec, limits);
-          onChange?.(region.id, last, false);
+          onChange?.(region.id, last, false, part);
         },
-        onEnd: moved => { if (moved) onChange?.(region.id, last, true); },
+        onEnd: (moved, ev) => { if (moved) onChange?.(region.id, last, true, part); else onRegionClick?.(region.id, ev); },
       });
       return;
     }

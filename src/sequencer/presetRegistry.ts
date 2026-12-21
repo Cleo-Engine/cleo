@@ -15,7 +15,7 @@ const LISTS = new Map<string, readonly Preset<any>[]>([
     ['weather', WEATHER_PRESETS],
 ]);
 
-/** Make `presets` blendable on nodes of `nodeType` (a game's own node types, or a test's). */
+/** Make `presets` blendable on nodes of `nodeType` (an application's own node types, or a test's). */
 export function registerSequencePresets(nodeType: string, presets: readonly Preset<any>[]): void {
     LISTS.set(nodeType, presets);
 }

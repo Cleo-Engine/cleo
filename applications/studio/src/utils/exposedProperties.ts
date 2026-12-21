@@ -11,7 +11,7 @@ import { TEMPLATE_ID_VAR } from './templates'
 // Kept on each node of the template, as a private variable holding the exposed keys: it travels with the node
 // through buildTemplateFromNode, a variant diffs and inherits it like any other node data, and a placed copy carries
 // it in, so the copy knows what it may set. A rename inside the template does not lose it (no name paths). It is
-// inert in a published game.
+// inert in a published application.
 //
 // A copy's values are its overrides (templateOverrides.ts, the `props` of each node path): replayed on every rebuild
 // for the keys the node still exposes. A key the template stops exposing goes back to the template's value.

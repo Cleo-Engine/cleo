@@ -10,6 +10,7 @@ import { ParticleSystemRuntime, seedSalt } from "../../../particles/particleRunt
 import { packSpawnSources, type SpawnSource } from "../../../particles/particleSources";
 import { FULL_DETAIL, particleLodFactors, type ParticleLodState } from "../../../particles/particleLod";
 import { finiteOr } from "../../math";
+import type { NodeType } from "./nodeType";
 
 export interface ParticleSystemNodeOptions {
     /** The system definition. Embedded, so a scene plays without its asset library. */
@@ -58,7 +59,7 @@ const CULLING_MODES: readonly ParticleCullingMode[] = ['auto', 'pause', 'simulat
  *
  * Like a decal's material, the definition is EMBEDDED: the node serializes its own copy, and
  * `particleSystemId` only records which library asset it mirrors so Studio can push edits into it.
- * A published game therefore needs no particle library at all.
+ * A published application therefore needs no particle library at all.
  *
  * In Studio (authoring mode) a system simulates only while `scene.particlePreview` is on — the
  * viewport's "preview particles" toggle — so an open level does not burn GPU time on effects nobody is
@@ -103,8 +104,9 @@ export class ParticleSystemNode extends Node {
     public forcedLod = -1;
     private _lodEnabled: boolean;
 
-    constructor(name: string, options: ParticleSystemNodeOptions = {}, id: string = uuidv4()) {
-        super(name, 'particleSystem', id);
+    /** `type` is for subclasses drawn as a particle system but saved as their own kind (SpriteEffectNode). */
+    constructor(name: string, options: ParticleSystemNodeOptions = {}, id: string = uuidv4(), type: NodeType = 'particleSystem') {
+        super(name, type, id);
         this._system = options.system ? parseParticleSystem(options.system) : defaultParticleSystem();
         this._particleSystemId = typeof options.particleSystemId === 'string' ? options.particleSystemId : null;
         this._playOnStart = options.playOnStart !== false;
@@ -153,6 +155,13 @@ export class ParticleSystemNode extends Node {
 
     /** The light this effect follows (`followLight`), or null: its colour is the fog glow's. */
     public get followedLight(): LightNode | null { return this._followed.resolve(this, this._followLight); }
+
+    /**
+     * The plane (`dot(point, toSun)`, metres) its own shadow card lies in, or null when it casts none: its particles
+     * take the sun's shadow where they are. A system that casts its own card (SpriteEffectNode) takes it from no
+     * further back than that plane, so it never shades itself while anything nearer the sun still shades it.
+     */
+    public sunShadowPlane(_toSun: ArrayLike<number>): number | null { return null; }
 
     // -----------------------------------------------------------------------------------------------
     // Definition
@@ -301,6 +310,18 @@ export class ParticleSystemNode extends Node {
     /** Freeze the simulation in place. */
     public pause(): void { this._paused = true; }
     public resume(): void { this._paused = false; }
+
+    /**
+     * @internal The renderer freed this system's particles (it went unseen for a while: another tab's scene, or
+     * hidden): what was alive is born again, every playing emitter spawning from the start of its cycle, so a system
+     * that spawned once (a sprite effect's one particle) does not come back empty. Its own clock (a sprite effect's
+     * age) runs on; stopped emitters stay stopped.
+     */
+    public replayLostParticles(): void {
+        if (!this._playing) return;
+        for (const emitter of this._runtime.emitters) emitter.rewind();
+        this._runtime.prewarm(this.worldTransform);
+    }
 
     /** Clear and play from the start. */
     public restart(): void {

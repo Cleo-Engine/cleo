@@ -2,7 +2,7 @@ import type { Node } from "../scene/nodes/node";
 import type { vec2, vec3, vec4 } from "gl-matrix";
 import { propertyToken, type PropertyToken } from "../properties/types";
 
-// The native attribute types: a script field's TYPE decides its editor, and what it holds while the game runs
+// The native attribute types: a script field's TYPE decides its editor, and what it holds while the application runs
 // (docs/scripting/attribute-types.md). Each name below is both a type, for a script's field, and a runtime
 // token of the same name, for an engine node's property declarations (src/core/properties/declare.ts):
 //
@@ -54,6 +54,14 @@ export const CollisionLayer: PropertyToken = propertyToken({ kind: 'layers' });
 /** A set of collision layers (the declaration token for {@link CollisionMask}). */
 export const CollisionMask: PropertyToken = propertyToken({ kind: 'layers', mask: true });
 
+/**
+ * @experimental A set of render layers, as a bit mask (-1 is every layer): what a node is on, what a camera draws or is lit by
+ * (src/core/renderLayers.ts). Picked from the project's named render layers, apart from the collision layers.
+ */
+export type RenderLayerMask = number & { readonly __type?: "renderLayerMask" };
+/** @experimental A set of render layers (the declaration token for {@link RenderLayerMask}). */
+export const RenderLayerMask: PropertyToken = propertyToken({ kind: 'layers', mask: true, table: 'render' });
+
 /* -------------------------------------------------------------------------- */
 /* Names                                                                       */
 /* -------------------------------------------------------------------------- */
@@ -86,7 +94,7 @@ export type TemplateName = string & { readonly __pick?: "template" };
 export type SpriteClipName = string & { readonly __pick?: "spriteClip" };
 /** The name of a node inside or beside this one (a child, or a sibling such as the next move in a combo). */
 export type NodeName = string & { readonly __pick?: "node" };
-/** The name of a scene in the project, as `Game.loadScene(name)` takes it. */
+/** The name of a scene in the project, as `App.loadScene(name)` takes it. */
 export type SceneName = string & { readonly __pick?: "scene" };
 /** A collision layer's name, as the project's Collision Layers list them ('Character', 'Stair Ramp', …). */
 export type LayerName = string & { readonly __pick?: "layer" };
@@ -96,6 +104,16 @@ export type ParamName = string & { readonly __pick?: "param" };
 export type SliceName = string & { readonly __pick?: "slice" };
 /** One of the project's sound surfaces, by id (`Surfaces.get(id)`): what a collider or the ground is made of. */
 export type SurfaceName = string & { readonly __pick?: "surface" };
+/** One of the project's live data sources, by id (Options ▸ Project ▸ Data): what `Data.get` and a Data Binding read. */
+export type DataSourceName = string & { readonly __pick?: "dataSource" };
+/** A field of a live data source's records (`temp`, `state`). */
+export type DataFieldName = string & { readonly __pick?: "dataField" };
+/** A property of a node by dotted path (`light.intensity`, `model.material.properties.baseColor`). */
+export type PropertyPath = string & { readonly __pick?: "propertyPath" };
+/** @experimental One of the mixer's buses, by id (`sfx`, `music`, a bus of the project's own): where a sound plays. */
+export type BusName = string & { readonly __pick?: "bus" };
+/** @experimental One of the project's videos, by id: what `playCutscene` and a Video node's `videoId` take. */
+export type VideoName = string & { readonly __pick?: "video" };
 /**
  * The trigger names a project's animators declare, one key each. Empty here, so a trigger is any string;
  * Studio augments it for a project's scripts (a generated `.cleo/types/project.d.ts`), which turns
@@ -146,6 +164,16 @@ export const ParamName: PropertyToken = propertyToken({ kind: 'name', name: 'par
 export const SliceName: PropertyToken = propertyToken({ kind: 'name', name: 'slice' });
 /** A sound surface's id (the declaration token for {@link SurfaceName}). */
 export const SurfaceName: PropertyToken = propertyToken({ kind: 'name', name: 'surface' });
+/** A live data source's id (the declaration token for {@link DataSourceName}). */
+export const DataSourceName: PropertyToken = propertyToken({ kind: 'name', name: 'dataSource' });
+/** A live data field's name (the declaration token for {@link DataFieldName}). */
+export const DataFieldName: PropertyToken = propertyToken({ kind: 'name', name: 'dataField' });
+/** A node property's dotted path (the declaration token for {@link PropertyPath}). */
+export const PropertyPath: PropertyToken = propertyToken({ kind: 'name', name: 'propertyPath' });
+/** @experimental A mixer bus's id (the declaration token for {@link BusName}). */
+export const BusName: PropertyToken = propertyToken({ kind: 'name', name: 'bus' });
+/** @experimental A video asset's id (the declaration token for {@link VideoName}). */
+export const VideoName: PropertyToken = propertyToken({ kind: 'name', name: 'video' });
 /** An animator trigger name (the declaration token for {@link TriggerName}). */
 export const TriggerName: PropertyToken = propertyToken({ kind: 'name', name: 'trigger' });
 /** An input action name (the declaration token for {@link ActionName}). */

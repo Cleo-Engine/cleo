@@ -243,7 +243,7 @@ export default function ProjectsExplorer({ projects, onChanged, className = '' }
           className={TOOLBAR_BUTTON}
           disabled={busy}
           onClick={() => setNaming(true)}
-          title='Create a project: its name, the engine features its games ship, and its addons'>
+          title='Create a project: its name, the engine features its applications ship, and its addons'>
           <PlusIcon />New Project
         </Button>
         <Button

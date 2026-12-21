@@ -24,8 +24,8 @@ import { applyImportRewrites, importRewritesFor } from './assetOps'
 import { planDuplicate, withoutSharedSources, type PlannedCopy } from './duplicatePlan'
 
 /**
- * What Poly Haven and Creator allow (utils/assetRoots.ts): their assets move into the game's folders, nothing goes
- * into them, and Creator's stay Creator's. Says why, and returns true, when `reason` refuses the operation.
+ * What Poly Haven and Creator allow (utils/assetRoots.ts): their assets move into the application's folders, nothing
+ * goes into them, and Creator's stay Creator's. Says why, and returns true, when `reason` refuses the operation.
  */
 function refused(reason: string | null): boolean {
   if (!reason) return false
@@ -34,13 +34,14 @@ function refused(reason: string | null): boolean {
 }
 import { modelLodLevelCount } from '../../utils/models'
 import {
-  collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedTemplateIds, collectPlayerSpawnTemplateIds,
+  collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedTemplateIds, collectStartPointTemplateIds,
   collectReferencedTerrainMaterialIds, collectReferencedTextureIds,
   collectReferencedSoundIds,
   collectReferencedAudioIds, collectReferencedScriptIds,
   collectReferencedAnimationFieldIds,
   collectReferencedTilesetIds,
-  collectReferencedAiBrainIds, collectReferencedParticleSystemIds, collectReferencedSequenceIds, collectReferencedSurfaceIds, collectReferencedFaceIds, collectReferencedMusicIds, collectReferencedDialogueIds, collectReferencedSpriteAnimIds, collectReferencedLandscapeGeometryIds,
+  collectReferencedAiBrainIds, collectReferencedParticleSystemIds, collectReferencedSpriteEffectIds, collectReferencedSequenceIds, collectReferencedSurfaceIds, collectReferencedFaceIds, collectReferencedMusicIds, collectReferencedDialogueIds, collectReferencedSpriteAnimIds, collectReferencedLandscapeGeometryIds,
+  collectReferencedPointCloudIds, collectReferencedSplatIds, collectReferencedVolumeScanIds, collectReferencedVideoIds,
   collectReferencedAnimControllerIds, collectReferencedBoneMaskIds, collectReferencedPoseAssetIds,
 } from '../../utils/references'
 
@@ -64,7 +65,8 @@ export function useFileManagerBridge() {
   sceneRef.current = mainScene
   const engineRef = useRef(instance)
   engineRef.current = instance
-  // The game's icon and cover (Options ▸ Project ▸ Published game) name textures that no scene or asset does.
+  // The application's icon and cover (Options ▸ Project ▸ Publishing) name textures that no scene or asset
+  // does.
   const identityRef = useRef(projectSettings.identity)
   identityRef.current = projectSettings.identity
   const heldBySettings = (entry: VfsEntry) =>
@@ -143,13 +145,14 @@ export function useFileManagerBridge() {
     switch (entry.kind) {
       case 'material': return collectReferencedMaterialIds(scene, l.models).has(entry.assetId)
       case 'terrainMaterial': return collectReferencedTerrainMaterialIds(scene).has(entry.assetId)
-      case 'template': return collectReferencedTemplateIds(scene).has(entry.assetId) || collectPlayerSpawnTemplateIds(scene).has(entry.assetId)
+      case 'template': return collectReferencedTemplateIds(scene).has(entry.assetId) || collectStartPointTemplateIds(scene).has(entry.assetId)
       case 'model': return collectReferencedModelIds(scene).has(entry.assetId)
       case 'script': return collectReferencedScriptIds(scene).has(entry.assetId)
       case 'animationField': return collectReferencedAnimationFieldIds(scene).has(entry.assetId)
       case 'tileset': return collectReferencedTilesetIds(scene).has(entry.assetId)
       case 'aiBrain': return collectReferencedAiBrainIds(scene).has(entry.assetId)
       case 'particleSystem': return collectReferencedParticleSystemIds(scene).has(entry.assetId)
+      case 'spriteEffect': return collectReferencedSpriteEffectIds(scene).has(entry.assetId)
       case 'sequence': return collectReferencedSequenceIds(scene).has(entry.assetId)
       case 'surface': return collectReferencedSurfaceIds(scene).has(entry.assetId)
       case 'face': return collectReferencedFaceIds(scene).has(entry.assetId)
@@ -157,6 +160,11 @@ export function useFileManagerBridge() {
       case 'dialogue': return collectReferencedDialogueIds(scene).has(entry.assetId)
       case 'spriteAnim': return collectReferencedSpriteAnimIds(scene).has(entry.assetId)
       case 'landscapeGeometry': return collectReferencedLandscapeGeometryIds(scene).has(entry.assetId)
+      case 'pointCloud': return collectReferencedPointCloudIds(scene).has(entry.assetId)
+      case 'splats': return collectReferencedSplatIds(scene).has(entry.assetId)
+      case 'volumeScan': return collectReferencedVolumeScanIds(scene).has(entry.assetId)
+      // Video and UI Video nodes, and material slots showing it (`video:<id>`).
+      case 'video': return collectReferencedVideoIds(scene).has(entry.assetId)
       case 'animController': return collectReferencedAnimControllerIds(scene).has(entry.assetId)
       case 'boneMask': return collectReferencedBoneMaskIds(scene).has(entry.assetId)
       case 'pose': return collectReferencedPoseAssetIds(scene).has(entry.assetId)
@@ -184,7 +192,7 @@ export function useFileManagerBridge() {
    */
   const referrerSuffix = useCallback((entry: VfsEntry, batch?: ReadonlySet<string>): string => {
     const names: string[] = []
-    if (heldBySettings(entry)) names.push(identityRef.current.icon === entry.assetId ? 'the game icon' : 'the project cover')
+    if (heldBySettings(entry)) names.push(identityRef.current.icon === entry.assetId ? 'the application icon' : 'the project cover')
     for (const edge of assetGraph.incoming(assetKey(entry.kind, entry.assetId))) {
       if (batch?.has(edge.from)) continue // going away with it; not something the user is breaking
       const from = assetGraph.refOf(edge.from)
@@ -383,8 +391,8 @@ export function useFileManagerBridge() {
     })
 
     // --- move (cut/paste, and our own drag-to-folder) ------------------------------------------------
-    // Out of Poly Haven or Creator into the game's folders is fine (a Creator asset stays linked and stays where it
-    // is put, utils/vfs.ts reconcileVfs); into either, never.
+    // Out of Poly Haven or Creator into the application's folders is fine (a Creator asset stays linked and stays where
+    // it is put, utils/vfs.ts reconcileVfs); into either, never.
     api.intercept('move-files', (cfg: any) => {
       if (cfg.skipProvider) return true
       const roots = externalRootsRef.current
@@ -414,7 +422,7 @@ export function useFileManagerBridge() {
     })
 
     // --- copy (duplicate) ---------------------------------------------------------------------------
-    // Copying out of Poly Haven or Creator makes the game an independent copy; nothing is copied into them.
+    // Copying out of Poly Haven or Creator makes the application an independent copy; nothing is copied into them.
     api.intercept('copy-files', (cfg: any) => {
       if (cfg.skipProvider) return true
       return !refused(copyRefusal(cfg.target ?? '/', externalRootsRef.current))
@@ -506,7 +514,8 @@ export function useFileManagerBridge() {
 function selectSoon(api: IApi, paths: readonly string[]) {
   if (!paths.length) return
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    // Only what the panel shows: a copy that landed elsewhere (out of Poly Haven, into the game) stays unselected.
+    // Only what the panel shows: a copy that landed elsewhere (out of Poly Haven, into the application) stays
+    // unselected.
     const state: any = (api as any).getState?.()
     const shown = state?.panels?.[state?.activePanel ?? 0]?.path
     const present = paths.filter(p => dirOf(p) === shown && !!api.getFile(p))

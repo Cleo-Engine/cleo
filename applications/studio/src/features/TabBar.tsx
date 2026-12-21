@@ -47,7 +47,7 @@ const keyOfEntry = (entry: StripEntry) => (entry.type === 'workspace' ? `ws:${en
 
 export default function TabBar() {
   const { tabs, activeTabId, dirtyTabs, setActiveTab, closeTab, closeTabs, reorderTabs } = useDocument();
-  const { rigs, animations, animationFields } = useAssetLibrary();
+  const { rigs, animations, animationFields, motionDatabases } = useAssetLibrary();
   const { openSceneId } = useProject();
   const { eventEmitter } = useCleoEngine();
   const { vfs } = useVfs();
@@ -56,7 +56,7 @@ export default function TabBar() {
   const menu = useContextMenu('Tab');
   const assetIndex = useMemo(() => indexByAsset(vfs), [vfs]);
 
-  const entries = useMemo(() => groupTabStrip(tabs, { rigs, animations, animationFields }), [tabs, rigs, animations, animationFields]);
+  const entries = useMemo(() => groupTabStrip(tabs, { rigs, animations, animationFields, motionDatabases }), [tabs, rigs, animations, animationFields, motionDatabases]);
   // Reordering, opening and closing glide: the tabs slide into their new places instead of snapping.
   const stripRef = useRef<HTMLDivElement>(null);
   useFlipList(stripRef, useMemo(() => entries.map(keyOfEntry), [entries]));

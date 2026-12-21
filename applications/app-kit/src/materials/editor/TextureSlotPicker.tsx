@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { TextureManager, isDerivedTextureId } from 'cleo'
+import { TextureManager, isDerivedTextureId, isVideoTextureId, videoIdOfTexture, videoTextureId } from 'cleo'
 import { cn } from '../../ui/cn'
 import { TextInput } from '../../ui/inputs'
 import { Button } from '../../ui/Button'
@@ -14,15 +14,20 @@ import { awaitTextureImage, textureImage } from '../../utils/textureReady'
 // hover, a searchable list of the page's textures, and drops from an Assets explorer or the OS. It edits a bare
 // texture id, so anything holding one can use it — a material slot (TextureInspector adapts a Material to
 // it), a tileset's atlas and lighting maps. An upload goes through the slot's own `onUpload`, else the app's
-// (MaterialEditorHost `upload`); with neither, there is no Upload button.
+// (MaterialEditorHost `upload`); with neither, there is no Upload button. The app's videos (MaterialEditorHost
+// `videos`) are listed under the textures: a slot naming `video:<id>` shows that video's picture while it plays.
+
+/** What a drag of a video from Studio's Assets panel carries: the video asset's id (Studio features/video/videoNodes.ts). */
+const VIDEO_DRAG_MIME = 'text/cleo-video'
 
 /**
  * Texture ids a slot may be bound to: engine-derived channel packs, editor/debug internals and the engine's
- * `Null` placeholder (what draws when a texture is missing) never are.
+ * `Null` placeholder (what draws when a texture is missing) never are. Nor a video's picture, registered only while
+ * it plays: the videos are listed apart, by name, from the app's list of them.
  */
 const assignableIds = (): string[] =>
   Array.from(TextureManager.Instance.textures.keys())
-    .filter(id => !(id === 'Null' || id.includes('__editor__') || id.includes('__debug__') || isDerivedTextureId(id)))
+    .filter(id => !(id === 'Null' || id.includes('__editor__') || id.includes('__debug__') || isDerivedTextureId(id) || isVideoTextureId(id)))
 
 const thumbSrc = (id: string): string | undefined => textureImage(id)?.src
 
@@ -50,7 +55,7 @@ export interface TextureSlotPickerProps {
 export default function TextureSlotPicker({
   value, onChange, onUpload, clearable = true, fit = 'cover', pixelated = false, accept = 'image/*', busy = false,
 }: TextureSlotPickerProps) {
-  const { bus: eventEmitter, upload: hostUpload } = useMaterialEditorHost()
+  const { bus: eventEmitter, upload: hostUpload, videos } = useMaterialEditorHost()
   const canUpload = !!onUpload || !!hostUpload
   const [ids, setIds] = useState<string[]>(assignableIds)
   const [src, setSrc] = useState<string | undefined>(() => (value ? thumbSrc(value) : undefined))
@@ -71,6 +76,14 @@ export default function TextureSlotPicker({
     const resolve = () => {
       setIds(assignableIds())
       if (!value) { setSrc(undefined); setMissing(false); return }
+      // A video's picture has no texture until it plays: the tile shows the video's own frame.
+      const videoId = videoIdOfTexture(value)
+      if (videoId !== null) {
+        const video = videos?.find(v => v.id === videoId)
+        setMissing(!!videos && !video)
+        setSrc(video?.thumbnail ?? undefined)
+        return
+      }
       const known = !!TextureManager.Instance.getTexture(value)
       setMissing(!known)
       setSrc(thumbSrc(value))
@@ -80,7 +93,7 @@ export default function TextureSlotPicker({
     resolve()
     eventEmitter.on('TEXTURES_CHANGED', resolve)
     return () => { cancelled = true; eventEmitter.off('TEXTURES_CHANGED', resolve) }
-  }, [eventEmitter, value])
+  }, [eventEmitter, value, videos])
 
   // The list is portalled to <body> and placed against the tile: an absolute panel is clipped by the
   // Collapsable's overflow-hidden and the inspector's scroller, whatever its z-index.
@@ -134,7 +147,7 @@ export default function TextureSlotPicker({
 
   const accepts = (e: React.DragEvent) => {
     const types = Array.from(e.dataTransfer.types || [])
-    return types.includes('Files') || types.includes('text/cleo-asset') || types.includes('text/plain')
+    return types.includes('Files') || types.includes('text/cleo-asset') || types.includes('text/plain') || (!!videos && types.includes(VIDEO_DRAG_MIME))
   }
   const onDragOver = (e: React.DragEvent) => {
     if (!accepts(e)) return
@@ -149,6 +162,9 @@ export default function TextureSlotPicker({
     // An image file from the OS uploads, like the Assets explorer's own drop.
     const file = e.dataTransfer.files?.item(0)
     if (file) { if (canUpload && (file.type.startsWith('image/') || !file.type)) void upload(file); return }
+    // A video from the Assets panel: the slot shows its picture.
+    const videoId = e.dataTransfer.getData(VIDEO_DRAG_MIME)
+    if (videoId && videos?.some(v => v.id === videoId)) { select(videoTextureId(videoId)); return }
     const custom = e.dataTransfer.getData('text/cleo-asset')
     let id: string | null = null
     if (custom) {
@@ -162,6 +178,7 @@ export default function TextureSlotPicker({
   }
 
   const filtered = ids.filter(id => id.toLowerCase().includes(query.toLowerCase()))
+  const filteredVideos = (videos ?? []).filter(v => v.name.toLowerCase().includes(query.toLowerCase()))
   const working = busy || uploading
 
   return (
@@ -268,7 +285,23 @@ export default function TextureSlotPicker({
                 </button>
               )
             })}
-            {filtered.length === 0 && <div className='px-2 py-3 text-ui text-muted'>No matches</div>}
+            {filteredVideos.length > 0 && <div className='px-2 pt-2 pb-1 text-ui-xs text-muted'>Videos</div>}
+            {filteredVideos.map((video) => {
+              const id = videoTextureId(video.id)
+              return (
+                <button key={id} className={cn('w-full flex items-center gap-2 px-2 py-1 hover:bg-control text-left text-ui', id === value && 'bg-control')}
+                  title={`The video's picture while it plays (${id})`} onClick={() => select(id)}>
+                  <span className='w-7 h-7 rounded bg-surface-raised overflow-hidden grid place-items-center shrink-0'>
+                    {video.thumbnail
+                      ? <img src={video.thumbnail} alt='' className='w-full h-full object-cover' />
+                      : <span className={cn('inline-flex w-4 h-4 [&>svg]:w-full [&>svg]:h-full', ICON_CATEGORY_TEXT.cinematics)}><SpriteIcon /></span>}
+                  </span>
+                  <span className='truncate flex-1'>{video.name}</span>
+                  {id === value && <span className='text-primary'>✓</span>}
+                </button>
+              )
+            })}
+            {filtered.length === 0 && filteredVideos.length === 0 && <div className='px-2 py-3 text-ui text-muted'>No matches</div>}
           </div>
           <Button className='w-full' disabled={working} onClick={() => fileRef.current?.click()}>Upload…</Button>
         </div>,

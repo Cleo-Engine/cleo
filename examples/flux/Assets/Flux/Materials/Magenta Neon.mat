@@ -1,0 +1,23 @@
+{
+  "id": "84b5a997ac489572ab908ea7855dcad1",
+  "name": "Magenta Neon",
+  "material": {
+    "type": "basic",
+    "color": [4, 0.008, 1.6],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": ""
+}

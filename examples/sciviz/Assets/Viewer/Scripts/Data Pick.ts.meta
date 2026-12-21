@@ -1,0 +1,17 @@
+{
+  "cleo": 1,
+  "guid": "2473cede156fe245d92877f4e4457559",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "2473cede156fe245d92877f4e4457559",
+    "name": "Data Pick",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "module",
+    "variables": [],
+    "reflect": 3
+  }
+}

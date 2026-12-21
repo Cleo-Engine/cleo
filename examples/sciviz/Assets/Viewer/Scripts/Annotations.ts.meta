@@ -1,0 +1,200 @@
+{
+  "cleo": 1,
+  "guid": "90e2b76cea1dd4ad285e3cbd84122a40",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "90e2b76cea1dd4ad285e3cbd84122a40",
+    "name": "Annotations",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "pinTemplate",
+        "type": {
+          "kind": "name",
+          "name": "template"
+        },
+        "access": "public",
+        "default": "Label Pin",
+        "hidden": false,
+        "attribute": {
+          "group": "Labels",
+          "tooltip": "The template each pin is a copy of."
+        }
+      },
+      {
+        "name": "newName",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Label {n}",
+        "hidden": false,
+        "attribute": {
+          "group": "Labels",
+          "tooltip": "The name a new label starts with ({n}: its number)."
+        }
+      },
+      {
+        "name": "tapAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Select",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "A tap pins a label."
+        }
+      },
+      {
+        "name": "cancelAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Cancel",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Closes the name field."
+        }
+      },
+      {
+        "name": "list",
+        "type": {
+          "kind": "node",
+          "className": "UIListNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Label List"
+        }
+      },
+      {
+        "name": "emptyText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "No Labels"
+        }
+      },
+      {
+        "name": "editor",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Editor"
+        }
+      },
+      {
+        "name": "editorTitle",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Editor Title"
+        }
+      },
+      {
+        "name": "nameField",
+        "type": {
+          "kind": "node",
+          "className": "UITextInputNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Name Field"
+        }
+      },
+      {
+        "name": "_labelsOn",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_labels",
+        "type": {
+          "kind": "vector",
+          "size": 3
+        },
+        "access": "private",
+        "default": [],
+        "hidden": true
+      },
+      {
+        "name": "_labelPins",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_labelNext",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 1,
+        "hidden": true
+      },
+      {
+        "name": "_labelEditing",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_labelPointer",
+        "type": {
+          "kind": "node",
+          "className": "PointerGesture",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

@@ -9,7 +9,7 @@ import { useInspectorLock } from '../inspectorLock'
  * The timeline reference on a Sequence node — which `.sequence` asset it plays.
  *
  * Shaped like `ParticleSystemSlot`, and linked the same way: assigning COPIES the asset onto the node (a
- * published game ships no sequence library; the copy rides in the scene), and the id beside the copy lets a
+ * published application ships no sequence library; the copy rides in the scene), and the id beside the copy lets a
  * saved edit be pushed back out.
  *
  * Never empty: a Sequence node always holds a timeline, a new one an empty one. The unlinked state is "a

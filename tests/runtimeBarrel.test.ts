@@ -21,11 +21,11 @@ const DEEP_FEATURE_MODULES: Record<string, string[]> = {
     landscape: ['terrain/terrainSurfaceArrays.ts', 'terrain/terrainLayerStack.ts'],
     // The foliage renderer: a landscape's plants and Instanced Models draw through it, so it is its own feature's.
     instancing: ['graphics/foliageGpuCulling.ts', 'graphics/render/foliage.ts'],
-    gameUi: ['core/uiLayout.ts', 'core/scene/nodes/ui/uiContent.ts'],
+    ui: ['core/uiLayout.ts', 'core/scene/nodes/ui/uiContent.ts'],
     ai: ['ai/yuka.ts', 'ai/navBake.ts', 'ai/interop.ts', 'ai/navGraph2D.ts'],
 };
 
-// A published game runs on src/cleoCore.ts, the engine without Studio's tools: the model importers
+// A published application runs on src/cleoCore.ts, the engine without Studio's tools: the model importers
 // (assimp's WASM alone is 5 MB), the script compiler and the movie renderer. src/cleo.ts is the runtime plus
 // those tools, and installs the importer and the compiler into the runtime rather than having it import them.
 // The player build enforces the same boundary on its real module graph (applications/studio/
@@ -85,12 +85,12 @@ const rel = (f: string) => path.relative(SRC, f).split(path.sep).join('/');
 /**
  * The modules an optional feature brings (src/modules/<id>): its own folder and what its index and api import
  * directly, less the core modules a feature registers through or hooks into (the sequencer's globals reach the
- * engine and the game).
+ * engine and the application).
  */
 function featureRoots(id: string): string[] {
     const dir = path.join(SRC, 'modules', id);
     const shared = new Set(['core/features/registry.ts', 'core/scene/sceneKinds.ts', 'graphics/render/featureSubsystems.ts',
-                            'core/engine.ts', 'core/game.ts']);
+                            'core/engine.ts', 'core/app.ts']);
     const roots = new Set<string>();
     for (const file of ['index.ts', 'api.ts']) {
         const own = path.join(dir, file);
@@ -119,7 +119,7 @@ describe('the runtime barrel (cleoCore)', () => {
         expect(reached).toContain('graphics/renderer.ts');
     });
 
-    it('reaches none of the optional features: a published game loads those it needs as chunks', () => {
+    it('reaches none of the optional features: a published application loads those it needs as chunks', () => {
         const reached = new Set([...reach(path.join(SRC, 'cleoCore.ts'))].filter(f => !f.startsWith('package:')).map(rel));
         expect(FEATURE_IDS.length).toBeGreaterThan(0);
         for (const id of FEATURE_IDS) {
@@ -150,7 +150,7 @@ describe('the runtime barrel (cleoCore)', () => {
     });
 
     it('exports the runtime, and the full engine adds only the tools', () => {
-        // LoadingScreen and Splash too: a published game's scripts restyle its screens and play its cards.
+        // LoadingScreen and Splash too: a published application's scripts restyle its screens and play its cards.
         for (const name of ['CleoEngine', 'Scene', 'Node', 'Renderer', 'PhysicsSystem', 'Vec', 'LoadingScreen', 'Splash', 'openScreen'])
             expect((Core as any)[name], name).toBeDefined();
         for (const name of ['Loader', 'GLTFLoader', 'parseAssimpFiles', 'readFbxTextures', 'renderMovie', 'beginMovieEngine']) {

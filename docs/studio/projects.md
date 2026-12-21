@@ -1,6 +1,6 @@
 # Projects
 
-A **project** is one game: its scenes, all its asset libraries, its input map, its render settings
+A **project** is one application: its scenes, all its asset libraries, its input map, its render settings
 and its editor preferences. Projects are completely isolated from one another — storage, libraries
 and even dock layouts are namespaced per project.
 
@@ -47,21 +47,23 @@ is built from those folders (see `examples/README.md` in the repository).
 
 Examples are the fastest way to see a working setup. These are documented in depth:
 
-- [Sandbox](sandbox-example.md), eight-way locomotion with planted feet
+- [BIM Viewer](bim-example.md), IFC models to inspect element by element and measure
+- [Scientific Visualization](sciviz-example.md), heart MRI scans, a point cloud and Gaussian splats to probe, measure and label
+- [Simple 3D Game](simple-3d-game-example.md), Flux Paddles: a paddle game against an AI on a fluid surface
+- [Duskwell](duskwell-example.md), a small 2D action platformer
 - [Third-person strafe character](../scripting/third-person-character.md)
-- [Dungeon](../../examples/dungeon/docs/SOULS_DEMO.md), the action RPG example game
 
 ## Scenes
 
 A project holds many scenes. One is the **main scene**, set in
-[Scene settings](scene-authoring.md#scene-settings) — that is where a published game starts.
+[Scene settings](scene-authoring.md#scene-settings) — that is where a published application starts.
 
-Scripts move between them with `Game.loadScene(name)`, so a main menu, a level and an end screen are
+Scripts move between them with `App.loadScene(name)`, so a main menu, a level and an end screen are
 three scenes and two calls.
 
 ## Export
 
-**Project ▸ Export Project** writes the whole project to a single `.zip`: every scene, all libraries, the folder
+**Project ▸ Export ▸ Project (.zip)** writes the whole project to a single `.zip`: every scene, all libraries, the folder
 layout, preferences and every texture and audio payload. It is assembled off the main thread, so
 Studio stays responsive.
 
@@ -70,7 +72,7 @@ else.
 
 ## Import
 
-**Project ▸ Import Project…** reads a project `.zip` and offers three outcomes:
+**Project ▸ Import ▸ Project (.zip)…** reads a project `.zip` and offers three outcomes:
 
 | Outcome | Effect |
 |---|---|
@@ -81,7 +83,7 @@ else.
 New-project and Merge confirm unsaved work first. A successful import opens the project it went into, in
 place: Replace and Merge close the current project, write the bundle into it, and open it again.
 
-Merge is what you want for combining an asset pack into an existing game. It is also the usual way
+Merge is what you want for combining an asset pack into an existing application. It is also the usual way
 to acquire the orphan entries the [asset audit](assets.md#missing-assets) reports, so it is worth
 running the audit afterwards.
 
@@ -99,6 +101,26 @@ top of one.
 
 **Unsaved changes** — asked before closing a tab or switching scenes would drop edits. **Save** writes
 them and carries on, **Discard** drops them and carries on, **Cancel** stays where you are.
+
+### Recovering unsaved work
+
+While a tab has unsaved changes, Studio keeps a copy of them as you work: a moment after you stop editing,
+and at least every 15 seconds while you keep going. If Studio closes without asking (a crash, the browser tab
+reloaded or closed, the computer switched off), the project opens again with those tabs as they were, each
+marked `●` (unsaved), a tab you never saved (a **New Material**) included. Undo starts over.
+
+A notice says which tabs came back. **Show** lists them, with the time each copy was taken; **Discard all**
+puts them back as last saved. To keep the changes, save them as usual.
+
+- **Reload Studio** (desktop) and restarting into an update keep the unsaved changes the same way, so they do
+  not ask about them. In the desktop app a page that crashes or stops responding loads again by itself, with
+  its unsaved work; after three crashes in a minute it asks first.
+- What you throw away stays thrown away: **Discard** in a close or switch question, **Don't Save** on a tab,
+  opening another project, all delete the copies.
+- A scene saved elsewhere after its copy was taken (another window, a project folder changed on disk) still
+  comes back, and the notice says so: saving replaces that version.
+- The project selector says which projects have unsaved changes waiting.
+- Turn it off in [Options ▸ Studio ▸ Interface](options.md#interface) (**Recover after a crash**).
 
 ## Storage
 

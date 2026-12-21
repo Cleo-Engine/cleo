@@ -1,31 +1,32 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
-    LoadingScreen, openScreen, resetScreens, resolveImageRef, resolveLook, setBaseScreenStyle, setGameIdentity,
+    LoadingScreen, openScreen, resetScreens, resolveImageRef, resolveLook, setBaseScreenStyle, setAppIdentity,
     setImageResolver, setScreenAssets, steadyView, type LoadingScreenView,
 } from '../src/core/screens/loadingScreen';
 import { CardTimeline, Splash, madeWithCleoCard, setBaseStartCards, startCards } from '../src/core/screens/splash';
-import { CLEO_BRAND_FONT_FAMILY, CLEO_LOOK_DEFAULTS, cleoFontFace, cleoScreenMarkup, gameSubtitle, lookFromStyle, lookSignature } from '../src/core/screens/cleoLook';
-import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage, gamePageSplash, hasSplashRegions } from '../src/core/screens/cleoPage';
+import { CLEO_BRAND_FONT_FAMILY, CLEO_LOOK_DEFAULTS, cleoFontFace, cleoScreenMarkup, appSubtitle, lookFromStyle, lookSignature } from '../src/core/screens/cleoLook';
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillAppPage, appPageSplash, hasSplashRegions } from '../src/core/screens/cleoPage';
 import { resetScriptModules } from '../src/core/scripting/scriptRuntime';
 
-// The game's loading screens and intro cards (src/core/screens): what a style resolves to, what a script's choices
-// last for, the progress a screen is shown, the cards' timeline and the page a publish writes. The DOM half (Cleo's
-// screen in a page, the cards over it) runs in the published player; here everything that decides what it shows.
+// The application's loading screens and intro cards (src/core/screens): what a style resolves to, what a script's
+// choices last for, the progress a screen is shown, the cards' timeline and the page a publish writes. The DOM half
+// (Cleo's screen in a page, the cards over it) runs in the published player; here everything that decides what it
+// shows.
 
 afterEach(() => {
     resetScreens();
     setBaseScreenStyle(null);
     setBaseStartCards(null);
-    setGameIdentity(null);
+    setAppIdentity(null);
     setScreenAssets(null);
     setImageResolver(null);
 });
 
 describe('the default look', () => {
-    it("is Studio's splash with the game's name and version in place of Studio", () => {
-        expect(gameSubtitle({ name: 'Duskwell', version: '1.0.2' })).toBe('Duskwell (1.0.2)');
-        expect(gameSubtitle({ name: 'Duskwell', version: '' })).toBe('Duskwell');
-        expect(gameSubtitle({ name: '  ', version: '2.0.0' })).toBe('Cleo Game (2.0.0)');
+    it("is Studio's splash with the application's name and version in place of Studio", () => {
+        expect(appSubtitle({ name: 'Duskwell', version: '1.0.2' })).toBe('Duskwell (1.0.2)');
+        expect(appSubtitle({ name: 'Duskwell', version: '' })).toBe('Duskwell');
+        expect(appSubtitle({ name: '  ', version: '2.0.0' })).toBe('Cleo App (2.0.0)');
         const { look } = lookFromStyle({}, { name: 'Duskwell', version: '1.0.2' }, CLEO_LOGO_FILES);
         expect(look.title).toBe(CLEO_LOOK_DEFAULTS.title);
         expect(look.subtitle).toBe('Duskwell (1.0.2)');
@@ -34,7 +35,7 @@ describe('the default look', () => {
     });
 
     it('takes the host identity and logo', () => {
-        setGameIdentity({ name: 'Hollow Keep', version: '0.3.0' });
+        setAppIdentity({ name: 'Hollow Keep', version: '0.3.0' });
         setScreenAssets({ logo: '/brand/logo.png', logoPixels: '/brand/logo-pixel.png' });
         const { look, pending } = resolveLook();
         expect(look.subtitle).toBe('Hollow Keep (0.3.0)');
@@ -158,7 +159,7 @@ describe('Splash', () => {
     });
 });
 
-describe("a published game's page", () => {
+describe("a published application's page", () => {
     const template = [
         '<html><head><title>Cleo Game</title><!--CLEO_SPLASH_HEAD--><!--/CLEO_SPLASH_HEAD--></head>',
         '<body><!--CLEO_SPLASH--><div id="cleo-loading">Loading…</div><!--/CLEO_SPLASH--></body></html>',
@@ -166,7 +167,7 @@ describe("a published game's page", () => {
 
     it('opens on the game splash, the markup the engine adopts', () => {
         expect(hasSplashRegions(template)).toBe(true);
-        const html = fillGamePage(template, { name: 'Duskwell', version: '1.0.2' });
+        const html = fillAppPage(template, { name: 'Duskwell', version: '1.0.2' });
         expect(html).toContain('<style id="cleo-screen-style">');
         expect(html).toContain('Duskwell (1.0.2)');
         expect(html).toContain('id="cleo-loading"');
@@ -179,19 +180,19 @@ describe("a published game's page", () => {
         expect(html).toContain(`.cleo-screen-brand { text-align: center; font-family: '${CLEO_BRAND_FONT_FAMILY}'`);
         expect(cleoFontFace('a"b</style>')).toContain('url("a\\"b\\3c /style>")');
         // Filled again (a publish over the player's default fill): the same page.
-        expect(fillGamePage(html, { name: 'Duskwell', version: '1.0.2' })).toBe(html);
+        expect(fillAppPage(html, { name: 'Duskwell', version: '1.0.2' })).toBe(html);
     });
 
     it("carries the game's info as script-safe JSON", () => {
-        const { head } = gamePageSplash({ name: 'x</script><script>alert(1)</script>', version: '', cards: [{ text: 'a\u2028b' }] });
+        const { head } = appPageSplash({ name: 'x</script><script>alert(1)</script>', version: '', cards: [{ text: 'a\u2028b' }] });
         expect(head).not.toContain('</script><script>alert');
         expect(head).toContain('\\u003c/script>');
         expect(head).not.toContain('\u2028');
-        const json = /window\.CLEO_GAME_INFO = (.*);<\/script>/.exec(head)![1];
+        const json = /window\.CLEO_APP_INFO = (.*);<\/script>/.exec(head)![1];
         expect(JSON.parse(json)).toMatchObject({ name: 'x</script><script>alert(1)</script>', cards: [{ text: 'a\u2028b' }], madeWithCleo: false });
     });
 
     it('leaves a page without the regions alone', () => {
-        expect(fillGamePage('<html></html>', { name: 'a', version: '' })).toBe('<html></html>');
+        expect(fillAppPage('<html></html>', { name: 'a', version: '' })).toBe('<html></html>');
     });
 });

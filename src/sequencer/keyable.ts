@@ -15,7 +15,7 @@
  *
  * What the node's classes declare for the inspector (src/properties) names its rows: a declared row whose key
  * is a property path is keyable (one a walk would miss, two levels down, included), and carries the row's
- * label and type, so a colour is a colour and a track reads as the inspector names it. In a published game
+ * label and type, so a colour is a colour and a track reads as the inspector names it. In a published application
  * nothing is declared, and the walk alone answers.
  */
 

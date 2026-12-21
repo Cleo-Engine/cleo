@@ -63,6 +63,15 @@ const GL = {
     R8: 0x8229, R16F: 0x822D,
     RGBA8: 0x8058, SRGB8_ALPHA8: 0x8C43, RGBA16F: 0x881A, RGBA32F: 0x8814,
     DEPTH_COMPONENT24: 0x81A6, DEPTH_COMPONENT32F: 0x8CAC,
+
+    // Compressed internal formats. Each is valid only once its extension was asked for (getExtension enables it),
+    // which is why they live here as numbers rather than read off the extension objects.
+    COMPRESSED_RGBA_S3TC_DXT1_EXT: 0x83F1, COMPRESSED_RGBA_S3TC_DXT5_EXT: 0x83F3,
+    COMPRESSED_RED_RGTC1_EXT: 0x8DBB, COMPRESSED_RED_GREEN_RGTC2_EXT: 0x8DBD,
+    COMPRESSED_RGBA_BPTC_UNORM_EXT: 0x8E8C, COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT_EXT: 0x8E8F,
+    COMPRESSED_R11_EAC: 0x9270, COMPRESSED_RG11_EAC: 0x9272,
+    COMPRESSED_RGB8_ETC2: 0x9274, COMPRESSED_RGBA8_ETC2_EAC: 0x9278,
+    COMPRESSED_RGBA_ASTC_4x4_KHR: 0x93B0,
 } as const;
 
 /** The raw table, exported so a live-context check can diff it against the real thing. */
@@ -153,12 +162,18 @@ const TEXTURE_TARGET: Readonly<Record<TextureDimension, number>> = {
 };
 export function glTextureTarget(dimension: TextureDimension): number { return TEXTURE_TARGET[dimension]; }
 
-/** The (internalFormat, format, type) triple WebGL2 needs for every texture allocation. */
+/**
+ * The (internalFormat, format, type) triple WebGL2 needs for every texture allocation. A compressed format has
+ * only its internal format (`format` and `type` are 0): its bytes go through compressedTexSubImage2D, never texImage.
+ */
 export interface GlTextureFormat {
     readonly internalFormat: number;
     readonly format: number;
     readonly type: number;
+    readonly compressed?: boolean;
 }
+
+const compressed = (internalFormat: number): GlTextureFormat => ({ internalFormat, format: 0, type: 0, compressed: true });
 
 const TEXTURE_FORMAT: Readonly<Record<Exclude<TextureFormat, 'bgra8unorm'>, GlTextureFormat>> = {
     'r8unorm':         { internalFormat: GL.R8,                format: GL.RED,             type: GL.UNSIGNED_BYTE },
@@ -169,6 +184,29 @@ const TEXTURE_FORMAT: Readonly<Record<Exclude<TextureFormat, 'bgra8unorm'>, GlTe
     'rgba32float':     { internalFormat: GL.RGBA32F,           format: GL.RGBA,            type: GL.FLOAT },
     'depth24plus':     { internalFormat: GL.DEPTH_COMPONENT24, format: GL.DEPTH_COMPONENT, type: GL.UNSIGNED_INT },
     'depth32float':    { internalFormat: GL.DEPTH_COMPONENT32F, format: GL.DEPTH_COMPONENT, type: GL.FLOAT },
+    'bc1-rgba-unorm':  compressed(GL.COMPRESSED_RGBA_S3TC_DXT1_EXT),
+    'bc3-rgba-unorm':  compressed(GL.COMPRESSED_RGBA_S3TC_DXT5_EXT),
+    'bc4-r-unorm':     compressed(GL.COMPRESSED_RED_RGTC1_EXT),
+    'bc5-rg-unorm':    compressed(GL.COMPRESSED_RED_GREEN_RGTC2_EXT),
+    'bc6h-rgb-ufloat': compressed(GL.COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT_EXT),
+    'bc7-rgba-unorm':  compressed(GL.COMPRESSED_RGBA_BPTC_UNORM_EXT),
+    'etc2-rgb8unorm':  compressed(GL.COMPRESSED_RGB8_ETC2),
+    'etc2-rgba8unorm': compressed(GL.COMPRESSED_RGBA8_ETC2_EAC),
+    'eac-r11unorm':    compressed(GL.COMPRESSED_R11_EAC),
+    'eac-rg11unorm':   compressed(GL.COMPRESSED_RG11_EAC),
+    'astc-4x4-unorm':  compressed(GL.COMPRESSED_RGBA_ASTC_4x4_KHR),
+};
+
+/**
+ * The extension that enables each compressed format on WebGL2. BC is three extensions (S3TC for BC1-3, RGTC for
+ * BC4-5, BPTC for BC6H-7), so a device may have some BC formats and not others.
+ */
+export const GL_COMPRESSION_EXTENSIONS: Readonly<Record<string, readonly TextureFormat[]>> = {
+    WEBGL_compressed_texture_s3tc: ['bc1-rgba-unorm', 'bc3-rgba-unorm'],
+    EXT_texture_compression_rgtc: ['bc4-r-unorm', 'bc5-rg-unorm'],
+    EXT_texture_compression_bptc: ['bc6h-rgb-ufloat', 'bc7-rgba-unorm'],
+    WEBGL_compressed_texture_etc: ['etc2-rgb8unorm', 'etc2-rgba8unorm', 'eac-r11unorm', 'eac-rg11unorm'],
+    WEBGL_compressed_texture_astc: ['astc-4x4-unorm'],
 };
 
 /**

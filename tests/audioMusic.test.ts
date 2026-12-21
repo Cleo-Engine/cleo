@@ -234,13 +234,13 @@ describe('a Music node', () => {
     });
 
     it('keeps its music and settings through a save', async () => {
-        const node = new MusicNode('Score', { musicId: 'theme', musicName: 'Theme', music: piece(), playOnStart: false, volume: 0.5, intensity: 0.3, pausesWithGame: true });
+        const node = new MusicNode('Score', { musicId: 'theme', musicName: 'Theme', music: piece(), playOnStart: false, volume: 0.5, intensity: 0.3, pausesWithApp: true });
         const json = await node.serialize() as any;
         const root = new Node('root');
         parseNodeJson(root, json);
         const back = root.children[0] as MusicNode;
         expect(back).toBeInstanceOf(MusicNode);
-        expect([back.musicId, back.musicName, back.playOnStart, back.volume, back.intensity, back.pausesWithGame]).toEqual(['theme', 'Theme', false, 0.5, 0.3, true]);
+        expect([back.musicId, back.musicName, back.playOnStart, back.volume, back.intensity, back.pausesWithApp]).toEqual(['theme', 'Theme', false, 0.5, 0.3, true]);
         expect(back.music.sections.map(s => s.name)).toEqual(['Calm', 'Combat', 'Outro', 'Intro']);
         expect((json.music as any).channel).toBeUndefined();
     });

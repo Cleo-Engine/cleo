@@ -70,5 +70,5 @@ export function registerResources(server, engineRoot) {
     folder('docs', 'cleo://docs/', docsDir, n => n.endsWith('.md'), 'text/markdown',
         'Cleo documentation: scripting guide (scripting/), node types and file formats (reference/), editor manual (editor/).');
     folder('example-scripts', 'cleo://examples/', examplesDir, n => (n.endsWith('.ts') && !n.endsWith('.test.ts')) || n.endsWith('.md'), 'text/x-typescript',
-        'Working game scripts from the example projects (each a project folder: <slug>/Assets/…): souls-like combat, FPS, 2D platformer, vehicles, UI, AI.');
+        'Working scripts from the example projects (each a project folder: <slug>/Assets/…): a BIM viewer (element picking, properties, levels), scientific visualization (volume scans, point clouds, splats, probing, labels), a 2D platformer, UI, AI.');
 }

@@ -7,7 +7,7 @@
  * On WebGPU a render pipeline is where the shader is actually compiled (to HLSL/MSL/SPIR-V and on to the
  * driver), and the renderer builds one the first time a draw needs a new combination of program, cull
  * mode, targets, blend and depth state. That is the classic PSO hitch, and the classic fix is the one
- * here: record every combination a play-through produces, ship the list with the game, and build them all
+ * here: record every combination a play-through produces, ship the list with the application, and build them all
  * asynchronously while the loading screen is up.
  *
  * A recipe holds no shader source — only the program's NAME and the fixed-function state — so the list
@@ -82,7 +82,7 @@ export function particlePipelineRecipe(program: string, particle: ParticleRecipe
     };
 }
 
-/** The plain-data copy of a recipe that goes into a published game's config. */
+/** The plain-data copy of a recipe that goes into a published application's config. */
 export function serializeRecipe(r: PipelineRecipe): PipelineRecipe {
     return JSON.parse(JSON.stringify(r));
 }

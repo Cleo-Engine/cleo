@@ -7,6 +7,7 @@ import type {
     VertexBufferLayout, PrimitiveState, DepthStencilState, ColorTargetState, RenderPassDescriptor,
     ShaderStageFlags, IndexFormat, ShaderResource,
 } from './types';
+import { TEXTURE_FORMAT_INFO } from './types';
 import type {
     Buffer, Texture, TextureView, Sampler, ShaderModule, BindGroup, BindGroupLayout,
     RenderPipeline, RenderTarget, ComputePipeline, OcclusionQuerySet,
@@ -90,6 +91,12 @@ export interface DeviceCapabilities {
      */
     readonly parallelShaderCompile?: boolean;
 
+    /**
+     * The block-compressed formats this device can sample, by what it enabled: BC (S3TC, RGTC, BPTC), ETC2/EAC and
+     * ASTC 4x4. Absent or empty means none: every texture is then uploaded uncompressed.
+     */
+    readonly compressedFormats?: ReadonlySet<TextureFormat>;
+
     readonly maxAnisotropy: number;
     /** Format the swap chain wants. Always `rgba8unorm` on WebGL2; often `bgra8unorm` on WebGPU. */
     readonly preferredCanvasFormat: TextureFormat;
@@ -100,7 +107,26 @@ export interface DeviceCapabilities {
         readonly architecture: string;
         readonly device: string;
         readonly description: string;
+        /** The GPU's name alone, where the API gives one (rhi/hardwareInfo.ts shows it). */
+        readonly name?: string;
+        /** The native API underneath (`Direct3D 12`), where the browser says which. */
+        readonly nativeApi?: string;
+        /** `discrete GPU`, `integrated GPU` or `CPU`, as the API words it. */
+        readonly type?: string;
+        readonly driver?: string;
+        /** Drawn by the processor, with no GPU behind it. */
+        readonly software?: boolean;
     };
+}
+
+/** The compression families a device enabled any format of, as `bc+astc`; '' for none. */
+export function compressedFamilies(caps: DeviceCapabilities): string {
+    const families = new Set<string>();
+    for (const format of caps.compressedFormats ?? []) {
+        const family = TEXTURE_FORMAT_INFO[format].block?.family;
+        if (family) families.add(family);
+    }
+    return [...families].join('+');
 }
 
 /** One line per capability, for the boot log. Keeps the shape in one place rather than at each site. */
@@ -114,6 +140,7 @@ export function describeCapabilities(caps: DeviceCapabilities): string {
         `float=${caps.floatRenderable ? (caps.floatFilterable ? 'renderable+filterable' : 'renderable') : 'none'}`,
         `compute=${caps.hasCompute}`,
         `timestamps=${caps.hasTimestampQuery}`,
+        `compressed=${compressedFamilies(caps) || 'none'}`,
     ];
     if (caps.adapterInfo?.description) parts.push(`adapter="${caps.adapterInfo.description}"`);
     return parts.join(' ');
@@ -373,6 +400,13 @@ export interface Device {
      * queries, WebGL2 a timer query bracketing each pass; both need {@link DeviceCapabilities.hasTimestampQuery}.
      */
     setTimestampCollection(enabled: boolean, sink: (label: string, ms: number) => void): void;
+
+    /**
+     * Prefixed to the label of every render pass TIMED from now on (and to nothing else): '' for the frame's own
+     * view, `preview:` while a split viewport's preview renders, so the profiler files a second view's passes apart
+     * (gpuProfiler.scopeForPassLabel).
+     */
+    timedPassPrefix: string;
 
     /**
      * Deliver whatever timings have come back and start reading what is newly finished. NEVER waits on

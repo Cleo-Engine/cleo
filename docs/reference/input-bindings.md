@@ -82,13 +82,14 @@ promote player 3.
 
 ### Touch — `TOUCH_GESTURES`
 
-`tap`, `doubleTap`, `longPress` are one-shot buttons. `drag` produces a per-frame movement pair;
-`pinch` a per-frame scale delta.
+`tap`, `doubleTap`, `longPress` are one-shot buttons. `drag` produces a per-frame movement pair (one finger);
+`pinch` a per-frame scale delta; `pan` the per-frame movement of the point between two fingers, in pixels, the way
+a view is slid with two fingers. Pinch and pan read the same two fingers, so both run at once.
 
 ### Virtual
 
 On-screen controls authored in the Input panel, addressed by id. They are drawn only on a phone or
-tablet, and only once the game reads an action one of them drives (`InputSystem.virtualControlsInUse`).
+tablet, and only once the application reads an action one of them drives (`InputSystem.virtualControlsInUse`).
 
 ## State gates — `STATE_FLAGS`
 
@@ -167,7 +168,7 @@ Coordinates are fractions of the screen, so the layout holds at any resolution.
 `parseInputMap` is deliberately tolerant: unknown processor kinds, device arms and gestures are
 dropped rather than thrown, and a blob with **no readable maps at all** falls back to
 `DEFAULT_INPUT_MAP` rather than to an empty map — a project that fails to parse still has working
-controls instead of a game that cannot be played.
+controls instead of an application that cannot be played.
 
 ## See also
 

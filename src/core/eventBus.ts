@@ -130,7 +130,7 @@ export interface EngineEventMap {
   RENDER_SETTINGS_CHANGED: void;
   /**
    * An input action changed phase this frame. GATED on `authoring.enabled`, exactly as the
-   * property-level SCENE_CHANGED kinds are: without that a published game would pay an emit per action
+   * property-level SCENE_CHANGED kinds are: without that a published application would pay an emit per action
    * per frame forever. It exists for Studio's live binding monitor, which is what makes tuning a
    * deadzone something other than guesswork.
    */
@@ -147,7 +147,7 @@ export interface EngineEventMap {
    *
    * Deliberately NOT gated on `authoring.enabled`, unlike the property-level SCENE_CHANGED kinds: the gate
    * exists for per-frame setter noise, and an asset edit is neither per-frame nor possible outside
-   * Studio. A published game never populates the graph, so it pays nothing either way.
+   * Studio. A published application never populates the graph, so it pays nothing either way.
    */
   ASSET_CHANGED: { origin: AssetRef; affected: AssetRef[] };
   /**
@@ -160,15 +160,15 @@ export interface EngineEventMap {
 
 /**
  * The engine-wide event bus, and the same object as `CleoEngine.eventEmitter`: a typed view of the hub's `engine`
- * channel (src/core/events), so the engine's own traffic travels on the same system as the game's. It must stay in
- * this dependency-free module: `Logger` emits through it, so putting it on the engine class would make every
+ * channel (src/core/events), so the engine's own traffic travels on the same system as the application's. It must stay
+ * in this dependency-free module: `Logger` emits through it, so putting it on the engine class would make every
  * module that logs — including WebGL-free algorithm modules — pull in the whole renderer graph.
  */
 export const engineEventBus: ChannelEmitter<EngineEventMap> = new ChannelEmitter<EngineEventMap>(getChannel(ENGINE_CHANNEL));
 
 /**
  * Authoring gate for property-level SCENE_CHANGED events (the kinds fired from every setter). Default
- * false, so Play mode and a published game pay nothing. STRUCTURAL changes (add/remove/visible) ignore
+ * false, so Play mode and a published application pay nothing. STRUCTURAL changes (add/remove/visible) ignore
  * it — the Scene relies on those for correctness. `CleoEngine.authoringMode` delegates here.
  *
  * Must stay in this leaf module: `Node` reads it, and an import from there to engine.ts would close a

@@ -1,10 +1,10 @@
 import type { Scene, Renderer, RenderSettings, InputMap } from 'cleo';
 import { Logger, InputSystem } from 'cleo';
-import { buildGameData } from '../features/publish/buildGameData';
+import { buildAppData } from '../features/publish/buildAppData';
 import type { ScriptAsset } from './scripts';
 import { idbGet, idbSet, idbDelete } from '@cleo/app-kit/utils/idb';
 import { saveToStorage } from '../workers/workerClient';
-import { migrateGameDataUI } from './uiMigration';
+import { migrateAppDataUI } from './uiMigration';
 import { migrateScenePhysics } from './physicsMigration';
 import type { Template } from './templates';
 
@@ -18,11 +18,11 @@ export interface ProjectPrefs {
   selectedNode?: string | null;
 }
 
-// The stored blob = the runtime game data ({ scene, textures?, config? }) plus editor prefs.
+// The stored blob = the runtime application data ({ scene, textures?, config? }) plus editor prefs.
 export interface SavedProject {
   scene: any;
   textures?: any;
-  /** LEGACY, read-only: `migrateGameDataUI` reads it out of older blobs. Never written. */
+  /** LEGACY, read-only: `migrateAppDataUI` reads it out of older blobs. Never written. */
   ui?: { version: number; elements: any[] };
   config?: { graphics?: { clearColor?: number[] }; render?: RenderSettings; input?: InputMap };
   prefs?: ProjectPrefs;
@@ -37,7 +37,7 @@ type EngineMaps = {
 /**
  * Persist the whole project (scene + scripts + editor prefs) to IndexedDB.
  * Returns true on success; warns and returns false on failure.
- * The IndexedDB write runs in the project worker; buildGameData cannot, since Scene.serialize reads live
+ * The IndexedDB write runs in the project worker; buildAppData cannot, since Scene.serialize reads live
  * engine objects and encodes textures via a canvas.
  */
 export async function saveProject(params: {
@@ -48,7 +48,7 @@ export async function saveProject(params: {
   prefs?: ProjectPrefs;
 }): Promise<boolean> {
   try {
-    const gameData = await buildGameData({
+    const appData = await buildAppData({
       scene: params.scene,
       scripts: params.scripts,
       scriptAssets: params.scriptAssets,
@@ -57,7 +57,7 @@ export async function saveProject(params: {
       // still embed (useCache defaults to false) because those outputs must be self-contained.
       useCache: true,
     });
-    const payload: SavedProject = { ...gameData, prefs: params.prefs, savedAt: Date.now() };
+    const payload: SavedProject = { ...appData, prefs: params.prefs, savedAt: Date.now() };
     await saveToStorage(PROJECT_KEY, payload);
     return true;
   } catch (e: any) {
@@ -106,14 +106,14 @@ export function extractNodeState(root: any, maps: Pick<EngineMaps, 'scripts'>): 
 }
 
 /**
- * Apply a saved or imported game-data JSON into an existing scene: migrate legacy UI and legacy physics,
+ * Apply a saved or imported application-data JSON into an existing scene: migrate legacy UI and legacy physics,
  * move each node's script into Studio map, then parse the tree into the scene.
  * `templates` (the library) places a converted template instance's overrides (physicsMigration.ts).
  */
-export function applyGameData(json: any, deps: EngineMaps & { renderer?: Renderer; templates?: readonly Template[] }): void {
+export function applyAppData(json: any, deps: EngineMaps & { renderer?: Renderer; templates?: readonly Template[] }): void {
   if (!json) return;
   // Fold any legacy UI blob into real nodes BEFORE the tree is read, and drop the key.
-  migrateGameDataUI(json);
+  migrateAppDataUI(json);
 
   // Restore the saved renderer look so Studio and its Play mode match the last save.
   if (deps.renderer && json.config?.render) deps.renderer.applyRenderSettings(json.config.render);

@@ -111,9 +111,13 @@ describe('Animator — layers', () => {
         }));
         frame(a);
         expect(localAngle(a, 0)).toBeCloseTo(-5, 2);   // halfway between +30 and -40
+        // What a debug readout says the layer shows: its weight from the parameter.
+        expect(a.layerInfluence('Upper')).toBeCloseTo(0.5, 6);
         a.setFloat('Aim', 0);
         frame(a);
         expect(localAngle(a, 0)).toBeCloseTo(30, 3);
+        expect(a.layerInfluence('Upper')).toBe(0);
+        expect(a.layerInfluence('Nowhere')).toBe(0);
     });
 
     it('mixes by a fixed weight below 1', () => {
@@ -251,10 +255,13 @@ describe('Animator — actions', () => {
         frame(a, 0.1);
         expect(localAngle(a, 0)).toBeCloseTo(10, 2);   // fully in
         expect(a.isActionPlaying()).toBe(true);
+        // What a debug readout lists: the action by its slot and clip.
+        expect(a.playingActions).toEqual([{ slot: handle.slot, clipName: 'Swing' }]);
         for (let i = 0; i < 20; i++) frame(a, 0.05);
         expect(handle.done).toBe(true);
         await handle.finished;
         expect(a.isActionPlaying()).toBe(false);
+        expect(a.playingActions).toEqual([]);
         expect(localAngle(a, 0)).toBeCloseTo(30, 3);   // back on the base
     });
 

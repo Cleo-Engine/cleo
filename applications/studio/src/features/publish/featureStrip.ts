@@ -1,4 +1,4 @@
-// What leaving features out of a game does to its data, at publish (see src/modules/catalog.ts): the nodes only
+// What leaving features out of an application does to its data, at publish (see src/modules/catalog.ts): the nodes only
 // a left-out feature has are stripped from every scene and template, and the render settings that would run it
 // are turned off. Runs where the dimension strip does, before textures and sounds are collected, so stripped
 // nodes take their assets with them. Pure, over serialized JSON.
@@ -12,7 +12,7 @@ export interface FeatureStripRules {
   readonly nodes: ReadonlyMap<string, 'subtree' | 'node'>;
   /** Render settings to turn off. */
   readonly renderSettingsOff: readonly string[];
-  /** Shader modules the game's library leaves out. */
+  /** Shader modules the application's library leaves out. */
   readonly shaderModules: ReadonlySet<string>;
 }
 

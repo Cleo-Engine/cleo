@@ -1,0 +1,110 @@
+# Element Models at scale
+
+How an Element Model (a BIM or CAD model of many parts: [CAD and BIM models](../studio/elements.md)) stays fast with
+several models of tens of thousands of elements each, coloured by live data, and how its model itself can stream in
+from an address. What was measured, what changed, and what is left.
+
+## What other viewers do
+
+Web BIM viewers that handle large models agree on a few techniques. The sources below are the ones this design used.
+
+- **Element id per vertex, element state on the GPU.** Cesium 3D Tiles gives each vertex a feature id that looks up
+  an RGBA byte texture: hidden is alpha 0, and the vertex shader collapses it
+  ([BatchTexture.js](https://github.com/CesiumGS/cesium/blob/main/packages/engine/Source/Scene/BatchTexture.js),
+  [CPUStylingStageVS.glsl](https://github.com/CesiumGS/cesium/blob/main/packages/engine/Source/Shaders/Model/CPUStylingStageVS.glsl)).
+  xeokit keeps each object's colour and pass flags on its vertices
+  ([VBOBatchingTrianglesLayer](https://app.unpkg.com/@xeokit/xeokit-sdk@2.6.78/files/src/viewer/scene/model/vbo/batching/triangles/VBOBatchingTrianglesLayer.js)),
+  or in data textures in its compact form ([blog](https://xeokit.io/blog/compact-model-representation-using-data-textures)).
+  Either way a look change writes a few bytes, and a batch is one draw however many looks it holds.
+- **States as passes over the same buffers.** Transparent, x-rayed and highlighted objects are separate passes that
+  keep only their own objects, skipped when a batch has none (xeokit, Cesium).
+- **Per-range materials do not scale.** Speckle draws one call per material group, and its docs warn that hidden
+  objects must form contiguous ranges ([batch API](https://docs.speckle.systems/developers/viewer/batch-api)). This
+  is how Element Models worked before this change.
+- **Batches by place, with a size cap.** Autodesk's viewer moved to grouping "based on size and spatial regions"
+  ([2024](https://aps.autodesk.com/blog/viewer-performance-update-part-3-3-smooth-navigation)), and Speckle caps a batch at
+  500k vertices ([rendering](https://docs.speckle.systems/developers/viewer/viewer-rendering)). Grouping by colour or
+  material leaves every batch spread across the whole building, so frustum culling saves nothing.
+- **Quantization.** Positions as 16 bits relative to a cell, normals octahedral in two bytes
+  ([xeokit compression](https://xeokit.github.io/sdk/docs/api/modules/compression.html),
+  [Cesium](https://cesium.com/blog/2016/08/08/cesium-web3d-quantized-attributes/)).
+- **Properties apart from geometry**, read later or on demand (3D Tiles metadata tables, That Open's Fragments).
+- **Not done here:** instancing repeated items (SVF2, Fragments), a GPU pick buffer (Autodesk, xeokit), and dropping
+  small items while the camera moves (HOOPS, Autodesk).
+
+## What changed
+
+| | Before | Now |
+|---|---|---|
+| A look | A draw range per run of one look, a material per colour | Four bytes a vertex (colour and flags) in a buffer of their own, read by the element programs (`CLEO_ELEMENT`) |
+| A look change | Every range of every batch walked again, a string key per element | That element's vertices written; their spans uploaded |
+| Hidden, ghost | Left out of the ranges; ghosts a second range list | Collapsed by the vertex stage of the passes that do not draw them: the G-buffer and shadows draw the solid elements, the ghost pass the ghosts |
+| Batches | By colour, up to 1M vertices | By place (median splits along the longest side), up to 256k vertices and 64k elements; glass apart. Each range carries its element's own colour |
+| A Data Binding matching elements | Every element written on every new record, every element matched again every second | Only the elements whose keys changed (the hub's change log); matched again only when the model's elements change |
+| The model | Imported into the project | Also an element file or an IFC file at an address, or a template, named by live data |
+
+## Measured
+
+`tools/elementBench.ts` (CPU, no device) and `tools/elementSmoke.mjs` (a published application in Electron, WebGPU,
+one GPU, 1280 x 720) on synthetic buildings (`tests/helpers/syntheticBuilding.ts`: boxes, 24 vertices an element).
+
+**CPU** — median times; `binding` is one Data Binding a building, 10k records a second at 60 frames a second, matched
+by GlobalId and coloured off a gradient, including writing the looks.
+
+| Buildings x elements | | Heat map over 10% | over 100% | Binding, a frame | Draws a pass (heat map) |
+|---|---|---|---|---|---|
+| 1 x 25k | before | 5.1 ms | 30 ms | 17.8 ms | 21 652 |
+| | now | 0.28 ms | 2.6 ms | 0.40 ms | 5 |
+| 8 x 25k | before | 46.6 ms | 293 ms | 202 ms | 172 910 |
+| | now | 3.5 ms | 19 ms | 1.26 ms | 40 |
+| 4 x 100k | before | 110 ms | 709 ms | 483 ms | 345 756 |
+| | now | 8.4 ms | 54 ms | 1.0 ms | 68 |
+
+"Before" was measured on the draw-range path, with batches by colour, before this change; "now" batches by place
+(`--by-colour` batches the new path by colour instead, to compare batching alone). The draw count is now the batch
+count: more batches by place than by colour, each a compact part of a building the camera can leave out.
+
+A binding's frame now uploads about 16 KB of element states (167 elements' vertices), whatever the model's size.
+
+**GPU** — frame time (median) and draws in a published application, 4 buildings x 25k elements (2.4M vertices),
+5000 records a second streaming in:
+
+| View | Before | Now |
+|---|---|---|
+| Shaded, nothing changing | 8.3 ms, 49 draws | 8.4 ms, 45 draws |
+| Heat map | 858 ms, 75 054 draws | 16.6 ms, 45 draws |
+| Heat map, near (culling) | 700 ms, 46 402 draws | 8.4 ms, 33 draws, 12 culled |
+| Shaded with edges | 1750 ms, 194 892 draws | 16.7 ms, 66 draws |
+| Flat | 1875 ms, 98 864 draws | 8.4 ms, 45 draws |
+| X-ray | 1759 ms, 103 176 draws | 16.7 ms, 86 draws |
+
+On WebGL2 the same scene runs at 8.4 ms shaded, heat-mapped or with edges, and 16.5 ms in X-ray or half ghosted.
+
+At 8 buildings x 50k elements (9.6M vertices, WebGPU): 25 ms shaded or heat-mapped (vertex-bound), 50 ms with edges or
+half the building ghosted, 75 ms in X-ray; up close 8.4 ms with 58 of 72 batches culled.
+
+**Streaming** — a 50k-element building as an element file (25 MB), served locally, shown progressively by a Data
+Binding: the first batch after 0.32 s, the whole after 0.44 s, in 12 range reads (a 25k one: 0.19 s and 0.25 s). An IFC
+file through the player's IFC reader part (downloaded only then) loads too, on WebGPU and WebGL2.
+
+**A trap found on the way** — while a variant compiles in the background its base program stands in, and the pipeline
+built then is laid out for the base. For a variant that only compiles code out that is harmless; the element variants
+read an input their base does not, so on WebGL2 the input was never bound, read its constant default (all flags set),
+and every element counted as a ghost. Variants that read their own vertex input now have no stand-in and are compiled
+at once (programVariants.ts `readsOwnVertexInput`).
+
+## Limits and later work
+
+- **Selection outline.** Studio's selection outline draws a batch whole, hidden elements included.
+- **Memory.** Element states add 4 bytes a vertex. Vertices on the GPU are still float32: quantization lives in the
+  file only.
+- **Repeated items** (windows, bolts) are each their own triangles: instancing them, with a cut-off below which they
+  merge, is the next memory saving.
+- **Picking** stays on the CPU (a BVH a batch); a GPU id buffer would serve hover at no cost.
+- **Small items while moving**, and occlusion culling inside a batch, are not done.
+- **IFC at runtime** is read whole and parsed in one go; an element file is what streams.
+- **Reading a large IFC file.** The reader's pieces go straight into an `ElementBatcher`, which lets each go once its
+  batch holds a copy, rather than a list held until every batch is built: `tools/elementBatchMemory.ts` measures 170 MB
+  held against 252 MB for 200k elements (a third less). The IFC reader's own memory (the whole file, parsed) is still
+  needed, and a file over 300 MB is read with curves of 8 segments a circle instead of 12. Studio warns before reading
+  one; over 1 GB, `tools/elementConvert.ts` on a server is the way.

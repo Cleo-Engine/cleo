@@ -9,7 +9,7 @@ import { CreatorWorkspace, PanelBody, PanelHeader, SchemaSections, ViewportOverl
 import { sectionPresets } from './sectionPresets';
 import { downloadAll } from '../../core/download';
 import { useGeneration } from '../../core/useGeneration';
-import { useCreatorAsset, type TabStart } from '../../core/useCreatorAsset';
+import { BakeButton, useCreatorAsset, type TabStart } from '../../core/useCreatorAsset';
 import { useStageCapture } from '../../core/stageCapture';
 import { fluidDims } from '../fluidCpu';
 import { gpuBackend } from '../fluidGpu';
@@ -26,6 +26,7 @@ import { GizmoModeControls } from '@cleo/app-kit/gizmo/GizmoModeControls';
 import { FxStage } from './fxStage';
 import { FxStageSections, ScenePanel } from './ScenePanel';
 import { BakePanel } from './BakePanel';
+import { reloadKeepingWork } from '../../core/pendingMirror';
 
 // FX Creator: fire and smoke simulated on a voxel grid, shown live in the 3D viewport as an engine
 // FluidVolumeNode -- every parameter change reaches the next simulation step, so there is nothing to
@@ -43,8 +44,6 @@ const GAS_START = 'campfire';
 const PRESET_KEY = 'cleo_creator_fx_preset_v1';
 /** A grid or seed change restarts the simulation, so it waits for the slider to settle. */
 const RESTART_DEBOUNCE_MS = 300;
-/** A saved asset re-bakes once its parameters have been still this long. */
-const AUTO_BAKE_IDLE_MS = 1500;
 const SAVE_DEBOUNCE_MS = 250;
 
 interface FxState {
@@ -124,8 +123,8 @@ export function FxWorkspace() {
   const bake = useGeneration({ title: 'Baking the flipbook' });
   const gpu = hasCompute && useGpu;
   // The GPU solver needs compute, which only the WebGPU backend has, and the backend is fixed when the engine is
-  // built. WebGL 2 is the default wherever nothing was picked (a fresh install, a new origin), so on WebGL 2 the
-  // switch turns the backend to WebGPU and reloads, as View ▸ WebGPU does. Unavailable only where WebGPU is.
+  // built. On a Creator set to WebGL 2 the switch turns the backend to WebGPU and reloads, as View ▸ WebGPU does.
+  // Unavailable only where WebGPU is.
   const fellBack = (instance?.renderer as { backendFallbackReason?: string | null } | undefined)?.backendFallbackReason;
   const gpuBlocked = hasCompute ? null
     : !webgpuAvailableInBrowser() ? 'This browser does not expose WebGPU.'
@@ -138,7 +137,7 @@ export function FxWorkspace() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(paramsRef.current)); } catch { /* quota */ }
     saveScene(stageRef.current);
     writeBackendPreference('webgpu');
-    location.reload();
+    reloadKeepingWork();
   };
 
   const live = useRef<LiveFx | LiveLiquid | null>(null);
@@ -282,21 +281,17 @@ export function FxWorkspace() {
     return () => { bus.off('GIZMO_DRAG_START', start); bus.off('GIZMO_DRAG_END', end); };
   }, [bus]);
 
-  // --- The saved asset: every bake of it goes to the Creator library, which Studio follows. A saved
-  // asset re-bakes on its own once edits pause (Auto-bake), so Studio's flipbook keeps up. ---
+  // --- The asset: an edit is kept with it (unbaked), and only a bake (the Bake button, or Bake flipbook) writes its
+  // flipbook to the Creator library, which Studio follows. A simulation is too heavy to re-run on every edit. ---
   const capture = useStageCapture();
-  const asset = useCreatorAsset<FxParams>('fx', params, p => setParams(normaliseFx(p)), undefined, capture, { tabs: FX_TABS });
-  /** The parameters the shown bake was made from. */
-  const outputFrom = useRef<FxParams | null>(null);
-  const [autoBake, setAutoBake] = useState(true);
-  const publishBake = async (out: FxOutput, from: FxParams) => {
-    if (asset.active) asset.publish({ from, files: await exportFx(out, from) });
-  };
+  const asset = useCreatorAsset<FxParams>('fx', params, p => setParams(normaliseFx(p)), undefined, capture, { tabs: FX_TABS, manualBake: true });
+  useEffect(() => { asset.keep(params); }, [params, asset.active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const bakeFlipbook = async (quiet = false) => {
+  const bakeFlipbook = async () => {
     const frames: Uint8Array[] = [];
     setLiveFrames([]);
     const from = params;
+    const id = asset.active?.id;
     // Its own solver instance, from t = 0: the live preview keeps running beside it.
     const out = await bake.run(ctx => generateFx(from, ctx, {
       backend: gpu ? gpuBackend : cpuBackend,
@@ -304,23 +299,10 @@ export function FxWorkspace() {
     }));
     if (out) {
       setOutput(out);
-      outputFrom.current = from;
-      void publishBake(out, from);
-      if (!quiet) toast.success(`Baked ${out.views ? `${out.views.framesPerView} frames from ${out.views.count} views` : `${out.frames.length} frames`} from ${out.dims.nx}x${out.dims.ny}x${out.dims.nz} voxels on the ${out.backend.toUpperCase()}.`);
+      if (id) await asset.bake({ from, files: await exportFx(out, from) }, { id });
+      toast.success(`Baked ${out.views ? `${out.views.framesPerView} frames from ${out.views.count} views` : `${out.frames.length} frames`} from ${out.dims.nx}x${out.dims.ny}x${out.dims.nz} voxels on the ${out.backend.toUpperCase()}.`);
     }
   };
-  // Saving (or opening) an asset publishes the bake on screen when it is of these parameters.
-  useEffect(() => {
-    if (output && outputFrom.current === params) void publishBake(output, params);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asset.active?.id]);
-  // A draft (no Studio project has it) is baked by hand; saving it bakes it.
-  useEffect(() => {
-    if (!asset.shared || !autoBake || outputFrom.current === params) return;
-    const t = setTimeout(() => { void bakeFlipbook(true); }, AUTO_BAKE_IDLE_MS);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params, asset.active?.id, asset.shared, autoBake]);
 
   const exportFiles = async () => {
     if (!output) return;
@@ -390,11 +372,7 @@ export function FxWorkspace() {
           </label>
         </>}
         assetState={asset}
-        asset={asset.shared && (
-          <label className='flex items-center gap-1 text-muted' title='Re-bake the saved asset when edits pause, so Studio follows. Off: bake by hand in the Bake tab.'>
-            <Toggle checked={autoBake} onChange={setAutoBake} /> Auto-bake
-          </label>
-        )}
+        asset={asset.active && <BakeButton state={asset} onBake={() => void bakeFlipbook()} busy={bake.status.running} />}
         toolbarStatus={status}
         primaryAction={{ label: 'Export flipbook', disabled: !output || bake.status.running, onClick: exportFiles,
                          title: output ? 'The baked tileset and its sidecar' : 'Bake the flipbook first, in the Bake tab' }}

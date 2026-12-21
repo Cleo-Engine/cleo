@@ -1,6 +1,7 @@
 import EventEmitter from '@cleo/app-kit/utils/eventEmitter';
 import { Logger, Scene, ModelNode, Model, Geometry, Material, ParticleSystemNode, CleoEngine, markEditorOwned } from 'cleo';
 import { cryptoRandomId } from '../../utils/ids';
+import { draftKey, getDraft } from '../recovery/sessionDrafts';
 import {
   ParticleSystemAsset, PARTICLE_PREVIEW_NODE_NAME, buildParticleSystemAsset, reembedParticleSystems, toRuntimeSystem,
 } from '../../utils/particleSystems';
@@ -126,7 +127,9 @@ export function useParticleSystemEditor(deps: {
     // Disarm before constructing the preview scene — see openMeshTab for why this is not optional. The
     // tab's activation re-arms it.
     dirtyArmedRef.current = false;
-    const { scene, node } = buildPreviewScene(asset);
+    // The preview plays the tab's unsaved working copy when it has one (brought back after a crash).
+    const draft = getDraft<{ system: ParticleSystemAsset['system'] }>(draftKey('particleSystem', asset.id));
+    const { scene, node } = buildPreviewScene(draft ? { ...asset, system: draft.system } : asset);
     // Started, unlike most preview scenes: `playOnStart` is honoured from `onStart`, so an unstarted
     // scene would show an effect that never begins.
     scene.start();

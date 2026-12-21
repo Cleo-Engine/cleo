@@ -33,7 +33,7 @@
  * a value outside every set is outside the variable.
  */
 
-import { clamp, finiteOr } from "../core/math";
+import { clamp } from "../core/math";
 import {
     FuzzyAND, FuzzyFAIRLY, FuzzyModule, FuzzyOR, FuzzyRule, FuzzyVariable, FuzzyVERY,
     LeftSCurveFuzzySet, LeftShoulderFuzzySet, NormalDistFuzzySet, RightSCurveFuzzySet,

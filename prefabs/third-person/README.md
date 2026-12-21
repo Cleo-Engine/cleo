@@ -29,6 +29,6 @@ npm install         # once: TypeScript and Vitest
 npm run typecheck   # check every script
 npm run watch       # ... continuously
 npm run play        # play the game in Cleo (opens the project if it is not open)
-npm run debug       # the same, with VS Code's debugger: press F5 ("Debug Cleo game") in VS Code
+npm run debug       # the same, with VS Code's debugger: press F5 ("Debug Cleo app") in VS Code
 npm test            # script unit tests in tests/
 ```

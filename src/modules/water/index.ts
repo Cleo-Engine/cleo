@@ -1,5 +1,5 @@
 // The Water volumes feature (catalog id `water`): water that floats bodies and ripples. Installed by the full engine
-// (src/modules/all.ts); a published game built with it loads it as a chunk of its own (src/modules/loaders.ts).
+// (src/modules/all.ts); a published application built with it loads it as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { WaterVolumeNode } from "../../core/scene/nodes/waterVolumeNode";

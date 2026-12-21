@@ -1,4 +1,4 @@
-// How a published game's player loads the optional features it was built with: each one a chunk of its own,
+// How a published application's player loads the optional features it was built with: each one a chunk of its own,
 // reached only through these imports. Keep each one exactly `() => import(...)`: Rollup builds the feature's chunk
 // from what that import may read, and an import awaited for its default alone would let it drop the feature's
 // script names (its `export * from './api'`).
@@ -19,8 +19,14 @@ export const FEATURE_LOADERS: Readonly<Record<string, () => Promise<{ default: F
     weather: () => import("./weather/index"),
     instancing: () => import("./instancing/index"),
     landscape: () => import("./landscape/index"),
-    gameUi: () => import("./gameUi/index"),
+    ui: () => import("./ui/index"),
     ai: () => import("./ai/index"),
     vehicles: () => import("./vehicles/index"),
     joints: () => import("./joints/index"),
+    data: () => import("./data/index"),
+    elements: () => import("./elements/index"),
+    pointClouds: () => import("./pointClouds/index"),
+    splats: () => import("./splats/index"),
+    volumeScans: () => import("./volumeScans/index"),
+    video: () => import("./video/index"),
 };

@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import '../src/cleo';
+import { CleoEngine } from '../src/core/engine';
+import { dataHubAccess } from '../src/core/data/dataConfig';
 import { ALL_FEATURE_MODULES } from '../src/modules/all';
 import { FEATURE_LOADERS } from '../src/modules/loaders';
 import { featureFactory, featureNodeParser, isFeatureInstalled, restrictFeatures, setAbsentFeatureNames, featureApiNames } from '../src/core/features/registry';
@@ -13,13 +15,29 @@ import {
     RENDER_FACTORY, createNullClouds, createNullDecals, createNullFluids, createNullFog, createNullGi, createNullParticles, createNullFoliage,
 } from '../src/graphics/render/featureSubsystems';
 
-// The engine's optional features (src/modules/<id>): what a published game built without one does in its place.
-// The player restricts nothing (it installs only what the game was built with); Play in window installs every
-// feature and restricts them to the game's, which is what these tests do.
+// The engine's optional features (src/modules/<id>): what a published application built without one does in its place.
+// The player restricts nothing (it installs only what the application was built with); Play in window installs every
+// feature and restricts them to the application's, which is what these tests do.
 
 afterEach(() => { restrictFeatures(null); setAbsentFeatureNames(null); });
 
 describe('the optional features', () => {
+    it('boots again with full defaults, fresh feature services and no previous restrictions', () => {
+        const first = new CleoEngine({ headless: true });
+        const hub = dataHubAccess();
+        expect(hub).not.toBeNull();
+        restrictFeatures(['data']);
+        expect(featureFactory('precipitation')).toBeUndefined();
+        first.shutdown();
+        expect(dataHubAccess()).toBeNull();
+        const second = new CleoEngine({ headless: true });
+        try {
+            expect(featureFactory('precipitation')).toBeTypeOf('function');
+            expect(dataHubAccess()).not.toBeNull();
+            expect(dataHubAccess()).not.toBe(hub);
+        } finally { second.shutdown(); }
+    });
+
     it('are all installed by the full engine, and each can load as a chunk of its own', () => {
         for (const m of ALL_FEATURE_MODULES) expect(isFeatureInstalled(m.id), m.id).toBe(true);
         expect(Object.keys(FEATURE_LOADERS).sort()).toEqual(ALL_FEATURE_MODULES.map(m => m.id).sort());
@@ -81,7 +99,7 @@ describe('the optional features', () => {
         expect([...new ControllerNode('Watcher').sightings]).toEqual([]);
     });
 
-    it('leave a game without Game UI no UI roots to lay out', () => {
+    it('leave a game without UI no UI roots to lay out', () => {
         const json = { type: 'uiRoot', name: 'HUD', id: 'hud-1', children: [{ type: 'uiText', name: 'Score', id: 'score-1' }] };
         const live = new Scene();
         parseNodeJson(live.root, json);
@@ -155,7 +173,7 @@ describe("a left-out feature's names in scripts", () => {
     it('throw a clear error instead of reading undefined, for node scripts and shared modules alike', () => {
         restrictFeatures(['sequencer']);
         const cleo = resolveScriptModule('cleo');
-        expect(() => cleo.DecalNode).toThrow(/'DecalNode' belongs to the Decals feature, which this game was published without/);
+        expect(() => cleo.DecalNode).toThrow(/'DecalNode' belongs to the Decals feature, which this application was published without/);
         expect(Object.keys(cleo)).not.toContain('DecalNode');
         // A shared script module's 'cleo' inherits from the same module, getters included.
         const shared = createModuleImporter()('cleo');
@@ -165,7 +183,7 @@ describe("a left-out feature's names in scripts", () => {
         expect(cleo.SequenceNode).toBeDefined();
     });
 
-    it("throw for the names a published game was told about, of a feature its player never installed", () => {
+    it("throw for the names a published application was told about, of a feature its player never installed", () => {
         // What a player gets: no restriction, the feature simply absent, its names from config.absentApi.
         setAbsentFeatureNames({ ProbeWidget: 'Light probes+' });
         const cleo = resolveScriptModule('cleo');

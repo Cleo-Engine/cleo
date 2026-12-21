@@ -124,10 +124,10 @@ export class Sound {
     private _connectedNode: AudioNode | null = null;
 
     /**
-     * @param bytes The encoded sample: its bytes, or a Blob of them (a published game reads each sound from
-     *   game.bin as a Blob, which never brings the bytes into the page).
+     * @param bytes The encoded sample: its bytes, or a Blob of them (a published application reads each sound from
+     *   data.bin as a Blob, which never brings the bytes into the page).
      * @param options.retainSource Keep the bytes for {@link source} (default): Studio saves and publishes
-     *   them. A published game passes false: nothing is kept but howler's decoded buffer, and the blob: URL is
+     *   them. A published application passes false: nothing is kept but howler's decoded buffer, and the blob: URL is
      *   let go as soon as howler has read it. A Blob is never kept as a source.
      */
     constructor(id: string, bytes: Uint8Array | Blob, mime: string, settings: SoundSettings, mixer: Mixer | null = null,
@@ -195,6 +195,15 @@ export class Sound {
     public get inputNode(): AudioNode | null {
         if (!this._rack) this._buildRack();
         return this._rack?.input ?? null;
+    }
+
+    /** Resolves once the sample has decoded (at once if it has); rejects when it cannot be. */
+    public whenDecoded(): Promise<void> {
+        if (this._duration > 0 || this._howl.state() === 'loaded') return Promise.resolve();
+        return new Promise((resolve, reject) => {
+            this._howl.once('load', () => resolve());
+            this._howl.once('loaderror', (_voice: number, error: unknown) => reject(new Error(`The sound could not be decoded: ${String(error)}`)));
+        });
     }
 
     /** Run `fn` once the sample has decoded, or immediately if it already has. */
@@ -390,7 +399,7 @@ export class Sound {
     }
 
     /**
-     * The voices sounding now (not paused, not ended). For pausing a bus's voices with the game, and the ducking
+     * The voices sounding now (not paused, not ended). For pausing a bus's voices with the application, and the ducking
      * pass, which weighs each by {@link voiceLevel}.
      */
     public playingVoices(): number[] {

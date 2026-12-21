@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LightNode, applyPreset, lightPresetsFor, type LightPreset } from 'cleo'
+import { DEFAULT_RENDER_LAYER, LightNode, applyPreset, ignoredSuns, lightBakes, lightPresetsFor, resolveViewSun, type LightPreset } from 'cleo'
 import { useEventBus } from '../../EventBusContext';
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, ColorInput, PresetMenu, Hint, readableLightColor, rgb01ToHex } from '@cleo/app-kit/ui'
@@ -15,6 +15,28 @@ export { ColorInput };
 // them show follows the light's kind, and its scene's dimension (in 2D: Height, no shadows or baking). The card adds
 // what no type says: the presets (2D ones in a 2D scene), the bake warnings, and the way back to physical units for
 // a light converted from the old falloff.
+
+/**
+ * Why a directional light lights nothing in some views: each camera shades with one directional light, of those it
+ * is lit by (Camera.lightMask) the first that casts shadows, else the first. Null when every camera it could light
+ * shades with it (or it is not directional).
+ */
+function sunLeftOutBy(node: LightNode): string | null {
+  const scene = node.scene
+  if (node.type !== 'directional' || !scene) return null
+  const views: { name: string; mask: number }[] = [{ name: "Studio's view", mask: -1 }]
+  for (const camera of scene.cameras) if (!camera.isEditorOwned) views.push({ name: camera.name, mask: camera.lightMask })
+  const out: string[] = []
+  let sun: LightNode | null = null
+  for (const v of views) {
+    if (!ignoredSuns(scene.lights, v.mask).includes(node)) continue
+    out.push(v.name)
+    sun ??= resolveViewSun(scene.lights, v.mask)
+  }
+  if (!out.length || !sun) return null
+  const who = out.length <= 3 ? out.join(', ') : `${out.length} cameras`
+  return `A camera shades with one directional light, and ${sun.name} is the sun of ${who}: this one does not light ${out.length === 1 ? 'it' : 'them'}. Put this light on a render layer of its own (Node Information ▸ Render layers) for the cameras lit by that layer${(node.renderLayers & DEFAULT_RENDER_LAYER) ? ', or remove one of the two' : ''}.`
+}
 
 export default function LightEditor(props: {node: LightNode}) {
   const eventEmitter = useEventBus();
@@ -55,6 +77,11 @@ export default function LightEditor(props: {node: LightNode}) {
   const probeBake = useProbeBakeStatus(props.node.scene);
   const staleProbes = probeBake.probesOf(props.node);
   const probeBakeStale = lightBakeWarning(props.node, staleProbes);
+  // A camera shades with ONE directional light, its sun (render/viewSun.ts): this one is left out of the cameras
+  // that are lit by another too. Which cameras: the scene's own, and Studio's view, which is lit by every layer.
+  const leftOutBy = sunLeftOutBy(props.node)
+  // Set to bake, but not on the Default render layer: no probe or GI Volume takes it.
+  const bakeSkipped = !flat && props.node.bake && !lightBakes(props.node)
 
   return (
     <Collapsable title='Light' icon={<LightIcon />} iconColor={iconColor} persistKey='light'
@@ -81,8 +108,11 @@ export default function LightEditor(props: {node: LightNode}) {
         </>}
       </DeclaredSection>
       <DeclaredSection node={props.node} title='2D' />
+      {leftOutBy && <Hint className='mb-2 text-warning'>{leftOutBy}</Hint>}
       <DeclaredSection node={props.node} title='Shadows' />
-      <DeclaredSection node={props.node} title='Baking' />
+      <DeclaredSection node={props.node} title='Baking'>
+        {bakeSkipped && <Hint className='mt-1 text-warning'>Only lights on the Default render layer bake: this one is not, so no probe or GI Volume takes it. It lights only the cameras lit by its layers.</Hint>}
+      </DeclaredSection>
       <DeclaredSection node={props.node} title='Cone' />
       <DeclaredSection node={props.node} title='Emitter' />
       <DeclaredSection node={props.node} title='Source' />

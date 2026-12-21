@@ -62,7 +62,7 @@ export function SnapshotBar({ mixer, edit }: SnapshotBarProps) {
 
   return (
     <div className={JOINED_GROUP_CLASS}>
-      <span className='flex items-center px-1.5 text-dim' title='Snapshots: saved mixes a game crossfades between'>
+      <span className='flex items-center px-1.5 text-dim' title='Snapshots: saved mixes an application crossfades between'>
         <span className='block h-3.5 w-3.5'><SnapshotIcon /></span>
       </span>
       <select className={cn(JOINED_DIVIDER_CLASS, 'max-w-[150px] bg-transparent px-1 text-ui-xs outline-none')} value={active ?? ''}

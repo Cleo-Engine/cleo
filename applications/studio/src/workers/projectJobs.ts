@@ -3,9 +3,13 @@
 // projectWorker.ts or inline. Scene.serialize() and buildScriptsSource() stay with the caller.
 
 import JSZip from 'jszip';
-import { packGameBin, packGameBinCompressed } from '../features/publish/pack';
+import { packDataBinV3, packDataBinV3ForPlay } from '../features/publish/pack';
 import { encodeChunk } from '../features/publish/chunkCodec';
 import { convertTexturesToWebp, type WebpCache } from '../features/publish/losslessTextures';
+import { convertTexturesToKtx2, ktx2ContextOf, loadBasisEncoder, type Ktx2Cache, type Ktx2Outcome } from '../features/publish/ktx2Textures';
+// The Basis Universal encoder (features/publish/basis/), fetched the first time a publish has a texture to encode.
+import basisEncoderJsUrl from '../features/publish/basis/basis_encoder.js?url';
+import basisEncoderWasmUrl from '../features/publish/basis/basis_encoder.wasm?url';
 import { obfuscateScripts } from '../features/publish/obfuscate';
 import { idbSet, idbStoreGet, idbStorePrune, idbStoreSet, PUBLISH_CACHE_STORE } from '@cleo/app-kit/utils/idb';
 import { putPlaySession } from '../features/playWindow/sessionStore';
@@ -16,16 +20,20 @@ import { BundleSource, bundleEntries, readBundle } from '../utils/bundleRead';
 import { simplify, type SimplifyBuffers } from '../utils/simplify';
 import { encodeAsset, sha256Hex, type AssetInput } from '../utils/folder/codec';
 
-// The files that make up a published game: index.html + the player's modules (game.js, physics-worker.js and
-// the chunks/ the game needs) + game.scripts.js + game.bin. All game DATA lives in the single binary; scripts
-// stay a separate real <script> file so they load as native functions with no eval.
+// The files that make up a published application: index.html + the player's modules (app.js, physics-worker.js and
+// the chunks/ the application needs) + app.scripts.js + data.bin and the packs/ beside it. All application DATA lives
+// in data.bin (an index) and its pack files (features/publish/pack.ts, layout version 3); scripts stay a separate real
+// <script> file so they load as native functions with no eval.
 export interface PublishFiles {
   indexHtml: string;
-  /** The player+engine modules (static), by their path in the game's folder: game.js, chunks/x-1a2b.js... */
+  /** The player+engine modules (static), by their path in the application's folder: app.js, chunks/x-1a2b.js... */
   playerFiles: Record<string, string>;
-  gameBin: ArrayBuffer; // all game data, binary-packed
-  scriptsJs: string;   // per-game scripts as real functions (game.scripts.js)
-  /** The game's icon (features/publish/gameIcons.ts), when the project has one: icon.png and icon.ico. */
+  /** data.bin: the index of the application's data (features/publish/pack.ts, layout version 3). */
+  dataBin: ArrayBuffer;
+  /** The pack files that data is in, each by its path beside data.bin: `packs/<hash>.bin`. */
+  packs: { file: string; bytes: ArrayBuffer }[];
+  scriptsJs: string;   // per-application scripts as real functions (app.scripts.js)
+  /** The application's icon (features/publish/appIcons.ts), when the project has one: icon.png and icon.ico. */
   icons?: { png: ArrayBuffer; ico: ArrayBuffer };
   /**
    * What the page's splash shows (features/publish/splashFiles.ts), by its path beside index.html: Cleo's logo
@@ -34,7 +42,7 @@ export interface PublishFiles {
    */
   images?: Record<string, ArrayBuffer>;
   /**
-   * CREDITS.txt: who made the downloaded assets the game ships, under which license (features/assetSources/
+   * CREDITS.txt: who made the downloaded assets the application ships, under which license (features/assetSources/
    * credits.ts). Absent when it ships none that came from an asset source.
    */
   credits?: string;
@@ -43,7 +51,7 @@ export interface PublishFiles {
 /** Player templates are fetched same-origin on the main thread and handed to the job. */
 export interface PlayerTemplates {
   indexHtml: string;
-  /** The player modules this game ships, by path (see publishClient.loadPlayerTemplates). */
+  /** The player modules this application ships, by path (see publishClient.loadPlayerTemplates). */
   files: Record<string, string>;
 }
 
@@ -58,7 +66,7 @@ export type ProjectJob =
       templates: PlayerTemplates;
       /** When true the job also zips the result and returns only the archive bytes. */
       zip: boolean;
-      /** The game's icon files, shipped beside index.html. */
+      /** The application's icon files, shipped beside index.html. */
       icons?: { png: ArrayBuffer; ico: ArrayBuffer };
       /** The splash's image files (PublishFiles.images). */
       images?: Record<string, ArrayBuffer>;
@@ -68,8 +76,8 @@ export type ProjectJob =
   | { kind: 'exportBundle'; bundle: BundleData }
   | { kind: 'importBundle'; buffer: ArrayBuffer }
   /**
-   * Play in window: pack the built game and leave it in the play-session store for the game window
-   * (features/playWindow/sessionStore.ts). The bytes are written HERE, not handed back: a packed game can
+   * Play in window: pack the built application and leave it in the play-session store for the application window
+   * (features/playWindow/sessionStore.ts). The bytes are written HERE, not handed back: a packed application can
    * be hundreds of megabytes, and the main thread has no use for them.
    */
   | { kind: 'playPack'; data: any; sessionId: string }
@@ -144,17 +152,26 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>, progres
   const warnings: string[] = [];
   const notes: string[] = [];
 
-  // A publish ships compressed, losslessly: opaque PNG textures as lossless WebP when that is smaller and decodes
-  // to the same pixels (publish/losslessTextures.ts), then every chunk of game.bin compressed on its own
-  // (pack.ts, version 2). Scripts were already stripped from `data` by the caller (extractScripts). Both steps
-  // mutate `data` (texture bytes, geometry -> refs), which is safe: it is the worker's own structured-clone copy.
+  // A publish ships compressed: textures the GPU samples as KTX2 (Basis Universal, publish/ktx2Textures.ts, each
+  // per its Compression setting), what is left of the PNGs as lossless WebP when that is smaller and decodes to the
+  // same pixels (publish/losslessTextures.ts), then every chunk of data.bin compressed on its own (pack.ts,
+  // version 2). Scripts were already stripped from `data` by the caller (extractScripts). Every step mutates `data`
+  // (texture bytes, geometry -> refs), which is safe: it is the worker's own structured-clone copy.
   const textures = Array.isArray(job.data?.textureBytes) ? job.data.textureBytes : [];
+  const ktx2 = await convertTexturesToKtx2(textures, ktx2ContextOf(job.data), publishKtx2Cache(),
+    () => loadBasisEncoder(basisEncoderJsUrl, basisEncoderWasmUrl),
+    (done, total) => progress?.(`Encoding textures for the GPU (${done}/${total})`))
+    .catch((e: unknown) => { warnings.push(`Textures were not encoded for the GPU, so they ship as images: ${(e as Error)?.message ?? e}`); return null; });
+  if (ktx2?.encoded) notes.push(ktx2Note(ktx2));
   const webpSaved = await convertTexturesToWebp(textures, publishWebpCache(),
     (done, total) => progress?.(`Compressing textures (${done}/${total})`)).catch(() => 0);
   progress?.('Compressing meshes and data');
-  const { buffer: gameBin, stats } = await packGameBinCompressed(job.data, encodeChunk);
+  const packed = await packDataBinV3(job.data, encodeChunk);
+  const { buffer: dataBin, stats } = packed;
+  // Each pack its own buffer, so each is transferred, not copied (and none is a view onto a larger one).
+  const packs = packed.packs.map(p => ({ file: p.file, bytes: ownBuffer(p.bytes) }));
   progress?.('Obfuscating scripts');
-  notes.push(compressionNote(stats.bytes, stats.decodedBytes, webpSaved));
+  notes.push(compressionNote(stats.bytes, stats.decodedBytes, webpSaved, packs.length, dataBin.byteLength));
 
   const { code: scriptsJs, warning } = await obfuscateScripts(job.scriptsSource);
   if (warning) warnings.push(warning);
@@ -162,21 +179,23 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>, progres
   const files: PublishFiles = {
     indexHtml: job.templates.indexHtml,
     playerFiles: job.templates.files,
-    gameBin,
+    dataBin,
+    packs,
     scriptsJs,
     ...(job.icons ? { icons: job.icons } : {}),
     ...(job.images ? { images: job.images } : {}),
     ...(job.credits ? { credits: job.credits } : {}),
   };
 
-  if (!job.zip) return { result: { kind: 'publish', files, warnings, notes }, transfer: [gameBin] };
+  if (!job.zip) return { result: { kind: 'publish', files, warnings, notes }, transfer: [dataBin, ...packs.map(p => p.bytes)] };
 
-  // Text is DEFLATEd in the archive; game.bin (its chunks already compressed) and the images are stored.
+  // Text is DEFLATEd in the archive; data.bin (its chunks already compressed) and the images are stored.
   const archive = new JSZip();
   archive.file('index.html', files.indexHtml, ZIP_TEXT);
   for (const [file, text] of Object.entries(files.playerFiles)) archive.file(file, text, ZIP_TEXT);
-  archive.file('game.scripts.js', files.scriptsJs, ZIP_TEXT);
-  archive.file('game.bin', gameBin, ZIP_STORE);
+  archive.file('app.scripts.js', files.scriptsJs, ZIP_TEXT);
+  archive.file('data.bin', dataBin, ZIP_STORE);
+  for (const p of packs) archive.file(p.file, p.bytes, ZIP_STORE);
   if (job.icons) {
     archive.file('icon.png', job.icons.png, ZIP_STORE);
     archive.file('icon.ico', job.icons.ico, ZIP_STORE);
@@ -196,47 +215,76 @@ const ZIP_STORE = { compression: 'STORE' } as const;
 /** A splash file's archive entry: stored when it is compressed already (an image), DEFLATEd otherwise (a font, a licence). */
 const zipOptionsFor = (file: string) => (/\.(png|jpe?g|webp|gif|avif|ico)$/i.test(file) ? ZIP_STORE : ZIP_TEXT);
 
-/** A cached WebP is forgotten once no publish has used it for this long. */
-const WEBP_CACHE_DAYS = 60;
+/** A cached encoding is forgotten once no publish has used it for this long. */
+const PUBLISH_CACHE_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** One remembered conversion: the WebP (null: the PNG does not convert) and when a publish last used it. */
-interface CachedWebp { webp: Uint8Array | null; used: number }
+/**
+ * One remembered conversion, under the field of its kind (`webp`, `ktx2`): the bytes (null: the texture does not
+ * convert) and when a publish last used it. Both kinds share one store; their keys never collide (ktx2CacheKey ends in
+ * the encoder's version).
+ */
+type CachedEncoding<F extends string> = { [K in F]: Uint8Array | null } & { used: number };
+
+/** Prunes the shared store at most once per publish, whichever cache is read first. */
+let prunedAt = 0;
 
 /**
- * The lossless-WebP cache of publishes, in IndexedDB: a texture is encoded once, not on every publish. An entry is
- * re-stamped when used at most once a day, and entries unused for {@link WEBP_CACHE_DAYS} are dropped once per
- * publish. Any failure (no IndexedDB in this context, quota) only means encoding again.
+ * A publish cache in IndexedDB: a texture is encoded once, not on every publish. An entry is re-stamped when used at
+ * most once a day, and entries unused for {@link PUBLISH_CACHE_DAYS} are dropped once per publish. Any failure (no
+ * IndexedDB in this context, quota) only means encoding again.
  */
-function publishWebpCache(): WebpCache {
+function publishCache<F extends string>(field: F): { get(key: string): Promise<Uint8Array | null | undefined>; set(key: string, value: Uint8Array | null): Promise<void> } {
   const now = Date.now();
-  let pruned = false;
   const prune = () => {
-    if (pruned) return;
-    pruned = true;
-    void idbStorePrune(PUBLISH_CACHE_STORE, v => !((v as CachedWebp)?.used > now - WEBP_CACHE_DAYS * DAY_MS)).catch(() => {});
+    if (prunedAt > now - 60_000) return;
+    prunedAt = now;
+    void idbStorePrune(PUBLISH_CACHE_STORE, v => !(((v as { used?: number })?.used ?? 0) > now - PUBLISH_CACHE_DAYS * DAY_MS)).catch(() => {});
   };
   return {
     async get(key) {
       prune();
-      const hit = await idbStoreGet<CachedWebp>(PUBLISH_CACHE_STORE, key);
-      if (!hit || !('webp' in hit)) return undefined;
+      const hit = await idbStoreGet<CachedEncoding<F>>(PUBLISH_CACHE_STORE, key);
+      if (!hit || !(field in hit)) return undefined;
       if (hit.used < now - DAY_MS) await idbStoreSet(PUBLISH_CACHE_STORE, key, { ...hit, used: now }).catch(() => {});
-      return hit.webp;
+      return hit[field];
     },
-    async set(key, webp) {
-      await idbStoreSet(PUBLISH_CACHE_STORE, key, { webp, used: now } satisfies CachedWebp);
+    async set(key, value) {
+      await idbStoreSet(PUBLISH_CACHE_STORE, key, { [field]: value, used: now });
     },
   };
 }
 
-/** The log line of what compression saved: game.bin's size against its uncompressed size, and the WebP share. */
-function compressionNote(bytes: number, decodedBytes: number | undefined, webpSaved: number): string {
+/** The lossless-WebP cache of publishes. */
+const publishWebpCache = (): WebpCache => publishCache('webp');
+/** The KTX2 cache of publishes: a 2048 texture takes seconds to encode. */
+const publishKtx2Cache = (): Ktx2Cache => publishCache('ktx2');
+
+/** The log line of what GPU encoding did: how many textures, and their size against the images they replaced. */
+function ktx2Note(outcome: Ktx2Outcome): string {
+  const mb = (n: number) => `${(n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 2 : 1)} MB`;
+  const s = outcome.encoded === 1 ? '' : 's';
+  return `${outcome.encoded} texture${s} encoded for the GPU (KTX2): ${mb(outcome.ktx2Bytes)} in place of ${mb(outcome.imageBytes)} of images`;
+}
+
+/**
+ * The log line of what compression saved: the application's data (data.bin and its packs) against its uncompressed
+ * size, and the WebP share.
+ */
+function compressionNote(bytes: number, decodedBytes: number | undefined, webpSaved: number, packs: number, indexBytes: number): string {
   const mb = (n: number) => `${(n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 2 : 1)} MB`;
   const before = (decodedBytes ?? bytes) + webpSaved;
   const saved = before > 0 ? Math.round((1 - bytes / before) * 100) : 0;
   const webp = webpSaved > 0 ? `, ${mb(webpSaved)} of it from textures re-encoded as lossless WebP` : '';
-  return `game.bin is ${mb(bytes)}, ${saved}% smaller than uncompressed (${mb(before)})${webp}`;
+  const kb = `${Math.max(1, Math.round(indexBytes / 1024))} KB`;
+  return `The application's data is ${mb(bytes)} (data.bin ${kb} and ${packs} pack file${packs === 1 ? '' : 's'}), ${saved}% smaller than uncompressed (${mb(before)})${webp}`;
+}
+
+/** `bytes` as an ArrayBuffer of exactly its own length: copied only when it is a view onto a larger one. */
+function ownBuffer(bytes: Uint8Array): ArrayBuffer {
+  return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+    ? bytes.buffer as ArrayBuffer
+    : bytes.slice().buffer as ArrayBuffer;
 }
 
 // Zip up a fully-gathered bundle; which entries it is made of is bundleRead.ts's business.
@@ -320,10 +368,10 @@ export async function runJob(job: ProjectJob, progress?: JobProgress): Promise<J
       return runImportBundle(job);
 
     case 'playPack': {
-      // Scripts stay in the data as source (no extractScripts): the game window compiles them, as editor
-      // Play does. packGameBin mutates `data`, which is safe on the worker's own structured-clone copy; on
+      // Scripts stay in the data as source (no extractScripts): the application window compiles them, as editor
+      // Play does. Packing mutates `data`, which is safe on the worker's own structured-clone copy; on
       // the inline fallback it is the caller's throwaway build.
-      const { buffer } = packGameBin(job.data);
+      const { buffer } = await packDataBinV3ForPlay(job.data);
       await putPlaySession(job.sessionId, new Blob([buffer]));
       return { result: { kind: 'playPack', bytes: buffer.byteLength }, transfer: [] };
     }

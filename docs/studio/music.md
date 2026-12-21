@@ -2,7 +2,7 @@
 
 **Music** is adaptive: **stems** that play together on one clock, cut into **sections** that loop or lead
 on, with rules for moving between them on the beat, the bar or a section's end, **stingers** laid over the top, and
-**event tracks** whose events fire on channels of their own. A game moves the music with the play (calm, then combat
+**event tracks** whose events fire on channels of their own. An application moves the music with the play (calm, then combat
 on the next bar), and its scripts follow the music in turn (a light that pulses on each beat, a door that opens on the
 drop, a light show on its own channel).
 
@@ -36,16 +36,19 @@ stay through leaving the tab (another tab, a Play) and coming back.
 the music where it is), ■ stops and puts the cursor back where the playback began, and the buttons either side move the
 cursor to the start, back or forward a beat, and to the end. A click on the ruler plays from there; its right-click can
 just move the cursor there. The readout shows the time and the bar and beat. Click a section's button to move to it as
-the music's [transitions](#transitions) say, just as a game would, or to play from it when it is silent. Click a
+the music's [transitions](#transitions) say, just as an application would, or to play from it when it is silent. Click a
 stinger to lay it over the music. **Intensity** previews which stems an intensity brings in. With **Follow** on, the
 view scrolls to keep the playhead in sight.
 
-**Zooming.** The mouse wheel over the arrangement zooms about the pointer (Shift+wheel scrolls sideways); − and +
-zoom about the middle, and the fit button shows the whole music.
+**Zooming.** The mouse wheel over the arrangement zooms about the pointer; a right-drag pans it (so do a sideways
+swipe and Shift+wheel); − and + zoom about the middle, and the fit button shows the whole music.
+
+**Picking several.** Ctrl + click (Cmd on a Mac) adds a section, an event, or a tempo or meter change to the selection,
+or takes it out. Dragging one of them moves them all, and **Delete** deletes them all.
 
 **Events.** In the event track lanes: click an empty spot for an event (named as the track's last one), drag along a lane
-for one that lasts, drag events to move them in time and across lanes (to another track), Shift-click or Shift-drag to
-select several. Drag an event's right edge to make it last (a moment becomes one that lasts), and a lasting event's left
+for one that lasts, drag events to move them in time and across lanes (to another track), Ctrl-click (or Shift-click)
+or Shift-drag to select several. Drag an event's right edge to make it last (a moment becomes one that lasts), and a lasting event's left
 edge to move its start, its end kept. With **Snap** on, all of it lands on the grid; off, anywhere.
 
 **Menus.** Right-click a part of the arrangement for what can be done to it:
@@ -62,7 +65,7 @@ edge to move its start, its end kept. With **Snap** on, all of it lands on the g
 
 | Setting | Meaning |
 |---|---|
-| **Intensity** | 0 to 100%: hear the stems that have an intensity range at this intensity, as a game sets `music.intensity`. |
+| **Intensity** | 0 to 100%: hear the stems that have an intensity range at this intensity, as an application sets `music.intensity`. |
 | **Snap** | On: events land on the grid of the division beside it, a whole beat down to an eighth of one, or a third or a sixth for triplets. Off: anywhere. Sections always span whole bars. |
 | **Metronome** | A tick on every beat while the music plays, the first of each bar higher. |
 | **Onsets** | Marks on each stem where a sound in it starts, to line beats and events up with. |
@@ -79,7 +82,7 @@ is open.
 | **Home** / **End** | The cursor to the start / the end of the last section |
 | **,** / **.** | The cursor back / forward a beat |
 | **Esc** | Select nothing |
-| **Delete** | Delete the selected events, the selected section, or the selected tempo or meter change |
+| **Delete** | Delete the selected events, the selected sections, or the selected tempo and meter changes |
 | **Ctrl+D** | Duplicate the selected events, or the selected section |
 | **Ctrl+A** | Select every event |
 | **←** / **→** | Nudge the selected events a grid step (a sixteenth of a beat with Snap off; **Shift**: a bar) |
@@ -88,7 +91,9 @@ is open.
 | **M** | Metronome on / off |
 | **F** | Follow on / off |
 | **+** / **−** / **0** | Zoom in / out / to fit |
-| **Wheel** | Zoom about the pointer (**Shift**+wheel scrolls sideways) |
+| **Wheel** | Zoom about the pointer |
+| **Right-drag** | Pan along the music (so do a sideways swipe and **Shift**+wheel) |
+| **Ctrl+click** | Add a section, an event, or a tempo or meter change to the selection, or take it out |
 
 ### Clock
 
@@ -126,7 +131,7 @@ The events selected in the event track lanes: one to set exactly, or several to 
 | **Beat** | The music beat it is on, from 0 at bar 1. |
 | **Track** | The track it is in, and so the channel it fires on. |
 | **Length** | Beats it lasts, passed on with it (as `length`, and `duration` in seconds); 0 for a moment. |
-| **Value** | A value of the game's own passed on with it: a number when it reads as one (`3`, `0.5`), else the text (`red`). |
+| **Value** | A value of the application's own passed on with it: a number when it reads as one (`3`, `0.5`), else the text (`red`). |
 
 ### Stems
 
@@ -189,7 +194,7 @@ keeps one tempo and one meter throughout. They are added, moved and set in the m
 
 An event track is a lane of the music's own events, sent on one event channel: a light show on `lights`, enemy spawns
 on `enemies`, camera shakes on `camera`. Each event sits at a music beat (fractional: 4.5 is halfway between the fifth
-and sixth beat), has a name, and may last some beats or carry a value of the game's own (a colour, an intensity, which
+and sixth beat), has a name, and may last some beats or carry a value of the application's own (a colour, an intensity, which
 enemy). As the music passes an event, it fires by its name on its track's channel, at the Music node, as the player
 hears it. A track with no channel fires on the Music node's own.
 
@@ -205,7 +210,7 @@ An event follows the music: a looping section fires its events on every pass, an
 that section's. An event's name can say a channel of its own (`fx:Burst`), as an animation marker's can. Each carries
 `{ event, track, music, section, bar, beat, musicBeat, time, value, length, duration, node }`.
 
-A game whose play keeps time with the music (a press on the beat, cues to hit as they come) lays those cues out as
+An application whose play keeps time with the music (a press on the beat, cues to hit as they come) lays those cues out as
 events too, and times the player's presses against the music's clock: see
 [The music clock](../scripting/audio.md#the-music-clock).
 
@@ -215,7 +220,7 @@ Music node's channel, so `@onEvent('music:Drop')` still hears the marker named D
 ## The Music node
 
 **Audio ▸ Music** adds one. Pick the music in its card (or drop a `.music` from the Assets panel; the pencil opens it, or
-makes a new one); ▶ and ■ hear it, and each section's button moves to it, outside Play too. While the game plays, the
+makes a new one); ▶ and ■ hear it, and each section's button moves to it, outside Play too. While the application plays, the
 header shows the section and bar heard.
 
 | Setting | Meaning |
@@ -223,7 +228,7 @@ header shows the section and bar heard.
 | **Play on start** | Start when the scene begins playing. |
 | **Volume** | Its level over every stem and stinger. |
 | **Intensity** | Which stems with an intensity range are heard. |
-| **Pauses with game** | Holds while the game is paused, and goes on from the same place. Off: it plays on under a pause menu. |
+| **Pauses with application** | Holds while the application is paused, and goes on from the same place. Off: it plays on under a pause menu. |
 | **Channel** | The event channel it fires on. Empty: `music`. Give two pieces of music that play at once a channel each to keep their events apart. |
 
 ## Events
@@ -251,7 +256,7 @@ The music's clock as heard, and presses against it, are in [Audio](../scripting/
 
 ## Publishing
 
-A Music node carries its music, and its stems' and stingers' samples ship with the game. A movie render does not record
+A Music node carries its music, and its stems' and stingers' samples ship with the application. A movie render does not record
 music yet.
 
 ## See also

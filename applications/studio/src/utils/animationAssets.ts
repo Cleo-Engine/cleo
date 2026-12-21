@@ -28,10 +28,16 @@ export type StoredClipEdit =
   | { kind: 'inPlace'; strip?: 'xz' | 'all' | 'y'; keepYaw?: boolean; upAxis?: 'x' | 'y' | 'z'; enabled?: boolean }
   | { kind: 'timeScale'; scale?: number; duration?: number; enabled?: boolean }
 
+/**
+ * A run of a stored clip's keys. Plain numbers in every file; in the editor's library a long run is a typed array of
+ * the same values, kept off the JavaScript heap (animationStore.ts `typedAnimationKeys`). Read it by index.
+ */
+export type ClipKeys = number[] | Float32Array | Float64Array
+
 /** {@link Animation}, restated structurally so this module stays engine-free. */
 export type StoredClip = {
   name: string
-  samplers: { input: number[]; output: number[]; interpolation: string }[]
+  samplers: { input: ClipKeys; output: ClipKeys; interpolation: string }[]
   channels: { samplerIndex: number; targetNodeIndex: number; targetPath: string }[]
   /**
    * Drive the character from this clip's root motion at RUNTIME. Mutually exclusive with an `inPlace`
@@ -156,15 +162,26 @@ export function buildAnimationAsset(name: string, clips: StoredClip[], sourceSki
  * fork the asset the moment anyone mirrored a clip, and hand the artist a silent duplicate. Save/dirty
  * tracking does see edits: `assetHash.ts` hashes the whole record.
  */
+const q = (n: number) => (Math.abs(n) < 1e-6 ? 0 : Math.round(n * 1e5) / 1e5)
+
+/**
+ * The keys rounded and joined. Never `keys.map(q)`: on a Float32Array that map writes each rounded value back into a
+ * float32, and the same clip would print differently held typed than held plain.
+ */
+function roundedKeys(keys: ArrayLike<number>): string {
+  const out: number[] = new Array(keys.length)
+  for (let i = 0; i < keys.length; i++) out[i] = q(keys[i])
+  return out.join(',')
+}
+
 export function clipFingerprint(clip: StoredClip): string {
-  const q = (n: number) => (Math.abs(n) < 1e-6 ? 0 : Math.round(n * 1e5) / 1e5)
-  const samplers = clip.samplers.map(s => `${s.interpolation}|${s.input.map(q).join(',')}|${s.output.map(q).join(',')}`)
+  const samplers = clip.samplers.map(s => `${s.interpolation}|${roundedKeys(s.input)}|${roundedKeys(s.output)}`)
   const channels = clip.channels
     .map(c => `${c.samplerIndex}:${c.targetNodeIndex}:${c.targetPath}`)
     .sort()   // channel ORDER is not meaningful; two files can emit the same set in a different order
   // Morph curves are content too: without them every clip of curves alone (a face's) reads as the same empty clip
   // and an import collapses them into one. Only appended when present, so a clip without curves keeps its print.
-  const curves = (clip.curves ?? []).map(c => `${c.name}|${c.interpolation}|${c.input.map(q).join(',')}|${c.output.map(q).join(',')}`).sort()
+  const curves = (clip.curves ?? []).map(c => `${c.name}|${c.interpolation}|${roundedKeys(c.input)}|${roundedKeys(c.output)}`).sort()
   return `${channels.join(';')}#${samplers.join(';')}${curves.length ? `#${curves.join(';')}` : ''}`
 }
 
@@ -173,10 +190,52 @@ export function assetFingerprint(asset: Pick<AnimationAsset, 'clips'>): string {
   return asset.clips.map(clipFingerprint).sort().join('||')
 }
 
-/** An existing asset holding exactly these clips, or undefined. Used to avoid a second copy on re-import. */
+/**
+ * What a clip's fingerprint covers, read at a few keys only: its channels, each sampler's interpolation, key counts,
+ * last key time and first, middle and last values, its curves' names and key counts. Two clips with the same
+ * fingerprint always have the same shape (the values are rounded as the fingerprint rounds them), so a different
+ * shape rules a match out without reading every key. The values are what tell apart two takes of one length on one
+ * skeleton, which would otherwise all have one shape.
+ */
+function clipShape(clip: StoredClip): string {
+  const channels = clip.channels.map(c => `${c.samplerIndex}:${c.targetNodeIndex}:${c.targetPath}`).sort()
+  const at = (a: ArrayLike<number>, i: number) => (a.length ? q(a[Math.min(a.length - 1, Math.max(0, i))]) : '')
+  const samplers = clip.samplers.map(s =>
+    `${s.interpolation}:${s.input.length}:${s.output.length}:${at(s.input, s.input.length - 1)}:${at(s.output, 0)}:${at(s.output, s.output.length >> 1)}:${at(s.output, s.output.length - 1)}`)
+  const curves = (clip.curves ?? []).map(c => `${c.name}:${c.interpolation}:${c.input.length}:${c.output.length}`).sort()
+  return `${channels.join(';')}#${samplers.join(';')}${curves.length ? `#${curves.join(';')}` : ''}`
+}
+
+/** {@link clipShape} of a whole asset, its clips as a set like {@link assetFingerprint}. */
+export function assetShape(asset: Pick<AnimationAsset, 'clips'>): string {
+  return asset.clips.map(clipShape).sort().join('||')
+}
+
+// Keyed on the asset's clip LIST, which a record keeps until its clips change: an edit writes a new record with a new
+// list (`editSharedClip`), and a record copied for another field (`{ ...asset, rigId }`) keeps the list and its prints.
+const shapes = new WeakMap<readonly StoredClip[], string>()
+const prints = new WeakMap<readonly StoredClip[], string>()
+const cached = (map: WeakMap<readonly StoredClip[], string>, clips: StoredClip[], make: (a: { clips: StoredClip[] }) => string) => {
+  let v = map.get(clips)
+  if (v === undefined) { v = make({ clips }); map.set(clips, v) }
+  return v
+}
+
+/**
+ * An existing asset holding exactly these clips, or undefined. Used to avoid a second copy on re-import.
+ *
+ * Compared by shape first: a fingerprint reads every key of every clip, and building one for each asset in the
+ * library, for every file of a batch, was what froze Studio for seconds after a batch import's Add. Only an asset of
+ * the same shape is fingerprinted, once, and the files' own fingerprint only when there is such an asset.
+ */
 export function findEquivalentAnimation(assets: AnimationAsset[], clips: StoredClip[]): AnimationAsset | undefined {
-  const want = assetFingerprint({ clips })
-  return assets.find(a => assetFingerprint(a) === want)
+  const shape = cached(shapes, clips, assetShape)
+  let want: string | undefined
+  return assets.find(a => {
+    if (cached(shapes, a.clips, assetShape) !== shape) return false
+    want ??= cached(prints, clips, assetFingerprint)
+    return cached(prints, a.clips, assetFingerprint) === want
+  })
 }
 
 /**

@@ -10,7 +10,7 @@ const mem = new Map<string, string>();
 };
 
 import { Camera, CameraNode } from 'cleo';
-import { bookmarkOf, clearBookmarks, goToBookmark, listBookmarks, storeBookmark, subscribeBookmarks, viewScopeKey } from '../src/features/viewport/cameraBookmarks';
+import { bookmarkOf, clearBookmarks, goToBookmark, listBookmarks, placeAtView, storeBookmark, subscribeBookmarks, viewScopeKey } from '../src/features/viewport/cameraBookmarks';
 import { setActiveProjectId } from '../src/utils/projectScope';
 
 // Camera bookmarks (Ctrl+1..9 / 1..9, View ▸ Saved Views). A view saved facing away from +Z used to come back folded
@@ -26,6 +26,26 @@ const camera = (rotation: [number, number, number]) => {
 const forwardOf = (node: CameraNode) => Array.from(node.worldForward).map(v => Math.round(v * 1e4) / 1e4);
 
 beforeEach(() => { mem.clear(); setActiveProjectId('test-project'); });
+
+describe('Move to View', () => {
+  it('puts a camera under a moved, turned and scaled parent where the view is, looking the same way', () => {
+    const parent = new CameraNode('rig', new Camera({ type: 'perspective' }));
+    parent.setPosition([1, 2, 3]);
+    parent.setRotation([0, 30, 10]);
+    parent.setScale([2, 2, 2]);
+    const shot = new CameraNode('shot', new Camera({ type: 'perspective', fov: 35 }));
+    parent.addChild(shot);
+    const view = camera([-20, 140, 0]);
+    view.setPosition([7, 4, -2]);
+
+    placeAtView(shot, view);
+
+    const near = (a: ArrayLike<number>) => Array.from(a).map(v => Math.round(v * 1e4) / 1e4);
+    expect(near(shot.worldPosition)).toEqual(near(view.worldPosition));
+    expect(forwardOf(shot)).toEqual(forwardOf(view));
+    expect(shot.camera.type === 'perspective' && shot.camera.fov).toBe(35);
+  });
+});
 
 describe('going back to a saved view', () => {
   for (const yaw of [-135, 180, 120, 45]) {

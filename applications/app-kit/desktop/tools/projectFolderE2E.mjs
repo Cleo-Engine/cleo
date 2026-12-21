@@ -86,11 +86,11 @@ async function main() {
   })
   const played = await runCli('play')
   check('npm run play starts Play in window', played.code === 0 && /Playing in a window/.test(played.out), played.out)
-  const gameWindow = await until(async () => {
+  const appWindow = await until(async () => {
     const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
     return list.some(t => String(t.url).includes('play.html'))
   }, 60000)
-  check('a game window opens', gameWindow)
+  check('a game window opens', appWindow)
   const debugged = await runCli('play', '--debug')
   check('npm run debug reports the VS Code debug port', debugged.code === 0 && /port \d+/.test(debugged.out), debugged.out)
 

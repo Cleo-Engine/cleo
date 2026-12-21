@@ -14,10 +14,10 @@ interface Fake {
   log: string[];
   logs: { kind: string; entry: any }[];
   notices: string[];
-  /** Deliver a message from the game. */
+  /** Deliver a message from the application. */
   deliver(message: any): void;
-  /** Fire the lock watch: the page holding the game lock is gone. */
-  releaseGameLock(): void;
+  /** Fire the lock watch: the page holding the application lock is gone. */
+  releaseAppLock(): void;
   windowEvent(event: 'closed' | 'crashed', detail?: string): void;
   advance(ms: number): void;
   ownerHeld: boolean;
@@ -30,13 +30,13 @@ function fakeEnv(options: { popups?: boolean; locks?: boolean; pack?: (data: any
   const timers: { at: number; fn: () => void; id: number }[] = [];
   let timerId = 0;
   let onMessage: ((m: unknown) => void) | null = null;
-  let gameGone: (() => void)[] = [];
+  let appGone: (() => void)[] = [];
   let windowCb: ((id: string, e: 'closed' | 'crashed', d?: string) => void) | null = null;
   let session = '';
   const fake: Fake = {
     sent: [], log: [], logs: [], notices: [], ownerHeld: false, dropped: [], packed: [],
     deliver: m => onMessage?.({ to: 'editor', session, ...m }),
-    releaseGameLock: () => { const watchers = gameGone; gameGone = []; for (const fn of watchers) fn(); },
+    releaseAppLock: () => { const watchers = appGone; appGone = []; for (const fn of watchers) fn(); },
     windowEvent: (e, d) => windowCb?.(session, e, d),
     advance(ms) {
       now += ms;
@@ -66,7 +66,7 @@ function fakeEnv(options: { popups?: boolean; locks?: boolean; pack?: (data: any
         fake.ownerHeld = true; fake.log.push('owner lock');
         return () => { fake.ownerHeld = false; };
       },
-      watchGameLock(_id, gone) { if (options.locks === false) return false; gameGone.push(gone); return true; },
+      watchAppLock(_id, gone) { if (options.locks === false) return false; appGone.push(gone); return true; },
       onWindowEvent(cb) { windowCb = cb; return () => { windowCb = null; }; },
       emitLog: (kind, entry) => fake.logs.push({ kind, entry }),
       notify: (_tone, message) => fake.notices.push(message),
@@ -92,7 +92,7 @@ describe('Play in window: the Studio side', () => {
     let buildCalls = 0;
     let finish!: (data: any) => void;
     c.start(() => { buildCalls++; f.log.push('build'); return new Promise(r => { finish = r; }); }, size);
-    // Synchronously: the owner lock first (so the game page queues behind it), then the window.
+    // Synchronously: the owner lock first (so the application page queues behind it), then the window.
     expect(f.log.slice(0, 3)).toEqual(['channel', 'owner lock', 'open aaaabbbbccccdddd']);
     expect(c.getSnapshot()).toMatchObject({ status: 'building', active: true, sessionId: 'aaaabbbbccccdddd' });
     expect(buildCalls).toBe(1);
@@ -127,8 +127,8 @@ describe('Play in window: the Studio side', () => {
       { op: 'clear' },
     ] });
     expect(f.logs).toEqual([
-      { kind: 'add', entry: { id: 'game:aaaabbbbccccdddd:3', method: 'warn', data: ['low hp'], scope: 'Game/Script', timestamp: 5 } },
-      { kind: 'update', entry: { id: 'game:aaaabbbbccccdddd:4', method: 'log', data: ['fps 60'], scope: 'Game/Perf', timestamp: 6, flushKey: 'game:aaaabbbbccccdddd:fps' } },
+      { kind: 'add', entry: { id: 'app:aaaabbbbccccdddd:3', method: 'warn', data: ['low hp'], scope: 'App/Script', timestamp: 5 } },
+      { kind: 'update', entry: { id: 'app:aaaabbbbccccdddd:4', method: 'log', data: ['fps 60'], scope: 'App/Perf', timestamp: 6, flushKey: 'app:aaaabbbbccccdddd:fps' } },
     ]);
   });
 
@@ -141,7 +141,7 @@ describe('Play in window: the Studio side', () => {
   it('a page that lets go of its lock and never says hello again was closed', async () => {
     c.start(async () => ({}), size);
     f.deliver({ type: 'hello', state: { phase: 'running' } });
-    f.releaseGameLock();
+    f.releaseAppLock();
     f.advance(RELOAD_GRACE_MS - 1);
     expect(c.getSnapshot().active).toBe(true);
     f.advance(1);
@@ -154,7 +154,7 @@ describe('Play in window: the Studio side', () => {
     c.start(async () => ({}), size);
     f.deliver({ type: 'hello', state: { phase: 'running' } });
     f.deliver({ type: 'bye', reloading: true });
-    f.releaseGameLock();
+    f.releaseAppLock();
     f.advance(3000);
     f.deliver({ type: 'hello', state: { phase: 'waiting' } });
     f.advance(RELOAD_GRACE_MS * 2);
@@ -164,7 +164,7 @@ describe('Play in window: the Studio side', () => {
   it('a goodbye that is not a reload ends it sooner', async () => {
     c.start(async () => ({}), size);
     f.deliver({ type: 'hello', state: { phase: 'running' } });
-    f.releaseGameLock();
+    f.releaseAppLock();
     f.deliver({ type: 'bye', reloading: false });
     f.advance(CLOSE_GRACE_MS);
     expect(c.getSnapshot().active).toBe(false);
@@ -219,7 +219,7 @@ describe('Play in window: the Studio side', () => {
     f.sent.length = 0;
     c.restart(build);
     expect(c.getSnapshot().rebuilding).toBe(true);
-    // The old game is not told anything until the new one is stored.
+    // The old application is not told anything until the new one is stored.
     expect(types(f)).toEqual([]);
     await flush(); await flush();
     expect(builds).toBe(2);

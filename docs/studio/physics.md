@@ -24,7 +24,7 @@ one Collider holding its wall boxes.
 | **Damping** / **Angular Damping** | Velocity bleed per second. |
 | **Friction** | Default `0.3`. Combines between two bodies with **min**. |
 | **Restitution** | Bounce. Default `0`. Combines with **max**. |
-| **Ground probe** | Distance a downward probe reaches, which is what makes `groundDistance` and `slopeAngle` readable. |
+| **Ground probe** | Distance a downward probe reaches, which is what makes `groundDistance` and `slopeAngle` readable. A Character in this Collider that comes down within its reach while it walks or runs (a landing, a step down) is put down on the ground at once. |
 | **Motion smoothing** | Filters the measured speed that feeds animation blends. |
 | **Simulation** | How far from the camera the body keeps simulating before it freezes in place: **Project range** (the range in Options ▸ Engine ▸ Runtime), **Always** (never frozen) or **Custom range** (its own, in metres). See [Simulation range](#simulation-range). |
 | **Range** | With **Custom range**: metres from the camera past which this body freezes. `0` is unlimited. |
@@ -71,7 +71,7 @@ dynamic body is **frozen in place**:
 The project's range is **Options ▸ Engine ▸ Runtime ▸ Simulation range** (`0` = simulate everything, the
 default). A body's **Simulation** setting picks that range, **Always** (never frozen — the player, or
 anything a far-away script depends on) or its own **Custom range**. Distance is measured from the active
-camera: the game camera in Play, the Studio camera in Simulate.
+camera: the application camera in Play, the Studio camera in Simulate.
 
 > A frozen character keeps reporting `isGrounded` as it did when it froze, so it never plays a fall.
 > Its script still runs and may still write a velocity; that does not thaw it. A hit or an impulse does.
@@ -104,8 +104,7 @@ The same layers choose what queries react to:
 
 That is how stairs are built: an invisible ramp for the character's capsule on a layer only characters
 collide with, and the steps on a layer the capsule's **Collides with** leaves out. The body glides up the
-ramp, while the foot IK traces land on the treads and leave the ramp out. The
-[Sandbox example](sandbox-example.md) builds its stairs this way.
+ramp, while the foot IK traces land on the treads and leave the ramp out.
 
 ### Events
 
@@ -161,7 +160,7 @@ detects other triggers: a weapon's hitbox entering a character's hurtbox, both t
 | **Layer** | The collision layer this trigger is on. In a 2D scene, the 2D world's layer bits. |
 | **Detects** | The layers it detects. A pair only overlaps when each side's **Detects** has the other's **Layer**. A hurtbox that detects only the hitbox layer never even reaches a contact test with its own character's body. |
 
-Trigger volumes are drawn in the viewport when the debug eye menu has them on. While the game runs (Play
+Trigger volumes are drawn in the viewport when the debug eye menu has them on. While the application runs (Play
 or Simulate) the overlay draws what physics is actually testing, including triggers scripts create:
 green for a zone, cyan for one that detects triggers, magenta for a continuous one, yellow while it
 overlaps something. A disabled trigger disappears on the frame it is switched off.
@@ -290,7 +289,7 @@ Player Collider      Collider: capsule, mass 1, friction 0, angular constraints 
    └─ Controller
 ```
 
-A Character that is not in a Collider cannot move, and the Console says so. **Add ▸ Gameplay ▸ Character**
+A Character that is not in a Collider cannot move, and the Console says so. **Add ▸ Logic ▸ Character**
 makes both, set up as below.
 
 From a script, `teleport(position, yaw)` moves a character's whole body (its Collider). A character
@@ -343,8 +342,8 @@ as the character, static and kinematic bodies, the ground and walls are unaffect
 deflects a capsule up, as its round bottom meets it.
 
 The rule compares masses, so give the character's Collider its real mass. A character of 1 kg (the
-recommendation above, and what **Add ▸ Gameplay ▸ Character** makes) is lighter than any prop, and every
-prop can still push it. The Sandbox's character is 75 kg.
+recommendation above, and what **Add ▸ Logic ▸ Character** makes) is lighter than any prop, and every
+prop can still push it. A person-sized character is about 75 kg.
 
 One limit: a light body that is itself carried up by something heavier (a crate on a lift) does not lift a
 character standing on it either.
@@ -424,7 +423,7 @@ the automatic humanoid profile (or says the skeleton falls with the generic one)
 - **Test drop** drops the preview character onto a floor so you can see the fall. **Reset pose** brings it
   back.
 
-Every model on the rig falls with the saved profile, in scenes, templates and the published game.
+Every model on the rig falls with the saved profile, in scenes, templates and the published application.
 
 > **Keep twist limits loose.** The constraint solver's twist equation jitters when it is tight.
 

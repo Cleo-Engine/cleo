@@ -5,7 +5,7 @@ import { join } from 'path';
 import { createRequire } from 'module';
 
 /**
- * dxcompiler.dll beside every packaged Windows build, Studio's and each game's (applications/app-kit/desktop/
+ * dxcompiler.dll beside every packaged Windows build, Studio's and each application's (applications/app-kit/desktop/
  * dxcompiler.js): without it Chromium's WebGPU compiles shaders with FXC, many times slower, and the Valley paid ~85 s
  * of compiles on every launch. Electron 45's runtime ships it; the afterPack hooks copy it in if a build lacks it, and
  * Studio's own build fails rather than ship without it.
@@ -76,7 +76,7 @@ describe("a game's installer", () => {
         const start = MAIN.indexOf("ipcMain.handle('publish:desktop'");
         const body = MAIN.slice(start, MAIN.indexOf('\n});', start));
         expect(body).toMatch(/afterPack: async \(ctx\) => \{\s*if \(ctx\.electronPlatformName !== 'win32'\) return;\s*const result = ensureDxcompiler\(ctx\.appOutDir, \[path\.dirname\(process\.execPath\)\]\);/);
-        // A game without it still runs (with FXC): it is reported, never a failed publish.
+        // An application without it still runs (with FXC): it is reported, never a failed publish.
         expect(body).not.toMatch(/dxcompiler[^\n]*throw/);
     });
 });

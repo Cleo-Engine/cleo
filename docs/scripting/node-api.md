@@ -278,8 +278,7 @@ Marks the arms and weapon of a first-person player. A viewmodel node is drawn th
 culled. `viewmodelDepth` draws it at that share of its true distance along every view ray: it stays the same
 size and place on the screen but lies nearer the camera, which is how a weapon is kept out of a wall. Lower it
 from a script while a ray ahead of the camera hits something close, and ease it back. Lighting, shadows and
-the screen-space effects see the nearer point it was drawn at. It never casts a shadow; velocity is its own animation only, so TAA and motion blur do not smear it. Reference:
-`examples/sandbox/Assets/Characters/Player/Scripts/SandboxPlayer.ts` (`_viewmodelClearance`).
+the screen-space effects see the nearer point it was drawn at. It never casts a shadow; velocity is its own animation only, so TAA and motion blur do not smear it.
 
 ## Shadow only
 
@@ -291,7 +290,33 @@ A shadow-only node is drawn into the shadow maps and nowhere else: no camera see
 a capture, but it casts its shadow for the sun and for spot and point lights as before. It is still visible
 (`visible` stays true), so it keeps animating and casting. A first-person player sets it on its own body while
 the camera is at its eyes: the body is gone from the view it would fill, and its shadow stays on the ground.
-Reference: `examples/sandbox/Assets/Characters/Player/Scripts/SandboxCamera.ts`.
+
+## Render layers
+
+```ts
+get renderLayers: number ; set renderLayers(mask)   // the render layers this node and its children are on
+get renderLayersInherited: boolean                   // true while it is on its parent's
+inheritRenderLayers(): void                          // follow the parent again
+```
+
+A bit mask of the project's [render layers](../studio/scene-authoring.md#render-layers): a camera draws the node when
+its `renderMask` meets it, and a light lights a camera when the light's layers meet the camera's `lightMask`. A node
+is on its parent's layers until it sets its own (the root is on Default, `DEFAULT_RENDER_LAYER`). Find layers by
+the names the project gives them:
+
+```ts
+import { renderLayer, renderLayerMask } from 'cleo'
+
+this.renderLayers = renderLayer('IR')                       // a beam only night vision shows
+camera.renderMask = renderLayerMask('Default', 'IR')        // CameraNode: what it draws (-1: every layer)
+camera.lightMask = renderLayer('IR')                        // ... and which lights light it
+camera.bakedLighting = 0.1                                  // 0..1 of the probes', GI Volumes' and lightmaps' light
+camera.skyLighting = 0.2                                    // 0..1 of the sky light and the ambient fill
+```
+
+`renderLayer(name)` is 0 for a name the project does not have; "Layer 7" names layer 7 whatever it is called. A
+script field typed `RenderLayerMask` is picked from the project's render layers in the inspector. Changing a camera's
+masks resets the picture's history (TAA, reflections), as a cut does.
 
 ## Draw distance
 
@@ -356,9 +381,9 @@ Treat `serialize()` as final; a node subclass adds its own data by overriding th
 `_serializePayload()`. On the parse side, `finishParse` is what actually attaches the node — never
 call `addChild` after it.
 
-`serialize()` describes the AUTHORED node, not a running game's state: it is what Studio saves. To
-keep game state, mark nodes **Saved**, tag fields `@save`, and use `SaveGame`: see
-[Saving and loading](save-game.md).
+`serialize()` describes the AUTHORED node, not a running application's state: it is what Studio saves. To
+keep application state, mark nodes **Saved**, tag fields `@save`, and use `Saves`: see
+[Saving and loading](saves.md).
 
 ## See also
 

@@ -9,7 +9,7 @@ import { useInspectorLock } from '../inspectorLock'
  * The effect reference control on a Particle System node — which `.vfx` asset this instance plays.
  *
  * Shaped like `AiBrainSlot`, and linked the same way: assigning COPIES the asset onto the node, so the
- * effect keeps playing where the library is not in scope (a published game ships no particle library at
+ * effect keeps playing where the library is not in scope (a published application ships no particle library at
  * all). The id is kept beside the copy so an edited asset can be pushed back out on save.
  *
  * ## Never empty

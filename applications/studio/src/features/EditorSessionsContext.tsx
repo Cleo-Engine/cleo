@@ -23,7 +23,7 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   | 'importAnimationFiles' | 'importSkeletonNames' | 'renameAnimationClip' | 'removeAnimationClip'
   | 'pendingAnimationImport' | 'resolveAnimationImport'
   | 'pendingRigPick' | 'resolveRigPick'
-  | 'linkAnimationToRig' | 'unlinkAnimationFromRig' | 'ensureRigForModel' | 'editSharedClip' | 'setModelRig'
+  | 'linkAnimationToRig' | 'unlinkAnimationFromRig' | 'extractAnimationClip' | 'ensureRigForModel' | 'editSharedClip' | 'setModelRig'
   // Model
   | 'enterModelEditor' | 'adoptModelAsset' | 'resolveModelAssetId' | 'modelSession' | 'modelEditTargetId' | 'setActiveModelName' | 'saveModelParts' | 'deleteModelParts'
   | 'addModelLodFromAsset' | 'generateModelLods' | 'removeModelLod' | 'setModelLodDistance' | 'setModelCullDistance'
@@ -34,6 +34,7 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   | 'scriptAssetOf' | 'createScriptForNode' | 'attachScriptToNode' | 'detachScriptFromNode'
   // Animation field (blend space)
   | 'enterAnimationFieldEditor' | 'createAnimationFieldForModel' | 'saveAnimationField'
+  | 'enterMotionDatabaseEditor' | 'createMotionDatabaseForRig' | 'saveMotionDatabase' | 'editingMotionDatabaseId' | 'registerMotionDatabaseApply'
   | 'editingAnimationFieldId' | 'animationFieldTargetId'
   // Sound sample
   | 'enterSoundEditor' | 'saveSoundSample' | 'previewSoundSettings' | 'editingSoundId'
@@ -49,6 +50,9 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   // Particle system (a `.vfx` effect: emitters and their module stacks, previewed on a ground plane)
   | 'enterParticleSystemEditor' | 'saveParticleSystem' | 'editingParticleSystemId'
   | 'linkParticleSystemToNode' | 'extractParticleSystemFromNode' | 'registerParticleSystemApply'
+  // Sprite effect (a `.spritefx` baked flipbook played in place, previewed on a ground plane)
+  | 'enterSpriteEffectEditor' | 'saveSpriteEffect' | 'editingSpriteEffectId'
+  | 'linkSpriteEffectToNode' | 'particleSystemFromSpriteEffect' | 'registerSpriteEffectApply'
   // Sequence (a `.sequence` timeline, edited in a Sequencer tab over the open scene)
   | 'enterSequenceEditor' | 'saveSequence' | 'editingSequenceId'
   | 'linkSequenceToNode' | 'extractSequenceFromNode' | 'registerSequenceApply'

@@ -7,7 +7,7 @@
 // then holds. The delay is the price of smoothness: it is what lets a lost pulse go unnoticed.
 //
 // This peer only follows: it does not simulate the nodes it moves (the host does). Whether its scene runs scripts
-// and physics for anything else is the game's business (docs/design/netsync.md §6.9, phase 7).
+// and physics for anything else is the application's business (docs/design/netsync.md §6.9, phase 7).
 
 import { quat, vec3 } from 'gl-matrix';
 import { ByteReader } from '../bytes';

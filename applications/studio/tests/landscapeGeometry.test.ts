@@ -103,7 +103,7 @@ describe('a Landscape Geometry asset', () => {
     expect(s.masks.get('sand')![0]).toBe(33)
   })
 
-  it('never reaches a published game: the link is stripped from the landscape', async () => {
+  it('never reaches a published application: the link is stripped from the landscape', async () => {
     const a = buildLandscapeGeometryAsset({ shape: shape(), name: 'Hills', id: 'geo' })
     const node = landscape()
     linkLandscape(node.terrain, a)

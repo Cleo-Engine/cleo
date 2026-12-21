@@ -7,7 +7,7 @@ import {
 import { CopyBases, normalizeCopy } from '../src/utils/templateBase'
 import { derivedNodeId, cloneJson } from '../src/utils/templateVariants'
 import { instantiateTemplate } from '../src/utils/templates'
-import { buildGameData } from '../src/features/publish/buildGameData'
+import { buildAppData } from '../src/features/publish/buildAppData'
 
 // A placed copy stored as its link: the copy's own id, name and placement, and one diff against its template. These
 // pin the pure half: what a diff holds, that laying it over the template gives the copy back, and what is never
@@ -220,7 +220,7 @@ describe('bases built by the engine', () => {
     try {
       const maps = { scripts: new Map<string, string>() }
       const id = instantiateTemplate(t, scene.root, maps, [], { rootId: 'copy-9' })
-      const saved = await buildGameData({ scene, scripts: maps.scripts, useCache: true })
+      const saved = await buildAppData({ scene, scripts: maps.scripts, useCache: true })
       const copy = saved.scene.children.find((c: any) => c.id === id)
       const base = await new CopyBases({ libs: libs(t) }).baseFor(copy)
       expect(base.id).toBe('copy-9')

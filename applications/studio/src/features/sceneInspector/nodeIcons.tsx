@@ -36,8 +36,8 @@ export const ColliderIcon = () => (
 export const TriggerIcon = () => (
   <S><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="3.4 2.6" /><circle cx="12" cy="12" r="2.6" /></S>
 );
-/** Player Spawn: an arrow coming down onto a ring on the ground, where the player starts. */
-export const PlayerSpawnIcon = () => (
+/** Start Point: an arrow coming down onto a ring on the ground, where the player starts. */
+export const StartPointIcon = () => (
   <S><path d="M12 3v10.5M8.6 10.2 12 13.6l3.4-3.4" /><ellipse cx="12" cy="18.5" rx="7.5" ry="2.6" /></S>
 );
 /** Model: a shaded isometric box, distinct from the Cube primitive by its filled top face. */
@@ -79,7 +79,7 @@ export const CameraRigIcon = () => (
   <S><rect x="11" y="4" width="10.5" height="8" rx="1.8" /><path d="M11 8H6.5a3 3 0 0 0-3 3v3" /><circle cx="3.5" cy="18" r="2.8" /></S>
 );
 
-// --- Gameplay --------------------------------------------------------------------------------------
+// --- Logic -----------------------------------------------------------------------------------------
 
 /** A walking figure: the character, as opposed to the brain driving it. */
 export const CharacterAddIcon = () => (
@@ -206,6 +206,10 @@ export const DecalIcon = () => (
 export const ParticlesIcon = () => (
   <S><circle cx="12" cy="19.5" r="1.6" fill="currentColor" stroke="none" /><circle cx="7" cy="11" r="1.5" /><circle cx="12" cy="7" r="1.9" /><circle cx="17" cy="10.5" r="1.4" /><circle cx="9.5" cy="4" r="0.9" fill="currentColor" stroke="none" /><circle cx="15.5" cy="4.5" r="1" fill="currentColor" stroke="none" /><path d="M12 17.5 7.8 12.6M12 17.5V9.2M12 17.5l4.3-5.5" strokeDasharray="1.6 1.6" /></S>
 );
+/** Sprite effect: a flame in a frame, one baked flipbook played in place. Also its viewport icon. */
+export const SpriteEffectIcon = () => (
+  <S><path d="M3.5 3.5h17v17h-17Z" strokeOpacity="0.6" /><path d="M12 18.5c-2.8 0-4.5-1.9-4.5-4.3 0-2.6 2.3-3.9 2.6-6.7 1.6 1 2.2 2.6 2.1 3.9.9-.7 1.5-1.8 1.6-3 1.8 1.6 2.7 3.6 2.7 5.6 0 2.6-1.8 4.5-4.5 4.5z" fill="currentColor" fillOpacity="0.35" /></S>
+);
 /** Occlusion volume: a dashed box around a solid block, struck through — what is inside goes unseen. */
 export const OcclusionVolumeIcon = () => (
   <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><path d="M8 11h8v6.5H8Z" fill="currentColor" fillOpacity="0.35" /><path d="M6 18.5 18 6.5" /></S>
@@ -261,6 +265,54 @@ export const WheelIcon = () => (
 /** Joint: two arms meeting at a pin, each ending in its body. */
 export const JointIcon = () => (
   <S><circle cx="12" cy="12" r="2.4" /><path d="M10.3 10.3 6 6M13.7 13.7 18 18" /><circle cx="4.8" cy="4.8" r="1.8" fill="currentColor" stroke="none" /><circle cx="19.2" cy="19.2" r="1.8" fill="currentColor" stroke="none" /></S>
+);
+/** Element Model: a building of storeys and parts, each its own (a BIM or CAD model). */
+export const ElementModelIcon = () => (
+  <S><path d="M4 20.5h16M6 20.5V8l6-4.5 6 4.5v12.5" /><path d="M9.5 11.5h5M9.5 15h5M12 11.5v7" /></S>
+);
+/** Data Binding: a feed's waves reaching a point, a reading arriving at what it changes. */
+export const DataBindingIcon = () => (
+  <S><circle cx="6" cy="18" r="2" fill="currentColor" stroke="none" /><path d="M6 11a7 7 0 0 1 7 7M6 4.5a13.5 13.5 0 0 1 13.5 13.5" /></S>
+);
+/** Point Cloud: a mound of measured dots, thinning toward its top -- a scan drawn as the points it is. */
+export const PointCloudIcon = () => (
+  <S stroke="none" fill="currentColor">
+    <circle cx="4" cy="19" r="1.3" /><circle cx="8" cy="19" r="1.3" /><circle cx="12" cy="19" r="1.3" /><circle cx="16" cy="19" r="1.3" /><circle cx="20" cy="19" r="1.3" />
+    <circle cx="6" cy="14.5" r="1.2" opacity="0.85" /><circle cx="10" cy="14.5" r="1.2" opacity="0.85" /><circle cx="14" cy="14.5" r="1.2" opacity="0.85" /><circle cx="18" cy="14.5" r="1.2" opacity="0.85" />
+    <circle cx="8" cy="10" r="1.1" opacity="0.7" /><circle cx="12" cy="10" r="1.1" opacity="0.7" /><circle cx="16" cy="10" r="1.1" opacity="0.7" />
+    <circle cx="10" cy="5.5" r="1" opacity="0.55" /><circle cx="14" cy="5.5" r="1" opacity="0.55" />
+  </S>
+);
+/** Volume Scan: a stack of slices, the scan they build up between them. */
+export const VolumeScanIcon = () => (
+  <S>
+    <path d="M3.5 16.5 12 20.5l8.5-4L12 12.5z" fill="currentColor" fillOpacity="0.45" />
+    <path d="M3.5 12 12 16l8.5-4L12 8z" fill="currentColor" fillOpacity="0.3" opacity="0.85" />
+    <path d="M3.5 7.5 12 11.5l8.5-4L12 3.5z" fill="currentColor" fillOpacity="0.18" opacity="0.7" />
+  </S>
+);
+/** Video: a frame of film, its play mark in the middle. */
+export const VideoIcon = () => (
+  <S>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor" stroke="none" />
+  </S>
+);
+/** Video Screen: a screen on its stand, a picture on it. */
+export const VideoScreenIcon = () => (
+  <S>
+    <rect x="2.5" y="4" width="19" height="12.5" rx="1.5" />
+    <path d="M10.2 7.6v5.2l4.4-2.6z" fill="currentColor" stroke="none" />
+    <path d="M8.5 20h7M12 16.5V20" />
+  </S>
+);
+/** Gaussian Splats: soft ellipses overlapping, each a blob of colour, together the captured thing. */
+export const SplatsIcon = () => (
+  <S>
+    <ellipse cx="9" cy="9.5" rx="6" ry="3.8" transform="rotate(-25 9 9.5)" fill="currentColor" fillOpacity="0.2" opacity="0.7" />
+    <ellipse cx="15.5" cy="12.5" rx="5.5" ry="3.4" transform="rotate(22 15.5 12.5)" fill="currentColor" fillOpacity="0.25" opacity="0.85" />
+    <ellipse cx="10" cy="16.5" rx="4.2" ry="2.6" transform="rotate(-8 10 16.5)" fill="currentColor" fillOpacity="0.35" />
+  </S>
 );
 /** Force field: a vortex spiralling out of the point it pulls toward (not Wind's streamlines, which it resembled). */
 export const ForceFieldIcon = () => (

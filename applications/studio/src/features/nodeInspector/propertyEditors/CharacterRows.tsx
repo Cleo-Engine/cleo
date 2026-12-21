@@ -45,7 +45,7 @@ export default function CharacterRows({ modelNode, rigId }: { modelNode: ModelNo
 /** Its machine: its own, or a shared Animator with this character's clip overrides. */
 function AnimatorRows({ modelNode }: { modelNode: ModelNode }) {
   const { enterStateMachineEditor } = useEditorSessions()
-  const { animControllers, animationFields, boneMasks, poseAssets, models } = useAssetLibrary()
+  const { animControllers, animationFields, boneMasks, poseAssets, motionDatabases, models } = useAssetLibrary()
   const { activeTab } = useCleoEngine()
   const { markTabDirty } = useDocument()
   const [, force] = useState(0)
@@ -59,7 +59,8 @@ function AnimatorRows({ modelNode }: { modelNode: ModelNode }) {
   const rigId = models.find(m => m.id === modelIdOf(modelNode))?.rigId
   // Controllers authored on this rig first; generic ones (no rig) are offered too.
   const offered = animControllers.filter(c => !c.rigId || !rigId || c.rigId === rigId)
-  const libs = { animationFields, boneMasks, poses: poseAssets }
+  // Every library a machine embeds from: a Motion state picked here plays its database at once.
+  const libs = { animationFields, boneMasks, poses: poseAssets, motionDatabases }
 
   const write = (next: AnimationStateMachine | null) => {
     animator.setStateMachine(next)

@@ -9,7 +9,6 @@ import { DocScope, Section, Slider, Toggle, Field, NumberInput, PresetMenu, Segm
 // The renderer's labels ("Foliage Density", "LOD1 Detail") are longer than the inspector's; at the shared
 // 12px they wrap in Field's default 70px column.
 const LABEL_W = 'w-[112px]';
-import BackendSelector from './BackendSelector';
 import ExposureSettingsFields from './ExposureSettingsFields';
 import Collapsable from '../ui/Collapsable';
 
@@ -130,8 +129,8 @@ const FXAA_QUALITY = [
 ];
 
 /**
- * The render features a project leaves out of its games (Studio's Project ▸ Features), by the setting that
- * runs each: the panel says a published game will not have them. Each value is the feature's name.
+ * The render features a project leaves out of its applications (Studio's Project ▸ Features), by the setting that
+ * runs each: the panel says a published application will not have them. Each value is the feature's name.
  */
 export interface LeftOutRenderFeatures {
   volumetricFog?: string;
@@ -141,9 +140,9 @@ export interface LeftOutRenderFeatures {
   subsurface?: string;
 }
 
-/** A setting Studio still previews but a published game will not run. */
+/** A setting Studio still previews but a published application will not run. */
 function LeftOut({ feature }: { feature?: string }) {
-  return feature ? <Hint>Not shipped: this project leaves {feature} out of its games (Project ▸ Features).</Hint> : null;
+  return feature ? <Hint>Not shipped: this project leaves {feature} out of its applications (Project ▸ Features).</Hint> : null;
 }
 
 export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: LeftOutRenderFeatures } = {}) {
@@ -154,7 +153,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
    * Mark the scene dirty after a settings change, so the change is actually SAVED.
    *
    * Everything in this panel lives in `Renderer.getRenderSettings()`, which `saveCurrentScene` folds
-   * into the scene blob as `config.render` and `applyGameData` restores on every open — so these are
+   * into the scene blob as `config.render` and `applyAppData` restores on every open — so these are
    * per-scene state and ride the same blob through publish, export and the standalone player. What was
    * missing is the notification: writing `renderer.x = v` mutates the engine directly and emits
    * nothing, so a tuned look survived until the next refresh only if some UNRELATED edit happened to
@@ -252,6 +251,8 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const [foliageGpuCulling, setFoliageGpuCulling] = useState<boolean>(() => renderer?.foliageGpuCulling ?? true);
   const [foliageCullDistance, setFoliageCullDistance] = useState<number>(() => renderer?.foliageCullDistance ?? 65);
   const [particleLodScale, setParticleLodScale] = useState<number>(() => renderer?.particleLodDistanceScale ?? 1);
+  const [textureDetail, setTextureDetail] = useState<number>(() => renderer?.textureDetailBias ?? 0);
+  const [textureBudget, setTextureBudget] = useState<number>(() => renderer?.textureBudgetMB ?? 0);
   const [foliageCellSize, setFoliageCellSize] = useState<number>(() => renderer?.foliageCellSize ?? 13);
   const [foliageDensity, setFoliageDensity] = useState<number>(() => renderer?.foliageDensityFalloff ?? 0.75);
   const [terrainLod, setTerrainLod] = useState<boolean>(() => renderer?.terrainLodEnabled ?? true);
@@ -403,6 +404,8 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
     setFoliageGpuCulling(renderer.foliageGpuCulling);
     setFoliageCullDistance(renderer.foliageCullDistance);
     setParticleLodScale(renderer.particleLodDistanceScale);
+    setTextureDetail(renderer.textureDetailBias);
+    setTextureBudget(renderer.textureBudgetMB);
     setFoliageCellSize(renderer.foliageCellSize);
     setFoliageDensity(renderer.foliageDensityFalloff);
     setTerrainLod(renderer.terrainLodEnabled);
@@ -505,10 +508,6 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
     <DocScope page='studio/rendering'>
     <div className='h-full overflow-y-auto p-3 text-ui-sm text-fg'>
       <div className='w-full'>
-      <Collapsable title='Graphics API' persistKey='renderer.graphics-api'><div className='w-full p-2'>
-        <BackendSelector />
-      </div></Collapsable>
-
       {/* How a 2D scene draws: the flat 2D frame (none of the 3D passes), or the whole 3D frame under it
           for a 2.5D scene that mixes models and 3D lights in. A 3D scene ignores it. */}
       <Collapsable title='2D Scenes' persistKey='renderer.2d-scenes' defaultOpen={false}><div className='w-full p-2'>
@@ -606,6 +605,16 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
           title="Multiplies every particle effect's LOD and cull distances: 2 keeps full detail twice as far, 0.5 thins effects sooner. Set by the quality tier."
           readout={v => `×${v.toFixed(2)}`}
           onChange={(v) => { renderer.particleLodDistanceScale = v; setParticleLodScale(renderer.particleLodDistanceScale); touch(); }} />
+        {/* Textures a published application streams (encoded for the GPU): how sharp, and how much memory they may take. */}
+        <Slider label='Texture detail' labelClassName={LABEL_W} min={-2} max={4} step={1} value={-textureDetail}
+          title="Streamed textures (in a published application): 0 reads each at the size it is drawn on screen; each step down is a level softer and a quarter of the memory, each step up a level sharper. Set by the quality tier."
+          readout={v => (v === 0 ? 'screen' : v > 0 ? `+${v}` : `${v}`)}
+          onChange={(v) => { renderer.textureDetailBias = -v; setTextureDetail(renderer.textureDetailBias); touch(); }} />
+        <Field labelClassName={LABEL_W} label='Texture budget'>
+          <NumberInput value={textureBudget} min={0} step={32} className='flex-1 text-right px-1 py-0.5'
+            title='Megabytes streamed textures may hold on the GPU. 0: 512 MB, or 192 MB on phones and tablets. Past it, textures out of view give their fine levels back, then all are read a level softer.'
+            onChange={(v) => { renderer.textureBudgetMB = v; setTextureBudget(renderer.textureBudgetMB); touch(); }} />
+        </Field>
         <Toggle label='Terrain LOD' checked={terrainLod} className='my-1'
           onChange={(c) => { renderer.terrainLodEnabled = c; setTerrainLod(c); touch(); }} />
         <Field labelClassName={LABEL_W} label='LOD1 Dist'>
@@ -756,7 +765,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
         <Slider label='Rain & Snow' value={precipDensity} min={0} max={1} step={0.05}
           onChange={(v) => { renderer.precipitationDensity = v; setPrecipDensity(renderer.precipitationDensity); touch(); }} />
         <Toggle label='Follow Time Scale' checked={effectsFollow} className='my-1'
-          title="Run the wind, the clouds' drift, fog, flicker, water ripples and custom materials' time at the game's speed: at time ×2 a day plays as a time-lapse. Off keeps them on real time."
+          title="Run the wind, the clouds' drift, fog, flicker, water ripples and custom materials' time at the application's speed: at time ×2 a day plays as a time-lapse. Off keeps them on real time."
           onChange={(v) => { renderer.effectsFollowTimeScale = v; setEffectsFollow(v); touch(); }} />
         <Hint>The scene's Weather volumes wet and snow the landscape and its plants, and make rain and snow fall. Rain & Snow is how much of what falls is drawn, as particles round the camera (0: none; the ground's raindrops stay). Shelter keeps what stands under a roof or anything solid dry, and out of the rain, from a map of the 96 m round the camera, redrawn only when something in it moves.</Hint>
       </div></Collapsable>

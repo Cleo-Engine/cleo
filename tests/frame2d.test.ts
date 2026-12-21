@@ -92,6 +92,8 @@ describe('the flat 2D frame', () => {
         expect(scene).toContain('render2DPass(scene)');
         expect(scene).toContain('renderEditorOverlay(scene, helpers, gizmos)');
         expect(scene).toContain('renderSelectionMask({ models: [], sprites: selection.primary.sprites }');
+        // The sprite Studio's hover card is open on is outlined thin, as in 3D.
+        expect(scene).toContain('{ models: [], sprites: selection.hover.sprites }');
         // The background is cleared with its depth: nothing copied a G-buffer's into it.
         expect(scene).toMatch(/beginFullscreenPass\(this\._targets\.scene\.renderTarget, '2d\.clear', true, bg, true\)/);
     });
@@ -138,7 +140,7 @@ describe('the flat 2D frame', () => {
     it('exposes at 1 and never meters', () => {
         const source = rendererSource();
         expect(methodBody('resolveExposure', source)).toMatch(/if \(this\._view\.flat2D\) \{\s*this\._view\.exposure = 1;/);
-        expect(methodBody('meteringActive', source)).toContain('!this._view.flat2D');
+        expect(methodBody('meteringActive', source)).toContain('this._view.flat2D) return false;');
     });
 
     it('leaves the post chain\'s depth and sky effects and the debug channels out', () => {

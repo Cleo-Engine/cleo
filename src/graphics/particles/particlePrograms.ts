@@ -1,5 +1,5 @@
-// The particle system's shader programs and the published game's choice of simulation variants: a leaf the core's
-// program table (render/programs.ts) and program registry read, so neither imports the particle renderer itself
+// The particle system's shader programs and the published application's choice of simulation variants: a leaf the
+// core's program table (render/programs.ts) and program registry read, so neither imports the particle renderer itself
 // (feature `particles`, src/modules/particles). The imports are shader handles in the published player.
 import type { ShaderResource } from '../rhi/types';
 // @ts-ignore -- WGSL modules, typed by the loader
@@ -27,7 +27,7 @@ export interface ParticleProgram {
 /**
  * Whether simulation steps use the build-time variants with unused modules compiled out
  * (`particleSim~s<mask>`). Off in Studio, which toggles modules live and would recompile on each
- * toggle; on in a published game, whose emitters are fixed. Set by the Renderer.
+ * toggle; on in a published application, whose emitters are fixed. Set by the Renderer.
  */
 let useSimVariants = false;
 export function setParticleSimVariants(on: boolean): void { useSimVariants = on; }

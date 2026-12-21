@@ -14,3 +14,5 @@ export type { MarkerLaneProps, LaneMarker } from './MarkerLane';
 export { NoteLanes } from './NoteLanes';
 export type { NoteLanesProps } from './NoteLanes';
 export * from './noteMath';
+export { useTimelineNavigation, isAdditive, clickSelection, pressSelection } from './timelineNavigation';
+export type { TimelineNavigation } from './timelineNavigation';

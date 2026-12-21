@@ -5,7 +5,8 @@ import { cryptoRandomId } from './ids'
 /**
  * A sound surface as Studio keeps it: one `.surface` asset each — what a footstep on it and a hit against it sound
  * like (engine: src/audio/surfaces.ts). Nothing embeds a copy: colliders, a landscape material's surfaces and water name
- * one by id, and the game resolves it through the library a published game ships as `config.audio.surfaces`.
+ * one by id, and the application resolves it through the library a published application ships as
+ * `config.audio.surfaces`.
  */
 export type SurfaceAsset = SurfaceData
 

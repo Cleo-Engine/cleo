@@ -51,7 +51,7 @@ const PIXEL_MARGIN = 2;
  * LIT 2D: a lit sprite (Sprite.lit) or a lit tilemap layer (TilemapLayerConfig.lit) takes the scene's lights
  * -- the same Light nodes as 3D, through this frame's light grid (an orthographic camera's one cluster) at the
  * fixed light exposure FLAT_2D_LIGHT_SCALE -- over the 2D ambient (RenderSettings.ambient2D). The grid is built
- * only when the scene has lit 2D content (or lit chrome): an all-unlit 2D game builds nothing more than before.
+ * only when the scene has lit 2D content (or lit chrome): an all-unlit 2D application builds nothing more than before.
  * 2D SHADOWS: a light that Casts Shadows is blocked by the Light Occluder 2Ds, through this frame's occluder edges
  * (render/occluders2D.ts), built beside the light grid whenever anything is lit.
  *
@@ -121,20 +121,20 @@ export class Frame2DPasses {
 
         // Chrome that is LIT (the camera gizmo is Blinn-Phong) reads the frame's lights from group 3, like
         // any forward draw: give it this frame's, from whatever lights the scene holds. So do lit sprites and lit
-        // tilemap layers. Only when there is either: a published game's unlit 2D frame never builds a grid.
+        // tilemap layers. Only when there is either: a published application's unlit 2D frame never builds a grid.
         const lit2D = hasLit2D(scene);
         this._view.lit2D = lit2D;
         if (lit2D || gizmos.length > 0 || helpers.length > 0) {
             this._passes.scope('lightGrid');
             this._lighting.buildLightGrid(scene);
             this._lighting.resetForwardLighting(scene);
-            for (const light of scene.lights) this._lighting.setDirectionalOnForward(light);
+            this._lighting.setSunOnForward(this._view.sun);
             this._lighting.bindShadowsToForwardShaders();
             this._lighting.bindEnvToForwardShaders(scene);
         }
         // The occluders' edges, for the lights that Cast Shadows, over what this view shows: only when anything is
         // lit, else the lit programs (a 3D frame's sprites too) are told there are none.
-        if (lit2D) this._lighting.occluders2D.build(scene.lightOccluders2D, scene.lights, this._worldViewRect());
+        if (lit2D) this._lighting.occluders2D.build(scene.lightOccluders2D, scene.lights, this._worldViewRect(), this._view.sun);
         else this._lighting.occluders2D.clear();
         // The editor-only decals (none in a 2D scene) the overlay draws, so last frame's never linger.
         this._decals.collectDecals(scene);
@@ -155,12 +155,13 @@ export class Frame2DPasses {
         // Editor chrome, into the overlay layer the post chain never sees.
         this._overlays.renderEditorOverlay(scene, helpers, gizmos);
 
-        // The selection silhouette: the selected sprites (a 2D scene's models are not drawn, so neither is
-        // their outline).
+        // The selection silhouette: the selected sprites, and the hovered ones Studio outlines thin (a 2D scene's
+        // models are not drawn, so neither is their outline).
         const selection = this._overlays.selectionToDraw(scene);
         this._passes.scope('outlineMask');
         this._overlays.renderSelectionMask({ models: [], sprites: selection.primary.sprites },
-                                           { models: [], sprites: selection.others.sprites });
+                                           { models: [], sprites: selection.others.sprites },
+                                           { models: [], sprites: selection.hover.sprites });
     }
 
     /** The world rectangle this frame's camera sees (min x, min y, max x, max y), from its view-projection. */

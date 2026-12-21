@@ -1,4 +1,4 @@
-import { MathUtils } from 'cleo'
+import * as MathUtils from 'cleo/core/math'
 import type { PixelRect, Pixels } from './spriteSheets'
 
 // A tile's collider outline (TileMeta.shape): flat xy pairs in the tile's own square, 0..1 from its bottom-left,

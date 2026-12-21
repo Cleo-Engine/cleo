@@ -139,7 +139,7 @@ export class ColorGradingLut {
     /** The decoded image behind a texture id, or null while it is still loading (or is a cubemap). */
     private _imageFor(id: string): HTMLImageElement | null {
         const texture = TextureManager.Instance.getTexture(id);
-        // A published game lets decoded images go after upload, keeping LUT-shaped ones: a LUT pointed at
+        // A published application lets decoded images go after upload, keeping LUT-shaped ones: a LUT pointed at
         // anything else is decoded again, and the identity stands in meanwhile, as while it loads.
         if (texture?.released) { void TextureManager.Instance.ensureImage(id); return null; }
         const data = texture?.data;

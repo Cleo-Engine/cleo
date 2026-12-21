@@ -50,6 +50,8 @@
     "src/modules/loaders.ts",
     // NetSync (docs/design/netsync.md) is not in the cleo barrel yet; named so it is typechecked.
     "src/netsync/index.ts",
-    "src/graphics/rhi/null/nullDevice.ts"
+    "src/graphics/rhi/null/nullDevice.ts",
+    // The KTX2 transcoder's worker pool: the hosts (Studio, the player) make it, through 'cleo/graphics/ktx2/...'.
+    "src/graphics/ktx2/basisWorkerPool.ts"
   ],
 }

@@ -62,15 +62,33 @@ export function ComboSelect({
   );
 }
 
-function ComboPanel({ value, choices, noun, allowEmpty, allowCustom, onPick }: {
-  value: string; choices: readonly ComboChoice[]; noun: string; allowEmpty: boolean; allowCustom: boolean;
+export interface ComboPanelProps {
+  value: string;
+  choices: readonly ComboChoice[];
+  noun: string;
+  allowEmpty: boolean;
+  allowCustom: boolean;
   onPick: (value: string) => void;
-}) {
+  /** The row a typed value not in the list is offered as; absent: `Use "typed"`. */
+  customLabel?: (typed: string) => string;
+}
+
+/**
+ * ComboSelect's open panel on its own: a filter box over the (grouped) list, arrow keys and Enter to pick. For a
+ * Popover whose trigger is not a select (a "+" chip).
+ */
+export function ComboPanel({ value, choices, noun, allowEmpty, allowCustom, onPick, customLabel }: ComboPanelProps) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  // Again a frame later: a Popover keeps its panel hidden for the frame it is measured in, and a hidden input
+  // cannot take focus, so the filter was never focused and typing went to the trigger.
+  useEffect(() => {
+    inputRef.current?.focus();
+    const id = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const rows = useMemo<Row[]>(() => {
     const q = query.trim().toLowerCase();
@@ -85,9 +103,9 @@ function ComboPanel({ value, choices, noun, allowEmpty, allowCustom, onPick }: {
     }
     const typed = query.trim();
     if (allowCustom && typed && !choices.some(c => c.value === typed))
-      out.push({ kind: 'item', value: typed, label: `Use "${typed}"`, custom: true });
+      out.push({ kind: 'item', value: typed, label: customLabel ? customLabel(typed) : `Use "${typed}"`, custom: true });
     return out;
-  }, [query, choices, allowEmpty, allowCustom]);
+  }, [query, choices, allowEmpty, allowCustom, customLabel]);
 
   const items = rows.flatMap((r, i) => (r.kind === 'item' ? [i] : []));
   // Start on the current value; after typing, on the first match.

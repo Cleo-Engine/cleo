@@ -31,10 +31,15 @@ export const BOUNDARY_RULES: readonly { readonly id: string; readonly pattern: R
 export const BOUNDARY_ALLOWED: Readonly<Record<string, readonly string[]>> = {
     // The device factory: the one place that names both backends.
     'src/graphics/rhi/createDevice.ts': ['backendImport'],
+    // Names the GPU through WebGL2 where a WebGPU device's browser withholds it: text to show, never to branch on.
+    'src/graphics/rhi/hardwareInfo.ts': ['backendImport'],
     // Public API re-exports (`setGLContext`, `WebGL2Device`, `acquireWebGPUDevice`, ...), in the runtime barrel.
     'src/cleoCore.ts': ['backendImport', 'setGLContext'],
     // Ambient declarations branding WebGL's handle types.
     'src/webglHandles.d.ts': ['WebGLType'],
+    // Studio's publish worker reads an image's pixels before encoding it as KTX2, with no engine there and so no device:
+    // a 2D canvas would premultiply and zero the colour of transparent texels, so it uploads and reads back once.
+    'applications/studio/src/features/publish/straightPixels.ts': ['gl', 'getContext', 'WebGLType'],
 };
 
 const REPO = join(__dirname, '..', '..');

@@ -60,6 +60,14 @@ function used(program: Program): string[] {
  */
 const ADDS_BINDINGS = new Set(['lit']);
 
+/**
+ * Variants that ADD a vertex input on purpose: an Element Model batch's element states (graphics/elementStates.ts),
+ * in a vertex buffer of their own that only an element batch's draw binds (render/elementStateBinding.ts). They are
+ * chosen by name for those draws, never swapped in for the base, and keep every base input at its location.
+ */
+const ADDS_VERTEX_INPUT = new Set(['element', 'pcf.element', 'poisson.element', 'pcf.elementGhost', 'poisson.elementGhost']);
+const ELEMENT_INPUT = 'a_elementState';
+
 describe('shader variants are drop-in replacements for their base program', () => {
     it('has variant families to check', () => {
         expect(FAMILIES.length).toBeGreaterThan(0);
@@ -73,7 +81,11 @@ describe('shader variants are drop-in replacements for their base program', () =
                 expect(program.resources, `${name}~${tag} resources`).toEqual(base.resources);
                 expect(program.uniformBlocks, `${name}~${tag} uniform blocks`).toEqual(base.uniformBlocks);
             }
-            expect(program.vertexInputs, `${name}~${tag} vertex inputs`).toEqual(base.vertexInputs);
+            if (ADDS_VERTEX_INPUT.has(tag)) {
+                const inputs = program.vertexInputs as { name: string }[];
+                expect(inputs.filter(i => i.name !== ELEMENT_INPUT), `${name}~${tag} vertex inputs`).toEqual(base.vertexInputs);
+                expect(inputs.some(i => i.name === ELEMENT_INPUT), `${name}~${tag} reads the element states`).toBe(true);
+            } else expect(program.vertexInputs, `${name}~${tag} vertex inputs`).toEqual(base.vertexInputs);
         }
     });
 
@@ -93,8 +105,10 @@ describe('shader variants are drop-in replacements for their base program', () =
     // Plus the fragment-only helper structs a variant brings in (the material extras' per-fragment inputs,
     // chunks/materialExtrasLit.wgsl and chunks/materialExtrasLighting.wgsl): naga declares every struct type in
     // both stages, though no vertex stage touches them. `DeferredSplitOut` is the deferred lighting's `sss` variants'
-    // two outputs (render/subsurface.ts).
-    const FRAGMENT_OUTPUTS = ['GBuffer', 'PomForwardOut', 'ExtrasLit', 'ExtrasClassic', 'ExtrasParts', 'DeferredSplitOut'];
+    // two outputs (render/subsurface.ts). `AntiTile` is a projection's anti-tiling (chunks/antiTile.wgsl), which only
+    // the `extras` variants compile.
+    const FRAGMENT_OUTPUTS = ['GBuffer', 'PomForwardOut', 'ExtrasLit', 'ExtrasClassic', 'ExtrasParts', 'DeferredSplitOut',
+                              'AntiTile'];
 
     /** Variant tags that change the vertex stage by design (foliage wind and weather displace positions). */
     const VERTEX_VARIANTS = new Set(['wind', 'foliage', 'leanFoliage', 'prepassFoliage', 'leanOpaqueFoliage',
@@ -124,7 +138,7 @@ describe('shader variants are drop-in replacements for their base program', () =
         for (const { name, base, variants } of FAMILIES) for (const { tag, program } of variants) {
             // The lit variants' vertex stage is the same code; only naga's numbering of locals shifts with the
             // extra includes, so their vertex INTERFACE is compared below instead.
-            if (VERTEX_VARIANTS.has(tag) || ADDS_BINDINGS.has(tag)) continue;
+            if (VERTEX_VARIANTS.has(tag) || ADDS_BINDINGS.has(tag) || ADDS_VERTEX_INPUT.has(tag)) continue;
             expect(vertexOf(program.vertex), `${name}~${tag} vertex`).toBe(vertexOf(base.vertex));
         }
     });

@@ -1,6 +1,6 @@
 # System requirements
 
-What it takes to run Cleo on every platform: the engine, Cleo Studio, Cleo Creator, a published game (and what a
+What it takes to run Cleo on every platform: the engine, Cleo Studio, Cleo Creator, a published application (and what a
 minimum-spec game needs), the multiplayer host, the Companion, and a development checkout.
 
 Each section tells apart three kinds of statement:
@@ -48,7 +48,7 @@ floating-point render targets**, or **WebGPU**. See [Graphics](#2-graphics-what-
 ## 2. Graphics: what every part needs
 
 The engine draws with **WebGPU** or **WebGL 2**, and everything Cleo makes runs on the engine: Studio, the Creator and
-every published game.
+every published application.
 
 ### Required
 
@@ -74,13 +74,18 @@ every published game.
 | **Foliage culling** | On the GPU | On the CPU |
 | **Creator: erosion, fluids, liquids** | Compute shaders | The same method on the CPU, in a worker: slower |
 | **Shader compiles on Windows** | DXC, through Direct3D 12 | ANGLE, through Direct3D 11 |
+| **Compressed textures** (a published application's, when it has them) | `texture-compression-bc`, `-etc2` and `-astc`, as the adapter offers | `WEBGL_compressed_texture_s3tc`, `EXT_texture_compression_bptc` and `_rgtc`, `WEBGL_compressed_texture_etc` and `_astc`, as present |
 | **Optional extras** | `float32-filterable`, `timestamp-query`, `depth32float-stencil8` when the adapter has them | `OES_texture_float_linear`, anisotropic filtering, GPU timers and parallel shader compiles when present |
 
 - **Without float filtering** (WebGL 2 with no `OES_texture_float_linear`, common on phones), the HDR buffers become
   8-bit. The game still runs, but bloom and tonemapping lose their headroom (light is clipped to 0–1).
+- **Compressed textures are never required.** A published application ships its textures as KTX2 (Basis Universal) and
+  converts each on load to a format the GPU samples, trying ASTC, BC7, ETC2, then BC1/BC3 (BC first on Linux).
+  Desktops have BC, phones and Apple GPUs ASTC or ETC2. A GPU with none of these gets RGBA8, uncompressed, as every
+  texture was before: the game draws the same, with 4 to 8 times the texture memory.
 - **Which API runs first:** Studio and the Creator start on WebGL 2 until you choose WebGPU (in Studio: Options ▸
   Engine ▸ Renderer ▸ Graphics API; the Creator has its own switch). The choice belongs to the machine (each
-  website, or the desktop app) and takes effect on the next reload. A published game uses the API its project
+  website, or the desktop app) and takes effect on the next reload. A published application uses the API its project
   picked.
 
 ### Per platform
@@ -96,7 +101,7 @@ every published game.
 
 ## 3. Cleo Engine
 
-The engine (`src/`) is the runtime inside Studio, the Creator and every published game. It has no requirements of its
+The engine (`src/`) is the runtime inside Studio, the Creator and every published application. It has no requirements of its
 own beyond these:
 
 - **Graphics:** see [section 2](#2-graphics-what-every-part-needs).
@@ -109,9 +114,14 @@ own beyond these:
   `Cross-Origin-Embedder-Policy: credentialless`), physics results come back through a `SharedArrayBuffer`. Without
   it they come back as messages, which work the same, a little later.
 - **Memory:**
-  - Jolt's WebAssembly heap is a fixed 128 MB, at most 16,384 bodies. The Valley example uses about 36 MB of it.
-  - Textures are uploaded uncompressed (no GPU texture compression formats are used). An RGBA texture costs
-    width × height × 4 bytes, plus a third for its mipmaps.
+  - Jolt's WebAssembly heap is a fixed 128 MB, at most 16,384 bodies. A 2 km landscape scene uses about 36 MB of it.
+  - Studio's textures, and a published application's left as images (UI images, the splash, colour-grading LUTs, any set to
+    Compression Off), are uploaded uncompressed: width × height × 4 bytes, plus a third for their mipmaps.
+  - A published application's other textures are block-compressed on the GPU: 1 byte a texel (BC7, ASTC 4×4) or half a byte
+    (BC1, ETC2 RGB), plus a third for the mipmaps. They are streamed under a budget of 512 MB on desktops and 192 MB
+    on phones and tablets (Renderer ▸ Texture budget), each read at the size it is drawn on screen.
+  - Converting them takes a worker or two running the Basis Universal transcoder (about 1.5 MB, downloaded only by a
+    game that has compressed textures).
 - **Headless:** without a renderer, for project tests (`cleo/testing` in the project SDK), the engine runs in
   Node.js 22.12 or later.
 
@@ -134,9 +144,8 @@ Both builds update themselves from GitHub Releases. The examples gallery downloa
 | Example | Download |
 |---|---|
 | Duskwell (2D) | 0.3 MB |
-| Sandbox | 54 MB |
-| Dungeon | 159 MB |
-| Valley | 183 MB |
+| BIM Viewer | 10 MB |
+| Scientific Visualization | 333 MB, 1.06 GB once installed (its twenty heart scans; its point cloud, 81 MB, and its captures, 18 and 24 MB, download as their scenes open) |
 
 ### In a browser
 
@@ -173,7 +182,7 @@ Studio checks none of these. They are recommendations, worked out from the measu
 | **GPU** | WebGL 2 with float render targets (see [section 2](#2-graphics-what-every-part-needs)) | WebGPU-capable (Direct3D 12, Metal or Vulkan), 4 GB of video memory or more |
 | **CPU** | 64-bit, 2 cores (physics moves to a worker only with 4 or more) | 4 cores or more |
 | **Memory** | 8 GB | 16 GB |
-| **Disk** | 1 GB for the app, plus your projects | SSD, with room for examples (up to about 260 MB each, unpacked) |
+| **Disk** | 1 GB for the app, plus your projects | SSD, with room for examples (up to about 1.1 GB each, unpacked) |
 
 What Studio used, measured (packaged desktop app on Electron 45; RAM is the private memory Task Manager shows for its
 processes, summed):
@@ -182,11 +191,11 @@ processes, summed):
 |---|---|---|---|---|
 | Duskwell (small 2D) | WebGPU | 0.6 GB | 0.2–0.5 GB | 3 s |
 | Duskwell (small 2D) | WebGL 2 | 0.5 GB | 0.4–0.7 GB | 45 s |
-| Valley (2 km terrain, foliage, water, GI) | WebGPU | 2.7 GB | 2.9–3.2 GB | 25 s |
-| Valley (2 km terrain, foliage, water, GI) | WebGL 2 | 3.3–3.7 GB | 2.4–2.7 GB | 68 s |
+| A 2 km landscape (terrain, foliage, water, GI) | WebGPU | 2.7 GB | 2.9–3.2 GB | 25 s |
+| A 2 km landscape (terrain, foliage, water, GI) | WebGL 2 | 3.3–3.7 GB | 2.4–2.7 GB | 68 s |
 
 Opening on WebGL 2 is slower because every shader program is linked before the scene shows. The first time a project
-opens on WebGPU its shaders compile (the Valley: about 18 s); after that they come from the cache.
+opens on WebGPU its shaders compile (the 2 km landscape: about 18 s); after that they come from the cache.
 
 ---
 
@@ -219,13 +228,17 @@ The procedural asset tool (World Creator and FX Creator).
 | **Phones and tablets** | A mobile browser with WebGL 2 float render targets, or WebGPU. On-screen controls appear when the device reports touch. | — |
 | **Graphics** | [Section 2](#2-graphics-what-every-part-needs) | [Section 2](#2-graphics-what-every-part-needs). On Windows, WebGPU shaders compile with DXC, which ships with the game. |
 
-- **A game marked WebGPU-only** (Options ▸ Project ▸ Published game ▸ *WebGL 2 fallback* off) needs WebGPU. Without
+- **A game marked WebGPU-only** (Options ▸ Project ▸ Publishing ▸ *WebGL 2 fallback* off) needs WebGPU. Without
   it the game shows *"This game needs WebGPU…"*. With the fallback on (the default), it runs on WebGL 2 instead.
 - **Hosting a web game:**
   - Serve it over HTTP. Opened from disk (`file://`) it explains that it can't run.
   - Use HTTPS (or `localhost`) for WebGPU.
   - The cross-origin isolation headers in the `_headers` file publish writes are optional.
-  - Range requests are optional.
+  - Range requests are optional. With them, a game reads only what it needs of its data (`data.bin` and the
+    pack files in `packs/`): each scene's meshes, textures and sounds as it loads, each compressed texture's small
+    levels at start-up and its larger ones as they are needed. Without them it reads each pack file whole, the first
+    time something in it is needed.
+  - No file of a web build is larger than 24 MiB, so hosts that cap a file's size (Cloudflare Pages: 25 MiB) take it.
 - **Browser APIs a game uses:** WebAssembly, module workers, `DecompressionStream` (terrain data), and the Gamepad,
   Pointer Lock, Fullscreen and Web Audio APIs where present. All current browsers have the first three; a missing
   gamepad, pointer-lock or fullscreen API only turns that input off.
@@ -238,8 +251,8 @@ Measured, a published desktop game on Electron 45 (the smoke-test games: one sce
 | 3D, Rapier | WebGL 2 | 240 MB | 15 MB |
 | 3D, Jolt | WebGPU | 290 MB | 12 MB |
 
-Real scenes add their textures, meshes and audio on top. The player streams `game.bin` and frees a scene when it
-leaves it.
+Real scenes add their textures, meshes and audio on top. The player streams its data and frees a scene's meshes,
+textures and sounds when it leaves it.
 
 ### Making a minimum-spec game
 
@@ -257,8 +270,9 @@ To reach the oldest and weakest hardware a game can, publish it with:
 - **A 2D game on the Flat 2D pipeline** (the default for 2D scenes). It skips shadows, deferred lighting, the sky,
   fog, AO, reflections, TAA and motion blur. It still needs float render targets.
 - **Only used shaders** on (the default), so a first launch compiles only what the game draws.
-- **Small textures:** they are stored uncompressed, so a 2048 × 2048 texture costs about 22 MB of video memory with
-  its mipmaps, and a 1024 × 1024 one about 5.6 MB.
+- **Compressed textures** (Compression on Auto, the default): a 2048 × 2048 texture costs about 5.6 MB of video
+  memory with its mipmaps as BC7 or ASTC, and 2.8 MB as BC1 or ETC2, against 22 MB uncompressed. The Low preset reads
+  every texture a level softer, and a lower **Texture budget** keeps phones within their memory.
 - **Physics threading on Auto:** it uses a worker only on 4 or more cores.
 - **Cannon physics for the smallest download:** it is plain JavaScript; Jolt adds 3.6 MB, Rapier 4.3 MB.
 - **HTTPS hosting** for a web game, so a browser that has WebGPU can use it.
@@ -315,7 +329,7 @@ Studio.
 |---|---|
 | **Node.js** | 22.12 or later (`.nvmrc` says 22; Electron 45 needs 22.12), with npm |
 | **git** | Yes. Git LFS only for project folders you commit, not for this repository. |
-| **Network** | `npm run examples:fetch` downloads the example data (about 500 MB) from GitHub releases. The first desktop run downloads Electron's runtime (about 160 MB). Game installers download Electron when they are built. |
+| **Network** | `npm run examples:fetch` downloads the example data (about 1.1 GB) from GitHub releases. The first desktop run downloads Electron's runtime (about 160 MB). Game installers download Electron when they are built. |
 | **Linux** | Python 3, `make` and a C++ compiler: `node-pty` (Studio's agent terminal, the MCP server, the Companion) has no Linux prebuilt and compiles on install |
 | **Optional** | `gh` (or `GITHUB_TOKEN`) only to publish example data. Rust and the wasm target only to rebuild the GLSL/WGSL translator (its output is committed). |
 
@@ -324,7 +338,7 @@ Studio.
 | | |
 |---|---|
 | `node_modules`, all installs (root, applications, desktop shell, Companion, MCP, host) | About 1.6 GB, of which the desktop shell's Electron is about 375 MB |
-| Example data | About 500 MB |
+| Example data | About 1.1 GB |
 | Builds (Studio, player, the desktop app) | Several hundred MB more |
 
 ### Ports in development

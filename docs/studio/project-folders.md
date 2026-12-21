@@ -31,6 +31,7 @@ Two options come with a new folder:
 | `*.meta` | Every asset file has one beside it, holding the asset's identity. See [Metadata](#metadata). |
 | `Blobs/` | Mesh, animation, terrain and tilemap data, in files named by their content. Never edited by hand. |
 | `Baked/` | Baked GI and water. |
+| `Scans/` | The points of point clouds, the splats of Gaussian splats, the voxels of volume scans and the files of videos (each as it was imported), named by the asset's id. Never edited by hand. |
 | `Derived/` | Generated data that ships but has no place in the Assets panel (a model's LOD textures). |
 | `ProjectSettings/` | Project settings, input bindings and (once changed from the defaults) the mixer, in `audio.json`. |
 | `tests/` | Script unit tests (see [Scripts](#scripts-and-npm)). |
@@ -75,7 +76,7 @@ Only one Cleo writes a folder at a time: a project already open in another Cleo 
 ## Git
 
 `.gitattributes` keeps text files (scenes, assets, metas, scripts) with LF line endings and sends binary files —
-images, audio, `Blobs/`, `Baked/`, `Derived/` — through [Git LFS](https://git-lfs.com). Run `git lfs install`
+images, audio, `Blobs/`, `Baked/`, `Scans/`, `Derived/` — through [Git LFS](https://git-lfs.com). Run `git lfs install`
 once per machine before committing or cloning. A clone without LFS shows its binary files as **Unreadable
 files**: run `git lfs pull`.
 
@@ -98,8 +99,8 @@ The folder is also a TypeScript project for the scripts under `Assets/`. Its `pa
 | `npm install` | Once: installs TypeScript and Vitest. |
 | `npm run typecheck` | Checks every script against the engine's types. |
 | `npm run watch` | The same, continuously. |
-| `npm run play` | Plays the game in Cleo (Play in window), opening the project first if needed. |
-| `npm run debug` | The same, with VS Code's debugger: press **F5** (*Debug Cleo game*) in VS Code. |
+| `npm run play` | Plays the application in Cleo (Play in window), opening the project first if needed. |
+| `npm run debug` | The same, with VS Code's debugger: press **F5** (*Debug Cleo app*) in VS Code. |
 | `npm test` | Runs the script tests in `tests/`. |
 
 See [Debugging](debugging.md#debugging-in-vs-code).
@@ -128,10 +129,10 @@ describe('Mover', () => {
 ```
 
 `script` is the script's path in the Assets panel. Scripts run through the engine's own script compiler, as in the
-game, so their imports of other scripts and their decorators behave exactly as they do when you press Play.
+application, so their imports of other scripts and their decorators behave exactly as they do when you press Play.
 `spawn` takes the node's scene JSON for anything else (`type: 'characterBody2D'`, `characterBody2D: { size }`, …).
 
-A test can also play the whole project: `openProject()` loads its main scene (or `scene`) the way a published game
+A test can also play the whole project: `openProject()` loads its main scene (or `scene`) the way a published application
 loads it, every model with its animator, every template and script, physics and AI, and steps it tick by tick. A
 key press reaches `Input.started` and `@onAction` methods alike. `readProject()` gives the project as data: its
 scenes, libraries and Assets tree.
@@ -141,13 +142,13 @@ import { it, expect } from 'vitest'
 import { openProject, readProject } from 'cleo/testing'
 
 it('walks the player forward', async () => {
-  const game = await openProject()             // or openProject({ scene: 'Level 2' })
-  const player = game.find('Player')!
+  const app = await openProject()             // or openProject({ scene: 'Level 2' })
+  const player = app.find('Player')!
   const start = player.worldPosition[2]
-  game.input.setMove(0, 1)
-  game.step(2)                                 // two seconds, 60 ticks a second
+  app.input.setMove(0, 1)
+  app.step(2)                                 // two seconds, 60 ticks a second
   expect(player.worldPosition[2]).not.toBe(start)
-  game.dispose()
+  app.dispose()
 })
 
 it('ships every level', async () => {

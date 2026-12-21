@@ -76,7 +76,7 @@ a tap, once held long enough for a hold) or `'changed'` (every change).
 It works exactly like `onAction`, which a script may still have as well:
 
 - the call comes just before that frame's `onUpdate`;
-- **while the game is paused** it is delivered only to a node whose process mode runs then
+- **while the application is paused** it is delivered only to a node whose process mode runs then
   (`processMode = 'always'` or `'whenPaused'`; see [Lifecycle → Process mode](lifecycle.md#process-mode-what-runs-while-paused)),
   which is how a pause menu hears its keys. A late update (`scene.addLateUpdate`) polling
   `Input.started(…)` also works, and is what the older example menus do;
@@ -95,12 +95,12 @@ editors, and the real names complete.
 
 A press shorter than a tap's limit is a tap, and gets no hold; a longer one fires its hold, and gets no
 tap on release. A hold fires once per press. Both pass the action's `ActionState`, and neither is delivered
-while the game is paused. They need no timer of your own: no `heldSeconds` copy kept for the release frame.
+while the application is paused. They need no timer of your own: no `heldSeconds` copy kept for the release frame.
 
 ## Events and timers
 
 ```ts
-@onEvent('PlayerDied') died(info) { … }        // GameEvents.emit('PlayerDied', info) anywhere
+@onEvent('PlayerDied') died(info) { … }        // AppEvents.emit('PlayerDied', info) anywhere
 @eventListener('Shot') shot(result) { … }      // a 'Shot' dispatched at this node or beneath it
 @eventDispatch('Shot') fire() { return hit }   // each call sends 'Shot' with what it returned
 @eventListener('animation:footstep') step(i) { … } // a marker on a clip this character's animator plays
@@ -111,7 +111,7 @@ while the game is paused. They need no timer of your own: no `heldSeconds` copy 
 @animTrigger('Jump') jump() { … }              // each call fires the animator's Jump trigger
 @animAction('Wave') wave() { … }               // each call plays the Wave one-shot
 @animParam('Moving') moving = false            // each new value goes to the animator's Moving
-@every(0.5) think() { … }                      // every half second of unpaused game time
+@every(0.5) think() { … }                      // every half second of unpaused application time
 ```
 
 `@onEvent` hears an event sent anywhere on its channel. `@eventListener` hears only what is dispatched
@@ -122,8 +122,8 @@ and Dialogue nodes and the animators fire on their own channels, so the same two
 [Events](events.md) explains channels, how an event travels through the tree, and sync, async and
 deferred delivery.
 
-`GameEvents` is the game channel in its original one-payload form: `GameEvents.emit(name, payload)`,
-`GameEvents.on(name, fn)` (returns the function that stops listening) and `GameEvents.off(name, fn)`.
+`AppEvents` is the `app` channel in its original one-payload form: `AppEvents.emit(name, payload)`,
+`AppEvents.on(name, fn)` (returns the function that stops listening) and `AppEvents.off(name, fn)`.
 `Events` is the full one.
 
 All of them run **while the node is awake**: they start when it spawns and stop when it despawns or is
@@ -174,7 +174,7 @@ node, not overridden by templates.
 
 | Decorator | Same as the doc tag | Meaning |
 |---|---|---|
-| `@save` | `/** @save */` | The field is kept by saves (see [Saving and loading](save-game.md)). |
+| `@save` | `/** @save */` | The field is kept by saves (see [Saving and loading](saves.md)). |
 | `@options('list')` | `/** @options list */` | A string field picked from the entries of the public `string[]` field `list`. |
 
 ```ts

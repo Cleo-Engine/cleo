@@ -6,7 +6,7 @@ import { collectPublishedSoundIds, collectPublishedTextureIds } from '../src/uti
 import { collectTextureIds } from '../src/utils/nodeSubtree'
 
 // The assets script fields hold (`skin: Material`, stored `{ $asset, id }` in a node's `scriptVars`): found in a
-// built game's trees, packed ONCE however many fields name them, followed by the reference graph and merges.
+// built application's trees, packed ONCE however many fields name them, followed by the reference graph and merges.
 
 const scene = {
   name: 'root',

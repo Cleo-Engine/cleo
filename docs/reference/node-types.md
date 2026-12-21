@@ -11,12 +11,12 @@ type NodeType =
   | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'sprite' | 'animatedSprite'
   | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
-  | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
+  | 'particleSystem' | 'spriteEffect' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
   | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
-  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'playerSpawn'
+  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'startPoint' | 'video'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
-  | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput';
+  | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiVideo';
 ```
 
 `isUINodeType(type: string): boolean` tells you whether a type belongs to the UI family — the
@@ -197,7 +197,7 @@ updateLod(camPos: vec3): void
 ### InstancedModelNode — `'instancedModel'`
 
 Many copies of one model, placed by hand and drawn GPU-instanced through the foliage renderer, with the model's LOD
-levels and impostor. The node holds the model flattened (`prototype`, made by Studio from a Model asset, so a game
+levels and impostor. The node holds the model flattened (`prototype`, made by Studio from a Model asset, so an application
 needs no model library) and a list of instances: each a position, a rotation and an even scale in the node's own
 space, about the model's pivot (where a placed copy of it would stand). Moving the node moves them all. Part of the
 **Foliage & instancing** feature, which a landscape's foliage draws through too.
@@ -229,6 +229,67 @@ A ray from `Raycaster.raycast` (and a script's mouse pick) hits an instance, not
 carries `instance`. Instances are meant to stand still: moving the node re-places every instance that frame, and a
 moving Instanced Model smears under TAA and motion blur.
 
+### PointCloudNode — `'pointCloud'`
+
+A scanned site or survey from a point cloud asset (`.pointcloud`), its octree read a node at a time as the view needs
+it, within a point budget, and drawn unlit with eye-dome lighting. Part of the **Point clouds** feature. See
+[Point clouds](../studio/point-clouds.md).
+
+```ts
+pointCloudId: string
+colorMode: 'rgb' | 'intensity' | 'elevation' | 'classification' = 'rgb'
+elevationGradient: Gradient;  intensityGradient: Gradient
+elevationAuto: boolean = true;  elevationMin: number;  elevationMax: number
+classColors: string[]            // 32 sRGB hex colours, by class code
+hiddenClasses: number[]
+pointSize: number = 2.2;  sizeMode: 'fixed' | 'adaptive' = 'adaptive';  minPointSize = 1.5;  maxPointSize = 32
+shape: 'square' | 'round' = 'round'
+pointBudget: number = 2_000_000;  detail: number = 1
+edlStrength: number = 0.4;  edlRadius: number = 1.4;  brightness: number = 1
+cropEnabled: boolean;  cropMin: [x, y, z];  cropMax: [x, y, z]
+get drawnPoints / loadedPoints / pendingNodes: number
+pointInfo(instance: number): { position, color, intensity, classification, world } | null
+```
+
+A ray hits the nearest drawn point within a few pixels; the hit's `instance` names it for `pointInfo`.
+
+### SplatNode — `'splats'`
+
+A Gaussian splat capture from a splat asset (`.splats`), its parts read as the scene starts, sorted far to near in a
+worker and drawn among the transparents. Part of the **Gaussian splats** feature. See [Gaussian splats](../studio/splats.md).
+
+```ts
+splatsId: string
+brightness: number = 1;  splatScale: number = 1
+shDegree: number = 3             // the highest harmonic degree drawn (the asset's own at most)
+minOpacity: number = 0
+cropEnabled: boolean;  cropMin: [x, y, z];  cropMax: [x, y, z]
+get splatCount / loadedSplats: number
+```
+
+### VolumeScanNode — `'volumeScan'`
+
+A 3D scan (a CT, an MRI, any grid of values) from a volume scan asset (`.volumescan`), with its labels, read slab by
+slab and raymarched among the transparents. Part of the **Volume scans** feature. See [Volume scans](../studio/volume-scans.md).
+
+```ts
+volumeId: string
+mode: 'tissue' | 'brightest' | 'surface';  colours: 'exact' | 'scene';  volumeShown: boolean
+windowFromAsset: boolean;  windowCentre: number;  windowWidth: number      // in the scan's unit
+transfer: Gradient               // colour and opacity per millimetre over the window
+density: number = 1;  brightness: number = 1;  shading: boolean;  quality: number = 1
+isoFromAsset: boolean;  isoValue: number;  isoColour: [r, g, b]
+labelsShown: boolean;  labelOpacity: number;  unlabelledShown: boolean
+labelLooks: Record<string, { shown?: boolean; colour?: [r, g, b] }>    // by label value
+sagittalShown / coronalShown / axialShown: boolean;  sagittal / coronal / axial: number (0..1);  sliceOpacity: number
+cropEnabled: boolean;  cropMin: [x, y, z];  cropMax: [x, y, z]
+sampleAt(world: Vec3): { value, unit, label, labelName } | null
+labelViews(): { value, name, colour, shown }[]
+resolvedWindow(): { centre, width }
+```
+
+A ray hits what the node draws (the tissue where it turns half opaque, the brightest value, the surface, or a slice plane).
+
 ---
 
 ## Cameras
@@ -246,6 +307,54 @@ focusTargetId: string | null                            // depth of field focuse
 
 The camera looks down its own **+Z**.
 
+### PhysicalCameraNode — `'physicalCamera'`
+
+A `CameraNode` authored as a real camera: a sensor and a lens in millimetres, an aperture, a shutter speed, an ISO,
+an ND filter and a white balance. Its angle of view, manual exposure, depth of field and bokeh, motion blur,
+vignetting, sensor noise and white balance follow from them. See
+[Physical Camera](../studio/node-inspector.md#physical-camera).
+
+```ts
+// Sensor
+sensorWidth, sensorHeight: number        // mm (36 x 24, full frame)
+sensorFormat: string                     // a SENSOR_FORMATS id ('fullFrame', 'apsC', 'super35', ...) or 'custom'
+gateFit: 'fill' | 'overscan' | 'horizontal' | 'vertical'
+// Lens
+focalLength: number                      // mm (35)
+apertureWidest, apertureNarrowest: number  // the lens's f-number range (1.4 .. 22)
+minimumFocusDistance: number             // m (0.3)
+bladeCount: number; roundedBlades: boolean // the iris (9, true)
+squeeze: number                          // anamorphic squeeze, 1..2 (1)
+shiftX, shiftY: number                   // lens shift, mm (0)
+// Focus: focusDistance (m, 10), or the inherited focusTarget
+// Exposure (manual): EV100 = log2(N^2 / t) - log2(ISO / 100) + ndFilter
+aperture: number                         // f-number (8)
+shutterSpeed: number                     // seconds (1/500)
+iso: number                              // (100)
+ndFilter: number                         // stops (0)
+// Processing
+whiteBalance: number                     // K, 2500..10000 (6500 leaves colour as it is)
+vignettingCorrection: boolean            // (false: the lens's cos^4 fall-off shows)
+noiseReduction: 'off' | 'low' | 'standard' | 'high'
+// Readouts
+get ev100: number
+get fieldOfView: [number, number]        // horizontal, vertical, degrees
+get hyperfocalDistance: number           // m
+get depthOfField: { near: number; far: number }   // m, far may be Infinity
+get meteredEv100: number                 // the light meter's reading, NaN until drawn through
+get exposureLevel: number                // stops brighter (+) than the meter asks
+```
+
+Its `camera.lens` frames the projection: writing `camera.fov`, as a camera rig or a sequence does, zooms the lens.
+While it is the camera drawn through, the scene's auto exposure, exposure volumes, Vignette and Film Grain give way
+to the camera's own, and depth of field runs whatever `dofEnabled` says; `motionBlurEnabled` still switches motion
+blur, whose length is the shutter's. A script can expose by the meter:
+
+```ts
+const cam = this.scene.activeCamera as PhysicalCameraNode
+if (Number.isFinite(cam.meteredEv100)) cam.iso *= Math.pow(2, -cam.exposureLevel)   // auto ISO, in a line
+```
+
 ### CameraRigNode — `'cameraRig'`
 
 A spring arm: it sits above a `CameraNode` child and **overwrites that child's local position and
@@ -261,6 +370,7 @@ addYaw(raw: number): void ; addPitch(raw: number): void
 setOrbit(yaw: number, pitch: number): void
 shake(amount: number): void ; stopShake(): void ; get trauma: number
 snapToTarget(): void
+flyTo(eye: Vec3, target: Vec3, seconds = 1): Promise<void> ; stopFlight(): void ; get flying: boolean
 get camera: CameraNode | null
 get pivotPosition: vec3 ; get currentArmLength: number
 ```
@@ -275,6 +385,11 @@ layer but See Through and No Camera) / `seeThroughLayers` (See through, default 
 `ditherRadius = 1` / `ditherStrength = 0.85`, `shakePositionAmplitude`, `shakeRotationAmplitude`,
 `shakeFrequency`, `shakeDecay`, `shakeSustained`, `cameraNodeId`.
 
+`flyTo` eases the rig so its camera ends at `eye` looking at `target`: the pivot moves onto `target` (with nothing
+followed), the arm becomes the distance between them and the aim turns the short way round. A rig that follows a
+node keeps following it, and only its aim and arm fly. It resolves on landing, or when `stopFlight` or another
+flight ends it. A camera under a rig is moved this way, never by moving the camera: the rig would put it back.
+
 > Put a shoulder offset on **`socketOffset`**, never on the Camera child — the rig rewrites the
 > child's whole local position every frame and would overwrite it.
 >
@@ -284,7 +399,7 @@ layer but See Through and No Camera) / `seeThroughLayers` (See through, default 
 
 ---
 
-## Gameplay
+## Logic
 
 ### CharacterNode — `'character'`
 
@@ -297,13 +412,14 @@ The body a controller drives: it turns a control intent into velocity and facing
 | Field | Meaning |
 |---|---|
 | `moveDir: number` | Strafe angle in degrees relative to facing. `0` ahead, **`-90` right**, **`+90` left**, `±180` back. |
-| `isJumping: boolean` | True from take-off until the feet land. |
+| `isJumping: boolean` | True from take-off until the feet land, and through a jump's wind-up before it (`jumpWindup`). |
+| `takeOffIn: number` | Seconds until it leaves the ground on the jump it winds up for; `0` when none. An animation may set it, shorter only. A getter, not bindable. |
 | `turnRequest: number` | Turn-in-place clip selector: `0` none, `±1` 90°, `±2` 180°. **Opposite sign to `moveDir`** — it is a selector, not an angle. |
 | `crouched: boolean` | True while it crouches: its capsule is `crouchCapsuleHeight` tall. |
 
 **Tuning:** `walkSpeed = 1.5`, `runSpeed = 4`, `jumpSpeed = 4`, `turnSpeed = 540`,
 `turnThreshold = 90`, `turnReleaseAngle = 10`, `directionSmoothing = 0.12`, `acceleration = 0`,
-`turnFriction = 0`, `moveDirSource` (`'input' | 'velocity'`, default `'input'`), `airControl = 1`, `slopeLimit = 45` (degrees: the steepest ground it stands on without sliding; `0` off), `coyoteSeconds = 0.12`, `jumpBufferSeconds = 0.15`, `jumpLockoutSeconds = 0.15`,
+`turnFriction = 0`, `moveDirSource` (`'input' | 'velocity'`, default `'input'`), `airControl = 1`, `slopeLimit = 45` (degrees: the steepest ground it stands on without sliding; `0` off), `coyoteSeconds = 0.12`, `jumpBufferSeconds = 0.15`, `jumpLockoutSeconds = 0.15`, `jumpWindup = 0` (seconds from a jump asked for to leaving the ground),
 `facingMode` (`'aim' | 'velocity' | 'none'`), `crouchCapsuleHeight = 0` (metres: the capsule's height while crouching; `0` never crouches), `crouchSpeed = 0.5`, `driveWithoutController = false`.
 
 ```ts
@@ -352,13 +468,13 @@ Read-only: `controlled`, `path`, `pathRemaining`, `aimRig`, `sightings`, `lastKn
 Before player contract 58 a controller saved `possessedId` and the aim source `'possessed'`, and a Character
 `driveWhenUnpossessed`: they still load, as `controlledId`, `'controlled'` and `driveWithoutController`.
 
-### PlayerSpawnNode — `'playerSpawn'`
+### StartPointNode — `'startPoint'`
 
 Where the player starts: an Empty that names a template, and makes a copy of it when the scene starts, the
 template's root at the spawn's position and turned its way about world up (never tilted; its scale is not
 applied). The template must be one a player can be made from: a Controller with Source **Player** controlling a
 Character, a Character Body 2D or a Vehicle inside it (`isPlayerTemplate`). Studio lists only those, and
-marks the spot in the viewport (see the [inspector](../studio/node-inspector.md#player-spawn)).
+marks the spot in the viewport (see the [inspector](../studio/node-inspector.md#start-point)).
 
 ```ts
 templateId: string | null        // the template, by id (a rename keeps it)
@@ -367,7 +483,8 @@ spawnPlayer(): Node | null       // another copy now, on fresh ids: a respawn
 get spawnYaw(): number           // its facing about world up, degrees
 ```
 
-Serialized as `"playerSpawn": { "templateId": "<id>" | null }`.
+Serialized as `"startPoint": { "templateId": "<id>" | null }`. A node saved as the Player Spawn it used to be
+(type `'playerSpawn'`, payload `"playerSpawn"`) loads as a Start Point and saves under the new names.
 
 - **When.** `Scene.start` makes every awake spawn's copy after dormant nodes are settled and before any
   `onConstruct`, so the copies run every handler in the same passes as placed nodes, and `@find` sees them.
@@ -377,8 +494,8 @@ Serialized as `"playerSpawn": { "templateId": "<id>" | null }`.
   the scene, on every machine, makes the same ones.
 - **Camera.** The copy's first active Camera becomes the scene's (`setActiveCamera`) unless one is pinned.
 - **Saves.** A Saved copy a load brought back (same root id) is adopted instead of a second one being made.
-- **NetSync.** The host hands the copy to the first peer like a placed player; later peers get the game's
-  Player template, else a copy of a Player Spawn's template at that spawn.
+- **NetSync.** The host hands the copy to the first peer like a placed player; later peers get the application's
+  Player template, else a copy of a Start Point's template at that spawn.
 - A missing template, or one no player can drive, logs one warning and makes nothing. One that would start
   inside a collider logs a warning and spawns anyway.
 
@@ -751,7 +868,8 @@ markDirty(): void ; markProjected(): void
 The scene's flat ambient (`Scene.ambientLight`, lux) is added to every shaded pixel and does not
 darken with the sky. With a sky light in the scene, the renderer scales it by `ambientScale`: `ambient`
 always, and `nightAmbient` faded in by `nightFactor` of the sun's elevation (full from about 8° below
-the horizon). The sun is the Sky Atmosphere's baked sun, or else the first directional light. Set
+the horizon). The sun is the Sky Atmosphere's baked sun, or else the sky sun (the directional light that Drives the
+Sky, else the first on the Default render layer, one with Cast Shadows first). Set
 `nightAmbient` near 0 and a moonless night goes almost black while the day keeps its fill. A scene with
 a Sky Atmosphere but no sky light fades the flat ambient the same way, by `DEFAULT_NIGHT_AMBIENT`; a
 scene with no sky at all (a dungeon) keeps it.
@@ -813,7 +931,7 @@ get emits: boolean           // affects.emissive, and something non-zero to emit
 ```
 
 **Flipbooks.** The clock is the decal's own: `flipbookTime` starts at 0 on its first update in play and
-runs on scaled game time (slow motion and hit-stop slow it too); `playFlipbook()` restarts it. Before it
+runs on scaled application time (slow motion and hit-stop slow it too); `playFlipbook()` restarts it. Before it
 has ever played (`flipbookTime` is `Infinity`: Studio, a thumbnail) the last frame shows, so a
 one-shot is seen as it ends. Without `loop` the last frame holds; `blend` cross-fades each frame into the
 next. The FX Creator's liquid floor decals are such atlases, with the block to play them in their sidecar.
@@ -949,7 +1067,7 @@ Never picked in the viewport.
 
 ### Camera2DNode — `'camera2D'`
 
-Extends `CameraNode`: the 2D game camera. Orthographic, sized in art pixels, following a node through rooms.
+Extends `CameraNode`: the 2D camera. Orthographic, sized in art pixels, following a node through rooms.
 
 ```ts
 pixelsPerUnit: number                      // art pixels per world unit (16)
@@ -967,7 +1085,7 @@ snapToTarget(): void                        // jump to the target, no damping or
 fitView(width: number, height: number)      // called by the renderer each frame
 ```
 
-It moves in the scene's late pass, only while the game plays.
+It moves in the scene's late pass, only while the application plays.
 
 ### CharacterBody2DNode — `'characterBody2D'`
 
@@ -1020,7 +1138,7 @@ worldPolygon(out?): number[]              // world corners, counter-clockwise (a
 
 A shape that blocks 2D lights that Cast Shadows in the flat 2D frame (`scene.lightOccluders2D`): each such light
 tests the edges of the occluders within its range, per pixel. An occluder holding a light does not block it; hidden or
-not `enabled`, it blocks nothing. It draws nothing in the game. Feature `world2d`. See
+not `enabled`, it blocks nothing. It draws nothing in the application. Feature `world2d`. See
 [2D shadows](../studio/tilemap-2d.md#2d-shadows).
 
 A 2D trigger is a [TriggerNode](#triggernode--trigger) in a 2D scene.
@@ -1089,6 +1207,30 @@ listener within the frame's ray budget and eases its voices to the result. Area 
 
 > `play()` is a silent no-op when `scene.soundsEnabled === false`; `audition()` is not.
 
+### VideoNode — `'video'` *(experimental)*
+
+A video asset playing in the scene (the `video` feature, [Video](../studio/video.md)). Its picture is the texture
+`video:<videoId>` (`textureId`), which a material slot names to show it; with `showIn` set it shows itself in its parent
+Model's or Decal's material.
+
+```ts
+play(options?: { offset?: number }): void   // from offset seconds, else where it is (the start once ended)
+audition(options?): void        // play whatever the scene's sound setting (Studio's Preview)
+stop(): void ; pause(): void ; resume(): void ; seek(seconds: number): void
+get playhead: number ; get duration: number ; get isPlaying: boolean ; get ready: boolean
+get videoSize: [number, number] ; get textureId: string | null
+onEnded(fn: () => void): () => void   // each time it plays to its end (not when it loops); returns the unsubscribe
+gain: number                    // runtime multiplier on volume (a sequence's fades); not saved
+```
+
+Properties: `videoId`, `playOnStart`, `loop`, `muted`, `volume` (0..1), `playbackRate` (0.0625..16), `bus`
+(default `'sfx'`), `spatial`, plus `distanceModel`, `refDistance`, `maxDistance`, `rolloffFactor`; `showIn`
+(`'none' | 'emission' | 'baseColor'`), `pauseWhenUnseen`, `captions`. Saved as `video: { videoId, … }`, only what
+differs from the defaults. It pauses with the application unless its `processMode` keeps it running. One node writes a
+video's picture at a time: the one that last started playing it.
+
+> `play()` is a silent no-op when `scene.soundsEnabled === false`; `audition()` is not.
+
 ### ReverbZoneNode — `'reverbZone'`
 
 A box with a sound of its own: while the LISTENER is inside, the place's reverb (the environment aux) becomes the
@@ -1122,7 +1264,7 @@ playOnStart: boolean ; spatial: boolean ; captions: boolean ; volume: number
 channel: string ; get eventChannel: string   // as typed; the one it fires on ('dialogue' when channel names none)
 play(from?: string | number) ; playLine(which) ; skip() ; stop(announce?) ; audition(from?)
 get isPlaying ; get finished ; get currentLine: DialogueLine | null
-frame(gamePaused)               // run by the scene's audio pass
+frame(appPaused)               // run by the scene's audio pass
 ```
 
 ### MusicNode — `'music'`
@@ -1133,14 +1275,14 @@ the audio clock, each stem a buffer source into its sample's rack, and fires its
 
 ```ts
 music: MusicData ; musicId: string | null ; musicName: string
-playOnStart: boolean ; volume: number ; intensity: number ; pausesWithGame: boolean
+playOnStart: boolean ; volume: number ; intensity: number ; pausesWithApp: boolean
 channel: string ; get eventChannel: string   // as typed; the one it fires on ('music' when channel names none)
 play(section?) ; audition(section?) ; stop(fade?) ; pause() ; resume()
 goTo(section, { at?: 'now' | 'beat' | 'bar' | 'end', fade? }) ; stinger(name): boolean ; setLayer(stem, dB, seconds?)
 get isPlaying ; get isPaused ; get section: string ; get bar: number ; get beat: number ; get sectionTime: number
 get heardTime ; get musicTime ; get musicBeat ; get beatPhase   // on the audio clock as heard
 timeline(from?, to?): MusicSpan[] ; timeOfPress(press): number ; offBeat(press): number | null
-frame(gamePaused)               // run by the scene's audio pass
+frame(appPaused)               // run by the scene's audio pass
 ```
 
 ### FootstepsNode — `'footsteps'`
@@ -1180,6 +1322,27 @@ mirrors, or null), `playOnStart`, `simulationSpeed`, `spawnRateScale`, `tint` (l
 
 > While Studio is authoring, a system neither simulates nor draws when
 > `scene.particlePreview === false`.
+
+### SpriteEffectNode — `'spriteEffect'`
+
+Plays an embedded sprite effect (see [Sprite Effects](../studio/sprite-effects.md)): one baked flipbook in place, drawn
+by the particle renderer as one still particle, so it is lit as its bake allows and turns through a multi-view bake's
+views. A liquid's effect lays its stain, a decal flipbook, under it in the application (never saved, never in Studio's edit
+view). With `castShadow` on, it casts the sun's shadow: its frame on a card turned to the sun.
+
+```ts
+static spawn(effect: SpriteEffect | SpriteEffectDef, parent: Node, position: ArrayLike<number>,
+             options?: { normal?: ArrayLike<number>; scale?: number; name?: string }): SpriteEffectNode
+setEffect(effect: SpriteEffectDef): void   // plays the new effect from its start
+play(): void ; restart(): void ; stop(clear?: boolean): void
+get age: number                             // seconds since it started, scaled by its speed; -1 before
+```
+
+Properties: `effect` (read-only; replace through `setEffect`), `spriteEffectId` (the `.spritefx` it mirrors, or null),
+`speed`, `stain` (lay the stain), `removeWhenDone` (what `spawn` sets: gone once a one-shot has played and its stain
+faded), `castsShadow`, and a Particle System node's `tint` and `playOnStart`. A one-shot dispatches
+`spriteEffect:finished` (`SPRITE_EFFECT_FINISHED`) at itself when it has played. `spawn` turns the effect's up to
+`normal`, so a stain is laid on the surface hit.
 
 ### ForceFieldNode — `'forceField'`
 
@@ -1284,7 +1447,7 @@ Authored properties shared by every UI node: `anchorMin`, `anchorMax`, `offsetMi
 
 Resolved, read-only, and **live objects rewritten in place**: `rect`, `localRect`, `screenRect`,
 `clipRect`, `resolvedOpacity`, `resolvedVisible`, `onScreen`, `layoutVersion`, `revision`,
-`measuredContentSize`, `uiChildren`. While the game runs, `hovered` and `held` say whether the pointer
+`measuredContentSize`, `uiChildren`. While the application runs, `hovered` and `held` say whether the pointer
 is over an interactive element and pressed down on it.
 
 Focus, on every UI node: `focusMode: 'auto' | 'always' | 'never'` and the named neighbours `focusUp`,
@@ -1308,7 +1471,7 @@ reads what shows. The theme itself: `setUITheme`, `uiTheme`, `resolveUIStyle`, `
 
 | Type | `nodeType` | Own API |
 |---|---|---|
-| `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`, `depthComposite` (drawn into the frame, hidden by what is in front; readouts `wantsComposite`, `composited`); readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix`; focus: `focusWrap`; `respectSafeArea`; screen stack: `pausesGame`, `blocksGameInput`, `freesCursor`, `blocksBelow`, `closeOnCancel`, `initialFocus`, readouts `screenOptions`, `screenOrder` (0 when not open), `blocksPointer`; sends `ui:ScreenOpened`, `ui:ScreenClosed` |
+| `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`, `depthComposite` (drawn into the frame, hidden by what is in front; readouts `wantsComposite`, `composited`); readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix`; focus: `focusWrap`; `respectSafeArea`; screen stack: `pausesApp`, `blocksAppInput`, `freesCursor`, `blocksBelow`, `closeOnCancel`, `initialFocus`, readouts `screenOptions`, `screenOrder` (0 when not open), `blocksPointer`; sends `ui:ScreenOpened`, `ui:ScreenClosed` |
 | `UIPanelNode` | `uiPanel` | A rectangle. Container and background. |
 | `UIStackNode` | `uiStack` | `direction: 'row' \| 'column'`, `gap`, `justify`, `align: 'start' \| 'center' \| 'end' \| 'stretch'`, `reverse`, `wrap` |
 | `UISpacerNode` | `uiSpacer` | `flex` |
@@ -1317,6 +1480,7 @@ reads what shows. The theme itself: `setUITheme`, `uiTheme`, `resolveUIStyle`, `
 | `UIScrollNode` | `uiScroll` | `vertical`, `horizontal`; `scroll` (runtime), `scrollBy(dx, dy)`, `scrollIntoView(node)`, readouts `maxScroll`, `contentSize` |
 | `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em); `textKey` (a key of the project's strings) and `displayText` (what shows); `richText`; `overflow` (`'visible'`, `'clip'`, `'ellipsis'`), `maxLines`, `shrinkToFit`, `minFontSize`; `announce` (a live region) |
 | `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'`, `uvRect` (the region shown), `slice` (nine-slice borders) |
+| `UIVideoNode` | `uiVideo` | *(experimental, the `video` feature)* `videoId`, `fit: 'contain' \| 'cover' \| 'fill'`, `playOnStart`, `loop`, `muted`, `volume`, `playbackRate`, `bus` (default `'ui'`), `captions`; `play({ offset? })`, `audition()`, `pause()`, `resume()`, `stop()`, `seek(seconds)`, `playhead`, `duration`, `isPlaying`, `ready`, `onEnded(fn)`, `gain` |
 | `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (laid over `tint` while hovered or held); handler **`onPress()`**; `press()`; sends `ui:Pressed` |
 | `UIProgressBarNode` | `uiProgressBar` | `min`, `max`, `value`, `fillTint`, `direction: 'ltr' \| 'rtl' \| 'btt' \| 'ttb'`, `smoothing`, `get fraction` |
 | `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)`, `nudge(steps)` (what Navigate left/right does while it holds the focus); sends `ui:ValueChanged` |

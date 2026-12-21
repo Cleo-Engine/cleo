@@ -3,7 +3,7 @@
   "repo": "arielriveros/cleo",
   "buckets": 1,
   "packs": [
-    ["third-person-shooter.0.6cb25c3538fbad6b.pack","prefab-data",null,null]
+    ["third-person-shooter.0.6cb25c3538fbad6b.pack","prefab-data","1d153462d84d778ccde02cae84a9d1effb04bfd6a9c4d5bf474f18380f97b06e",987811]
   ],
   "files": {
     "Assets/Prefabs/Shooter Core/Models/blaster-a/colormap/Textures/Source/colormap.png (2)": ["4d0867c3c3c8c539106f91fbc0987d0e1b7d2811362d1daed593169c7d3b0fdc",10223,0],

@@ -3,14 +3,14 @@ import { AnimatedModel } from '../../animation/animatedModel';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import { ModelNode } from '../../core/scene/nodes/modelNode';
 import { Scene } from '../../core/scene/scene';
-import { usesParallax, usesExtras, opaqueEligible } from '../programVariants';
-import { hasExtras } from '../materialExtras';
+import { usesParallax, usesExtras, drawsExtras, opaqueEligible } from '../programVariants';
 import { frameStats } from '../renderStats';
 import type { RenderPassEncoder } from '../rhi/device';
 import { device } from '../rhi/deviceHandle';
 import type { Buffer as RhiBuffer } from '../rhi/resources';
 import { BufferUsage } from '../rhi/types';
 import { DrawSortKeys } from '../shaderOptimizer';
+import { orderGroupsNearFirst } from './forwardSort';
 import { ModelDraw } from './modelDraw';
 import type { MaterialDrawState } from './modelDraw';
 import { GEOMETRY_PROGRAMS } from './programs';
@@ -72,6 +72,13 @@ export class GeometryPass {
 
     /** Interned program/material ids for the opaque draw sort. */
     private readonly _drawSortKeys = new DrawSortKeys();
+
+    /**
+     * Experimental (Renderer.instanceGroupDepthSort): draw instance groups nearest group first rather than in the
+     * order they were first seen. Off until measured.
+     */
+    public sortGroupsByDepth = false;
+    private readonly _groupDepths = new Map<number, number>();
 
     // One instance buffer PER GROUP, keyed by the mesh+material key. A single shared buffer would have
     // every group in the pass read the LAST matrices written, and a growth reallocation would destroy
@@ -155,12 +162,9 @@ export class GeometryPass {
 
     public geometryPass(scene: Scene): void {
         // Refreshed here, at the one point in this pass that still has the scene. See `_view.sunDirection`.
-        this._view.sunDirection = [0, 0, 0];
-        for (const node of scene.lights) {
-            if (node.type !== 'directional') continue;
-            this._view.sunDirection = this._lighting.dirOf(node) as unknown as number[];
-            break;
-        }
+        // The view's sun (render/viewSun.ts), the one its lighting pass shades with.
+        const sun = this._lighting.viewSunOf(scene);
+        this._view.sunDirection = sun ? this._lighting.dirOf(sun) as unknown as number[] : [0, 0, 0];
 
         // One pass for every node: the target and its clear belong to the pass, while the per-draw
         // state (which program, which cull mode, which textures) belongs to the pipelines and bind
@@ -190,8 +194,8 @@ export class GeometryPass {
             // Only non-animated pbr/blinn_phong materials (14-float layout) can be instanced.
             // Multi-material models never instance: the key is one mesh + one material, and an
             // instanced draw covers the whole index buffer rather than a range.
-            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)
-                && !BakedOcclusion.get(node)) {
+            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !drawsExtras(mat)
+                && !BakedOcclusion.get(node) && !node.model.elementDraw) {
                 // Two object ids packed into one exact integer, not a string built per node per frame.
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);
@@ -214,6 +218,7 @@ export class GeometryPass {
         }
         list.sort(GeometryPass._bySortKey);
         GeometryPass._customFirst(list, this._customScratch);
+        if (this.sortGroupsByDepth) orderGroupsNearFirst(order, groups, eye, this._groupDepths);
         // Every record this pass reads, appended and uploaded once before its draws (the singles of the
         // instance groups too — they draw through the same path).
         for (let i = 0; i < list.length; i++) this._modelDraw.ensureRow(list[i].node);
@@ -279,8 +284,8 @@ export class GeometryPass {
             if (!node.initialized) node.initializeModel();
             const mat = node.model.material;
             const animated = node.model instanceof AnimatedModel;
-            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)
-                && !BakedOcclusion.get(node)) {
+            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !drawsExtras(mat)
+                && !BakedOcclusion.get(node) && !node.model.elementDraw) {
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);
                 if (!group) { group = []; groups.set(key, group); }
@@ -299,6 +304,7 @@ export class GeometryPass {
         }
         list.sort(GeometryPass._bySortKey);
         GeometryPass._customFirst(list, this._customScratch);
+        if (this.sortGroupsByDepth) orderGroupsNearFirst(order, groups, eye, this._groupDepths);
         for (let i = 0; i < list.length; i++) this._modelDraw.ensureRow(list[i].node);
         for (let i = 0; i < order.length; i++) {
             const group = groups.get(order[i])!;
@@ -332,6 +338,8 @@ export class GeometryPass {
             case 'basic': return animated ? 'basicGeometrySkinned' : 'basicGeometry';
             case 'terrain': return 'terrainGeometry';
             default: {
+                // An Element Model batch: each vertex's element look (graphics/elementStates.ts).
+                if (node.model.elementDraw && !animated) return 'pbrGeometryElement';
                 // The parallax variant if ANY submesh marches: it keeps the runtime test, so it is
                 // right for the ones that do not too. See programVariants.ts.
                 const names = animated ? PBR_GEOMETRY_SKINNED : PBR_GEOMETRY;

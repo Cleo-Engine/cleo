@@ -59,7 +59,6 @@ export class TileMesh {
     private _vbo: RhiBuffer | null = null;
     private _ibo: RhiBuffer | null = null;
     private _indexCount = 0;
-    private _vertexCount = 0;
     private _bands: DepthBand[] = [];
     /** Retained only for animated chunks, so `patchAnimatedUVs` has something to rewrite. */
     private _verts: Float32Array | null = null;
@@ -181,7 +180,6 @@ export class TileMesh {
         }
 
         chunk.animated = this._animated.length > 0;
-        this._vertexCount = vert;
         this._indexCount = idx;
         this._frameKey = -1;
         // Keep the CPU-side copy only where it earns its keep: an animated chunk rewrites UVs in place
@@ -238,7 +236,6 @@ export class TileMesh {
         this._animated = [];
         this._bands = [];
         this._indexCount = 0;
-        this._vertexCount = 0;
     }
 }
 

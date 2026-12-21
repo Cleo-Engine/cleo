@@ -68,6 +68,14 @@ describe('desktop unload guard', () => {
     expect(MAIN).toContain('UNLOAD_ANSWER_TIMEOUT_MS');
   });
 
+  it('waits for a renderer still answering: its question is on screen, or it is keeping the unsaved work', () => {
+    // The watchdog alone took a slow answer for a hung page: five seconds of hesitating over the question, or a big
+    // scene's recovery copy being taken before a reload, and the shell went ahead without the answer.
+    expect(PRELOAD).toMatch(/holdUnload:\s*\(\)\s*=>\s*ipcRenderer\.send\('shell:unload-hold'\)/);
+    expect(MAIN).toMatch(/ipcMain\.on\('shell:unload-hold'/);
+    expect(BRIDGE).toContain('holdUnload?(): void');
+  });
+
   it('parses — neither desktop file is loadable outside Electron, so nothing else would catch a typo', () => {
     // Compiled here, as Node wraps a CommonJS module, rather than by `node --check` processes, whose start on a busy
     // machine outlasted the test's time in a full run.

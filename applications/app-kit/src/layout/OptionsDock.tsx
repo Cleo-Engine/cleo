@@ -13,10 +13,10 @@ import {
 
 export { OPTIONS_DOCK_VERSION, optionsDockKey, sectionDiff, sectionPanelId, sectionValueOf };
 
-// An Options panel's sections (General, Published game, NetSync, …) as a dock of their own inside the panel: tabs the
-// user can stack, split side by side or one above the other, or float, but only within this panel. Its arrangement
-// is kept per panel on this machine. The dock and the panel's page store (ui/OptionsShell.tsx) follow each other:
-// bringing a section up sets the panel's page, and setOptionsPage from outside (the command palette, Play's
+// An Options panel's sections (General, Publishing, NetSync, …) as a dock of their own inside the panel:
+// tabs the user can stack, split side by side or one above the other, or float, but only within this panel. Its
+// arrangement is kept per panel on this machine. The dock and the panel's page store (ui/OptionsShell.tsx) follow each
+// other: bringing a section up sets the panel's page, and setOptionsPage from outside (the command palette, Play's
 // Performance pin) brings that section up.
 //
 // dockview refuses a drag from one dock into another (a drag names the dock it came from), and DockShell refuses any
@@ -135,10 +135,12 @@ export function OptionsDock({ panel, sections, visible = true }: OptionsDockProp
       const section = sectionsRef.current.find(s => sectionPanelId(panel, s.value) === id)!;
       addSection(api, panel, section, api.panels[0]?.id);
     }
-    // Renamed sections keep their place under their new name.
+    // Renamed sections keep their place under their new name, and their help follows the docs' new heading.
     for (const section of sectionsRef.current) {
       const p = api.getPanel(sectionPanelId(panel, section.value));
-      if (p && p.title !== section.label) p.api.setTitle(section.label);
+      if (!p) continue;
+      if (p.title !== section.label) p.api.setTitle(section.label);
+      if ((p.params as SectionParams | undefined)?.doc !== section.doc) p.api.updateParameters({ value: section.value, doc: section.doc });
     }
 
     // The page asked for before the panel opened (setOptionsPage, then Options mode) comes up; with none asked for,

@@ -2,6 +2,8 @@
 // cancel-by-terminate, and an inline fallback when no worker can be created.
 
 import { runImportJob, ImportJob, ImportJobResult, ProgressSink } from './importJobs';
+import type { ScanBuildOptions, ScanProbe } from '../utils/scans/types';
+import type { VolumeChoice } from '../utils/scans/volume/volumeTypes';
 import { Logger } from 'cleo';
 
 interface Response {
@@ -171,6 +173,16 @@ export async function convertHdriToCube(file: File, options: { faceSize?: number
 }
 
 /**
+ * An HDRI sky (a Radiance .hdr or OpenEXR panorama) as an 8-bit 2:1 panorama, off the main thread when possible: the
+ * texture a Skybox shows as its panorama. Rejects with `ImportCancelled` when `cancelAllImports()` fires.
+ */
+export async function convertHdriToPanorama(file: File, options: { width?: number; exposureEv?: number } = {}, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'hdriToPanorama', file, ...options }, onProgress)
+  if (result.kind !== 'hdriToPanorama') throw new Error('Unexpected import job result')
+  return result
+}
+
+/**
  * Parse animation clips (+ the source skeleton) out of any model file, off the main thread when possible.
  *
  * Rejects with `ImportCancelled` when `cancelAllImports()` fires.
@@ -179,4 +191,70 @@ export async function parseAnimationFiles(files: File[], onProgress?: ProgressSi
   const result = await dispatch({ kind: 'parseAnimations', files }, onProgress);
   if (result.kind !== 'parseAnimations') throw new Error('Unexpected import job result');
   return result.parsed;
+}
+
+/**
+ * Read an IFC file into an Element Model's batches and element table, off the main thread when possible.
+ * Rejects with `ImportCancelled` when `cancelAllImports()` fires.
+ */
+export async function parseIfcFile(file: File, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'parseIfc', file }, onProgress)
+  if (result.kind !== 'parseIfc') throw new Error('Unexpected import job result')
+  return result.read
+}
+
+/**
+ * Read a point cloud or splat capture once through, for its review: counts, bounds, attributes, previews
+ * (utils/scans/types.ts). Off the main thread when possible; rejects with `ImportCancelled` when cancelled.
+ */
+export async function probeScanFile(file: File, onProgress?: ProgressSink): Promise<ScanProbe> {
+  const result = await dispatch({ kind: 'probeScan', file }, onProgress)
+  if (result.kind !== 'probeScan') throw new Error('Unexpected import job result')
+  return result.probe
+}
+
+/** Build a probed scan into a point cloud asset's container (a Blob) and its header. */
+export async function buildPointCloudFile(file: File, probe: ScanProbe, decision: ScanBuildOptions, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'buildPointCloud', file, probe, decision }, onProgress)
+  if (result.kind !== 'buildPointCloud') throw new Error('Unexpected import job result')
+  return { blob: result.blob, header: result.header }
+}
+
+/**
+ * Read volume scan files (NIfTI, NRRD, DICOM series, their labels) into the scans they hold, for the review; the worker
+ * holds each scan until it is built or let go of. Rejects with `ImportCancelled` when cancelled.
+ */
+export async function probeVolumeFiles(files: File[], onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'probeVolumes', files }, onProgress)
+  if (result.kind !== 'probeVolumes') throw new Error('Unexpected import job result')
+  return { probes: result.probes, skipped: result.skipped }
+}
+
+/** Build a held volume scan into its asset's container (a Blob) and its header. */
+export async function buildVolumeFile(token: string, choice: VolumeChoice, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'buildVolume', token, choice }, onProgress)
+  if (result.kind !== 'buildVolume') throw new Error('Unexpected import job result')
+  return { blob: result.blob, header: result.header }
+}
+
+/**
+ * Give a volume scan asset's stored payload (`scan`) the labels in `files`, in place of any it had: its new payload and
+ * header, where the labels came from, and the files passed over. Rejects with `ImportCancelled` when cancelled.
+ */
+export async function addVolumeLabelFiles(scan: Blob, files: File[], onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'addVolumeLabels', scan, files }, onProgress)
+  if (result.kind !== 'addVolumeLabels') throw new Error('Unexpected import job result')
+  return { blob: result.blob, header: result.header, source: result.source, skipped: result.skipped }
+}
+
+/** Let go of held volume scans (their import was cancelled at the review). */
+export function releaseVolumeScans(tokens: string[]): void {
+  if (tokens.length) void dispatch({ kind: 'releaseVolumes', tokens }).catch(() => {})
+}
+
+/** Build a probed splat capture into a splat asset's container (a Blob) and its header. */
+export async function buildSplatsFile(file: File, probe: ScanProbe, decision: ScanBuildOptions, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'buildSplats', file, probe, decision }, onProgress)
+  if (result.kind !== 'buildSplats') throw new Error('Unexpected import job result')
+  return { blob: result.blob, header: result.header }
 }

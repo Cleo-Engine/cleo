@@ -198,7 +198,7 @@ describe('the UI layout pass', () => {
         scene.start();
     });
 
-    // Started and UNPAUSED, which is what both Studio and a running game actually do. It matters for
+    // Started and UNPAUSED, which is what both Studio and a running application actually do. It matters for
     // world-space UI specifically: CameraNode.update() is what pushes the node's world transform into the
     // Camera, and the node loop (hence that sync) is skipped while paused — so a paused scene would
     // project against a camera that had never been positioned.

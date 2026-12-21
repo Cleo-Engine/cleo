@@ -1,0 +1,17 @@
+{
+  "cleo": 1,
+  "guid": "fea558b7e95df96c05ac6954da7b320c",
+  "kind": "script",
+  "created": 1797422166115,
+  "record": {
+    "id": "fea558b7e95df96c05ac6954da7b320c",
+    "name": "Viewer Events",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "module",
+    "variables": [],
+    "reflect": 3
+  }
+}

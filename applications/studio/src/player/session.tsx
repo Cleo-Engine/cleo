@@ -1,8 +1,8 @@
-// Play in window: the game page (play.html). Studio opens it in a window of its own — a BrowserWindow
-// the desktop shell creates, or a popup on the web — so the game runs in ANOTHER renderer process than
+// Play in window: the application page (play.html). Studio opens it in a window of its own — a BrowserWindow
+// the desktop shell creates, or a popup on the web — so the application runs in ANOTHER renderer process than
 // Studio. That is the point: a script that stops at a breakpoint, a hang, a crash, all stay in here.
 //
-// The page boots the same runtime as a published game (boot.tsx) from a packed game.bin Studio leaves
+// The page boots the same runtime as a published application (boot.tsx) from a packed data.bin Studio leaves
 // in the play-session store, but with the Logger on, its rows forwarded to Studio's Console, and the
 // scripts compiled from source. Studio drives it over the play channel (features/playWindow/protocol.ts).
 
@@ -10,36 +10,39 @@ import { AudioManager, CleoEngine, Logger, scriptLocationOf } from 'cleo';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { bootPlayer, hideLoadingWhenSmooth, setLoadingText, showError, type PlayerHandle } from './boot';
 import { createPhysicsWorker } from '../workers/physicsWorkerHost';
-import { PLAY_CHANNEL, SESSION_PARAM, encodeLogEntry, gameLockName, isMessageFor, ownerLockName, type ChangedScript, type GameEvent, type GameState, type RemoteLogOp } from '../features/playWindow/protocol';
+import { installSplatSortWorker } from '../workers/splatSortWorkerHost';
+import { PLAY_CHANNEL, SESSION_PARAM, encodeLogEntry, appLockName, isMessageFor, ownerLockName, type ChangedScript, type AppEvent, type AppState, type RemoteLogOp } from '../features/playWindow/protocol';
 import { applyScriptChanges, patchSceneScripts } from '../features/playWindow/scriptReload';
 import { applyLiveEdit, describeNode, snapshotTree } from '../features/playWindow/liveTree';
 import { getPlaySession } from '../features/playWindow/sessionStore';
 import { playSaveStore, type PlaySavesConfig } from '../features/saves/playSaves';
-import { blobSource, bufferSource } from './gameSource';
-import { readGameHeader } from './unpack';
+import { blobSource, bufferSource } from './dataBinSource';
+import { readDataHeader } from './unpack';
 import { netsyncFromUrl } from './netsyncJoin';
+import { encode, grabFrame } from '../features/agentBridge/capture';
+import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../features/ui/uiElementCapture';
 
 const session = new URLSearchParams(location.search).get(SESSION_PARAM) ?? '';
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(PLAY_CHANNEL);
 
-let state: GameState = { phase: 'waiting' };
+let state: AppState = { phase: 'waiting' };
 let handle: PlayerHandle | null = null;
 let booting = false;
 /** Set when the page reloads itself for a restart, so its goodbye says it is coming back. */
 let reloading = false;
 /**
  * Scripts saved in Studio since this page started, by asset id. The running scene takes them at once; a scene loaded
- * after comes from the pack, which has the versions the game started with, so it is given them as it is built.
+ * after comes from the pack, which has the versions the application started with, so it is given them as it is built.
  */
 const savedScripts = new Map<string, ChangedScript>();
-/** Scripts arrived before the game was up: its templates and modules take them once it is. */
+/** Scripts arrived before the application was up: its templates and modules take them once it is. */
 let scriptsBeforeBoot = false;
 
-function send(event: GameEvent): void {
+function send(event: AppEvent): void {
   channel?.postMessage({ to: 'editor', session, ...event });
 }
 
-function setState(next: GameState): void {
+function setState(next: AppState): void {
   state = next;
   send({ type: 'state', state });
 }
@@ -75,11 +78,11 @@ window.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
   queue({ op: 'add', entry: encodeLogEntry({ id: `uncaught-${uncaught++}`, method: 'error', data: ['Unhandled promise rejection:', e.reason], scope: 'Uncaught', timestamp: Date.now(), source: scriptLocationOf(e.reason) ?? undefined }) });
 });
 
-// ---- Studio's Game tree ------------------------------------------------------------------------------
+// ---- Studio's Application tree ------------------------------------------------------------------------------
 //
-// While Studio's Scene panel shows this game's tree (protocol.ts `live-watch`), the tree goes out when it changes,
-// and so does the node its inspector has open. On a timer, not a frame callback, like the logs: a hidden window
-// stops drawing frames, and a game stopped at a breakpoint sends nothing anyway.
+// While Studio's Scene panel shows this application's tree (protocol.ts `live-watch`), the tree goes out when it
+// changes, and so does the node its inspector has open. On a timer, not a frame callback, like the logs: a hidden
+// window stops drawing frames, and an application stopped at a breakpoint sends nothing anyway.
 
 let liveWatch = false;
 let liveInspect: string | null = null;
@@ -154,34 +157,47 @@ function editorReleaseKey(): string {
   return 'Escape';
 }
 
-/** The stored game: a Blob, read a range at a time from IndexedDB's copy (an ArrayBuffer from an older editor). */
+function applyPendingScripts(): void {
+  const scene = handle?.engine.scene;
+  if (!scriptsBeforeBoot || !scene) return;
+  scriptsBeforeBoot = false;
+  applyScriptChanges(scene, [...savedScripts.values()]);
+}
+
+/** The stored application: a Blob, read a range at a time from IndexedDB's copy (an ArrayBuffer from an older editor). */
 async function boot(stored: Blob | ArrayBuffer): Promise<void> {
   booting = true;
   setState({ phase: 'booting' });
   setLoadingText('Starting…');
   try {
     const source = stored instanceof Blob ? blobSource(stored) : bufferSource(stored);
-    const header = await readGameHeader(source);
+    const header = await readDataHeader(source);
     // Saves go where in-Studio Play's do, the project's Play saves (Studio's Saves panel lists them), and
     // Saves ▸ Play from save names the one to start from.
     const playSaves: PlaySavesConfig | undefined = header.manifest?.config?.playSaves;
     const saveStore = playSaves?.namespace ? playSaveStore(playSaves.namespace) : undefined;
     const fromSlot = playSaves?.fromSlot;
+    // Gaussian Splats sort in a worker, as in Studio's viewport.
+    installSplatSortWorker();
     handle = await bootPlayer({
-      source,
+      source: header.source,
       header,
       logging: true,
       saveStore,
       startFromSave: saveStore && fromSlot ? () => saveStore.read(fromSlot) : undefined,
-      // Studio's own graphics API, so the game draws as it does in Studio's viewport.
+      // Studio's own graphics API, so the application draws as it does in Studio's viewport.
       graphicsBackend: readBackendPreference(),
-      // Cleo's logo for the game's loading screens: Studio's own brand files (a published game ships copies).
+      // Cleo's logo for the application's loading screens: Studio's own brand files (a published application ships
+      // copies).
       screenAssets: {
         logo: `${import.meta.env.BASE_URL}brand/logo.png`, logoPixels: `${import.meta.env.BASE_URL}brand/logo-pixel.png`,
         font: `${import.meta.env.BASE_URL}brand/outfit.ttf`,
       },
       physicsWorkerFactory: createPhysicsWorker,
-      onSceneStarted: name => setState({ phase: handle?.engine.isPaused ? 'paused' : 'running', scene: name }),
+      onSceneStarted: name => {
+        applyPendingScripts();
+        setState({ phase: handle?.engine.isPaused ? 'paused' : 'running', scene: name });
+      },
       prepareScene: json => patchSceneScripts(json, savedScripts),
       onError: fail,
       // Play › Multiplayer opens each player's window with the local host to join (netsyncJoin.ts), and reads
@@ -206,7 +222,7 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
     });
     setState({ phase: handle.engine.isPaused ? 'paused' : 'running', scene: handle.currentSceneName() });
     // Saved while it was building: the first scene was given them, the templates and modules it read are older.
-    if (scriptsBeforeBoot) { scriptsBeforeBoot = false; applyScriptChanges(handle.engine.scene, [...savedScripts.values()]); }
+    applyPendingScripts();
     // Studio's release-mouse key (Options ▸ Studio ▸ Viewport ▸ Play), from its own storage: this window is
     // Studio's origin on the web. The desktop window may not see it, and keeps Esc.
     handle.engine.input.releaseKey = editorReleaseKey();
@@ -219,7 +235,7 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
 }
 
 // The bytes may already be there (a reload, a restart) or still on their way (a fresh Play: the window
-// opens before Studio has built the game). Both the first check and every `data-ready` come through
+// opens before Studio has built the application). Both the first check and every `data-ready` come through
 // here; one look at a time, and a `data-ready` that lands during a look gets a second one.
 let checking = false;
 let checkAgain = false;
@@ -251,7 +267,7 @@ function stop(): void {
     const note = document.createElement('pre');
     note.id = 'cleo-error';
     note.style.color = '#9a968e';
-    note.textContent = 'The game was stopped from Studio. You can close this window.';
+    note.textContent = 'The application was stopped from Studio. You can close this window.';
     document.body.appendChild(note);
   }, 300);
 }
@@ -260,7 +276,7 @@ function stop(): void {
 
 if (channel) channel.onmessage = (event: MessageEvent) => {
   const message = event.data;
-  if (!isMessageFor(message, 'game', session)) return;
+  if (!isMessageFor(message, 'app', session)) return;
   switch (message.type) {
     case 'data-ready':
       void tryBoot();
@@ -280,7 +296,7 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
       break;
     case 'restart':
       // A fresh page is the only complete reset: every engine singleton, GPU resource, worker and script
-      // module goes with it. Studio has already written the rebuilt game under this session.
+      // module goes with it. Studio has already written the rebuilt application under this session.
       reloading = true;
       flush();
       location.reload();
@@ -307,8 +323,30 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
       if (node && applyLiveEdit(node, message.edit)) liveNow(message.edit.key === 'name' || message.edit.key === 'visible');
       break;
     }
+    case 'capture':
+      void answerCapture(message.reqId, message.maxSize, message.format);
+      break;
   }
 };
+
+/**
+ * The agent's screenshot of this application (Studio's view_capture or play_control capture with `window`): the canvas
+ * right after a frame is presented, with the UI drawn over it, as Studio's own captures are taken.
+ */
+async function answerCapture(reqId: number, maxSize: number, format: 'jpeg' | 'png'): Promise<void> {
+  try {
+    if (!handle) throw new Error('The application has not started yet.');
+    const frame = await grabFrame(handle.engine.renderer, { maxSize: Math.max(64, Math.min(2048, maxSize)), skipFrames: 1 });
+    const ctx = frame.getContext('2d');
+    const layer = document.querySelector(UI_LAYER_SELECTOR);
+    const box = layer?.getBoundingClientRect();
+    if (ctx && layer && box && elementCaptureSupported()) await drawUILayerOver(ctx, layer, box.width, box.height);
+    const shot = encode(frame, format);
+    send({ type: 'capture-result', reqId, data: shot.data, mimeType: shot.mimeType, width: shot.width, height: shot.height });
+  } catch (err) {
+    send({ type: 'capture-result', reqId, error: err instanceof Error ? err.message : String(err) });
+  }
+}
 
 window.addEventListener('pagehide', () => {
   flush();
@@ -326,13 +364,13 @@ if (!/\bElectron\//.test(navigator.userAgent)) {
 }
 
 function announce(): void {
-  setLoadingText('Building the game in Studio…');
+  setLoadingText('Building the application in Studio…');
   send({ type: 'hello', state });
   void tryBoot();
 }
 
 if (!session || !channel) {
-  showError('This page runs a game started from Studio: Play ▸ Play in window.');
+  showError('This page runs an application started from Studio: Play ▸ Play in window.');
 } else if (navigator.locks) {
   // A lock granted while this page is held by a debugger (VS Code's attach holds a fresh page with
   // Page.waitForDebugger until its breakpoints are in) cannot call back: the request rejects with "the
@@ -344,7 +382,7 @@ if (!session || !channel) {
   };
   // Held for this page's whole life, and only then hello: Studio watches it to learn the page is gone
   // with no help from this page's JavaScript, which a breakpoint or a crash would have stopped.
-  request(gameLockName(session), () => {
+  request(appLockName(session), () => {
     announce();
     return new Promise<void>(() => {});
   });

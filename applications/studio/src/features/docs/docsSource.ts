@@ -4,7 +4,7 @@ import { registerDocSources } from '@cleo/app-kit/docs/docIndex';
 // every tooltip reads. Kept in a module of its own and self-accepting on HMR: editing a page re-runs
 // this file alone, and the open editor's tooltips re-read it without a reload.
 //
-// Only editor chrome imports this (index.tsx), so the published-game player never carries the docs.
+// Only editor chrome imports this (index.tsx), so the published-application player never carries the docs.
 export const DOC_FILES = import.meta.glob('../../../../../docs/**/*.md', {
   query: '?raw',
   import: 'default',

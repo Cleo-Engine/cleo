@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { buildRigAsset, sourceSkinFor } from '../src/utils/rigAssets'
+import { buildRigAsset, sourceSkinFor, withPosture } from '../src/utils/rigAssets'
+import { sharedAnimationData } from '../src/features/publish/sharedAnimations'
 import { buildPoseAsset, posesForRig } from '../src/utils/poseAssets'
 import type { StoredSkin } from '../src/utils/animationAssets'
 
-// The published game retargets shared clips using `asset.sourceSkin` (player/animations.ts). Once an
+// The published application retargets shared clips using `asset.sourceSkin` (player/animations.ts). Once an
 // animation carries a `rigId` instead of its own embedded copy of that skeleton, publish MUST resolve the
 // rig back into `sourceSkin` at pack time — otherwise the player falls through to playing the clips
 // unretargeted: silently wrong animation, nothing logged, and no unit test downstream can see it.
@@ -22,7 +23,7 @@ const skin = (name: string): StoredSkin => ({
   nodeTransforms: [[0, ident()]],
 })
 
-/** What `buildMultiSceneGameData` does to each shipped animation. */
+/** What `buildMultiSceneAppData` does to each shipped animation. */
 const shipped = (animations: any[], rigs: any[]) =>
   animations.map(a => ({ ...a, sourceSkin: sourceSkinFor(a, rigs) }))
 
@@ -74,13 +75,13 @@ describe('publishing an animation', () => {
 describe('the publish/player contract', () => {
   const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf-8').replace(/\r\n/g, '\n')
 
-  // The shared-clip rules live in sharedAnimations.ts (the NetSync host packs games with them too); publish
+  // The shared-clip rules live in sharedAnimations.ts (the NetSync host packs applications with them too); publish
   // must still go through them.
   it('publish still flattens the rig into sourceSkin', () => {
     const shared = read('src', 'features', 'publish', 'sharedAnimations.ts')
     expect(shared).toContain('sourceSkinFor')
     expect(shared).toMatch(/sourceSkin:\s*sourceSkinFor/)
-    expect(read('src', 'features', 'publish', 'buildMultiSceneGameData.ts')).toContain('sharedAnimationData(src.libs)')
+    expect(read('src', 'features', 'publish', 'buildMultiSceneAppData.ts')).toContain('sharedAnimationData(src.libs)')
   })
 
   it('the player still retargets off sourceSkin', () => {
@@ -102,7 +103,7 @@ describe('the publish/player contract', () => {
    */
   it('the publish call site passes the rig library', () => {
     const menu = read('src', 'features', 'MenuBar.tsx')
-    const call = menu.slice(menu.indexOf('buildMultiSceneGameData({'))
+    const call = menu.slice(menu.indexOf('buildMultiSceneAppData({'))
     const start = call.indexOf('libs: {')
     const libs = call.slice(start, call.indexOf(String.fromCharCode(10), start))
     expect(libs).toContain('rigs')
@@ -114,7 +115,7 @@ describe('the publish/player contract', () => {
 // (`byModel[modelIdOf(node)]`). Publish therefore expands rig -> models at pack time, which is what keeps
 // the pack format and the player unchanged.
 describe('publishing a rig-owned clip list', () => {
-  /** What `buildMultiSceneGameData` does to build `modelAnimations`. */
+  /** What `buildMultiSceneAppData` does to build `modelAnimations`. */
   const expand = (models: any[], rigs: any[]) => {
     const rigClips = new Map(rigs.map(r => [r.id, r.animationIds ?? []]))
     const out: Record<string, string[]> = {}
@@ -157,11 +158,11 @@ describe('publishing a rig-owned clip list', () => {
   })
 })
 
-// The corrections the author made in the rig editor must reach the exported game. Without them a published
+// The corrections the author made in the rig editor must reach the exported application. Without them a published
 // build retargets with the automatic match the user explicitly fixed — visibly different from Studio,
 // with nothing logged. There is no unit test downstream of this that could notice.
 describe('publishing retarget corrections', () => {
-  const src = (file = 'buildMultiSceneGameData.ts') => readFileSync(
+  const src = (file = 'buildMultiSceneAppData.ts') => readFileSync(
     join(__dirname, '..', 'src', 'features', 'publish', file), 'utf-8',
   ).replace(/\r\n/g, '\n')
 
@@ -182,21 +183,49 @@ describe('publishing retarget corrections', () => {
 
   // Additive and optional: a build with no corrections must not grow the field at all.
   it('omits the table entirely when nothing was corrected', () => {
-    expect(src('sharedAnimations.ts')).toContain('return Object.keys(retargets).length ? { animations, modelAnimations, retargets } : { animations, modelAnimations }')
+    expect(src('sharedAnimations.ts')).toContain('...(Object.keys(retargets).length ? { retargets } : {})')
     expect(src()).toContain('if (retargets) out.retargets = retargets')
+    const rig = buildRigAsset('mannequin', skin('Armature'), undefined, 'rig-1')
+    const shared = sharedAnimationData({ rigs: [rig], models: [], animations: [] } as any)
+    expect('retargets' in shared).toBe(false)
+    expect('postures' in shared).toBe(false)
+  })
+})
+
+// A skeleton's posture for another skeleton's clips (RigAsset.retargetPostures) is added after the retarget, in
+// Studio by animationResolve.ts and in the published application by player/animations.ts, from what publish flattens.
+describe('publishing postures', () => {
+  const target = withPosture({ ...buildRigAsset('hero', skin('Hero'), undefined, 'rig-2'), animationIds: ['walk'] }, 'rig-1', { assetId: 'pa', poseId: 'up', weight: 0.6 })
+  const poseAssets = [{ ...buildPoseAsset('Postures', 'rig-2', [{ id: 'up', name: 'Upright', bones: [{ name: 'Hips', rotation: [0.1, 0, 0, 0.995] }] }]), id: 'pa' }]
+  const libs = {
+    rigs: [buildRigAsset('source', skin('Source'), undefined, 'rig-1'), target],
+    models: [{ id: 'model-1', name: 'Hero', rigId: 'rig-2' }],
+    animations: [{ id: 'walk', name: 'Walk', clips: [], sourceSkin: null, rigId: 'rig-1' }],
+    poseAssets,
+  } as any
+
+  it('flattens each posture to the (model, animation) pairs it applies to, the pose resolved', () => {
+    expect(sharedAnimationData(libs).postures).toEqual({ 'model-1': { walk: { bones: [{ name: 'Hips', rotation: [0.1, 0, 0, 0.995] }], weight: 0.6 } } })
+  })
+
+  it('reaches the game file, and the player adds it after the retarget', () => {
+    expect(readFileSync(join(__dirname, '..', 'src', 'features', 'publish', 'buildMultiSceneAppData.ts'), 'utf-8')).toContain('out.postures = postures')
+    const player = readFileSync(join(__dirname, '..', 'src', 'player', 'animations.ts'), 'utf-8')
+    expect(player).toContain('data.postures')
+    expect(player).toContain('applyPoseOffset')
   })
 })
 
 // A clip's `poseOffset` edit names a shared pose by id, and `applyClipEdits` resolves it against the
 // SOURCE RIG — which publish does not ship. So the rig's poses have to be flattened onto each animation
-// exactly the way its skeleton already is. Miss it and every posed clip plays in the exported game with
+// exactly the way its skeleton already is. Miss it and every posed clip plays in the exported application with
 // its offset silently absent: the clip still plays, it is simply not the clip the artist approved.
 describe('publishing shared poses', () => {
   const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf-8').replace(/\r\n/g, '\n')
 
   const poses = [{ id: 'torch', name: 'Torch grip', bones: [{ name: 'RightArm', rotation: [0, 0, 0, 1] }] }]
 
-  /** What `buildMultiSceneGameData` does to each shipped animation, poses included. */
+  /** What `buildMultiSceneAppData` does to each shipped animation, poses included. */
   const shippedWithPoses = (animations: any[], rigs: any[], poseAssets: any[] = []) =>
     animations.map(a => {
       const rig = a.rigId ? rigs.find(r => r.id === a.rigId) : undefined

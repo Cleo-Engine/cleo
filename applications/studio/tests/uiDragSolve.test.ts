@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { GRIPS, resizable, solveUIDrag, type UIDrag } from '../src/features/gameUi/uiDragSolve'
+import { GRIPS, resizable, solveUIDrag, type UIDrag } from '../src/features/ui/uiDragSolve'
 
 // UI grips used to snap by default, with Alt turning it off: the reverse of the 3D gizmo and every other handle in
 // Studio, where Alt snaps. They follow the same key now. And a drag is bracketed for undo by its start and end, so a
@@ -22,7 +22,7 @@ describe('a UI drag', () => {
     expect(resizable({ sizing: 'fixed' })).toBe(true)
     expect(resizable({ sizing: 'content' })).toBe(false)
     // UI mode draws grips only on an element they can resize, and a grip press on any other moves it.
-    const tools = src('src/features/gameUi/UIEditorTools.tsx')
+    const tools = src('src/features/ui/UIEditorTools.tsx')
     expect(tools).toContain('{sized && GRIPS.map(')
     expect(tools).toContain('if (grip && !sized) grip = null;')
   })
@@ -63,7 +63,7 @@ describe('a UI drag', () => {
 
 describe('the undo bracket of a drag', () => {
   it('UI grips send the drag\'s start, and its end on every exit', () => {
-    const tools = src('src/features/gameUi/UIEditorTools.tsx')
+    const tools = src('src/features/ui/UIEditorTools.tsx')
     expect(tools).toContain("eventEmitter.emit('GIZMO_DRAG_START'")
     expect(tools).toContain("eventEmitter.emit('GIZMO_DRAG_END'")
     expect(tools).toContain('useEffect(() => () => finish(), [finish])')

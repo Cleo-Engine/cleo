@@ -1,15 +1,15 @@
-// Which of the published player's shaders a game ships. The player is built with its shaders as handles onto
+// Which of the published player's shaders an application ships. The player is built with its shaders as handles onto
 // a library (src/graphics/shaderLibrary.ts) and leaves every program's text and reflection in shaders.json
 // beside it, all 17 MB of it: each module's base program and every variant, WGSL and GLSL. A publish copies
-// the part the game can use into its game.bin:
+// the part the application can use into its data.bin:
 //   - every module's BASE program: a pass asks for its program by name the moment it runs, and a base the
-//     game lacks would stop that frame. The bases' runtime branches also stand in for any variant left out.
-//   - the VARIANTS the game's program list names (config.graphics.programs, `pbr~pcf`): what the player
-//     builds at boot. With no list (Options ▸ Project ▸ Only used shaders off) the game builds variants as it
+//     application lacks would stop that frame. The bases' runtime branches also stand in for any variant left out.
+//   - the VARIANTS the application's program list names (config.graphics.programs, `pbr~pcf`): what the player
+//     builds at boot. With no list (Options ▸ Project ▸ Only used shaders off) the application builds variants as it
 //     goes, so it gets all of them.
 //   - nothing of the features the project leaves out (Project ▸ Features): their nodes and settings are gone
-//     from the game, so their programs never run.
-//   - the programs' GLSL only when the game may run on WebGL 2 (Options ▸ Project ▸ WebGL 2 fallback). The
+//     from the application, so their programs never run.
+//   - the programs' GLSL only when the application may run on WebGL 2 (Options ▸ Project ▸ WebGL 2 fallback). The
 //     GLSL chunks custom materials paste in stay either way: on WebGPU those compile from GLSL too.
 // Pure, so a test can check a selection without a built player.
 
@@ -19,13 +19,13 @@ export interface ShaderEntry { base: ShaderData; variants?: Record<string, Shade
 export type ShaderLibraryJson = Record<string, ShaderEntry>;
 
 export interface ShaderSelectionOptions {
-  /** The game's program list: physical names, `name~tag` for a variant. Undefined: no list, every variant. */
+  /** The application's program list: physical names, `name~tag` for a variant. Undefined: no list, every variant. */
   programs?: readonly string[];
   /** Each program-table name's module id (the engine's programModules()). */
   programModules: Readonly<Record<string, string>>;
-  /** Keep the GLSL: the game may run on WebGL 2. */
+  /** Keep the GLSL: the application may run on WebGL 2. */
   webgl2: boolean;
-  /** Modules of the features the game leaves out. One a listed program still draws with ships all the same. */
+  /** Modules of the features the application leaves out. One a listed program still draws with ships all the same. */
   leaveOut?: ReadonlySet<string>;
 }
 
@@ -53,7 +53,7 @@ export function variantsNamed(programs: readonly string[], programModules: Reado
   return out;
 }
 
-/** The part of `library` a game ships (see the note at the top). */
+/** The part of `library` an application ships (see the note at the top). */
 export function selectShaders(library: ShaderLibraryJson, options: ShaderSelectionOptions): ShaderLibraryJson {
   const named = options.programs ? variantsNamed(options.programs, options.programModules) : null;
   const keep = (data: ShaderData) => options.webgl2 ? data : withoutGlsl(data);

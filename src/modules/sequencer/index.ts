@@ -1,10 +1,10 @@
 // The Cinematics feature (catalog id `sequencer`): sequence nodes and the sequencer they run on. Installed by the
-// full engine (src/modules/all.ts) and, in a published game built with it, loaded as a chunk of its own
+// full engine (src/modules/all.ts) and, in a published application built with it, loaded as a chunk of its own
 // (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { SequenceNode, sequenceGlobals } from "../../core/scene/nodes/sequenceNode";
 import { CleoEngine } from "../../core/engine";
-import { Game } from "../../core/game";
+import { App } from "../../core/app";
 import * as api from "./api";
 
 export * from "./api";
@@ -14,9 +14,9 @@ const sequencer: FeatureModule = {
     api,
     install(reg) {
         reg.nodeType('sequence', SequenceNode.parse.bind(SequenceNode));
-        // Property tracks aimed at 'renderer' or 'game' resolve here: the node module sits below both in the import graph.
+        // Property tracks aimed at 'renderer' or 'app' resolve here: the node module sits below both in the import graph.
         sequenceGlobals.renderer = () => { const e = CleoEngine.instance; return e && !e.headless ? e.renderer : null; };
-        sequenceGlobals.game = () => Game;
+        sequenceGlobals.app = () => App;
     },
 };
 

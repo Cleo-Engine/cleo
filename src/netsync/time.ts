@@ -1,9 +1,9 @@
-// Time for NetSync: a scheduler seam (real timers in a game, a manual clock in tests) and the fixed-rate
+// Time for NetSync: a scheduler seam (real timers in an application, a manual clock in tests) and the fixed-rate
 // ticker the host runs its simulation on (docs/design/netsync.md §5).
 
 /** Where NetSync reads the time and sets its timers. Milliseconds throughout. */
 export interface Scheduler {
-    /** Monotonic milliseconds (performance.now() in a real game). */
+    /** Monotonic milliseconds (performance.now() in a real application). */
     now(): number;
     setTimeout(fn: () => void, ms: number): unknown;
     clearTimeout(handle: unknown): void;

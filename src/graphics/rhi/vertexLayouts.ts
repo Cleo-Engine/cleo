@@ -58,6 +58,23 @@ export function lightmapUvLayout(attributes: readonly ReflectedAttribute[]): Ver
 }
 
 /**
+ * An Element Model batch's per-vertex element look (graphics/elementStates.ts), as the element programs declare it:
+ * four normalized bytes a vertex, in a vertex buffer of its own, never part of the interleaved vertex.
+ */
+export const ELEMENT_STATE_ATTRIBUTE = 'a_elementState';
+
+/** The element state buffer's layout at the location a program declares it, or null for a program that does not. */
+export function elementStateLayout(attributes: readonly ReflectedAttribute[]): VertexBufferLayout | null {
+    const declared = attributes.find(a => a.name === ELEMENT_STATE_ATTRIBUTE);
+    if (!declared) return null;
+    return {
+        arrayStride: 4,
+        stepMode: 'vertex',
+        attributes: [{ name: ELEMENT_STATE_ATTRIBUTE, shaderLocation: declared.location, offset: 0, format: 'unorm8x4' }],
+    };
+}
+
+/**
  * A morphing mesh's morph result (render/morphs.ts): position delta then normal delta, 24 bytes a vertex, in a
  * buffer of its own at slot 3 of every skinned pipeline; the velocity programs read LAST frame's from slot 4.
  * Never part of the interleaved vertex.
@@ -91,7 +108,7 @@ export function morphLayouts(attributes: readonly ReflectedAttribute[]): VertexB
 }
 
 /** The attributes that ride in buffers of their own, never packed into the interleaved model vertex. */
-const SEPARATE_ATTRIBUTES = new Set([MORPH_POSITION_ATTRIBUTE, MORPH_NORMAL_ATTRIBUTE, PREV_MORPH_POSITION_ATTRIBUTE]);
+const SEPARATE_ATTRIBUTES = new Set([MORPH_POSITION_ATTRIBUTE, MORPH_NORMAL_ATTRIBUTE, PREV_MORPH_POSITION_ATTRIBUTE, ELEMENT_STATE_ATTRIBUTE]);
 
 /**
  * The `Geometry.getData()` attribute names a program's reflected attributes ask for, in canonical order.

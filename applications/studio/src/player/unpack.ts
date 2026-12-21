@@ -1,17 +1,22 @@
-// Reader for the `game.bin` container written by features/publish/pack.ts; see that file for the byte
+// Reader for the `data.bin` container written by features/publish/pack.ts; see that file for the byte
 // layout. Two ways in:
-//   - a running game reads it by range (gameSource.ts): readGameHeader at boot, then readChunkSet for each
+//   - a running application reads it by range (dataBinSource.ts): readDataHeader at boot, then readChunkSet for each
 //     scene's chunks (collectSceneRefs names them), so the file itself is never held;
-//   - unpackGameBin over the whole file in one buffer, every numeric array a VIEW onto it (tests, tools).
+//   - unpackDataBin over the whole file in one buffer, every numeric array a VIEW onto it (tests, tools).
 // The inflate* functions put a scene's arrays back into its JSON from either.
+//
+// Version 3 (pack.ts) keeps the bodies of its scenes, templates and animation clips in records read when needed
+// (readSceneJson, loadAnimationAssets), and its packed form keeps the blob in pack files beside data.bin, which the
+// caller opens (readDataHeader's `openPacks`). Versions 1 and 2 are read into the same shape: every scene inline, and
+// a boot set that needs every texture, sound and clip (normalizeLegacy), so one player reads them all.
 // Kept free of DOM and engine imports so it can be unit-tested against the packer under vitest.
 
-import { PACK_MAGIC, PACK_HEADER_BYTES, PACK_VERSION, PACK_VERSION_COMPRESSED, PAYLOAD_ROOTS, ATTRS } from '../features/publish/pack';
-import type { PackManifest, PackedTexture, PackedSound } from '../features/publish/pack';
+import { PACK_MAGIC, PACK_HEADER_BYTES, PACK_VERSION, PACK_VERSION_COMPRESSED, PACK_VERSION_PACKED, PAYLOAD_ROOTS, ATTRS } from '../features/publish/pack';
+import type { AssetDeps, PackFile, PackManifest, PackRecordRef, PackedTexture, PackedSound } from '../features/publish/pack';
 import { ChunkReader, align4, isChunkRef, type ChunkRef } from '@cleo/app-kit/utils/chunkBlob';
 import { serializedTerrainFoliageRules } from '../utils/terrainJson';
 import { inflatePayloads, type GeometryRecord, type PayloadSource } from '../utils/payloads';
-import { PROBE_BYTES, type GameSource } from './gameSource';
+import { PROBE_BYTES, type DataBinSource } from './dataBinSource';
 import { decodeChunk, inflate } from './chunkDecode';
 
 /** The shape Model.parse reads out of `model.geometry`. */
@@ -51,35 +56,41 @@ export interface ChunkLookup {
   chunkFloats(chunk: { o: number; l: number } | undefined): Float32Array | undefined;
 }
 
-export interface UnpackedGame extends ChunkLookup {
+export interface UnpackedData extends ChunkLookup {
   manifest: PackManifest;
   textures: UnpackedTexture[];
-  /** Empty for a game published before audio existed, or one with no Sound nodes. */
+  /** Empty for an application published before audio existed, or one with no Sound nodes. */
   sounds: UnpackedSound[];
-  /** GI Volume bakes by id (views into game.bin). Empty for a game with none. */
+  /** GI Volume bakes by id (views into data.bin). Empty for an application with none. */
   giBakes: { id: string; bytes: Uint8Array }[];
 }
 
-/** What a running game knows of its game.bin before reading any chunk. */
-export interface GameHeader {
+/** What a running application knows of its data.bin before reading any chunk. */
+export interface DataHeader {
   manifest: PackManifest;
-  /** Where the blob region starts: chunk refs are relative to it. */
+  /** Where the blob region starts in {@link source}: chunk refs are relative to it. */
   blobStart: number;
-  /** The file's length in bytes. */
+  /** The file's length in bytes (packed version 3: the virtual blob's, which {@link source} reads). */
   size: number;
+  /**
+   * Where the application's chunks are read from: the source data.bin was read from, or (packed version 3) the
+   * source over its pack files that `openPacks` gave.
+   */
+  source: DataBinSource;
 }
 
 /** Check the fixed header (the first {@link PACK_HEADER_BYTES}); the manifest's stored length and the layout version. */
 export function readHeaderPrefix(bytes: Uint8Array): { manifestLength: number; version: number } {
-  if (bytes.byteLength < PACK_HEADER_BYTES) throw new Error('game.bin is truncated (no header)');
+  if (bytes.byteLength < PACK_HEADER_BYTES) throw new Error('data.bin is truncated (no header)');
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let magic = '';
   for (let i = 0; i < PACK_MAGIC.length; i++) magic += String.fromCharCode(view.getUint8(i));
-  if (magic !== PACK_MAGIC) throw new Error(`Not a Cleo game pack (magic "${magic}")`);
+  if (magic !== PACK_MAGIC) throw new Error(`Not a Cleo data.bin (magic "${magic}")`);
 
   const version = view.getUint32(8, true);
-  if (version !== PACK_VERSION && version !== PACK_VERSION_COMPRESSED) throw new Error(`Unsupported game pack version ${version}`);
+  if (version !== PACK_VERSION && version !== PACK_VERSION_COMPRESSED && version !== PACK_VERSION_PACKED)
+    throw new Error(`Unsupported application pack version ${version}`);
 
   return { manifestLength: view.getUint32(12, true), version };
 }
@@ -91,38 +102,151 @@ export function parseManifest(bytes: Uint8Array): PackManifest {
 
 function readHeader(buffer: ArrayBuffer): { manifest: PackManifest; blobStart: number } {
   const { manifestLength, version } = readHeaderPrefix(new Uint8Array(buffer, 0, Math.min(buffer.byteLength, PACK_HEADER_BYTES)));
-  // Synchronous: a compressed pack is read through readGameHeader, which can wait for its DEFLATE.
-  if (version !== PACK_VERSION) throw new Error('A compressed game.bin is read with readGameHeader/readChunkSet, not unpackGameBin');
+  // Synchronous: a compressed pack is read through readDataHeader, which can wait for its DEFLATE.
+  if (version !== PACK_VERSION) throw new Error('A compressed data.bin is read with readDataHeader/readChunkSet, not unpackDataBin');
   const manifestEnd = PACK_HEADER_BYTES + manifestLength;
-  if (manifestEnd > buffer.byteLength) throw new Error('game.bin is truncated (manifest)');
+  if (manifestEnd > buffer.byteLength) throw new Error('data.bin is truncated (manifest)');
   return { manifest: parseManifest(new Uint8Array(buffer, PACK_HEADER_BYTES, manifestLength)), blobStart: align4(manifestEnd) };
 }
 
+/** How {@link readDataHeader} reaches a packed version 3's pack files: a source over them, given the index's list. */
+export type PackOpener = (packs: readonly PackFile[]) => DataBinSource;
+
 /**
- * The header and manifest of the game.bin `source` reads. `prefix` is the file's first bytes when the page
- * already has them (the probe of gameSource.openGameUrl); only what it lacks is read.
+ * The header and manifest of the data.bin `source` reads. `prefix` is the file's first bytes when the page
+ * already has them (the probe of dataBinSource.openDataBin); only what it lacks is read. A version 3 data.bin's boot
+ * record (its templates and asset table) and shader library are read too, and put on the manifest as versions 1 and
+ * 2 carry them; a packed one's chunks are read through `options.openPacks`, which it then needs.
  */
-export async function readGameHeader(source: GameSource, prefix?: Uint8Array | null): Promise<GameHeader> {
+export async function readDataHeader(source: DataBinSource, prefix?: Uint8Array | null, options: {
+  openPacks?: PackOpener;
+  /** The index alone (its config, its scene table): nothing else is read, and no pack opened. */
+  indexOnly?: boolean;
+} = {}): Promise<DataHeader> {
   const head = prefix && prefix.byteLength >= PACK_HEADER_BYTES
     ? prefix
     : await source.read(0, Math.min(source.size, PROBE_BYTES));
   const { manifestLength, version } = readHeaderPrefix(head);
   const manifestEnd = PACK_HEADER_BYTES + manifestLength;
-  if (manifestEnd > source.size) throw new Error('game.bin is truncated (manifest)');
+  if (manifestEnd > source.size) throw new Error('data.bin is truncated (manifest)');
   const stored = head.byteLength >= manifestEnd
     ? head.subarray(PACK_HEADER_BYTES, manifestEnd)
     : await source.read(PACK_HEADER_BYTES, manifestLength);
   const blobStart = align4(manifestEnd);
-  if (version === PACK_VERSION) return { manifest: parseManifest(stored), blobStart, size: source.size };
-  // A compressed pack: its manifest DEFLATEd, and its bulk payloads in one chunk behind markers, read and put back
-  // here so everything after sees exactly the manifest an uncompressed pack carries.
+  if (version === PACK_VERSION) {
+    const manifest = parseManifest(stored);
+    normalizeLegacy(manifest);
+    return { manifest, blobStart, size: source.size, source };
+  }
   const manifest = parseManifest(await inflate(stored));
-  await restoreManifestPayloads(manifest, source, blobStart);
-  return { manifest, blobStart, size: source.size };
+  if (version === PACK_VERSION_COMPRESSED) {
+    // A compressed pack: its manifest DEFLATEd, and its bulk payloads in one chunk behind markers, read and put back
+    // here so everything after sees exactly the manifest an uncompressed pack carries.
+    await restoreManifestPayloads(manifest, source, blobStart);
+    normalizeLegacy(manifest);
+    return { manifest, blobStart, size: source.size, source };
+  }
+  if (options.indexOnly) return { manifest, blobStart, size: source.size, source };
+  // Version 3: the blob after the index, or the packs.
+  let header: DataHeader;
+  if (manifest.packs) {
+    if (!options.openPacks) throw new Error('This data.bin keeps its data in pack files (packs/), which this reader cannot open.');
+    const blob = options.openPacks(manifest.packs);
+    header = { manifest, blobStart: 0, size: blob.size, source: blob };
+  } else {
+    header = { manifest, blobStart, size: source.size, source };
+  }
+  // The boot record and the shaders, which everything after reads from the manifest as versions 1 and 2 keep them.
+  const [boot, shaders] = await Promise.all([
+    manifest.boot ? readRecord(header, manifest.boot.body) : Promise.resolve(null),
+    manifest.shadersBody ? readJsonChunk(header, manifest.shadersBody) : Promise.resolve(null),
+  ]);
+  if (boot) {
+    manifest.templates = boot.templates ?? [];
+    if (boot.assets) manifest.assets = boot.assets;
+  }
+  if (shaders) manifest.shaders = shaders;
+  return header;
+}
+
+/**
+ * A version 1 or 2 manifest in version 3's shape: its scenes stay inline (`scene`), and its boot set needs every
+ * texture, sound and clip, which is what those versions loaded before any scene.
+ */
+function normalizeLegacy(manifest: PackManifest): void {
+  if (manifest.boot) return;
+  const deps: AssetDeps = {
+    textures: (manifest.textures ?? []).map(t => t.id),
+    sounds: (manifest.sounds ?? []).map(s => s.id),
+    animations: (manifest.animations ?? []).map(a => a.id),
+  };
+  (manifest as any).boot = { deps };
+}
+
+/** A record (pack.ts PackRecordRef) read and put back together: its JSON with every payload its markers name. */
+export async function readRecord(header: DataHeader, ref: PackRecordRef): Promise<any> {
+  const refs = ref.payloads ? [ref.json, ref.payloads] : [ref.json];
+  const stored = await header.source.readMany(refs.map(r => ({ o: header.blobStart + r.o, l: r.l })));
+  const [json, arena] = await Promise.all(refs.map((r, i) => decodeChunk(stored[i], r)));
+  const root = JSON.parse(new TextDecoder().decode(json));
+  if (arena) await inflatePayloads([root], payloadSourceOf(arena.byteOffset % 8 === 0 ? arena : arena.slice()));
+  return root;
+}
+
+/** A JSON chunk (version 3's shader library) read and parsed. */
+async function readJsonChunk(header: DataHeader, ref: ChunkRef): Promise<any> {
+  const bytes = await decodeChunk(await header.source.read(header.blobStart + ref.o, ref.l), ref);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+/**
+ * Scene `id`'s JSON, a fresh copy for one build: a version 3 scene's read from its record, an older one's copied out
+ * of the manifest. Undefined when the application has no such scene.
+ */
+export async function readSceneJson(header: DataHeader, id: string): Promise<any | undefined> {
+  const entry = header.manifest.scenes?.[id];
+  if (!entry) return undefined;
+  if (entry.scene !== undefined) return structuredClone(entry.scene);
+  if (!entry.body) return undefined;
+  return readRecord(header, entry.body);
+}
+
+/** What scene `id` needs loaded before it starts (version 3), or nothing (versions 1 and 2: the boot set has it all). */
+export function sceneDeps(header: DataHeader, id: string): AssetDeps {
+  return header.manifest.scenes?.[id]?.deps ?? {};
+}
+
+/** What the application needs before any scene. */
+export function bootDeps(header: DataHeader): AssetDeps {
+  return header.manifest.boot?.deps ?? {};
+}
+
+/**
+ * Read the clips of the animation assets `ids` (version 3 keeps each a record) onto their manifest entries, where the
+ * player's animations.ts finds them. Versions 1 and 2 carry them inline already; an asset read before is not read
+ * again.
+ */
+export async function loadAnimationAssets(header: DataHeader, ids: Iterable<string>): Promise<void> {
+  const wanted = new Set(ids);
+  const entries = (header.manifest.animations ?? []).filter(a => wanted.has(a.id) && a.body && !a.clips);
+  await Promise.all(entries.map(async a => {
+    const body = await readRecord(header, a.body!);
+    // The manifest entry gains its clips, skin and poses again; `id` and `name` stay as the index has them.
+    Object.assign(a, body, { id: a.id, name: a.name });
+  }));
+}
+
+/** Let go of the clips of the animation assets `ids` that a record can read again (version 3); the rest stay. */
+export function releaseAnimationAssets(header: DataHeader, ids: Iterable<string>): void {
+  const gone = new Set(ids);
+  for (const a of header.manifest.animations ?? []) {
+    if (!gone.has(a.id) || !a.body) continue;
+    for (const key of Object.keys(a)) if (key !== 'id' && key !== 'name' && key !== 'body') delete (a as any)[key];
+  }
 }
 
 /** Read a compressed manifest's `payloads` chunk, decode it, and put every payload its markers name back, in place. */
-async function restoreManifestPayloads(manifest: PackManifest, source: GameSource, blobStart: number): Promise<void> {
+async function restoreManifestPayloads(manifest: PackManifest, source: DataBinSource, blobStart: number): Promise<void> {
   const ref = manifest.payloads;
   if (!ref) return;
   const stored = await source.read(blobStart + ref.o, ref.l);
@@ -148,10 +272,10 @@ function payloadSourceOf(arena: Uint8Array): PayloadSource<ChunkRef> {
   };
 }
 
-export function unpackGameBin(buffer: ArrayBuffer): UnpackedGame {
+export function unpackDataBin(buffer: ArrayBuffer): UnpackedData {
   const { manifest, blobStart } = readHeader(buffer);
 
-  const reader = new ChunkReader(buffer, blobStart, 'game.bin');
+  const reader = new ChunkReader(buffer, blobStart, 'data.bin');
 
   const textures: UnpackedTexture[] = (manifest.textures ?? []).map((t: PackedTexture) => ({
     id: t.id,
@@ -195,7 +319,7 @@ export function unpackGameBin(buffer: ArrayBuffer): UnpackedGame {
   const chunkBytes = (chunk: { o: number; l: number } | undefined): Uint8Array | undefined =>
     reader.bytes(chunk);
 
-  // Copied, not viewed: AnimatedModel keeps these arrays and a shared view over the whole game.bin would
+  // Copied, not viewed: AnimatedModel keeps these arrays and a shared view over the whole data.bin would
   // pin the download in memory — and two models sharing one chunk must not share one buffer.
   const chunkFloats = (chunk: { o: number; l: number } | undefined): Float32Array | undefined => {
     const floats = reader.floats(chunk);
@@ -210,18 +334,39 @@ export function unpackGameBin(buffer: ArrayBuffer): UnpackedGame {
   return { manifest, textures, sounds, giBakes, geometryFor, chunkBytes, chunkFloats };
 }
 
-function inflateModelJson(model: any, game: ChunkLookup): void {
+/**
+ * Geometry shared by key with every scene alive at once (the engine's SharedGeometry), as a scene build sees it:
+ * what is resident needs no reading, and what is read is handed over once per key rather than put in each model.
+ */
+export interface SharedGeometrySink {
+  /** Whether `key`'s geometry is resident already. */
+  resident(key: string): boolean;
+  /** The arrays read for `key`, for the first model that takes it. */
+  provide(key: string, geometry: GeometryArrays): void;
+}
+
+function inflateModelJson(model: any, app: ChunkLookup, shared?: SharedGeometrySink): void {
   if (!model || typeof model !== 'object') return;
   if (typeof model.geometryRef === 'string') {
-    const geometry = game.geometryFor(model.geometryRef);
-    if (geometry) model.geometry = geometry;
+    const key = typeof model.geometryKey === 'string' ? model.geometryKey : null;
+    if (key && shared) {
+      // Keyed (see keySharedModels): the model takes the geometry by key; read only when no live scene has it.
+      if (!shared.resident(key)) {
+        const geometry = app.geometryFor(model.geometryRef);
+        if (geometry) shared.provide(key, geometry);
+      }
+    } else {
+      const geometry = app.geometryFor(model.geometryRef);
+      if (geometry) model.geometry = geometry;
+      delete model.geometryKey;
+    }
     delete model.geometryRef;
   }
   // The skinned half — see internModelJson in publish/pack.ts, which the two must always mirror.
   for (const name of ['jointIndices', 'jointWeights'] as const) {
     const chunk = model[`${name}Chunk`];
     if (!chunk) continue;
-    const floats = game.chunkFloats(chunk);
+    const floats = app.chunkFloats(chunk);
     if (floats) model[name] = floats;
     delete model[`${name}Chunk`];
   }
@@ -229,27 +374,56 @@ function inflateModelJson(model: any, game: ChunkLookup): void {
 
 /** Put back the prototype meshes of one foliage rule / serialized foliage layer.
  *  Mirrors pack's internFoliageSource — the two must always walk the same fields. */
-function inflateFoliageSource(src: any, game: ChunkLookup): void {
+function inflateFoliageSource(src: any, app: ChunkLookup): void {
   if (!src || typeof src !== 'object') return;
-  inflateModelJson(src.model, game);
-  for (const m of (src.models ?? [])) inflateModelJson(m, game);
-  for (const l of (src.lods ?? [])) for (const m of (l?.models ?? [])) inflateModelJson(m, game);
+  inflateModelJson(src.model, app);
+  for (const m of (src.models ?? [])) inflateModelJson(m, app);
+  for (const l of (src.lods ?? [])) for (const m of (l?.models ?? [])) inflateModelJson(m, app);
 }
 
-/** Replace every `model.geometryRef` in a scene tree with the arrays it points at, in place. */
-export function inflateSceneGeometry(node: any, game: ChunkLookup): void {
+/**
+ * Whether a model's JSON is a STATIC model's (Model, not AnimatedModel; ModelNode.parse decides the same way): the
+ * only kind whose geometry and mesh may be shared, having no per-placement state on its mesh.
+ */
+function isStaticModelJson(model: any): boolean {
+  return !!model && typeof model === 'object' && !model.skin && !model.animations && !model.jointIndices && !model.jointIndicesChunk;
+}
+
+/**
+ * Key the static models of a scene tree by their geometry (`model.geometryKey`, the application file's geometry id,
+ * which the packer dedupes by content), in place: models that draw the same geometry, in this scene or in any other
+ * alive at the same time, then share it. Returns the keys. Only Model nodes' own models: foliage, instanced and skinned
+ * models keep geometry of their own.
+ */
+export function keySharedModels(node: any, out: Set<string> = new Set()): Set<string> {
+  if (!node || typeof node !== 'object') return out;
+  const model = node.model;
+  if (node.type === 'model' && isStaticModelJson(model) && typeof model.geometryRef === 'string') {
+    model.geometryKey = model.geometryRef;
+    out.add(model.geometryRef);
+  }
+  for (const child of (node.children ?? [])) keySharedModels(child, out);
+  return out;
+}
+
+/**
+ * Replace every `model.geometryRef` in a scene tree with the arrays it points at, in place. With `shared`, a keyed
+ * model (keySharedModels) gets no arrays: its key's geometry goes to `shared` instead, once, when not resident.
+ */
+export function inflateSceneGeometry(node: any, app: ChunkLookup, shared?: SharedGeometrySink): void {
   if (!node || typeof node !== 'object') return;
-  inflateModelJson(node.model, game);
+  inflateModelJson(node.model, app, shared);
 
   const terrain = node.terrain;
   if (terrain) {
-    for (const f of (terrain.foliage ?? [])) inflateFoliageSource(f, game);
-    for (const rule of serializedTerrainFoliageRules(terrain)) inflateFoliageSource(rule, game);
+    for (const f of (terrain.foliage ?? [])) inflateFoliageSource(f, app);
+    for (const rule of serializedTerrainFoliageRules(terrain)) inflateFoliageSource(rule, app);
   }
-  // An Instanced Model's flattened model, interned by pack as a foliage source.
-  inflateFoliageSource(node.instancedModel?.prototype, game);
+  // An Instanced Model's flattened model, interned by pack as a foliage source; an Element Model's batches likewise.
+  inflateFoliageSource(node.instancedModel?.prototype, app);
+  inflateFoliageSource(node.elementModel, app);
 
-  for (const child of (node.children ?? [])) inflateSceneGeometry(child, game);
+  for (const child of (node.children ?? [])) inflateSceneGeometry(child, app, shared);
 }
 
 /**
@@ -259,17 +433,17 @@ export function inflateSceneGeometry(node: any, game: ChunkLookup): void {
  * layer 3's blend weight and a canvas round-trip premultiplies it away. Fields absent from the blob
  * are left alone — base64 `heights`/`splat` is read directly by Terrain.deserialize.
  */
-export async function inflateTerrainData(node: any, game: ChunkLookup): Promise<void> {
+export async function inflateTerrainData(node: any, app: ChunkLookup): Promise<void> {
   if (!node || typeof node !== 'object') return;
 
   const terrain = node.terrain;
   if (terrain) {
-    const splat = game.chunkBytes(terrain.splatChunk);
+    const splat = app.chunkBytes(terrain.splatChunk);
     if (splat) {
       terrain.splatData = await inflateBytes(splat);
       delete terrain.splatChunk;
     }
-    const heights = game.chunkBytes(terrain.heightChunk);
+    const heights = app.chunkBytes(terrain.heightChunk);
     if (heights) {
       const raw = await inflateBytes(heights);
       terrain.heightsU16 = new Uint16Array(raw.buffer, raw.byteOffset, Math.floor(raw.byteLength / 2));
@@ -277,14 +451,14 @@ export async function inflateTerrainData(node: any, game: ChunkLookup): Promise<
     }
     // The layer stack's paint masks, handed to TerrainLayerStack.load pre-decoded as `masksData`.
     const stack = terrain.layerStack;
-    const masks = stack ? game.chunkBytes(stack.masksChunk) : null;
+    const masks = stack ? app.chunkBytes(stack.masksChunk) : null;
     if (masks) {
       stack.masksData = await inflateBytes(masks);
       delete stack.masksChunk;
     }
   }
 
-  for (const child of (node.children ?? [])) await inflateTerrainData(child, game);
+  for (const child of (node.children ?? [])) await inflateTerrainData(child, app);
 }
 
 /**
@@ -292,21 +466,21 @@ export async function inflateTerrainData(node: any, game: ChunkLookup): Promise<
  *
  * Async for the same reason as {@link inflateTerrainData}; `data` stored as base64 is left alone.
  */
-export async function inflateTilemapData(node: any, game: ChunkLookup): Promise<void> {
+export async function inflateTilemapData(node: any, app: ChunkLookup): Promise<void> {
   if (!node || typeof node !== 'object') return;
 
   const tilemap = node.tilemap;
   if (tilemap) {
     for (const layer of (tilemap.layers ?? [])) {
       for (const chunk of (layer?.chunks ?? [])) {
-        const cells = game.chunkBytes(chunk.dataChunk);
+        const cells = app.chunkBytes(chunk.dataChunk);
         if (cells) {
           const raw = await inflateBytes(cells);
           // inflateBytes always returns a fresh buffer at offset 0, so this view is 4-byte aligned.
           chunk.cellsU32 = new Uint32Array(raw.buffer, raw.byteOffset, Math.floor(raw.byteLength / 4));
           delete chunk.dataChunk;
         }
-        const tint = game.chunkBytes(chunk.tintChunk);
+        const tint = app.chunkBytes(chunk.tintChunk);
         if (tint) {
           const raw = await inflateBytes(tint);
           chunk.tintU32 = new Uint32Array(raw.buffer, raw.byteOffset, Math.floor(raw.byteLength / 4));
@@ -316,7 +490,7 @@ export async function inflateTilemapData(node: any, game: ChunkLookup): Promise<
     }
   }
 
-  for (const child of (node.children ?? [])) await inflateTilemapData(child, game);
+  for (const child of (node.children ?? [])) await inflateTilemapData(child, app);
 }
 
 // ---- Reading one scene's chunks -------------------------------------------------------------------------
@@ -333,9 +507,11 @@ function addRef(out: ChunkRef[], ref: unknown): void {
 }
 
 /** Mirrors inflateModelJson: the geometry a `geometryRef` names, and the skinned half's chunks. */
-function collectModel(model: any, manifest: PackManifest, out: ChunkRef[]): void {
+function collectModel(model: any, manifest: PackManifest, out: ChunkRef[], resident?: (key: string) => boolean): void {
   if (!model || typeof model !== 'object') return;
-  if (typeof model.geometryRef === 'string') {
+  // A keyed model whose geometry a live scene has already: nothing to read.
+  const skip = typeof model.geometryKey === 'string' && !!resident?.(model.geometryKey);
+  if (typeof model.geometryRef === 'string' && !skip) {
     const packed = manifest.geometries?.[model.geometryRef];
     if (packed) {
       for (const name of ATTRS) addRef(out, packed[name]);
@@ -358,12 +534,16 @@ function collectFoliageSource(src: any, manifest: PackManifest, out: ChunkRef[])
  * plus the GI bakes its volumes load. `data: false` leaves out the landscape and tilemap payloads (a
  * template is inflated for its geometry only, as boot always has).
  */
-export function collectSceneRefs(node: any, manifest: PackManifest, options: { data?: boolean } = {}): SceneRefs {
+export function collectSceneRefs(node: any, manifest: PackManifest, options: {
+  data?: boolean;
+  /** Whether a keyed model's geometry is resident (see SharedGeometrySink): its chunks are then left unread. */
+  resident?: (key: string) => boolean;
+} = {}): SceneRefs {
   const data = options.data !== false;
   const refs: SceneRefs = { chunks: [], giBakeIds: [] };
   const walk = (n: any) => {
     if (!n || typeof n !== 'object') return;
-    collectModel(n.model, manifest, refs.chunks);
+    collectModel(n.model, manifest, refs.chunks, options.resident);
     const terrain = n.terrain;
     if (terrain) {
       for (const f of (terrain.foliage ?? [])) collectFoliageSource(f, manifest, refs.chunks);
@@ -375,6 +555,7 @@ export function collectSceneRefs(node: any, manifest: PackManifest, options: { d
       }
     }
     collectFoliageSource(n.instancedModel?.prototype, manifest, refs.chunks);
+    collectFoliageSource(n.elementModel, manifest, refs.chunks);
     if (data) {
       for (const layer of (n.tilemap?.layers ?? [])) {
         for (const chunk of (layer?.chunks ?? [])) {
@@ -383,7 +564,7 @@ export function collectSceneRefs(node: any, manifest: PackManifest, options: { d
         }
       }
     }
-    // A Water node's flow bake rides the GI bake chain (same registry, same game data).
+    // A Water node's flow bake rides the GI bake chain (same registry, same application data).
     const bakeId = n.giVolume?.bakeId ?? n.waterVolume?.bakeId;
     if (typeof bakeId === 'string' && bakeId) refs.giBakeIds.push(bakeId);
     // A GI Volume's baked occlusion maps ride the same chain.
@@ -395,15 +576,7 @@ export function collectSceneRefs(node: any, manifest: PackManifest, options: { d
   return refs;
 }
 
-/** The texture ids UI image nodes in the tree at `node` show (the published player keeps those decoded). */
-export function collectUiTextureIds(node: any, out: Set<string> = new Set()): Set<string> {
-  if (!node || typeof node !== 'object') return out;
-  // Any node whose `ui` payload names a texture, as the publish walk reads it (utils/references.ts): a uiImage.
-  const id = node.ui?.textureId;
-  if (typeof id === 'string' && id) out.add(id);
-  for (const child of (node.children ?? [])) collectUiTextureIds(child, out);
-  return out;
-}
+export { collectUiTextureIds } from '../features/publish/uiTextureIds';
 
 /** One scene's chunks, read: what its JSON is inflated from, and its GI bakes. */
 export interface ChunkSet extends ChunkLookup {
@@ -415,11 +588,11 @@ export interface ChunkSet extends ChunkLookup {
  *
  * Every read of an owning source (range, blob) is bytes of its own, so a geometry's first claimant in this
  * read keeps the arrays as they arrived and every later claimant copies (Geometry.scale() writes positions in
- * place; see unpackGameBin). The buffer source's reads are views onto the one resident file: `claimed` then
+ * place; see unpackDataBin). The buffer source's reads are views onto the one resident file: `claimed` then
  * spans the session, so a scene visited again copies instead of re-viewing arrays the last visit owned, and
- * bone data is always copied, as unpackGameBin does.
+ * bone data is always copied, as unpackDataBin does.
  */
-export async function readChunkSet(source: GameSource, header: GameHeader, refs: SceneRefs, claimed?: Set<string>): Promise<ChunkSet> {
+export async function readChunkSet(source: DataBinSource, header: DataHeader, refs: SceneRefs, claimed?: Set<string>): Promise<ChunkSet> {
   const { manifest, blobStart } = header;
   const key = (r: { o: number; l: number }) => `${r.o}:${r.l}`;
   const unique = new Map<string, ChunkRef>();
@@ -435,14 +608,14 @@ export async function readChunkSet(source: GameSource, header: GameHeader, refs:
 
   const list = [...unique.values()];
   const read = await source.readMany(list.map(r => ({ o: blobStart + r.o, l: r.l })));
-  // A compressed chunk (a published game.bin) decodes to a buffer of its own; the claim rules below hold for it
+  // A compressed chunk (a published data.bin) decodes to a buffer of its own; the claim rules below hold for it
   // as for any read.
   const decoded = await Promise.all(list.map((r, i) => decodeChunk(read[i], r)));
   const got = new Map<string, Uint8Array>(list.map((r, i) => [key(r), decoded[i]]));
 
   const bytesOf = (ref: { o: number; l: number }): Uint8Array => {
     const b = got.get(key(ref));
-    if (!b) throw new Error(`game.bin chunk ${key(ref)} was not read for this scene`);
+    if (!b) throw new Error(`data.bin chunk ${key(ref)} was not read for this scene`);
     return b;
   };
   const owns = source.ownsReads;

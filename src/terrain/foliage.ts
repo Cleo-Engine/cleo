@@ -12,6 +12,7 @@ import { parseOctahedralInfo, type OctahedralImpostorInfo } from './octahedralIm
 import { hash01, rayBoxIntersection } from '../core/math';
 import { LAYER } from '../physics/collisionLayers';
 import { legacyFoliageCollisionLayer } from '../core/scene/nodes/cameraLayersLegacy';
+import { deferParseWork } from '../core/scene/parseWork';
 
 /**
  * A rule's (or a saved layer's) collision, or null for none. One saved when a mesh rule could ask for the camera's
@@ -1440,12 +1441,17 @@ export class FoliageLayer {
         // then, and Terrain migrates it onto the rule's key the first time it resolves one.
         layer.key = json.key ?? json.name;
         if (json.instances) {
-            const bin = atob(json.instances);
-            const bytes = new Uint8Array(bin.length);
-            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-            const floats = new Float32Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 4));
-            layer._instances = Array.from(floats);
-            layer._rebuild();
+            const encoded = json.instances;
+            // Inside a scene's parse, once the tree is built (parseWork.ts): by then the terrain has given a layer
+            // tilted to the ground its normals, so the cells are built once, as they end up, not twice.
+            deferParseWork(() => {
+                const bin = atob(encoded);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                const floats = new Float32Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 4));
+                layer._instances = Array.from(floats);
+                layer._rebuild();
+            });
         }
         return layer;
     }

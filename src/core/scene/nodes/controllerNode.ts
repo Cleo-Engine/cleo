@@ -166,6 +166,8 @@ export class ControllerNode extends Node {
     public lookAction: string = 'Look';
     public jumpAction: string = 'Jump';
     public sprintAction: string = 'Sprint';
+    /** Held, the character goes at its slow walk (`CharacterNode.slowWalkSpeed`). Empty: no slow walk. */
+    public walkAction: string = '';
     public crouchAction: string = '';
     /**
      * Crouch on a press, stand on the next (a sprint or a jump stands it up too), instead of crouching while the
@@ -179,7 +181,7 @@ export class ControllerNode extends Node {
     /**
      * Where movement's "forward" comes from. `controlled` finds the camera rig under the character — the usual
      * third-person setup — `node` names one explicitly, and `world` makes movement world-relative, which
-     * is what a top-down game and every steering primitive want.
+     * is what a top-down application and every steering primitive want.
      */
     public aimSource: AimSource = 'controlled';
     private _aimSourceId: string | null = null;
@@ -296,7 +298,7 @@ export class ControllerNode extends Node {
      * when they were authored inline on this node.
      *
      * A LINK, not a lookup. The three fields above stay the runtime source of truth and are what the
-     * control pass reads, so nothing here needs a registry and a published game ships no brain
+     * control pass reads, so nothing here needs a registry and a published application ships no brain
      * library — the copy travels inside the serialized scene. This id exists so Studio can carry
      * an edited asset back out to every controller holding a stale copy, and so a duplicated agent
      * still says where its brain came from.
@@ -342,7 +344,7 @@ export class ControllerNode extends Node {
     private _routeIndex: number = 0;
     private readonly _pathScratch: vec3[] = [];
     /**
-     * The eyes and memory (ai/perception.ts, on yuka: the AI feature's), made when first looked through. A game
+     * The eyes and memory (ai/perception.ts, on yuka: the AI feature's), made when first looked through. An application
      * built without AI has none: nothing is seen and nothing remembered, so AI-driven controllers stand idle.
      */
     private _perceptionRuntime: Perception | null | undefined = undefined;
@@ -352,7 +354,6 @@ export class ControllerNode extends Node {
         return this._perceptionRuntime;
     }
     private readonly _candidates: PerceptionCandidate[] = [];
-    private readonly _rayHit: vec3 = vec3.create();
     private readonly _eye: vec3 = vec3.create();
     /** Ids offered to perception this frame, so a hit ON a candidate is not read as a wall; and their nodes. */
     private readonly _candidateIds = new Set<string>();
@@ -394,7 +395,7 @@ export class ControllerNode extends Node {
     /** Scratch for the gravity-up vector. Named for the steering use so it cannot collide with Node's. */
     private readonly _steerUp: vec3 = vec3.fromValues(0, 1, 0);
     private readonly _reading: PlayerReading = {
-        move: [0, 0], look: [0, 0], jump: false, sprint: false, crouch: false,
+        move: [0, 0], look: [0, 0], jump: false, sprint: false, walk: false, crouch: false,
     };
 
     constructor(name: string, id: string = uuidv4()) {
@@ -667,6 +668,7 @@ export class ControllerNode extends Node {
         out.aimYaw = r.aimYaw;
         out.aimPitch = r.aimPitch;
         out.sprint = r.sprint;
+        out.walk = r.walk;
         out.crouch = r.crouch;
         out.speedScale = r.speedScale;
         for (const kind of Object.keys(r.requests) as (keyof typeof r.requests)[]) {
@@ -699,6 +701,7 @@ export class ControllerNode extends Node {
         this._reading.jump = this.jumpAction ? input.started(this.jumpAction) : false;
         this._reading.jumpHeld = this.jumpAction ? input.pressed(this.jumpAction) : false;
         this._reading.sprint = this.sprintAction ? input.pressed(this.sprintAction) : false;
+        this._reading.walk = this.walkAction ? input.pressed(this.walkAction) : false;
         if (!this.crouchToggle) {
             this._reading.crouch = this.crouchAction ? input.pressed(this.crouchAction) : false;
             return;
@@ -1515,7 +1518,7 @@ export class ControllerNode extends Node {
     } | null {
         if (this.goals !== this._goalSource) {
             this._goalSource = this.goals;
-            // Built by the AI feature (ai/goals.ts, on yuka); none in a game built without it.
+            // Built by the AI feature (ai/goals.ts, on yuka); none in an application built without it.
             this._goalBrain = isDefaultGoalGraph(this.goals) ? null
                 : featureFactory<(graph: GoalGraph) => GoalBrain>('ai.goalBrain')?.(this.goals) ?? null;
         }
@@ -1631,7 +1634,7 @@ export class ControllerNode extends Node {
     private _refreshFuzzy(controlled: AnyCharacter): void {
         if (this.fuzzy !== this._fuzzySource) {
             this._fuzzySource = this.fuzzy;
-            // Built by the AI feature (ai/fuzzy.ts, on yuka); none in a game built without it.
+            // Built by the AI feature (ai/fuzzy.ts, on yuka); none in an application built without it.
             this._fuzzyBrain = isDefaultFuzzyModel(this.fuzzy) ? null
                 : featureFactory<(model: FuzzyModel) => FuzzyBrain>('ai.fuzzyBrain')?.(this.fuzzy) ?? null;
             this._fuzzyOutputs = {};
@@ -2033,6 +2036,7 @@ export class ControllerNode extends Node {
         target.aimYaw = this._intent.aimYaw;
         target.aimPitch = this._intent.aimPitch;
         target.sprint = this._intent.sprint;
+        target.walk = this._intent.walk;
         target.crouch = this._intent.crouch;
         target.jumpHeld = this._intent.jumpHeld;
         target.speedScale = this._intent.speedScale;
@@ -2079,6 +2083,8 @@ export class ControllerNode extends Node {
             lookAction: this.lookAction,
             jumpAction: this.jumpAction,
             sprintAction: this.sprintAction,
+            // Written only when set, so every scene saved before it reads back the same.
+            ...(this.walkAction ? { walkAction: this.walkAction } : {}),
             crouchAction: this.crouchAction,
             // Written only when on, so every scene saved before it reads back the same.
             ...(this.crouchToggle ? { crouchToggle: true } : {}),
@@ -2134,6 +2140,7 @@ export class ControllerNode extends Node {
         node.lookAction = str(json.lookAction, node.lookAction);
         node.jumpAction = str(json.jumpAction, node.jumpAction);
         node.sprintAction = str(json.sprintAction, node.sprintAction);
+        node.walkAction = str(json.walkAction, node.walkAction);
         node.crouchAction = str(json.crouchAction, node.crouchAction);
         node.crouchToggle = json.crouchToggle === true;
 

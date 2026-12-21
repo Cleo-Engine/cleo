@@ -75,6 +75,16 @@ export class ShaderManager {
         if (this._shaders.delete(name)) this._changed();
     }
 
+    /** @internal A device owns all aliases of a compiled program. Dispose each program once. */
+    public releasePrograms(): void {
+        this.setResolver(null);
+        this._boundShader = null;
+        const programs = new Set(this._shaders.values());
+        this._shaders.clear();
+        this._changed();
+        for (const program of programs) program.dispose();
+    }
+
     /** Whether this exact ShaderProgram instance is still registered under any name. */
     public isRegistered(shader: ShaderProgram): boolean {
         for (const s of this._shaders.values()) if (s === shader) return true;

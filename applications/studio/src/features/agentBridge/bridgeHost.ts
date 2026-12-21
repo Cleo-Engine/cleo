@@ -36,9 +36,12 @@ export function ready(getHost: GetHost): BridgeHost {
   return h
 }
 
-/** What reads look at: the running game during Play/Simulate, the active tab's scene otherwise. */
+/** What reads look at: the running application during Play/Simulate, the active tab's scene otherwise. */
 export function readScene(h: BridgeHost): Scene {
-  return h.engine.isPlayMode && h.engine.instance ? h.engine.instance.scene : h.engine.editorScene
+  if (!h.engine.isPlayMode) return h.engine.editorScene
+  const scene = h.engine.instance?.scene
+  if (!scene) throw new Error('No play scene is running.')
+  return scene
 }
 
 /**
@@ -51,7 +54,7 @@ const EDITABLE_TABS = new Set(['scene', 'template', 'model'])
 /** What edits change. Never the play scene (Stop throws it away), nor a preview tab's staging scene. */
 export function editScene(h: BridgeHost): Scene {
   if (h.engine.isPlayMode)
-    throw new Error('The game is running, and edits to it are discarded on Stop. Call play_control {"action":"stop"} first.')
+    throw new Error('The application is running, and edits to it are discarded on Stop. Call play_control {"action":"stop"} first.')
   const tab = h.engine.activeTab
   // A Sequencer tab shows the open scene but keys property changes into its sequence; an edit from here would
   // bypass that and change the scene without it being recorded anywhere.

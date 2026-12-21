@@ -12,6 +12,8 @@ import type { AnimationFieldAsset } from './animationFields'
 import type { TilesetAsset } from './tilesets'
 import type { AiBrainAsset } from './aiBrains'
 import type { ParticleSystemAsset } from './particleSystems'
+import type { SpriteEffectAsset } from './spriteEffects'
+import type { MotionDatabaseAsset } from './motionDatabases'
 import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { FaceAsset } from './faces'
@@ -26,6 +28,8 @@ import type { AudioSourceAsset } from './audioSources'
 import type { SoundSampleAsset } from './soundSamples'
 import type { ImageAsset } from './images'
 import type { TextureAsset } from './textureAssets'
+import type { ScanAsset, ScanKind } from './scanAssets'
+import type { VideoAsset } from './videoAssets'
 import type { ChunkRef } from '@cleo/app-kit/utils/chunkBlob'
 import type { InputMap } from 'cleo'
 
@@ -74,6 +78,10 @@ export interface BundleLibraries {
   aiBrains?: AiBrainAsset[]
   /** Optional, so a bundle written before particle systems existed still reads. */
   particleSystems?: ParticleSystemAsset[]
+  /** Optional, so a bundle written before sprite effects existed still reads. */
+  spriteEffects?: SpriteEffectAsset[]
+  /** Optional, so a bundle written before motion databases existed still reads. */
+  motionDatabases?: MotionDatabaseAsset[]
   /** Optional, so a bundle written before sequence assets existed still reads. */
   sequences?: SequenceAsset[]
   /** Optional, so a bundle written before sound surfaces existed still reads. */
@@ -86,6 +94,12 @@ export interface BundleLibraries {
   dialogueAssets?: DialogueAsset[]
   /** Optional, so a bundle written before Landscape Geometry existed still reads. */
   landscapeGeometries?: LandscapeGeometryAsset[]
+  /** The scan records. Optional, so a bundle written before scans still reads; their payloads are `BundleData.scans`. */
+  pointClouds?: ScanAsset[]
+  splatAssets?: ScanAsset[]
+  volumeScanAssets?: ScanAsset[]
+  /** The video records. Optional, so a bundle written before videos still reads; each file is a `BundleData.scans` entry. */
+  videoAssets?: VideoAsset[]
   spriteAnimAssets?: SpriteAnimAsset[]
   /** Optional, so a bundle written before controllers, bone masks and pose assets existed still reads. */
   animControllers?: AnimControllerAsset[]
@@ -114,7 +128,7 @@ export interface BundleLibraries {
    * The project's input bindings, or null/absent for the engine default map.
    *
    * Written only when the bindings differ from `DEFAULT_INPUT_MAP`, so a project that never opened the
-   * Input panel exports exactly what it did before this existed. Without it a game whose scripts read
+   * Input panel exports exactly what it did before this existed. Without it an application whose scripts read
    * custom actions (an attack, a lock-on) imported with none of them bound — the actions read idle
    * and nothing said why.
    */
@@ -149,6 +163,22 @@ export interface BundleGiBake {
   bytes: ArrayBuffer
 }
 
+/**
+ * One scan's payload (a point cloud's octree, a splat capture's parts), whole, as it crosses the worker boundary and
+ * lives inside assets.bin. An export may hand over the scan store's Blob as it is: a Blob crosses to the worker
+ * without its bytes being copied, and they are read once, where they are packed. Read back, it is bytes.
+ */
+export interface BundleScan {
+  id: string
+  kind: ScanKind
+  bytes: ArrayBuffer | Blob
+}
+
+/** A scan's bytes, read now when they are still a Blob. */
+export async function scanBytes(scan: BundleScan): Promise<Uint8Array> {
+  return new Uint8Array(scan.bytes instanceof ArrayBuffer ? scan.bytes : await scan.bytes.arrayBuffer())
+}
+
 /** The fully-gathered bundle contents — the shape both the export job (in) and import job (out) use. */
 export interface BundleData {
   manifest: BundleManifest
@@ -161,6 +191,8 @@ export interface BundleData {
   audio?: BundleAudio[]
   /** GI Volume bakes. Optional: a bundle written before them, or with none, has no table. */
   giBakes?: BundleGiBake[]
+  /** Scan payloads, by their asset's id. Optional: a bundle written before scans, or with none, has no table. */
+  scans?: BundleScan[]
 }
 
 // Fixed paths inside the archive. `texturesDir`/`texturesIndex` are format 1 only: read, never written.
@@ -229,6 +261,8 @@ export interface BundleAssetIndex {
   audio?: { id: string; mime: string; o: number; l: number }[]
   /** GI Volume bakes. Absent in a bundle written before them; read as none. */
   giBakes?: { id: string; o: number; l: number }[]
+  /** Scan payloads, each whole. Absent in a bundle written before scans, or with none; read as none. */
+  scans?: { id: string; kind: ScanKind; o: number; l: number }[]
   /**
    * Byte length of each file the blob is split across, in order (see `assetPartPath`). Absent — the
    * normal case, and every export — means one `assets.bin`. Only checked-in example folders split it,

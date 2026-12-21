@@ -4,8 +4,10 @@ Getting geometry in, and making it look right.
 
 ## Importing a model
 
-Accepted: `.gltf`, `.glb`, `.fbx`, `.obj` (with `.mtl`). Drop files on the Assets panel, or use
-**+ Add ▸ Import Files…**.
+Accepted: `.gltf`, `.glb`, `.fbx`, `.obj` (with `.mtl`), and a `.ply` that has faces (a scanned object, often with
+the image its `TextureFile` comment names). Drop files on the Assets panel, or use **+ Add ▸ Import Files…**. A `.ply`
+of points or Gaussian splats imports as a [point cloud](point-clouds.md) or [splats](splats.md) instead: Studio reads
+which one a file is from its header.
 
 A multi-file model — a `.gltf` beside its `.bin` and a `textures/` folder — must be dropped
 **together**, and is grouped by relative path. Dropping a folder works.
@@ -23,7 +25,8 @@ faces and hands often have) keeps its four strongest, their weights scaled back 
 
 Import stops once per model and asks before it commits: which textures are missing, how the file's
 parts become assets, and what size it comes in at. **Accept & Import** commits it; **Cancel** skips
-that model.
+that model. A scan gets a review of its own in the same window: see [Point clouds](point-clouds.md#the-review-modal)
+and [Gaussian splats](splats.md#the-review-modal).
 
 | Control | Does |
 |---|---|
@@ -126,21 +129,77 @@ draw call per material.
 Merging is constrained: submeshes must share a material *type* and transparency setting, which is
 why a model with both opaque and transparent parts cannot fully merge.
 
+## Export as glTF
+
+What Studio made goes back out as glTF binary (`.glb`), the format every 3D package, viewer and engine reads:
+
+- **A model**: the Assets panel's menu on a model ▸ **Export as glTF**. Its parts, its skeleton and skin, its morphs,
+  its materials and the clips on its rig.
+- **Some nodes**: the scene tree's menu ▸ More ▸ **Export as glTF…**. The selected nodes and everything under them.
+- **The scene**: Project ▸ **Export ▸ Scene as glTF…**.
+
+A node keeps its place in the hierarchy, its name and its transform. A model is a mesh with its materials (base colour,
+metal and roughness, normal, occlusion and emissive maps, the images embedded); an Instanced Model is its model once,
+drawn at every copy (`EXT_mesh_gpu_instancing`); a light is a punctual light, a camera a glTF camera. A node's
+variables and groups travel in its `extras`: an asset id that ties a part to its live data comes back as a variable
+when the file is imported here again, so a [Data Binding](data.md) can match on it. In a scene export a skinned model
+is written as it stands in its bind pose, without its skeleton: export the model itself to keep it.
+
+## Models from data
+
+A Model node can show a `.glb` (or a `.gltf` with the files it names beside it) read from a server while the
+application runs, instead of carrying it: a [Data Binding](data.md#assets-from-data) under it names the file from a
+live record, and its script may choose how the model's materials and textures are treated. Add one from the Add
+palette (Data ▸ **Model (Data Binding)**).
+
+The file downloads whole, is read off the page's thread, and each of its meshes becomes a part under the node, placed
+as the file places it. The parts are the data's, not the scene's: they are not listed in the scene tree, never saved,
+and a click on one selects the node. A publish packs nothing for an address. A file compressed with Draco is refused
+with a message; a meshopt-compressed one is read. The binding can also name a template of the project, which is made
+under the node instead.
+
+The node fires the content events on the `content` channel (**ContentProgress**, **ContentLoaded** once the model is
+in, **ContentFailed** with `message`), and an error in the Logger when the file cannot be read.
+
+Scenes saved before this kept a URL on the Model node itself (`contentSource`, `contentUrl`): those fields are ignored
+now. Add a Data Binding under the node, and a data source whose records name the address.
+
 ## Animation import and retargeting
 
 Clips are shared assets (`.anim`), stored in their **source rig's space** and retargeted when used.
 One walk cycle can therefore drive several different characters.
 
-**+ Add ▸ Animation**, pick a `.fbx`/`.glb`/`.gltf`, then:
+**+ Add ▸ Animation**, pick one or more `.fbx`/`.glb`/`.gltf` or `.bvh` motion-capture files, then:
 
-1. **Character picker**: which character are these clips for? Its skeleton is what the clips are
-   matched and linked to, so every character built on it plays them. The clips themselves stay in the
-   file's own skeleton space, so they can be linked to other skeletons later.
-2. **Skeleton**: a one-line summary of the bone match, and **Map bones…**, which opens the
-   [bone mapper](#the-bone-mapper). Whatever you change there is saved on the character's skeleton, so
-   every later clip from the same source skeleton is matched the same way.
-3. **Clip list**: check the clips you want and rename them. Mixamo's `mixamo.com` and glTF's
-   `Animation` are auto-named from the filename, because those names are useless.
+1. **Character picker**: which character are these clips for? Asked once for the whole selection. Its
+   skeleton is what the clips are matched and linked to, so every character built on it plays them.
+2. **One review for every file.** The files are grouped by the skeleton they were exported from: files
+   from the same character are one group even when each export numbers its bones differently (the same
+   bone names, under the same parents, at the same rest). Each group has:
+   - **Skeleton**: a one-line summary of the bone match, and **Map bones…**, which opens the
+     [bone mapper](#the-bone-mapper). Whatever you change there is saved on the character's skeleton,
+     so every later clip from the same source skeleton is matched the same way.
+   - **Store on**: where the group's clips are kept.
+     - **A skeleton already in the project** that has the same bones (the character's own first): the
+       clips go onto it, and no skeleton asset is added. This is the choice whenever there is one.
+     - **The character's skeleton, retargeted now**: the clips are converted to the character's bones,
+       your bone mapping included, and no skeleton asset is added. Other characters then play them
+       through the character's skeleton. This is the choice when no skeleton in the project has the
+       group's bones.
+     - **A new skeleton** (when there is none), named in the box beside it: one for the whole group, not
+       one per file. The clips stay in their own skeleton's space, so they can be linked to other
+       characters later and retargeted afresh for each.
+   - **Clip list**: check the clips you want (**All** / **None**) and rename them. Mixamo's
+     `mixamo.com` and glTF's `Animation` are auto-named from the filename, because those names are
+     useless. Groups with bones that match nothing on the character come first.
+
+**Add** stores each file as one `.anim` asset. A file whose clips are already in the project links the
+existing asset instead of storing a copy.
+
+A `.bvh` dropped on Assets goes straight to this import. It holds one take and the skeleton it was captured on; its
+rest is the file's zero pose (every bone's offset with no rotation), and its clip is named after the file. A skeleton
+that names its clavicle *Collar* and its upper arm *Shoulder* is read that way, so the arms are matched by
+themselves. Units stay as captured: the hips' travel is scaled to the character's size by the retarget.
 
 > **A model with no bone names cannot be mapped by name**, only by index, and the import warns
 > about it. Fix the export if you can.
@@ -218,7 +277,7 @@ isolate the selection; the ones below it act on the selection.
   (**Ctrl+Shift+click** adds them), and the arrow keys walk the rows.
 
 A hidden part is not drawn, casts no shadow and cannot be clicked, so a click reaches what is behind it:
-hide the head to pick the eyes inside it. Hiding is for Studio alone: it is not saved, and the game shows
+hide the head to pick the eyes inside it. Hiding is for Studio alone: it is not saved, and the application shows
 the whole model.
 
 **What Properties shows:** the model's own settings, then what is selected. With nothing selected that is
@@ -385,7 +444,7 @@ added from another model updates when that model is edited. A skinned model has 
 - **Add LOD level from model…** — uses another, lower-poly model asset as a level.
 - **Impostor from** — shown for a model that came with an octahedral impostor (a tree from Cleo Creator).
   Past this distance a placed copy hides every level and draws the impostor, lit, shadowed and weathered
-  like the mesh. Copies of one model share a single draw. A game published without the Landscape
+  like the mesh. Copies of one model share a single draw. An application published without the Landscape
   feature has no impostor drawing, so its copies keep their last level instead.
 
 A model with LOD levels, a cull distance or an impostor instantiates as a LOD group node.
@@ -477,7 +536,7 @@ wireframe.
 | **Use texture alpha** | Transparent only: the base colour texture's alpha joins the Opacity, as glTF's `alphaMode: BLEND` reads it. Off, the surface is see-through by its Opacity alone, whatever its texture's alpha holds. |
 | **Write depth** | Transparent only: the surface writes depth, so its own parts hide each other the way an opaque surface's do. For a refracting surface that replaces what is behind it (glTF transmission that is not BLEND); particles and transparent surfaces behind it are then hidden by it. |
 | **Probeable** | Light probes and GI volumes see the surface when they capture the scene. Turn it off for something that moves or should not tint the light around it. |
-| **Receive decals** | Decals land on the surface. Off, no decal does, on any route: bullet holes, blood and the like stay on the ground and walls around it. A character's skin is the usual case (the Sandbox's Mannequins). It costs one depth pass over the surfaces with it off that a visible decal's box reaches; a frame with none pays nothing. |
+| **Receive decals** | Decals land on the surface. Off, no decal does, on any route: bullet holes, blood and the like stay on the ground and walls around it. A character's skin is the usual case. It costs one depth pass over the surfaces with it off that a visible decal's box reaches; a frame with none pays nothing. |
 | **Side** | Which faces draw: the front, the back, or both. |
 
 ### Translucent shadows
@@ -817,10 +876,19 @@ the world.
 - **Object** follows the object, including its scale, and keeps the texture still when the object moves.
 - **World** lines neighbouring pieces up into one continuous pattern, which suits modular walls.
 
+**Anti-tiling** — Box and Triplanar: hides the grid a repeated texture shows across a large surface.
+The surface is split into patches a few repeats wide, each reading the texture at an offset of its own,
+blended into its neighbours across a soft band. 0 is off; higher shifts the patches further apart in the
+texture. It suits natural textures (rock, concrete, plaster, ground); on bricks or tiles the blend bands
+show doubled joints. Where patches blend, each map is read twice instead of once, and identical copies of
+the model are drawn one by one instead of batched. Its shaders are built the first time a project uses it,
+so a surface can show plain for a moment the first time. Instanced Model nodes and landscape foliage do
+not anti-tile.
+
 Tiling and Offset still apply on top of a projection. Projections ignore the model's UVs entirely, and
 normal maps keep working (their tangent frame is rebuilt per face). Parallax relief runs in Mesh UV and
-Box modes but not Triplanar. Cutout shadows still use the model's UVs. The material preview's **Box**
-shape (a stretched 2 × 1 × 0.5 m block) is the quickest way to compare modes.
+Box modes, but not in Triplanar and not while Anti-tiling is on. Cutout shadows still use the model's UVs.
+The material preview's **Box** shape (a stretched 2 × 1 × 0.5 m block) is the quickest way to compare modes.
 
 ### Height and parallax
 
@@ -986,7 +1054,7 @@ changes with it, and every instance changes with its parent wherever it has not 
 An instance is an asset of its own, `.mati`, with a material sphere in front of a faded one as its icon. A new
 one goes in a **MaterialInstances** folder beside its parent in the explorer: an instance of **Props/Oak Wood.mat**
 lands in **Props/MaterialInstances**. A parent in **Poly Haven** or **Creator** keeps its folder as it came, so
-instances made for it later go in **Material Instances** at the top of the game's files instead (the ones a model
+instances made for it later go in **Material Instances** at the top of the application's files instead (the ones a model
 import makes stay with the model, in its material's folder: see
 [Where an import puts things](#where-an-import-puts-things)). An instance you have moved stays where you put it.
 
@@ -1038,7 +1106,7 @@ values are the instance's to change). A property the instance changes has a **re
 puts the parent's value back. **Open parent**, at the top, opens the parent.
 
 Deleting a parent turns its instances into plain materials: each keeps its look, its links and its folder,
-and its `.mati` becomes a `.mat`. A published game sees only materials.
+and its `.mati` becomes a `.mat`. A published application sees only materials.
 
 ## See also
 

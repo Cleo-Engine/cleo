@@ -80,7 +80,8 @@ describe('buildTilesetAsset', () => {
     expect(asset.columns).toBe(1);
     expect(asset.rows).toBe(1);
     expect(asset.tiles).toEqual({});
-    expect(asset.textureIds).toEqual(['']);
+    // No atlas yet: no texture id for the reference scans to keep alive.
+    expect(asset.textureIds).toEqual([]);
   });
 });
 

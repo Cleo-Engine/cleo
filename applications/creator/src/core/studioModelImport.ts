@@ -7,13 +7,13 @@ import { materialFolderOf } from '../motion/characterMaterials';
 import { reviewImport } from '../motion/import/importReview';
 import { askReview } from '../motion/import/reviewStore';
 import { materialAssetFiles, materialToAsset, type MaterialAssetDoc } from './materialAsset';
-import { studioModelGlb } from './modelNodesGlb';
+import { studioModelGlb } from '@cleo/app-kit/gltf/modelGlb';
 import { parseRiggedDescriptors, type RiggedParse } from './riggedImport';
 import { requestOpen } from './creatorOpen';
 import { createCreatorAsset } from './useCreatorAsset';
 
 // Motion ▸ Assets ▸ + Add ▸ From a Studio project…: a model of a linked Studio project becomes a Character without
-// its files being imported again. Its stored subtree is written as a .glb (modelNodesGlb.ts) -- the Character's
+// its files being imported again. Its stored subtree is written as a .glb (app-kit gltf/modelGlb.ts) -- the Character's
 // own file from then on -- and goes through the same review as an upload; its materials become Material assets as
 // Studio has them. The Character remembers where it came from (CharacterDoc.studioSource), so when the model changes
 // in Studio it offers to update (motion/ui/useStudioSource.ts), and Studio's sync never sends the model back to the

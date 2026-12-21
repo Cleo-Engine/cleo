@@ -54,7 +54,7 @@ export interface BenchState {
   /** The scenario is set up (props built, character placed, reactions live). */
   running: boolean
   paused: boolean
-  /** Game-time scale while running: 1, 0.5, 0.25, 0.1. */
+  /** Application-time scale while running: 1, 0.5, 0.25, 0.1. */
   slow: number
   tool: BenchTool
   /** N·s a shot or a click-push lands with. */

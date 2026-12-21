@@ -1,6 +1,7 @@
 // A Channel: one event bus, publisher and subscriber in one. The Hub (hub.ts) keeps one per name: `game` for what
 // scripts send each other, `animation` for what animators fire, `engine` for the engine's own traffic, and any a
-// game names. Events of one channel never reach another's listeners (a Broker route can forward them: broker.ts).
+// application names. Events of one channel never reach another's listeners (a Broker route can forward them:
+// broker.ts).
 //
 // Three ways to send, the same listeners for all of them:
 //   emit / publish       sync: every listener runs now, inside the call.
@@ -26,8 +27,8 @@ import { ValueSubject } from './subject';
 /** How a channel behaves. */
 export interface ChannelOptions {
     /**
-     * Its deferred events wait while the game is paused, as timers do (default true). The engine's channel is not:
-     * it flushes every frame, in Studio and while paused.
+     * Its deferred events wait while the application is paused, as timers do (default true). The engine's channel is
+     * not: it flushes every frame, in Studio and while paused.
      */
     pausable?: boolean;
     /**
@@ -52,6 +53,8 @@ export interface DispatchOptions {
 
 /** What a deferred event may say about its queueing. */
 export interface PostOptions extends DispatchOptions {
+    /** @internal Skip delivery if the posting attachment has ended. */
+    signal?: AbortSignal;
     /** Dispatch it at this node when it is delivered. */
     target?: object | null;
     /**
@@ -73,6 +76,8 @@ export interface NextOptions {
 
 /** A deferred event waiting for its channel's flush. */
 export interface QueuedEvent {
+    /** @internal */
+    signal?: AbortSignal;
     readonly name: string;
     args: unknown[];
     readonly target: object | null;
@@ -380,6 +385,7 @@ export class EventChannel {
         if (key !== undefined) {
             const queued = this._coalesced.get(key);
             if (queued) {
+                queued.signal = options.signal;
                 queued.args = options.merge ? options.merge(queued.args, args) : args;
                 return;
             }
@@ -392,7 +398,7 @@ export class EventChannel {
             return;
         }
         const entry: QueuedEvent = {
-            name, args, target: options.target ?? null, key,
+            name, args, target: options.target ?? null, key, signal: options.signal,
             options: options.bubbles === undefined && options.broadcast === undefined && !options.down
                 ? undefined : { bubbles: options.bubbles, broadcast: options.broadcast, down: options.down },
         };
@@ -433,12 +439,15 @@ export class EventChannel {
         this._queue = [];
         this._coalesced.clear();
         this._warnedFull = false;
+        let delivered = 0;
         for (const entry of queue) {
+            if (entry.signal?.aborted) continue;
+            delivered++;
             // The frame loop drives this: a throw from a channel that does not isolate is reported, not let out.
             try { this.fire(entry.name, entry.args, entry.target, entry.options); }
             catch (e) { reportListenerError(e, new CleoEvent(this.name, entry.name, entry.args, entry.target), () => undefined); }
         }
-        return queue.length;
+        return delivered;
     }
 
     // ---- sticky -----------------------------------------------------------------------------------------------------

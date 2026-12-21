@@ -52,13 +52,13 @@ export interface MusicTrackEvent {
     name: string;
     /** Beats it lasts (a light held, a strobe running): passed on with it; absent: a moment. */
     length?: number;
-    /** A value of the game's own passed on with it: a colour, an intensity, which enemy. */
+    /** A value of the application's own passed on with it: a colour, an intensity, which enemy. */
     value?: string | number;
 }
 
 /**
- * A lane of events of the music, all sent on one event channel: a light show on `lights`, spawns on `enemies`. A game
- * listens to the channel (`@onEvent('lights:*')`) or to one event (`@onEvent('lights:Flash')`).
+ * A lane of events of the music, all sent on one event channel: a light show on `lights`, spawns on `enemies`. An
+ * application listens to the channel (`@onEvent('lights:*')`) or to one event (`@onEvent('lights:Flash')`).
  */
 export interface MusicEventTrack {
     id: string;

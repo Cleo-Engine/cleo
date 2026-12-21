@@ -13,6 +13,7 @@ const ROOT = join(__dirname, '..');
 const read = (name: string) => readFileSync(join(ROOT, '.github', 'workflows', name), 'utf-8').replace(/\r\n/g, '\n');
 const CI = read('ci.yml');
 const TESTS = read('tests.yml');
+const NIGHTLY = read('nightly.yml');
 
 function job(text: string, name: string): string {
   const at = text.search(new RegExp(`^  ${name}:\\n`, 'm'));
@@ -77,6 +78,27 @@ describe('tests.yml: one suite per area', () => {
     // The root's `npm test` and `test:coverage` run the whole config, every example's suites with it. (The apps' jobs
     // run their own folder's `npm test` / `test:coverage`, which hold no example suites.)
     expect(job(TESTS, 'test-engine')).not.toMatch(/run: npm (run test:coverage|test)\s*$/m);
+  });
+
+  it('marks abbreviated jobs and only abbreviates on explicit PR outputs', () => {
+    expect(job(CI, 'tests')).toContain('Unit tests PR-${{ github.event.number }} ${{ needs.changes.outputs.tree }}');
+    expect(job(CI, 'changes')).toContain('git rev-parse HEAD^{tree}');
+    for (const area of ['physics', 'water', 'creator']) {
+      expect(job(CI, 'tests')).toContain(`full_${area}: \${{ needs.changes.outputs.full_${area} != 'false' }}`);
+      expect(TESTS).toContain(`full_${area}:\n        type: boolean\n        default: true`);
+      expect(TESTS).toContain(`CLEO_SHORT_${area.toUpperCase()}: \${{ inputs.full_${area} && '0' || '1' }}`);
+    }
+    expect(job(TESTS, 'test-engine')).toContain("inputs.full_water && inputs.full_physics && 'full' || 'short'");
+    expect(job(TESTS, 'test-creator')).toContain("inputs.full_creator && 'full' || 'short'");
+  });
+
+  it('checks the exact development revision and only saves a marker after simulations', () => {
+    expect(NIGHTLY).toContain('ref: ${{ steps.revision.outputs.sha }}');
+    expect(NIGHTLY).toContain("steps.verified.outputs.cache-hit != 'true'");
+    expect(NIGHTLY).toContain("CLEO_NIGHTLY: '1'");
+    expect(NIGHTLY).toContain('npm run test:engine');
+    expect(NIGHTLY).toContain('tests/foliage.test.ts tests/worldPresets.test.ts');
+    expect(NIGHTLY.indexOf('actions/cache/save')).toBeGreaterThan(NIGHTLY.indexOf('npm test'));
   });
 
   it('defaults every area to on, so a caller that passes nothing gets the whole gate', () => {

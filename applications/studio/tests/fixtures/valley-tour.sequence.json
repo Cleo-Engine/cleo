@@ -3,7 +3,7 @@
   "name": "Valley Tour",
   "duration": 405,
   "fps": 30,
-  "clock": "game",
+  "clock": "app",
   "loop": false,
   "slots": [
     {
@@ -2727,7 +2727,7 @@
       "type": "property",
       "path": "timeScale",
       "valueType": "number",
-      "target": "game",
+      "target": "app",
       "sections": [
         {
           "id": "time-scale:weather",

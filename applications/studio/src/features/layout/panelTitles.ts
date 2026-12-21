@@ -20,10 +20,12 @@ export const PANEL_TITLES: Record<string, string> = {
   shaderGraph: 'Shader Graph',
   optionsEngine: 'Engine', optionsEditor: 'Studio', optionsProject: 'Project',
   sequencer: 'Sequencer',
+  // The AI agents (Claude Code, Codex), up in every mode and in Play while it is open (layout/DockLayout.tsx).
+  agent: 'Agent',
 };
 
 /** Every title `panelTitle` can return beyond PANEL_TITLES, for the coverage test. */
-export const MODE_PANEL_TITLES = ['Skeleton', 'Parts', 'Material', 'Landscape Material', 'Tileset', 'Brain', 'Particle System', 'Texture', 'Sound', 'Surface', 'Music', 'Dialogue', 'Sprite Animation'] as const;
+export const MODE_PANEL_TITLES = ['Skeleton', 'Parts', 'Material', 'Landscape Material', 'Tileset', 'Brain', 'Particle System', 'Texture', 'Sound', 'Surface', 'Music', 'Dialogue', 'Sprite Animation', 'Motion Database'] as const;
 
 export function panelTitle(id: string, mode: EditorMode): string {
   if (id === 'scene' && (mode === 'stateMachine' || mode === 'rig' || mode === 'animation')) return 'Skeleton';
@@ -34,6 +36,8 @@ export function panelTitle(id: string, mode: EditorMode): string {
     if (mode === 'tileset') return 'Tileset';
     if (mode === 'aiBrain') return 'Brain';
     if (mode === 'particleSystem') return 'Particle System';
+    if (mode === 'spriteEffect') return 'Sprite Effect';
+    if (mode === 'motionDatabase') return 'Motion Database';
     if (mode === 'texture') return 'Texture';
     if (mode === 'soundSample') return 'Sound';
     if (mode === 'surface') return 'Surface';
@@ -80,6 +84,8 @@ export const MODE_DOC_PAGE: Record<EditorMode, string> = {
   dialogue: 'studio/dialogue',
   spriteAnim: 'studio/sprite-animation',
   face: 'studio/faces',
+  spriteEffect: 'studio/sprite-effects',
+  motionDatabase: 'studio/motion-matching',
 };
 
 const PANEL_DOC_PAGE: Record<string, string> = {
@@ -104,6 +110,7 @@ const PANEL_DOC_PAGE: Record<string, string> = {
   sequencer: 'studio/sequencer',
   // Each addon panel narrows this to its own page (AddonPanelSpec.docPage).
   addonPanel: 'studio/addons',
+  agent: 'studio/ai-agent-link',
 };
 
 /** The docs page a panel's content is described on, in a mode. */
@@ -116,5 +123,7 @@ export function panelDocPage(id: string, mode: EditorMode): string {
   // Scene-like modes show the node inspector; PropertyEditor declares that page itself, so a model tab's
   // mesh controls (models-and-materials) and its node inspector each resolve where they are documented.
   if (id === 'properties') return MODE_DOC_PAGE[mode];
+  // The motion database tab's Timeline is the Clip Player's panel, documented with the database.
+  if (id === 'clipTimeline' && mode === 'motionDatabase') return MODE_DOC_PAGE[mode];
   return PANEL_DOC_PAGE[id] ?? MODE_DOC_PAGE[mode];
 }

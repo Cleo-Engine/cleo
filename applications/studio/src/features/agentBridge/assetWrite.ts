@@ -8,9 +8,12 @@ import { elide } from './inspect'
 import { describeMaterial, formatMaterial } from './materials'
 import { LIBRARIES, OPENERS } from './libraries'
 import { isLockedInCopy } from '../../utils/copyEditing'
-import { withCapture } from './shots'
+import { captureBefore, withCapture } from './shots'
 import { CODECS, LINKS, applySet, droppedFields, type AssetCodec } from './assetCodecs'
 import { filedNote, folderFor, moveTo, pathOf, placeNew } from './placement'
+import { effectsBlock } from './effects/effects'
+import { assetUseEffects } from './effects/assetEffects'
+import { sceneEffects, sceneEffectsInput } from './effects/sceneEffects'
 
 // asset_read and asset_write: any of the project's assets as data. asset_write makes or changes the data-backed
 // kinds (assetCodecs.ts: pieces of music, dialogue, AI brains, particle effects, sequences, sprite animations, tilesets,
@@ -53,7 +56,8 @@ function readOther(h: BridgeHost, kind: string, name: string): CommandResult {
   const e = h.engine
   const lists: Record<string, { id: string; name: string }[]> = {
     template: e.templates, model: e.models, material: e.materials, animation: e.animations,
-    animationField: e.animationFields, rig: e.rigs,
+    animationField: e.animationFields, rig: e.rigs, pointCloud: e.pointClouds, splats: e.splatAssets, volumeScan: e.volumeScanAssets,
+    video: e.videoAssets,
   }
   const list = lists[kind]
   if (!list) throw new Error(`asset_read cannot read a ${kind}.`)
@@ -157,6 +161,7 @@ export async function assetWrite(p: any, getHost: GetHost, signal?: AbortSignal)
   let filed = ''
   // Close the asset's (clean) tabs first: they would show the old copy. Reopened afterwards.
   for (const t of open) await e.closeTab(t.id)
+  const beforeShot = await captureBefore(getHost, p.capture)
   await h.history.transaction(label, async track => {
     if (existing) {
       const prev = existing
@@ -188,5 +193,13 @@ export async function assetWrite(p: any, getHost: GetHost, signal?: AbortSignal)
   if (existing && !codec.importOnly) lines.push('Every node linking it has the new version.')
   if (linked.length) lines.push(`Linked: ${linked.join('; ')}.`)
   if (!existing && !p.folder) lines.push(`No folder given: it went to ${filed}. Pass folder to file it with its feature (e.g. "/Characters/Enemies/Goblin").`)
-  return withCapture({ text: lines.join('\n') }, p.capture, getHost, undefined, signal)
+  // What the change reaches: the scenes using it, and the nodes it was linked to.
+  try {
+    const block = effectsBlock([
+      ...assetUseEffects(kind, asset.id, !!existing, getHost().engine.sceneList as any),
+      ...(scene && targets.length ? sceneEffects(sceneEffectsInput(getHost, scene, targets)) : []),
+    ])
+    if (block) lines.push(block)
+  } catch { /* an effect that cannot be measured is left out */ }
+  return withCapture({ text: lines.join('\n') }, p.capture, getHost, undefined, signal, beforeShot)
 }

@@ -28,7 +28,7 @@ async function freePort(): Promise<number> {
     return port;
 }
 
-/** A warm session-only host (no game: fast), on free ports, as a static fleet would run it. */
+/** A warm session-only host (no application: fast), on free ports, as a static fleet would run it. */
 async function warmHost(tokenKey: string) {
     const settings = readSettings(['--wt-port', '0', '--ws-port', '0', '--control-port', '0', '--await-allocation', '--reuse', '--empty-seconds', '1'], { NETSYNC_TOKEN_KEY: tokenKey });
     const app = await HostApp.start(settings, { certificate, exit: () => {}, log: () => {} });
@@ -145,12 +145,12 @@ describe('the docker fleet', () => {
                 res.writeHead(204); res.end();
             });
         });
-        const fleet = new DockerFleet({ docker: docker.url, image: 'mygame-host:1', publicAddress: '127.0.0.1', tokenKey: 'PUBLIC-KEY' });
+        const fleet = new DockerFleet({ docker: docker.url, image: 'myapp-host:1', publicAddress: '127.0.0.1', tokenKey: 'PUBLIC-KEY' });
         const host = await fleet.acquire({ sessionId: 's-1', mode: 'deathmatch', maxPeers: 16 });
         expect(host).toMatchObject({ id: 'c0ffee', publicAddress: '127.0.0.1', udpPort: 31001, tcpPort: 31002 });
         const create = calls.find((c) => c.url.startsWith('/containers/create'))!;
         expect(create.url).toContain('name=cleo-s-1');
-        expect(create.body.Image).toBe('mygame-host:1');
+        expect(create.body.Image).toBe('myapp-host:1');
         expect(create.body.HostConfig.AutoRemove).toBe(true);
         const env = Object.fromEntries(create.body.Env.map((e: string) => [e.slice(0, e.indexOf('=')), e.slice(e.indexOf('=') + 1)]));
         expect(JSON.parse(env.NETSYNC_SESSION)).toEqual({ id: 's-1', mode: 'deathmatch', maxPeers: 16 });
@@ -173,23 +173,23 @@ describe('the agones fleet', () => {
                 if (req.method === 'POST' && req.url === '/apis/allocation.agones.dev/v1/namespaces/games/gameserverallocations') {
                     posted = JSON.parse(body);
                     res.end(JSON.stringify({ status: {
-                        state: 'Allocated', gameServerName: 'mygame-abc', address: '198.51.100.7',
+                        state: 'Allocated', gameServerName: 'myapp-abc', address: '198.51.100.7',
                         ports: [{ name: 'webtransport', port: 7001 }, { name: 'websocket', port: 7002 }],
                         ...(withMetadata ? { metadata: { annotations: { 'agones.dev/sdk-netsync-cert-hash': 'HASH=' } } } : {}),
                     } }));
                     return;
                 }
-                if (req.url === '/apis/agones.dev/v1/namespaces/games/gameservers/mygame-abc') {
+                if (req.url === '/apis/agones.dev/v1/namespaces/games/gameservers/myapp-abc') {
                     res.end(JSON.stringify({ metadata: { annotations: { 'agones.dev/sdk-netsync-cert-hash': 'FROM-GS=' } } }));
                     return;
                 }
                 res.writeHead(404); res.end();
             });
         });
-        const fleet = new AgonesFleet({ fleet: 'mygame', namespace: 'games', apiServer: api.url, token: 't' });
+        const fleet = new AgonesFleet({ fleet: 'myapp', namespace: 'games', apiServer: api.url, token: 't' });
         const host = await fleet.acquire({ sessionId: 's-9', mode: 'coop', maxPeers: 8 });
-        expect(host).toMatchObject({ id: 'mygame-abc', publicAddress: '198.51.100.7', udpPort: 7001, tcpPort: 7002, certHash: 'HASH=' });
-        expect(posted.spec.selectors).toEqual([{ matchLabels: { 'agones.dev/fleet': 'mygame' } }]);
+        expect(host).toMatchObject({ id: 'myapp-abc', publicAddress: '198.51.100.7', udpPort: 7001, tcpPort: 7002, certHash: 'HASH=' });
+        expect(posted.spec.selectors).toEqual([{ matchLabels: { 'agones.dev/fleet': 'myapp' } }]);
         expect(JSON.parse(posted.spec.metadata.annotations['netsync.session'])).toEqual({ id: 's-9', mode: 'coop', maxPeers: 8 });
         // An Agones whose allocations carry no metadata: the GameServer is read.
         withMetadata = false;
@@ -214,12 +214,12 @@ describe('the edgegap fleet', () => {
             }
             return reply(200, {});
         }) as unknown as typeof fetch;
-        const fleet = new EdgegapFleet({ apiToken: 'token abc', application: 'mygame', version: '1.2', tokenKey: 'PUB' }, fake);
+        const fleet = new EdgegapFleet({ apiToken: 'token abc', application: 'myapp', version: '1.2', tokenKey: 'PUB' }, fake);
         const host = await fleet.acquire({ sessionId: 's-7', mode: 'coop', maxPeers: 8, playerIp: '203.0.113.9' });
         expect(host).toMatchObject({ id: 'eg-42', publicAddress: '192.0.2.10', udpPort: 30443, tcpPort: 30480, region: 'Frankfurt' });
         const deploy = requests[0];
         expect(deploy.auth).toBe('token abc');
-        expect(deploy.body).toMatchObject({ application: 'mygame', version: '1.2', users: [{ user_type: 'ip_address', user_data: { ip_address: '203.0.113.9' } }], tags: ['s-7'] });
+        expect(deploy.body).toMatchObject({ application: 'myapp', version: '1.2', users: [{ user_type: 'ip_address', user_data: { ip_address: '203.0.113.9' } }], tags: ['s-7'] });
         const env = Object.fromEntries(deploy.body.environment_variables.map((v: any) => [v.key, v]));
         expect(env.NETSYNC_LIFECYCLE.value).toBe('edgegap');
         expect(env.NETSYNC_CERT_KEY.is_hidden).toBe(true);

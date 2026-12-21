@@ -4,6 +4,7 @@ import { useDocument } from '../DocumentContext'
 import { withSource } from '../../utils/textureAssets'
 import type { TextureAsset, TextureSettings, TextureSource } from '../../utils/textureAssets'
 import type { ImageAsset } from '../../utils/images'
+import { adoptDraft, useSessionDraft } from '../recovery/useSessionDraft'
 
 // The texture editing session: one working copy of the open texture asset, shared by the 2D viewer in the
 // viewport slot and the settings panel in Properties.
@@ -56,8 +57,14 @@ export function TextureProvider({ children }: { children: React.ReactNode }) {
     const found = textures.find(t => t.id === editingTextureId)
     if (!found) return
     loadedIdRef.current = editingTextureId
-    setAsset(structuredClone(found))
+    // Its unsaved working copy when it has one (left by a tab switch, or brought back after a crash), which the
+    // live texture is tuned to as well: after a crash it still samples as saved.
+    let fresh = false
+    const adopted = adoptDraft('texture', editingTextureId, () => { fresh = true; return structuredClone(found) })
+    if (!fresh) previewTextureSettings(adopted)
+    setAsset(adopted)
   }, [editingTextureId, textures])
+  useSessionDraft('texture', asset?.id, asset)
 
   const tabId = activeTab.kind === 'texture' ? activeTab.id : null
 

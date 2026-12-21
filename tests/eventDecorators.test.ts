@@ -6,7 +6,7 @@ import { attachScriptFactory, observableOf } from '../src/core/scene/nodes/nodeS
 import { compileScript } from '../src/core/scripting/scriptRuntime';
 import { eventDispatch, eventListener, observable, membersOfNode } from '../src/core/scripting/decorators';
 import { Events, resetScriptChannels } from '../src/core/events';
-import { GameEvents } from '../src/core/scripting/scriptEvents';
+import { AppEvents } from '../src/core/scripting/scriptEvents';
 import { Animator } from '../src/animation/animator';
 import type { AnimatedModel, Animation, Skin } from '../src/animation/animatedModel';
 import type { AnimationStateMachine } from '../src/animation/animator';
@@ -106,7 +106,7 @@ describe('@eventDispatch', () => {
         Events.on('Opened', (v: string) => got.push(v));
         expect(door.open()).toBe('door');
         expect(got).toEqual(['door']);
-        expect(membersOfNode(door).find(m => m.kind === 'dispatch')).toMatchObject({ method: 'open', name: 'Opened', channel: 'game' });
+        expect(membersOfNode(door).find(m => m.kind === 'dispatch')).toMatchObject({ method: 'open', name: 'Opened', channel: 'app' });
     });
 });
 
@@ -162,14 +162,14 @@ describe('@onEvent options', () => {
               @onEvent('combat:Hit', { priority: 5 }) early() { this.log.push('early') }
               @onEvent('Hit', { channel: 'combat' }) late() { this.log.push('late') }
             }`);
-        GameEvents.emit('Died', { name: 'a', team: 'blue' });
-        GameEvents.emit('Died', { name: 'b', team: 'red' });
+        AppEvents.emit('Died', { name: 'a', team: 'blue' });
+        AppEvents.emit('Died', { name: 'b', team: 'red' });
         Events.emit('combat:Hit');
-        Events.emit('Hit');                          // the game channel: nobody
+        Events.emit('Hit');                          // the app channel: nobody
         expect(node.log).toEqual(['first a', 'red b', 'early', 'late']);
         node.despawn({ immediate: true });
         node.spawn();
-        GameEvents.emit('Died', { name: 'c', team: 'red' });
+        AppEvents.emit('Died', { name: 'c', team: 'red' });
         expect(node.log.slice(4), 'once is per life').toEqual(['first c', 'red c']);
     });
 
@@ -192,7 +192,7 @@ describe('several names and whole channels', () => {
             }`);
         Events.emit('lights:Flash', 1);
         Events.emit('fx:Flash', 2);
-        Events.emit('game:Flash', 3);
+        Events.emit('app:Flash', 3);
         Events.emit('stage:Spot', { on: true });
         Events.emit('stage:Fog', { on: false });
         Events.emit('stage:Haze', { on: true });
@@ -226,7 +226,7 @@ describe('several names and whole channels', () => {
               @onEvent(['A', 'combat:Hit', 'combat:*', 'combat:Miss', 'A']) any() {}
             }`);
         const events = membersOfNode(node).filter(m => m.kind === 'event').map(m => `${(m as any).channel}:${(m as any).name}`);
-        expect(events).toEqual(['game:A', 'combat:*']);
+        expect(events).toEqual(['app:A', 'combat:*']);
     });
 
     it('refuse sending a whole channel', () => {
@@ -422,6 +422,6 @@ describe('the decorators’ records', () => {
             @eventListener('ui:Ping') b() {}
         }
         const kinds = membersOfNode(new Base('n')).filter(m => m.kind === 'targetEvent').map((m: any) => `${m.channel}:${m.name}:${m.method}`).sort();
-        expect(kinds).toEqual(['game:Ping:a', 'ui:Ping:b']);
+        expect(kinds).toEqual(['app:Ping:a', 'ui:Ping:b']);
     });
 });

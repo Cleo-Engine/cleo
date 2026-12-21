@@ -1,13 +1,13 @@
-// What the publish window (PublishSettingsModal) says about the project's published-game settings before a publish:
-// an error stops it, a warning or a note is for the developer to read. Pure, so the tests read the same rules the
-// window shows. Each line says what the game will do, the way the build decides it (publishChoices.ts, MenuBar's
-// runPublish, the desktop shell's fallbacks), not only what is wrong.
+// What the publish window (PublishSettingsModal) says about the project's published-application settings before a
+// publish: an error stops it, a warning or a note is for the developer to read. Pure, so the tests read the same rules
+// the window shows. Each line says what the application will do, the way the build decides it (publishChoices.ts,
+// MenuBar's runPublish, the desktop shell's fallbacks), not only what is wrong.
 
 import { licenseChecks, type SourceCredit } from '../assetSources/credits'
-import { iconWarnings } from './gameIcons'
+import { iconWarnings } from './appIcons'
 import { publishedStartScene } from './publishChoices'
 import {
-  cleanGameVersion, excludedScenesOf, publishGraphicsOf, resolveAppId, resolveGameName, type ProjectSettings,
+  cleanAppVersion, excludedScenesOf, publishGraphicsOf, resolveAppId, resolveAppName, type ProjectSettings,
 } from '../options/projectSettings'
 
 /** Where a publish goes: Project ▸ Publish ▸ Web (HTML), Desktop (Electron) or Desktop installer. */
@@ -42,19 +42,19 @@ export interface PublishCheckInput {
   editorBackend: 'webgpu' | 'webgl2'
   icon: PublishIconState
   /**
-   * The downloaded assets of the project (features/assetSources/credits.ts), marked by whether the game ships them:
-   * their licenses' limits, and the CREDITS.txt the publish writes.
+   * The downloaded assets of the project (features/assetSources/credits.ts), marked by whether the application ships
+   * them: their licenses' limits, and the CREDITS.txt the publish writes.
    */
   sourceCredits?: readonly SourceCredit[]
 }
 
 /** The version a desktop build is given when the project's is not one (app-kit/desktop/main.js). */
-export const FALLBACK_GAME_VERSION = '1.0.0'
+export const FALLBACK_APP_VERSION = '1.0.0'
 
 const isDesktop = (target: PublishTarget) => target !== 'web'
 
 /**
- * The scene names and ids a script loads by a literal: `Game.loadScene('Crypt')`, with any quotes. A name built at
+ * The scene names and ids a script loads by a literal: `App.loadScene('Crypt')`, with any quotes. A name built at
  * runtime is not found, so this is a hint, never a guarantee.
  */
 export function scenesLoadedBy(source: string): string[] {
@@ -72,12 +72,12 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
   const warning = (message: string) => out.push({ severity: 'warning', message })
   const info = (message: string) => out.push({ severity: 'info', message })
 
-  // Start: the game needs a scene, and starts in the main one or else the first.
+  // Start: the application needs a scene, and starts in the main one or else the first.
   if (scenes.length === 0 || !input.hasOpenScene) error('The project has no scene open to publish.')
   const startId = publishedStartScene(scenes.map(s => s.id), input.mainSceneId)
   if (scenes.length > 0 && !scenes.some(s => s.id === input.mainSceneId)) {
     const first = scenes.find(s => s.id === startId)
-    warning(`No start scene is set: the game starts in "${first?.name ?? 'the first scene'}".`)
+    warning(`No start scene is set: the application starts in "${first?.name ?? 'the first scene'}".`)
   }
 
   // Scenes left out that a script still loads by name or id.
@@ -87,29 +87,29 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
     for (const script of input.scripts) {
       for (const wanted of scenesLoadedBy(script.source)) {
         const scene = leftOut.find(s => s.name === wanted || s.id === wanted)
-        if (scene) warning(`The script "${script.name}" loads "${scene.name}", which is left out of the published game.`)
+        if (scene) warning(`The script "${script.name}" loads "${scene.name}", which is left out of the published application.`)
       }
     }
   }
 
-  // Autoloads whose template is gone: the game skips them.
+  // Autoloads whose template is gone: the application skips them.
   const missingAutoloads = (settings.autoloads ?? []).filter(id => !input.templates.some(t => t.id === id)).length
   if (missingAutoloads > 0)
-    warning(missingAutoloads === 1 ? 'An autoload\'s template is gone: the game skips it.' : `${missingAutoloads} autoloads' templates are gone: the game skips them.`)
+    warning(missingAutoloads === 1 ? 'An autoload\'s template is gone: the application skips it.' : `${missingAutoloads} autoloads' templates are gone: the application skips them.`)
 
   // What it runs on.
   const chosen = publishGraphicsOf(settings.publish)
   const runsOn = chosen === 'editor' ? input.editorBackend : chosen
   if (target === 'web' && runsOn === 'webgpu' && settings.publish.webgl2Fallback === false)
-    warning('The game runs on WebGPU with no WebGL 2 fallback: a player whose browser or graphics card has no WebGPU cannot run it.')
+    warning('The application runs on WebGPU with no WebGL 2 fallback: a player whose browser or graphics card has no WebGPU cannot run it.')
 
   // Who it is.
-  if (isDesktop(target) && !cleanGameVersion(settings.identity.version))
-    warning(`"${settings.identity.version}" is not a version: the game ships as ${FALLBACK_GAME_VERSION}.`)
+  if (isDesktop(target) && !cleanAppVersion(settings.identity.version))
+    warning(`"${settings.identity.version}" is not a version: the application ships as ${FALLBACK_APP_VERSION}.`)
   const icon = input.icon
-  if (icon.state === 'missing') warning('The icon image has no data in this project: the game keeps the default icon.')
+  if (icon.state === 'missing') warning('The icon image has no data in this project: the application keeps the default icon.')
   else if (icon.state === 'ready') for (const message of iconWarnings(icon.width, icon.height)) warning(message)
-  else if (icon.state === 'none' && isDesktop(target)) info('No icon is set: the game uses the default icon.')
+  else if (icon.state === 'none' && isDesktop(target)) info('No icon is set: the application uses the default icon.')
 
   // Online play.
   const net = settings.netsync
@@ -118,12 +118,12 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
   if (net.enabled && !net.allocator.trim())
     info('Online play has no allocator: the published page joins only a host named in its address (?join=…).')
 
-  // Downloaded assets: licenses that limit what the game may be, and the credits it carries.
+  // Downloaded assets: licenses that limit what the application may be, and the credits it carries.
   if (input.sourceCredits) out.push(...licenseChecks(input.sourceCredits))
 
   // Notes on what a publish fills in.
-  const name = resolveGameName(settings, input.projectName)
-  if (!settings.publish.title.trim()) info(`No title is set: the game is called "${name || 'Cleo Game'}".`)
+  const name = resolveAppName(settings, input.projectName)
+  if (!settings.publish.title.trim()) info(`No title is set: the application is called "${name || 'Cleo App'}".`)
   if (isDesktop(target) && !settings.identity.appId.trim())
     info(`No app id is set: this publish fixes it as ${resolveAppId(settings, input.projectName)}.`)
 

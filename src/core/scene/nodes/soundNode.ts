@@ -4,7 +4,12 @@ import { boxBlendFractions, boxInverseMatrix, boxWeight, boxWorldBounds } from "
 import { captionDirection, captionStore } from "../../../audio/captions";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
-import { AudioManager } from "../../../audio/audioManager";
+import { AudioManager, mimeOfName } from "../../../audio/audioManager";
+import { fetchBytes } from "../../assets/httpRanges";
+import {
+    BoundAssetCancelled, isAssetAddress, throwIfCancelled,
+    type BoundAssetAccess, type BoundAssetRequest, type BoundAssetState, type BoundAssetTarget, type BoundSoundOptions,
+} from "../boundAsset";
 import { audioNow } from "../../../audio/sound";
 import type { Sound } from "../../../audio/sound";
 import { DEFAULT_SPATIAL_SETTINGS, attenuationAt, parseSpatialSettings } from "../../../audio/soundSettings";
@@ -152,9 +157,11 @@ interface Voice {
     hrtf?: boolean;
 }
 
-export class SoundNode extends Node {
+export class SoundNode extends Node implements BoundAssetTarget {
     private _mode: SoundMode;
     private _sampleId: string | null;
+    /** A play is waiting for its sample to be loaded (see _playOnceLoaded). */
+    private _awaitingSample = false;
     private _volume: number;
     private _loopMode: LoopMode;
     private _playOnStart: boolean;
@@ -190,6 +197,15 @@ export class SoundNode extends Node {
     private _areaInv: mat4 = mat4.create();
     /** When the last play started (audio clock seconds), for the retrigger guard. */
     private _lastPlay = -Infinity;
+    /** @experimental */
+    public readonly boundAssetKind = 'sound' as const;
+    /**
+     * Runtime only, never saved: the sample a Data Binding put in place of {@link sampleId}, whether this node read it
+     * from an address (and so lets go of it), and where the latest request is.
+     */
+    private _boundSample: { id: string; owned: boolean } | null = null;
+    private _boundState: BoundAssetState | null = null;
+    private _boundRequest = 0;
     /** Runtime only, never saved: a multiplier on `volume`, and the voices' rate (a sequence's fades and speed). */
     private _gain = 1;
     private _rate = 1;
@@ -253,7 +269,7 @@ export class SoundNode extends Node {
     public play(options: SoundPlayOptions = {}): void {
         if (this._scene?.soundsEnabled === false && !this._auditioning) return;
         const sound = this._sample();
-        if (!sound) return;
+        if (!sound) { this._playOnceLoaded(options); return; }
         const now = audioNow();
         if (!options.restart && this._retrigger > 0 && now - this._lastPlay < this._retrigger) return;
 
@@ -514,6 +530,73 @@ export class SoundNode extends Node {
     }
 
     public get sampleId(): string | null { return this._sampleId; }
+    /** The sample it plays: a bound one, else {@link sampleId}. */
+    public get playingSampleId(): string | null { return this._boundSample?.id ?? this._sampleId; }
+
+    /** @experimental Where its bound sample is (null: none asked for). */
+    public get boundAssetState(): BoundAssetState | null { return this._boundState; }
+
+    /**
+     * @experimental Play the sample a Data Binding asks for instead of its own (options: BoundSoundOptions): a sound in
+     * the project by id, or an audio file at an address. Voices playing restart with it once it has decoded.
+     */
+    public async applyBoundAsset(request: BoundAssetRequest<unknown>, signal: AbortSignal, access: BoundAssetAccess = { auth: 'none' }): Promise<void> {
+        const asset = typeof request?.asset === 'string' ? request.asset.trim() : '';
+        const options = (request?.options ?? {}) as BoundSoundOptions;
+        throwIfCancelled(signal, asset);
+        if (!asset) throw new Error('A request names no asset');
+        const requestNo = ++this._boundRequest;
+        const current = () => requestNo === this._boundRequest && !signal.aborted;
+        const set = (state: BoundAssetState) => { if (current()) this._boundState = state; };
+        set({ phase: 'loading', asset, progress: 0, message: null });
+        let loaded: { id: string; owned: boolean } | null = null;
+        try {
+            if (isAssetAddress(asset)) {
+                const bytes = await fetchBytes(asset, {
+                    auth: access.auth, signal,
+                    onProgress: (done, total) => { if (total > 0) set({ phase: 'loading', asset, progress: 0.9 * done / total, message: null }); },
+                });
+                throwIfCancelled(signal, asset);
+                const id = AudioManager.Instance.addSoundFromBytes(bytes, mimeOfName(new URL(asset, 'http://x/').pathname));
+                if (!id) throw new Error(`${asset} holds no audio`);
+                loaded = { id, owned: true };
+                await AudioManager.Instance.getSound(id)!.whenDecoded();
+            } else {
+                const sound = AudioManager.Instance.getSound(asset);
+                if (!sound) throw new Error(`There is no sound '${asset}' in the project`);
+                loaded = { id: asset, owned: false };
+                await sound.whenDecoded();
+            }
+            if (!current()) throw new BoundAssetCancelled(asset);
+        } catch (error) {
+            if (loaded?.owned) AudioManager.Instance.removeSound(loaded.id);
+            if (error instanceof BoundAssetCancelled || !current()) throw new BoundAssetCancelled(asset);
+            this._boundState = { phase: 'failed', asset, progress: 0, message: String((error as Error)?.message ?? error) };
+            throw error;
+        }
+        this._useBoundSample(loaded, options.play === true);
+        this._boundState = { phase: 'ready', asset, progress: 1, message: null };
+    }
+
+    /** @experimental Play its own sample again. */
+    public clearBoundAsset(): void {
+        this._boundRequest++;
+        this._boundState = null;
+        if (this._boundSample) this._useBoundSample(null, false);
+    }
+
+    private _useBoundSample(next: { id: string; owned: boolean } | null, play: boolean): void {
+        const was = this._boundSample;
+        if (was?.id === next?.id) {
+            if (play && !this.isPlaying) this.play();
+            return;
+        }
+        const wasPlaying = this.isPlaying;
+        this.stop();
+        if (was?.owned) AudioManager.Instance.removeSound(was.id);
+        this._boundSample = next;
+        if (wasPlaying || play) this.play({ restart: true });
+    }
     public set sampleId(value: string | null) {
         if (value === this._sampleId) return;
         const wasPlaying = this.isPlaying;
@@ -761,8 +844,25 @@ export class SoundNode extends Node {
     // Internals
     // -----------------------------------------------------------------------------------------------
 
+    /**
+     * The sample is not registered: one a published application loads late (AudioManager.setSoundLoader) plays once it
+     * is, if this node still plays it then.
+     */
+    private _playOnceLoaded(options: SoundPlayOptions): void {
+        const id = this.playingSampleId;
+        if (!id || this._awaitingSample) return;
+        const loading = AudioManager.Instance.requestSound(id);
+        if (!loading) return;
+        this._awaitingSample = true;
+        void loading.then(ok => {
+            this._awaitingSample = false;
+            if (ok && this.playingSampleId === id && this._scene) this.play(options);
+        });
+    }
+
     private _sample(): Sound | undefined {
-        return this._sampleId ? AudioManager.Instance.getSound(this._sampleId) : undefined;
+        const id = this.playingSampleId;
+        return id ? AudioManager.Instance.getSound(id) : undefined;
     }
 
     /**

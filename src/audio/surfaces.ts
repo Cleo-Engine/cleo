@@ -3,7 +3,7 @@
  * project asset (`.surface` in Studio) with the sound a footstep on it makes and the sound something hitting it makes;
  * colliders, a landscape's surfaces and water each name one by id, and the project names a default.
  *
- * This module is the data, the library a game resolves ids through, and the resolver itself. It imports no node
+ * This module is the data, the library an application resolves ids through, and the resolver itself. It imports no node
  * classes (the scene is read through the small structural types below), so the node modules and the audio ones can
  * both use it without a cycle.
  */
@@ -66,7 +66,7 @@ export function soundChoice(sampleId: string, patch: Partial<SoundChoice> = {}):
     return parseSoundChoice({ ...DEFAULT_CHOICE, ...patch, sampleId })!;
 }
 
-/** A surface from anything (a `.surface` file, a published game's list); null without an id. */
+/** A surface from anything (a `.surface` file, a published application's list); null without an id. */
 export function parseSurface(raw: unknown): SurfaceData | null {
     if (!raw || typeof raw !== 'object') return null;
     const r = raw as Record<string, unknown>;
@@ -116,7 +116,7 @@ export function stepLevel(speed: number, quiet: number, fullSpeed: number): numb
 // -----------------------------------------------------------------------------------------------
 
 /**
- * The project's surfaces by id, and its default: what every id in the scene resolves through. A published game
+ * The project's surfaces by id, and its default: what every id in the scene resolves through. A published application
  * configures it from `config.audio.surfaces` (AudioManager.configure); Studio from its asset library.
  */
 export class SurfaceLibrary {
@@ -165,7 +165,7 @@ export class SurfaceLibrary {
     }
 }
 
-/** The one library a game resolves surfaces through. */
+/** The one library an application resolves surfaces through. */
 export const surfaceLibrary = new SurfaceLibrary();
 
 // -----------------------------------------------------------------------------------------------

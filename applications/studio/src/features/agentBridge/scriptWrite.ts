@@ -2,7 +2,9 @@ import * as cleo from 'cleo'
 import { compileScript } from 'cleo'
 import { BASE_CLASS, buildScriptAsset, getScriptIdOf, type ScriptAsset, applyScriptAsset, unlinkScript } from '../../utils/scripts'
 import { buildScriptGraphCtx, deriveBaseType, moduleIdOfVfsPath, resolveScriptVariables } from '../../utils/scriptGraph'
-import { byName, editScene, notFound, ready, refIn, sleep, until, type CommandResult, type GetHost } from './bridgeHost'
+import { byName, editScene, notFound, readScene, ready, refIn, sleep, until, type CommandResult, type GetHost } from './bridgeHost'
+import { effectsBlock } from './effects/effects'
+import { scriptEffects } from './effects/scriptEffects'
 import { nodePath } from './nodeRefs'
 import { applyTextEdits } from './textEdits'
 import { typecheckScript } from './scriptCheck'
@@ -194,6 +196,15 @@ export async function scriptWrite(p: any, getHost: GetHost): Promise<CommandResu
     if (pl.attachErrors.length) lines.push(`Not attached: ${pl.attachErrors.join('; ')}`)
     const note = designNote(pl.source)
     if (note) lines.push(note)
+    // What this version does to the application: who runs it, what its field changes do, actions and events it relies
+    // on.
+    const block = effectsBlock(scriptEffects({
+      asset, before: pl.existing ? pl.existing.variables : null, library, scriptPaths: e.scriptPaths,
+      root: e.instance ? readScene(getHost()).root : null,
+      openScene: e.sceneList.find(sc => sc.id === e.openSceneId)?.name ?? 'the open scene',
+      scenes: e.sceneList, templates: e.templates, inputMap: e.inputMap,
+    }))
+    if (block) lines.push(block)
     if (!pl.existing && pl.folder === undefined) lines.push(`No folder given: it went to ${folderFor('script')}. Pass folder to file it with its feature (e.g. "/Characters/Player/Scripts").`)
     return lines.join('\n')
   })

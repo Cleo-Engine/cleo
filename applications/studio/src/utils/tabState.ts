@@ -56,7 +56,14 @@ const ID_FIELD: Partial<Record<TabKind, keyof EditorTab>> = {
   dialogue: 'dialogueId',
   spriteAnim: 'spriteAnimId',
   face: 'faceId',
+  spriteEffect: 'spriteEffectId',
+  motionDatabase: 'motionDatabaseId',
 };
+
+/** The `EditorTab` field naming the asset a restorable kind edits (`materialId`, `modelId`...), if it has one. */
+export function assetIdFieldOf(kind: TabKind): keyof EditorTab | undefined {
+  return ID_FIELD[kind];
+}
 
 /**
  * A state-machine tab opened on a controller ASSET rather than on a node. Unlike the node kind it has no

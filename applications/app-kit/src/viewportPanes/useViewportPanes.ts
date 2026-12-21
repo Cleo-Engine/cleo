@@ -13,7 +13,7 @@
 // re-asserting the pin each frame is both cheaper and more robust than chasing every one of them.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CameraNode, CleoEngine, Scene } from 'cleo';
+import { CameraNode, type CleoEngine, type Scene } from 'cleo';
 import {
   MAX_PANES, PANE_CULLING_KEYS, layoutGrid, loadPaneState, paneCount, savePaneState,
   type PaneCullingKey, type PaneLayout, type PanePose, type PanePreset, type PaneState,
@@ -32,6 +32,10 @@ export interface ViewportPanes {
   state: PaneState;
   setLayout(layout: PaneLayout): void;
   setPreset(index: number, preset: PanePreset): void;
+  /** Look through a camera authored into the scene (its id), or with null through the pane's own again. */
+  setSceneCamera(index: number, id: string | null): void;
+  /** The cameras authored into the open scene that a pane can look through, by id and name. */
+  sceneCameras(): { id: string; name: string }[];
   setRealtime(index: number, realtime: boolean): void;
   /** Turn one of a pane's culling-view switches on or off (`PaneCulling`). */
   setCulling(index: number, key: PaneCullingKey, on: boolean): void;
@@ -151,6 +155,14 @@ export function useViewportPanes(options: ViewportPanesOptions): ViewportPanes {
     return node;
   };
 
+  /** The authored camera a pane looks through (PaneSettings.camera), when it is in `scene`. */
+  const sceneCameraOf = (scene: Scene, index: number): CameraNode | null => {
+    const id = stateRef.current.panes[index]?.camera;
+    if (!id) return null;
+    const node = scene.getNodeById(id);
+    return node instanceof CameraNode && !node.isEditorOwned ? node : null;
+  };
+
   /** Take the pane cameras out of `scene` (the layout went back to one view), keeping their poses. */
   const removePaneCameras = (scene: Scene) => {
     capturePoses(scene, true);
@@ -189,7 +201,12 @@ export function useViewportPanes(options: ViewportPanesOptions): ViewportPanes {
     if (!camera0) return;
     const count = paneCount(st.layout);
     const cams: CameraNode[] = [camera0];
+    const authored: boolean[] = [false];
     for (let i = 1; i < count; i++) {
+      // Through a camera of the scene's own, when the pane names one that is there.
+      const own = sceneCameraOf(scene, i);
+      authored.push(!!own);
+      if (own) { cams.push(own); continue; }
       const node = ensurePaneCamera(scene, i, camera0);
       // A camera framed under another scene's key (the open scene changed under it) is re-framed.
       if (keyOf.current.get(node) !== sceneKeyRef.current) {
@@ -197,7 +214,10 @@ export function useViewportPanes(options: ViewportPanesOptions): ViewportPanes {
         cams.push(ensurePaneCamera(scene, i, camera0));
       } else cams.push(node);
     }
-    const focused = Math.min(st.focused, count - 1);
+    // A pane looking through the scene's own camera is a preview only: editing through it would move the
+    // application's camera. The first pane is edited instead.
+    const want = Math.min(st.focused, count - 1);
+    const focused = authored[want] ? 0 : want;
     if (scene.activeCamera !== cams[focused]) scene.setActiveCamera(cams[focused]);
 
     const { cols, rows } = layoutGrid(st.layout);
@@ -237,6 +257,9 @@ export function useViewportPanes(options: ViewportPanesOptions): ViewportPanes {
   const focusPane = useCallback((index: number) => {
     const st = stateRef.current;
     if (index === st.focused || index < 0 || index >= paneCount(st.layout)) return;
+    // Not one that looks through the scene's own camera (see `sync`).
+    const scene = mainSceneRef.current;
+    if (scene && sceneCameraOf(scene, index)) return;
     commit({ ...st, focused: index });
     // Now, not next frame: the very event that focused the pane goes on to pick, drag or zoom through it.
     sync();
@@ -320,6 +343,19 @@ export function useViewportPanes(options: ViewportPanesOptions): ViewportPanes {
       const st = stateRef.current;
       commit({ ...st, panes: st.panes.map((p, i) => (i === index ? { ...p, preset } : p)) });
       instanceRef.current?.renderer.markViewsDirty(index);
+    },
+    setSceneCamera: (index, id) => {
+      if (index <= 0 || index >= MAX_PANES) return;
+      const st = stateRef.current;
+      commit({ ...st, panes: st.panes.map((p, i) => (i === index ? { ...p, camera: id } : p)) });
+      instanceRef.current?.renderer.markViewsDirty(index);
+    },
+    sceneCameras: () => {
+      const scene = mainSceneRef.current;
+      if (!scene) return [];
+      const out: { id: string; name: string }[] = [];
+      for (const node of scene.cameras) if (!node.isEditorOwned) out.push({ id: node.id, name: node.name });
+      return out;
     },
     setRealtime: (index, realtime) => {
       const st = stateRef.current;

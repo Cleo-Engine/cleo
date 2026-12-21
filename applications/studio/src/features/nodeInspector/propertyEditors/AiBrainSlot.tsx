@@ -9,7 +9,7 @@ import { useInspectorLock } from '../inspectorLock'
  * The brain reference control on a Controller — what this agent decides with.
  *
  * Shaped like `TilesetSlot`, and linked the same way: assigning COPIES the asset onto the node, so the
- * controller keeps thinking even where the library is not in scope (a published game ships no brain
+ * controller keeps thinking even where the library is not in scope (a published application ships no brain
  * library at all). The id is kept beside the copy so an edited asset can be pushed back out.
  *
  * ## Empty means no brain

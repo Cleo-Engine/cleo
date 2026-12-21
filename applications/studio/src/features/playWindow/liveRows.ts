@@ -1,5 +1,5 @@
-// The Game tree's rows (sceneInspector/LiveGameTree.tsx): which nodes of the running game's tree show, given what the
-// user opened and what the filter asks for. Pure.
+// The Application tree's rows (sceneInspector/LiveAppTree.tsx): which nodes of the running application's tree show,
+// given what the user opened and what the filter asks for. Pure.
 
 import type { LiveTreeNode } from './protocol';
 

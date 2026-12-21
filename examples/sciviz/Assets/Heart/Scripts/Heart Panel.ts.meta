@@ -1,0 +1,180 @@
+{
+  "cleo": 1,
+  "guid": "277c6290ca4bb429b69ec9fd0d0ef14f",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "277c6290ca4bb429b69ec9fd0d0ef14f",
+    "name": "Heart Panel",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "scanNode",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Heart",
+        "hidden": false,
+        "attribute": {
+          "group": "Panel",
+          "tooltip": "The Volume Scan node the panel drives."
+        }
+      },
+      {
+        "name": "caseNames",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "string"
+          }
+        },
+        "access": "public",
+        "default": [],
+        "hidden": false,
+        "attribute": {
+          "group": "Panel",
+          "tooltip": "The cases' names, in the order of the node's sequence (its Scans)."
+        }
+      },
+      {
+        "name": "casesPerSecond",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 2,
+        "hidden": false,
+        "attribute": {
+          "group": "Panel",
+          "min": 0.5,
+          "max": 10,
+          "step": 0.5,
+          "tooltip": "Cases a second while playing through them."
+        }
+      },
+      {
+        "name": "caseName",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Case Name"
+        }
+      },
+      {
+        "name": "caseCount",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Case Count"
+        }
+      },
+      {
+        "name": "playToggle",
+        "type": {
+          "kind": "node",
+          "className": "UIToggleNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Play Cases"
+        }
+      },
+      {
+        "name": "windowText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Window Text"
+        }
+      },
+      {
+        "name": "autoWindow",
+        "type": {
+          "kind": "node",
+          "className": "UIToggleNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Auto Window"
+        }
+      },
+      {
+        "name": "_heart",
+        "type": {
+          "kind": "node",
+          "className": "VolumeScanNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_heartHeaderOf",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      },
+      {
+        "name": "_heartSince",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 1,
+        "hidden": true
+      },
+      {
+        "name": "_heartMap",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "MRI",
+        "hidden": true
+      },
+      {
+        "name": "_heartLabelColour",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "Red",
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

@@ -6,8 +6,8 @@ import { registeredTemplates } from '../scene/templates';
 import { logScriptError } from './scriptErrors';
 import { Logger } from '../logger';
 
-// HOT RELOAD: scripts saved while the game runs take effect in it, without a restart. Studio's Play calls this on the
-// running scene, and a game window started with Play in window does on its own.
+// HOT RELOAD: scripts saved while the application runs take effect in it, without a restart. Studio's Play calls this
+// on the running scene, and an application window started with Play in window does on its own.
 //
 // Each script node of a changed class script gets the new class on the very node it runs on (nodeScripting's
 // reloadScriptFactory): its fields keep their values, new ones get their defaults, it neither starts nor spawns

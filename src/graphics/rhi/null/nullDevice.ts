@@ -19,6 +19,7 @@ import type {
     TextureView,
 } from '../resources';
 import type { AttributeInfo, ShaderProgram, ShaderProgramDescriptor } from '../shaderProgram';
+import { compressedLevelLayout, compressedSizeError, isCompressedFormat, textureByteSize } from '../types';
 import type {
     AddressMode, BufferUsageFlags, SamplerDescriptor, TextureConfigureDescriptor, TextureDimension, TextureFormat,
     TextureUsageFlags,
@@ -81,7 +82,29 @@ class NullTexture implements Texture {
     }
 
     /** What the texture would occupy on a GPU; reported so memory stats stay meaningful. */
-    public get byteSize(): number { return this.width * this.height * this.depthOrArrayLayers * 4; }
+    public get byteSize(): number {
+        if (isCompressedFormat(this.format))
+            return textureByteSize(this.format, this.width, this.height, this.depthOrArrayLayers, this.mipLevelCount);
+        return this.width * this.height * this.depthOrArrayLayers * 4;
+    }
+
+    /** The levels written since the last allocation, by index: what a test asks the streamer to have uploaded. */
+    public readonly writtenLevels = new Set<number>();
+
+    /** Checked as a GPU would, so a test on the null device catches a bad size or a short level. */
+    public allocateCompressed(width: number, height: number, levels: number): void {
+        const sizeError = compressedSizeError(this.format, width, height);
+        if (sizeError) throw new Error(`${this.label}: ${sizeError}`);
+        this.writtenLevels.clear();
+        this.setSize(width, height, 1, Math.max(1, levels));
+    }
+    public writeCompressedLevel(level: number, data: ArrayBufferView): void {
+        if (level < 0 || level >= this.mipLevelCount) throw new Error(`${this.label}: no mip ${level}`);
+        const expected = compressedLevelLayout(this.format, this.width, this.height, level).byteLength;
+        if (data.byteLength !== expected)
+            throw new Error(`${this.label}: mip ${level} of ${this.format} is ${expected} bytes, not ${data.byteLength}`);
+        this.writtenLevels.add(level);
+    }
 
     public configure(_descriptor: TextureConfigureDescriptor): void { this.generation++; }
     public upload2D(_image: TexImageSource | null, width: number, height: number, _mipMap: boolean): void { this.setSize(width, height); }
@@ -231,6 +254,7 @@ export class NullDevice implements Device {
     }
 
     public setTimestampCollection(_enabled: boolean, _sink: (label: string, ms: number) => void): void { /* no timestamps */ }
+    public timedPassPrefix = '';
     public collectTimestamps(): void { /* no timestamps */ }
     public destroy(): void { /* nothing held */ }
 }

@@ -4,7 +4,8 @@
 //
 // Each instance is one quad facing the LIGHT. The light direction, taken into the instance's own space,
 // picks the three baked views around it and their weights, exactly as the colour pass does
-// (geometryFoliageImpostor.wgsl), and the quad's corners are reprojected into each. The fragment stage picks
+// (geometryFoliageImpostor.wgsl), and each is sampled at the card's own uv turned to its image axes, one card
+// for all three, as the colour pass samples them. The fragment stage picks
 // ONE of the three per texel by an ordered dither on the weights and alpha-tests its coverage: a view from
 // the sun is the tree as the sun sees it, the shape its shadow has, and as the sun moves the shadow morphs
 // from view to view instead of snapping (the shadow filter averages the dither out).
@@ -78,17 +79,31 @@ fn frameRight(d: vec3<f32>) -> vec3<f32> {
     return normalize(cross(up, d));
 }
 
-/** Where the quad point `p` (model space), seen along `-view`, lands in the frame of `cell`. */
-fn frameUvOf(cell: vec2<f32>, p: vec3<f32>, view: vec3<f32>) -> vec2<f32> {
+/** The direction the frames are picked by: `view` brought up to the horizon (nothing is baked from underneath). */
+fn pickDirection(view: vec3<f32>) -> vec3<f32> {
+    let lifted = vec3<f32>(view.x, max(view.y, 0.0), view.z);
+    if (dot(lifted, lifted) < 1e-8) { return vec3<f32>(0.0, 0.0, -1.0); }
+    return normalize(lifted);
+}
+
+/** Where the card point `q` (model space, from the centre, square to `view`) samples the frame of `cell`. As
+ *  geometryFoliageImpostor.wgsl's `frameCardUv`: the card's own position, turned to the frame's image axes. */
+fn frameCardUv(cell: vec2<f32>, q: vec3<f32>, view: vec3<f32>, cardRight: vec3<f32>) -> vec2<f32> {
     let n = u_depth.u_impostor.x - 1.0;
     let d = hemiOctDecode(cell / n);
-    let c = u_depth.u_impostorCenter.xyz;
-    let r2 = 2.0 * u_depth.u_impostor.y;
-    let along = max(dot(view, d), 0.05);
-    let q = p - view * (dot(p - c, d) / along) - c;
     let t = frameRight(d);
-    let b = cross(d, t);
-    return vec2<f32>(dot(q, t) / r2 + 0.5, dot(q, b) / r2 + 0.5);
+    let fb = cross(d, t);
+    let rc = normalize(cardRight);
+    let uc = cross(view, rc);
+    let w = vec3<f32>(1.0, 4.0, 1.0);
+    let a = dot(rc * w, t) + dot(uc * w, fb);
+    let b = dot(uc * w, t) - dot(rc * w, fb);
+    let l = length(vec2<f32>(a, b));
+    let cs = select(vec2<f32>(1.0, 0.0), vec2<f32>(a, b) / max(l, 1e-6), l > 1e-6);
+    let r = rc * cs.x + uc * cs.y;
+    let u = uc * cs.x - rc * cs.y;
+    let r2 = 2.0 * u_depth.u_impostor.y;
+    return vec2<f32>(dot(q, r) / r2 + 0.5, dot(q, u) / r2 + 0.5);
 }
 
 @vertex
@@ -122,9 +137,10 @@ fn vs_main(
     // around the light's direction with their barycentric weights (the colour pass's grid triangle).
     let toLocal = transpose(m3) * (1.0 / (s * s));
     let view = normalize(toLocal * toLight);
-    let local = u_depth.u_impostorCenter.xyz + toLocal * (world - centre.xyz);
+    let q = toLocal * (world - centre.xyz);
+    let cardRight = normalize(toLocal * right);
     let n = u_depth.u_impostor.x - 1.0;
-    let g = clamp(hemiOctEncode(view) * n, vec2<f32>(0.0), vec2<f32>(n - 1e-4));
+    let g = clamp(hemiOctEncode(pickDirection(view)) * n, vec2<f32>(0.0), vec2<f32>(n - 1e-4));
     let c = floor(g);
     let f = g - c;
     var c0 = c;
@@ -141,8 +157,8 @@ fn vs_main(
     let crown = select(u_depth.u_impostor.y, u_depth.u_impostor.w, u_depth.u_impostor.w > 0.0) * s;
 
     var out: ImpostorDepthVarying;
-    out.frameUv01 = vec4<f32>(frameUvOf(c0, local, view), frameUvOf(c1, local, view));
-    out.frameUv2 = frameUvOf(c2, local, view);
+    out.frameUv01 = vec4<f32>(frameCardUv(c0, q, view, cardRight), frameCardUv(c1, q, view, cardRight));
+    out.frameUv2 = frameCardUv(c2, q, view, cardRight);
     out.disc = corner * 1.04;
     out.cells01 = vec4<f32>(c0, c1);
     out.cell2 = vec4<f32>(c2, 1.0 / u_depth.u_impostor.x, 0.5 * crown * u_depth.u_lightDir.w);

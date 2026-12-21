@@ -1,11 +1,13 @@
-import { ExposureVolumeNode, GIVolumeNode, LightProbeNode, MIN_EXPOSURE_VOLUME_SIZE, MIN_FOG_VOLUME_SIZE, MIN_REVERB_ZONE_SIZE, MIN_SOUND_AREA_SIZE, MIN_WEATHER_VOLUME_SIZE, OcclusionVolumeNode, ReverbZoneNode, SoundNode, VolumetricFogNode, WeatherNode, type Node } from 'cleo';
+import { ExposureVolumeNode, GIVolumeNode, LightProbeNode, MIN_EXPOSURE_VOLUME_SIZE, MIN_FOG_VOLUME_SIZE, MIN_REVERB_ZONE_SIZE, MIN_SOUND_AREA_SIZE, MIN_WEATHER_VOLUME_SIZE, OcclusionVolumeNode, PointCloudNode, ReverbZoneNode, SoundNode, SplatNode, VolumetricFogNode, WeatherNode, type Node } from 'cleo';
+import { VolumeScanNode } from 'cleo';
 import BoxVolumeGizmoView, { type VolumeTarget } from '@cleo/app-kit/gizmo/BoxVolumeGizmo';
 import { useCleoEngine } from '../EngineContext';
 import { usePlayback } from '../PlaybackContext';
 import { isLockedInCopy } from '../../utils/copyEditing';
 
 /**
- * Studio's face handles for box VOLUME nodes — light probes, exposure and occlusion volumes: app-kit's
+ * Studio's face handles for box VOLUME nodes — light probes, exposure and occlusion volumes — and for a scan's crop
+ * box (a Point Cloud's or a Gaussian Splats node's, while its crop is on): app-kit's
  * context-free box gizmo (see its header), on the selected node when it is one, outside Play and outside
  * a template instance. Every change announces SCENE_CHANGED and BOX_VOLUME_EDITED.
  */
@@ -13,8 +15,32 @@ import { isLockedInCopy } from '../../utils/copyEditing';
 /** Announced on every change a handle makes, so an open inspector re-reads the size it shows. */
 export const BOX_VOLUME_EDITED = 'BOX_VOLUME_EDITED';
 
+/** The smallest side a crop box is dragged down to, in metres. */
+const MIN_CROP_SIZE = 0.01;
+
+/**
+ * A scan's crop box as the handles edit it: its size and centre in the node's own frame, written back as the two
+ * corners the node keeps (`cropMin`, `cropMax`).
+ */
+export function cropBoxTarget(node: PointCloudNode | SplatNode | VolumeScanNode): VolumeTarget {
+  const size = (): [number, number, number] => [0, 1, 2].map(a => node.cropMax[a] - node.cropMin[a]) as [number, number, number];
+  const centre = (): [number, number, number] => [0, 1, 2].map(a => (node.cropMax[a] + node.cropMin[a]) / 2) as [number, number, number];
+  const set = (s: readonly number[], c: readonly number[]) => {
+    node.cropMin = [c[0] - s[0] / 2, c[1] - s[1] / 2, c[2] - s[2] / 2];
+    node.cropMax = [c[0] + s[0] / 2, c[1] + s[1] / 2, c[2] + s[2] / 2];
+  };
+  return {
+    size, centre, minSize: MIN_CROP_SIZE, outline: true,
+    setSize: s => set(s, centre()),
+    setCentre: c => set(size(), c),
+  };
+}
+
 /** What the handles edit on a node, or null when it is not a box volume (or an unbounded probe). */
 export function boxVolumeTarget(node: Node | null | undefined): VolumeTarget | null {
+  // A scan cropped to a box: the box, not the node, is what the handles move.
+  if ((node instanceof PointCloudNode || node instanceof SplatNode) && node.cropEnabled) return cropBoxTarget(node);
+  if (node instanceof VolumeScanNode && node.cropEnabled) return cropBoxTarget(node);
   if (node instanceof ExposureVolumeNode) {
     return { size: () => [...node.size] as [number, number, number], setSize: s => { node.size = s; }, minSize: MIN_EXPOSURE_VOLUME_SIZE };
   }

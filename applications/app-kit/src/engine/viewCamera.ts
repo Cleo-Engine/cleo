@@ -4,7 +4,7 @@ import { stepCursorDolly, stepOrthoGlide, type CursorZoomContext } from './curso
 /**
  * The free-navigation viewport camera every Cleo application shares: fly/orbit/pan/dolly in 3D, pan and
  * zoom in 2D. Reads the `EditorCamera` action map (see viewCameraMap.ts), so the chords -- and turning
- * the whole map off during a gizmo drag or while a game plays -- live in one place, not in `if`s here.
+ * the whole map off during a gizmo drag or while an application plays -- live in one place, not in `if`s here.
  *
  * The controller is a per-frame step, not an object: install it as the camera node's `onUpdate`
  * (`cam.onUpdate = (dt) => stepViewCamera3D(cam, dt, prefs())`), and pass the prefs by getter so a

@@ -94,7 +94,7 @@ you can select and change:
   `dash`, `doubleJump` or `wallJump`) and `DuskCheckpoint`. A diamond's **Diamond** animation turns it and bobs it;
   a lamp plays its tile's animation from the **Lamp** tileset. The pickups are **Saved** nodes, so one taken before a save
   stays gone; a checkpoint saves to the `auto` slot, and its `_lit` is a `@save` field. The player's diamonds,
-  moves and respawn point are `@save` fields of `DuskPlayer`. See [Saving and loading](../scripting/save-game.md).
+  moves and respawn point are `@save` fields of `DuskPlayer`. See [Saving and loading](../scripting/saves.md).
 - **HUD** — a UI root inside the safe area: a **Status** Column at the top left, with **Health** (a
   [List](ui.md#list) of **Health Pip** template copies, lit or spent) and **Diamonds** (a Row of the diamond's first
   frame, an Image with a **UV rect**, and a count), then a **Notice** line and, on a touch screen only, a **Pause**

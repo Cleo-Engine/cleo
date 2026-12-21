@@ -1,11 +1,11 @@
 // Debugging from VS Code (Options ▸ Studio ▸ Scripts ▸ Debug scripts with ▸ VS Code; desktop only).
 //
-// The desktop app serves a debug port that offers only the game windows (app-kit/desktop/debugPort.js), and
-// VS Code's JavaScript debugger attaches there with the workspace's "Attach to the Cleo game" configuration
-// (scriptWorkspace/scaffold.ts launchConfiguration). A game window has one debugger connection, so while VS
+// The desktop app serves a debug port that offers only the application windows (app-kit/desktop/debugPort.js), and
+// VS Code's JavaScript debugger attaches there with the workspace's "Attach to the Cleo app" configuration
+// (scriptWorkspace/scaffold.ts launchConfiguration). An application window has one debugger connection, so while VS
 // Code is chosen Cleo's own debugger stays off: this module turns the port on and off with the preference and
-// keeps what Studio must know — is VS Code connected, has it got its breakpoints in on a new game, does
-// it hold the game stopped (a stopped page does not hear Studio's Pause or Restart).
+// keeps what Studio must know — is VS Code connected, has it got its breakpoints in on a new application, does
+// it hold the application stopped (a stopped page does not hear Studio's Pause or Restart).
 
 import { useSyncExternalStore } from 'react';
 import { editorPrefsStore, getEditorPrefs } from '../options/editorPrefs';
@@ -53,7 +53,7 @@ export function useVsCodeDebug(): VsCodeDebugStatus {
  */
 let sessionOverride = false
 
-/** Whether games playing in a window are VS Code's to debug now (and Cleo's own debugger stays off). */
+/** Whether applications playing in a window are VS Code's to debug now (and Cleo's own debugger stays off). */
 export function vscodeDebugging(): boolean {
   return (getEditorPrefs().scriptDebugWith === 'vscode' || sessionOverride) && !!desktopDebugPort();
 }
@@ -92,7 +92,7 @@ export function installVsCodeDebug(): void {
   sync();
 }
 
-/** Called when VS Code lets a stopped game go: Play in window asks the game for its state again. */
+/** Called when VS Code lets a stopped application go: Play in window asks the application for its state again. */
 export function onVsCodeResumed(fn: ((sessionId: string) => void) | null): void { resumedListener = fn; }
 
 /** The desktop shell's events about the port (routed here by windowPlay.ts). */
@@ -135,7 +135,7 @@ export function stoppedInVsCode(sessionId: string | null | undefined): boolean {
   return !!sessionId && status.stopped.includes(sessionId);
 }
 
-/** Let a game stopped in VS Code go (VS Code sees it resume). */
+/** Let an application stopped in VS Code go (VS Code sees it resume). */
 export async function releaseVsCode(sessionId: string): Promise<void> {
   await desktopDebugPort()?.vscodeRelease(sessionId).catch(() => ({ ok: false }));
 }

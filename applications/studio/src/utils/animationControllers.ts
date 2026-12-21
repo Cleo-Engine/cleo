@@ -19,6 +19,7 @@ import type { AnimationLayer, AnimationState, AnimationStateMachine } from 'cleo
 import { cryptoRandomId } from './ids'
 import type { AnimationFieldAsset } from './animationFields'
 import { machineHasPoseSamples, reembedFields } from './animationFields'
+import { machineHasMotionLinks, reembedMotionDatabases, type MotionDatabaseAsset } from './motionDatabases'
 import type { BoneMaskAsset } from './boneMasks'
 import { fieldPoseTable, poseSampleKey, resolvedPoseFor, type PoseAsset } from './poseAssets'
 
@@ -63,6 +64,8 @@ export function machineClipNames(sm: AnimationStateMachine | null | undefined): 
     if (s.getUp?.faceUp) names.add(s.getUp.faceUp)
     if (s.getUp?.faceDown) names.add(s.getUp.faceDown)
   }
+  // The clips its styles play in place of those.
+  for (const st of sm.styles ?? []) for (const clip of Object.values(st.clips ?? {})) if (clip) names.add(clip)
   return Array.from(names)
 }
 
@@ -77,10 +80,15 @@ export function applyClipOverrides(sm: AnimationStateMachine, overrides: Record<
     }
     return next
   })
+  // A style's swaps follow: the clip it replaces is the one the states now name, and its own is overridden too.
+  const styles = sm.styles?.map(st => st.clips
+    ? { ...st, clips: Object.fromEntries(Object.entries(st.clips).map(([from, into]) => [to(from)!, to(into)!])) }
+    : st)
   return {
     ...sm,
     states: swap(sm.states),
     ...(sm.layers ? { layers: sm.layers.map(l => ({ ...l, states: swap(l.states) })) } : {}),
+    ...(styles ? { styles } : {}),
   }
 }
 
@@ -89,6 +97,8 @@ export type MachineLibs = {
   animationFields: AnimationFieldAsset[]
   boneMasks: BoneMaskAsset[]
   poses: PoseAsset[]
+  /** Motion databases a motion state links. Absent: a caller that has none leaves those states as they are. */
+  motionDatabases?: MotionDatabaseAsset[]
 }
 
 /**
@@ -102,7 +112,8 @@ function poseFor(state: AnimationState, poses: PoseAsset[]): AnimationState['pos
 
 function resolveStates(states: AnimationState[], libs: MachineLibs): AnimationState[] {
   const withFields = reembedFields({ states }, libs.animationFields, libs.poses).states
-  return withFields.map(s => {
+  const withMotion = libs.motionDatabases ? reembedMotionDatabases({ states: withFields }, libs.motionDatabases).states : withFields
+  return withMotion.map(s => {
     if (!s.poseRef) return s
     const pose = poseFor(s, libs.poses)
     return JSON.stringify(pose ?? null) === JSON.stringify(s.pose ?? null) ? s : { ...s, pose }
@@ -261,7 +272,7 @@ export function reembedMachine(
     const asset = libs.controllers.find(c => c.id === sm.controllerId)
     if (!asset) return null
     next = instantiateController(asset, libs, sm.clipOverrides)
-  } else if (sm.layers?.length || sm.slots?.length || sm.states.some(s => s.poseRef) || machineHasPoseSamples(sm)) {
+  } else if (sm.layers?.length || sm.slots?.length || sm.states.some(s => s.poseRef) || machineHasPoseSamples(sm) || machineHasMotionLinks(sm)) {
     next = resolveMachineLinks(sm, libs)
   } else {
     return null

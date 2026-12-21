@@ -1,7 +1,12 @@
-import { CleoEngine, TextureManager, AudioManager, GiBakeRegistry, InputSystem, Logger, clearTemplates, resetScriptModules } from 'cleo';
+import { CleoEngine, TextureManager, AudioManager, GiBakeRegistry, InputSystem, Logger, clearTemplates, resetScriptModules, resetPayloadSources } from 'cleo';
 import type { RenderSettings } from 'cleo';
 import NullImage from '../images/null.png';
 import { installPhysicsWorker } from '../workers/physicsWorkerHost';
+import { installSplatSortWorker } from '../workers/splatSortWorkerHost';
+import { installKtx2Transcoder } from '../workers/ktx2TranscoderHost';
+import { installRemoteContent } from './remoteContent/remoteContentHost';
+import { installScanResolvers, installVideoResolver } from '../utils/scanStore';
+import { forgetVideoFile } from '../utils/videoSources';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { registerViewportIcons, viewportIconStackTextures } from './viewportIcons';
 import { EDITOR_CLEAR_COLOR } from './engineContextTypes';
@@ -45,7 +50,7 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
     graphics: {
       clearColor: EDITOR_CLEAR_COLOR,
       // A request, resolved against what this build and browser can provide — the renderer reports the
-      // outcome through `backendFallbackReason`, which Renderer Settings shows. Read here because a context's
+      // outcome through `backendFallbackReason`, which Options ▸ Engine ▸ Runtime shows. Read here because a context's
       // API cannot change once resources exist on it.
       backend: readBackendPreference(),
       // Only the core and editor programs at boot: each project's own are linked before its scene parses
@@ -61,6 +66,17 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
   await next.initialize({ onProgress: options.onProgress });
   // Before the runtime options: the project's Physics thread setting needs a way to make the worker.
   installPhysicsWorker();
+  // Gaussian Splats sort their splats in a worker of their own (workers/splatSortWorkerHost.ts).
+  installSplatSortWorker();
+  // KTX2 textures (an imported .ktx2, a glTF's KHR_texture_basisu images) are transcoded to PNGs in workers.
+  installKtx2Transcoder();
+  // Point Cloud and Gaussian Splats nodes read their scans out of the scan store, a range at a time. Once for the
+  // session: the resolvers ask the store of whichever project is open at each read.
+  installScanResolvers();
+  // Video nodes play the open project's videos from object URLs over their stored files, with their captions.
+  installVideoResolver();
+  // A node may read its content from a URL: capture files are built in a worker of their own.
+  installRemoteContent();
   pristineRenderSettings = next.renderer.getRenderSettings();
   registerEditorTextures();
   // The "+n" badge viewport icons crowded on one spot collapse into (features/viewportIcons.ts).
@@ -112,6 +128,10 @@ export async function resetEngineProjectState(): Promise<void> {
   TextureManager.Instance.clearExcept(baselineTextures);
   AudioManager.Instance.clear();
   GiBakeRegistry.clear();
+  // The scan sources the closed project's nodes opened hold its stored Blobs: the next project's nodes ask afresh.
+  resetPayloadSources();
+  // The closed project's video URLs are over its Blobs: revoked, and the next project's nodes ask afresh.
+  forgetVideoFile();
   clearTemplates();
   resetScriptModules();
 }

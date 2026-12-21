@@ -1,6 +1,6 @@
 // Asset metadata: the `.meta` sidecar beside every asset file of a folder project.
 //
-// A meta is what lets git move, rename and merge game data without breaking it. References between assets
+// A meta is what lets git move, rename and merge application data without breaking it. References between assets
 // are by id, and the id lives here — not in the file name — so `git mv Rock.mat Stone.mat` (with its meta)
 // keeps every material slot, foliage rule and scene that points at the rock.
 //
@@ -46,7 +46,8 @@ export const isFileSlot = (v: unknown): boolean =>
 const KINDS: ReadonlySet<string> = new Set<AssetKind>([
   'image', 'texture', 'audioSource', 'soundSample', 'material', 'terrainMaterial', 'template', 'model', 'scene',
   'script', 'animationField', 'animation', 'rig', 'tileset', 'aiBrain', 'animController', 'boneMask', 'pose',
-  'particleSystem', 'sequence', 'surface', 'music', 'dialogue', 'spriteAnim', 'landscapeGeometry', 'face',
+  'particleSystem', 'sequence', 'surface', 'music', 'dialogue', 'spriteAnim', 'landscapeGeometry', 'face', 'spriteEffect', 'motionDatabase',
+  'pointCloud', 'splats', 'volumeScan', 'video',
 ])
 
 export function isAssetKind(v: unknown): v is AssetKind {

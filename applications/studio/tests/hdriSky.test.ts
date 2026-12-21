@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { directionToEquirect, cubeFaceTexelDirection } from 'cleo/core/math'
 import { HdrFormatError, decodeRadianceHdr, encodeRadianceHdr } from '../src/utils/hdri/rgbe'
 import { equirectToCubeFaces } from '../src/utils/hdri/equirectToCube'
+import { equirectToLdr } from '../src/utils/hdri/equirectToLdr'
 import { runImportJob } from '../src/workers/importJobs'
 
 // An HDRI sky from an asset source (features/assetSources): the Radiance .hdr reader (utils/hdri/rgbe.ts) and the
@@ -112,5 +113,43 @@ describe('the cut into sky faces', () => {
     if (result.kind !== 'hdriToCube') return
     expect([result.width, result.height, result.size, result.faces.length]).toEqual([w, h, 4, 6])
     expect(transfer).toHaveLength(6)
+  })
+})
+
+describe('an HDRI as a panorama', () => {
+  // The 2:1 image a Skybox shows as its panorama (utils/hdri/equirectToLdr.ts): the same encoding as the faces, its
+  // rows as the panorama has them, so the renderer's wrap (panoramaCube.wgsl) looks the way the faces do.
+  it('keeps the panorama\'s layout, the top row up, and encodes as the faces do', () => {
+    const w = 32, h = 16
+    const img = decodeRadianceHdr(encodeRadianceHdr(w, h, directionCoded(w, h)))
+    const pano = equirectToLdr(img)
+    expect([pano.width, pano.height]).toEqual([32, 16])
+    const at = (x: number, y: number, c: number) => pano.pixels[(y * pano.width + x) * 4 + c]
+    // Green (up) at the top row, not the bottom; blue (towards -Z) in the centre column at the horizon.
+    expect(at(16, 0, 1)).toBeGreaterThan(at(16, 15, 1))
+    expect(at(16, 8, 2)).toBeGreaterThan(at(0, 8, 2))
+    // The faces' look in the same direction, -Z at the horizon, is the same colour.
+    const faces = equirectToCubeFaces(img, { faceSize: 8 })
+    const minusZ = faces.faces[5]
+    const centre = (8 * 4 + 4) * 4 + 2
+    expect(Math.abs(minusZ[centre] - at(16, 8, 2))).toBeLessThan(12)
+    expect(pano.pixels[3]).toBe(255)
+  })
+
+  it('averages down to a narrower width, half as tall', () => {
+    const img = decodeRadianceHdr(encodeRadianceHdr(64, 32, new Float32Array(64 * 32 * 3).fill(0.5)))
+    const pano = equirectToLdr(img, { width: 16 })
+    expect([pano.width, pano.height]).toEqual([16, 8])
+    const v = Math.round(255 * Math.pow(0.5, 1 / 2.2))
+    expect(Math.abs(pano.pixels[0] - v)).toBeLessThan(6)
+  })
+
+  it('runs as an import job', async () => {
+    const file = new File([encodeRadianceHdr(16, 8, directionCoded(16, 8)) as BlobPart], 'sky.hdr')
+    const { result, transfer } = await runImportJob({ kind: 'hdriToPanorama', file })
+    expect(result.kind).toBe('hdriToPanorama')
+    if (result.kind !== 'hdriToPanorama') return
+    expect([result.width, result.height, result.pixels.length]).toEqual([16, 8, 16 * 8 * 4])
+    expect(transfer).toHaveLength(1)
   })
 })

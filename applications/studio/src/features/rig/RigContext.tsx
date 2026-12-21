@@ -3,6 +3,7 @@ import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { useDocument } from '../DocumentContext'
 import { withOverride, withoutOverrides, type RigAsset } from '../../utils/rigAssets'
+import { draftMap } from '../recovery/sessionDrafts'
 
 // The rig authoring session: the working copy of the rig open in the active tab.
 //
@@ -58,7 +59,8 @@ export function RigProvider({ children }: { children: React.ReactNode }) {
   // Unsaved working copies, by rig id. Only ONE rig session is live at a time, so without this switching
   // to another tab and back re-adopted the LIBRARY copy and silently dropped every unsaved edit — while
   // the tab still showed itself dirty.
-  const unsavedRef = useRef(new Map<string, RigAsset>())
+  // The tabs' drafts (recovery/sessionDrafts.ts), which crash recovery copies too.
+  const unsavedRef = useRef(draftMap<RigAsset>('rig'))
 
   // Adopt the tab's rig when it CHANGES. Guarded on the id rather than the library array, so a save —
   // which rewrites the library — does not throw away the working copy that produced it.

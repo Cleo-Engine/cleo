@@ -69,12 +69,20 @@ export function projectMeta(p: StudioProjectEntry, now = Date.now()): string {
   return parts.join(' · ');
 }
 
-/** Where a saved asset goes, in a sentence (the Home page, the Save as prompt). */
-export function destinationLine(linked: number): string {
+/**
+ * Where a saved asset goes, in a sentence (the Home page, the Save as prompt). `manualBake`: the asking mode bakes by
+ * hand (Foliage, FX, World), so Studio follows each Bake; false, every change; undefined (Home), both said.
+ */
+export function destinationLine(linked: number, manualBake?: boolean): string {
   if (linked === 0) return 'No Studio project is linked yet: what you save stays in the Creator until you link one.';
-  return linked === 1
-    ? 'What you save goes to the 1 linked Studio project, under /Creator, and follows every change you make here.'
-    : `What you save goes to the ${linked} linked Studio projects, under /Creator, and follows every change you make here.`;
+  const where = linked === 1 ? 'the 1 linked Studio project' : `the ${linked} linked Studio projects`;
+  return `What you save goes to ${where}, under /Creator, and ${followsLine(manualBake)}.`;
+}
+
+/** What a saved asset follows: see {@link destinationLine}. */
+export function followsLine(manualBake?: boolean): string {
+  if (manualBake === undefined) return 'follows what you make here: a motion as you edit it, a plant, an effect or a world each time you Bake it';
+  return manualBake ? 'follows each Bake you make here' : 'follows every change you make here';
 }
 
 /** The confirmation before unlinking every linked project, or null when none holds Creator assets. */

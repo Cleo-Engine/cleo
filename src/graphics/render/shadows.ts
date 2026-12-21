@@ -1,3 +1,5 @@
+import { bindElementStates } from './elementStateBinding';
+import { enclosingFrustum } from '../../core/physicalCamera';
 import { mat4, vec3 } from 'gl-matrix';
 import { AnimatedModel } from '../../animation/animatedModel';
 import { Frustum } from '../../core/frustum';
@@ -22,13 +24,14 @@ import { device } from '../rhi/deviceHandle';
 import type { RenderPipeline } from '../rhi/resources';
 import { ADDITIVE_BLEND } from '../rhi/types';
 import type { DepthStencilState, CullMode } from '../rhi/types';
-import { TerrainFloorGrid, ShadowLayerCache, shadowReach, sliceCornerFactor, cascadeSphereAroundEye, staggeredCascadeDue, EYE_FIT_MARGIN, receiverInnerRadius, isFreeShadowSlot } from '../shadowCasters';
+import { TerrainFloorGrid, ShadowLayerCache, shadowReach, sliceCornerFactor, cascadeSphereAroundEye, staggeredCascadeDue, EYE_FIT_MARGIN, receiverInnerRadius, isFreeShadowSlot, shadowTouchesSphere } from '../shadowCasters';
 import { AREA_SHADOW_HALF_FOV, MAX_CASCADES, CascadeSphere, ShadowCasterBounds, SpotShadowSlots, MAX_POINT_SHADOWS, PointShadowCache, CasterMotion, lightViewMatrix, mixNumber, HASH_SEED, pushCasterBounds, mixTransform, spotShadowFar, pointShadowFov, POINT_SHADOW_FACES, assignProbeShadowSlots, type ProbeShadowCandidate, mixString, computeCascadeSplits, staleCascadeCovers, STAGGER_MARGIN, quantizeRadius, cascadeDepthScale, cascadeSphereFromPerspective, cascadeSphereFromCorners, buildCascadeMatrix, SHADOW_DEPTH_BIAS_DEFAULT, SHADOW_NORMAL_BIAS_DEFAULT } from '../shadowMath';
 import { godRaySamples } from './nodeQuality';
-import { keyLight } from '../skyNight';
 import { TextureManager } from '../systems/textureManager';
 import { Texture } from '../texture';
-import { VolumetricGodRaysProgram, ScreenProgram, SHADOW_PROGRAMS, TINT_PROGRAMS } from './programs';
+import { VolumetricGodRaysProgram, ScreenProgram, SHADOW_PROGRAMS, TINT_PROGRAMS, ShadowMapCardProgram } from './programs';
+import { castsShadowCards, makeShadowCard, type ShadowCard } from '../shadowCard';
+import { Geometry } from '../../core/geometry';
 import { ShadowTintAtlas, TINT_CAUSTIC_BLEND, TINT_MULTIPLY_BLEND } from './translucentShadows';
 import { castsTranslucentShadow, shadowTintOf, tintAnimates, TINT_SPOT_VIEW, type ShadowTintInputs } from '../translucentShadow';
 import type { FrameView } from './frameView';
@@ -43,6 +46,7 @@ import { DEPTH_WRITE, shadowCasterDepth } from './pipelineCache';
 import type { RenderSubsystems } from './subsystems';
 import { shelterMatrix, footprintKey, type ShelterFootprint } from './weatherPack';
 import { unitDirection } from '../../core/math';
+import { lightBakes, lightInView, resolveBakeSun } from './viewSun';
 import type { FoliageSubsystem } from './featureSubsystems';
 
 /**
@@ -321,10 +325,27 @@ export class ShadowPasses {
     /** The frame and scene `_casterRecords` were gathered for. */
     private _castersFrame: number = -1;
     private _castersScene: Scene | null = null;
+    /** The render mask the casters were gathered for (FrameView.renderMask): a view on other layers gathers again. */
+    private _castersMask: number = -1;
+    /** And the sun they were gathered along (`shadowLight`). */
+    private _castersLight: LightNode | null = null;
 
     /** The casters one layer draws, picked from `_casterRecords` by `_selectLayerCasters`. */
     private readonly _layerCasters: ShadowCasterRecord[] = [];
     private _layerCasterCount: number = 0;
+
+    // ---- Shadow cards (graphics/shadowCard.ts): a sprite effect casts its frame on a card turned to the sun ----------
+    /** This frame's cards, gathered once by `_gatherShadowCards`; valid up to `_cardCount`, each with its reach. */
+    private readonly _cards: ShadowCard[] = [];
+    private _cardReach: Float32Array = new Float32Array(8);
+    private _cardCount: number = 0;
+    /** The cards one cascade draws, picked by `_selectLayerCards`. */
+    private readonly _layerCards: ShadowCard[] = [];
+    private _layerCardCount: number = 0;
+    /** The unit quad a card is drawn on (position + uv, as a sprite's), built outside any pass. */
+    private _cardQuad: Mesh | null = null;
+    private readonly _toSun: vec3 = vec3.create();
+    private readonly _cardVec: number[][] = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
 
     /** The unit direction the sun's light travels this frame. */
     public readonly shadowLightUnit: vec3 = vec3.fromValues(0, -1, 0);
@@ -589,14 +610,7 @@ export class ShadowPasses {
     // it outlives the call.
     private _csmProj: mat4 = mat4.create();
     private _csmInvVP: mat4 = mat4.create();
-    private _csmLightView: mat4 = mat4.create();
-    private _csmLightProj: mat4 = mat4.create();
     private _csmCorners: vec3[] = Array.from({ length: 8 }, () => vec3.create());
-    private _csmCentroid: vec3 = vec3.create();
-    private _csmLightDir: vec3 = vec3.create();
-    private _csmEye: vec3 = vec3.create();
-    private _csmUp: vec3 = vec3.create();
-    private _csmTmp: vec3 = vec3.create();
     private _csmSplits: number[] = new Array(MAX_CASCADES).fill(0);
     private _csmSphere: CascadeSphere = { center: vec3.create(), radius: 0 };
     private _csmScratch = { view: mat4.create(), proj: mat4.create(), up: vec3.create(), center: vec3.create() };
@@ -681,6 +695,9 @@ export class ShadowPasses {
     /** Beyond this the fixed tap count bands rather than softens. Measured, not principled. */
     private static readonly MAX_SUN_PENUMBRA_SCALE = 8;
 
+    /** `u_cloudShadowSun` with no strength: no cloud shadow (a view whose sun is not the sky's). */
+    private static readonly _NO_CLOUD_SHADOW = [0, 0, 0, 0];
+
     // Cloud-shadow uniforms (chunks/shadows.wgsl `cleoCloudShadow`), refreshed once per frame.
     private readonly _cloudShadowSun = [0, 0, 0, 0];
     private readonly _cloudShadowSlab = [0, 0, 0, 0];
@@ -705,10 +722,8 @@ export class ShadowPasses {
         const clouds = scene.volumetricClouds;
         if (this._host.thumbnailMode || !skyLight || !skyLight.cloudShadows || skyLight.cloudShadowStrength <= 0
             || !clouds || !clouds.enabled || clouds.opacity <= 0 || clouds.coverage <= 0) return;
-        let light: LightNode | null = null;
-        for (const node of scene.lights) {
-            if (node.type === 'directional') { light = node; break; }
-        }
+        // The sky's sun (render/viewSun.ts): the clouds are the sky's, and shadow the light the sky is lit by.
+        const light = this._sys.lighting.skySunOf(scene);
         if (!light) return;
         // The key light's direction: at night the clouds shadow the moonlight.
         const f = this._sys.lighting.dirOf(light);
@@ -770,8 +785,11 @@ export class ShadowPasses {
         this._shaderManager.setUniform('u_farCascadeDepthScale', this._farCascadeDepthScale);
         this._shaderManager.setUniform('u_farCascadeTexelSize', this._farCascadeTexelSize);
 
-        // Cloud shadows ride the directional term, so every program that shades with the sun gets them.
-        this._shaderManager.setUniform('u_cloudShadowSun', this._cloudShadowSun);
+        // Cloud shadows ride the directional term, so every program that shades with the sun gets them. Only when
+        // that is the sky's sun: the clouds shadow the light they are lit by, not a view's IR flood.
+        this._shaderManager.setUniform('u_cloudShadowSun',
+                                       (probe && !this._view.feed) || this._view.sun === this._view.skySun
+                                           ? this._cloudShadowSun : ShadowPasses._NO_CLOUD_SHADOW);
         this._shaderManager.setUniform('u_cloudShadowSlab', this._cloudShadowSlab);
         this._shaderManager.setUniform('u_cloudShadowShape', this._cloudShadowShape);
         this._shaderManager.setUniform('u_cloudShadowWind', this._cloudShadowWind);
@@ -844,6 +862,9 @@ export class ShadowPasses {
     public renderGodRays(scene: Scene, scratch: Framebuffer, target: Framebuffer): void {
         const node = scene.skyAtmosphere;
         if (!node || !node.godRaysEnabled) return;
+        // The shafts are the sky sun's light through the air: a view lit by another sun (night vision under an IR
+        // flood) has none of it to show.
+        if (this._view.sun !== this._view.skySun) return;
 
         // The key light: the sun by day, the moon at night.
         const key = this._sys.lighting.keyLight;
@@ -856,12 +877,8 @@ export class ShadowPasses {
         if (key) {
             lightColor = [key.color[0], key.color[1], key.color[2]];
         } else if (node.useSceneSun) {
-            for (const light of scene.lights) {
-                if (light.type === 'directional') {
-                    lightColor = [light.light.diffuse[0], light.light.diffuse[1], light.light.diffuse[2]];
-                    break;
-                }
-            }
+            const light = this._sys.lighting.skySunOf(scene);
+            if (light) lightColor = [light.light.diffuse[0], light.light.diffuse[1], light.light.diffuse[2]];
         }
         // Pass A: raymarch at half resolution into the scratch buffer the graph handed us. Blend off:
         // plain write. Who else may use that storage is the pool's question now, not a comment's.
@@ -1005,6 +1022,7 @@ export class ShadowPasses {
             // does this fall back to ranges.
             const model = node.model;
             const materials = model.materials;
+            if (model.elementDraw) bindElementStates(pass, pipeline, model);
             if (state.anyCutout) {
                 // Per submesh, because the mask texture and threshold are per material. A merged model
                 // is rare here and a cut-out one rarer still, so the extra binds are not on any hot
@@ -1052,9 +1070,17 @@ export class ShadowPasses {
      * caster's shadow volume (see `shadowReach`).
      */
     private _ensureShadowCasters(scene: Scene): void {
-        if (this._castersFrame === this._view.frameIndex && this._castersScene === scene) return;
+        // A probe capture sees every layer; a view casts what it draws (FrameView.renderMask): an object it does not
+        // show casts no shadow into it either. `shadowOnly` nodes, which no view draws, cast into every view. A capture
+        // drawing for a view (the camera preview card's map) casts what that view draws.
+        const mask = this._captureCasters ? this._captureMask : this._view.renderMask;
+        // And per sun: each caster's reach is along it (a view lit by other layers can have another).
+        if (this._castersFrame === this._view.frameIndex && this._castersScene === scene && this._castersMask === mask
+            && this._castersLight === this.shadowLight) return;
         this._castersFrame = this._view.frameIndex;
         this._castersScene = scene;
+        this._castersMask = mask;
+        this._castersLight = this.shadowLight;
 
         const sun = this.shadowLight;
         const d = sun ? unitDirection(this._sys.lighting.dirOf(sun), this.shadowLightUnit)
@@ -1074,6 +1100,7 @@ export class ShadowPasses {
             // A node added this frame has no mesh yet: shadows render BEFORE the geometry pass that calls
             // `initializeModel`, so its `Mesh` is still the empty one the constructor made.
             if (!node.visible || !node.initialized || isEditorOnlyNode(node)) continue;
+            if ((node.renderLayers & mask) === 0 && !node.shadowOnly) continue;
             // A viewmodel is drawn at its own depth under the player's eye: neither a shadow of its real place in the
             // world nor part of the floor the shadow volume is fitted to. (A material's castShadow cannot be the switch:
             // the ModelNode.visible setter rewrites it.)
@@ -1120,7 +1147,7 @@ export class ShadowPasses {
 
         this._terrainSets.length = 0;
         for (const landscape of landscapes) {
-            if (!landscape.visible) continue;
+            if (!landscape.visible || (landscape.renderLayers & mask) === 0) continue;
             const set = this._terrainCasters(landscape, key);
             this._terrainSets.push(set);
             for (const record of set.records) records[count++] = record;
@@ -1283,6 +1310,8 @@ export class ShadowPasses {
             if (!m.config.castShadow || m.config.wireframe) wholeBuffer = false;
         }
         if (!model.hasSubmeshes) wholeBuffer = true;
+        // An Element Model batch: which elements cast is part of what a cached shadow was drawn with.
+        if (model.elementDraw) key = mixNumber(key, model.elementDraw.states.castVersion);
         // A part Studio hid (ModelNode.hiddenSubmeshes) is left out of the ranges drawn, and which ones are
         // hidden is part of what a cached shadow was drawn with.
         else if (node.hiddenSubmeshes) {
@@ -1293,7 +1322,9 @@ export class ShadowPasses {
         // Unlit casters use the Basic vertex layout, which puts texCoord at location 1 where every
         // lit family puts it at 2 — so the cutout variant is chosen by family as well as by skin.
         const basicFamily = material.type === 'basic' || material.type === 'basicSkinned';
-        const shaderType = !anyCutout ? (skinned ? 'shadowMapSkinned' : 'shadowMap')
+        // An Element Model batch casts its solid elements alone (graphics/elementStates.ts).
+        const shaderType = model.elementDraw && !skinned && !anyCutout ? 'shadowMapElement'
+            : !anyCutout ? (skinned ? 'shadowMapSkinned' : 'shadowMap')
             : basicFamily ? (skinned ? 'shadowMapBasicSkinnedCutout' : 'shadowMapBasicCutout')
             : (skinned ? 'shadowMapSkinnedCutout' : 'shadowMapCutout');
         // A cut-out caster culls nothing: its shape is in the texture and it is usually a two-sided card,
@@ -1345,6 +1376,92 @@ export class ShadowPasses {
         if (entry) { entry.frame = this._view.frameIndex; entry.cut = cut; }
         else this._shadowCutoutMemo.set(material, { frame: this._view.frameIndex, cut });
         return cut;
+    }
+
+    /**
+     * This frame's shadow cards (graphics/shadowCard.ts): each particle system that casts one -- a sprite effect playing
+     * with Cast Shadow on -- asked for its card, turned to the sun, once for every cascade. Only those whose atlas is
+     * loaded, as the colour pass draws nothing without it.
+     */
+    private _gatherShadowCards(scene: Scene): void {
+        vec3.negate(this._toSun, this.shadowLightUnit);
+        let n = 0;
+        for (const node of scene.particleSystems) {
+            if (!castsShadowCards(node) || isEditorOnlyNode(node)) continue;
+            const card = this._cards[n] ?? (this._cards[n] = makeShadowCard());
+            if (!node.shadowCard(this._toSun, card) || !TextureManager.Instance.getTexture(card.textureId)) continue;
+            if (this._cardReach.length <= n) {
+                const grown = new Float32Array(this._cardReach.length * 2);
+                grown.set(this._cardReach);
+                this._cardReach = grown;
+            }
+            const c = card.centre;
+            this._cardReach[n] = this.shadowReachOf(c[0], c[1], c[2], card.radius);
+            n++;
+        }
+        this._cardCount = n;
+        // Built here, outside any pass, the first time a card is cast.
+        if (n > 0 && !this._cardQuad) {
+            const quad = Geometry.Quad();
+            this._cardQuad = new Mesh().create(quad.getData(['position', 'uv']), quad.vertexCount, quad.indices);
+        }
+    }
+
+    /**
+     * The cards whose shadow reaches a cascade's `sphere`, into `_layerCards`, their bounds into the near plane's;
+     * returns what they are now (frame, place, turn), so a layer is redrawn when a card in it changes.
+     */
+    private _selectLayerCards(sphere: CascadeSphere): number {
+        let n = 0, hash = 0;
+        const d = this.shadowLightUnit;
+        for (let i = 0; i < this._cardCount; i++) {
+            const card = this._cards[i], c = card.centre;
+            if (!shadowTouchesSphere(c[0], c[1], c[2], card.radius, d, this._cardReach[i], sphere)) continue;
+            this._layerCards[n++] = card;
+            pushCasterBounds(this._casterBounds, this._casterLightView, c[0], c[1], c[2], card.radius);
+            hash = mixString(hash || HASH_SEED, card.textureId);
+            for (let k = 0; k < 3; k++) hash = mixNumber(mixNumber(mixNumber(hash, c[k]), card.right[k]), card.up[k]);
+            // The cross-fade in eighths: a layer redrawn for each would be redrawn every frame for nothing anyone sees.
+            hash = mixNumber(mixNumber(mixNumber(hash, card.cellA), card.cellB), Math.round(card.blend * 8));
+            hash = mixNumber(hash, card.coverage);
+        }
+        this._layerCardCount = n;
+        return hash;
+    }
+
+    /**
+     * Draw the layer's cards into the open cascade pass: each one quad, its frame's coverage cut by an ordered dither
+     * (shadowMapCard.wgsl), so a thin plume casts a thin shadow.
+     */
+    private _drawShadowCards(pass: RenderPassEncoder, lightSpace: mat4): void {
+        if (this._layerCardCount === 0 || !this._cardQuad) return;
+        const pipeline = this._pipelines.get('shadowMapCard', ShadowMapCardProgram, {
+            // Turned to the light in the vertex stage: never seen from behind.
+            cullMode: 'none',
+            depthStencil: DEPTH_WRITE,
+            targets: 0,
+            vertex: 'model',
+            builtFor: 'shadowMapCard',
+        });
+        pass.setPipeline(pipeline);
+        this._shaderManager.setUniform('u_lightSpace', this._projection.clipProjection(lightSpace));
+        const v = this._cardVec;
+        for (let i = 0; i < this._layerCardCount; i++) {
+            const card = this._layerCards[i];
+            const texture = TextureManager.Instance.getTexture(card.textureId);
+            if (!texture) continue;
+            const c = card.centre, r = card.right, u = card.up;
+            v[0][0] = c[0]; v[0][1] = c[1]; v[0][2] = c[2]; v[0][3] = card.coverage;
+            v[1][0] = r[0]; v[1][1] = r[1]; v[1][2] = r[2]; v[1][3] = 0;
+            v[2][0] = u[0]; v[2][1] = u[1]; v[2][2] = u[2]; v[2][3] = card.blend;
+            v[3][0] = card.columns; v[3][1] = card.rows; v[3][2] = card.cellA; v[3][3] = card.cellB;
+            this._shaderManager.setUniform('u_cardCentre', v[0]);
+            this._shaderManager.setUniform('u_cardRight', v[1]);
+            this._shaderManager.setUniform('u_cardUp', v[2]);
+            this._shaderManager.setUniform('u_cardCells', v[3]);
+            pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [texture]));
+            this._passes.recordDraw(pass, this._cardQuad, 0, 0);
+        }
     }
 
     /**
@@ -1488,6 +1605,8 @@ export class ShadowPasses {
         if (this.shadowsEnabled && this.spotShadowsEnabled) {
             for (const node of scene.lights) {
                 if (!castsSpotShadow(node) || !node.castShadows || node.index < 0) continue;
+                // A light the view is not lit by (Camera.lightMask) lights nothing in it: its map would go unread.
+                if (!lightInView(node, this._view.lightMask)) continue;
                 // As the point lights are filtered: a spot whose cone is off screen, or whose whole reach
                 // is hidden behind what is on screen, shadows nothing anyone can see.
                 const spot = node.light as Spotlight | AreaLight;
@@ -1644,6 +1763,7 @@ export class ShadowPasses {
         if (this.shadowsEnabled && this.pointShadowsEnabled) {
             for (const node of scene.lights) {
                 if (!castsPointShadow(node) || !node.castShadows) continue;
+                if (!lightInView(node, this._view.lightMask)) continue;
                 // Index -1 is a light past `MAX_LIGHTS`, which has no record in the light grid and so
                 // cannot be addressed at all. Six shadow passes for it would be six nothing reads.
                 if (node.index < 0) continue;
@@ -2214,6 +2334,8 @@ export class ShadowPasses {
     public static readonly PROBE_SHADOW_MARGIN = 20;
     /** Gathering casters for a probe capture: none are dropped for the main camera's occlusion volumes. */
     private _captureCasters: boolean = false;
+    /** The render layers a capture's casters are gathered on: every one for a probe, a view's for the preview card. */
+    private _captureMask: number = -1;
 
     /** The cascade array the lighting binds: the probe's own map while a capture reads it. */
     public get cascadeTexture(): Texture {
@@ -2245,16 +2367,14 @@ export class ShadowPasses {
      */
     public renderProbeShadows(scene: Scene, centre: ArrayLike<number>, radius: number,
                               map: ProbeShadowMap = this._probeMap, resolution: number = this.probeShadowResolution,
-                              terrain: 'blocks' | 'finest' = 'blocks'): boolean {
+                              terrain: 'blocks' | 'finest' = 'blocks', light?: LightNode | null, casterMask: number = -1): boolean {
         if (this._activeProbeMap === map) this._activeProbeMap = null;
         map.ready = false;
         if (!this.shadowsEnabled || this.shadowsSuppressed || !this._host.deviceReady) return false;
-        let sun: LightNode | null = null;
-        for (const node of scene.lights) {
-            // Only a light set to bake is captured into probes (LightNode.bake), its shadow with it.
-            if (node.castShadows && node.type === 'directional' && node.bake) { sun = node; break; }
-        }
-        if (!sun) return false;
+        // Only a light that bakes is captured into probes (LightNode.bake, on the Default layer), its shadow with
+        // it: the bake's sun (render/viewSun.ts), when it casts. A view's map is drawn for the sun it names.
+        const sun = light === undefined ? resolveBakeSun(scene.lights) : light;
+        if (!sun || !sun.castShadows) return false;
         const size = Math.max(256, Math.min(4096, 1 << Math.round(Math.log2(Math.max(1, resolution)))));
         map.fbo ??= new LayeredDepthFramebuffer();
         if (map.fbo.size !== size) map.fbo.create(size, 1, true);
@@ -2262,6 +2382,7 @@ export class ShadowPasses {
         const previous = this.shadowLight;
         this.shadowLight = sun;
         this._captureCasters = true;
+        this._captureMask = casterMask;
         this._castersFrame = -1;
         try {
             this._ensureShadowCasters(scene);
@@ -2290,12 +2411,55 @@ export class ShadowPasses {
         } finally {
             this._layerLodMode = 'camera';
             this._captureCasters = false;
+            this._captureMask = -1;
             // The frame's cascades gather their own casters again, through the camera's occlusion volumes.
             this._castersFrame = -1;
             this.shadowLight = previous;
         }
         return true;
     }
+
+    // ---- The camera preview card's sun shadow ---------------------------------------------------
+    // Studio's camera preview card (Renderer.setCameraPreview) looks from somewhere the cascades were not fit to, and
+    // refitting them for it would cost the editing view its staggered cascades every frame (they would all have to be
+    // drawn again for it). So the card draws one map of its own, the probe captures' way: one layer fit round the part
+    // of its view the shadows reach, for its own sun, of what it draws. Coarser than the cascades Play draws.
+
+    /** The camera preview card's sun shadow map. */
+    private readonly _viewMap = new ProbeShadowMap();
+    /** Texels on a side of the camera preview card's map. */
+    public viewShadowResolution: number = 2048;
+
+    /**
+     * Draw the camera preview card's sun shadow, `sun` round `centre` (`radius` metres), of the casters on its render
+     * layers (FrameView.renderMask), and make the lighting read it until {@link endViewShadows}. False, and nothing
+     * read, when there is nothing to draw: no casting sun, or shadows off.
+     */
+    public beginViewShadows(scene: Scene, sun: LightNode, centre: ArrayLike<number>, radius: number): boolean {
+        this._viewMapPrevious = this._activeProbeMap;
+        const drawn = this.renderProbeShadows(scene, centre, radius, this._viewMap, this.viewShadowResolution, 'finest', sun,
+                                              this._view.renderMask);
+        if (!drawn) return false;
+        this._activeProbeMap = this._viewMap;
+        return true;
+    }
+
+    /** The lighting reads what it read before {@link beginViewShadows} again: the card is drawn. */
+    public endViewShadows(): void {
+        if (this._activeProbeMap === this._viewMap) this._activeProbeMap = this._viewMapPrevious;
+        this._viewMapPrevious = null;
+    }
+    /** The map the lighting read when the card began, put back by {@link endViewShadows}. */
+    private _viewMapPrevious: ProbeShadowMap | null = null;
+
+    /** Free the camera preview card's map: the card is closed. */
+    public releaseViewShadows(): void {
+        if (this._activeProbeMap === this._viewMap) this._activeProbeMap = null;
+        this._viewMap.delete();
+    }
+
+    /** The camera preview card's map, once drawn (tests, the memory estimate). */
+    public get viewShadowFBO(): LayeredDepthFramebuffer | null { return this._viewMap.fbo; }
 
     /** Read `map` (the light probes' by default), as its last `renderProbeShadows` drew it. True when it did. */
     public activateProbeShadows(map: ProbeShadowMap = this._probeMap): boolean {
@@ -2373,7 +2537,8 @@ export class ShadowPasses {
         const candidates: ProbeShadowCandidate[] = [];
         const byId = new Map<string, LightNode>();
         for (const node of scene.lights) {
-            if (!node.bake || !node.castShadows || node.index < 0) continue;
+            // Only what the bake lights with (render/viewSun.ts): set to bake, on the Default layer.
+            if (!lightBakes(node) || !node.castShadows || node.index < 0) continue;
             const spot = castsSpotShadow(node), point = castsPointShadow(node);
             if (!(spot && this.spotShadowsEnabled) && !(point && this.pointShadowsEnabled)) continue;
             if (!reaches(node)) continue;
@@ -2472,12 +2637,16 @@ export class ShadowPasses {
         // keeps a small bias from producing acne.
 
         this._ensureShadowCasters(scene);
+        this._gatherShadowCards(scene);
 
         // The camera-centred fit and the receiver shell are perspective geometry. An orthographic (2D)
         // camera keeps the corner fit, and its cascades draw every caster that reaches them.
         const perspective = cam.type === 'perspective';
-        const fovY = cam.fov * Math.PI / 180;
-        const aspect = this._host.renderWidth / this._host.renderHeight;
+        // A lens shift's frustum is fit as the centred one that holds it (core/physicalCamera.ts enclosingFrustum).
+        const [shiftX, shiftY] = cam.projectionShift;
+        const fitted = enclosingFrustum(cam.fov, this._host.renderWidth / this._host.renderHeight, shiftX, shiftY);
+        const fovY = fitted.fovY * Math.PI / 180;
+        const aspect = fitted.aspect;
         const corner = perspective ? sliceCornerFactor(fovY, aspect) : 0;
         const eye = cam.position;
 
@@ -2522,6 +2691,8 @@ export class ShadowPasses {
             // past those pixels at its coarsest level.
             const inner = perspective ? receiverInnerRadius(splits, i, this.cascadeBlend, travel) : 0;
             this._selectLayerCasters(this._csmSphere, eye, inner);
+            // The sprite effects' cards too (after the casters: they add to the bounds the near plane is fit to).
+            const cards = this._selectLayerCards(this._csmSphere);
             this._layerLodMode = perspective && i > 0 ? 'beyond' : 'camera';
             this._layerLodRadius = farD * corner + travel;
 
@@ -2543,7 +2714,7 @@ export class ShadowPasses {
 
             // A layer that would come out exactly as it is — same matrix, same casters where they were,
             // same foliage — is kept. Shadows from a still sun over still things cost nothing.
-            const hash = mixNumber(mixNumber(this._layerHash(this.cascadeMatrices[i]), foliage), skipTint ? 1 : 0);
+            const hash = mixNumber(mixNumber(mixNumber(this._layerHash(this.cascadeMatrices[i]), foliage), skipTint ? 1 : 0), cards);
             const changed = this._shadowLayerCache.changed(i, hash);
             if (!changed && !this._shadowFullUpdate
                 && this._view.frameIndex - this._shadowLayerDrawn[i] < ShadowPasses.SHADOW_LAYER_MAX_AGE) {
@@ -2557,6 +2728,7 @@ export class ShadowPasses {
                 // Inside the cascade pass, not after it: a caster recorded after the encoder closed is not
                 // recorded at all on a deferred backend.
                 this._foliage.foliageShadowPass(scene, this.cascadeMatrices[i], i, pass);
+                this._drawShadowCards(pass, this.cascadeMatrices[i]);
                 this._passes.endDepthPass(pass);
             }
             if (skipTint) {
@@ -2770,8 +2942,9 @@ export class ShadowPasses {
             // Camera forward = -Z of the view matrix's rotation, read straight out of the columns.
             const v = cam.viewMatrix;
             vec3.set(this._csmForward, -v[2], -v[6], -v[10]);
-            cascadeSphereFromPerspective(nearD, farD, cam.fov * Math.PI / 180,
-                                         this._host.renderWidth / this._host.renderHeight,
+            const [shiftX, shiftY] = cam.projectionShift;
+            const fitted = enclosingFrustum(cam.fov, this._host.renderWidth / this._host.renderHeight, shiftX, shiftY);
+            cascadeSphereFromPerspective(nearD, farD, fitted.fovY * Math.PI / 180, fitted.aspect,
                                          cam.position, this._csmForward, this._csmSphere);
         } else {
             // Orthographic (2D mode): the slice is a box, so take the corners. Still rotation

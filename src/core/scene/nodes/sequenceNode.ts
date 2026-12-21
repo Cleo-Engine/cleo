@@ -49,7 +49,7 @@ export class SequenceNode extends Node {
     private _data: SequenceData;
     private _bindings: Record<string, string>;
     private _sequenceId: string | null;
-    /** Start playing the first frame the game runs (never while editing). */
+    /** Start playing the first frame the application runs (never while editing). */
     public autoplay: boolean;
     /**
      * Runtime, never saved: whether the camera cut takes the scene's camera. Studio turns it off while it
@@ -97,7 +97,7 @@ export class SequenceNode extends Node {
 
     /**
      * The library `.sequence` asset this node's copy mirrors, or null. The copy above is what plays (a
-     * published game needs no library); Studio refreshes it from the asset when the asset is saved and
+     * published application needs no library); Studio refreshes it from the asset when the asset is saved and
      * when a scene is opened or published. Like a particle system's `particleSystemId`.
      */
     public get sequenceId(): string | null { return this._sequenceId; }
@@ -318,9 +318,9 @@ export class SequenceNode extends Node {
                 get director() { return self; },
                 get scene() { return self.scene; },
                 get renderer() { return sequenceGlobals.renderer?.() ?? null; },
-                get game() { return sequenceGlobals.game?.() ?? null; },
+                get app() { return sequenceGlobals.app?.() ?? null; },
                 get applyCuts() { return self.previewCuts; },
-                // Editing: the scene is the one being authored, not a game's.
+                // Editing: the scene is the one being authored, not an application's.
                 get authoring() { return authoring.enabled; },
                 get playbackRate() { return self._speed; },
                 setSlotOverride: (slot: string, node: any | null) => {
@@ -371,10 +371,10 @@ export class SequenceNode extends Node {
 }
 
 /**
- * Where property tracks with a `target` find their roots. Installed by the engine (the renderer, the Game
+ * Where property tracks with a `target` find their roots. Installed by the engine (the renderer, the App
  * facade), not imported here, because this module sits below both in the import graph.
  */
-export const sequenceGlobals: { renderer?: () => unknown; game?: () => unknown } = {};
+export const sequenceGlobals: { renderer?: () => unknown; app?: () => unknown } = {};
 
 export { resolveNodePath } from "./nodePath";
 

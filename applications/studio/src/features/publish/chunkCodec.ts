@@ -1,5 +1,5 @@
-// How a published game.bin compresses its chunks, LOSSLESSLY, so the player gets back the exact bytes (see
-// player/chunkDecode.ts for the other half). Each chunk is compressed on its own -- the player reads game.bin by
+// How a published data.bin compresses its chunks, LOSSLESSLY, so the player gets back the exact bytes (see
+// player/chunkDecode.ts for the other half). Each chunk is compressed on its own -- the player reads data.bin by
 // byte range, so a host's gzip of the whole file could never help -- and keeps the smallest of:
 //
 //   (none) the bytes as they are: an image, a sound, a GI bake, anything already compressed;

@@ -1,5 +1,4 @@
 import { Sprite, legacySheetTileset, remapLegacyFrame } from "../../../graphics/sprite";
-import type { Scene } from "../scene";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
 import { SpriteNode, spritePayload } from "./spriteNode";
@@ -287,7 +286,7 @@ export class AnimatedSpriteNode extends SpriteNode {
             v.set('isJumping', body.isJumping);
             if (body.justJumped) v.set('jumped', true);
             if (body.justLanded) v.set('landed', true);
-            // A game's own moves (a dash, a wall slide) are its script's: `sprite.setParam('dashing', on)`,
+            // An application's own moves (a dash, a wall slide) are its script's: `sprite.setParam('dashing', on)`,
             // `sprite.fireTrigger('dashed')` -- the body knows only walking and jumping.
         }
         const machine = this._set?.machine;

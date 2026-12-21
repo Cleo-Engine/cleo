@@ -9,7 +9,6 @@ import { device } from '../rhi/deviceHandle';
 import type { RenderPipeline, BindGroup, RenderTarget } from '../rhi/resources';
 import { ShaderStage, BufferUsage } from '../rhi/types';
 import { CLOUD_BLEND } from './blendStates';
-import { keyLight } from '../skyNight';
 import { Texture } from '../texture';
 import { VolumetricCloudsProgram, CloudUpsampleProgram, CloudNoiseBakeProgram, CloudNoiseBakeComputeProgram, CloudTemporalResolveProgram } from './programs';
 import { QUALITY_TIERS } from './settingsTypes';
@@ -27,16 +26,10 @@ import type { RenderSubsystems } from './subsystems';
 import { smoothstep } from '../../core/math';
 import { cloudQuality } from './nodeQuality';
 
-/** What VolumetricCloudPasses reads from the renderer that owns it: its own state, not another subsystem's. */
-/**
- * Where the sky's per-pixel sun disc stops: the view direction's y below which the atmosphere bake's viewer, 1 m above
- * the planet, sees ground (as sky.ts draws it). Never below the horizon of a tiny planet.
- */
-export function sunDiscHorizonY(planetRadius: number): number {
-    const r = Math.max(planetRadius, 1);
-    return -Math.sqrt(2 * r + 1) / (r + 1);
-}
+import { sunDiscHorizonY } from '../sunDiscHorizon';
+export { sunDiscHorizonY };
 
+/** What VolumetricCloudPasses reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface VolumetricCloudPassesHost {
     readonly quality: QualityPreset;
     readonly renderHeight: number;
@@ -245,14 +238,13 @@ export class VolumetricCloudPasses {
         let sunDir: any = node.sunDirection;
         let sunColor: any = node.sunColor;
         if (node.useSceneSun) {
-            for (const light of scene.lights) {
-                if (light.type === 'directional') {
-                    // The key light: at night that is the moon, in the moon's colour.
-                    sunDir = this._sys.lighting.dirOf(light);
-                    const key = light === this._sys.lighting.keyLightNode ? this._sys.lighting.keyLight : null;
-                    sunColor = key?.isMoon ? key.color : light.light.diffuse;
-                    break;
-                }
+            // The sky's sun (render/viewSun.ts), in every view: the clouds are the sky's.
+            const light = this._sys.lighting.skySunOf(scene);
+            if (light) {
+                // The key light: at night that is the moon, in the moon's colour.
+                sunDir = this._sys.lighting.dirOf(light);
+                const key = light === this._sys.lighting.keyLightNode ? this._sys.lighting.keyLight : null;
+                sunColor = key?.isMoon ? key.color : light.light.diffuse;
             }
         }
         const { sunColor: effSunColor, sunIntensity: effSunIntensity, ambientColor: effAmbientColor,

@@ -188,6 +188,12 @@ struct Lighting {
      * Light): the share of the reflections the volumes claim reflects their light, not the open sky.
      */
     u_captureIndirectSpecular: i32,
+    /**
+     * The view's share of the GI Volumes' light and of baked lightmaps, 0..1 (Camera.bakedLighting): a camera lit by
+     * other layers than the bakes' (night vision) turns down the visible light they hold. The probes' share rides on
+     * their packed intensities.
+     */
+    u_bakedLighting: f32,
 };
 @group(1) @binding(0) var<uniform> u_lighting: Lighting;
 
@@ -677,6 +683,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Baked light stands in for the volumes' light, per texel; the share of the fill they replace stays theirs (all of
     // it, or none under an additive volume).
     if (bakedLight) { gi = vec4<f32>(max(emissiveAO.rgb, vec3<f32>(0.0)) * u_lighting.u_preExposure, gi.a); }
+    // The view's share of baked light (Camera.bakedLighting): the claim stays the volumes', so a dimmed share never
+    // lets the probes' or the sky's light back in under it.
+    gi = vec4<f32>(gi.rgb * u_lighting.u_bakedLighting, gi.a);
     var fallbackShare = 1.0 - gi.a;
     var probeDiffuse = gi.rgb;
     var probeBack = gi.rgb;                  // a translucent surface's back takes the front's GI (v1)

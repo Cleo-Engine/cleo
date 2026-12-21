@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { mat4, vec3 } from 'gl-matrix'
-import { CleoEngine, Game, compilePropertyPath, sequencePresetsFor, FOLIAGE_CHANNELS } from 'cleo'
+import { CleoEngine, App, compilePropertyPath, sequencePresetsFor, FOLIAGE_CHANNELS } from 'cleo'
 import type { SequenceNode } from 'cleo'
 import type {
   AnimationSection, AudioSection, FoliageChannel, FoliageSection, FoliageTrack, PathLook, PathSection, ControlSection,
@@ -79,7 +79,7 @@ function viewportPose(scene: Scene): { pos: Vec3; ahead: Vec3 } | null {
 function propertyRoot(node: SequenceNode, track: SequenceTrack): unknown {
   if (track.type !== 'property') return null
   if (track.target === 'renderer') return CleoEngine.instance?.renderer ?? null
-  if (track.target === 'game') return Game
+  if (track.target === 'app') return App
   return track.slot ? node.resolveSlot(track.slot) : null
 }
 
@@ -233,8 +233,8 @@ export default function SequenceDetails({ node, seq, sel, setSel, commit, live, 
           <PropertyRow label='Frame rate'><NumberInput value={seq.fps} step={1} onChange={v => settle('Frame rate', E.patchSequence(seq, { fps: v }))} /></PropertyRow>
           <PropertyRow label='Loop'><Toggle checked={seq.loop} onChange={v => void commit('Loop', E.patchSequence(seq, { loop: v }))} /></PropertyRow>
           <PropertyRow label='Clock' divider={false}>
-            <Select value={seq.clock} onChange={e => void commit('Clock', E.patchSequence(seq, { clock: e.target.value as 'game' | 'real' }))}>
-              <option value='game'>Game time (follows time scale)</option>
+            <Select value={seq.clock} onChange={e => void commit('Clock', E.patchSequence(seq, { clock: e.target.value as 'app' | 'real' }))}>
+              <option value='app'>Application time (follows time scale)</option>
               <option value='real'>Real time</option>
             </Select>
           </PropertyRow>

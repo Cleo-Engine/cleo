@@ -95,6 +95,21 @@ describe('GIVolumeNode', () => {
         expect(v.captureRequested).toBe(true);
     });
 
+    it('says a capture is fresh only when one was asked for, never for a new volume or a grid change', () => {
+        const v = new GIVolumeNode('v');
+        // A new volume (a play copy, a reopened scene) captures, but a kept capture may stand in for it.
+        expect(v.captureRequested).toBe(true);
+        expect(v.freshCaptureRequested).toBe(false);
+        v.markCaptured();
+        v.probeCounts = [6, 5, 5];
+        expect(v.freshCaptureRequested).toBe(false);
+        v.requestCapture();
+        expect(v.freshCaptureRequested).toBe(true);
+        v.markCaptured();
+        expect(v.freshCaptureRequested).toBe(false);
+        expect(v.captureRequested).toBe(false);
+    });
+
     it('puts probe (0,0,0) at the min corner and the last at the max, under the transform', () => {
         const v = new GIVolumeNode('v', { size: [10, 4, 6], probeCounts: [6, 3, 4] });
         v.setPosition([100, 2, -50]);

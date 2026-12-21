@@ -4,7 +4,7 @@
 //
 // WHICH values are payloads, and how each is restored, is utils/payloads.ts — the same walker the project
 // folder uses, so the two containers cannot drift. This file is the bundle's container: `{o,l}` chunk
-// refs, a shared geometry table, and the texture/audio/bake tables at the end of the blob.
+// refs, a shared geometry table, and the texture/audio/bake/scan tables at the end of the blob.
 //
 // Rules this packer holds to that the publish packer does not:
 //
@@ -17,7 +17,7 @@
 // Engine-free and DOM-free: this runs inside projectWorker.ts.
 
 import { ChunkWriter, ChunkReader, type ChunkRef } from '@cleo/app-kit/utils/chunkBlob'
-import type { BundleAssetIndex, BundleData, BundleGeometry } from './bundle'
+import { scanBytes, type BundleAssetIndex, type BundleData, type BundleGeometry } from './bundle'
 import { inflatePayloads, packPayloads, type GeometryRecord, type PayloadSink, type PayloadSource } from './payloads'
 
 export interface PackBundleResult {
@@ -84,7 +84,21 @@ export async function packBundleAssets(bundle: BundleData): Promise<PackBundleRe
   }
   bundle.giBakes = []
 
-  return { blob: writer.finish(), index: { version: 1, geometries, textures, audio, ...(giBakes.length ? { giBakes } : {}) } }
+  // Scans last, each whole and read only now (an export may have handed over the store's Blob). Not interned: two
+  // scans are never the same bytes, and hashing a gigabyte to find that out is time for nothing.
+  const scans: NonNullable<BundleAssetIndex['scans']> = []
+  for (const s of (bundle.scans ?? [])) {
+    const bytes = await scanBytes(s)
+    if (bytes.length === 0) continue
+    const ref = writer.add(bytes)
+    scans.push({ id: s.id, kind: s.kind, o: ref.o, l: ref.l })
+  }
+  bundle.scans = []
+
+  return {
+    blob: writer.finish(),
+    index: { version: 1, geometries, textures, audio, ...(giBakes.length ? { giBakes } : {}), ...(scans.length ? { scans } : {}) },
+  }
 }
 
 /**
@@ -132,5 +146,12 @@ export async function inflateBundleAssets(
   bundle.giBakes = (index.giBakes ?? []).map(g => ({
     id: g.id,
     bytes: reader.bytes({ o: g.o, l: g.l })!.slice().buffer as ArrayBuffer,
+  }))
+
+  // Sliced like the bakes. A bundle written before scans, or with none, has no table.
+  bundle.scans = (index.scans ?? []).map(s => ({
+    id: s.id,
+    kind: s.kind,
+    bytes: reader.bytes({ o: s.o, l: s.l })!.slice().buffer as ArrayBuffer,
   }))
 }

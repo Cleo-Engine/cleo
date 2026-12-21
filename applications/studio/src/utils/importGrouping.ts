@@ -2,8 +2,13 @@
 // several independent models — each with its own buffers/textures — can be imported in a single action.
 // Each bundle has exactly one model file, which keeps the engine's single-model loader path valid.
 
-// Formats the engine can actually load into a Model (GLTF via GLTFLoader, the rest via Assimp).
-export const MODEL_EXTS = ['.gltf', '.glb', '.obj', '.fbx']
+// Formats the engine can actually load into a Model (GLTF via GLTFLoader, the rest via Assimp). A .ply is a model only
+// when it has faces: a point cloud or a splat capture is a scan, which the upload router and the agent's import take
+// out of the batch before it is grouped (assets/uploadRouter.ts scanFilesOf).
+export const MODEL_EXTS = ['.gltf', '.glb', '.obj', '.fbx', '.ply']
+// Motion files: a skeleton and its animation in one self-contained file, with no mesh. Each is a bundle of its own
+// that claims nothing else, and it goes to the animation import, never the model import.
+export const MOTION_EXTS = ['.bvh']
 // Aux files that belong to a specific model (not shared across sibling models in the same folder).
 const COMPANION_EXTS = ['.mtl', '.bin']
 
@@ -22,8 +27,13 @@ export function isModelFile(file: File): boolean {
   return MODEL_EXTS.includes(extOf(file.name))
 }
 
+/** A motion file (`.bvh`): its own bundle, for the animation import. */
+export function isMotionFile(file: File): boolean {
+  return MOTION_EXTS.includes(extOf(file.name))
+}
+
 /**
- * Group a flat file list into per-model bundles. Each model file (.gltf/.glb/.obj/.fbx) seeds a bundle
+ * Group a flat file list into per-model bundles. Each model file (.gltf/.glb/.obj/.fbx/.ply) seeds a bundle
  * and collects the aux files (buffers/textures/mtl) that belong to it. When several models share a
  * folder, companion files (.mtl/.bin) are matched to the model of the same basename; shared textures
  * still attach to every model. Loose (folderless) selections attach all aux.
@@ -42,9 +52,13 @@ export function groupImportFiles(files: File[]): ImportBundle[] {
     return { file: f, dir: dirOf(path), ext: extOf(path), stem: stemOf(path) }
   })
 
+  // A motion file is complete on its own: one bundle each, claiming no textures or buffers.
+  const motions: ImportBundle[] = infos
+    .filter(i => MOTION_EXTS.includes(i.ext))
+    .map(i => ({ name: i.stem, files: [i.file] }))
   const models = infos.filter(i => MODEL_EXTS.includes(i.ext))
-  const aux = infos.filter(i => !MODEL_EXTS.includes(i.ext))
-  if (models.length === 0) return []
+  const aux = infos.filter(i => !MODEL_EXTS.includes(i.ext) && !MOTION_EXTS.includes(i.ext))
+  if (models.length === 0) return motions
 
   // How many model files sit directly in a given directory (drives companion-file disambiguation).
   const modelsPerDir = new Map<string, number>()
@@ -52,7 +66,7 @@ export function groupImportFiles(files: File[]): ImportBundle[] {
 
   const soleModel = models.length === 1
 
-  return models.map(m => {
+  const bundles = models.map(m => {
     // Only a model at least two levels deep has a parent worth looking sideways from: at depth 1 the
     // parent is the selection root, and `rock/rock.fbx` would swallow `tree/`'s textures. Over-claiming
     // is not free — an image a bundle claims but no material uses is never registered at all.
@@ -69,6 +83,7 @@ export function groupImportFiles(files: File[]): ImportBundle[] {
     }
     return { name: m.stem, files: bundleFiles }
   })
+  return [...bundles, ...motions]
 }
 
 /**

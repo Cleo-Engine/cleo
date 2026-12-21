@@ -7,8 +7,9 @@ Every selection is composed the same way:
 1. **Node Information** — name, ID, node type, child count, **Spawn on start** (when off, the node
    stays dormant until a script calls `spawn()` on it), **Groups** (names it shares with other nodes, comma
    separated: see [Groups](../scripting/node-api.md#groups)), **While paused** (its
-   [process mode](../scripting/lifecycle.md#process-mode-what-runs-while-paused)), **Motion blur** on nodes with
-   geometry, and Delete. Whether a camera rig sees through a node is decided by the collision layer of the Collider it
+   [process mode](../scripting/lifecycle.md#process-mode-what-runs-while-paused)), **Render layers** (the
+   [render layers](scene-authoring.md#render-layers) it and its children are on: As its parent unless set), **Motion
+   blur** on nodes with geometry, and Delete. Whether a camera rig sees through a node is decided by the collision layer of the Collider it
    is in (see [Camera Rig](#cameras)).
 2. **Transform** — position, rotation (degrees), scale. Hidden for screen-space UI, which has no
    meaningful transform.
@@ -42,8 +43,8 @@ for its box is shown shorter (fewer decimals, then `1.2e6`); point at it for the
 | **Model** | Nodes with geometry | Which model asset it came from, and a jump into the model editor. |
 | **Material** | Model nodes, decals | Linked material thumbnail, edit / unlink / create. **One slot per submesh** on a merged import. A decal takes **PBR materials only**: linking any other kind is refused with a message. |
 | **Skeleton** | Nodes that are, or contain, a skinned model | The skeleton asset the character's clips, animators and blend spaces come from, with a ✎ into the rig editor. The list holds only the character's own skeleton and the skeletons it has been retargeted to. **Retarget skeleton…** adds another: pick a skeleton that has clips, check the mapping (**Map bones…** drags bones between the two), and **Use skeleton** saves the mapping on the character's own skeleton and switches it over. Sockets, foot IK and the ragdoll keep following the character's own bones. Under it, **This character** holds the little the character decides for itself; see [This character](#this-character). |
-| **Save** | Any non-UI node | What the game's saves keep of this node. **Saved** keeps its transform, whether it is spawned, its body's motion and its variables, and remembers when it is removed; on a template's root it makes every copy a script instantiates a Saved one. **Saved fields** lists its script's `@save` fields, which are kept whether or not it is Saved. **Custom state** shows when its script has an `onSave`. See [Saving and loading](../scripting/save-game.md). |
-| **NetSync** | Any non-UI node, while Project ▸ NetSync ▸ Online play is on | Whether the game's host sends this node to its players. **Synced** says why when it is automatic (a Character, a Collider with mass, a script with `@synced` fields or `@netcall` methods); otherwise it is a switch, and while off every player sees the node as the level placed it. **Synced fields** and **Netcalls** list what its script sends. See [Options › Project › NetSync](options.md#netsync). |
+| **Save** | Any non-UI node | What the application's saves keep of this node. **Saved** keeps its transform, whether it is spawned, its body's motion and its variables, and remembers when it is removed; on a template's root it makes every copy a script instantiates a Saved one. **Saved fields** lists its script's `@save` fields, which are kept whether or not it is Saved. **Custom state** shows when its script has an `onSave`. See [Saving and loading](../scripting/saves.md). |
+| **NetSync** | Any non-UI node, while Project ▸ NetSync ▸ Online play is on | Whether the application's host sends this node to its players. **Synced** says why when it is automatic (a Character, a Collider with mass, a script with `@synced` fields or `@netcall` methods); otherwise it is a switch, and while off every player sees the node as the level placed it. **Synced fields** and **Netcalls** list what its script sends. See [Options › Project › NetSync](options.md#netsync). |
 | **Socket** | Any non-UI node, when a character with sockets is in reach or the node is already attached | Pins the node to a bone [socket](animation.md#sockets) on a character's skeleton — the sword in the hand: a target (**Nearest character above**, or a specific character) and a socket. |
 | **Behaviors** | Any node | Not in Properties: the separate **Behaviors** panel, with the script slot and that node's values for the script's attributes. See [Scripting workflow](scripting-workflow.md#the-behaviors-panel). |
 | **Collider** | Collider nodes | The rigid body: mass, surface, layers, constraints, and its shapes. See [Collider](physics.md#collider). |
@@ -57,6 +58,12 @@ for its box is shown shorter (fewer decimals, then `1.2e6`); point at it for the
 
 Where the node is, relative to its parent, and the world pose that gives it. **Reset** puts it back at the
 origin, unrotated, at scale 1.
+
+On a camera, **Move to View** puts the camera where the viewport is, looking the same way: fly the view until it
+frames the shot, select the camera, and press it. **Ctrl+Z** puts the camera back. It copies the view of the focused
+pane in a split viewport, and only its position and rotation: the camera keeps its own field of view, so the two frame
+the same shot only when their fields of view match. It is unavailable in Play, where the viewport looks through the
+application's camera. In Simulate it works, and like any edit made then it lasts until Stop.
 
 | Field | Meaning |
 |---|---|
@@ -125,12 +132,132 @@ controls the FOV, the field shows the rig's value instead.
 | **Focus Target** | The node depth of field focuses on, measured along the view axis, in place of the renderer's focus distance. A target that despawns holds the last focus distance. |
 | **Left** / **Right** / **Bottom** / **Top** | An orthographic camera's box, in world units from its centre. |
 
+**Layers** — what the camera draws and what lights it, by [render layer](scene-authoring.md#render-layers), and how
+much of the baked and sky light it sees. A night-vision camera renders Default and an IR layer, is lit by the IR
+layer alone, and turns its Baked and Sky Lighting down, so the moonlit bounce does not show under the IR flood.
+
+| Field | Meaning |
+|---|---|
+| **Renders** | The render layers this camera draws: a node is in its view when the node is on one of them. All layers by default. |
+| **Lit by** | The render layers whose lights light its view: a light lights it when the light is on one of them. Of the directional lights it is lit by, it shades with one, its sun: the first that casts shadows, else the first. All layers by default. |
+| **Baked Lighting** | 0 to 1, how much of the baked light it sees: the light probes' light and reflections, the GI Volumes' and the baked lightmaps'. Only Default-layer lights bake, so a camera lit by other layers turns this down. |
+| **Sky Lighting** | 0 to 1, how much of the sky's light it sees: the sky light and the scene's ambient fill. |
+
 **Post-Processing** — the camera's post chain: the built-in effects and its screen materials, run top
 to bottom. Each pass switches on or off and moves up or down; a built-in can only be switched off,
 never removed, so there is always a row to switch it back on from. **Add screen material…** (or a
 screen material dropped from Assets) appends a [Screen-mode material](models-and-materials.md#custom-materials),
 and **Reset to default order** returns to the renderer's order. Motion blur, auto-exposure and the
 final tonemap are fixed: they run before and after this list.
+
+**Camera preview** — while a camera is selected, a card beside it in the viewport shows what it sees, drawn as the
+application will draw it. The card sits clear of the camera's gizmo, and while the camera is off screen it waits in
+the view's bottom-right corner. Its title bar names the camera and the shape it is drawn at: the shape of the
+viewport the last time you played, or the Play window's size (Options ▸ Publish) when Play runs in a window of its
+own. Switch it off with the eye menu's **Camera preview** row; its Runtime switch shows it in Simulate too.
+
+The card has the camera's lens and shape, its render layers and the lights it is lit by, its post chain and screen
+materials, its own exposure (metered from its own picture, with the exposure volumes round the camera) and its own
+sun shadow. Studio's grid, icons, gizmos and helpers are left out. It differs from Play in these ways:
+
+- It draws nothing that keeps a history from frame to frame: no clouds, volumetric fog, fluid volumes, screen-space
+  reflections or SSIL, and no TAA or motion blur. It is smoothed with FXAA instead.
+- Its sun shadow is one map over the whole view, coarser than the cascades Play draws.
+- Detail levels, terrain detail, texture streaming and the spot and point shadows follow the editing view, so an
+  object only the camera sees can show at lower detail. Foliage follows the camera's own view.
+- It shows the scene, not the application's screen UI. World-space UI panels show.
+- Nodes hidden with **Hide** or **Isolate** stay hidden.
+
+Each card costs about one more scene render a frame while a camera is selected: its `cameraPreview.*` rows in
+Options ▸ Engine ▸ Performance show what.
+
+#### Physical Camera
+
+A camera authored as a real one: a sensor and a lens in millimetres, an aperture, a shutter speed, an ISO, an ND
+filter and a white balance. Each row is a setting a camera body or a lens has, and the picture follows from them:
+
+- **The angle of view** comes from the focal length on the sensor, with the sensor fitted to the screen's shape by
+  **Gate Fit**. A camera rig's **Rig Controls FOV**, and a sequence's FOV curve, zoom the lens.
+- **The exposure** is manual. It comes from the aperture, the shutter speed, the ISO and the ND filter
+  (EV100 = log2(N²/t) − log2(ISO/100) + the ND filter's stops). Nothing is metered while you look through it, and
+  the scene's auto exposure and the exposure volumes do not apply. The defaults (f/8, 1/500 s, ISO 100) come to
+  EV100 15, a sunny day, which is the scene's default exposure.
+- **Depth of field** is the lens's own, whatever the scene's Depth of Field switch says. It uses this lens's focal
+  length, aperture and focus, and the bokeh takes the shape of the iris. The renderer's **Max Blur** still caps it.
+- **Motion blur** lasts as long as the shutter is open, so 1/50 s blurs four times as much as 1/200 s. The scene's
+  Motion Blur switch, and the quality tiers, still turn it on or off.
+- **Vignetting and noise.** The lens's natural vignetting and the sensor's noise at its ISO take the place of the
+  scene's Vignette and Film Grain.
+
+Its Studio camera preview card shows all of this as Play will.
+
+**Sensor** — the sensor or film gate, and how it meets a screen of another shape.
+
+| Field | Meaning |
+|---|---|
+| **Sensor** | A format: full frame, APS-C, Micro Four Thirds, Super 35, IMAX and others. Choosing one sets the size; another size reads Custom. |
+| **Sensor Width** / **Sensor Height** | The sensor's size, in millimetres. A smaller sensor sees less through the same lens, and is noisier at the same ISO. |
+| **Gate Fit** | How the sensor fills a screen of another shape. **Fill** crops it to the screen, as a camera's video mode crops a 3:2 sensor to 16:9. **Overscan** shows all of it. **Horizontal** and **Vertical** match one side. |
+
+**Lens** — the lens on the body.
+
+| Field | Meaning |
+|---|---|
+| **Focal Length** | Millimetres. Longer sees less and magnifies more, with a shallower depth of field at the same aperture. |
+| **Field of View** | The horizontal and vertical angles the lens sees on the screen, in degrees. Read only. |
+| **Widest Aperture** | The lens's largest opening, its smallest f-number (f/1.4 on a fast lens). **Aperture** cannot open further. |
+| **Narrowest Aperture** | The smallest opening it stops down to (f/22). |
+| **Minimum Focus** | The nearest the lens focuses, in metres. |
+| **Aperture Blades** | Blades in the iris, 3 to 16. Out-of-focus highlights take the shape of the opening they leave. |
+| **Rounded Blades** | The blades are curved. The opening is round wide open and grows corners as the lens is stopped down. Straight blades give a polygon at every aperture. |
+| **Anamorphic Squeeze** | An anamorphic lens's squeeze: the picture is this much wider than the sensor, and out-of-focus highlights are ovals. 1 for an ordinary lens. |
+| **Shift X** / **Shift Y** | Lens shift across the sensor, in millimetres, as on a shift lens. **Shift Y** raises the view while the camera stays level, so a building's verticals stay parallel. |
+
+**Focus** — where the lens is focused.
+
+| Field | Meaning |
+|---|---|
+| **Focus Distance** | Where the lens is focused, in metres. |
+| **Focus Target** | The node the lens focuses on instead, measured along the view axis. |
+| **Depth of Field** | The nearest and farthest distances that look sharp. A blur circle under the sensor's diagonal ÷ 1500 counts as sharp. Read only. |
+| **Hyperfocal Distance** | Focused here, everything from half this distance to infinity looks sharp. Read only. |
+
+**Exposure** — how much light the picture is made from.
+
+| Field | Meaning |
+|---|---|
+| **Aperture** | The f-number. Each stop down (f/2.8 to f/4) halves the light and deepens the focus. |
+| **Shutter Speed** | How long the shutter is open, in seconds: type 1/500 or 0.002. Doubling it doubles the light and the motion blur. |
+| **ISO** | The sensor's sensitivity. Doubling it brightens the picture a stop, with more noise. |
+| **ND Filter** | A neutral density filter on the lens, in stops of light it takes away (ND8 is 3). It lets a wide aperture or a slow shutter work in sunlight. |
+| **EV100** | The exposure these settings are set for. 15 is a sunny day, 8 a bright interior, 3 a street at night. Read only. |
+| **Light Meter** | What the camera's meter reads the scene at, and how many stops brighter (+) or darker (−) than that the settings expose it. It reads while the camera is drawn through. Read only. |
+
+**Processing** — what the camera does with the sensor's picture.
+
+| Field | Meaning |
+|---|---|
+| **White Balance** | The colour temperature that comes out white, in kelvin. 3200 K turns tungsten light white and daylight blue; 6500 K leaves colour as it is. |
+| **Vignetting Correction** | The camera's correction of the lens's natural fall-off toward the corners. Off, the corners darken by the cos⁴ law, more on a wide lens. |
+| **Noise Reduction** | How much of the sensor's noise, and its colour, the camera smooths away. |
+
+**Clipping** — the nearest and farthest the renderer draws. These are not camera settings.
+
+| Field | Meaning |
+|---|---|
+| **Near** | The nearest the camera draws, in metres. |
+| **Far** | The farthest it draws. |
+
+**Layers** — what the camera draws and is lit by, as on a [Camera](#camera).
+
+| Field | Meaning |
+|---|---|
+| **Renders** | The render layers this camera draws. All layers by default. |
+| **Lit by** | The render layers whose lights light its view. All layers by default. |
+| **Baked Lighting** | 0 to 1, how much of the baked light it sees. |
+| **Sky Lighting** | 0 to 1, how much of the sky's light it sees. |
+
+**Post-Processing** — the camera's post chain, as on a Camera.
 
 #### Camera Rig
 
@@ -231,8 +358,9 @@ starts at 1500 lm, brightened the same way.
   0.15–0.25, a candle 0.1, a lamp 0), and **Flicker Speed**, roughly how many swells a second. Each light
   wanders on a beat of its own. It changes the intensity only, so a shadowed light keeps its cached shadow
   map. Flames and particle systems that follow the light (**Follow Light**) swell on the same beat.
-- **Shadows** — **Cast Shadows**. The first directional light with it on is the scene's sun, and the
-  renderer fits its shadow cascades around the camera. Spot and point lights get shadow maps of their
+- **Shadows** — **Cast Shadows**. A camera shades with one directional light, its sun: of the directional
+  lights it is lit by (its **Lit by** [render layers](scene-authoring.md#render-layers)), the first with Cast
+  Shadows on, else the first. The renderer fits that sun's shadow cascades around the camera. Spot and point lights get shadow maps of their
   own, reaching as far as the light's range, a few at a time
   ([Spot shadows](rendering.md#spot-shadows), [Point shadows](rendering.md#point-shadows)); any
   beyond that cap go unshadowed. In a 2D scene it casts [2D shadows](tilemap-2d.md#2d-shadows) instead: the
@@ -254,7 +382,9 @@ starts at 1500 lm, brightened the same way.
   the light.
 - **Source** — directional lights: **Angular Radius**, the sun's apparent radius in radians (the
   real sun is 0.00465). It sets how broad the sun's reflection is on smooth surfaces, and softens
-  shadow edges in proportion.
+  shadow edges in proportion. **Drives the Sky** makes this light the one the sky atmosphere, the sky light,
+  the clouds, their shadows and the night follow, in every camera; off on every light, the sky follows the
+  Default layer's sun. Only a light on the Default layer can drive the sky.
 - **2D** — in a 2D scene, point and spot lights: **Height**, how far in front of the art the light hangs, in
   units. A light low over the art rakes across a normal map's bumps and reaches a small circle; a high one lights
   a wider circle more evenly. Lights added in a 2D view start 1.5 in front of the art. Baking does not apply in
@@ -269,8 +399,8 @@ starts at 1500 lm, brightened the same way.
 | **Source Radius** | How big the bulb is, in metres. It spreads the highlight into an image of the source, dimming its peak as much as it widens it: dramatic on polished surfaces, invisible on rough ones. |
 | **Flicker** | How far the intensity wanders, as a share of it: a torch about 0.15 to 0.25, a candle 0.1, a lamp 0. |
 | **Flicker Speed** | Roughly how many swells a second the slowest layer of the flicker makes; faster layers ride on top. |
-| **Cast Shadows** | The first directional light with it on is the scene's sun, whose cascades follow the camera. Spot and point lights get shadow maps of their own (a few at a time, Options ▸ Engine ▸ Renderer). A one-sided area light casts through a spot light's map facing its emitting side, a two-sided one through a point light's cube. In a 2D scene, the Light Occluder 2Ds block the light instead ([2D shadows](tilemap-2d.md#2d-shadows)). |
-| **Bake** | Captured into the light probes. Off, the light still lights the scene live, but no probe sees it: a flashlight, a muzzle flash, a light that moves or switches. |
+| **Cast Shadows** | A camera's sun is the first directional light it is lit by with this on (else the first it is lit by), and its cascades follow the camera. Spot and point lights get shadow maps of their own (a few at a time, Options ▸ Engine ▸ Renderer). A one-sided area light casts through a spot light's map facing its emitting side, a two-sided one through a point light's cube. In a 2D scene, the Light Occluder 2Ds block the light instead ([2D shadows](tilemap-2d.md#2d-shadows)). |
+| **Bake** | Captured into the light probes. Off, the light still lights the scene live, but no probe sees it: a flashlight, a muzzle flash, a light that moves or switches. Only a light on the Default render layer bakes: a light on other layers lights only the cameras lit by them. |
 | **Inner Angle** | The spot light's full-brightness half-angle, in degrees. |
 | **Outer Angle** | The half-angle where it reaches nothing, in degrees; always a little wider than the inner one. Narrowing the cone does not brighten the light. |
 | **Shape** | A rectangle (a ceiling panel, a window, a screen) or a disk (a round downlight), across the light's local X and Y. |
@@ -278,6 +408,7 @@ starts at 1500 lm, brightened the same way.
 | **Height** | Along an area light's local Y, in metres. In a 2D scene, how far in front of the art a point or spot light hangs, in units (its position's Z). |
 | **Two-sided** | Both faces glow, half the lumens each: a hanging tube or a lantern pane. Off, only the front face (the light's forward) does. |
 | **Angular Radius** | The sun's apparent radius in radians (the real sun is 0.00465): how broad its reflection is, and how soft its shadow edges. |
+| **Drives the Sky** | This directional light is the one the sky, the sky light, the clouds and the night follow in every camera. Off on every light, the first directional light on the Default layer drives it (one with Cast Shadows first). Only a Default-layer light can. |
 
 #### Light Probe
 
@@ -370,7 +501,7 @@ neighbouring probes see it differently, and the difference shows as squares of l
 Selecting the volume shows its probes in the viewport, each a small sphere lit by the light it holds,
 from the direction each side of the sphere faces: a probe by a sunlit wall is bright on that side. A
 small red probe is inside geometry and switched off; a small grey one is not captured yet; a probe under
-the ground is not drawn. The debug visibility menu's **GI probes** shows every volume's probes at once.
+the ground is not drawn. Only the selected volume shows its probes.
 
 What a capture sees is the static geometry: models, the landscape, and the trees and bushes painted on it
 (each at its simplest level). Anything a script or a dynamic body moves is left out, and so is grass unless
@@ -395,9 +526,20 @@ What a capture sees is the static geometry: models, the landscape, and the trees
 
 Below the fields, a line gives the capture's progress, then how many probes light and how many are inside
 geometry. **Save bake** saves the finished capture with the project: the scene opens with it instead of
-capturing again, and a published game carries it. A bake taken for another grid, or before the geometry
+capturing again, and a published application carries it. A bake taken for another grid, or before the geometry
 round the volume changed, is refused and the volume captures again; save a new one. **Capture again**
 drops the saved bake and captures every probe again, after the static geometry inside the volume changed.
+
+What counts as a change is the static scenery the probes' rays can reach: the models within the box and
+**Max Ray Distance** round it (moved, added, removed, or given another kind of material), the ground's
+heights there, and the Instanced Models' props and the landscape's plants there. A prop placed or a meadow
+painted farther away changes nothing. (A bake saved before this rule counts the props and plants of the
+whole scene, as it did; Save bake again to take the narrower rule.)
+
+A volume captures only once for each change: the capture it takes in place of a stale bake is kept until
+Studio closes, and lights it again when you press Play, stop, switch tabs or reopen the scene, as long as
+the scenery is still the same. Nothing is written until you **Save bake**: the line under the fields says
+when a volume is lit by that kept capture.
 
 **Baked maps** bake ambient occlusion, texel by texel, for the static models inside the box: the foot of
 a wall, the floor under a crate, the joints between stones, the probes' grid is too coarse for. They darken
@@ -500,7 +642,7 @@ A physically based sky, baked to a cubemap whenever the sun moves, with air and 
 - **Moon** — part of the night sky. It rises opposite the sun, moved by the azimuth and elevation
   offsets, with a phase, size, colour and brightness. Once the sun has set, the scene's directional
   light shines from the moon at **Moonlight (lux)**, shadows included: the moon's own illuminance,
-  whatever the sun's lux is, so the night in Studio is the night in the game. A real full moon
+  whatever the sun's lux is, so the night in Studio is the night in the application. A real full moon
   gives about 0.25 lux; the default 1 is a bright, storybook one. The whole night sky (moonlit air,
   stars, airglow and the disc) follows the moon-to-sun ratio, so with lights in real units an auto
   exposure opens up to a sky that dark rather than the sky lighting the night. A scene saved before
@@ -515,7 +657,7 @@ A physically based sky, baked to a cubemap whenever the sun moves, with air and 
 
 | Field | Meaning |
 |---|---|
-| **Use Scene Directional Light** | The sun follows the scene's first directional light. Off, you point it with **Sun Direction**. |
+| **Use Scene Directional Light** | The sun follows the scene's sky sun: the directional light that Drives the Sky, else the first on the Default render layer (one with Cast Shadows first). Off, you point it with **Sun Direction**. |
 | **Sun Direction** | The direction toward the sun, when it does not follow the scene's light. |
 | **Sun Color** | The sun's colour in the sky. |
 | **Physical Units** | Light the sky with the scene light's own lux, so the sky, the sun disc and their reflections share one scale with what the sun lights. |
@@ -613,7 +755,7 @@ Raymarched clouds: on or off, their opacity, and the groups below, with cloud **
   [Wind](#wind) does, with **Wind Speed** as the altitude wind at that node's Strength 1: its
   Strength scales it, and 0 stills the sky. Without a Wind node the direction set here is used.
   **Detail Wind Factor** makes the detail noise drift faster than the base.
-- **Sky Bake** — **Bake into Sky in Play**: play mode and published games bake the clouds into the
+- **Sky Bake** — **Bake into Sky in Play**: play mode and published applications bake the clouds into the
   sky cubemap at load and draw that as a static texture instead of raymarching every frame. Wind and
   cloud shadows freeze at the bake. The bake paints over the Sky Atmosphere, so without one the
   clouds stay live. **Preview Baked in Studio** shows the bake while authoring, **Re-bake When the
@@ -638,7 +780,7 @@ Raymarched clouds: on or off, their opacity, and the groups below, with cloud **
 | **Curl / Turbulence** | How much the detail swirls. |
 | **Anvil Bias** | How much the tops of tall clouds spread out into anvils. |
 | **Haze Distance** | Metres over which far clouds fade into the sky. |
-| **Use Scene Directional Light** | The clouds are lit by the scene's sun. Off, by a direction and colour of their own. |
+| **Use Scene Directional Light** | The clouds are lit by the scene's sky sun (the directional light that Drives the Sky, else the Default layer's), in every camera. Off, by a direction and colour of their own. |
 | **Sun Direction** | The direction toward the clouds' own sun. |
 | **Sun Color** | The colour of the clouds' own sun. |
 | **Sun Intensity** | How strongly the sun lights the clouds. |
@@ -662,7 +804,7 @@ Raymarched clouds: on or off, their opacity, and the groups below, with cloud **
 | **Wind Direction** | Which way the clouds drift without a Wind node to follow. |
 | **Wind Speed** | How fast the clouds drift, in metres per second. |
 | **Detail Wind Factor** | How much faster the detail noise drifts than the shapes. |
-| **Bake into Sky in Play** | Play and published games bake the clouds into the sky at load and draw that instead of marching them every frame. Wind and cloud shadows freeze at the bake. |
+| **Bake into Sky in Play** | Play and published applications bake the clouds into the sky at load and draw that instead of marching them every frame. Wind and cloud shadows freeze at the bake. |
 | **Preview Baked in Studio** | Show the bake while authoring. |
 | **Re-bake When the Sun Moves** | Bake again during play once the sun has moved about 2°. |
 | **Bake Resolution** | The baked sky's face size. |
@@ -687,7 +829,7 @@ on the rim.
 **Flipbook** — plays the material's maps as an atlas of frames, every map from the same cell: a pool
 spreading, a stain drying. The Creator's liquid FX bake these (see [FX](../creator/fx.md#bake)). Frames
 run left to right and then down from the top row; playback starts at the decal's first update in Play
-and runs on game time, and outside Play the last frame shows. With **Loop** off, the last frame holds.
+and runs on application time, and outside Play the last frame shows. With **Loop** off, the last frame holds.
 
 **Albedo opacity** — the albedo's share of the coverage. Below 1, with a dark base colour, the decal
 darkens what it lands on while its roughness and normal still land whole: wet ground rather than paint.
@@ -708,7 +850,7 @@ darkens what it lands on while its roughness and normal still land whole: wet gr
 | **Animated** | Play the material's maps as a flipbook. |
 | **Columns** / **Rows** | The flipbook's grid of cells. |
 | **Frames** | Cells used, left to right and then down from the top row; at most columns × rows. |
-| **Frame rate** | Frames per second of game time, so slow motion and hit-stop slow it too. |
+| **Frame rate** | Frames per second of application time, so slow motion and hit-stop slow it too. |
 | **Loop** | Off, the last frame holds, as a pool that has settled. |
 | **Blend frames** | Cross-fade each frame into the next. |
 | **Inner colour** | The radial pattern's colour at the centre, its alpha the coverage. |
@@ -908,7 +1050,7 @@ time per cloth each frame; the Performance panel lists it under **Scene** as **c
 | **Wind Response** | How hard the scene's wind pushes it; 0 ignores it. |
 | **Collide With Character** | Keep it outside the limbs of the character it hangs from, using its ragdoll's capsules. |
 
-### Gameplay
+### Logic
 
 **Character** — the body a controller drives. It turns a control intent into velocity and facing and never asks where
 the intent came from, so the same character walks under a player, an AI or a script; control it with
@@ -943,12 +1085,12 @@ Many copies of one model, placed by hand and drawn together (see
 | **Cull distance** | Instances further than this from the camera are not drawn, in metres; 0 draws them at any distance. The node's Draw distance is this. |
 | **Collision** | The one shape every instance stands in: none, or a box, cylinder or sphere shaped with **Edit…**. |
 
-#### Player Spawn
+#### Start Point
 
-Where the player starts. A Player Spawn is an Empty that names a template: when the scene starts (Play, or the
-published game) it makes a copy of that template where it stands, facing its way. Only templates a player can be
+Where the player starts. A Start Point is an Empty that names a template: when the scene starts (Play, or the
+published application) it makes a copy of that template where it stands, facing its way. Only templates a player can be
 made from are offered: ones holding a Controller with Source **Player** that controls a Character, a Character
-Body 2D or a Vehicle inside the template. Every Player Spawn in a scene spawns, unless its **Spawn on start** is
+Body 2D or a Vehicle inside the template. Every Start Point in a scene spawns, unless its **Spawn on start** is
 off: then it waits until a script wakes it. See
 [Spawning the player](../scripting/characters-and-controllers.md#spawning-the-player).
 
@@ -972,15 +1114,15 @@ Near a cylinder's rim or a convex hull's edge it can call a near miss red.
 
 A Sequence node plays a cinematic: a `.sequence` asset's tracks that move a camera along a path, cut
 between cameras, animate properties of other nodes (a UI fade, the time of day, a light) and call script
-methods at given moments. The node keeps its own copy of the sequence (a published game needs no library),
-refreshed whenever the asset is saved. Play it from a script with `Game.playSequence('Name')` or
+methods at given moments. The node keeps its own copy of the sequence (a published application needs no library),
+refreshed whenever the asset is saved. Play it from a script with `App.playSequence('Name')` or
 `node.play()`; while it plays it owns what it drives, and `stop()` puts all of it back. See
-[Sequencer](sequencer.md) and [Sequences](../scripting/scene-and-game.md#sequences).
+[Sequencer](sequencer.md) and [Sequences](../scripting/scene-and-app.md#sequences).
 
 | Field | |
 |---|---|
 | **Timeline** | The sequence asset it plays, its length and tracks. **✎** opens it in Sequencer mode, **✕** unlinks it (the copy keeps playing). Unlinked: pick one, drop one from the Assets tab, or **Edit in Sequencer** to make the copy an asset. |
-| **Autoplay** | Start playing on the first frame of Play or of the published game. Never while editing. |
+| **Autoplay** | Start playing on the first frame of Play or of the published application. Never while editing. |
 | **Slot rows** | One per slot: this scene's node for it, overriding the node the sequence was authored against (shown in brackets), which in turn wins over the slot's name path. |
 
 ### 2D
@@ -1006,6 +1148,9 @@ heightmap import/export. The brushes are in [Landscape mode](terrain.md), not he
 **Sound** — emitter behaviour: spatial or ambient, volume multiplier, loop, and for a spatial sound
 its **Falloff**. The sample's own settings (loudness, loop points, fades, bus, effects) live in the
 [sample editor](audio.md). See [Sound nodes](audio.md#sound-nodes).
+
+**Video** — the video it plays and a **Preview**, where it shows its picture on its parent, playback, its
+**Sound** (bus, volume, spatial) and **Falloff**. See [The Video card](video.md#the-video-card).
 
 ### UI
 

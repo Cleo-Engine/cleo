@@ -21,7 +21,7 @@ export const SCRIPT_ID_VAR = '__scriptId'
 
 // The node types a script may extend from (`class X extends <Base>Node`). Matches the engine's NodeType.
 export type ScriptBaseType =
-  | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'cameraRig'
+  | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'physicalCamera' | 'cameraRig'
   | 'sprite' | 'animatedSprite' | 'landscape' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'sound' | 'character' | 'controller'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'collider' | 'trigger'
@@ -29,7 +29,7 @@ export type ScriptBaseType =
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiKeyCapture'
   | 'tilemap' | 'navMesh' | 'decal' | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume'
   | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps'
-  | 'music' | 'dialogue' | 'face' | 'sequence' | 'vehicle' | 'wheel' | 'playerSpawn'
+  | 'music' | 'dialogue' | 'face' | 'sequence' | 'vehicle' | 'wheel' | 'startPoint' | 'video' | 'uiVideo'
 
 /** The exported base class name for each script base type (what the generated class extends). */
 export const BASE_CLASS: Record<ScriptBaseType, string> = {
@@ -40,6 +40,7 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
   lightProbe: 'LightProbeNode',
   skybox: 'SkyboxNode',
   camera: 'CameraNode',
+  physicalCamera: 'PhysicalCameraNode',
   cameraRig: 'CameraRigNode',
   sprite: 'SpriteNode',
   animatedSprite: 'AnimatedSpriteNode',
@@ -96,12 +97,14 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
   sequence: 'SequenceNode',
   vehicle: 'VehicleNode',
   wheel: 'WheelNode',
-  playerSpawn: 'PlayerSpawnNode',
+  startPoint: 'StartPointNode',
+  video: 'VideoNode',
+  uiVideo: 'UIVideoNode',
 }
 
 export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
   node: 'Node', model: 'Model', instancedModel: 'Instanced Model', light: 'Light', lightProbe: 'Light Probe', skybox: 'Skybox',
-  camera: 'Camera', cameraRig: 'Camera Rig', sprite: 'Sprite', animatedSprite: 'Animated Sprite', landscape: 'Landscape',
+  camera: 'Camera', physicalCamera: 'Physical Camera', cameraRig: 'Camera Rig', sprite: 'Sprite', animatedSprite: 'Animated Sprite', landscape: 'Landscape',
   volumetricClouds: 'Volumetric Clouds', skyAtmosphere: 'Sky Atmosphere', skyLight: 'Sky Light', wind: 'Wind', weather: 'Weather',
   lodGroup: 'LOD Group', sound: 'Sound', character: 'Character', controller: 'Controller',
   camera2D: 'Camera 2D', room2D: 'Room', parallaxLayer: 'Parallax Layer',
@@ -115,7 +118,7 @@ export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
   waterVolume: 'Water', occlusionVolume: 'Occlusion Volume', exposureVolume: 'Exposure Volume',
   volumetricFog: 'Volumetric Fog', fluidVolume: 'Fluid Volume', cloth: 'Cloth', giVolume: 'GI Volume',
   reverbZone: 'Reverb Zone', footsteps: 'Footsteps', face: 'Face', music: 'Music', dialogue: 'Dialogue', sequence: 'Sequence',
-  vehicle: 'Vehicle', wheel: 'Wheel', playerSpawn: 'Player Spawn',
+  vehicle: 'Vehicle', wheel: 'Wheel', startPoint: 'Start Point', video: 'Video', uiVideo: 'UI Video',
 }
 
 /**
@@ -140,7 +143,7 @@ export type ScriptVarSchema = {
    */
   options?: string
   /**
-   * Kept by saves (`SaveGame`, and a scene's memory between visits): declared with a `@save` tag in the
+   * Kept by saves (`Saves`, and a scene's memory between visits): declared with a `@save` tag in the
    * field's doc comment. The build lists these per node as `saveFields`.
    */
   save?: true
@@ -674,7 +677,7 @@ const STARTER_NOTES: Partial<Record<ScriptBaseType, string>> = {
 //
 //   this.drive().speedScale = 0.5     // half speed, whatever is driving
 //
-// A script on a Character is for reacting to what the character does, and for holding game state.`,
+// A script on a Character is for reacting to what the character does, and for holding application state.`,
   controller: `// A script on a Controller: the thing that DRIVES a Character.
 //
 // onThink runs every frame in the scene's control pass, before any node's onUpdate, and LAST within this
@@ -688,7 +691,7 @@ const STARTER_NOTES: Partial<Record<ScriptBaseType, string>> = {
 //
 //   this.drive().speedScale = 0.5     // half speed, whatever is driving
 //
-// A move of the game's own (a dash, a double jump: this.consumeJump(), this.velocity2D) goes in onMove2D,
+// A move of the application's own (a dash, a double jump: this.consumeJump(), this.velocity2D) goes in onMove2D,
 // below, which runs every physics substep so it comes out the same at any frame rate.`,
 }
 
@@ -729,7 +732,7 @@ export function defaultScriptModule(name: string, path?: string): string {
   return `import { Logger } from 'cleo'
 
 // ${name} is a script MODULE: shared code that other scripts import, never attached to a node itself.
-// It is evaluated once per game, so state kept here is shared by every script that imports it.
+// It is evaluated once per application, so state kept here is shared by every script that imports it.
 //
 // Import it from any script by its project path:
 //   import { clamp01, TAU } from '@${where}'

@@ -29,11 +29,11 @@ camera:
 | **Clamp to screen** | A world canvas: keep it inside the screen's edges when what it follows is off screen. |
 | **Hide behind camera** | A world canvas: hide it while what it follows is behind the camera. |
 | **Billboard** | A world canvas: always face the camera. Off, it lies in its node's plane and turns with it. |
-| **Hidden by the world** | A world canvas: drawn into the game's frame while it runs, so a wall or a character in front of it hides it (a nameplate behind a wall), rather than over everything. Its elements still take the pointer and the focus where they show. Needs a page that can draw its own elements: Studio's desktop app and a desktop game turn that on; in a browser that cannot, and with **Clamp to screen**, it draws over the frame as before. In the editor it is drawn over the view, to select and edit. |
+| **Hidden by the world** | A world canvas: drawn into the application's frame while it runs, so a wall or a character in front of it hides it (a nameplate behind a wall), rather than over everything. Its elements still take the pointer and the focus where they show. Needs a page that can draw its own elements: Studio's desktop app and a desktop application turn that on; in a browser that cannot, and with **Clamp to screen**, it draws over the frame as before. In the editor it is drawn over the view, to select and edit. |
 | **Pivot** | A world canvas: the point of it that sits over what it follows, `0` to `1` across its width and height. `0.5, 1` stands it on the point. |
 | **Reference DPR** | With **Constant physical**: the screen density (device pixels per CSS pixel) the layout is authored at. |
 | **Wrap focus** | A screen canvas: the arrow keys and pad wrap round its menu, so Down from the last button comes back to the first. Off, the focus stops at the edge. Tab always wraps. |
-| **Inside safe area** | A screen canvas: lay out inside the screen's safe area, clear of a phone's notch and home bar or a TV's overscan, rather than under them. The published game reads the safe area from the device; UI mode's device frame shows it for the screen chosen. |
+| **Inside safe area** | A screen canvas: lay out inside the screen's safe area, clear of a phone's notch and home bar or a TV's overscan, rather than under them. The published application reads the safe area from the device; UI mode's device frame shows it for the screen chosen. |
 
 A UI element added or dropped outside a root goes into the first screen **Canvas** of the scene or
 template you are editing: never a World UI, a Canvas nested in other UI, or one inside a placed
@@ -52,23 +52,23 @@ A screen canvas scales from a **reference resolution** (default `1920 × 1080`):
 | **Scale with screen** | Scales from the reference resolution, blending width and height by **Match**. |
 | **Constant physical** | Scales to a reference DPI, so a button stays the same physical size. |
 
-*Scale with screen* is what you want for a game HUD. For now, test it by resizing the window: it
+*Scale with screen* is what you want for an application HUD. For now, test it by resizing the window: it
 should scale, not drift.
 
 ### Screen stack
 
-A screen Canvas can be opened as a **screen**, a menu over the game and over other menus, from a
+A screen Canvas can be opened as a **screen**, a menu over the application and over other menus, from a
 script: `UI.screens.push(menu)`, closed with `UI.screens.pop()`. While it is open, the focus moves
-inside the top screen by the UI map (see [Focus](#focus)), and the screen takes from the game what this
+inside the top screen by the UI map (see [Focus](#focus)), and the screen takes from the application what this
 card says, giving each back when it closes. A hidden Canvas is shown while it is open. See
 [UI (scripting) → Screens](../scripting/ui.md#screens).
 
 | Field | Meaning |
 |---|---|
-| **Pauses game** | Pause the game while it is open, and resume when the last screen that paused it closes. A game paused already stays paused. |
-| **Blocks game input** | Turn the game's input maps off while it is open, all but `UI`, and back on after. |
+| **Pauses application** | Pause the application while it is open, and resume when the last screen that paused it closes. An application paused already stays paused. |
+| **Blocks application input** | Turn the application's input maps off while it is open, all but `UI`, and back on after. |
 | **Frees cursor** | Free the mouse while it is open, and capture it again after if it was captured. |
-| **Blocks below** | Take every click over it, so nothing under it (the HUD, the game) is clicked; the touch controls hide. |
+| **Blocks below** | Take every click over it, so nothing under it (the HUD, the application) is clicked; the touch controls hide. |
 | **Close on Cancel** | Close it on the UI map's **Cancel** (Escape, pad B), unless a script cancels the `ui:Cancel` event. |
 | **Initial focus** | The element, by name, that takes the focus when it opens. Empty: the first one that can. |
 
@@ -108,7 +108,7 @@ behind. A script sets it with `node.sizing = 'content'`.
 ## Editing in the viewport
 
 UI mode draws the real UI over the canvas and lets you manipulate it directly. Other authoring modes
-hide it by default, so a HUD does not cover the scene; **Game UI** in the viewport's eye menu shows it
+hide it by default, so a HUD does not cover the scene; **UI** in the viewport's eye menu shows it
 there too. Play always draws it.
 
 In UI mode:
@@ -126,7 +126,7 @@ In UI mode:
 - The **arrow keys** nudge the selection one reference pixel, ten with **Shift**. **Ctrl+G** wraps the
   selection in a transparent **Panel** round it, each element staying where it is. **Ctrl+D** puts the
   copy a little down and right of the original.
-- **H** hides the selection **in the editor only**, to get at what is behind it; the game still shows
+- **H** hides the selection **in the editor only**, to get at what is behind it; the application still shows
   it, and the bar's **hidden** chip (or **Alt+H**) shows it again. An element whose **Lock in viewport**
   is on (or is under one) lets clicks through, as a locked node does in Scene mode.
 - Everything is expressed as offset deltas, and a drag, a nudge or an align undoes in one step.
@@ -147,7 +147,7 @@ The bar at the bottom of the view, in UI mode:
 | **Safe area** | Draws what a phone's notch and home bar, or a TV's overscan, may cover. On screens that have one. |
 | **Zoom** / **Fit** | The frame's zoom, and back to fitted. |
 | **Language** | The language the UI is shown in while you edit it, and Play starts in: one of the project's (Options ▸ Project ▸ Text), or **Pseudo**, every text accented and a third longer, to see what a longer language would cut off. Kept with Studio's preferences. |
-| **Preview** | The pointer as in the game: buttons light up and press under it, and a click selects nothing. No script runs. |
+| **Preview** | The pointer as in the application: buttons light up and press under it, and a click selects nothing. No script runs. |
 | **Align** / **Distribute** | With elements selected: line up their edges or centres (to the parent's, for one alone), or space three or more evenly. |
 
 The **Element** card of a button (and of any element that can take the focus) has a **Preview state**:
@@ -171,7 +171,7 @@ font, an image's texture, a button's label, a widget's range and value. The type
 
 **Layout** — Canvas, World UI, Column, Row, Spacer, Grid, Scroll, List.
 
-**Elements** — Panel, Text, Image, Button.
+**Elements** — Panel, Text, Image, Button, Video.
 
 **Widgets** — Progress, Slider, Toggle, Text Input, Key Capture.
 
@@ -185,7 +185,7 @@ A line or a block of text.
 |---|---|
 | **Text** | What it says. |
 | **Font size** | In UI units. |
-| **Font family** | A CSS font family. Empty: the system sans-serif face, the same in Studio and in the published game. |
+| **Font family** | A CSS font family. Empty: the system sans-serif face, the same in Studio and in the published application. |
 | **Weight** | The font weight, 100 (thin) to 900 (black); 400 is regular. |
 | **Align** | **Left**, **Center** or **Right**. |
 | **Vertical** | **Top**, **Middle** or **Bottom** of its rect. |
@@ -206,7 +206,7 @@ behind it to read (under 4.5 to 1, or 3 to 1 for large text).
 ### Image
 
 A texture drawn in its rectangle. A texture sampled **Nearest** (pixel art) is drawn crisp, pixel for pixel, as the
-game's own sprites show it.
+application's own sprites show it.
 
 | Field | Meaning |
 |---|---|
@@ -214,6 +214,36 @@ game's own sprites show it.
 | **Fit** | How the image fills its rect: **Fill** stretches, **Contain** fits inside, **Cover** fills and crops, **Tile** repeats it at its own size. |
 | **UV rect** | The part of the image it shows, `x`, `y`, `width`, `height` from `0` to `1`: one frame of a sheet. `0, 0, 1, 1` is all of it. |
 | **Slice** | Nine-slice borders in the image's pixels, left, top, right, bottom: the corners keep their size and the edges and middle stretch (or repeat, with **Tile**), so one small frame image makes a panel of any size. All `0`: none. |
+
+### Video
+
+A video playing in its rectangle. The page shows it as a video element in the box, so the browser decodes and draws it
+with the rest of the UI, and in a world panel laid flat it turns with the panel. A panel set to **Hidden by the world**
+draws its elements into the frame as a picture, which a playing video cannot be part of yet: put a [Video
+Screen](video.md#video-screens) in the world instead. Pick its video at the top of the card, or drop one from the
+Assets panel; **Play** previews it while you build, as the application plays it on its own when it starts. It pauses
+with the application unless its process mode keeps it running (a pause menu's background: **Always**). Scripts play,
+pause and seek it like a Video node: see [Video](../scripting/video.md) in the scripting guide.
+
+| Field | Meaning |
+|---|---|
+| **Video** | The video it plays, from the project's videos. |
+| **Preview** | Plays it here, with its sound, and stops it. |
+| **Fit** | How the picture fills its rect: **Contain** shows all of it, letterboxed; **Cover** fills it and crops; **Fill** stretches it. |
+| **Play on start** | Start playing when the scene starts. |
+| **Loop** | Start again at the end. |
+| **Speed** | How fast it plays: `1` as recorded, `0.5` half speed. |
+| **Captions** | Show the video's captions while it plays, when the player has captions on. |
+
+#### Sound
+
+How the video's sound is heard, through the mixer.
+
+| Field | Meaning |
+|---|---|
+| **Muted** | Silent. |
+| **Volume** | Its level in dB, before its bus. |
+| **Bus** | The mixer bus its sound plays on: **UI** by default, so the UI's fader and ducking apply. |
 
 ### Button
 
@@ -269,7 +299,7 @@ With **Sizing: Fit content** it is as tall as its rows.
 ### Scroll
 
 A view of more than fits: its children are laid out on a content area as tall (or wide) as they reach, and it shows
-the part scrolled to, clipping the rest, which takes no clicks either. The mouse wheel scrolls it in the game, and the
+the part scrolled to, clipping the rest, which takes no clicks either. The mouse wheel scrolls it in the application, and the
 focus moving onto an element out of view scrolls it in. A script scrolls it with `scroll`, `scrollBy` and
 `scrollIntoView`.
 
@@ -285,7 +315,7 @@ Put a Column with **Sizing: Fit content** in it for a list.
 A list of entries a script fills from its data (`list.setItems(items, bind)`), each entry a copy of a template: an
 inventory, a save slot list, a shop. It scrolls as a Scroll does; the entries are focusable, so the arrow keys and pad
 walk them, and the one holding the focus is the list's selected item (`ui:Selected`). Entries are made only while the
-game runs, and are never saved.
+application runs, and are never saved.
 
 | Field | Meaning |
 |---|---|
@@ -322,13 +352,14 @@ A handle dragged along a track. Moving it calls `onValueChanged(value)` on its o
 
 ### Toggle
 
-A switch with a label.
+A switch with a label: a check box at its left, then its text. The box is empty, outlined in the label's colour, while
+it is off, and filled with a check mark in the on colour while it is on.
 
 | Field | Meaning |
 |---|---|
 | **Label** | Its text. |
 | **Checked** | Whether it is on. |
-| **On color** / **Off color** | Its tint when on and when off. |
+| **On color** / **Off color** | Its tint when on and when off; the on colour is also its check mark's. |
 
 ### Text Input
 
@@ -348,7 +379,7 @@ A field the player types into.
 A controls menu's "press a key" row. It shows the key or button bound to an input action; clicked, or with Submit
 while it holds the focus, it waits for the next key or button the player presses and binds it in its place, then
 sends `ui:Rebound`. **Escape** or the focus moving on stops the wait. The new binding lasts for the play session; a
-game keeps it by saving `Input.map` (see [Input](../scripting/input.md#rebinding)).
+application keeps it by saving `Input.map` (see [Input](../scripting/input.md#rebinding)).
 
 | Field | Meaning |
 |---|---|
@@ -384,7 +415,7 @@ there: style one button, extract, and point the others at it.
 | **Color** | Its fill, with alpha: a panel's background, a text's colour. On an image only the alpha counts. Column, Row and Spacer start with none. |
 | **Opacity** | How much of it, and of its children, shows. |
 | **Z order** | Sorts it among its siblings: higher draws on top. |
-| **Interactive** | Takes the pointer in the game: presses, drags and hovers (a button draws its hover color). Off, the pointer goes through it. |
+| **Interactive** | Takes the pointer in the application: presses, drags and hovers (a button draws its hover color). Off, the pointer goes through it. |
 | **Clip children** | Cut its children off at its rect. |
 | **Corner radius** | Rounds its corners, in UI units. |
 | **Border width** | Its outline's thickness. `0`: none. |
@@ -445,11 +476,11 @@ A widget's own script can override its handler instead: `onPress()` on a button,
 on a slider, toggle and text input, `onSubmit(value)` on a text input. It runs before the event.
 
 ```ts
-import { UIButtonNode, Game } from 'cleo'
+import { UIButtonNode, App } from 'cleo'
 
 export default class PlayButtonNode extends UIButtonNode {
   public targetScene: string = 'Level 1'
-  onPress() { Game.loadScene(this.targetScene) }
+  onPress() { App.loadScene(this.targetScene) }
 }
 ```
 
@@ -466,7 +497,7 @@ using the same layout maths the runtime uses. Two ship by default: a movement st
 button.
 
 They are previewed in Options ▸ Project ▸ Input, live in Play, and drawn only on a phone or tablet, once
-the game reads an action one of them drives. There is no separate "is touch enabled" switch to keep in sync.
+the application reads an action one of them drives. There is no separate "is touch enabled" switch to keep in sync.
 
 Bind them like any other input source; see [Input](input.md).
 
@@ -480,7 +511,7 @@ whole when it is shown, as it always did.
 
 ## Pause menus
 
-Open a pause menu as a screen with **Pauses game** on: `UI.screens.push(menu)` pauses the game,
+Open a pause menu as a screen with **Pauses application** on: `UI.screens.push(menu)` pauses the application,
 turns its input off, frees the cursor and runs the menu's script while paused (`processMode =
 'always'`), and `UI.screens.pop()` gives all of it back. The menu's buttons are then played with the
 keys and a pad as well as the mouse. Opening a menu by hand still works: give its script

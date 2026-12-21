@@ -191,7 +191,7 @@ are all cheap to check once.
 ```ts
 export default class PlayButtonNode extends UIButtonNode {
   public targetScene: string = 'Level 1'
-  onPress() { Game.loadScene(this.targetScene) }
+  onPress() { App.loadScene(this.targetScene) }
 }
 ```
 
@@ -199,10 +199,10 @@ export default class PlayButtonNode extends UIButtonNode {
 
 ```ts
 public togglePause(): void {
-  Game.togglePause()
-  if (Game.isPaused) { Input.enableMap('UI');  Input.disableMap('Gameplay') }
+  App.togglePause()
+  if (App.isPaused) { Input.enableMap('UI');  Input.disableMap('Gameplay') }
   else               { Input.enableMap('Gameplay'); Input.disableMap('UI') }
-  this.findNode('PauseMenu')?.[Game.isPaused ? 'spawn' : 'despawn']()
+  this.findNode('PauseMenu')?.[App.isPaused ? 'spawn' : 'despawn']()
 }
 ```
 
@@ -252,7 +252,7 @@ Every trap in these docs, in one place.
 - **`onTrigger` fires on every new contact.** Latch it. For presence use `onTriggerEnter`/`onTriggerExit`.
 - **Dormant nodes leave every typed scene list** but stay findable by name and id.
 - **`Scene.dispose()` frees GPU and physics resources.** Never call it on a scene you are keeping.
-- **Game time is not wall-clock time** — the frame delta is clamped at `0.1 s`. Multiply every per-frame rate by `delta`; physics already runs on the same clock.
+- **Application time is not wall-clock time** — the frame delta is clamped at `0.1 s`. Multiply every per-frame rate by `delta`; physics already runs on the same clock.
 
 ### Input and control
 
@@ -309,4 +309,4 @@ Every trap in these docs, in one place.
 
 ## See also
 
-[Scripting guide](README.md) · [Third-person character](third-person-character.md) · [Dungeon](../../examples/dungeon/docs/SOULS_DEMO.md)
+[Scripting guide](README.md) · [Third-person character](third-person-character.md)

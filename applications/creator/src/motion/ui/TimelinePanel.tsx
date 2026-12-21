@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, CloseIcon, Collapsable, NumberInput, Select, Toggle } from '@cleo/app-kit/ui';
-import { TransportBar, clampZoom, fitZoom, formatTick, rulerTicks, timeToX, xToTime, zoomStep } from '@cleo/app-kit/timeline';
+import {
+  TransportBar, clampZoom, fitZoom, formatTick, isAdditive, pressSelection, rulerTicks, startPointerDrag, timeToX, useTimelineNavigation,
+  xToTime, zoomStep,
+} from '@cleo/app-kit/timeline';
 import { promptDialog } from '@cleo/app-kit/feedback/dialogStore';
 import {
   BUILTIN_PRESETS, cloneCurve, evalBlend, presetOf, storeSavedPresets, toKeys, type BlendCurve, type BlendPreset,
@@ -24,8 +27,10 @@ import { rateLabel } from '../reference/videoDoc';
 //   transport  to the start, a frame back, play, a frame forward, to the end, loop, speed, the timecode
 //              (and the reference video's own frame number): reference/transport.ts is the clock
 //   video      the reference clip (VideoLane.tsx), when the motion has one: slide it, trim it
-//   keys       a posed frame. Click one to go to it, drag to retime, Delete to remove; double-click the
-//              track to key the in-between there; drop a library pose on it to put that pose there.
+//   keys       a posed frame. Click one to go to it, drag to retime, Delete to remove; Ctrl + click picks
+//              several, which then drag and delete together; double-click the track to key the in-between
+//              there; drop a library pose on it to put that pose there.
+//   the view   the wheel zooms about the pointer; a right-drag, a sideways wheel or Shift + wheel pans.
 //   Easing     (an Advanced switch) the BLEND into each key -- the curve followed from the pose before, drawn
 //              across the gap (a step is a hold, a bump over the top line an overshoot, a wobble a spring)
 //              -- and one lane per body part (parts.ts); click one to shape it on the right.
@@ -103,6 +108,11 @@ export function TimelinePanel() {
   const width = x(end) + 120;
   const height = top + TRACK_H + (easing ? LANE_H + parts.length * PART_H : 0);
   const sel = keys.find(k => k.id === keyId) ?? null;
+  // The keys picked: the one posed (`keyId`), and with Ctrl + click others with it. A key picked anywhere else (posing
+  // one, the viewport) is picked alone.
+  const [picked, setPicked] = useState<string[]>([]);
+  const chosen = keyId && keys.some(k => k.id === keyId)
+    ? (picked.includes(keyId) ? picked.filter(id => keys.some(k => k.id === id)) : [keyId]) : [];
 
   const fit = () => {
     const w = scrollRef.current?.clientWidth ?? 600;
@@ -110,6 +120,30 @@ export function TimelinePanel() {
   };
   // The first time the panel opens on a motion that does not fit, fit it.
   useLayoutEffect(() => { if (x(end) > (scrollRef.current?.clientWidth ?? Infinity)) fit(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The wheel zooms about the pointer (the time under it stays under it, once the lanes are laid out at the new zoom), a
+  // right-drag pans. Several wheel events can come before the render: the time under the pointer is the first one's.
+  const zoomRef = useRef(pxPerSec);
+  zoomRef.current = pxPerSec;
+  const zoomAnchor = useRef<{ t: number; x: number } | null>(null);
+  useTimelineNavigation(scrollRef, {
+    zoom: (deltaY, clientX) => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const left = el.getBoundingClientRect().left;
+      const next = zoomStep(zoomRef.current, deltaY);
+      if (next === zoomRef.current) return;
+      zoomAnchor.current = { t: zoomAnchor.current?.t ?? xToTime(clientX, left, el.scrollLeft, zoomRef.current, GUTTER), x: clientX - left };
+      zoomRef.current = next;
+      setPxPerSec(next);
+    },
+    pan: dx => { if (scrollRef.current) scrollRef.current.scrollLeft += dx; },
+  });
+  useLayoutEffect(() => {
+    const el = scrollRef.current, a = zoomAnchor.current;
+    zoomAnchor.current = null;
+    if (el && a) el.scrollLeft = Math.max(0, timeToX(a.t, pxPerSec, GUTTER) - a.x);
+  }, [pxPerSec]);
 
   // The playhead (and its dot on the blend lane) follow the stage every frame, without re-rendering.
   useEffect(() => {
@@ -142,30 +176,53 @@ export function TimelinePanel() {
   const select = (k: MotionKey) => { setKeyId(k.id); setView('motion'); transport.pause(); transport.seek(k.time); };
   /** The playhead to `t` (snapped), paused there. */
   const goTo = (t: number) => { setView('motion'); transport.pause(); transport.seek(snap(Math.max(0, t))); };
-  const removeKey = (id: string) => {
-    if (docRef.current.keys.length <= 1) return;
-    setDoc(dropKey(docRef.current, id), 'Delete key');
-    if (keyId === id) setKeyId(null);
+  /** Delete the keys (never the last one left), as one step. */
+  const removeKeys = (ids: readonly string[]) => {
+    let next = docRef.current;
+    for (const id of ids) next = dropKey(next, id);
+    if (next === docRef.current) return;
+    setDoc(next, ids.length > 1 ? 'Delete keys' : 'Delete key');
+    if (keyId && ids.includes(keyId)) setKeyId(null);
+    setPicked([]);
   };
+  const removeKey = (id: string) => removeKeys([id]);
+  /**
+   * A press on a key: it alone, or with Ctrl the picked keys with it added (or taken out); a press on a picked one keeps
+   * them all. A drag then retimes them all by the same time; a click (no drag) on one of several picks it alone.
+   */
   const dragChip = (e: React.PointerEvent, k: MotionKey, index: number) => {
+    if (e.button !== 0) return;
     e.stopPropagation();
+    const additive = isAdditive(e);
+    const ids = pressSelection(chosen, k.id, additive);
+    setPicked(ids);
+    // Ctrl took it out: the last picked is the one posed, and nothing drags.
+    if (!ids.includes(k.id)) { setKeyId(ids[ids.length - 1] ?? null); return; }
     select(k);
-    // The first key starts the motion: it stays at 0.
-    if (index === 0) return;
-    const startX = e.clientX, t0 = k.time;
-    let moved = false;
-    const move = (ev: PointerEvent) => {
-      if (!moved && Math.abs(ev.clientX - startX) < 3) return;
-      moved = true;
-      const time = Math.max(1 / fps, snap(t0 + (ev.clientX - startX) / pxPerSec));
-      patchKey(k.id, { time }, 'Retime key', `retime:${k.id}`);
-      transport.seek(time);
-    };
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    // The first key starts the motion: it stays at 0, and does not drag the others (a press on it is a click).
+    if (index === 0) { if (!additive) setPicked([k.id]); return; }
+    const first = docRef.current.keys[0]?.id;
+    const from = new Map(docRef.current.keys.map(x => [x.id, x.time]));
+    const moving = ids.filter(id => id !== first && from.has(id));
+    const t0 = k.time;
+    startPointerDrag(e, {
+      onMove: dx => {
+        if (moving.length < 2) {
+          const time = Math.max(1 / fps, snap(t0 + dx / pxPerSec));
+          patchKey(k.id, { time }, 'Retime key', `retime:${k.id}`);
+          transport.seek(time);
+          return;
+        }
+        // The pressed key snaps; the others keep their distance from it, none before the first frame.
+        const dt = Math.max(snap(t0 + dx / pxPerSec) - t0, 1 / fps - Math.min(...moving.map(id => from.get(id)!)));
+        setKeys(docRef.current.keys.map(x => (moving.includes(x.id) ? { ...x, time: from.get(x.id)! + dt } : x)), 'Retime keys', `retime:${moving.join(',')}`);
+        transport.seek(t0 + dt);
+      },
+      onEnd: (moved, ev) => { if (!moved && !isAdditive(ev) && ids.length > 1) setPicked([k.id]); },
+    });
   };
   const scrubFrom = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
     const go = (clientX: number) => scrub(Math.min(end, snap(tAt(clientX))));
     go(e.clientX);
     const move = (ev: PointerEvent) => go(ev.clientX);
@@ -175,12 +232,7 @@ export function TimelinePanel() {
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (editable(e.target)) return;
-    if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); removeKey(sel.id); }
-  };
-  const onWheel = (e: React.WheelEvent) => {
-    if (!e.ctrlKey) return;
-    e.preventDefault();
-    setPxPerSec(p => zoomStep(p, e.deltaY));
+    if ((e.key === 'Delete' || e.key === 'Backspace') && chosen.length) { e.preventDefault(); removeKeys(chosen); }
   };
 
   // --- The ruler's ticks ---
@@ -221,9 +273,8 @@ export function TimelinePanel() {
                 onClick={keyFromFrame}>Key this frame</Button>
         <div className='flex-1' />
         <Toggle label='Easing' checked={easing} onChange={setEasing} />
-        <span className='text-ui-xs text-dim'>Ctrl+wheel zooms</span>
-        <Button size='sm' onClick={() => setPxPerSec(p => clampZoom(p / 1.4))} title='Zoom out'>−</Button>
-        <Button size='sm' onClick={() => setPxPerSec(p => clampZoom(p * 1.4))} title='Zoom in'>+</Button>
+        <Button size='sm' onClick={() => setPxPerSec(p => clampZoom(p / 1.4))} title='Zoom out (or the wheel; a right-drag pans)'>−</Button>
+        <Button size='sm' onClick={() => setPxPerSec(p => clampZoom(p * 1.4))} title='Zoom in (or the wheel; a right-drag pans)'>+</Button>
         <Button size='sm' onClick={fit} title='Fit the motion in the panel'>Fit</Button>
       </div>
       <div className='flex min-h-0 flex-1'>
@@ -239,7 +290,7 @@ export function TimelinePanel() {
               {easing && label('Easing', LANE_H, undefined, () => setPartId(null), !selPart)}
               {easing && parts.map(p => <div key={p.id}>{label(p.name, PART_H, p.color, () => setPartId(p.id), p.id === selPart?.id)}</div>)}
             </div>
-            <div ref={scrollRef} className='relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden' onWheel={onWheel}>
+            <div ref={scrollRef} className='relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden'>
               <div className='relative' style={{ width, height }}>
                 {/* Ruler */}
                 <div className='absolute inset-x-0 top-0 cursor-ew-resize border-b border-border bg-surface-raised'
@@ -279,7 +330,7 @@ export function TimelinePanel() {
                 )}
                 {/* Keys */}
                 <div className='absolute inset-x-0' style={{ top, height: TRACK_H }}
-                     onPointerDown={e => { if (e.target === e.currentTarget) goTo(tAt(e.clientX)); }}
+                     onPointerDown={e => { if (e.target === e.currentTarget && e.button === 0) goTo(tAt(e.clientX)); }}
                      onDoubleClick={e => { goTo(tAt(e.clientX)); keyFromFrame(); }}
                      onDragOver={e => { if (e.dataTransfer.types.includes(POSE_DRAG_TYPE)) e.preventDefault(); }}
                      onDrop={e => {
@@ -292,8 +343,8 @@ export function TimelinePanel() {
                      title='Click to go to a frame · double-click to key it as it is · drop a library pose to put it there'>
                   {keys.map((k, i) => (
                     <div key={k.id} onPointerDown={e => dragChip(e, k, i)} onDoubleClick={e => e.stopPropagation()}
-                         title={`${poseName(k.poseId)} at ${k.time.toFixed(2)} s · click to pose it${i ? ' · drag to retime' : ' · the first key starts the motion'}`}
-                         className={`absolute top-1 flex h-[26px] -translate-x-1/2 items-center gap-1 rounded px-1.5 text-ui-xs text-black shadow ${i ? 'cursor-grab' : 'cursor-pointer'} ${k.id === sel?.id ? 'ring-2 ring-fg' : ''}`}
+                         title={`${poseName(k.poseId)} at ${k.time.toFixed(2)} s · click to pose it${i ? ' · drag to retime' : ' · the first key starts the motion'} · Ctrl + click to pick several`}
+                         className={`absolute top-1 flex h-[26px] -translate-x-1/2 items-center gap-1 rounded px-1.5 text-ui-xs text-black shadow ${i ? 'cursor-grab' : 'cursor-pointer'} ${chosen.includes(k.id) ? 'ring-2 ring-fg' : ''}`}
                          style={{ left: x(k.time), background: poseColor(poseIndex(k.poseId)), maxWidth: 140 }}>
                       <span className='truncate'>{poseName(k.poseId)}</span>
                     </div>
@@ -308,7 +359,7 @@ export function TimelinePanel() {
                     const x0 = x(keys[i - 1].time), w = x(k.time) - x0;
                     const selected = k.id === sel?.id && !selPart;
                     return (
-                      <g key={k.id} className='cursor-pointer' onPointerDown={() => { setKeyId(k.id); setPartId(null); }}>
+                      <g key={k.id} className='cursor-pointer' onPointerDown={e => { if (e.button === 0) { setKeyId(k.id); setPartId(null); } }}>
                         <rect x={x0} y={2} width={Math.max(1, w)} height={LANE_H - 4} rx={3} fill='currentColor'
                               className={selected ? 'text-primary' : 'text-surface-raised'} fillOpacity={selected ? 0.18 : 0.6} />
                         <path d={blendPath(k.blend, x0, w, laneY)} fill='none' stroke={poseColor(poseIndex(k.poseId))} strokeWidth={selected ? 2.5 : 1.75} />
@@ -332,7 +383,7 @@ export function TimelinePanel() {
                             const x0 = x(keys[i - 1].time + resolved[i - 1].offset), w = Math.max(1, x(k.time + r.offset) - x0);
                             const selected = k.id === sel?.id && p.id === selPart?.id;
                             return (
-                              <g key={k.id} className='cursor-pointer' onPointerDown={() => { setKeyId(k.id); setPartId(p.id); }}>
+                              <g key={k.id} className='cursor-pointer' onPointerDown={e => { if (e.button === 0) { setKeyId(k.id); setPartId(p.id); } }}>
                                 <title>{`${p.name} into ${poseName(k.poseId)}: ${r.overridden ? 'this key’s own blend' : 'inherited'}`}</title>
                                 <rect x={x0} y={1} width={w} height={PART_H - 2} rx={2} fill='currentColor'
                                       className={selected ? 'text-primary' : 'text-surface-raised'} fillOpacity={selected ? 0.25 : 0.35} />

@@ -1,6 +1,6 @@
 // The Volumetric fog feature (catalog id `volumetricFog`): fog volumes lit by the sun and the local lights, froxel by
-// froxel (and the rain's haze, which is one). Installed by the full engine (src/modules/all.ts); a published game
-// built with it loads it as a chunk of its own (src/modules/loaders.ts).
+// froxel (and the rain's haze, which is one). Installed by the full engine (src/modules/all.ts); a published
+// application built with it loads it as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { VolumetricFogNode } from "../../core/scene/nodes/volumetricFogNode";

@@ -11,7 +11,7 @@ The approach: a handful of poses per motion, with code doing the in-betweening.
 
 The figure is the Editor's **mannequin** until you give it a [character](#characters) of your own: any
 rigged model, dropped on the viewport, or a static one, which [Rig mode](#rig) gives a skeleton. Every humanoid
-in a project that retargets from the mannequin, such as the Valley's knights, can play what you make on it.
+in a project that retargets from the mannequin can play what you make on it.
 
 Clip events (a `hit`, a `footstep`) are not made here: they belong to the clip, and the Editor's clip
 player sets them. They survive every change you make to the motion afterwards.
@@ -132,10 +132,12 @@ playhead is the frame the figure shows, and the frame a drag poses.
 | **Pose a frame** | Go to it and drag the figure. On a key the key changes; between keys a key is made there, holding the figure as the motion had it. |
 | **Go to a key** | Click it. The figure shows its pose, ready to change. |
 | **Retime** | Drag a key. Keys snap to frames (a reference video's own frames, when it has them); the first key stays at 0. |
+| **Pick several keys** | **Ctrl** + click (**Cmd** on a Mac) adds a key to the picked ones, or takes it out. Dragging one of them retimes them all by the same time; **Delete** deletes them all. |
 | **Key this frame** | Makes a key at the playhead, holding the figure as it is there. Double-click the track does the same where you click. |
 | **Use a library pose** | Drag it from the [Library](#library) onto the track. |
 | **Delete a key** | **Delete**, or **Delete** beside it. The last key cannot go. |
-| **Zoom** | **Ctrl + wheel**, **−** / **+**, or **Fit**. |
+| **Zoom** | The wheel, about the pointer; **−** / **+**, or **Fit**. |
+| **Pan** | A right-drag along the timeline, a sideways swipe or **Shift** + wheel. |
 
 The timeline always runs a second past the last key (two seconds at least), so there is room to go on, and
 to the end of the reference video when that is later. Between keys the figure shows the plain blend of the
@@ -883,8 +885,7 @@ its own **first frame**. Make the first key the neutral pose (no bone turned), s
 it, and end on the neutral pose again, so the layer adds nothing at either end. Keep **Life** at `0`: a drift
 would be added too. A hit flinch from the front: neutral at `0`, the chest thrown back and the head lagging at
 `0.08` s eased out, a small overshoot forward at `0.25` s, neutral again with a spring by `0.6` s; its left and
-right versions are one **Mirror** apart. The Sandbox's hit reactions are made this way (see
-[Sandbox: hit reactions](../studio/sandbox-example.md#hit-reactions)).
+right versions are one **Mirror** apart.
 
 A character reaches every linked project's `/Creator/Characters/<name>` folder by itself, with no save step. Its
 visible clips become one animation asset each, on the rig of its skeleton. Hiding or deleting a clip

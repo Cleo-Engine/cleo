@@ -3,6 +3,7 @@ import { MorphState, MorphWeights } from "../../../animation/morphState";
 import { morphBoundsGrowth } from "../../../animation/morphTargets";
 import { AnimationMapping, AnimationStateMachine, Animator } from "../../../animation/animator";
 import { Model, submeshOfTriangle, type Submesh } from "../../../graphics/model";
+import type { Mesh } from "../../../graphics/mesh";
 import { drawRanges, rangeBounds } from "../../../graphics/modelSplit";
 import { ShaderManager } from "../../../graphics/systems/shaderManager";
 import { geometryAttributesFor } from '../../../graphics/rhi/vertexLayouts';
@@ -17,6 +18,13 @@ import { Node } from "./node";
 import type { SkinnedCloth } from "../../../physics/cloth/skinnedCloth";
 import { featureFactory } from "../../features/registry";
 import type { NodeType } from "./nodeType";
+import { ContentReveal } from "./contentSource";
+import { boundTextureSlot, type BoundAssetAccess, type BoundAssetRequest, type BoundAssetState, type BoundAssetTarget, type BoundModelOptions } from "../boundAsset";
+import { BoundTextureSlots } from "../boundTextureSlots";
+import type { Material } from "../../../graphics/material";
+
+/** What the parts a Data Binding shows in a Model node are named (runtime children: never saved, not listed in Studio's tree). */
+export const URL_PART_PREFIX = '__content_part__';
 
 /**
  * How far a skinned model's bind-pose bounds are inflated, as a CULLING margin: the mesh deforms on the
@@ -37,20 +45,28 @@ export interface ModelGeometryHit {
     submesh: number;
 }
 
-/** Per skin: where its mesh's raw vertices are DRAWN at rest, or null when that is where they sit. */
-const bindToModel = new WeakMap<Skin, mat4 | null>();
+/** Per skin, per joint: where its mesh's raw vertices are DRAWN at rest, or null when that is where they sit. */
+const bindToModel = new WeakMap<Skin, Map<number, mat4 | null>>();
 
 /**
- * The transform a skin applies to its mesh at rest: the first joint's rest global (its node transforms
- * multiplied down from the top of the hierarchy, as the animator accumulates them) times its inverse
- * bind matrix. Identity for most models; not for an export whose mesh sits in other units than its
- * skeleton -- a glTF converted from an FBX can keep centimetre vertices under a 0.01 armature node -- whose
- * raw vertex bounds would otherwise cull the drawn mesh from where it is not.
+ * The transform a skin applies to its mesh at rest through joint `jointIndex`: that joint's rest global (its node
+ * transforms multiplied down from the top of the hierarchy, as the animator accumulates them) times its inverse
+ * bind matrix. Identity for most models; not for an export whose mesh sits in other units than its skeleton -- a
+ * file converted between formats can keep centimetre vertices under a 0.01 armature node -- whose raw vertex
+ * bounds would otherwise cull the drawn mesh from where it is not.
+ *
+ * Every joint a vertex follows holds the same matrix at rest, but a joint none follows need not: pass the
+ * mesh's {@link AnimatedModel.restJoint}, never a fixed 0. A skeleton rooted at an unweighted joint with an
+ * identity inverse bind keeps the armature's 0.01 in joint 0's matrix, which measured the mesh a hundred times
+ * smaller than it is drawn.
  */
-export function skinRestTransform(skin: Skin | null | undefined): mat4 | null {
+export function skinRestTransform(skin: Skin | null | undefined, jointIndex = 0): mat4 | null {
     if (!skin?.joints.length) return null;
-    if (bindToModel.has(skin)) return bindToModel.get(skin)!;
-    const joint = skin.joints[0];
+    const joint = skin.joints[jointIndex] ?? skin.joints[0];
+    const key = skin.joints[jointIndex] ? jointIndex : 0;
+    let perJoint = bindToModel.get(skin);
+    if (!perJoint) bindToModel.set(skin, perJoint = new Map());
+    if (perJoint.has(key)) return perJoint.get(key)!;
     const chain: number[] = [];
     for (let n: number | undefined = joint.nodeIndex; n !== undefined && chain.length < 256; n = skin.nodeParents?.get(n)) chain.unshift(n);
     const m = mat4.create();
@@ -65,7 +81,7 @@ export function skinRestTransform(skin: Skin | null | undefined): mat4 | null {
     let valid = true;
     for (let i = 0; i < 16; i++) if (!Number.isFinite(m[i])) { valid = false; break; }
     const out = identity || !valid ? null : m;
-    bindToModel.set(skin, out);
+    perJoint.set(key, out);
     return out;
 }
 
@@ -73,8 +89,15 @@ export function skinRestTransform(skin: Skin | null | undefined): mat4 | null {
  * The renderable node: a `Model` or `AnimatedModel` plus its animator, physics bounds and BVH.
  */
 
-export class ModelNode extends Node {
+export class ModelNode extends Node implements BoundAssetTarget {
     private _model: Model | AnimatedModel;
+    /** When the content a Data Binding asked for first showed, and its events. */
+    public readonly contentReveal = new ContentReveal();
+    /** What a Data Binding child shows in it (src/remote/boundModelContent.ts): runtime parts, never saved. */
+    private _boundParts: Node[] = [];
+    private _boundState: BoundAssetState | null = null;
+    /** A Data Binding in asset mode loads models into it. */
+    public readonly boundAssetKind = 'model' as const;
     private _initialized: boolean;
     // Material type the mesh VAO/vertex data were last built for. basic and default/pbr use different
     // vertex attribute layouts, so a type change forces a rebuild — see the `initialized` getter.
@@ -131,16 +154,22 @@ export class ModelNode extends Node {
 
         const geometry = this._model.geometry;
         this._vertexAttributes = attributes;
-        this._model.mesh.create(geometry.getData(attributes), geometry.vertexCount, geometry.indices);
-        // The lightmap uvs in a buffer of their own (Mesh.lightmapBuffer): read by the static G-buffer only.
-        this._model.mesh.setLightmapUVs(geometry.hasLightmapUVs ? geometry.lightmapUVs : null);
+        const upload = (mesh: Mesh) => {
+            mesh.create(geometry.getData(attributes), geometry.vertexCount, geometry.indices);
+            // The lightmap uvs in a buffer of their own (Mesh.lightmapBuffer): read by the static G-buffer only.
+            mesh.setLightmapUVs(geometry.hasLightmapUVs ? geometry.lightmapUVs : null);
+        };
+        // A shared geometry (SharedGeometry) is uploaded once per vertex layout, by the first model to draw it.
+        const model = this._model;
+        if (!(model instanceof Model && model.bindSharedMesh(attributes.join(','), upload))) upload(model.mesh);
         this._initialized = true;
         this._initializedType = this._model.material.type;
         this._initializedGeometry = this._model.geometryVersion;
     }
 
     protected _serializePayload(): any {
-            const model = this._model.serialize()
+            // Its own materials, never the copies a bound texture shows through.
+            const model = this._boundTextureSlots ? this._boundTextureSlots.withOriginals(() => this._model.serialize()) : this._model.serialize();
             let animationMappings: AnimationMapping[] | null = null;
             let stateMachine: AnimationStateMachine | null = null;
             if (this._animator) {
@@ -300,7 +329,8 @@ export class ModelNode extends Node {
         // Rebuilt when the data is replaced (an edit, a model rebuilt in place).
         if (!this._skinnedCloth || this._skinnedClothSource !== data) {
             this._skinnedCloth?.step(delta, false);
-            // The Cloth feature simulates them (src/modules/cloth); a game built without it leaves them at rest.
+            // The Cloth feature simulates them (src/modules/cloth); an application built without it leaves them at
+            // rest.
             const make = featureFactory<(model: ModelNode, data: unknown) => SkinnedCloth>('skinnedCloth');
             if (!make) return;
             this._skinnedCloth = make(this, data);
@@ -409,7 +439,8 @@ export class ModelNode extends Node {
      * {@link skinRestTransform}).
      */
     private _boundsTransform(): mat4 {
-        const rest = this._model instanceof AnimatedModel ? skinRestTransform(this._model.skin) : null;
+        const model = this._model;
+        const rest = model instanceof AnimatedModel ? skinRestTransform(model.skin, model.restJoint) : null;
         return rest ? mat4.multiply(ModelNode._boundsScratch, this.worldTransform, rest) : this.worldTransform;
     }
 
@@ -464,12 +495,14 @@ export class ModelNode extends Node {
 
     /**
      * The transform the GPU carries this model's raw vertices by: the world matrix, and for a skinned model the
-     * skin's matrix as the animator holds it (the first joint's; at rest every joint holds the same one).
-     * Exact for a static model and for a skinned one at rest or unposed -- the pose a model tab shows -- and
-     * a rigid approximation of a posed one.
+     * skin's matrix as the animator holds it -- that of the joint carrying most of the mesh
+     * ({@link AnimatedModel.restJoint}; at rest every joint a vertex follows holds the same one, an unweighted
+     * root need not). Exact for a static model and for a skinned one at rest or unposed -- the pose a model tab
+     * shows -- and a rigid approximation of a posed one.
      */
     public drawnTransform(out: mat4 = mat4.create()): mat4 {
-        const bone = this._model instanceof AnimatedModel ? this._animator?.getFinalBoneMatrices()[0] : undefined;
+        const model = this._model;
+        const bone = model instanceof AnimatedModel ? this._animator?.getFinalBoneMatrices()[model.restJoint] : undefined;
         return bone ? mat4.multiply(out, this.worldTransform, bone) : mat4.copy(out, this.worldTransform);
     }
 
@@ -572,6 +605,71 @@ export class ModelNode extends Node {
      */
     public dispose(): void {
         this._model.dispose();
+        this.replaceBoundParts([]);
+    }
+
+    // ---- What a Data Binding shows in it ------------------------------------------------------------------------
+
+    /** Where the content a binding asked for is (null: none asked for). */
+    public get boundAssetState(): BoundAssetState | null { return this._boundState; }
+    /** The parts showing what a binding asked for. */
+    public get boundParts(): readonly Node[] { return this._boundParts; }
+
+    /** Load the model a binding asked for and show it (see BoundAssetTarget). Loaded on demand. */
+    public applyBoundAsset(request: BoundAssetRequest<unknown>, signal: AbortSignal, access?: BoundAssetAccess): Promise<void> {
+        // A texture for a slot of its material (BoundTextureOptions), else a model shown as its parts.
+        if (boundTextureSlot(request)) {
+            if (this._boundParts.length) this.replaceBoundParts([]);
+            return import('../../../remote/boundTextureContent').then(m => m.applyBoundTexture(this, request, signal, access));
+        }
+        this._boundTextureSlots?.clear();
+        return import('../../../remote/boundModelContent').then(m => m.applyBoundModel(this, request as BoundAssetRequest<BoundModelOptions>, signal, access));
+    }
+
+    public clearBoundAsset(): void {
+        this._boundState = null;
+        this.replaceBoundParts([]);
+        this._boundTextureSlots?.clear();
+    }
+
+    private _boundTextureSlots: BoundTextureSlots | null = null;
+
+    /** @internal What a binding shows in a slot of its materials (src/remote/boundTextureContent.ts). */
+    public get boundTextureSlots(): BoundTextureSlots {
+        return this._boundTextureSlots ??= new BoundTextureSlots(() => this._model.materials, m => { this._model.materials = m; });
+    }
+
+    /** @internal Its materials as it shows them, for a bound texture. */
+    public boundMaterials(): Material[] { return this._model.materials; }
+
+    /** @internal Its bound content's state (src/remote/boundModelContent.ts). */
+    public setBoundState(state: BoundAssetState | null): void { this._boundState = state; }
+
+    /** @internal Show `parts` as its bound content, in place of what showed. */
+    public replaceBoundParts(parts: Node[]): void {
+        const old = this._boundParts;
+        this._boundParts = [];
+        for (const part of old) {
+            this.removeChild(part);
+            disposeModelSubtree(part);
+        }
+        for (const part of parts) this.addBoundPart(part);
+    }
+
+    /** @internal Add one part to its bound content (a progressive reveal). */
+    public addBoundPart(part: Node): void {
+        if (!part.name.startsWith(URL_PART_PREFIX)) part.name = URL_PART_PREFIX + part.name;
+        // The data's, not the author's: adding it is no edit, and it is never saved.
+        part.editorOwned = true;
+        this._boundParts.push(part);
+        if (part.parent !== this) this.addChild(part);
+    }
+
+    /** The parts a binding shows are runtime content, not the node's: never saved. */
+    protected override _serializableChildren(): Node[] {
+        const children = super._serializableChildren();
+        if (!this._boundParts.length) return children;
+        return children.filter(c => !this._boundParts.includes(c));
     }
 
     public update(delta: number, time: number): void {

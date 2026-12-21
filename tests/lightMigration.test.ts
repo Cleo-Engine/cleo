@@ -13,7 +13,7 @@ import { spotShadowFar } from '../src/graphics/shadowMath';
  *
  * The model is `migrateFoliageRule` (graphics/material.ts): engine-side, gated on a UNIT MARKER rather
  * than a version integer, so idempotency is structural. It runs in the light CONSTRUCTORS, which is
- * what makes one hook cover saved scenes, published games, the shipped examples, Studio's preview
+ * what makes one hook cover saved scenes, published applications, the shipped examples, Studio's preview
  * scenes and the harness pages — all of which reach a light exactly one way.
  */
 

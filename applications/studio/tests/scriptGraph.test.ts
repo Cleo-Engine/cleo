@@ -4,7 +4,7 @@ import {
   buildScriptGraphCtx, dependentsOf, deriveBaseType, importClosure, moduleIdOfVfsPath, resolveScriptVariables,
   scriptRoleLabel,
 } from '../src/utils/scriptGraph'
-import { attachScriptModules } from '../src/features/publish/buildGameData'
+import { attachScriptModules } from '../src/features/publish/buildAppData'
 import { extractScripts, buildScriptsSource } from '../src/features/publish/extractScripts'
 import { TSCONFIG } from '../src/features/projectFolder/scaffoldText'
 
@@ -152,15 +152,15 @@ describe('game data', () => {
     expect(scriptPaths.n1).toBe('/Enemies/Hollow')
 
     const source = buildScriptsSource(scripts, scriptPaths, modules)
-    expect(source).toContain('window.CLEO_GAME_MODULES["/Shared/Math"]')
+    expect(source).toContain('window.CLEO_APP_MODULES["/Shared/Math"]')
     expect(source).not.toContain('skipped')
     // The Knight's relative import is already canonical in the emitted code.
     expect(source).toContain('__cleoImport("/Shared/Named")')
     const w: any = {}
     // eslint-disable-next-line no-new-func
     new Function('window', source)(w)
-    expect(typeof w.CLEO_GAME_MODULES['/Shared/EnemyBase']).toBe('function')
-    expect(typeof w.CLEO_GAME_SCRIPTS.k1).toBe('function')
+    expect(typeof w.CLEO_APP_MODULES['/Shared/EnemyBase']).toBe('function')
+    expect(typeof w.CLEO_APP_SCRIPTS.k1).toBe('function')
   })
 })
 

@@ -1,15 +1,16 @@
-// A game joining a NetSync host (docs/design/netsync.md §6.5, phase 9): the browser side of everything the host
-// runs. One call joins the session and loads the game's scene as followers of the host — every body the host
+// An application joining a NetSync host (docs/design/netsync.md §6.5, phase 9): the browser side of everything the host
+// runs. One call joins the session and loads the application's scene as followers of the host — every body the host
 // simulates static here, every controller off — except this player's own character, which the peer predicts
 // frame by frame (PeerFrames) and corrects to the host. Animation, carried props, shots and scripts follow too.
 //
 //   const client = await NetSyncClient.join({ endpoint, contentHash, loadScene, physics: engine.physics });
 //   client.carry.grab(node); client.weapons.fire(...); client.session.leave();
 //
-// The player app (applications/studio/src/player) calls it when a game is opened with a host to join.
+// The player app (applications/studio/src/player) calls it when an application is opened with a host to join.
 
 import type { Scene } from '../../core/scene/scene';
 import type { Node } from '../../core/scene/nodes/node';
+import { isCameraType } from '../../core/scene/nodes/nodeType';
 import { connect, type ConnectOptions, type HostEndpoint } from '../link/connect';
 import { ConditionedLink, type LinkConditions } from '../link/conditionedLink';
 import { PeerSession } from '../session/peerSession';
@@ -24,7 +25,7 @@ import { PeerFrames } from './peerFrames';
 
 export interface NetSyncJoinOptions {
     endpoint: HostEndpoint;
-    /** The game's fingerprint (its manifest's `contentHash`): the host refuses a peer running another build. */
+    /** The application's fingerprint (its manifest's `contentHash`): the host refuses a peer running another build. */
     contentHash: string;
     name?: string;
     /** From the allocator, when the host asks for one. */
@@ -36,9 +37,9 @@ export interface NetSyncJoinOptions {
      */
     conditions?: LinkConditions;
     /**
-     * Build the game scene named `sceneName` (the entry scene when null), passing its JSON through `prepare` before
-     * it is parsed, and make it the engine's scene — WITHOUT starting it. The client makes it a follower scene that
-     * way, attaches the network to it (so every script's onStart sees `this.net`), then calls `start`.
+     * Build the application scene named `sceneName` (the entry scene when null), passing its JSON through `prepare`
+     * before it is parsed, and make it the engine's scene — WITHOUT starting it. The client makes it a follower scene
+     * that way, attaches the network to it (so every script's onStart sees `this.net`), then calls `start`.
      */
     loadScene: (sceneName: string | null, prepare: (json: any) => void) => Promise<{ scene: Scene; start: () => void }>;
     /** The engine's physics: put on this thread (prediction reads the character's body as each frame leaves it). */
@@ -71,7 +72,7 @@ export class NetSyncClient {
         session.on('closed', () => this._detach());
     }
 
-    /** Join the host at `options.endpoint` and start following its game. */
+    /** Join the host at `options.endpoint` and start following its application. */
     public static async join(options: NetSyncJoinOptions): Promise<NetSyncClient> {
         options.physics.setWorkerMode('off');
         // The scene first, before there is a session to keep alive: building a large one holds the page's thread for
@@ -150,7 +151,7 @@ export class NetSyncClient {
         const stack: Node[] = [root];
         while (stack.length) {
             const n = stack.pop()!;
-            if (n.nodeType === 'camera') { scene.setActiveCamera(n as any); this._looking = true; return; }
+            if (isCameraType(n.nodeType)) { scene.setActiveCamera(n as any); this._looking = true; return; }
             stack.push(...n.children);
         }
         this._looking = true; // a character with no camera of its own: the scene's stays

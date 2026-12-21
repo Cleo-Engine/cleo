@@ -11,7 +11,7 @@ import { CreatorWorkspace, PanelBody, PanelHeader, StageSection, ViewportOverlay
 import { downloadAll, downloadFile } from '../../core/download';
 import type { ExportFile, GenerateContext } from '../../core/generator';
 import { useGeneration } from '../../core/useGeneration';
-import { useCreatorAsset, type TabStart } from '../../core/useCreatorAsset';
+import { BakeButton, useCreatorAsset, type TabStart } from '../../core/useCreatorAsset';
 import { useStageCapture } from '../../core/stageCapture';
 import { writeZip } from '../../core/zip';
 import type { CreatorFile } from '@cleo/app-kit/creatorLibrary';
@@ -22,7 +22,7 @@ import { filterParams } from '../graph/nodes/erosionNodes';
 import { editedNode } from '../graph/realtime';
 import { newId } from '../ids';
 import { blankMask, decodeMask, encodeMask, paintFileName, paintHash, parsePaintFileName, type PaintMaskMeta, type PaintPixels } from '../paint';
-import { loadScratchMasks, pruneScratchMasks, saveScratchMask } from '../paintStore';
+import { dropPendingMask, loadPendingMask, loadScratchMasks, maskSource, pruneScratchMasks, savePendingMask, saveScratchMask } from '../paintStore';
 import { pipeErosionGpu } from '../pipeErosionGpu';
 import { WORLD_PRESETS } from '../presets';
 import { stockBiomeOf } from '../surfaces/presets';
@@ -84,8 +84,6 @@ const LAKE_SCHEMA = [
   { key: 'fill', label: 'Fill', kind: 'float' as const, min: 0, max: 1, step: 0.01, hint: '1 fills each basin to its spill point; less leaves it lower.', when: (v: Record<string, unknown>) => !!v.enabled },
 ];
 
-/** A saved world is regenerated at full resolution once edits have paused this long. */
-const WORLD_PUBLISH_IDLE_MS = 2000;
 /** The settled preview's debounce: short normally, longer while a realtime edit is showing. */
 const PREVIEW_DEBOUNCE_MS = 150;
 const PREVIEW_SETTLE_MS = 350;
@@ -259,7 +257,12 @@ export function WorldWorkspace() {
     return next;
   });
   useEffect(() => { stage.current?.setUserMaps(userMaps); }, [userMaps]);
-  const restorePaint = (files: CreatorFile[]) => {
+  /** The asset whose masks and maps are all back (restored after an open): edits are kept from then on. */
+  const [restoredFor, setRestoredFor] = useState<string | null>(null);
+  /** The latest restore: one overtaken by another (a quick tab switch) does not mark its asset restored. */
+  const restoreSeq = useRef(0);
+  const restorePaint = (files: CreatorFile[], id: string) => {
+    const seq = ++restoreSeq.current;
     void (async () => {
       const maps = new Map<string, Uint8Array>();
       for (const f of files) if (parseSurfaceMapFileName(f.name)) maps.set(f.name, new Uint8Array(await f.blob.arrayBuffer()));
@@ -270,11 +273,28 @@ export function WorldWorkspace() {
         const { pixels } = await decodeMask(new Uint8Array(await f.blob.arrayBuffer()), parsed.signed);
         paint.current[parsed.id] = pixels;
       }
+      // A stroke the crash or the reload took away before its mask was kept: the document (recovered) names the
+      // pixels by hash, and the pending copy (paintStore.ts) has them. Kept with the asset at the next keep.
+      let pendingUsed = false;
+      for (const m of docRef.current.paint) {
+        const held = paint.current[m.id];
+        const keptHash = held ? paintHash(held, m.signed) : null;
+        if (keptHash === m.hash) { void dropPendingMask(m.id); continue; }
+        const pending = await loadPendingMask(m.id);
+        const pendingHash = pending?.length === m.resolution ** 2 ? paintHash(pending, m.signed) : null;
+        if (pending && maskSource(m.hash, keptHash, pendingHash) === 'pending') {
+          paint.current[m.id] = pending;
+          pendingUsed = true;
+        }
+      }
+      if (pendingUsed) keptPaint.current = { id, key: '' };
       syncHashes();
       setPaintVersion(v => v + 1);
+      if (seq === restoreSeq.current) setRestoredFor(id);
     })();
   };
-  const asset = useCreatorAsset<WorldDoc>('world', doc, d => { setDoc(normaliseWorld(d)); selectNode(null); }, restorePaint, capture, { tabs: WORLD_TABS });
+  const asset = useCreatorAsset<WorldDoc>('world', doc, d => { setRestoredFor(null); setDoc(normaliseWorld(d)); selectNode(null); }, restorePaint, capture,
+                                          { tabs: WORLD_TABS, manualBake: true });
   // Each tab keeps its own undo history while the page is open.
   const histories = useRef(new Map<string, WorldHistory>());
   useEffect(() => {
@@ -405,6 +425,7 @@ export function WorldWorkspace() {
     setHistoryTick(x => x + 1);
     setDoc({ ...d, paint: d.paint.map(m => (m.id === meta.id ? { ...m, hash } : m)) });
     if (!asset.active) void saveScratchMask(meta.id, pixels);
+    else void savePendingMask(meta.id, pixels);
   }, [selectedNode, brush, setDoc, asset.active]);
 
   const paintTools: PaintTools = {
@@ -424,6 +445,7 @@ export function WorldWorkspace() {
       }, 'New mask');
       setPaintActive(true);
       if (!asset.active) void saveScratchMask(id, pixels);
+      else void savePendingMask(id, pixels);
     },
     fill: (maskId, value) => {
       const d = docRef.current;
@@ -437,6 +459,7 @@ export function WorldWorkspace() {
       setHistoryTick(x => x + 1);
       setDoc({ ...d, paint: d.paint.map(m => (m.id === maskId ? { ...m, hash: paintHash(pixels, m.signed) } : m)) });
       if (!asset.active) void saveScratchMask(maskId, pixels);
+      else void savePendingMask(maskId, pixels);
     },
   };
   // The Scratch document's store keeps only its current masks.
@@ -454,7 +477,7 @@ export function WorldWorkspace() {
     setDoc(r.doc);
     if (r.mask) {
       setPaintVersion(v => v + 1);
-      if (!asset.active && paint.current[r.mask]) void saveScratchMask(r.mask, paint.current[r.mask]);
+      if (paint.current[r.mask]) void (asset.active ? savePendingMask : saveScratchMask)(r.mask, paint.current[r.mask]);
     }
   };
   const undo = {
@@ -510,37 +533,47 @@ export function WorldWorkspace() {
     toast.success(`Exported ${res.files.length} files (${doc.settings.resolution}² heights, ${doc.output.splatResolution}² surfaces; pipe erosion on ${res.pipeBackend ?? 'none'}).`);
   };
 
-  // Once edits pause, the world is generated at full resolution and published to the Creator library,
-  // which Studio follows. Library files keep fixed `world_*` names (Studio keys its texture ids on
-  // them). An edit that changes no export (the preview's look, a node moved on the canvas) re-publishes
-  // the document with the files it has.
-  const publishedFrom = useRef<WorldDoc | null>(null);
-  const published = useRef<{ asset: string; hash: string; files: ExportFile[] } | null>(null);
+  // An edit is kept with the asset (its document, and its masks and maps when they changed), marked unbaked. Bake
+  // generates the world at full resolution and writes it to the Creator library, which Studio follows. Library files
+  // keep fixed `world_*` names (Studio keys its texture ids on them).
+  /** What counts as a change: the document (masks by hash) and the user's maps. */
+  const paintKey = () => [...userMapsRef.current].map(([name, bytes]) => `${name}:${serialOf(bytes)}`).join(',');
+  const bakeSignature = (d: WorldDoc) => JSON.stringify([d, paintKey()]);
+  const keptPaint = useRef<{ id: string; key: string } | null>(null);
   useEffect(() => {
-    if (!asset.active || publishedFrom.current === doc || !paintReady) return;
-    const from = doc;
-    const id = asset.active.id;
-    const hash = worldExportHash(from);
-    const t = setTimeout(async () => {
-      const privateFiles = await maskFiles(from);
-      // A draft (no Studio project has it) keeps its document and masks only: the world is generated at full
-      // resolution once it is saved as an asset.
-      if (!asset.shared) { asset.publish({ from, files: [], privateFiles }); return; }
-      // A look edit (a surface's material) publishes at once with the terrain it has: no terrain is generated.
-      if (published.current?.asset === id && published.current.hash === hash) {
-        publishedFrom.current = from;
-        asset.publish({ from, files: await withMaterial(from, published.current.files), privateFiles });
-        return;
-      }
-      const res = await full.run(ctx => buildFiles(from, 'world', ctx), { title: 'Saving the world to the library' });
-      if (!res) return;
-      published.current = { asset: id, hash, files: res.files };
-      publishedFrom.current = from;
-      asset.publish({ from, files: await withMaterial(from, res.files), privateFiles });
-    }, !asset.shared || (published.current?.asset === id && published.current.hash === hash) ? (asset.shared ? 0 : 400) : WORLD_PUBLISH_IDLE_MS);
-    return () => clearTimeout(t);
+    const id = asset.active?.id;
+    if (!id || restoredFor !== id || !paintReady) return;
+    // The masks and maps travel only when they changed (the first keep after an open has the ones the asset holds).
+    const key = `${doc.paint.map(m => m.hash).join(',')}|${paintKey()}`;
+    const changed = keptPaint.current?.id === id && keptPaint.current.key !== key;
+    keptPaint.current = { id, key };
+    if (!changed) { asset.keep(doc, { signature: bakeSignature(doc) }); return; }
+    // Encoded, the masks go with the document as it is then, if this asset is still the one shown.
+    void maskFiles(doc).then(privateFiles => {
+      const d = docRef.current;
+      asset.keep(d, { id, signature: bakeSignature(d), privateFiles });
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, asset.active?.id, asset.shared, paintReady, userMaps]);
+  }, [doc, asset.active?.id, restoredFor, paintReady, userMaps]);
+  /** The terrain last generated for an asset: a bake that changes only the looks reuses it. */
+  const published = useRef<{ asset: string; hash: string; files: ExportFile[] } | null>(null);
+  const bakeWorld = async () => {
+    const id = asset.active?.id;
+    if (!id || !paintReady) return;
+    const from = doc;
+    const hash = worldExportHash(from);
+    const signature = bakeSignature(from);
+    const privateFiles = await maskFiles(from);
+    let terrain = published.current?.asset === id && published.current.hash === hash ? published.current.files : null;
+    if (!terrain) {
+      const res = await full.run(ctx => buildFiles(from, 'world', ctx), { title: `Baking the world at ${from.settings.resolution}²` });
+      if (!res) return;
+      terrain = res.files;
+      published.current = { asset: id, hash, files: terrain };
+    }
+    if (await asset.bake({ from, files: await withMaterial(from, terrain), privateFiles }, { id, signature }))
+      toast.success(`Baked ${asset.name} at ${from.settings.resolution}².`);
+  };
 
   // Each surface's share of the map, from the preview (what the Surfaces list captions).
   const coverage = useMemo(() => {
@@ -654,6 +687,7 @@ export function WorldWorkspace() {
         focusPanelRef={focusPanel}
         bottomHeight={380}
         assetState={asset}
+        asset={asset.active && <BakeButton state={asset} onBake={() => void bakeWorld()} busy={full.status.running} />}
         undo={undo}
         toolbar={(<>
           <Button size='sm' title='A new seed: the same graph, different detail'

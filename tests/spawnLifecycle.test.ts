@@ -93,7 +93,7 @@ describe('spawnOnStart', () => {
         play.parse(json, true);
 
         // BEFORE start(): both bootstraps defer that behind a timeout and render in the meantime, so a node
-        // the game has not spawned must already be out of the lists here.
+        // the application has not spawned must already be out of the lists here.
         expect(play.findNode('crate')!.spawned).toBe(false);
         expect(play.nodes.has(play.findNode('crate')!)).toBe(false);
 

@@ -5,7 +5,7 @@ import { useRebindCapture } from '../input/useRebindCapture'
 import { isDesktop } from '../publish/publishClient'
 import { useScriptWorkspace } from '../scriptWorkspace/ScriptWorkspaceContext'
 import { codeThemeStore, useCodeTheme, type CodeThemeName } from '@cleo/app-kit/code/codeThemeStore'
-import { DEFAULT_EDITOR_PREFS, editorPrefsStore, useEditorPrefs, type ScriptDebugger, type ScriptOpener } from './editorPrefs'
+import { DEFAULT_EDITOR_PREFS, HOVER_CARD_DELAY_MAX, HOVER_CARD_DELAY_MIN, editorPrefsStore, useEditorPrefs, type ScriptDebugger, type ScriptOpener } from './editorPrefs'
 import { desktopDebugPort } from '../playWindow/desktopPlay'
 import { useVsCodeDebug } from '../scriptDebugger/vscodeAttach'
 import { launchConfiguration } from '../projectFolder/scaffold'
@@ -15,7 +15,7 @@ import { OptionsDock } from '@cleo/app-kit/layout/OptionsDock'
 import KeyboardOptions from './KeyboardOptions'
 
 // Options ▸ Studio: how Studio behaves for YOU, on this machine, in every project. Nothing here
-// travels with a project or reaches a published game.
+// travels with a project or reaches a published application.
 
 /** `active`: whether the panel is on screen (its dock tab selected). Its sections are docked inside it (OptionsDock). */
 export default function EditorOptionsPanel({ active = true }: { active?: boolean } = {}) {
@@ -129,12 +129,12 @@ function WorkspaceSection({ desktop }: { desktop: boolean }) {
   )
 }
 
-const DEBUG_DESKTOP_ONLY = 'Both debuggers drive a game playing in a window from the Cleo desktop app. '
-  + 'In the browser, press F12 in the game window instead.'
+const DEBUG_DESKTOP_ONLY = 'Both debuggers drive an application playing in a window from the Cleo desktop app. '
+  + 'In the browser, press F12 in the application window instead.'
 
 /**
- * Which debugger stops a game playing in a window: Cleo's own (the Debugger panel, breakpoints in the
- * script editor), or VS Code attached to the desktop app's debug port. One at a time — a game window has one
+ * Which debugger stops an application playing in a window: Cleo's own (the Debugger panel, breakpoints in the
+ * script editor), or VS Code attached to the desktop app's debug port. One at a time — an application window has one
  * debugger connection.
  */
 function DebuggingSection({ desktop }: { desktop: boolean }) {
@@ -167,7 +167,7 @@ function DebuggingSection({ desktop }: { desktop: boolean }) {
           onChange={v => editorPrefsStore.set({ scriptDebugWith: v })}
           options={[
             { value: 'cleo', label: 'Cleo', disabled: !desktop, title: desktop ? 'Breakpoints in the script editor, the Debugger panel' : DEBUG_DESKTOP_ONLY },
-            { value: 'vscode', label: 'VS Code', disabled: !desktop, title: desktop ? 'VS Code attaches to the game window (F5, "Attach to the Cleo game")' : DEBUG_DESKTOP_ONLY },
+            { value: 'vscode', label: 'VS Code', disabled: !desktop, title: desktop ? 'VS Code attaches to the application window (F5, "Attach to the Cleo app")' : DEBUG_DESKTOP_ONLY },
           ]}
         />
       </Field>
@@ -189,9 +189,9 @@ function DebuggingSection({ desktop }: { desktop: boolean }) {
             </span>
           </Field>
           <Hint className='mb-1 ml-[158px]'>
-            Cleo's own debugger is off. In the script workspace, press F5 ("Attach to the Cleo game"), then Play in
+            Cleo's own debugger is off. In the script workspace, press F5 ("Attach to the Cleo app"), then Play in
             window. The workspace gets that launch configuration when it is set up and has none; the port only
-            reaches game windows, and only from this computer.
+            reaches application windows, and only from this computer.
           </Hint>
           <div className='ml-[158px] mb-1'>
             <Button size='sm' onClick={copyLaunch} title='The launch.json configuration, for a workspace that already has its own launch.json'>
@@ -211,8 +211,8 @@ const ListenIcon = () => (
 )
 
 /**
- * Play ▸ Release mouse: the key that lets the mouse go while the game has it. Picked from the list (the only way to
- * pick Esc, which cancels a Listen) or by pressing it. Esc lets the mouse go in any case outside fullscreen: the
+ * Play ▸ Release mouse: the key that lets the mouse go while the application has it. Picked from the list (the only way
+ * to pick Esc, which cancels a Listen) or by pressing it. Esc lets the mouse go in any case outside fullscreen: the
  * browser does that itself.
  */
 function ReleaseMouseKeyField() {
@@ -227,7 +227,7 @@ function ReleaseMouseKeyField() {
   return (
     <Field label='Release mouse' labelClassName={OPTION_LABEL}>
       <div className='flex items-center gap-1 min-w-0'
-        title='The key that lets the mouse go in Play. Outside fullscreen the browser lets it go on Esc as well; in fullscreen Play the game holds every key, so this one alone does.'>
+        title='The key that lets the mouse go in Play. Outside fullscreen the browser lets it go on Esc as well; in fullscreen Play the application holds every key, so this one alone does.'>
         <Select className='flex-1 min-w-0' value={code} onChange={e => editorPrefsStore.set({ releaseMouseKey: e.target.value })}>
           {!(KEY_CODES as readonly string[]).includes(code) && <option value={code}>{code}</option>}
           {KEY_CODES.map(k => <option key={k} value={k}>{sourceLabel({ device: 'key', code: k })}</option>)}
@@ -291,6 +291,19 @@ function ViewportOptions() {
           readout={multiplier} />
       </Section>
 
+      <Section title='Hover cards'>
+        <Field label='Show cards' labelClassName={OPTION_LABEL}>
+          <span className='flex flex-1'
+            title='The pointer resting still on a node in the scene or a template outlines it and opens a card on it: its name and type, the template it is a copy of, its script, its parent and how many children it has.'>
+            <Toggle checked={prefs.hoverCards} onChange={v => editorPrefsStore.set({ hoverCards: v })} />
+          </span>
+        </Field>
+        <Slider label='Delay' labelClassName={OPTION_LABEL} min={HOVER_CARD_DELAY_MIN} max={HOVER_CARD_DELAY_MAX} step={0.25}
+          title='How long the pointer rests still before the card opens.'
+          value={prefs.hoverCardDelay} onChange={v => editorPrefsStore.set({ hoverCardDelay: v })}
+          readout={v => `${v.toFixed(2)} s`} />
+      </Section>
+
       <Section title='Play'>
         <ReleaseMouseKeyField />
       </Section>
@@ -300,6 +313,7 @@ function ViewportOptions() {
         cameraCursorZoom: d.cameraCursorZoom,
         snapTranslate: d.snapTranslate, snapRotateDeg: d.snapRotateDeg, snapScale: d.snapScale,
         gizmoFineFactor: d.gizmoFineFactor,
+        hoverCards: d.hoverCards, hoverCardDelay: d.hoverCardDelay,
         releaseMouseKey: d.releaseMouseKey,
       })}>
         Reset viewport options
@@ -322,6 +336,13 @@ function InterfaceOptions() {
         <Hint className='mb-1 ml-[158px]'>
           Studio's own switch: it does not follow the system's reduce-motion setting.
         </Hint>
+      </Section>
+      <Section title='Unsaved work'>
+        <Field label='Recover after a crash' labelClassName={OPTION_LABEL}>
+          <span className='flex flex-1'>
+            <Toggle checked={prefs.recoverUnsavedWork} onChange={v => editorPrefsStore.set({ recoverUnsavedWork: v })} />
+          </span>
+        </Field>
       </Section>
     </OptionsPageBody>
   )

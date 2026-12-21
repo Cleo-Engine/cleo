@@ -1,0 +1,64 @@
+{
+  "id": "d3775dbd7fbcbc40b6530f1ad2ff120e",
+  "name": "White Plaster 02",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 1,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "factorsScaleMaps": true,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "uvProjection": "box",
+    "textures": {
+      "baseColorTexture": "white_plaster_02_diff_1k.jpg",
+      "metallicMap": "white_plaster_02_arm_1k.jpg",
+      "roughnessMap": "white_plaster_02_arm_1k.jpg",
+      "normalMap": "white_plaster_02_nor_gl_1k.jpg",
+      "occlusionMap": "white_plaster_02_arm_1k.jpg"
+    },
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "white_plaster_02_diff_1k.jpg",
+    "white_plaster_02_arm_1k.jpg",
+    "white_plaster_02_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "material",
+    "assetId": "white_plaster_02",
+    "name": "White Plaster 02",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/white_plaster_02",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rob Tuytel"
+      }
+    ],
+    "downloadedAt": 1797800000000,
+    "sourceCredit": "Powered by Poly Haven"
+  }
+}

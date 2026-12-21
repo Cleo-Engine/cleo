@@ -26,7 +26,7 @@
      (GlassDefs in LogoLoader.tsx), as light is through uneven glass.
    Like the sweep, they move whatever the system's reduced-motion setting: they are the loading indicator.
    Each app's index.html repeats the sweep and the glass as literal CSS for its pre-bundle splash, and the engine's
-   game screens repeat them in src/core/screens/cleoLook.ts; keep them looking alike. */
+   the application's screens repeat them in src/core/screens/cleoLook.ts; keep them looking alike. */
 
 @property --cleo-progress {
   syntax: '<percentage>';

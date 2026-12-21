@@ -3,7 +3,7 @@ import {
   Material,
   Model,
   Node,
-  PlayerSpawnNode,
+  StartPointNode,
   ModelNode,
   LightNode,
   LightProbeNode,
@@ -23,6 +23,7 @@ import {
   Skybox,
   SoundNode,
   CameraNode,
+  PhysicalCameraNode,
   CameraRigNode,
   Camera,
   Spotlight,
@@ -59,6 +60,7 @@ import {
   ControllerNode,
   NavMeshNode,
   ParticleSystemNode,
+  SpriteEffectNode,
   ForceFieldNode,
   ClothNode,
   WaterVolumeNode,
@@ -79,11 +81,16 @@ import {
   lightPresetsFor,
   applyPreset,
   JointNode,
+  DataBindingNode,
+  PointCloudNode,
+  SplatNode,
+  ElementModelNode,
+  VolumeScanNode,
 } from 'cleo'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
   CanvasIcon, WorldUIIcon, PanelIcon, StackIcon, SpacerIcon, GridIcon, ScrollIcon, ListIcon, TextIcon, ImageIcon,
-  ButtonIcon, ProgressIcon, SliderIcon, ToggleIcon, TextInputIcon, KeyCaptureIcon,
+  ButtonIcon, ProgressIcon, SliderIcon, ToggleIcon, TextInputIcon, KeyCaptureIcon, UIVideoIcon,
 } from './uiIcons'
 import {
   CubeIcon, RoundedCubeIcon, SphereIcon, GeodesicSphereIcon, HemisphereIcon, CylinderIcon, CapsuleIcon, ConeIcon,
@@ -95,13 +102,15 @@ import {
   SpringIcon, TorusKnotIcon, GearIcon, StarIcon,
 } from './primitiveIcons'
 import {
-  EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
+  EmptyIcon, TriggerIcon, StartPointIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
-  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon,
+  InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon, PointCloudIcon, SplatsIcon, VolumeScanIcon, ModelIcon, ElementModelIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
+  VideoIcon, VideoScreenIcon,
 } from './nodeIcons'
+import { uiVideoFor, videoNodeFor, videoScreenFor } from '../video/videoNodes'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
 import { isLockedInCopy } from '../../utils/copyEditing'
 import { defaultDecalMaterial } from '../../utils/materials'
@@ -113,15 +122,17 @@ import { DEFAULT_TWO_D_SETTINGS, type ProjectTwoDSettings } from '../options/pro
 export const NEW_NODE_MIME = 'text/cleo-new-node';
 
 export type AddCategory = 'gameplay' | 'cameras' | 'lights' | 'audio' | 'sprites' | 'primitives' | 'complex'
-  | 'environment' | 'effects' | 'simulation' | 'uiLayout' | 'uiCore' | 'uiWidgets' | 'uiPresets';
+  | 'environment' | 'effects' | 'simulation' | 'data' | 'uiLayout' | 'uiCore' | 'uiWidgets' | 'uiPresets';
 
 // `doc` is the category's heading in the Add catalog docs, which is what its hover card shows. Literal
 // keys, so the docs coverage test can check each one resolves.
 export const ADD_CATEGORIES: { value: AddCategory, label: string, doc: string }[] = [
-  { value: 'gameplay', label: 'Gameplay', doc: 'studio/scene-authoring#gameplay' },
+  // 'gameplay' is the Logic category: its value is kept, as 'sprites' is below, because the stored
+  // cleo.addnew.category preference holds it.
+  { value: 'gameplay', label: 'Logic', doc: 'studio/scene-authoring#logic' },
   { value: 'cameras', label: 'Cameras', doc: 'studio/scene-authoring#cameras' },
   { value: 'lights', label: 'Lights', doc: 'studio/scene-authoring#lights' },
-  { value: 'audio', label: 'Audio', doc: 'studio/scene-authoring#audio' },
+  { value: 'audio', label: 'Audio & Video', doc: 'studio/scene-authoring#audio-and-video' },
   // 'sprites' is the 2D category (its value kept: the values are internal, and renaming one invalidates the
   // stored cleo.addnew.category preference). In a 3D scene it holds the sprites and tilemaps 3D also draws.
   { value: 'sprites', label: '2D', doc: 'studio/scene-authoring#2d' },
@@ -130,6 +141,7 @@ export const ADD_CATEGORIES: { value: AddCategory, label: string, doc: string }[
   { value: 'environment', label: 'Environment', doc: 'studio/scene-authoring#environment' },
   { value: 'effects', label: 'Effects', doc: 'studio/scene-authoring#effects' },
   { value: 'simulation', label: 'Simulation', doc: 'studio/scene-authoring#simulation' },
+  { value: 'data', label: 'Data', doc: 'studio/scene-authoring#data' },
   // UI categories: the UI Elements palette's half (see AddNew), which shows in UI mode and in a template.
   { value: 'uiLayout', label: 'Layout', doc: 'studio/scene-authoring#ui--layout' },
   { value: 'uiCore', label: 'Elements', doc: 'studio/scene-authoring#ui--elements' },
@@ -280,6 +292,15 @@ export const ADD_ITEMS: AddItem[] = [
       return cameraNode;
     },
   },
+  // Authored as a real camera: a full-frame body, a 35 mm lens, and a sunny day's manual exposure.
+  {
+    id: 'physicalCamera', label: 'Physical', icon: CameraIcon, category: 'cameras', dimension: '3D',
+    create: async () => {
+      const cameraNode = new PhysicalCameraNode('physical camera');
+      cameraNode.active = true;
+      return cameraNode;
+    },
+  },
   // Shipped with its camera child already attached: a rig with no camera does nothing.
   {
     id: 'cameraRig', label: 'Camera Rig', icon: CameraRigIcon, category: 'cameras', dimension: '3D',
@@ -294,7 +315,7 @@ export const ADD_ITEMS: AddItem[] = [
 
   // The control pair. Added SEPARATELY on purpose: a Character is what a controller drives, and often already exists
   // (it is usually the actor you just built), while a Controller is the thing you add to drive it —
-  // and one controller may be re-pointed at different characters over a game.
+  // and one controller may be re-pointed at different characters over an application.
   {
     // A Character authors no shape: it stands in a Collider holding its capsule, which is what physics
     // moves. Both come together, set up the way a walking character wants (mass 1, no friction, no
@@ -320,8 +341,8 @@ export const ADD_ITEMS: AddItem[] = [
   {
     // Where the player starts: an Empty that makes a copy of a template a player drives when the scene starts.
     // Its template is chosen in its card; a drop puts its origin (the player's feet) on what it lands on.
-    id: 'playerSpawn', label: 'Player Spawn', icon: PlayerSpawnIcon, category: 'gameplay',
-    create: async () => new PlayerSpawnNode('player spawn'),
+    id: 'startPoint', label: 'Start Point', icon: StartPointIcon, category: 'gameplay',
+    create: async () => new StartPointNode('start point'),
   },
   {
     // A cinematic: its timeline is edited in the Sequencer panel. Not placeable — a sequence has no place,
@@ -638,6 +659,12 @@ export const ADD_ITEMS: AddItem[] = [
     create: async () => new ParticleSystemNode('particles'),
   },
   {
+    // Placeable: a baked flipbook (a fire, a plume, a splash) standing where it is dropped. Starts empty; its slot
+    // picks a sprite effect, which most often comes from Cleo Creator's FX bakes (or drag one from the Assets tab).
+    id: 'spriteEffect', label: 'Sprite Effect', icon: SpriteEffectIcon, category: 'effects', dimension: '3D',
+    create: async () => new SpriteEffectNode('Sprite Effect'),
+  },
+  {
     // An occlusion volume: what lies wholly inside the box is not rendered while the box cannot be seen
     // (graphics/occlusion/occlusionVolumes.ts). Fitted to a room's interior, inside its walls, it skips
     // the room's contents whenever you cannot see into it. Placeable: it is a volume.
@@ -659,6 +686,18 @@ export const ADD_ITEMS: AddItem[] = [
     // gizmo's face handles, like a reverb zone. Its Area card can make it the whole scene's (music, UI).
     id: 'ambientSound', label: 'Ambient Sound', icon: AmbientSoundIcon, category: 'audio',
     create: async () => new SoundNode('ambient sound', { mode: 'ambient', area: { size: [10, 4, 10], blendDistance: 2 } }),
+  },
+  {
+    // A screen in the world (a TV, a billboard): a quad whose glow is the video, the Video under it playing it, heard
+    // from the screen. Picked in the Video card, or made by dropping a video from the Assets panel.
+    id: 'videoScreen', label: 'Video Screen', icon: VideoScreenIcon, category: 'audio', dimension: '3D',
+    create: async () => videoScreenFor(null),
+  },
+  {
+    // A video alone: its picture a texture any material names (`video:<id>`), its sound heard everywhere, a cutscene's
+    // soundtrack. Not placed: where it is matters only when its sound is set to come from it.
+    id: 'video', label: 'Video', icon: VideoIcon, category: 'audio', placeable: false,
+    create: async () => videoNodeFor(null),
   },
   {
     // A place's reverb: while the listener is inside the box, the environment rings as the zone says. Placeable and
@@ -722,7 +761,7 @@ export const ADD_ITEMS: AddItem[] = [
       return new TilemapNode('tilemap', tilemap);
     },
   },
-  // The 2D game camera: orthographic, sized in the project's art pixels, following a node through rooms.
+  // The 2D camera: orthographic, sized in the project's art pixels, following a node through rooms.
   {
     id: 'camera2D', label: 'Camera 2D', icon: Camera2DIcon, category: 'sprites', dimension: '2D',
     create: async (ctx) => {
@@ -830,6 +869,67 @@ export const ADD_ITEMS: AddItem[] = [
     create: async () => new JointNode('joint'),
   },
   {
+    // A Data Binding, put under the selected node: it writes a field of a live data source into one of that node's
+    // properties (docs/studio/data.md). Pick its source, field and property in its card.
+    id: 'dataBinding', label: 'Data Binding', icon: DataBindingIcon, category: 'data', placeable: false,
+    create: async () => new DataBindingNode('Data Binding'),
+  },
+  {
+    // A Point Cloud, empty until it is given a point cloud asset in its card; dropping the asset from the Assets panel
+    // makes one already showing it. Not placeable: a scan keeps the positions it was measured at, so its node stays at
+    // the origin rather than where a drop lands.
+    id: 'pointCloud', label: 'Point Cloud', icon: PointCloudIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async () => new PointCloudNode('Point Cloud'),
+  },
+  {
+    // Gaussian Splats, the same way: given a splats asset in its card, or made by dropping one.
+    id: 'splats', label: 'Gaussian Splats', icon: SplatsIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async () => new SplatNode('Gaussian Splats'),
+  },
+  {
+    // A model a Data Binding shows while the application runs: no model of its own, and a binding in asset mode under
+    // it, whose record's field (or script) names the file or template to show (docs/studio/data.md).
+    id: 'boundModel', label: 'Model (Data Binding)', icon: ModelIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async () => {
+      const node = new ModelNode('Model', new Model(new Geometry(), Material.Default()))
+      const binding = new DataBindingNode('Data Binding')
+      binding.mode = 'asset'
+      node.addChild(binding)
+      return node
+    },
+  },
+  {
+    // A BIM model a Data Binding shows while the application runs (docs/studio/elements.md): an Element Model with no
+    // model of its own, and a binding in asset mode under it whose record's field (or script) names an element file,
+    // an IFC file or a template. Its elements stay matchable by GlobalId from one model to the next.
+    id: 'boundElementModel', label: 'Element Model (Data Binding)', icon: ElementModelIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async () => {
+      const node = new ElementModelNode('Element Model')
+      const binding = new DataBindingNode('Data Binding')
+      binding.mode = 'asset'
+      node.addChild(binding)
+      return node
+    },
+  },
+  {
+    // A Skybox whose sky comes from data: a record names a panorama (a texture of the project, or an image at an
+    // address), which it shows until the next. Its own sky is empty until its card gives it a panorama.
+    id: 'boundSkybox', label: 'Skybox (Data Binding)', icon: SkyboxIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async (ctx) => {
+      removeExistingSky(ctx, 'skybox')
+      const node = new SkyboxNode('Skybox', new Skybox(null))
+      const binding = new DataBindingNode('Data Binding')
+      binding.mode = 'asset'
+      node.addChild(binding)
+      return node
+    },
+  },
+  {
+    // A Volume Scan, the same way: given a volume scan asset in its card, or made by dropping one.
+    id: 'volumeScan', label: 'Volume Scan', icon: VolumeScanIcon, category: 'data', dimension: '3D', placeable: false,
+    create: async () => new VolumeScanNode('Volume Scan'),
+  },
+  {
     // A banner held along its top edge. Under a character it becomes a cape (Ride On: Chest).
     id: 'cloth', label: 'Cloth', icon: ClothIcon, category: 'simulation', dimension: '3D',
     create: async () => new ClothNode('cloth'),
@@ -893,6 +993,11 @@ export const ADD_ITEMS: AddItem[] = [
     id: 'uiButton', label: 'Button', icon: ButtonIcon, category: 'uiCore', placeable: false,
     create: async () => new UIButtonNode('button'),
   },
+  {
+    // No video yet: it shows nothing until one is picked in its Element card or dropped on it.
+    id: 'uiVideo', label: 'Video', icon: UIVideoIcon, category: 'uiCore', placeable: false,
+    create: async () => uiVideoFor(null),
+  },
 
   {
     id: 'uiProgressBar', label: 'Progress', icon: ProgressIcon, category: 'uiWidgets', placeable: false,
@@ -953,12 +1058,12 @@ const buttonOf = (name: string, label: string): UIButtonNode => {
 }
 
 /**
- * A menu to open with `UI.screens.push`: a Canvas set up as a screen that pauses the game and closes on Cancel,
+ * A menu to open with `UI.screens.push`: a Canvas set up as a screen that pauses the application and closes on Cancel,
  * hidden until pushed, holding a dimmed backdrop and a centred panel with a title and three buttons in a Column.
  */
 export function menuScreenPreset(): UIRootNode {
   const root = new UIRootNode('Menu', 'screen')
-  root.pausesGame = true
+  root.pausesApp = true
   root.closeOnCancel = true
   root.initialFocus = 'Resume'
   root.visible = false

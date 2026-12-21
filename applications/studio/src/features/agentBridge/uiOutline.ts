@@ -1,7 +1,7 @@
 import type { Node, Scene, UINode, UIRootNode } from 'cleo'
 import { nodePath } from './nodeRefs'
 
-// game_ui tree: the scene's game UI as an agent reads it. One line per element: its name, [type], what it shows
+// ui tree: the scene's UI as an agent reads it. One line per element: its name, [type], what it shows
 // (text, a value, on/off), where it is on screen (UI pixels, which are play_control's canvas pixels) and how a
 // player can reach it (interactive, disabled, focused, open as a screen). Pure: read from the nodes, no page.
 
@@ -70,7 +70,7 @@ export function uiRootsOf(scene: Scene): UIRootNode[] {
   return Array.from(scene.uiRoots).filter(root => root.isTopLevelRoot)
 }
 
-/** The scene's game UI (or one subtree) as an outline, paths relative to the scene root. */
+/** The scene's UI (or one subtree) as an outline, paths relative to the scene root. */
 export function uiOutline(scene: Scene, opts: UIOutlineOptions = {}): { text: string; shown: number; total: number } {
   const limit = opts.limit ?? 300
   const lines: string[] = []

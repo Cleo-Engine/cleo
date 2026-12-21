@@ -211,10 +211,11 @@ export class ParticlePasses {
             defer: this._host.deferPipelines,
             frameLighting: lighting ? (p, pipeline, program) => {
                 // The program is bound: its shadow block and light grid block take the frame's values, and group 3
-                // (the cascades and the light data) the frame's textures, as a lit sprite's draw does.
+                // (the cascades, the spot and point shadow maps and the light data) the frame's textures, as a lit
+                // sprite's draw does.
                 this._sys.shadows.uploadShadowUniforms(program);
                 this._sys.lighting.lightGrid.uploadUniforms(ShaderManager.Instance);
-                if (this._bindGroups.declaresFrameLighting(pipeline)) p.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline, false));
+                if (this._bindGroups.declaresFrameLighting(pipeline)) p.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline));
             } : undefined,
             viewProj: mat4.multiply(this._particleViewProj, this._projection.rasterProjection(camera.projectionMatrix),
                                     camera.viewMatrix),
@@ -253,7 +254,8 @@ export class ParticlePasses {
     }
 
     private readonly _hiddenByVolume = (node: ParticleSystemNode) =>
-        this._sys.visibility.volumeCulled(node) || this._sys.visibility.previewVolumeDrops(node);
+        this._sys.visibility.layerHidden(node)
+        || this._sys.visibility.volumeCulled(node) || this._sys.visibility.previewVolumeDrops(node);
     private readonly _particleViewProj: mat4 = mat4.create();
     /** Scratch for `ambientAt`: read by the particle renderer before its next call. */
     private readonly _probeAmbient: number[] = [0, 0, 0];

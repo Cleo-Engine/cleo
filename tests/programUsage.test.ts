@@ -11,8 +11,8 @@ import { rendererSource } from './helpers/rendererSource';
 
 
 /**
- * A published game builds only the programs `programsFor` lists. Two ways that goes wrong quietly:
- * a program added to the renderer later that nobody classified (it would never ship, and every game
+ * A published application builds only the programs `programsFor` lists. Two ways that goes wrong quietly:
+ * a program added to the renderer later that nobody classified (it would never ship, and every application
  * would build it mid-play with a warning), and a list that names a program the renderer cannot build.
  */
 
@@ -43,7 +43,7 @@ describe('program classification', () => {
     });
 });
 
-// What the Valley's and the Dungeon's scenes need: examples/valley/tests and examples/dungeon/tests (programUsage).
+// What a scene needs: the programs it draws with, and only those.
 describe('programsFor', () => {
     it('builds the parallax variant only for a material that marches', () => {
         const model = (material: object) => ({ type: 'model', model: { material } });
@@ -55,6 +55,22 @@ describe('programsFor', () => {
         usageFromSceneJson(model({ type: 'pbr', textures: { displacementMap: 'h' } }), pom);
         expect(programsFor(pom)).toContain('pbr~pcf.pom');
         expect(programsFor(pom)).toContain('pbrGeometry~pom');
+    });
+
+    it('draws an anti-tiled projection with the extras programs and no march; mesh uv ignores the setting', () => {
+        const model = (material: object) => ({ type: 'model', model: { material } });
+        const tiled = createProgramUsage();
+        usageFromSceneJson(model({ type: 'pbr', textures: { displacementMap: 'h' }, uvProjection: 'box', uvAntiTiling: 0.5 }), tiled);
+        expect(programsFor(tiled)).toContain('pbr~pcf.extras');
+        expect(programsFor(tiled)).toContain('pbrGeometry~extras');
+        expect(programsFor(tiled).filter(n => n.includes('pom'))).toEqual([]);
+        const cel = createProgramUsage();
+        usageFromSceneJson(model({ type: 'cel', uvProjection: 'triplanar', uvAntiTiling: 1 }), cel);
+        expect(programsFor(cel)).toContain('cel~pcf.extras');
+        const mesh = createProgramUsage();
+        usageFromSceneJson(model({ type: 'pbr', textures: { displacementMap: 'h' }, uvAntiTiling: 0.5 }), mesh);
+        expect(programsFor(mesh)).toContain('pbr~pcf.pom');
+        expect(programsFor(mesh).filter(n => n.includes('extras'))).toEqual([]);
     });
 
     it('builds the material-extras variants only for a model with an extra switched on', () => {
@@ -105,9 +121,9 @@ describe('programsFor', () => {
 });
 
 describe('what a script can switch on', () => {
-    // The published settings are how a game starts. The Sandbox's player turns depth of field on when it aims
-    // (`Game.updateRenderSettings({ dofEnabled: true })`): published with it off, the game linked DOF's programs the
-    // first time a gun was raised.
+    // The published settings are how an application starts. The Sandbox's player turns depth of field on when it aims
+    // (`App.updateRenderSettings({ dofEnabled: true })`): published with it off, the application linked DOF's programs
+    // the first time a gun was raised.
     const listed = (sources: string[], render: Record<string, unknown> = { dofEnabled: false, ssrEnabled: false }) => {
         const use = createProgramUsage();
         usageFromRenderSettings(render, use);
@@ -117,7 +133,7 @@ describe('what a script can switch on', () => {
 
     it('ships the programs of an effect a script turns on, though the settings leave it off', () => {
         expect(listed([])).not.toContain('dofGather');
-        const aimed = listed(['Game.updateRenderSettings({ dofEnabled: true, dofFocusDistance: f })']);
+        const aimed = listed(['App.updateRenderSettings({ dofEnabled: true, dofFocusDistance: f })']);
         expect(aimed).toEqual(expect.arrayContaining(['dofCoc', 'dofGather', 'dofComposite']));
         // Only what it names: SSR stays off.
         expect(aimed).not.toContain('ssr');

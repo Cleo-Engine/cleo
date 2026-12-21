@@ -33,7 +33,7 @@ interface MonacoPalette {
     ownType: string;
     engineFunc: string;
     ownFunc: string;
-    /** An engine property, enum member or constant: `this.position`, `Game`. */
+    /** An engine property, enum member or constant: `this.position`, `App`. */
     engineValue: string;
   };
 }

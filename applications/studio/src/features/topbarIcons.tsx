@@ -20,7 +20,7 @@ export const ChevronDownIcon = () => (<S width='12' height='12'><path d='M6 9l6 
 export const SpinnerIcon = () => (<S className='animate-spin'><path d='M21 12a9 9 0 1 1-6.22-8.56' /></S>);
 export const CheckIcon = () => (<S><path d='M5 13l4 4L19 7' /></S>);
 export const AlertIcon = () => (<S><path d='M12 3l9 16H3Z' /><path d='M12 10v4' /><path d='M12 17h.01' /></S>);
-// Three switches — Project ▸ Features, which engine features the games ship.
+// Three switches — Project ▸ Features, which engine features the applications ship.
 export const FeaturesIcon = () => (<S><rect x='3' y='4' width='18' height='4' rx='2' /><circle cx='17' cy='6' r='1' /><rect x='3' y='10' width='18' height='4' rx='2' /><circle cx='7' cy='12' r='1' /><rect x='3' y='16' width='18' height='4' rx='2' /><circle cx='17' cy='18' r='1' /></S>);
 // A puzzle piece — Project ▸ Addons, Studio extensions a project turns on.
 export const AddonsIcon = () => (<S><path d='M9 4h3.5a1.5 1.5 0 0 1 3 0H19v4.5a1.5 1.5 0 0 1 0 3V16h-3.5a1.5 1.5 0 0 0-3 0H9v-3.5a1.5 1.5 0 0 0 0-3Z' /><path d='M5 8v12h12' /></S>);
@@ -30,6 +30,14 @@ export const LayoutIcon = () => (<S><rect x='3' y='4' width='18' height='16' rx=
 export const ReloadIcon = () => (<S><path d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3' /><path d='M19.5 4v4h-4' /></S>);
 // Stacked folders — the project browser.
 export const ProjectsIcon = () => (<S><path d='M3 8V6a1 1 0 0 1 1-1h4l2 2h6a1 1 0 0 1 1 1v1' /><path d='M2.5 10h17l-1.6 8.2a1 1 0 0 1-1 .8H5.1a1 1 0 0 1-1-.8Z' /></S>);
+// A folder drawn open, its front tilted forward — Project ▸ Open Folder….
+export const OpenFolderIcon = () => (<S><path d='M4 19V6a1 1 0 0 1 1-1h4.5l2 2H18a1 1 0 0 1 1 1v2.5' /><path d='M4 19l2.3-7.3a1 1 0 0 1 1-.7H21l-2.6 7.3a1 1 0 0 1-.9.7Z' /></S>);
+// A folder with a magnifier on its corner — Project ▸ Show Project Folder: find it in the file manager.
+export const RevealFolderIcon = () => (<S><path d='M11 19H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4.5l2 2H19a1 1 0 0 1 1 1v3.5' /><circle cx='16' cy='15.5' r='3' /><path d='M18.2 17.7 21 20.5' /></S>);
+// An editor window holding code brackets — Project ▸ Open in Code Editor, an editor outside Studio.
+export const CodeEditorIcon = () => (<S><rect x='3' y='4' width='18' height='16' rx='1.5' /><path d='M3 8.5h18' /><path d='M10 11.5 7.5 14l2.5 2.5' /><path d='M14 11.5l2.5 2.5-2.5 2.5' /></S>);
+// A zipped box — a project's .zip (Project ▸ Import / Export ▸ Project (.zip)).
+export const ArchiveIcon = () => (<S><rect x='5' y='3' width='14' height='18' rx='1.5' /><path d='M12 3v1.6M12 6.4V8M12 9.8v1.6' /><rect x='10.5' y='13' width='3' height='4' rx='0.8' /></S>);
 // Corner brackets round a dot — View ▸ Frame Selected.
 /** View ▸ Saved Views: a camera with a bookmark ribbon. */
 export const SavedViewsIcon = () => (<S><rect x='3' y='7' width='13' height='11' rx='2' /><path d='M16 11l5-3v9l-5-3' /><path d='M6.5 7V3.5h5V7' /><path d='M6.5 3.5 9 5.5l2.5-2' /></S>);
@@ -59,7 +67,7 @@ export const SimulateGlyph = () => (
 );
 export const PauseGlyph =() => (<P><rect x='6' y='4.5' width='4.5' height='15' rx='1' /><rect x='13.5' y='4.5' width='4.5' height='15' rx='1' /></P>);
 export const StopGlyph = () => (<P><rect x='5.5' y='5.5' width='13' height='13' rx='1.5' /></P>);
-// Restart (Play in window): rebuild and reload the game window. An arrow coming round on itself.
+// Restart (Play in window): rebuild and reload the application window. An arrow coming round on itself.
 export const RestartGlyph = () => (
   <S width='13' height='13' strokeWidth='2.2'><path d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3' /><path d='M19.5 4v4h-4' /></S>
 );

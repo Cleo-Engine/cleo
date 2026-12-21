@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildRigAsset, findEquivalentRig, preferRicherSkin, rigOf, skeletonFingerprint, sourceSkinFor,
+  buildRigAsset, findEquivalentRig, onlyClipLinksChanged, preferRicherSkin, rigOf, skeletonFingerprint, sourceSkinFor, withOverrides,
 } from '../src/utils/rigAssets'
-import type { StoredSkin } from '../src/utils/animationAssets'
+import { withAnimationRef, withoutAnimationRef, type StoredSkin } from '../src/utils/animationAssets'
 
 // The fingerprint decides whether two imports of one character share a rig. Getting it too loose collapses
 // genuinely different skeletons; too tight and every re-import mints a duplicate. Pure data, no GL.
@@ -161,5 +161,25 @@ describe('rigOf / sourceSkinFor', () => {
   it('returns null when there is nothing to retarget from', () => {
     expect(sourceSkinFor({ rigId: 'deleted' }, rigs)).toBeNull()
     expect(sourceSkinFor(null, rigs)).toBeNull()
+  })
+})
+
+// `updateRig` keeps the retarget cache for an edit that only links or unlinks clips: no retarget reads the clip list.
+// Anything else (a correction, a renamed bone, a posture) must still clear it, or a character keeps an old retarget.
+describe('onlyClipLinksChanged', () => {
+  const rig = buildRigAsset('mannequin', skin(), undefined, 'r1')
+
+  it('is true for a link or an unlink, and nothing else', () => {
+    const linked = withAnimationRef(rig, 'walk')
+    expect(onlyClipLinksChanged(rig, linked)).toBe(true)
+    expect(onlyClipLinksChanged(linked, withoutAnimationRef(linked, 'walk'))).toBe(true)
+    expect(onlyClipLinksChanged(rig, rig)).toBe(false)
+  })
+
+  it('is false when anything a retarget reads changes alongside', () => {
+    const corrected = withOverrides(rig, 'other', [{ sourceName: 'Hips', targetName: 'Spine' }])
+    expect(onlyClipLinksChanged(rig, withAnimationRef(corrected, 'walk'))).toBe(false)
+    expect(onlyClipLinksChanged(rig, { ...rig, skin: skin({ nodeNames: [[0, 'Pelvis'], [1, 'Spine']] }) })).toBe(false)
+    expect(onlyClipLinksChanged(rig, { ...rig, name: 'renamed' })).toBe(false)
   })
 })

@@ -16,7 +16,7 @@ const MonacoScriptEditor = React.lazy(() => import('./MonacoScriptEditor'))
 
 /**
  * What the script debugger has to say about this script, in the tab's header: that its breakpoints will
- * not stop a game playing in Studio (with the switch to Play in window), or that the game running now
+ * not stop an application playing in Studio (with the switch to Play in window), or that the application running now
  * was built before this script's latest edits.
  */
 function DebugHint({ moduleId }: { moduleId: string }) {
@@ -25,12 +25,12 @@ function DebugHint({ moduleId }: { moduleId: string }) {
   const debug = useScriptDebugger()
   const prefs = useEditorPrefs()
   const hasBreakpoints = breakpoints.some(b => b.moduleId === moduleId && b.enabled)
-  // In the browser Cleo cannot drive the game's debugger: point at the one that can, prominently.
+  // In the browser Cleo cannot drive the application's debugger: point at the one that can, prominently.
   if (!canDebugScripts() && hasBreakpoints) {
     return (
       <span className='shrink-0 rounded px-1.5 text-ui-sm text-warning bg-warning/10'
-        title="A web page cannot drive another page's debugger. In the browser, Play in window, press F12 in the game window, and set breakpoints under Sources ▸ cleo-script://.">
-        Breakpoints here work in the desktop app. In the browser, press F12 in the game window
+        title="A web page cannot drive another page's debugger. In the browser, Play in window, press F12 in the application window, and set breakpoints under Sources ▸ cleo-script://.">
+        Breakpoints here work in the desktop app. In the browser, press F12 in the application window
       </span>
     )
   }
@@ -45,15 +45,15 @@ function DebugHint({ moduleId }: { moduleId: string }) {
   if (debug.phase !== 'off' && debug.staleModules.includes(moduleId)) {
     return (
       <span className='shrink-0 rounded px-1.5 text-ui-sm text-warning bg-warning/10'
-        title='The game running now was built from this script as it was before. Breakpoints you add or move here apply after you save and Restart.'>
-        Changed since the game started: save and Restart to debug it
+        title='The application running now was built from this script as it was before. Breakpoints you add or move here apply after you save and Restart.'>
+        Changed since the application started: save and Restart to debug it
       </span>
     )
   }
   if (target !== 'editor' || debug.phase !== 'off' || !hasBreakpoints) return null
   return (
     <span className='shrink-0 flex items-center gap-1 text-ui-sm text-dim'>
-      Breakpoints stop the game only when it plays in a window
+      Breakpoints stop the application only when it plays in a window
       <Button size='sm' variant='subtle' className='h-[18px] px-1.5' onClick={() => writePlayTarget('window')}>Play in window</Button>
     </span>
   )

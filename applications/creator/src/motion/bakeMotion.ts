@@ -29,7 +29,7 @@ export interface BakedClip {
   channels: { samplerIndex: number; targetNodeIndex: number; targetPath: 'rotation' | 'translation' }[];
   /**
    * Clip events. The Motion Creator never authors any (they are set on the clip in Studio); a tool
-   * that bakes motions for a game may add its own.
+   * that bakes motions for an application may add its own.
    */
   events?: { time: number; name: string }[];
   /** Face control curves (`jawOpen`, `eyeBlinkLeft` ...), from a face read off the reference clip. */

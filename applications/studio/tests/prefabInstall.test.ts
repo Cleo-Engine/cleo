@@ -80,6 +80,23 @@ describe('prefab live install', () => {
     expect(calls).toContain('emit:TEXTURES_CHANGED')
   })
 
+  it('saves an updated script with the stamp of the version it installs, so the next update finds it untouched', async () => {
+    const v1 = buildPrefabPack(project(), draft())
+    const first = planPrefabInstall([v1], { libraries: {}, vfs: { version: 1, folders: [], entries: [] }, inputMap: null })
+    const scripts = first.assets.filter(a => a.kind === 'script').map(a => a.record) as any[]
+    const p = project()
+    const s = p.libraries.scripts.find(x => x.id === ID.interactor)!
+    s.source = s.source.replace('onUpdate()', 'onUpdate(): void')
+    const v2 = buildPrefabPack(p, draft({ version: '1.1.0' }))
+    const plan = planPrefabInstall([v2], { libraries: { scripts }, vfs: { version: 1, folders: [], entries: [] }, inputMap: null })
+    const saved: { id: string; stamp: any }[] = []
+    const { host } = mockHost()
+    await applyPrefabInstall(plan, { ...host, saveScriptSource: (id, _source, stamp) => { saved.push({ id, stamp }) } })
+    expect(saved).toHaveLength(1)
+    expect(saved[0].id).toBe(ID.interactor)
+    expect(saved[0].stamp?.version).toBe('1.1.0')
+  })
+
   it('reads what a project has installed from the stamps', () => {
     const { manifest, bundle } = buildPrefabPack(project(), draft())
     const plan = planPrefabInstall([{ manifest, bundle }], { libraries: {}, vfs: { version: 1, folders: [], entries: [] }, inputMap: null })

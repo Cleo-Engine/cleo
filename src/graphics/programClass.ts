@@ -1,6 +1,6 @@
 // The class of every program-table entry, apart from programUsage.ts so the renderer can read it without that
-// module's imports (particles, weather, water): a published game ships its `core` programs and the `feature` ones
-// it uses (programUsage.ts), and Studio's lazy boot (ProgramRegistry.lazy) builds the `core` and `editor` ones.
+// module's imports (particles, weather, water): a published application ships its `core` programs and the `feature`
+// ones it uses (programUsage.ts), and Studio's lazy boot (ProgramRegistry.lazy) builds the `core` and `editor` ones.
 
 /**
  * How a program-table entry is decided: `core` always ships; `feature` ships when a scene or setting
@@ -21,6 +21,15 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     cel: 'feature', celSkinned: 'feature', celInstanced: 'feature',
     terrain: 'feature', terrainGeometry: 'feature', terrainForward: 'feature', foliageBillboardInstanced: 'feature', occlusionBox: 'core',
     foliageImpostorInstanced: 'feature', shadowMapImpostorInstanced: 'feature',
+    // A sprite effect's sun shadow (render/shadows.ts): with a sprite effect that casts one.
+    shadowMapCard: 'feature',
+    // Point Clouds and Gaussian Splats (render/pointClouds.ts, render/splats.ts): with a node of theirs.
+    pointCloud: 'feature', pointCloudForward: 'feature', pointCloudEdl: 'feature',
+    splatDraw: 'feature', splatColor: 'feature',
+    // Volume Scans (render/volumeScans.ts): with a node of theirs.
+    volumeScan: 'feature',
+    // Element Models' edges (render/elementEdges.ts): with an Element Model.
+    elementEdges: 'feature', elementEdgesPost: 'feature',
     tilemap: 'feature',
     ssil: 'feature', ssilTemporal: 'feature', ssilBlur: 'feature', ssilHistory: 'feature',
     ssr: 'feature', ssrResolve: 'feature', ssrTemporal: 'feature',
@@ -62,7 +71,7 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     waterFlowDepth: 'feature', waterFlowAccelerate: 'feature', waterFlowWaves: 'feature', waterFlowSurface: 'feature',
     particleSim: 'feature', particleBillboard: 'feature', particleMesh: 'feature', particleSort: 'feature',
     basicInstanced: 'editor', probePreview: 'editor', overlayComposite: 'editor', debugView: 'editor',
-    shadowDebug: 'editor', overdraw: 'editor', overdrawInstanced: 'editor', grid: 'editor', referenceBackdrop: 'editor', outline: 'editor', outlinePost: 'editor',
-    // Movies are rendered in Studio (sequencer/movie/), never by a published game.
+    shadowDebug: 'editor', overdraw: 'editor', overdrawInstanced: 'editor', grid: 'editor', referenceBackdrop: 'editor', outline: 'editor', outlinePost: 'editor', outlineDistance: 'editor',
+    // Movies are rendered in Studio (sequencer/movie/), never by a published application.
     movieAccumulate: 'editor',
 };

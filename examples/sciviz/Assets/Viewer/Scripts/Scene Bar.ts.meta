@@ -1,0 +1,130 @@
+{
+  "cleo": 1,
+  "guid": "24c7fe4a4efb6c587c343e5804d97d3f",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "24c7fe4a4efb6c587c343e5804d97d3f",
+    "name": "Scene Bar",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "title",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Dataset",
+        "hidden": false,
+        "attribute": {
+          "group": "Bar"
+        }
+      },
+      {
+        "name": "subtitle",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "",
+        "hidden": false,
+        "attribute": {
+          "group": "Bar"
+        }
+      },
+      {
+        "name": "backTo",
+        "type": {
+          "kind": "name",
+          "name": "scene"
+        },
+        "access": "public",
+        "default": "Start",
+        "hidden": false,
+        "attribute": {
+          "group": "Bar",
+          "tooltip": "The scene Back goes to."
+        }
+      },
+      {
+        "name": "titleText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Title"
+        }
+      },
+      {
+        "name": "subtitleText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Subtitle"
+        }
+      },
+      {
+        "name": "statusText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Status"
+        }
+      },
+      {
+        "name": "progressBar",
+        "type": {
+          "kind": "node",
+          "className": "UIProgressBarNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Progress"
+        }
+      },
+      {
+        "name": "_barSince",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 1,
+        "hidden": true
+      },
+      {
+        "name": "_barStatus",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

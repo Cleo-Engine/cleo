@@ -33,9 +33,9 @@ export function createShaderLibrary() {
 
 /**
  * @param {{ library?: ReturnType<typeof createShaderLibrary> }} [options]
- *   `library`: LIBRARY MODE. Each `.wgsl` import becomes a handle onto the shader library the running game
+ *   `library`: LIBRARY MODE. Each `.wgsl` import becomes a handle onto the shader library the running application
  *   installs (src/graphics/shaderLibrary.ts) instead of carrying its WGSL, GLSL and reflection inline, and its
- *   translation goes into `library`. The published player builds this way, so a game ships only the shader
+ *   translation goes into `library`. The published player builds this way, so an application ships only the shader
  *   text it can use; everything else (Studio, the dev server, the tests) imports shaders inline.
  * @returns {import('vite').Plugin}
  */

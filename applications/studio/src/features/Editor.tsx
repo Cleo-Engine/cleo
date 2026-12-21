@@ -10,6 +10,7 @@ import ImageImportModal from "./sprites/ImageImportModal";
 import AudioImportModal from "./sound/AudioImportModal";
 import ProgressWindow from "@cleo/app-kit/feedback/ProgressWindow";
 import BackgroundWorkReporter from "./backgroundWork/BackgroundWorkReporter";
+import StudioStatusBar from "./statusBar/StudioStatusBar";
 import AnimationImportModal from "./animation/AnimationImportModal";
 import NewAnimatorDialog from './characterAnimation/NewAnimatorDialog';
 import RigPickerModal from "./animation/RigPickerModal";
@@ -29,6 +30,8 @@ import { SpriteAnimProvider } from './spriteAnimation/SpriteAnimContext';
 import { RigProvider } from './rig/RigContext';
 import { ClipProvider } from './clip/ClipContext';
 import { ParticleEditorProvider } from './particles/ParticleEditorContext';
+import { SpriteEffectEditorProvider } from './spriteEffects/SpriteEffectEditorContext';
+import { MotionDatabaseProvider } from './motionDatabase/MotionDatabaseContext';
 import { SequenceEditorProvider } from './sequencer/SequenceEditorContext';
 import RenderMovieHost from './sequencer/movie/RenderMovieHost';
 import { HistoryProvider, useHistory } from "./HistoryContext";
@@ -43,18 +46,18 @@ import { AddonHost, AddonSlot } from "./addons/AddonHost";
 // and would otherwise swallow it.
 function useSaveShortcuts() {
   const { saveActiveTab, saveAll, saveTabs, tabs, activeTabId, dirtyTabs } = useDocument();
-  const { rigs, animations, animationFields } = useAssetLibrary();
+  const { rigs, animations, animationFields, motionDatabases } = useAssetLibrary();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 's' || !(e.ctrlKey || e.metaKey)) return;
-      // A game playing owns the keyboard (its input system cancels the browser's Ctrl+S too): not a save.
+      // An application playing owns the keyboard (its input system cancels the browser's Ctrl+S too): not a save.
       if (InputSystem.instance.preventDefault) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.shiftKey) { void saveAll(); return; }
       // Inside a Character Animation workspace the document is the whole workspace, so Save covers every
       // unsaved part of it — the same as its Save button.
-      const ws = groupTabStrip(tabs, { rigs, animations, animationFields })
+      const ws = groupTabStrip(tabs, { rigs, animations, animationFields, motionDatabases })
         .find(en => en.type === 'workspace' && en.memberIds.includes(activeTabId));
       const dirty = ws?.type === 'workspace' ? ws.memberIds.filter(id => dirtyTabs[id]) : [];
       if (ws?.type === 'workspace' && dirty.length) void saveTabs(dirty, `Saving ${ws.title}`);
@@ -98,9 +101,6 @@ function Shell() {
     <AddonHost>
     <div className="flex flex-col h-full w-full overflow-hidden">
       <MenuBar />
-      {/* Studio's work area beside the addons' side panels (Project ▸ Addons: the Claude panel), which
-          dock at the right edge, outside dockview, so they stay up in every mode and during Play. */}
-      <div className="flex flex-1 min-h-0">
       <div className="flex flex-col flex-1 min-w-0 min-h-0">
       {/* Each authoring session wraps the whole dock so its panels keep the working copy wherever the
           user drags them. Only one is ever live at a time — each keys off the active tab. */}
@@ -110,14 +110,14 @@ function Shell() {
             <TextureProvider>
               <SoundProvider>
                 <AiEditorProvider>
-                  <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider><DialogueEditorProvider><SpriteAnimProvider><FaceEditorProvider>
+                  <RigProvider><ClipProvider><ParticleEditorProvider><SpriteEffectEditorProvider><MotionDatabaseProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider><DialogueEditorProvider><SpriteAnimProvider><FaceEditorProvider>
                   <MotionPreference />
                   <TabBar />
                   {/* A skeleton's animation editors read as one document: its part switcher and Save. */}
                   <WorkspaceBar />
                   <DockLayout />
                   <RenderMovieHost />
-                  </FaceEditorProvider></SpriteAnimProvider></DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
+                  </FaceEditorProvider></SpriteAnimProvider></DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></MotionDatabaseProvider></SpriteEffectEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
                 </AiEditorProvider>
               </SoundProvider>
             </TextureProvider>
@@ -125,15 +125,17 @@ function Shell() {
         </AnimationFieldProvider>
       </StateMachineProvider>
       </div>
-      <AddonSlot name="editorAside" />
-      </div>
+      {/* The bottom bar: errors and warnings, the application running, the selection, the agents, the save, the progress
+          cards minimized into it and the notices raised lately. Up in every mode and in Play. */}
+      <StudioStatusBar />
       {/* Global mesh-import review modal — overlays all of Studio while an import awaits the user. */}
       <ModelImportModal />
       {/* ...and its 2D sibling: what an image becomes (texture, sprite, sheet), how it is cut and sized. */}
       <ImageImportModal />
       <AudioImportModal />
       {/* Studio's one progress surface — import, publish, export, save, thumbnail refresh, bakes all report
-          here. A floating card stack, not a modal, so it can stay up underneath the review modal. */}
+          here. A floating card stack, not a modal, so it can stay up underneath the review modal. A card can be
+          minimized into the bottom bar's Tasks item. */}
       <ProgressWindow />
       {/* ...and the engine's own background work: shader builds, GI captures, light probe bakes. */}
       <BackgroundWorkReporter />
@@ -148,7 +150,7 @@ function Shell() {
       <SourceSignInModal />
       {/* Warns when switching a scene's dimension would strand the other dimension's authoring. */}
       <DimensionSwitchModal />
-      {/* The addons' background services: the Claude Code addon's link to a Cleo MCP server (applications/mcp),
+      {/* The addons' background services: the MCP server addon's link to a Cleo MCP server (applications/mcp),
           where an AI agent's commands run. Render nothing. */}
       <AddonSlot name="background" />
     </div>
@@ -156,9 +158,9 @@ function Shell() {
   );
 }
 
-// Editor shell: a plain flex column of MenuBar (30px), the document TabBar (30px) and the Dockview
-// workspace. All panel geometry — sidebars, bottom bar, floating groups, per-mode visibility and
-// layout persistence — lives in DockLayout; the viewport and its overlays are dock panels there.
+// Editor shell: a plain flex column of MenuBar (30px), the document TabBar (30px), the Dockview workspace and
+// the status bar (22px, StudioStatusBar). All panel geometry — sidebars, the bottom panel group, floating groups,
+// per-mode visibility and layout persistence — lives in DockLayout; the viewport and its overlays are dock panels there.
 export default function Editor() {
   return (
     <HistoryProvider>

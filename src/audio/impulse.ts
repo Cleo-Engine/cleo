@@ -2,11 +2,11 @@
  * Synthetic impulse responses for the convolution reverbs: a sample's reverb insert, and (later) the environment.
  *
  * White noise under an exponential-looking decay envelope, generated rather than loaded so the engine ships no IR
- * files and a project needs no reverb asset. Not a convolution of a real room, but for a game mixer "how long does it
- * ring" is the control that matters, and that is exactly what `decay` is.
+ * files and a project needs no reverb asset. Not a convolution of a real room, but for a real-time mixer "how long
+ * does it ring" is the control that matters, and that is exactly what `decay` is.
  *
  * SEEDED, not `Math.random`: the same decay at the same sample rate builds the same buffer every time, so a movie's
- * offline mix rings exactly as the live game did, and a test can compare two impulses.
+ * offline mix rings exactly as the live application did, and a test can compare two impulses.
  */
 
 /** A small, fast, seedable PRNG (mulberry32): [0, 1). */

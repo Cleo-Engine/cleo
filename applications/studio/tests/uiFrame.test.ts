@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest'
 import {
   FIT_VIEW, FRAME_MARGIN, MAX_FRAME_ZOOM, UI_FRAME_PRESETS, fitScale, framePreset, hasSafeArea, panelToFrame, placeFrame,
   safeRect, zoomViewAt,
-} from '../src/features/gameUi/uiFrame'
+} from '../src/features/ui/uiFrame'
 import { DEFAULT_EDITOR_PREFS, parseEditorPrefs } from '../src/features/options/editorPrefs'
 
-// UI mode's device frame: a game's UI authored for a chosen screen, fitted in the viewport panel, zoomed about the
-// cursor and panned; the arithmetic is pure, so it is pinned here.
+// UI mode's device frame: an application's UI authored for a chosen screen, fitted in the viewport panel, zoomed about
+// the cursor and panned; the arithmetic is pure, so it is pinned here.
 
 const hd = framePreset('1080p')!
 

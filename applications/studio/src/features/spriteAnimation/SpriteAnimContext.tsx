@@ -8,6 +8,7 @@ import type { TilesetAsset } from '../../utils/tilesets'
 import {
   createSpritePreview, resetSpritePreview, startPreviewClip, syncSpritePreview, type SpritePreview,
 } from '../../utils/spriteAnimPreview'
+import { adoptDraft, useSessionDraft } from '../recovery/useSessionDraft'
 
 // The sprite animation tab's working copy, shared by the tab's view (preview, frames, graph) and its cards in the
 // Properties panel: every change an undo step (scrubbing a value one step), saved back into the library by Ctrl+S,
@@ -84,7 +85,7 @@ export function SpriteAnimProvider({ children }: { children: React.ReactNode }) 
     const found = spriteAnimAssets.find(a => a.id === editingSpriteAnimId)
     if (!found) return
     loadedIdRef.current = editingSpriteAnimId
-    const copy = readSpriteAnimAsset(structuredClone(found)) ?? structuredClone(found)
+    const copy = adoptDraft('spriteAnim', editingSpriteAnimId, () => readSpriteAnimAsset(structuredClone(found)) ?? structuredClone(found))
     setAsset(copy)
     selectClip(copy.set.defaultClip)
     selectFrames([])
@@ -93,6 +94,7 @@ export function SpriteAnimProvider({ children }: { children: React.ReactNode }) 
     resetSpritePreview(playerRef.current, copy.set)
     setPlaying(true)
   }, [editingSpriteAnimId, spriteAnimAssets])
+  useSessionDraft('spriteAnim', asset?.id, asset)
 
   const tabId = activeTab.kind === 'spriteAnim' ? activeTab.id : null
   const apply = useCallback((next: SpriteAnimAsset) => {

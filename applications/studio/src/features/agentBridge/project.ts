@@ -2,7 +2,9 @@ import * as cleo from 'cleo'
 import { parseProjectSettings, type ProjectSettings } from '../options/projectSettings'
 import { checkPublishSettings, type PublishIconState, type PublishTarget } from '../publish/publishChecks'
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
-import { editScene, ready, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
+import { editScene, readScene, ready, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
+import { effectsBlock } from './effects/effects'
+import { projectEffects } from './effects/projectEffects'
 import { applySet, droppedFields } from './assetCodecs'
 import { applyActions, type ActionSpec } from './inputBinds'
 import { elide } from './inspect'
@@ -10,7 +12,7 @@ import { projectInfo } from './status'
 
 // project: the project's own settings, a section at a time, read or changed as data, each change one undo step:
 // its input actions (with a short binding grammar, inputBinds.ts), collision layers, physics, audio, the open
-// scene's render settings, UI theme and text, autoloads, 2D, splash, identity and the published game's options.
+// scene's render settings, UI theme and text, autoloads, 2D, splash, identity and the published application's options.
 // Every section is checked by the parse Studio itself loads it with, and a field it does not have is named.
 // Reading `publish` also runs the Publish window's checks; a build opens that window for the user to accept.
 
@@ -96,15 +98,15 @@ export const SECTIONS: Record<string, Section> = {
   uiTheme: settingsKey('uiTheme', 'the UI theme: named styles UI elements point at, tokens, fonts'),
   strings: settingsKey('strings', 'string tables: languages and each key\'s text (UI text names keys)'),
   autoloads: {
-    about: 'templates the game makes once at start and carries into every scene (a game manager, a HUD), by name',
+    about: 'templates the application makes once at start and carries into every scene (a game manager, a HUD), by name',
     get: h => (h.engine.projectSettings.autoloads ?? []).map(id => h.engine.templates.find(t => t.id === id)?.name ?? id),
     parse: (h, input) => templatesNamed(h.engine, input),
     put: (h, value) => h.engine.setProjectSettings(prev => ({ ...prev, autoloads: value as string[] })),
   },
   twoD: settingsKey('twoD', 'how the project\'s 2D art is made: pixels per unit, pixel art, sprite order'),
-  splash: settingsKey('splash', 'the published game\'s splash, loading screens and intro cards'),
-  identity: settingsKey('identity', 'the game\'s version, app id, icon and cover'),
-  publish: settingsKey('publish', 'the published game\'s title, window, graphics and left-out scenes; reading it runs the Publish window\'s checks'),
+  splash: settingsKey('splash', 'the published application\'s splash, loading screens and intro cards'),
+  identity: settingsKey('identity', 'the application\'s version, app id, icon and cover'),
+  publish: settingsKey('publish', 'the published application\'s title, window, graphics and left-out scenes; reading it runs the Publish window\'s checks'),
 }
 
 /** The icon's state for the publish checks, as the Publish window measures it. */
@@ -168,7 +170,18 @@ export async function project(p: any, getHost: GetHost): Promise<CommandResult> 
   const label = `Project ${p.section}`
   section.put(h, next)
   h.history.push({ label, undo: () => section.put(getHost(), before), redo: () => section.put(getHost(), next) })
+  // What the change does to the application (effects/projectEffects.ts).
+  let effects = ''
+  try {
+    const e = h.engine
+    effects = effectsBlock(projectEffects({
+      section: p.section, before, after: next, scripts: e.scriptAssets,
+      root: e.instance ? readScene(h).root : null,
+      openScene: e.sceneList.find(sc => sc.id === e.openSceneId)?.name ?? 'the open scene',
+      templates: e.templates,
+    }))
+  } catch { /* an effect that cannot be measured is left out */ }
   return {
-    text: [`Changed ${p.section}${lines.length ? `: ${lines.join('; ')}` : ''}. One undo step.`, section.note].filter(Boolean).join('\n'),
+    text: [`Changed ${p.section}${lines.length ? `: ${lines.join('; ')}` : ''}. One undo step.`, section.note, effects].filter(Boolean).join('\n'),
   }
 }

@@ -146,4 +146,23 @@ describe('every generated GLSL program can actually be built', () => {
             'other stage needs as a varying, or give that stage a block of its own.',
         ).toEqual([]);
     });
+
+    it('never names a sampler as a uniform block member', () => {
+        // A WGSL texture `u_x_texture` with its sampler `u_x_sampler` becomes ONE GLSL sampler `u_x`, and a
+        // `var<uniform> u_x` becomes the member of an instance-less block: the two are one global name, and the
+        // driver refuses the program ("Name conflicts between a uniform and a uniform block field"), at boot.
+        const bad: string[] = [];
+        for (const program of PROGRAMS) {
+            const members = new Set<string>();
+            const samplers = new Set<string>();
+            for (const stage of ['vertex', 'fragment'] as const) {
+                const glsl = program[stage];
+                if (!glsl) continue;
+                for (const member of instancelessMembers(glsl).keys()) members.add(member);
+                for (const m of glsl.matchAll(/uniform\s+(?:\w+\s+)?\w*sampler\w*\s+(\w+)\s*;/g)) samplers.add(m[1]);
+            }
+            for (const name of samplers) if (members.has(name)) bad.push(`${program.file}: ${name}`);
+        }
+        expect(bad, 'name the texture apart from the uniform block (u_card_texture beside var<uniform> u_card)').toEqual([]);
+    });
 });

@@ -15,6 +15,7 @@ export type WorkspaceTab = {
   rigId?: string | null
   animationId?: string | null
   animationFieldId?: string | null
+  motionDatabaseId?: string | null
   workspaceRigId?: string | null
   /** A rig tab's view: the Overview or the Skeleton part (absent: Skeleton). */
   rigView?: 'overview' | 'skeleton'
@@ -24,14 +25,16 @@ export type WorkspaceLibs = {
   rigs: { id: string; name: string; animationIds?: string[] }[]
   animations: { id: string; rigId?: string }[]
   animationFields: { id: string; rigId?: string }[]
+  /** Optional: a caller from before motion databases has none. */
+  motionDatabases?: { id: string; rigId?: string }[]
 }
 
 /** The tab kinds that are parts of a Character Animation workspace. */
-export const WORKSPACE_KINDS = ['rig', 'animation', 'stateMachine', 'animationField'] as const
-export type WorkspacePart = 'overview' | 'clips' | 'animator' | 'blendSpace' | 'skeleton'
+export const WORKSPACE_KINDS = ['rig', 'animation', 'stateMachine', 'animationField', 'motionDatabase'] as const
+export type WorkspacePart = 'overview' | 'clips' | 'animator' | 'blendSpace' | 'motion' | 'skeleton'
 
 /** The parts in the order the workspace bar shows them: from what the character has, to the bones underneath. */
-export const WORKSPACE_PARTS: readonly WorkspacePart[] = ['overview', 'clips', 'animator', 'blendSpace', 'skeleton']
+export const WORKSPACE_PARTS: readonly WorkspacePart[] = ['overview', 'clips', 'animator', 'blendSpace', 'motion', 'skeleton']
 
 /** The part a tab KIND is, a rig tab counted as its Skeleton part (see {@link partOfTab} for its Overview). */
 export const PART_OF_KIND: Record<(typeof WORKSPACE_KINDS)[number], WorkspacePart> = {
@@ -39,6 +42,7 @@ export const PART_OF_KIND: Record<(typeof WORKSPACE_KINDS)[number], WorkspacePar
   animation: 'clips',
   stateMachine: 'animator',
   animationField: 'blendSpace',
+  motionDatabase: 'motion',
 }
 
 export const PART_LABEL: Record<WorkspacePart, string> = {
@@ -47,6 +51,7 @@ export const PART_LABEL: Record<WorkspacePart, string> = {
   clips: 'Clips',
   animator: 'Animator',
   blendSpace: 'Blend Spaces',
+  motion: 'Motion Matching',
 }
 
 export function isWorkspaceKind(kind: string): kind is (typeof WORKSPACE_KINDS)[number] {
@@ -78,6 +83,8 @@ export function workspaceRigIdOf(tab: WorkspaceTab, libs: WorkspaceLibs, openRig
       return tab.workspaceRigId ?? null
     case 'animationField':
       return libs.animationFields.find(f => f.id === tab.animationFieldId)?.rigId ?? null
+    case 'motionDatabase':
+      return libs.motionDatabases?.find(d => d.id === tab.motionDatabaseId)?.rigId ?? null
     case 'animation': {
       if (!tab.animationId) return null
       const owners = libs.rigs.filter(r => r.animationIds?.includes(tab.animationId!))

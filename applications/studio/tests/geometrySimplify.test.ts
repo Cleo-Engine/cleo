@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Geometry } from 'cleo';
+import { Geometry } from 'cleo/core/geometry';
 import { simplify, triangleCount, type SimplifyBuffers } from '../src/utils/simplify';
 
 /**

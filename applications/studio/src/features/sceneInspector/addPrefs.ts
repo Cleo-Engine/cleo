@@ -17,11 +17,16 @@ export interface AddPrefs {
   favourites: readonly string[];
 }
 
+/** Add items whose id changed, so a pin or a recent add made before still finds its item. */
+const RENAMED_ITEMS: Readonly<Record<string, string>> = { playerSpawn: 'startPoint' };
+
 /** An id list from storage; anything else (an old format, a hand edit) reads as none. */
 export function parseIdList(raw: string | null): string[] {
   try {
     const v = raw ? JSON.parse(raw) : [];
-    return Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && id.length > 0))] : [];
+    if (!Array.isArray(v)) return [];
+    const ids = v.filter((id): id is string => typeof id === 'string' && id.length > 0).map(id => RENAMED_ITEMS[id] ?? id);
+    return [...new Set(ids)];
   } catch {
     return [];
   }

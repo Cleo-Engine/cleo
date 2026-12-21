@@ -1,4 +1,4 @@
-import { gl } from './glContext';
+import { gl, releaseGLContext } from './glContext';
 import { GLState } from './glState';
 import { Logger } from '../../../core/logger';
 import { shaderStats } from '../../shaderStats';
@@ -20,7 +20,8 @@ import { WebGL2PassTimer } from './webgl2PassTimer';
 import type { RenderPassDescriptor } from '../types';
 import type { Buffer, Texture } from '../resources';
 import type { BufferUsageFlags, TextureFormat, TextureDimension, TextureUsageFlags, SamplerDescriptor, AddressMode, TextureConfigureDescriptor } from '../types';
-import { textureByteSize, TEXTURE_FORMAT_INFO, isDepthFormat } from '../types';
+import { textureByteSize, TEXTURE_FORMAT_INFO, isDepthFormat, isCompressedFormat, compressedLevelLayout,
+         compressedSizeError } from '../types';
 import type { ShaderProgram, ShaderProgramDescriptor } from '../shaderProgram';
 import { Shader } from './webgl2Shader';
 import { device } from '../deviceHandle';
@@ -90,6 +91,8 @@ export class WebGL2Device implements Device {
     private _readbackFramebuffer: WebGL2Framebuffer | null = null;
     /** Pixel-pack buffers a finished readback handed back, for the next one. See readPixels. */
     private readonly _packBuffers: { handle: WebGLBuffer; bytes: number }[] = [];
+    private readonly _cancelReads = new Set<() => void>();
+    private _destroyed = false;
     /** Scratch read/draw framebuffers for copyTextureToTexture, created on first use. */
     private _copyRead: WebGL2Framebuffer | null = null;
     private _copyDraw: WebGL2Framebuffer | null = null;
@@ -104,6 +107,8 @@ export class WebGL2Device implements Device {
 
     /** Per-render-pass GPU timing — see {@link setTimestampCollection}. */
     private readonly _timer: WebGL2PassTimer;
+    /** See Device.timedPassPrefix. */
+    public timedPassPrefix = '';
 
     constructor(context: WebGL2RenderingContext) {
         this.capabilities = detectWebGL2Capabilities(context);
@@ -242,7 +247,7 @@ export class WebGL2Device implements Device {
      */
     public beginRenderPass(target: WebGL2RenderTarget, descriptor: RenderPassDescriptor): void {
         // First, so the load ops below are inside the timed span as they are in WebGPU's.
-        this._timer.beginPass(descriptor.label ?? 'render-pass');
+        this._timer.beginPass(this.timedPassPrefix + (descriptor.label ?? 'render-pass'));
         target.bind();
 
         // Render into ONE layer of an array depth target, by re-pointing the depth attachment.
@@ -508,6 +513,7 @@ export class WebGL2Device implements Device {
      */
     public readPixels(view: WebGL2TextureView, x: number, y: number,
                       width: number, height: number, options?: { immediate?: boolean }): Promise<Uint8Array> {
+        if (this._destroyed) return Promise.reject(new Error('readPixels: device destroyed'));
         try {
             this._checkReadable(view);
         } catch (e) {
@@ -536,17 +542,31 @@ export class WebGL2Device implements Device {
 
         const started = performance.now();
         return new Promise<Uint8Array>((resolve, reject) => {
+            // A queued read owns its pack buffer until it returns it to the pool. Never let a
+            // timer poll the next device's context with the previous one's fence.
+            const context = gl;
+            const cancel = () => {
+                clearTimeout(timer);
+                this._cancelReads.delete(cancel);
+                if (sync) context.deleteSync(sync);
+                context.deleteBuffer(pack.handle);
+                reject(new Error('readPixels: device destroyed during readback'));
+            };
             const poll = () => {
+                if (gl !== context) return cancel();
                 if (gl.isContextLost()) {
+                    this._cancelReads.delete(cancel);
                     if (sync) gl.deleteSync(sync);
+                    gl.deleteBuffer(pack.handle);
                     reject(new Error('readPixels: the WebGL2 context was lost before the read finished'));
                     return;
                 }
                 const status = sync ? gl.clientWaitSync(sync, 0, 0) : gl.ALREADY_SIGNALED;
                 if (status === gl.TIMEOUT_EXPIRED && performance.now() - started < READBACK_PATIENCE_MS) {
-                    setTimeout(poll, 1);
+                    timer = setTimeout(poll, 1);
                     return;
                 }
+                this._cancelReads.delete(cancel);
                 if (sync) gl.deleteSync(sync);
                 const out = new Uint8Array(bytes);
                 gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack.handle);
@@ -555,7 +575,8 @@ export class WebGL2Device implements Device {
                 this._packBuffers.push(pack);
                 resolve(out);
             };
-            setTimeout(poll, 0);
+            let timer = setTimeout(poll, 0);
+            this._cancelReads.add(cancel);
         });
     }
 
@@ -607,6 +628,7 @@ export class WebGL2Device implements Device {
     private _checkReadable(view: WebGL2TextureView): void {
         const format = view.texture.format;
         if (isDepthFormat(format)) throw new Error(`readPixels cannot read the depth format ${format}`);
+        if (isCompressedFormat(format)) throw new Error(`readPixels cannot read the block-compressed format ${format}`);
         if (TEXTURE_FORMAT_INFO[format].bytesPerTexel !== 4)
             throw new Error(`readPixels needs an 8-bit colour target on WebGL2; this one is ${format}`);
     }
@@ -661,6 +683,9 @@ export class WebGL2Device implements Device {
     private readonly _endPass = (): void => this._timer.endPass();
 
     public destroy(): void {
+        if (this._destroyed) return;
+        this._destroyed = true;
+        for (const cancel of this._cancelReads) cancel();
         this._timer.destroy();
         for (const byFragment of this._pending.values())
             for (const entry of byFragment.values()) entry.shader.dispose();
@@ -687,6 +712,9 @@ export class WebGL2Device implements Device {
             for (const byIndex of byVertex.values())
                 for (const vao of byIndex.values()) gl.deleteVertexArray(vao);
         this._singleVertexArrays.clear();
+        _uploadUnit = -1;
+        GLState.reset();
+        releaseGLContext(this._canvas);
     }
 }
 
@@ -804,6 +832,12 @@ export class WebGL2Texture implements Texture {
     private _flipY: boolean = false;
     private _isDepth: boolean = false;
     private _boundSlot: number = 0;
+    /**
+     * The size of the last picture {@link upload2D} specified level 0 with ("640x360"), or null once anything else
+     * has: a picture of that size again (a video's next frame, a canvas drawn again) is written into the storage the
+     * texture already has.
+     */
+    private _pictureSize: string | null = null;
 
     constructor(descriptor: TextureDescriptor, onDestroy: () => void) {
         this.label = descriptor.label ?? 'texture';
@@ -936,14 +970,26 @@ export class WebGL2Texture implements Texture {
      * built on them reports an unusable format through createRenderTarget's completeness check anyway.
      */
     public upload2D(image: TexImageSource | null, width: number, height: number, mipMap: boolean): void {
+        this._requireUncompressed('upload2D');
         this.bindForUpload();
-        if (image) this._clearPendingErrors();
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, this._flipY);
+        const size = `${width}x${height}`;
+        // The same size as the picture already there: written over it (texSubImage2D), with no re-specification and
+        // no getError round trips, which is what makes a video's frame a quarter of the cost or less. The first
+        // upload at a size took the checked path below, so the format is known to be good.
+        if (image && this._pictureSize === size) {
+            gl.texSubImage2D(this.target, 0, 0, 0, this._glFormat, this._type, image);
+            if (mipMap) gl.generateMipmap(this.target);
+            this.unbind();
+            return;
+        }
+        this._pictureSize = null;
+        if (image) this._clearPendingErrors();
         if (image) gl.texImage2D(this.target, 0, this._internalFormat, this._glFormat, this._type, image);
         else gl.texImage2D(this.target, 0, this._internalFormat, width, height, 0, this._glFormat, this._type, null);
         this._applySamplerState();
         if (mipMap) gl.generateMipmap(this.target);
-        if (image) this.checkForErrors();
+        if (image && this.checkForErrors()) this._pictureSize = size;
         this.unbind();
     }
 
@@ -990,6 +1036,7 @@ export class WebGL2Texture implements Texture {
      */
     public uploadBytes(data: Uint8Array, width: number, height: number, wrapping: AddressMode): void {
         this.bindForUpload();
+        this._pictureSize = null;
         this._clearPendingErrors();
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.texImage2D(this.target, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
@@ -1002,6 +1049,7 @@ export class WebGL2Texture implements Texture {
     }
 
     public uploadRegion(x: number, y: number, width: number, height: number, data: Uint8Array): void {
+        this._requireUncompressed('uploadRegion');
         this.bindForUpload();
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.texSubImage2D(this.target, 0, x, y, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
@@ -1015,6 +1063,7 @@ export class WebGL2Texture implements Texture {
      */
     public write(data: ArrayBufferView, width: number, height: number,
                  mipLevel: number, arrayLayer: number, x: number = 0, y: number = 0): void {
+        this._requireUncompressed('write');
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         switch (this.dimension) {
             case 'cube':
@@ -1124,8 +1173,66 @@ export class WebGL2Texture implements Texture {
         this.unbind();
     }
 
+    /**
+     * Immutable block-compressed storage: `texStorage2D` with every level, so a level can be filled later (streamed)
+     * without re-specifying the texture. Immutable storage cannot be re-specified either, so a second allocation
+     * takes a new GL texture; nothing above the RHI holds the handle, and every bind reads it fresh.
+     */
+    public allocateCompressed(width: number, height: number, levels: number): void {
+        const sizeError = compressedSizeError(this.format, width, height);
+        if (sizeError) throw new Error(`Texture "${this.label}": ${sizeError}`);
+        if (this.dimension !== '2d') throw new Error(`Texture "${this.label}": compressed storage is 2D only`);
+        if (this._immutable) {
+            gl.deleteTexture(this.handle);
+            this._handle = gl.createTexture();
+        }
+        const internalFormat = glTextureFormat(this.format).internalFormat;
+        const mipLevelCount = Math.max(1, levels);
+        this.bindForUpload();
+        this._clearPendingErrors();
+        gl.texStorage2D(this.target, mipLevelCount, internalFormat, width, height);
+        this._immutable = true;
+        this._applySamplerState();
+        this.checkForErrors();
+        this.unbind();
+        this.setSize(width, height, 1, mipLevelCount);
+    }
+
+    public writeCompressedLevel(level: number, data: ArrayBufferView): void {
+        if (!this._immutable || !isCompressedFormat(this.format))
+            throw new Error(`Texture "${this.label}": writeCompressedLevel needs storage from allocateCompressed`);
+        if (level < 0 || level >= this._mipLevelCount)
+            throw new Error(`Texture "${this.label}": no mip ${level} (it has ${this._mipLevelCount})`);
+        const layout = compressedLevelLayout(this.format, this._width, this._height, level);
+        if (data.byteLength !== layout.byteLength)
+            throw new Error(`Texture "${this.label}": mip ${level} of ${this.format} is ${layout.byteLength} bytes, ` +
+                            `not ${data.byteLength}`);
+        this.bindForUpload();
+        // A compressed upload with UNPACK_FLIP_Y set is an INVALID_OPERATION: the blocks were flipped when encoded.
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        this._clearPendingErrors();
+        // The level's real size, not its whole-block size: GL takes the level's dimensions and rounds up itself.
+        gl.compressedTexSubImage2D(this.target, level, 0, 0,
+                                   Math.max(1, this._width >> level), Math.max(1, this._height >> level),
+                                   glTextureFormat(this.format).internalFormat, data);
+        this.checkForErrors();
+        this.unbind();
+    }
+
+    /** Set once {@link allocateCompressed} gave this texture immutable storage. */
+    private _immutable = false;
+
+    // Pixels cannot be written into block storage: they would have to be encoded first, which is the encoder's job.
+    private _requireUncompressed(operation: string): void {
+        if (isCompressedFormat(this.format))
+            throw new Error(`Texture "${this.label}": ${operation} writes pixels, and ${this.format} holds blocks; ` +
+                            'use writeCompressedLevel');
+    }
+
     /** The encoder argument is WebGPU's; `gl.generateMipmap` is immediate-mode and already ordered. */
     public generateMipmaps(): void {
+        if (isCompressedFormat(this.format))
+            throw new Error(`Texture "${this.label}": a ${this.format} texture cannot build its own mips; upload every level`);
         this.bindForUpload();
         gl.generateMipmap(this.target);
         this.unbind();
@@ -1140,11 +1247,13 @@ export class WebGL2Texture implements Texture {
     }
 
     /** Report a GL error raised since {@link _clearPendingErrors}, attributed to this texture. */
-    public checkForErrors(): void {
+    /** Log the upload's GL error, if it made one. True when it made none. */
+    public checkForErrors(): boolean {
         const error = gl.getError();
-        if (error !== gl.NO_ERROR)
-            Logger.error('Error creating texture: ' + error + ' with format ' + this.format +
-                         ', internal format ' + this._internalFormat + ', gl format ' + this._glFormat, 'Texture');
+        if (error === gl.NO_ERROR) return true;
+        Logger.error('Error creating texture: ' + error + ' with format ' + this.format +
+                     ', internal format ' + this._internalFormat + ', gl format ' + this._glFormat, 'Texture');
+        return false;
     }
 
     /** The underlying WebGL object. Temporary, for the same reason as {@link WebGL2Buffer.handle}. */

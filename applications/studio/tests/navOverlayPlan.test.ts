@@ -59,6 +59,19 @@ describe('planNavOverlays: selection is the only gate', () => {
     expect(plan.preview).not.toBeNull()
   })
 
+  it('draws the bake only while the node is selected and holds one', () => {
+    const node = boundedNode()
+    expect(planNavOverlays(node, ground(-5, -5, 5, 5), true).baked).toBe(false)
+    // A bake: what isBaked reads.
+    Object.defineProperty(node, 'isBaked', { get: () => true })
+    expect(planNavOverlays(node, ground(-5, -5, 5, 5), true).baked).toBe(true)
+    expect(planNavOverlays(node, ground(-5, -5, 5, 5), false).baked).toBe(false)
+    // Over a level with nothing walkable left, the bake still shows: it is what agents use until a re-bake.
+    expect(planNavOverlays(node, EMPTY, true).baked).toBe(true)
+    node.space = '2D'
+    expect(planNavOverlays(node, EMPTY, true).baked).toBe(true)
+  })
+
   it('plans a 2D node its box and no 3D surface, reading no soup', () => {
     const node = boundedNode([30, 17, 1])
     node.space = '2D'

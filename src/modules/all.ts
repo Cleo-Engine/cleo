@@ -1,10 +1,10 @@
 // Every optional feature, installed: what the full engine (src/cleo.ts) runs on -- Studio, Play in window, the
-// Creator and the tests. A published game's player never imports this (vite.player.config.ts fails its build if
-// it does): it loads only the features the game was built with, through ./loaders.ts.
-import { installFeatures } from "../core/features/registry";
+// Creator and the tests. A published application's player never imports this (vite.player.config.ts fails its build if
+// it does): it loads only the features the application was built with, through ./loaders.ts.
+import { installDefaultFeatures } from "../core/features/registry";
 import sequencer from "./sequencer/index";
 import ai from "./ai/index";
-import gameUi from "./gameUi/index";
+import ui from "./ui/index";
 import landscape from "./landscape/index";
 import instancing from "./instancing/index";
 import weather from "./weather/index";
@@ -20,8 +20,14 @@ import cloth from "./cloth/index";
 import water from "./water/index";
 import vehicles from "./vehicles/index";
 import joints from "./joints/index";
+import data from "./data/index";
+import elements from "./elements/index";
+import pointClouds from "./pointClouds/index";
+import splats from "./splats/index";
+import volumeScans from "./volumeScans/index";
+import video from "./video/index";
 
-/** The feature modules, in a stable order (installFeatures puts dependencies first). */
-export const ALL_FEATURE_MODULES = [sequencer, water, cloth, decals, fluids, volumetricClouds, gi, volumetricFog, world2d, physics2d, particles, weather, instancing, landscape, gameUi, ai, vehicles, joints];
+/** The feature modules, in a stable order (installDefaultFeatures puts dependencies first). */
+export const ALL_FEATURE_MODULES = [sequencer, water, cloth, decals, fluids, volumetricClouds, gi, volumetricFog, world2d, physics2d, particles, weather, instancing, landscape, ui, ai, vehicles, joints, data, elements, pointClouds, splats, volumeScans, video];
 
-installFeatures(ALL_FEATURE_MODULES);
+installDefaultFeatures(ALL_FEATURE_MODULES);

@@ -6,38 +6,38 @@ import engineConfig from '../../vite.config'
 import { appKitAlias } from '../app-kit/vite.preset'
 import { buildVersionDefines } from './buildVersion'
 import { contract } from './src/features/publish/playerContract.json'
-import { fillGamePage } from '../../src/core/screens/cleoPage'
+import { fillAppPage } from '../../src/core/screens/cleoPage'
 // @ts-expect-error -- a plain .mjs shared with the engine's vite.config.ts; it has no declarations.
 import { glslRaw, createShaderLibrary } from '../../tools/viteGlsl.mjs'
 
 /**
- * Builds the standalone game player (engine + runtime) into applications/studio/public/player/: the static,
- * game-independent files every published game reuses; only game.bin and game.scripts.js change per game.
- * They land in public/ so the Studio dev server and the production build both serve them, and so publishing
- * can fetch them same-origin.
+ * Builds the standalone application player (engine + runtime) into applications/studio/public/player/: the static,
+ * application-independent files every published application reuses; only data.bin and app.scripts.js change per
+ * application. They land in public/ so the Studio dev server and the production build both serve them, and so
+ * publishing can fetch them same-origin.
  *
- * ES MODULES, SPLIT INTO CHUNKS: `game.js` (the entry), `physics-worker.js` (the physics worker's entry) and
- * `chunks/*.js`. The parts of the engine a game may go without -- today the Rapier and Jolt physics backends,
+ * ES MODULES, SPLIT INTO CHUNKS: `app.js` (the entry), `physics-worker.js` (the physics worker's entry) and
+ * `chunks/*.js`. The parts of the engine an application may go without -- today the Rapier and Jolt physics backends,
  * each a dynamic import (src/physics/pal/<backend>/load.ts) -- come out as chunks of their own, and a publish
- * copies only the chunks the game needs: build.json lists which files are the core every game carries and
+ * copies only the chunks the application needs: build.json lists which files are the core every application carries and
  * which belong to each optional part (see PLAYER_FEATURES and playerManifest below). One build serves every
- * game; it used to be one single-file IIFE per physics backend, each carrying its backend twice (once inlined
+ * application; it used to be one single-file IIFE per physics backend, each carrying its backend twice (once inlined
  * into the worker).
  *
  * An APP build with JS entries, not library mode: Vite's library mode turns off whitespace minification for
  * ES output, which costs a fifth of the size. index.html is not an entry either -- it is copied verbatim
- * (Vite's HTML pipeline would rewrite it) and loads game.js as a module script. Web games are served over
- * HTTP and desktop games over game:// (app-kit/desktop/gameTemplates.js), both of which load modules; the
+ * (Vite's HTML pipeline would rewrite it) and loads app.js as a module script. Web applications are served over
+ * HTTP and desktop applications over app:// (app-kit/desktop/appTemplates.js), both of which load modules; the
  * page itself tells a player opened from file:// to serve it instead (src/player/index.html).
  */
 const PLAYER_HTML = path.resolve(__dirname, 'src/player/index.html')
 const ENGINE_ROOT = path.resolve(__dirname, '../..')
-/** The engine a published game runs on: the runtime, without Studio's tools (see src/cleoCore.ts). */
+/** The engine a published application runs on: the runtime, without Studio's tools (see src/cleoCore.ts). */
 const ENGINE_CORE = path.resolve(ENGINE_ROOT, 'src/cleoCore.ts')
 
 /**
  * The optional parts of the player: a test on a dynamic chunk's facade module (the module its `import()`
- * names) says which part the chunk is the entry of. Everything a game entry reaches without passing through
+ * names) says which part the chunk is the entry of. Everything an application entry reaches without passing through
  * one of these is core.
  */
 export const PLAYER_FEATURES: Record<string, (moduleId: string) => boolean> = {
@@ -48,8 +48,17 @@ export const PLAYER_FEATURES: Record<string, (moduleId: string) => boolean> = {
   // feature into this config.
   ...Object.fromEntries(featureLoaderIds().map(id => [id, (moduleId: string) =>
     moduleId.replace(/\\/g, '/').endsWith(`/src/modules/${id}/index.ts`)])),
-  // The game's UI layer and React with it (src/player/uiHost.tsx), for a game built with Game UI.
+  // The application's UI layer and React with it (src/player/uiHost.tsx), for an application built with UI.
   'ui-host': id => id.replace(/\\/g, '/').endsWith('/src/player/uiHost.tsx'),
+  // What answers the page around an application published with Options ▸ Project ▸ Publishing ▸ Embedding on
+  // (src/player/embed/bridge.ts).
+  'embed': id => id.replace(/\\/g, '/').endsWith('/src/player/embed/bridge.ts'),
+  // The IFC reader (web-ifc and its WebAssembly, src/player/remote/remoteIfc.ts), which the remote content worker loads
+  // for an Element Model bound to an IFC file: shipped only with the CAD & BIM models feature.
+  'ifc-reader': id => id.replace(/\\/g, '/').endsWith('/src/player/remote/remoteIfc.ts'),
+  // The KTX2 transcoder (Basis Universal and its WebAssembly, src/player/ktx2Transcoder.ts), for an application whose
+  // textures were encoded for the GPU at publish (features/publish/ktx2Textures.ts).
+  'ktx2-transcoder': id => id.replace(/\\/g, '/').endsWith('/src/player/ktx2Transcoder.ts'),
 }
 
 /** The feature ids src/modules/loaders.ts can load. */
@@ -65,7 +74,7 @@ function partOfFacade(moduleId: string | null): string | undefined {
 }
 
 export interface PlayerManifestFeature {
-  /** Every file this part adds to a game, its shared chunks included. */
+  /** Every file this part adds to an application, its shared chunks included. */
   files: string[];
   /** Their size, in bytes. */
   bytes: number;
@@ -80,11 +89,11 @@ export interface PlayerManifest {
   entry: string;
   /** The physics worker's module entry, started by the entry (src/player/index.tsx). */
   worker: string;
-  /** The files every game ships: both entries and everything they reach outside the optional parts. */
+  /** The files every application ships: both entries and everything they reach outside the optional parts. */
   core: string[];
   coreBytes: number;
   features: Record<string, PlayerManifestFeature>;
-  /** The shader library (shaders.json): what a publish picks each game's shaders from. */
+  /** The shader library (shaders.json): what a publish picks each application's shaders from. */
   shaders: PlayerManifestShaders;
 }
 
@@ -112,7 +121,7 @@ const repoRelative = (id: string) => path.relative(ENGINE_ROOT, id.replace(/\0/g
 /**
  * Which files are core and which belong to each optional part, from the bundle's chunk graph. Core is a walk
  * of static AND dynamic imports from the two entries that does not enter a part's entry chunk: a lazily
- * loaded chunk that is no optional part (a cycle-breaking `import()`) still ships with every game. A part is
+ * loaded chunk that is no optional part (a cycle-breaking `import()`) still ships with every application. A part is
  * the same walk from its own entry chunk, stopping at other parts, less core; a chunk two parts share appears
  * in both, and a publish takes the union.
  */
@@ -149,9 +158,9 @@ export function playerManifest(bundle: OutputBundle, features: Record<string, (i
   }
 
   const entries = chunks.filter(c => c.isEntry)
-  const entry = entries.find(c => c.name === 'game')
+  const entry = entries.find(c => c.name === 'app')
   const worker = entries.find(c => c.name === 'physics-worker')
-  if (!entry || !worker) throw new Error('player: the build has no game.js or physics-worker.js entry')
+  if (!entry || !worker) throw new Error('player: the build has no app.js or physics-worker.js entry')
 
   const core = walk(entries.map(c => c.fileName), file => featureOf.has(file), new Set())
   // Assets a chunk emitted (none today) go with the core: no chunk graph says which part needs them.
@@ -178,7 +187,7 @@ export function playerManifest(bundle: OutputBundle, features: Record<string, (i
 /**
  * Every shader the player's modules import, as the shader plugin translated them (library mode): the
  * player's .wgsl imports are handles onto it (src/graphics/shaderLibrary.ts), and a publish copies the part a
- * game uses into its game.bin.
+ * application uses into its data.bin.
  */
 const shaderLibrary = createShaderLibrary()
 
@@ -191,7 +200,7 @@ function playerAssets(): Plugin {
     // bundler rather than by a side script because emptyOutDir wipes the output directory on every build.
     //
     // Nothing forces a rebuild of this bundle -- it is git-ignored -- so it once drifted a month behind the
-    // packer and quietly published games with flat terrain and dead blend spaces. build.json is what makes
+    // packer and quietly published applications with flat terrain and dead blend spaces. build.json is what makes
     // that state loud instead of silent. See PLAYER_CONTRACT in features/publish/pack.ts.
     //
     // build.report.json is for tests (tests/playerBundles.test.ts): the modules in each chunk. Publishing
@@ -220,8 +229,8 @@ function playerAssets(): Plugin {
         // What each module adds to the chunk once minified: where the bytes are.
         moduleBytes: Object.fromEntries(Object.entries(c.modules).map(([id, m]) => [repoRelative(id), m.renderedLength])),
       }]))
-      // Cleo's start-up screen written in, with a placeholder name: Publish fills it again for each game.
-      this.emitFile({ type: 'asset', fileName: 'index.html', source: fillGamePage(readFileSync(PLAYER_HTML, 'utf8'), { name: 'Cleo Game', version: '' }) })
+      // Cleo's start-up screen written in, with a placeholder name: Publish fills it again for each application.
+      this.emitFile({ type: 'asset', fileName: 'index.html', source: fillAppPage(readFileSync(PLAYER_HTML, 'utf8'), { name: 'Cleo Game', version: '' }) })
       this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify(manifest, null, 2) })
       this.emitFile({ type: 'asset', fileName: 'shaders.json', source: shadersJson })
       this.emitFile({ type: 'asset', fileName: 'build.report.json', source: JSON.stringify(report, null, 1) })
@@ -238,19 +247,28 @@ function withoutInlineShaders<T extends { plugins?: unknown[] }>(config: T): T {
 }
 
 /**
- * Editor tools a published game never runs, by module: the full engine barrel (whose extra exports are those
+ * Editor tools a published application never runs, by module: the full engine barrel (whose extra exports are those
  * tools), the model importers (assimp alone is 5 MB of WASM), the script compiler and the script editor. The
  * engine installs the importer and the compiler from src/cleo.ts rather than importing them, which is what
  * keeps them out of here; this keeps it that way.
  */
-const EDITOR_ONLY: { test: RegExp; what: string }[] = [
+/**
+ * `onlyIn`: allowed in the chunks of that entry alone (the remote content worker reads glTF and LAZ files a node loads
+ * from a URL); anywhere else, the same failure.
+ */
+const EDITOR_ONLY: { test: RegExp; what: string; onlyIn?: string }[] = [
   { test: /[\\/]src[\\/]cleo\.ts$/, what: 'the full engine barrel (the player runs on src/cleoCore.ts)' },
   { test: /[\\/]src[\\/]graphics[\\/]loader\.ts$/, what: 'the model file loader' },
-  { test: /[\\/]src[\\/]graphics[\\/]utils[\\/](assimp|gltfLoader|fbxEmbedded)/, what: 'a model importer' },
+  { test: /[\\/]src[\\/]graphics[\\/]utils[\\/](assimp|fbxEmbedded)/, what: 'a model importer' },
+  { test: /[\\/]src[\\/]graphics[\\/]utils[\\/]gltfLoader/, what: 'the glTF reader', onlyIn: 'remote-content-worker' },
   { test: /[\\/]src[\\/]sequencer[\\/]movie[\\/]/, what: 'the movie renderer' },
   { test: /[\\/]src[\\/]core[\\/]scripting[\\/]sucraseTranspiler\.ts$/, what: 'the script compiler' },
   { test: /[\\/]node_modules[\\/](sucrase|monaco-editor)[\\/]/, what: 'an editor-only library' },
-  // meshoptimizer's decoder is the player's (a published game.bin's meshes, player/chunkDecode.ts); the rest of it
+  { test: /[\\/]node_modules[\\/]web-ifc[\\/]/, what: 'the IFC reader', onlyIn: 'remote-content-worker' },
+  // Studio's fallback IFC reader: 11 MB of WebAssembly, never shipped with an application (utils/ifcBackends.ts).
+  { test: /[\\/]node_modules[\\/]@ifc-lite[\\/]/, what: 'IFClite, Studio\'s fallback IFC reader' },
+  { test: /[\\/]node_modules[\\/]laz-perf[\\/]/, what: 'the LAZ decompressor', onlyIn: 'remote-content-worker' },
+  // meshoptimizer's decoder is the player's (a published data.bin's meshes, player/chunkDecode.ts); the rest of it
   // (the encoder, the simplifier) is Studio's.
   { test: /[\\/]node_modules[\\/]meshoptimizer[\\/](?!meshopt_decoder\.)/, what: 'an editor-only part of meshoptimizer' },
   // Every feature installed: one import of it and every optional feature is core again.
@@ -258,7 +276,7 @@ const EDITOR_ONLY: { test: RegExp; what: string }[] = [
 ]
 
 /**
- * What a published game must not carry. The retired webpack.player.config.js enforced "no Monaco, no CSS" by
+ * What a published application must not carry. The retired webpack.player.config.js enforced "no Monaco, no CSS" by
  * OMISSION: it had no css-loader and no MonacoWebpackPlugin, so either import was a hard build error. Vite has
  * both built in and would silently emit an unreferenced style.css or a megabyte of editor instead; and a
  * stray import of the full engine would bring every editor tool back. So the build fails instead, naming the
@@ -271,22 +289,42 @@ function playerGraphGuard(): Plugin {
       if (/\.css(\?|$)/.test(source) || /(^|[\/])monaco-editor([\/]|$)/.test(source))
         this.error(
           `The player bundle must not reach "${source}" (imported by ${importer}). The script editor and the ` +
-          `editor's stylesheets are editor-only tools, not part of a published game. See the note at the top ` +
+          `editor's stylesheets are editor-only tools, not part of a published application. See the note at the top ` +
           `of vite.player.config.ts.`,
         )
       return null
     },
     moduleParsed(info) {
       const hit = EDITOR_ONLY.find(e => e.test.test(info.id))
-      if (!hit) return
+      if (!hit || hit.onlyIn) return
       const by = info.importers.map(i => path.relative(ENGINE_ROOT, i)).join(', ') || '?'
       this.error(`The player bundle must not carry ${hit.what}: ${path.relative(ENGINE_ROOT, info.id)}, imported by ${by}.`)
+    },
+    // What one entry alone may carry: no chunk another entry reaches (statically or lazily) may hold it.
+    generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).filter((o): o is OutputChunk => o.type === 'chunk')
+      const byFile = new Map(chunks.map(c => [c.fileName, c]))
+      for (const rule of EDITOR_ONLY.filter(e => e.onlyIn)) {
+        const reached = new Set<string>()
+        const stack = chunks.filter(c => c.isEntry && c.name !== rule.onlyIn).map(c => c.fileName)
+        while (stack.length) {
+          const file = stack.pop()!
+          if (reached.has(file)) continue
+          reached.add(file)
+          const chunk = byFile.get(file)
+          if (chunk) stack.push(...chunk.imports, ...chunk.dynamicImports)
+        }
+        for (const file of reached) {
+          const id = Object.keys(byFile.get(file)?.modules ?? {}).find(m => rule.test.test(m))
+          if (id) this.error(`The player bundle must not carry ${rule.what} outside the ${rule.onlyIn} entry: ${path.relative(ENGINE_ROOT, id)} is in ${file}.`)
+        }
+      }
     },
   }
 }
 
 // The shared engine config (../vite.config.ts) contributes the shader plugin and the `cleo` -> ../src/cleo.ts
-// alias -- the same source the Studio dev server and both test suites use, so a published game is built from
+// alias -- the same source the Studio dev server and both test suites use, so a published application is built from
 // exactly the engine Studio previewed it with.
 export default defineConfig(() => withoutInlineShaders(mergeConfig(engineConfig, defineConfig({
   // `cleo` -> the engine's runtime barrel (src/cleoCore.ts) rather than the full one: everything in the player
@@ -297,7 +335,7 @@ export default defineConfig(() => withoutInlineShaders(mergeConfig(engineConfig,
 
   // Nothing under src/player/ imports src/version.ts today. The define is here anyway because this is a
   // SEPARATE bundle that drifts silently -- without it, the first shared import to reach the player would be
-  // a runtime ReferenceError inside a published game rather than a build error here. NODE_ENV: React reads
+  // a runtime ReferenceError inside a published application rather than a build error here. NODE_ENV: React reads
   // it at load; an app build replaces it anyway, and saying so keeps it true if this ever goes back to a
   // library build, which leaves it to the consumer.
   define: { ...buildVersionDefines(), 'process.env.NODE_ENV': JSON.stringify('production') },
@@ -305,10 +343,10 @@ export default defineConfig(() => withoutInlineShaders(mergeConfig(engineConfig,
   // outDir lives inside the default publicDir; disabling it stops Vite recursively copying
   // applications/studio/public into applications/studio/public/player. The player needs nothing from there.
   publicDir: false,
-  // Chunks name each other relatively, so a game runs from whatever folder or URL it is served at.
+  // Chunks name each other relatively, so an application runs from whatever folder or URL it is served at.
   base: './',
 
-  // Shaders in library mode: each .wgsl import is a handle onto the game's shader library, not its text.
+  // Shaders in library mode: each .wgsl import is a handle onto the application's shader library, not its text.
   plugins: [glslRaw({ library: shaderLibrary }), playerGraphGuard(), playerAssets()],
 
   build: {
@@ -317,17 +355,22 @@ export default defineConfig(() => withoutInlineShaders(mergeConfig(engineConfig,
     // No <link rel=modulepreload> helper: there is no HTML for it to write into, and its dependency lists
     // would make a worker chunk touch `document`. Publishing writes the preload links itself.
     modulePreload: false,
-    // Every asset inline, as the library build did: a game's files are exactly the ones build.json lists.
+    // Every asset inline, as the library build did: an application's files are exactly the ones build.json lists.
     assetsInlineLimit: () => true,
     // Measuring a 25 MB bundle's gzip size takes longer than building it.
     reportCompressedSize: false,
     chunkSizeWarningLimit: 32 * 1024,
     rollupOptions: {
       input: {
-        game: path.resolve(__dirname, 'src/player/index.tsx'),
+        app: path.resolve(__dirname, 'src/player/index.tsx'),
         // A second entry of the same build rather than Vite's worker pipeline, so the page and the worker
         // share chunks: the physics backends are loaded by both and must not ship twice.
         'physics-worker': path.resolve(__dirname, 'src/workers/physicsWorkerEntry.ts'),
+        // The splat sort (src/splats/sorter.ts): a few kilobytes, started only by an application with Gaussian Splats.
+        'splat-sort-worker': path.resolve(__dirname, 'src/workers/splatSortWorkerEntry.ts'),
+        // Content a node reads from a URL (src/player/remote/): capture files built, glTF files read. Started only
+        // by an application with such a node; the LAZ decompressor and the glTF reader are allowed in it alone.
+        'remote-content-worker': path.resolve(__dirname, 'src/player/remote/remoteContentWorker.ts'),
       },
       output: {
         format: 'es',

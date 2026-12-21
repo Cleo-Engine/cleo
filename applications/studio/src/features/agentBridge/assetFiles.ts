@@ -7,7 +7,7 @@ import { planAssetMoves, type AssetMove } from '../../utils/assetMoves'
 import { applyDelete, baseOf, isUnder, KIND_LABEL, type AssetKind, type VfsEntry, type VfsIndex } from '../../utils/vfs'
 import { isCreatorLinked } from '../creator/creatorPins'
 import { createRefusal, deleteRefusal } from '../../utils/assetRoots'
-import { collectPlayerSpawnTemplateIds, collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedScriptIds, collectReferencedTemplateIds } from '../../utils/references'
+import { collectStartPointTemplateIds, collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedScriptIds, collectReferencedTemplateIds } from '../../utils/references'
 import { folderSink } from '../projectFolder/folderSink'
 import { ready, type GetHost } from './bridgeHost'
 import type { CommandResult } from './bridgeClient'
@@ -69,7 +69,7 @@ function inUse(entry: VfsEntry, batch: ReadonlySet<string>, getHost: GetHost, de
   if (users.length) return users
   const scene = getHost().engine.editorScene
   const id = entry.assetId
-  const inScene = entry.kind === 'template' ? collectReferencedTemplateIds(scene).has(id) || collectPlayerSpawnTemplateIds(scene).has(id)
+  const inScene = entry.kind === 'template' ? collectReferencedTemplateIds(scene).has(id) || collectStartPointTemplateIds(scene).has(id)
     : entry.kind === 'model' ? collectReferencedModelIds(scene).has(id)
     : entry.kind === 'material' ? collectReferencedMaterialIds(scene, deps.models).has(id)
     : entry.kind === 'script' ? collectReferencedScriptIds(scene).has(id)
@@ -85,7 +85,7 @@ export async function assetFiles(p: any, getHost: GetHost): Promise<CommandResul
   if (action === 'move') {
     const moves: AssetMove[] = Array.isArray(p.moves) ? p.moves : []
     if (!moves.length) throw new Error('move needs `moves`: [{ from, to }]. `to` is a folder ("/Props/") or a new path.')
-    // Poly Haven and Creator: out into the game's folders, never in (utils/assetRoots.ts).
+    // Poly Haven and Creator: out into the application's folders, never in (utils/assetRoots.ts).
     const plan = planAssetMoves(env.vfs(), moves, { roots: ctx.externalRoots, isLinked: e => isCreatorLinked(e.kind, e.assetId) })
     if (plan.errors.length) throw new Error(`Nothing was moved: ${plan.errors.join('; ')}.`)
     if (!plan.pairs.length) return { text: 'Nothing to move: every asset is where it was asked to go.' }

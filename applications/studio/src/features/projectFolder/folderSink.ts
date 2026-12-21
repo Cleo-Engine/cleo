@@ -2,7 +2,7 @@
 //
 // Fed from two sides. React state gives every library, the explorer index and the project's scene list
 // (ProjectFolderProvider passes them in on every change). The stores give what React state does not carry:
-// a scene's data when it is saved, and the bytes of images, sounds and bakes when they are stored
+// a scene's data when it is saved, and the bytes of images, sounds, bakes and scans when they are stored
 // (utils/folderStoreEvents.ts).
 //
 // A push never trusts a baseline. Each record is encoded the way the folder stores it and its sha256
@@ -30,8 +30,9 @@ import { sceneHeaderOf, type CachedFile } from '../../utils/folder/folderDelta'
 import { FOLDER_FORMAT, LIB_OF_KIND, projectFileText } from '../../utils/folder/projectCodec'
 import { planPushMoves, keyOfAsset, type DesiredFile } from '../../utils/folder/plan'
 import {
-  ASSETS_DIR, AUDIO_REL, INPUT_REL, PROJECT_FILE, SETTINGS_REL, bakeRel, derivedRel, metaRelOf, relOfVfsFolder, relOfVfsPath,
+  ASSETS_DIR, AUDIO_REL, INPUT_REL, PROJECT_FILE, SETTINGS_REL, bakeRel, derivedRel, metaRelOf, relOfVfsFolder, relOfVfsPath, scanRel,
 } from '../../utils/folder/layout'
+import type { ScanKind } from '../../utils/scanAssets'
 import { toJsonText } from '../../utils/folder/jsonText'
 import { getProjectBridge, MAX_BATCH_BYTES, type FolderApplyResult, type FolderBatch } from './desktopProject'
 import { folderSession, journalKey, loadJournal, saveJournal, scheduleStateSave, type FolderSession } from './folderSession'
@@ -86,6 +87,9 @@ class FolderSink {
   private savedScenes = new Map<string, SceneAssetData>()
   private bakePuts = new Map<string, Uint8Array>()
   private bakeDeletes = new Set<string>()
+  /** A scan stored since the last push: the store's own Blob, read only when it is written. */
+  private scanPuts = new Map<string, { kind: ScanKind; blob: Blob }>()
+  private scanDeletes = new Set<string>()
   private journal: Set<string> | null = null
   private conflicted = new Set<string>()
   /** Blobs an edit of this session stopped referencing: collected once nothing in the folder does. */
@@ -106,6 +110,8 @@ class FolderSink {
     audioDeleted: () => this.schedule(),
     bakePut: (id, bytes) => { this.bakeDeletes.delete(id); this.bakePuts.set(id, bytes); this.schedule() },
     bakesDeleted: ids => { for (const id of ids) { this.bakePuts.delete(id); this.bakeDeletes.add(id) } this.schedule() },
+    scanPut: (id, kind, blob) => { this.scanDeletes.delete(id); this.scanPuts.set(id, { kind, blob }); this.schedule() },
+    scansDeleted: ids => { for (const id of ids) { this.scanPuts.delete(id); this.scanDeletes.add(id) } this.schedule() },
     sceneSaved: (id, data) => { this.savedScenes.set(id, data as SceneAssetData); void this.journalAdd(journalKey('scene', id)); this.schedule() },
     sceneDeleted: () => this.schedule(),
   }
@@ -122,6 +128,7 @@ class FolderSink {
     this.cancelTimer = null
     this.verified = new WeakSet()
     this.dirtyBytes.clear(); this.dirtyAudio.clear(); this.savedScenes.clear(); this.bakePuts.clear(); this.bakeDeletes.clear()
+    this.scanPuts.clear(); this.scanDeletes.clear()
     this.journal = null
     this.conflicted.clear()
     this.dropped.clear()
@@ -296,6 +303,11 @@ class FolderSink {
       const rel = bakeRel(id)
       if (s.state.has(rel)) first.deletes!.push({ rel, expect: s.state.get(rel)!.sha })
     }
+    // A deleted scan's file, under whichever kind's name it has (the store's delete says only the id).
+    const scanRelsOf = (id: string) => [scanRel(id, 'pointCloud'), scanRel(id, 'splats'), scanRel(id, 'volumeScan'), scanRel(id, 'video')]
+    for (const id of this.scanDeletes) {
+      for (const rel of scanRelsOf(id)) if (s.state.has(rel)) first.deletes!.push({ rel, expect: s.state.get(rel)!.sha })
+    }
     if (first.deletes!.length || first.renames!.length || first.mkdirs.length || first.rmdirs.length) {
       const res = await bridge.apply(s.root, first)
       this.absorb(s, res)
@@ -309,6 +321,7 @@ class FolderSink {
       for (const d of first.mkdirs) s.dirs.add(d)
       for (const d of first.rmdirs) if (!res.errors.some(e => e.rel === d)) s.dirs.delete(d)
       for (const id of this.bakeDeletes) if (res.stats[bakeRel(id)] === null || !s.state.has(bakeRel(id))) this.bakeDeletes.delete(id)
+      for (const id of this.scanDeletes) if (scanRelsOf(id).every(rel => !s.state.has(rel))) this.scanDeletes.delete(id)
       for (const [k, rel] of agreedRelOf) {
         const moved = moves.renames.find(r => r.from === rel)
         if (moved && res.stats[moved.to]) agreedRelOf.set(k, moved.to)
@@ -386,6 +399,23 @@ class FolderSink {
         if (w.rel === PROJECT_FILE) s.project = { ...s.project, name: inputs.name, mainScene: inputs.mainSceneId ?? s.project.mainScene }
       }
       for (const id of [...this.bakePuts.keys()]) if (res.stats[bakeRel(id)]) this.bakePuts.delete(id)
+      scheduleStateSave()
+    }
+
+    // 4. Scans, one per call: each may be hundreds of megabytes, read out of the store's Blob only now and let go
+    // of once written, so no second copy of it outlives its write.
+    for (const [id, put] of [...this.scanPuts]) {
+      const rel = scanRel(id, put.kind)
+      if (blocked.has(rel) || this.conflicted.has(rel)) continue
+      const data = new Uint8Array(await put.blob.arrayBuffer())
+      // Stored again (or deleted) while it was read: the next push writes what is there now.
+      if (this.scanPuts.get(id) !== put) continue
+      const res = await bridge.apply(s.root, { writes: [{ rel, data, expect: s.state.get(rel)?.sha ?? null }] })
+      this.absorb(s, res)
+      const stat = res.stats[rel]
+      if (!stat) continue
+      s.state.set(rel, { sha: stat.sha })
+      if (this.scanPuts.get(id) === put) this.scanPuts.delete(id)
       scheduleStateSave()
     }
 

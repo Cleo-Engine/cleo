@@ -8,7 +8,8 @@
 // HOW A LIT PARTICLE TAKES LIGHT. One description of its surface (`ParticleShade`) and one response to a light
 // (`particleLightResponse`), used by the sun, the strongest local light the CPU picked, and — in the `lit`
 // build variant (PARTICLE_LIT, see particleBillboard.wgsl) — by every point and spot light the frame's cluster
-// grid holds, per pixel, with the sun's cascaded shadow and the clouds' on the sun's term. Four modes:
+// grid holds, per pixel, each through its shadow map when it casts one, with the sun's cascaded shadow and the
+// clouds' on the sun's term. Four modes:
 //   standard  a card, half-Lambert (Lambert, softened by the translucency, once a normal map gives it relief);
 //   pbr       the same with a GGX highlight and the probe or sky reflected (an ORM map, metallic, roughness < 1);
 //   rain      a drop: the light round it and a glint where a light is behind it;
@@ -42,10 +43,13 @@ struct ParticleDrawVertex {
     u_speedRange: vec4<f32>,      // colour-by-speed min, max, size-by-speed min, max
     u_stretchRange: vec4<f32>,    // velocity stretch multiplier: min, max (random per particle), shutter (s), min width (px)
     u_viewport: vec4<f32>,        // the target's width, height (px), a billboard's width over height (0 or 1 square), 0
-    // A flipbook baked from several directions (particles/particleViews.ts): x = eye-level views (0: one view, the
-    // plain flipbook), y = bits (1 a ring at 45°, 2 a view from the top), z = view 0's yaw (rad, about the effect's
-    // +Y), w = each particle's random turn of them, ± (rad).
+    // A flipbook baked from every angle (particles/particleViews.ts): x = views per side of its octahedral set (0: one
+    // view, the plain flipbook), yz unused, w = each particle's random turn of them, ± (rad).
     u_views: vec4<f32>,
+    // A single-view billboard's pivot (RenderSettings.pivot) as its offset from the tile's middle, in half-tiles: xy;
+    // zw unused. Zero: the middle. A multi-view one's: the point its views are lined up on (particleViews.ts `anchor`),
+    // xyz in tiles from the card's middle, the effect's frame; w unused.
+    u_pivot: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> u_draw: ParticleDrawVertex;
 
@@ -61,7 +65,9 @@ struct ParticleDrawFragment {
     u_surface: vec4<f32>,         // lit: roughness, metallic, normal strength, SURFACE_* bits
     u_viewPos: vec4<f32>,         // lit: camera xyz; w = reflections: 0 the ambient, 1 sRGB cube, 2 linear cube
     u_ambientUp: vec4<f32>,       // lit: the fill a surface facing straight up gets (rgb); w = 1 when local lights are per pixel
-    u_lightParams: vec4<f32>,     // x = occlusion: how much of what is behind an alpha-blended particle it hides (1 ordinary); yzw unused
+    u_lightParams: vec4<f32>,     // x = occlusion: how much of what is behind an alpha-blended particle it hides (1 ordinary);
+                                  // y = lit: the plane its own shadow card lies in, dot(point, toSun) (m;
+                                  // ParticleSystemNode.sunShadowPlane), z = 1 when it has one; w unused
 };
 @group(1) @binding(1) var<uniform> u_frag: ParticleDrawFragment;
 
@@ -241,6 +247,11 @@ fn applyFlipbook(out: ptr<function, ParticleVaryings>, look: ParticleLook, uv: v
 }
 
 // --- Multi-view flipbooks (particles/particleViews.ts is the TypeScript twin; change both or neither) ---------
+//
+// An octahedral set of N x N views over the upper hemisphere. The particle is ONE card square to the camera; the three
+// views round the camera's direction are blended on it, each sampled at the card's own uv turned to that view's image
+// axes as they lie on the card (`particleViewCardUv`), never re-projected onto the view's own plane: the views do not
+// part into crossing cards as the camera moves. Below the horizon the views are picked as from the horizon.
 
 /** The views a camera in direction `toEye` (unit, the effect's frame) is nearest to, and their weights. */
 struct ParticleViewPick {
@@ -248,76 +259,89 @@ struct ParticleViewPick {
     weights: vec4<f32>,
 };
 
-/** View `index`'s camera: yaw and pitch, radians (the eye-level ring, the 45° ring, the top). */
+/** Views per side of the set (u_views.x), or 0: one view. */
+fn particleOctSide() -> f32 {
+    return select(0.0, max(2.0, u_draw.u_views.x), u_draw.u_views.x > 0.5);
+}
+
+/** A direction -> its hemi-octahedral uv in [0, 1]². As particleViews.ts `hemiOctEncode`. */
+fn particleHemiOctEncode(d: vec3<f32>) -> vec2<f32> {
+    let s = max(abs(d.x) + abs(d.y) + abs(d.z), 1e-6);
+    let px = d.x / s;
+    let pz = d.z / s;
+    return vec2<f32>((px + pz) * 0.5 + 0.5, (px - pz) * 0.5 + 0.5);
+}
+
+/** Hemi-octahedral uv -> the unit direction, y >= 0. As particleViews.ts `hemiOctDecode`. */
+fn particleHemiOctDecode(uv: vec2<f32>) -> vec3<f32> {
+    let a = uv.x * 2.0 - 1.0;
+    let b = uv.y * 2.0 - 1.0;
+    let x = (a + b) * 0.5;
+    let z = (a - b) * 0.5;
+    return normalize(vec3<f32>(x, max(0.0, 1.0 - abs(x) - abs(z)), z));
+}
+
+/** View `index`'s camera: yaw and pitch, radians. Cell (index mod n, index div n); it looks back along its direction. */
 fn particleViewOf(index: f32) -> vec2<f32> {
-    let ring = max(1.0, u_draw.u_views.x);
-    let flags = u32(u_draw.u_views.y + 0.5);
-    let ringViews = ring * select(1.0, 2.0, (flags & 1u) != 0u);
-    if ((flags & 2u) != 0u && index > ringViews - 0.5) { return vec2<f32>(u_draw.u_views.z, 1.570796327); }
-    let tier = floor(index / ring);
-    let j = index - tier * ring;
-    return vec2<f32>(u_draw.u_views.z + j * 6.283185307 / ring, select(0.0, 0.785398163, tier > 0.5));
+    let n = max(2.0, particleOctSide());
+    let row = floor(index / n);
+    let d = particleHemiOctDecode(vec2<f32>(index - row * n, row) / (n - 1.0));
+    let yaw = select(0.0, atan2(-d.x, -d.z), length(d.xz) > 1e-5);
+    return vec2<f32>(yaw, asin(clamp(d.y, -1.0, 1.0)));
 }
 
-/** One tier's two nearest yaws (a ring) or its one view (the top), into slots `slot` and `slot + 1`. */
-fn particleViewTier(pick: ptr<function, ParticleViewPick>, slot: i32, tier: i32, yaw: f32, weight: f32) {
-    let ring = max(1.0, u_draw.u_views.x);
-    let flags = u32(u_draw.u_views.y + 0.5);
-    let has45 = (flags & 1u) != 0u;
-    let hasTop = (flags & 2u) != 0u;
-    let tiers = 1 + select(0, 1, has45) + select(0, 1, hasTop);
-    if (hasTop && tier == tiers - 1) {
-        (*pick).ids[slot] = ring * select(1.0, 2.0, has45);
-        (*pick).weights[slot] = weight;
-        return;
-    }
-    var u = (yaw - u_draw.u_views.z) / (6.283185307 / ring);
-    u = u - floor(u / ring) * ring;
-    let j = floor(u);
-    let g = u - j;
-    let next = select(j + 1.0, 0.0, j + 1.0 >= ring);
-    (*pick).ids[slot] = f32(tier) * ring + j;
-    (*pick).weights[slot] = weight * (1.0 - g);
-    (*pick).ids[slot + 1] = f32(tier) * ring + next;
-    (*pick).weights[slot + 1] = weight * g;
+/** The direction views are picked by: `toEye` brought up to the horizon; straight up from below, the front view's. */
+fn particlePickDirection(toEye: vec3<f32>) -> vec3<f32> {
+    let lifted = vec3<f32>(toEye.x, max(toEye.y, 0.0), toEye.z);
+    if (dot(lifted, lifted) < 1e-8) { return vec3<f32>(0.0, 0.0, -1.0); }
+    return normalize(lifted);
 }
 
+/** The three cells of the grid triangle round the direction, by barycentric weight (as an octahedral impostor's). */
 fn particleViewsPick(toEye: vec3<f32>) -> ParticleViewPick {
     var pick: ParticleViewPick;
-    let flags = u32(u_draw.u_views.y + 0.5);
-    let has45 = (flags & 1u) != 0u;
-    let hasTop = (flags & 2u) != 0u;
-    let tiers = 1 + select(0, 1, has45) + select(0, 1, hasTop);
-    let elevation = asin(clamp(toEye.y, 0.0, 1.0));
-    let yaw = atan2(-toEye.x, -toEye.z);
-    // The tiers' elevations: 0, then 45° where there is a ring there, then 90° where there is a top.
-    let e1 = select(1.570796327, 0.785398163, has45);
-    var lo = tiers - 1;
-    var f = 0.0;
-    if (tiers > 1 && elevation < e1) { lo = 0; f = elevation / e1; }
-    else if (tiers > 2 && elevation < 1.570796327) { lo = 1; f = (elevation - e1) / (1.570796327 - e1); }
-    particleViewTier(&pick, 0, lo, yaw, 1.0 - f);
-    if (f > 0.0) { particleViewTier(&pick, 2, lo + 1, yaw, f); }
+    let n = max(2.0, particleOctSide());
+    let g = clamp(particleHemiOctEncode(particlePickDirection(toEye)) * (n - 1.0), vec2<f32>(0.0), vec2<f32>(n - 1.0 - 1e-4));
+    let c = floor(g);
+    let f = g - c;
+    var c0 = c;
+    var c1 = c + vec2<f32>(1.0, 0.0);
+    var c2 = c + vec2<f32>(0.0, 1.0);
+    var w = vec3<f32>(1.0 - f.x - f.y, f.x, f.y);
+    if (f.x + f.y >= 1.0) {
+        c0 = c + vec2<f32>(1.0, 1.0);
+        c1 = c + vec2<f32>(0.0, 1.0);
+        c2 = c + vec2<f32>(1.0, 0.0);
+        w = vec3<f32>(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y);
+    }
+    pick.ids = vec4<f32>(c0.y * n + c0.x, c1.y * n + c1.x, c2.y * n + c2.x, 0.0);
+    pick.weights = vec4<f32>(w, 0.0);
     return pick;
 }
 
 /**
- * Where the quad point `q` (the effect's frame, from the particle's centre) lands in view `index`'s tile: the view
- * ray through it (along -toEye) meets that view's image plane through the centre, which projects into its image.
- * As geometryFoliageImpostor.wgsl's `frameUvOf`: affine in `q`, so exact per corner. `half` is the tile's half-size.
+ * Where the card point `q` (the effect's frame, from the card's centre, square to `toEye`) samples view `index`'s tile:
+ * the card's own position turned by the view's image axes as they best lie on the card, height counting four times
+ * breadth so an upright effect stays upright in every view (core/math.ts `viewAxesOnCard`). Linear in `q`, so exact
+ * per corner. `cardRight` is the card's right; `half` is the tile's half-size.
  */
-fn particleViewUv(index: f32, q: vec3<f32>, toEye: vec3<f32>, half: f32) -> vec2<f32> {
+fn particleViewCardUv(index: f32, q: vec3<f32>, toEye: vec3<f32>, cardRight: vec3<f32>, half: f32) -> vec2<f32> {
+    // Shifted so the anchor (u_pivot.xyz) lies where the camera sees it: the views agree where they blend.
     let yp = particleViewOf(index);
-    let ca = cos(yp.x);
-    let sa = sin(yp.x);
     let cp = cos(yp.y);
-    let sp = sin(yp.y);
-    let dir = vec3<f32>(cp * sa, -sp, cp * ca);
-    let right = vec3<f32>(-ca, 0.0, sa);
-    let up = cross(right, dir);
-    let along = max(dot(toEye, -dir), 0.05);
-    let p = q - toEye * (dot(q, -dir) / along);
-    return vec2<f32>(dot(p, right), dot(p, up)) / (2.0 * max(half, 1e-6)) + 0.5;
+    let right = vec3<f32>(-cos(yp.x), 0.0, sin(yp.x));
+    let up = cross(right, vec3<f32>(cp * sin(yp.x), -sin(yp.y), cp * cos(yp.x)));
+    let rc = normalize(cardRight);
+    let uc = cross(toEye, rc);
+    let w = vec3<f32>(1.0, 4.0, 1.0);
+    let a = dot(rc * w, right) + dot(uc * w, up);
+    let b = dot(uc * w, right) - dot(rc * w, up);
+    let l = length(vec2<f32>(a, b));
+    let cs = select(vec2<f32>(1.0, 0.0), vec2<f32>(a, b) / max(l, 1e-6), l > 1e-6);
+    let r = rc * cs.x + uc * cs.y;
+    let u = uc * cs.x - rc * cs.y;
+    let p = u_draw.u_pivot.xyz;
+    return vec2<f32>(dot(q, r), dot(q, u)) / (2.0 * max(half, 1e-6)) + 0.5 + vec2<f32>(dot(p, right - r), dot(p, up - u));
 }
 
 /** Atlas uv of `uv` (0..1 in a tile) in cell `cell` of a `grid.x` x `grid.y` atlas (row 0 the image's top). */
@@ -523,11 +547,35 @@ fn particleAmbient(s: ParticleShade) -> vec3<f32> {
 
 // The sun's visibility at the particle and the local lights it takes per pixel: nothing in the base program,
 // which has no shadow cascades or light grid bound; the `lit` variant's own.
-fn particleSunVisibility(worldPos: vec3<f32>, viewDepth: f32, fragXY: vec2<f32>) -> f32 {
+//
+// A billboard's pixel shows a volume of smoke, not the point on its card, so the sun's shadow is averaged over a ball
+// round it as wide as the particle's body (`radius`, its half size; 0, a mesh: one tap where it is): eight taps
+// spread through the ball, the same for every pixel, so a model's shadow falls across the smoke as a soft gradient
+// instead of a hard line cut on a card that turns with the camera. At the shadow strength the scene sets, and the
+// clouds'.
+//
+// A sprite effect that casts the sun's shadow (shadowMapCard.wgsl) has its card in a plane square to the sun
+// (u_lightParams.y): a tap behind it is lifted onto it, along the light, so it lands on the same shadow texel and the
+// effect never shades itself, while anything nearer the sun than its card still does.
+fn particleSunVisibility(worldPos: vec3<f32>, viewDepth: f32, fragXY: vec2<f32>, radius: f32) -> f32 {
 #ifdef PARTICLE_LIT
     cleoFragCoord = fragXY;
-    // A single tap at the particle (smoke is soft), at the shadow strength the scene sets, and the clouds'.
-    let tap = shadowVisibility(worldPos, viewDepth);
+    let toSun = u_frag.u_sunDir.xyz;
+    let casts = u_frag.u_lightParams.z > 0.5;
+    let ball = radius * 0.3;
+    let taps = select(1, 8, ball > 1e-3);
+    var sum = 0.0;
+    for (var i = 0; i < taps; i++) {
+        // A spiral through the ball: from the middle out, round and from top to bottom.
+        let k = f32(i) + 0.5;
+        let y = 1.0 - k * 0.25;
+        let ring = sqrt(max(0.0, 1.0 - y * y));
+        let phi = k * 2.3999632;
+        let p = worldPos + vec3<f32>(ring * cos(phi), y, ring * sin(phi)) * (ball * sqrt(k * 0.125) * select(0.0, 1.0, taps > 1));
+        let lift = select(0.0, max(0.0, u_frag.u_lightParams.y - dot(p, toSun) + 0.05), casts);
+        sum += shadowVisibility(p + toSun * lift, viewDepth);
+    }
+    let tap = sum / f32(taps);
     return (1.0 - (1.0 - tap) * u_shadow.u_shadowStrength) * cleoCloudShadow(worldPos);
 #else
     return 1.0;
@@ -553,7 +601,10 @@ fn particleLocalLights(s: ParticleShade, worldPos: vec3<f32>, viewDepth: f32, fr
             let d2 = max(dot(toLight, toLight), floorRadius * floorRadius);
             let L = toLight * inverseSqrt(max(dot(toLight, toLight), 1e-8));
             let cone = spotAttenuation(dot(-L, cl.light.direction), cl.light.coneScale, cl.light.coneOffset);
-            let E = cl.light.color * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * k);
+            // Through the light's shadow map when it casts one: a lamp behind a pillar leaves the smoke past it
+            // dark. Offset toward the light, as a medium has no surface normal.
+            let seen = cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot, worldPos, L, cl.light.position);
+            let E = cl.light.color * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * k * seen);
             sum += particleLightResponse(s, L, E, false);
         }
     }
@@ -711,7 +762,7 @@ fn shadeParticle(in: ParticleVaryings) -> vec4<f32> {
         }
         // The sun (through its shadow and the clouds'), the strongest local light the CPU picked, and in the
         // `lit` variant every light of the grid.
-        let vis = particleSunVisibility(in.worldPos, in.viewDepth, in.position.xy);
+        let vis = particleSunVisibility(in.worldPos, in.viewDepth, in.position.xy, in.axisU.w);
         var lightOut = s.base * (1.0 - s.metallic) * particleAmbient(s) * ao;
         lightOut += particleLightResponse(s, u_frag.u_sunDir.xyz, u_frag.u_sunColor.rgb * vis, true);
         lightOut += particleLightResponse(s, u_frag.u_keyDir.xyz, u_frag.u_keyColor.rgb, false);

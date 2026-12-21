@@ -1,3 +1,4 @@
+import { findTraversal, type TraversalFound, type TraversalOptions } from '../../control/traversal';
 import { quat, vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { Logger } from "../../logger";
@@ -5,7 +6,7 @@ import { Node } from "./node";
 import { CHARACTER_PRESETS, type CharacterPreset } from "./characterPresets";
 import { applyPreset } from "../../presets";
 import {
-    createLocomotionState, locomotionTuning, stepLocomotion, FACING_MODES, MOVE_DIR_SOURCES,
+    createLocomotionState, locomotionTuning, stepLocomotion, FACING_MODES, MOVE_DIR_SOURCES, MIN_DIRECTION_SPEED,
 } from "../../control/locomotion";
 import type {
     FacingMode, LocomotionSense, LocomotionState, LocomotionTuning, MoveDirSource,
@@ -17,9 +18,33 @@ import { readDriveWithoutController } from "./controlLegacy";
 import type { RigidBody } from "../../../physics/body";
 import type { ColliderNode, ColliderShape } from "./colliderNode";
 import { finiteOr, shortestAngle } from "../../math";
+import { predictLocomotionPath, type PredictedPath } from "../../../animation/motion/trajectory";
+import { avoidanceReach, clearOfMovingCircle, isWallAhead, steerClear, STEER_CLEAR_DEFAULTS, type MovingCircle } from "../../control/avoidance";
+
+/** Heights over its feet it looks for walls at (the hips), and for the stairs those may be (above a step). */
+const AVOID_HIP = 1, AVOID_LOW = 0.4;
+/** Where across its width (in radii) the hip rays go: five, so a thin post does not slip between them. */
+const AVOID_RAYS = [0, 0.5, -0.5, 1, -1] as const;
+/** Seconds the side it went round something by is kept once the way ahead is clear again. */
+const AVOID_SIDE_HOLD = 0.6;
+/**
+ * Metres round a person it keeps clear of: their shoulders and a hand's breadth more, so it passes someone with room
+ * to spare rather than brushing them (and their capsule, rounder than they are, is not touched).
+ */
+const AVOID_PERSON_RADIUS = 0.45;
 
 /** Seconds a turn under way takes to ease off when a reaction holds the character (CharacterNode.reactionHold). */
 const HOLD_TURN_EASE = 0.06;
+/**
+ * Seconds over which its turning comes back after the animation carried it (a vault, a climb, a captured landing),
+ * from TURN_EASE_FROM of its turn speed: it turns back to where it is aimed instead of spinning there.
+ */
+const TURN_EASE_AFTER_HOLD = 0.5, TURN_EASE_FROM = 0.15;
+/**
+ * Come down within reach of its ground probe while it walks (a landing at a run, a step down), it is put down on the
+ * ground when further over it than GROUND_SNAP_GAP (world units), at no more than GROUND_SNAP_SPEED a second.
+ */
+const GROUND_SNAP_GAP = 0.02, GROUND_SNAP_SPEED = 4;
 
 /**
  * What a character's reactions leave it of its control while a hit has its body (CharacterNode.reactionHold): the share
@@ -118,7 +143,10 @@ export class CharacterNode extends Node {
      */
     public moveDir: number = 0;
 
-    /** True from take-off until the feet are back down. Bind to a `Jumping` bool parameter. */
+    /**
+     * True from take-off until the feet are back down, and through a jump's wind-up before it. Bind to a `Jumping` bool
+     * parameter.
+     */
     public isJumping: boolean = false;
 
     /**
@@ -131,6 +159,13 @@ export class CharacterNode extends Node {
     public turnRequest: number = 0;
 
     /**
+     * Degrees the ground under it rises along the way it goes (the way it faces, standing): positive uphill,
+     * negative downhill, 0 in the air. An own property each frame, so an animator parameter can bind to it (a motion
+     * database's `slope` attribute matched against it picks uphill and downhill captures).
+     */
+    public groundSlope: number = 0;
+
+    /**
      * True while it crouches: its capsule is {@link crouchCapsuleHeight} tall. Follows the intent's `crouch`, except that
      * it stays down while there is no room to stand up, and stands for a jump where there is. Bind to a `Crouching`
      * bool parameter. Set by the engine; runtime only.
@@ -141,7 +176,17 @@ export class CharacterNode extends Node {
 
     public walkSpeed: number = 1.5;
     public runSpeed: number = 4;
+    /**
+     * Metres a second it goes while its controller's Walk action is held (the intent's `walk`): a slow walk under its
+     * usual pace, which a sprint never overrides. 0 (the default): it has no slow walk, and the action does nothing.
+     */
+    public slowWalkSpeed: number = 0;
     public jumpSpeed: number = 4;
+    /**
+     * Its jump's take-off speed while it sprints: a higher jump at a run than standing or at a jog (a high jump, where
+     * the animation has one). 0 (the default): the same {@link jumpSpeed} at every pace.
+     */
+    public sprintJumpSpeed: number = 0;
     /** Degrees per second the body swings toward the aim WHILE MOVING. */
     public turnSpeed: number = 540;
     /** Degrees the aim may swing off the body before an idle turn-in-place fires. */
@@ -152,10 +197,44 @@ export class CharacterNode extends Node {
     public turnSettleSeconds: number = 0.12;
     /** Seconds the aim must hold past 135 degrees before the 180 turn engages. 0 engages it at once. */
     public turnSettleFarSeconds: number = 0;
+    /**
+     * Degrees a second a standing body turns toward the aim itself once a turn in place engages. 0 (the default)
+     * leaves the turn to a turn-in-place clip's root motion; a motion-matched character, which has no such clips,
+     * turns by this.
+     */
+    public turnInPlaceSpeed: number = 0;
+    /**
+     * With `facingMode` 'aim': sideways and backward speed as shares (0.1..1) of the speed ahead. A strafing person
+     * steps sideways and backpedals slower than they go forward. 1 (the default) goes every way at the same speed.
+     */
+    public sideSpeed: number = 1;
+    public backSpeed: number = 1;
+    /**
+     * Steer its walk clear of what is in its way (static walls and posts, and other characters while it walks):
+     * the way it is driven if that is clear for {@link avoidReach} metres, else the nearest clear way either side, so
+     * it passes a post on its open side and walks along a wall it meets at a slant. Its path prediction (motion
+     * matching) bends the same way. Off by default.
+     */
+    public avoidObstacles: boolean = false;
+    /** Metres of clear way ahead it wants before it stops steering. */
+    public avoidReach: number = STEER_CLEAR_DEFAULTS.reach;
+    /**
+     * Seconds ahead it looks at the speed it goes: the clear way it wants grows to its speed times this, so a run
+     * starts bending round a post or a person metres out, a curve to run (and for motion matching to match) rather
+     * than a swerve at the last step. 0: {@link avoidReach} alone, at every speed.
+     */
+    public avoidLookAhead: number = 0.8;
+    /** Below this speed (m/s) it steers round other characters as round posts; faster, it goes at them. */
+    public avoidPeopleBelow: number = 2;
     /** Seconds of smoothing on {@link moveDir}, so a blend probe glides between strafes. */
     public directionSmoothing: number = 0.12;
     /** Units/s² the planar speed ramps at. 0 snaps, which is what a keyboard controller usually wants. */
     public acceleration: number = 0;
+    /**
+     * Units/s² it slows at when let go or asked the other way: a harder stop than it sets off with (its path ahead then
+     * shows a hard stop, which a motion-matched character's stops are chosen by). 0 (the default): {@link acceleration}.
+     */
+    public brakingDeceleration: number = 0;
     /**
      * Per second: how fast a moving body's velocity turns toward a new direction, keeping its speed (a ground
      * friction; 8 is a typical value). 0 leaves turning to {@link acceleration}, which is slower and dips the speed.
@@ -181,6 +260,20 @@ export class CharacterNode extends Node {
      * flinch, before it can act) and while it steps, then hands it back. Null: its own. Runtime only, never saved.
      */
     public reactionHold: ReactionHold | null = null;
+    /**
+     * Set by the animator while a motion-matched vault or climb carries it (a 'traverse' motion state): its body out of
+     * the way of collisions, at rest, placed by the frames. Runtime only, never saved.
+     */
+    public traverseHold: boolean = false;
+    /**
+     * The velocity (world) it leaves a traversal with, set by the animator as it lets go over a drop (a vault onto
+     * lower ground): taken once as {@link traverseHold} ends, instead of standing still.
+     */
+    public traverseExitVelocity: [number, number, number] | null = null;
+    /** Whether `traverseHold` has its body ghosted now, so letting go puts it back once. */
+    private _traverseGhost = false;
+    /** Seconds left of its turning coming back after a hold (see TURN_EASE_AFTER_HOLD). */
+    private _turnEase = 0;
     /** 0..1 of steering authority while airborne. */
     public airControl: number = 1;
     /** Seconds after walking off an edge during which a jump still launches. */
@@ -192,8 +285,26 @@ export class CharacterNode extends Node {
     public jumpBufferSeconds: number = 0.15;
     /** Seconds after take-off during which the slope projection is suppressed. */
     public jumpLockoutSeconds: number = 0.15;
+    /**
+     * Seconds from a jump being asked for to the feet leaving the ground, for its animation to crouch and push off in:
+     * it reads {@link isJumping} from the moment it starts winding up, and keeps going the way it went meanwhile. An
+     * animation playing a captured wind-up may cut it shorter ({@link takeOffIn}). 0 (the default) leaves at once.
+     */
+    public jumpWindup: number = 0;
+    /** Seconds left of a jump's wind-up (see {@link jumpWindup}); 0 when none is under way. */
+    private _windup = 0;
     /** `aim` turns toward the intent's aim (a strafe character), `velocity` toward travel, `none` never. */
     public facingMode: FacingMode = 'aim';
+    /**
+     * Its facing while it sprints: `same` ({@link facingMode}, the default), or another, as a third-person character that
+     * strafes facing the camera but turns to run where it sprints (`velocity`).
+     */
+    public sprintFacingMode: FacingMode | 'same' = 'same';
+    /**
+     * Metres it may fall below where it first stood before it is put back there, standing (a floor's edge it ran off,
+     * a hole). 0 (the default): it falls as far as it falls.
+     */
+    public recoverBelow: number = 0;
     /**
      * Metres: the capsule's whole height while crouching (the intent's `crouch`). The Collider's capsule is
      * shortened to it with the feet where they were, and stands back up only where the standing capsule fits
@@ -267,32 +378,272 @@ export class CharacterNode extends Node {
         return locomotionTuning({
             walkSpeed: this.walkSpeed,
             runSpeed: this.runSpeed,
-            jumpSpeed: this.jumpSpeed,
+            jumpSpeed: this.takeOffSpeed,
             turnSpeed: this.turnSpeed,
             turnThreshold: this.turnThreshold,
             turnReleaseAngle: this.turnReleaseAngle,
             turnSettleSeconds: this.turnSettleSeconds,
             turnSettleFarSeconds: this.turnSettleFarSeconds,
+            turnInPlaceSpeed: this.turnInPlaceSpeed,
+            sideSpeed: this.sideSpeed,
+            backSpeed: this.backSpeed,
             directionSmoothing: this.directionSmoothing,
             acceleration: this.acceleration,
+            braking: this.brakingDeceleration,
             turnFriction: this.turnFriction,
             moveDirSource: this.moveDirSource,
             airControl: this.airControl,
             coyoteSeconds: this.coyoteSeconds,
             jumpLockoutSeconds: this.jumpLockoutSeconds,
-            facingMode: this.facingMode,
+            facingMode: this.isSprinting && this.sprintFacingMode !== 'same' ? this.sprintFacingMode : this.facingMode,
         });
+    }
+
+    // ----- what it is asked to do, for its animator -----------------------------------------------------
+    //
+    // What an animator's motion states choose by, as built-in values (animator.ts NODE_BUILTINS): its gait, which way
+    // it is asked to go, a turn on the spot. Read from its intent and its locomotion, so a database of captures is
+    // chosen from as the character moves, with nothing scripted in between.
+
+    /**
+     * What is in front of it to go over, the way it is driven (else the way it faces): a hop, a vault or a mantle, with
+     * the target for its animator's 'traverse' state (`Animator.setMotionTarget`). Null when nothing is, or the physics
+     * is not running. `further` looks that much past its reach for one coming up.
+     */
+    public findTraversal(options: TraversalOptions = {}, further = 0): TraversalFound | null {
+        const physics = this._scene?.physics, body = this.body;
+        if (!physics || !body) return null;
+        const it = this._intent, m = Math.hypot(it.move[0], it.move[1]);
+        let dx: number, dz: number;
+        if (m > 0.2) {
+            const b = it.basisYaw * Math.PI / 180, f = it.move[1] / m, r = it.move[0] / m;
+            dx = Math.sin(b) * f - Math.cos(b) * r; dz = Math.cos(b) * f + Math.sin(b) * r;
+        } else {
+            const fw = this.worldForward, l = Math.hypot(fw[0], fw[2]) || 1;
+            dx = fw[0] / l; dz = fw[2] / l;
+        }
+        const v = this.velocity;
+        return findTraversal(physics, { position: this.worldPosition, direction: [dx, dz], body, speed: Math.hypot(v[0], v[2]) }, options, further);
+    }
+
+    /** How fast the jump it would make now goes up: {@link sprintJumpSpeed} sprinting where it has one, else {@link jumpSpeed}. */
+    public get takeOffSpeed(): number {
+        return this.isSprinting && this.sprintJumpSpeed > 0 ? this.sprintJumpSpeed : this.jumpSpeed;
+    }
+
+    /** Whether it is asked to move: the intent's move is off centre. */
+    public get hasMoveInput(): boolean {
+        return Math.hypot(this._intent.move[0], this._intent.move[1]) > 0.01;
+    }
+
+    /** Whether it walks slowly ({@link slowWalkSpeed}): asked to move with the Walk action held, standing (not crouched). */
+    public get isWalking(): boolean {
+        return this._intent.walk && this.slowWalkSpeed > 0 && !this.crouched && this.hasMoveInput;
+    }
+
+    /** Whether it sprints: asked to move with Sprint held, neither walking slowly nor crouched. */
+    public get isSprinting(): boolean {
+        return this._intent.sprint && !(this._intent.walk && this.slowWalkSpeed > 0) && !this.crouched && this.hasMoveInput;
+    }
+
+    /** Its gait as asked: 0 not moving, 1 a slow walk ({@link slowWalkSpeed}), 2 its usual pace, 3 a sprint. */
+    public get gait(): number {
+        return !this.hasMoveInput ? 0 : this.isWalking ? 1 : this.isSprinting ? 3 : 2;
+    }
+
+    /**
+     * Degrees from the way it faces to the way it is asked to go, signed, positive to its left: 0 ahead, 90 left, -90
+     * right, 180 back. 0 when it is not asked to move.
+     */
+    public get moveAngle(): number {
+        const m = this._intent.move;
+        if (Math.hypot(m[0], m[1]) <= 0.01) return 0;
+        const asked = this._intent.basisYaw - Math.atan2(m[0], m[1]) * 180 / Math.PI;
+        const f = this.worldForward;
+        return shortestAngle(asked - Math.atan2(f[0], f[2]) * 180 / Math.PI);
+    }
+
+    /** The turn on the spot under way, as {@link turnRequest} names it: -1 / -2 left (90 / 180), 1 / 2 right, 0 none. */
+    public get turnInPlace(): number {
+        return this._locomotion.turning ? this._locomotion.turnCode : 0;
+    }
+
+    /** Jumps it has started (counting from 0): one more as each wind-up begins, or, without one, as it leaves the ground. */
+    public jumpCount: number = 0;
+
+    /** Its intent paced as it moves now: slower crouched or at a slow walk, never sprinting at either. */
+    private _paced(intent: Readonly<ControlIntent>): Readonly<ControlIntent> {
+        if (this.crouched) return { ...intent, sprint: false, speedScale: intent.speedScale * Math.max(0, this.crouchSpeed) };
+        if (intent.walk && this.slowWalkSpeed > 0 && this.walkSpeed > 0)
+            return { ...intent, sprint: false, speedScale: intent.speedScale * Math.min(1, this.slowWalkSpeed / this.walkSpeed) };
+        return intent;
     }
 
     /** Live locomotion state — coyote time left, whether a turn is in progress. For the inspector readout. */
     public get locomotionState(): Readonly<LocomotionState> { return this._locomotion; }
 
+    /**
+     * Seconds until it leaves the ground on the jump it is winding up for ({@link jumpWindup}); 0 when none is. An
+     * animation playing a captured wind-up sets it, shorter only, to leave the ground when its capture does. Runtime
+     * only.
+     */
+    public get takeOffIn(): number { return this._windup; }
+    public set takeOffIn(seconds: number) {
+        if (this._windup > 0) this._windup = Math.max(1e-4, Math.min(this._windup, finiteOr(seconds, this._windup)));
+    }
+
+    /**
+     * Where this character means to go, `times` seconds ahead: its locomotion step run forward on a copy of its
+     * state with its intent as it is now (slower while crouched), in its own frame: x to its left, z ahead, in world
+     * units, with the way it will face. What a motion-matching animator compares its database's paths against. An
+     * animation hold does not stop it: the path is where the character is asked to go, not where it is let go.
+     */
+    public predictMotionPath(times: readonly number[]): PredictedPath | null {
+        if (!this.body) return null;
+        const intent = this._paced(this._intent);
+        const steer = this.avoidObstacles ? (x: number, z: number, held: Readonly<ControlIntent>, t: number) => this._steerClear(held, x, z, false, 0, t) : undefined;
+        return predictLocomotionPath(intent, this._sense(1 / 60), this.tuning, this._locomotion, times, 1 / 60, steer);
+    }
+
+    // ----- avoiding -------------------------------------------------------------------------------
+
+    /** The side it turned to last (+1 left, -1 right), so it keeps to it in front of a post. */
+    private _avoidSide: -1 | 0 | 1 = 0;
+    /** Seconds since the way ahead was last blocked: the side is kept a moment past it, until the thing is passed. */
+    private _avoidClearFor = 0;
+    /** The steered direction it walks on now (world XZ, unit), eased toward each frame's choice. */
+    private _avoidDir: [number, number] | null = null;
+    /** Other characters near it this frame: where they stand, how wide, and how they move (world, per second). */
+    private _avoidPeople: MovingCircle[] = [];
+    private _avoidPeopleFrame = -1;
+    /** Counts frames, for what is gathered once a frame. */
+    private _avoidTick = 0;
+
+    /**
+     * `intent` steered clear of what is in the way, from `x`, `z` metres (world) off where the body stands, `t` seconds
+     * from now (a path prediction's point: people are met where they will be by then). `live`: the frame's own
+     * steering, eased over 0.12 s and remembered; else a path prediction's, taken as it is, on the side the live
+     * steering keeps.
+     */
+    private _steerClear(intent: Readonly<ControlIntent>, x: number, z: number, live: boolean, delta: number, t = 0): Readonly<ControlIntent> {
+        const physics = this._scene?.physics, body = this.body;
+        const magnitude = Math.min(1, Math.hypot(intent.move[0], intent.move[1]));
+        if (!physics || !body || magnitude < 1e-3) { if (live) this._avoidDir = null; return intent; }
+        const b = intent.basisYaw * Math.PI / 180, sinB = Math.sin(b), cosB = Math.cos(b);
+        const f = intent.move[1] / magnitude, r = intent.move[0] / magnitude;
+        const dirX = sinB * f - cosB * r, dirZ = cosB * f + sinB * r;
+        const foot = this._avoidFoot();
+        if (!foot) return intent;
+        const [fx, fy, fz, radius] = foot;
+        const px = fx + x, pz = fz + z;
+        const speed = (intent.sprint ? this.runSpeed : this.walkSpeed) * magnitude * finiteOr(intent.speedScale, 1);
+        // The clear way it wants grows with its speed: at a run it starts round a post metres out.
+        const reach = avoidanceReach(speed, this.avoidReach, finiteOr(this.avoidLookAhead, 0));
+        // People walking on as they are: met where they will be when it gets to them (`t` along the path, then the
+        // time to close the gap), and one walking out of the way blocks only until they are clear of it.
+        const people = speed < this.avoidPeopleBelow ? this._peopleNear(fx, fz, reach + speed + 1.5) : [];
+        const ignore = body;
+        const from = vec3.create(), to = vec3.create();
+        const probe = (dx: number, dz: number): number => {
+            let clear = Infinity;
+            // Five rays a body wide, at the hips: walls and posts (a lamp post fits between three), not the stairs or
+            // the ramp it walks up.
+            for (const side of AVOID_RAYS) {
+                const ox = -dz * radius * side, oz = dx * radius * side;
+                vec3.set(from, px + ox, fy + AVOID_HIP, pz + oz);
+                vec3.set(to, from[0] + dx * (reach + radius), from[1], from[2] + dz * (reach + radius));
+                const hit = physics.raycast(from, to, { ignore, groundOnly: true });
+                // A surface that faces up is ground to walk on, not a wall.
+                if (!hit || hit.normal[1] >= 0.5) continue;
+                // Nor a riser of stairs: lower down, one much nearer.
+                from[1] = to[1] = fy + AVOID_LOW;
+                const low = physics.raycast(from, to, { ignore, groundOnly: true });
+                if (!isWallAhead(AVOID_HIP - AVOID_LOW, hit.distance, low && low.normal[1] < 0.5 ? low.distance : null, this.slopeLimit)) continue;
+                clear = Math.min(clear, Math.max(0, hit.distance - radius));
+            }
+            for (const p of people) clear = Math.min(clear, clearOfMovingCircle(px, pz, dx, dz, speed, radius, p, t));
+            return clear;
+        };
+        // The prediction keeps to the side the live steering took, so the path it shows and the way it goes agree.
+        const steered = steerClear(dirX, dirZ, probe, { ...STEER_CLEAR_DEFAULTS, reach }, this._avoidSide);
+        let sx = steered.x, sz = steered.z;
+        if (live) {
+            if (steered.side !== 0) { this._avoidSide = steered.side; this._avoidClearFor = 0; }
+            else if (steered.scale === 1) {
+                // Clear ahead: the side is kept a moment, until what it went round is behind it, so a post passed
+                // close is not then passed on the other side.
+                this._avoidClearFor += delta;
+                if (this._avoidClearFor > AVOID_SIDE_HOLD) this._avoidSide = 0;
+            }
+            // Eased: a choice made 15 degrees at a time would otherwise jerk the walk.
+            const prev = this._avoidDir;
+            if (prev && delta > 0) {
+                const k = 1 - Math.exp(-delta / 0.12);
+                sx = prev[0] + (sx - prev[0]) * k; sz = prev[1] + (sz - prev[1]) * k;
+                const l = Math.hypot(sx, sz) || 1; sx /= l; sz /= l;
+            }
+            this._avoidDir = [sx, sz];
+        }
+        if (sx === dirX && sz === dirZ && steered.scale === 1) return intent;
+        const nf = sx * sinB + sz * cosB, nr = -sx * cosB + sz * sinB;
+        return { ...intent, move: [nr * magnitude, nf * magnitude], speedScale: finiteOr(intent.speedScale, 1) * steered.scale };
+    }
+
+    /** Where its feet are (the bottom of its capsule, world) and how wide it is, or null with no capsule. */
+    private _avoidFoot(): [number, number, number, number] | null {
+        const collider = this.collider as ColliderNode | null;
+        const shape = collider?.shapes.find(s => s.type === 'capsule');
+        if (!collider || !shape) return null;
+        const m = collider.worldTransform, scale = collider.worldScale;
+        const o = shape.offset ?? [0, 0, 0];
+        const lx = o[0] ?? 0, ly = (o[1] ?? 0) - finiteOr(shape.height, 0) / 2, lz = o[2] ?? 0;
+        const radius = finiteOr(shape.radius, 0.3) * (Math.max(Math.abs(scale[0]), Math.abs(scale[2])) || 1);
+        return [m[0] * lx + m[4] * ly + m[8] * lz + m[12], m[1] * lx + m[5] * ly + m[9] * lz + m[13], m[2] * lx + m[6] * ly + m[10] * lz + m[14], radius];
+    }
+
+    /**
+     * Other characters within `range` metres of (`x`, `z`), where they stand and how they move, gathered once a frame
+     * (the first ask of the frame sets the range: the live steering's, from where the body stands, which covers the
+     * path it predicts).
+     */
+    private _peopleNear(x: number, z: number, range: number): MovingCircle[] {
+        const physics = this._scene?.physics;
+        if (this._avoidTick === this._avoidPeopleFrame) return this._avoidPeople;
+        this._avoidPeopleFrame = this._avoidTick;
+        this._avoidPeople = [];
+        if (!physics) return this._avoidPeople;
+        const own = this.collider;
+        const hits = physics.overlapSphere([x, this.worldPosition[1] + 1, z], range, { ignore: own ?? this });
+        for (const h of hits) {
+            const n = h.node;
+            if (!n || n === own) continue;
+            const isPerson = n instanceof CharacterNode || n.children.some(c => c instanceof CharacterNode);
+            if (!isPerson) continue;
+            const p = n.worldPosition, v = n.velocity;
+            this._avoidPeople.push({ x: p[0], z: p[2], r: AVOID_PERSON_RADIUS, vx: finiteOr(v[0], 0), vz: finiteOr(v[2], 0) });
+        }
+        return this._avoidPeople;
+    }
+
     // ----- the frame ------------------------------------------------------------------------------
 
     public update(delta: number, time: number): void {
+        this._avoidTick++;
         // The script's onUpdate FIRST, so it can patch or replace the intent the controller wrote.
         super.update(delta, time);
+        this._recoverFall();
         this._stepLocomotion(delta);
+    }
+
+    /** Where it first stood, for {@link recoverBelow}. Runtime only. */
+    private _home: [number, number, number] | null = null;
+
+    /** Fallen {@link recoverBelow} metres under where it first stood: put back there, still. */
+    private _recoverFall(): void {
+        if (!(this.recoverBelow > 0) || !this.body) return;
+        const at = this.worldPosition;
+        if (!this._home) { this._home = [at[0], at[1], at[2]]; return; }
+        if (at[1] < this._home[1] - this.recoverBelow) this.teleport(this._home);
     }
 
     /**
@@ -343,6 +694,19 @@ export class CharacterNode extends Node {
     private _stepLocomotion(delta: number): void {
         this._stepKnock(delta);
         this._stepLocomotionInner(delta);
+        this.groundSlope = this._measureGroundSlope();
+    }
+
+    /** {@link groundSlope}: the ground normal's rise along the way it goes (its velocity, or its facing standing still). */
+    private _measureGroundSlope(): number {
+        if (!this.isGrounded) return 0;
+        const n = this.groundNormal, v = this.velocity;
+        let dx = v[0], dz = v[2];
+        if (Math.hypot(dx, dz) < 0.2) { const f = this.worldForward; dx = f[0]; dz = f[2]; }
+        const l = Math.hypot(dx, dz);
+        if (l < 1e-6 || !(n[1] > 1e-3)) return 0;
+        // Along d, the ground rises by -(n·d) / n.y per unit: the horizontal part of an up normal leans downhill.
+        return Math.atan2(-(n[0] * dx + n[2] * dz) / l, n[1]) * 180 / Math.PI;
     }
 
     /** The shove fading; what of it went on the body last frame taken back first, what is left given now. */
@@ -354,7 +718,30 @@ export class CharacterNode extends Node {
         if (Math.hypot(k[0], k[2]) < 0.02) { k[0] = 0; k[2] = 0; }
     }
 
+    /**
+     * Its turning eases back in over half a second, from a little of its turn speed: after something else turned it
+     * (a vault, a climb, a captured landing), it turns back to where it is aimed instead of spinning there at once.
+     */
+    public easeTurning(): void {
+        this._turnEase = TURN_EASE_AFTER_HOLD;
+    }
+
     private _stepLocomotionInner(delta: number): void {
+        // Carried over an obstacle by its animation: no walking, no falling, nothing to bump into on the way.
+        const body0 = this.body;
+        if (this.traverseHold !== this._traverseGhost && body0) {
+            this._traverseGhost = this.traverseHold;
+            body0.simulatePhysics = !this.traverseHold;
+            const exit = !this.traverseHold ? this.traverseExitVelocity : null;
+            this.traverseExitVelocity = null;
+            this.velocity = (exit ? [exit[0], exit[1], exit[2]] : [0, 0, 0]) as [number, number, number];
+            if (!this.traverseHold) this.easeTurning();
+        }
+        if (this.traverseHold) {
+            if (body0) this.velocity = [0, 0, 0] as [number, number, number];
+            this._windup = 0;
+            return;
+        }
         // Carried with its body out of the world (a seat in a car): it neither walks nor falls, and nothing it was
         // asked before it sat down (a buffered jump) waits for it to stand up.
         if (this.collider?._bodySuspended) {
@@ -364,6 +751,7 @@ export class CharacterNode extends Node {
                 clearIntent(this._intent);
                 for (const kind of INTENT_REQUESTS) this._intent.requests[kind] = 0;
                 this.isJumping = false;
+                this._windup = 0;
                 this.turnRequest = 0;
                 this._setCrouched(false);
             }
@@ -411,13 +799,15 @@ export class CharacterNode extends Node {
 
         // Crouching or standing up, before the step: a crouch is slower, never sprints, and stands for a jump.
         this._stepCrouch();
+        // A jump wound up for: the step sees no request until the wind-up is over, then one it launches.
+        const windup = this._stepWindup(delta);
 
         // Held by the animation: no move, stopped at once, facing left alone. The intent itself is untouched, so
         // a jump request still waits in it for when the hold ends.
         const held = this.animationHold;
         let intent: Readonly<ControlIntent> = held ? { ...this._intent, move: [0, 0] as [number, number], sprint: false }
-            : this.crouched ? { ...this._intent, sprint: false, speedScale: this._intent.speedScale * Math.max(0, this.crouchSpeed) }
-            : this._intent;
+            : this._paced(this._intent);
+        if (windup !== 'none') intent = { ...intent, requests: { ...intent.requests, jump: windup === 'go' ? 1 : 0 } };
         let tuning = held ? { ...this.tuning, acceleration: 0, facingMode: 'none' as const } : this.tuning;
         // Held by its reactions (a flinch after a hit, a stagger): its walk and its turning scaled down to what it has
         // of them, its own braking bringing it to a stop. The intent itself is untouched: what it was asked to do it
@@ -428,6 +818,12 @@ export class CharacterNode extends Node {
         const heading = hold && hold.heading !== null && Number.isFinite(hold.heading) ? hold.heading : null;
         if (move < 1) intent = { ...intent, speedScale: finiteOr(intent.speedScale, 1) * move };
         if (turn < 1 || heading !== null) tuning = { ...tuning, turnSpeed: tuning.turnSpeed * turn };
+        // Just let go by the animation: its turning comes back over a moment.
+        if (this._turnEase > 0) {
+            const u = 1 - this._turnEase / TURN_EASE_AFTER_HOLD, k = TURN_EASE_FROM + (1 - TURN_EASE_FROM) * u * u * (3 - 2 * u);
+            tuning = { ...tuning, turnSpeed: tuning.turnSpeed * k, turnInPlaceSpeed: tuning.turnInPlaceSpeed * k };
+            this._turnEase = Math.max(0, this._turnEase - Math.max(0, delta));
+        }
         // The shove: taken out of the velocity the walk senses, put back on the one it gives.
         const k = this._knock, applied = this._knockApplied;
         let sense = this._sense(delta);
@@ -435,6 +831,7 @@ export class CharacterNode extends Node {
             const v = sense.velocity;
             sense = { ...sense, velocity: [v[0] - applied[0], v[1], v[2] - applied[2]] };
         }
+        if (this.avoidObstacles && !held) intent = this._steerClear(intent, 0, 0, true, delta);
         const out = stepLocomotion(intent, sense, tuning, this._locomotion);
         this._locomotion = out.next;
         let yaw = out.yaw, turnRequest = out.turnRequest;
@@ -467,6 +864,7 @@ export class CharacterNode extends Node {
         // moves it.
         const follow = this._bodyFollowVelocity();
         if (follow) this.velocity = [follow[0], this.velocity[1], follow[1]] as [number, number, number];
+        if (!out.jumped && out.next.jumpLockout <= 0 && delta > 0) this._snapToGround(delta, sense.up);
         // On walkable ground, held there over the next step: never in the air, and not as it takes off (the jump
         // lockout), when gravity must have it all.
         if (this.slopeLimit > 0 && this.isGrounded && !out.jumped && out.next.jumpLockout <= 0)
@@ -477,16 +875,70 @@ export class CharacterNode extends Node {
         if (yaw !== null) this.setWorldQuaternion(quat.fromEuler(CharacterNode._yawQ, 0, yaw, 0));
 
         this.moveDir = out.moveDir;
-        this.isJumping = out.isJumping;
+        this.isJumping = out.isJumping || this._windup > 0;
         this.turnRequest = turnRequest;
 
         // The step never consumes the request — it only reports that it launched — so that it can stay a
         // pure function of its arguments. Consuming is the caller's half of that bargain.
-        if (out.jumped) consumeRequest(this._intent, 'jump');
+        if (out.jumped) {
+            consumeRequest(this._intent, 'jump');
+            // A jump wound up for was counted as its wind-up began.
+            if (windup !== 'go') this.jumpCount++;
+        }
         decayRequests(this._intent, delta);
     }
 
     private static _yawQ = quat.create();
+
+    /**
+     * Put down on the ground it reads within its probe (its Collider's `groundProbeDistance`) but is still over: the
+     * step walks it ALONG the ground, which on the flat takes away the fall it came down with, so a character landing
+     * at a run would hang there, sinking by a frame's gravity a frame. Never while it goes up (a jump). A capsule
+     * standing on a slope touches it off its middle, its lowest point over the ground below by r (1/cos - 1): only
+     * a gap past that is one to come down.
+     */
+    private _snapToGround(delta: number, up: readonly [number, number, number]): void {
+        if (!this.isGrounded) return;
+        const gap = this.groundDistance;
+        if (!(gap > GROUND_SNAP_GAP)) return;
+        const collider = this.collider as ColliderNode | null;
+        const capsule = collider?.shapes.find(s => s.type === 'capsule');
+        if (!capsule) return;
+        const n = this.groundNormal;
+        const cos = Math.abs(n[0] * up[0] + n[1] * up[1] + n[2] * up[2]);
+        if (cos < 0.5) return;
+        // The radius as it is in the world: the Collider's own scale across.
+        const w = collider!.worldTransform, scale = Math.hypot(w[0], w[1], w[2]) || 1;
+        const rest = Math.max(0, finiteOr(capsule.radius, 0)) * scale * (1 / cos - 1);
+        if (!(gap > rest + GROUND_SNAP_GAP)) return;
+        const v = this.velocity;
+        const along = v[0] * up[0] + v[1] * up[1] + v[2] * up[2];
+        const want = -Math.min(GROUND_SNAP_SPEED, (gap - rest) / delta);
+        if (along > 1e-3 || along <= want) return;
+        const k = want - along;
+        this.velocity = [v[0] + up[0] * k, v[1] + up[1] * k, v[2] + up[2] * k] as [number, number, number];
+    }
+
+    /**
+     * The jump's wind-up ({@link jumpWindup}), before the step: 'wait' while it winds up (a jump asked for where it
+     * could leave the ground starts one, the request taken), 'go' on the frame it is over, 'none' otherwise. A jump
+     * that can no longer leave by then (it walked off an edge meanwhile, past its coyote time) is dropped by the step.
+     */
+    private _stepWindup(delta: number): 'none' | 'wait' | 'go' {
+        if (this._windup > 0) {
+            this._windup -= Math.max(0, delta);
+            if (this._windup > 1e-6) return 'wait';
+            this._windup = 0;
+            return 'go';
+        }
+        if (!(this.jumpWindup > 0) || !(this._intent.requests.jump > 0)) return 'none';
+        const state = this._locomotion;
+        if (!(this.isGrounded || state.coyote > 0) || state.jumpLockout > 0) return 'none';
+        consumeRequest(this._intent, 'jump');
+        this._windup = this.jumpWindup;
+        this.jumpCount++;
+        return 'wait';
+    }
 
     /** Turn its facing toward `heading` (world yaw, degrees) by no more than its turn speed over `delta`. */
     private _faceHeldHeading(heading: number, delta: number): void {
@@ -647,14 +1099,22 @@ export class CharacterNode extends Node {
         return {
             walkSpeed: this.walkSpeed,
             runSpeed: this.runSpeed,
+            // Written only when set, so every scene saved before them reads back the same.
+            ...(this.slowWalkSpeed > 0 ? { slowWalkSpeed: this.slowWalkSpeed } : {}),
             jumpSpeed: this.jumpSpeed,
+            ...(this.sprintJumpSpeed > 0 ? { sprintJumpSpeed: this.sprintJumpSpeed } : {}),
             turnSpeed: this.turnSpeed,
             turnThreshold: this.turnThreshold,
             turnReleaseAngle: this.turnReleaseAngle,
             turnSettleSeconds: this.turnSettleSeconds,
             turnSettleFarSeconds: this.turnSettleFarSeconds,
+            // Written only when set, so every scene saved before them reads back the same.
+            ...(this.turnInPlaceSpeed > 0 ? { turnInPlaceSpeed: this.turnInPlaceSpeed } : {}),
+            ...(this.sideSpeed < 1 || this.backSpeed < 1 ? { sideSpeed: this.sideSpeed, backSpeed: this.backSpeed } : {}),
+            ...(this.avoidObstacles ? { avoidObstacles: true, avoidReach: this.avoidReach, avoidLookAhead: this.avoidLookAhead, avoidPeopleBelow: this.avoidPeopleBelow } : {}),
             directionSmoothing: this.directionSmoothing,
             acceleration: this.acceleration,
+            ...(this.brakingDeceleration > 0 ? { brakingDeceleration: this.brakingDeceleration } : {}),
             turnFriction: this.turnFriction,
             moveDirSource: this.moveDirSource,
             slopeLimit: this.slopeLimit,
@@ -662,7 +1122,11 @@ export class CharacterNode extends Node {
             coyoteSeconds: this.coyoteSeconds,
             jumpBufferSeconds: this.jumpBufferSeconds,
             jumpLockoutSeconds: this.jumpLockoutSeconds,
+            // Written only when set, so every scene saved before it reads back the same.
+            ...(this.jumpWindup > 0 ? { jumpWindup: this.jumpWindup } : {}),
             facingMode: this.facingMode,
+            ...(this.sprintFacingMode !== 'same' ? { sprintFacingMode: this.sprintFacingMode } : {}),
+            ...(this.recoverBelow > 0 ? { recoverBelow: this.recoverBelow } : {}),
             driveWithoutController: this.driveWithoutController,
             // Written only by a character that crouches, so every scene saved before it reads back the same.
             ...(this.crouchCapsuleHeight > 0 ? { crouchCapsuleHeight: this.crouchCapsuleHeight, crouchSpeed: this.crouchSpeed } : {}),
@@ -674,14 +1138,24 @@ export class CharacterNode extends Node {
 
         node.walkSpeed = finiteOr(json.walkSpeed, node.walkSpeed);
         node.runSpeed = finiteOr(json.runSpeed, node.runSpeed);
+        node.slowWalkSpeed = Math.max(0, finiteOr(json.slowWalkSpeed, node.slowWalkSpeed));
         node.jumpSpeed = finiteOr(json.jumpSpeed, node.jumpSpeed);
+        node.sprintJumpSpeed = Math.max(0, finiteOr(json.sprintJumpSpeed, node.sprintJumpSpeed));
         node.turnSpeed = finiteOr(json.turnSpeed, node.turnSpeed);
         node.turnThreshold = finiteOr(json.turnThreshold, node.turnThreshold);
         node.turnReleaseAngle = finiteOr(json.turnReleaseAngle, node.turnReleaseAngle);
         node.turnSettleSeconds = finiteOr(json.turnSettleSeconds, node.turnSettleSeconds);
         node.turnSettleFarSeconds = finiteOr(json.turnSettleFarSeconds, node.turnSettleFarSeconds);
+        node.turnInPlaceSpeed = Math.max(0, finiteOr(json.turnInPlaceSpeed, node.turnInPlaceSpeed));
+        node.sideSpeed = Math.min(1, Math.max(MIN_DIRECTION_SPEED, finiteOr(json.sideSpeed, node.sideSpeed)));
+        node.backSpeed = Math.min(1, Math.max(MIN_DIRECTION_SPEED, finiteOr(json.backSpeed, node.backSpeed)));
+        node.avoidObstacles = json.avoidObstacles === true;
+        node.avoidReach = Math.max(0.1, finiteOr(json.avoidReach, node.avoidReach));
+        node.avoidLookAhead = Math.max(0, finiteOr(json.avoidLookAhead, node.avoidLookAhead));
+        node.avoidPeopleBelow = Math.max(0, finiteOr(json.avoidPeopleBelow, node.avoidPeopleBelow));
         node.directionSmoothing = finiteOr(json.directionSmoothing, node.directionSmoothing);
         node.acceleration = finiteOr(json.acceleration, node.acceleration);
+        node.brakingDeceleration = Math.max(0, finiteOr(json.brakingDeceleration, node.brakingDeceleration));
         node.turnFriction = finiteOr(json.turnFriction, node.turnFriction);
         if ((MOVE_DIR_SOURCES as readonly string[]).includes(json.moveDirSource)) node.moveDirSource = json.moveDirSource;
         node.slopeLimit = Math.min(89, Math.max(0, finiteOr(json.slopeLimit, node.slopeLimit)));
@@ -689,7 +1163,10 @@ export class CharacterNode extends Node {
         node.coyoteSeconds = finiteOr(json.coyoteSeconds, node.coyoteSeconds);
         node.jumpBufferSeconds = finiteOr(json.jumpBufferSeconds, node.jumpBufferSeconds);
         node.jumpLockoutSeconds = finiteOr(json.jumpLockoutSeconds, node.jumpLockoutSeconds);
+        node.jumpWindup = Math.min(2, Math.max(0, finiteOr(json.jumpWindup, node.jumpWindup)));
         if ((FACING_MODES as readonly string[]).includes(json.facingMode)) node.facingMode = json.facingMode;
+        if ((FACING_MODES as readonly string[]).includes(json.sprintFacingMode)) node.sprintFacingMode = json.sprintFacingMode;
+        node.recoverBelow = Math.max(0, finiteOr(json.recoverBelow, node.recoverBelow));
         node.driveWithoutController = readDriveWithoutController(json) ?? node.driveWithoutController;
         node.crouchCapsuleHeight = Math.max(0, finiteOr(json.crouchCapsuleHeight, node.crouchCapsuleHeight));
         node.crouchSpeed = Math.max(0, finiteOr(json.crouchSpeed, node.crouchSpeed));

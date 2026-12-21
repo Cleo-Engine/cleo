@@ -8,6 +8,7 @@ import type { ScriptAsset } from '../../utils/scripts'
 import type { AnimationAsset } from '../../utils/animationAssets'
 import type { RigAsset } from '../../utils/rigAssets'
 import type { AnimationFieldAsset } from '../../utils/animationFields'
+import type { MotionDatabaseAsset } from '../../utils/motionDatabases'
 import type { TilesetAsset } from '../../utils/tilesets'
 import type { AiBrainAsset } from '../../utils/aiBrains'
 import type { AnimControllerAsset } from '../../utils/animationControllers'
@@ -21,7 +22,15 @@ import type { DialogueAsset } from '../../utils/dialogueAssets'
 import { LANDSCAPE_GEOMETRY_DRAG_MIME, type LandscapeGeometryAsset } from '../../utils/landscapeGeometry'
 import { SPRITE_ANIM_DRAG_MIME, type SpriteAnimAsset } from '../../utils/spriteAnimAssets'
 import { FACE_DRAG_MIME, type FaceAsset } from '../../utils/faces'
+import { POINT_CLOUD_DRAG_MIME, SPLATS_DRAG_MIME, type ScanAsset } from '../../utils/scanAssets'
+import { VOLUME_SCAN_DRAG_MIME } from '../../utils/scanAssets'
+import type { VideoAsset } from '../../utils/videoAssets'
+import { VIDEO_DRAG_MIME } from '../video/videoNodes'
+import { openVideoDetails } from '../video/videoDetailsStore'
+import { deleteScans } from '../../utils/scanStore'
 import { renderParticleSystemThumbnail } from '../../utils/particleThumbnails'
+import { SPRITE_EFFECT_DRAG_MIME, toRuntimeEffect, type SpriteEffectAsset } from '../../utils/spriteEffects'
+import { spriteEffectSystem } from 'cleo'
 import type { SceneMeta } from '../../utils/sceneStorage'
 import {
   renderMaterialAssetThumbnail, renderModelAssetThumbnail, renderTerrainMaterialAssetThumbnail,
@@ -52,6 +61,7 @@ export type AssetDeps = {
   models: ModelAsset[]
   scripts: ScriptAsset[]
   animationFields: AnimationFieldAsset[]
+  motionDatabases: MotionDatabaseAsset[]
   animations: AnimationAsset[]
   rigs: RigAsset[]
   tilesets: TilesetAsset[]
@@ -64,6 +74,7 @@ export type AssetDeps = {
   audioSources: AudioSourceAsset[]
   soundSamples: SoundSampleAsset[]
   particleSystems: ParticleSystemAsset[]
+  spriteEffects: SpriteEffectAsset[]
   sequences: SequenceAsset[]
   surfaces: SurfaceAsset[]
   musicAssets: MusicAsset[]
@@ -71,6 +82,12 @@ export type AssetDeps = {
   spriteAnimAssets: SpriteAnimAsset[]
   landscapeGeometries: LandscapeGeometryAsset[]
   faces: FaceAsset[]
+  /** The scan records (utils/scanAssets.ts); each payload lives in the scan store, never here. */
+  pointClouds: ScanAsset[]
+  splatAssets: ScanAsset[]
+  volumeScanAssets: ScanAsset[]
+  /** The video records (utils/videoAssets.ts); each file lives in the scan store, never here. */
+  videoAssets: VideoAsset[]
   scenes: SceneMeta[]
 
   addMaterial: (m: MaterialAsset) => void
@@ -91,6 +108,9 @@ export type AssetDeps = {
   addAnimationField: (f: AnimationFieldAsset) => void
   updateAnimationField: (id: string, f: AnimationFieldAsset) => void
   removeAnimationField: (id: string) => void
+  addMotionDatabase: (d: MotionDatabaseAsset) => void
+  updateMotionDatabase: (id: string, d: MotionDatabaseAsset) => void
+  removeMotionDatabase: (id: string) => void
   addAnimation: (a: AnimationAsset) => void
   updateAnimation: (id: string, a: AnimationAsset) => void
   removeAnimation: (id: string) => void
@@ -127,6 +147,9 @@ export type AssetDeps = {
   addParticleSystem: (p: ParticleSystemAsset) => void
   updateParticleSystem: (id: string, p: ParticleSystemAsset) => void
   removeParticleSystem: (id: string) => void
+  addSpriteEffect: (e: SpriteEffectAsset) => void
+  updateSpriteEffect: (id: string, e: SpriteEffectAsset) => void
+  removeSpriteEffect: (id: string) => void
   addSequence: (q: SequenceAsset) => void
   updateSequence: (id: string, q: SequenceAsset) => void
   removeSequence: (id: string) => void
@@ -148,6 +171,18 @@ export type AssetDeps = {
   addLandscapeGeometry: (g: LandscapeGeometryAsset) => void
   updateLandscapeGeometry: (id: string, g: LandscapeGeometryAsset) => void
   removeLandscapeGeometry: (id: string) => void
+  addPointCloud: (a: ScanAsset) => void
+  updatePointCloud: (id: string, a: ScanAsset) => void
+  removePointCloud: (id: string) => void
+  addSplatAsset: (a: ScanAsset) => void
+  updateSplatAsset: (id: string, a: ScanAsset) => void
+  removeSplatAsset: (id: string) => void
+  addVolumeScanAsset: (a: ScanAsset) => void
+  updateVolumeScanAsset: (id: string, a: ScanAsset) => void
+  removeVolumeScanAsset: (id: string) => void
+  addVideoAsset: (a: VideoAsset) => void
+  updateVideoAsset: (id: string, a: VideoAsset) => void
+  removeVideoAsset: (id: string) => void
   createScene: (name?: string) => Promise<string>
   renameScene: (sceneId: string, name: string) => void
   deleteScene: (sceneId: string) => Promise<string | null>
@@ -170,6 +205,8 @@ export type AssetDeps = {
   enterTextureEditor: (id?: string) => void
   enterSoundEditor: (id?: string) => void
   enterParticleSystemEditor: (id?: string) => void
+  enterSpriteEffectEditor: (id?: string) => void
+  enterMotionDatabaseEditor: (id?: string) => void
   enterSequenceEditor: (id?: string) => void
   enterSurfaceEditor: (id?: string) => void
   enterMusicEditor: (id?: string) => void
@@ -180,7 +217,7 @@ export type AssetDeps = {
   emit: (event: string, payload?: any) => void
 }
 
-type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset | FaceAsset
+type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | MotionDatabaseAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset | FaceAsset | SpriteEffectAsset | ScanAsset | VideoAsset
 
 /** The asset record behind an entry, or undefined. Every kind has one now, textures included. */
 export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsset | undefined {
@@ -191,6 +228,7 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'model': return deps.models.find(m => m.id === id)
     case 'script': return deps.scripts.find(s => s.id === id)
     case 'animationField': return deps.animationFields.find(f => f.id === id)
+    case 'motionDatabase': return deps.motionDatabases.find(d => d.id === id)
     case 'animation': return deps.animations.find(a => a.id === id)
     case 'rig': return deps.rigs.find(r => r.id === id)
     case 'tileset': return deps.tilesets.find(t => t.id === id)
@@ -204,6 +242,7 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'audioSource': return deps.audioSources.find(a => a.id === id)
     case 'soundSample': return deps.soundSamples.find(s => s.id === id)
     case 'particleSystem': return deps.particleSystems.find(p => p.id === id)
+    case 'spriteEffect': return deps.spriteEffects.find(e => e.id === id)
     case 'sequence': return deps.sequences.find(q => q.id === id)
     case 'surface': return deps.surfaces.find(s => s.id === id)
     case 'music': return deps.musicAssets.find(m => m.id === id)
@@ -211,6 +250,10 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'spriteAnim': return deps.spriteAnimAssets.find(a => a.id === id)
     case 'face': return deps.faces.find(f => f.id === id)
     case 'landscapeGeometry': return deps.landscapeGeometries.find(g => g.id === id)
+    case 'pointCloud': return deps.pointClouds.find(p => p.id === id)
+    case 'splats': return deps.splatAssets.find(s => s.id === id)
+    case 'volumeScan': return deps.volumeScanAssets.find(v => v.id === id)
+    case 'video': return deps.videoAssets.find(v => v.id === id)
   }
 }
 
@@ -236,6 +279,10 @@ export function sizeOfAsset(kind: AssetKind, id: string, deps: AssetDeps): numbe
   // The audio split is the same shape: the source knows its exact byte length, the sample is a reference.
   if (kind === 'audioSource') return deps.audioSources.find(a => a.id === id)?.byteSize || undefined
   if (kind === 'soundSample') return undefined
+  // A scan's record is a name and a thumbnail; its size is the payload's, which the record states.
+  if (kind === 'pointCloud' || kind === 'splats' || kind === 'volumeScan') return (findAsset(kind, id, deps) as ScanAsset | undefined)?.bytes || undefined
+  // A video's is its file's, kept as it came.
+  if (kind === 'video') return deps.videoAssets.find(v => v.id === id)?.bytes || undefined
   const asset = findAsset(kind, id, deps)
   if (!asset) return undefined
   // Walked, not stringified: a model asset carries its vertex buffers, and building the text of one is
@@ -313,6 +360,11 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
     case 'animationField': {
       const a = deps.animationFields.find(f => f.id === id)
       if (a) deps.updateAnimationField(id, { ...a, name: stem })
+      break
+    }
+    case 'motionDatabase': {
+      const a = deps.motionDatabases.find(d => d.id === id)
+      if (a) deps.updateMotionDatabase(id, { ...a, name: stem })
       break
     }
     case 'animation': {
@@ -400,6 +452,26 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       if (a) deps.updateLandscapeGeometry(id, { ...a, name: stem })
       break
     }
+    case 'pointCloud': {
+      const a = deps.pointClouds.find(p => p.id === id)
+      if (a) deps.updatePointCloud(id, { ...a, name: stem })
+      break
+    }
+    case 'splats': {
+      const a = deps.splatAssets.find(s => s.id === id)
+      if (a) deps.updateSplatAsset(id, { ...a, name: stem })
+      break
+    }
+    case 'volumeScan': {
+      const a = deps.volumeScanAssets.find(v => v.id === id)
+      if (a) deps.updateVolumeScanAsset(id, { ...a, name: stem })
+      break
+    }
+    case 'video': {
+      const a = deps.videoAssets.find(v => v.id === id)
+      if (a) deps.updateVideoAsset(id, { ...a, name: stem })
+      break
+    }
     // The set keeps its own name too (what a sprite's embedded copy shows): both follow.
     case 'spriteAnim': {
       const a = deps.spriteAnimAssets.find(x => x.id === id)
@@ -416,6 +488,11 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       if (a) deps.updateParticleSystem(id, { ...a, name: stem })
       break
     }
+    case 'spriteEffect': {
+      const a = deps.spriteEffects.find(e => e.id === id)
+      if (a) deps.updateSpriteEffect(id, { ...a, name: stem })
+      break
+    }
   }
 }
 
@@ -428,6 +505,7 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     case 'model': deps.removeModel(id); break
     case 'script': deps.removeScriptAsset(id); break
     case 'animationField': deps.removeAnimationField(id); break
+    case 'motionDatabase': deps.removeMotionDatabase(id); break
     case 'animation': deps.removeAnimation(id); break
     case 'rig': deps.removeRig(id); break
     case 'tileset': deps.removeTileset(id); break
@@ -436,6 +514,7 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     case 'boneMask': deps.removeBoneMask(id); break
     case 'pose': deps.removePoseAsset(id); break
     case 'particleSystem': deps.removeParticleSystem(id); break
+    case 'spriteEffect': deps.removeSpriteEffect(id); break
     case 'sequence': deps.removeSequence(id); break
     case 'surface': deps.removeSurface(id); break
     case 'face': deps.removeFace(id); break
@@ -443,6 +522,12 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     case 'dialogue': deps.removeDialogueAsset(id); break
     case 'spriteAnim': deps.removeSpriteAnimAsset(id); break
     case 'landscapeGeometry': deps.removeLandscapeGeometry(id); break
+    // The payload goes with the record: nothing else reads it, and it is the bulk of the project.
+    case 'pointCloud': deps.removePointCloud(id); void deleteScans([id]); break
+    case 'splats': deps.removeSplatAsset(id); void deleteScans([id]); break
+    case 'volumeScan': deps.removeVolumeScanAsset(id); void deleteScans([id]); break
+    // The file goes with the record, as a scan's payload does (the store's delete lets go of its URL too).
+    case 'video': deps.removeVideoAsset(id); void deleteScans([id]); break
     case 'scene': {
       void deps.deleteScene(id)
       break
@@ -568,6 +653,13 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       deps.addAnimationField({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
+    case 'motionDatabase': {
+      const a = deps.motionDatabases.find(d => d.id === id)
+      if (!a) return null
+      // The copy is written against the same rig and clips.
+      deps.addMotionDatabase({ ...copyOf(a), id: newId, name: stem })
+      return newId
+    }
     case 'animation': {
       const a = deps.animations.find(x => x.id === id)
       if (!a) return null
@@ -671,11 +763,27 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       deps.addParticleSystem({ ...copyOf(a), id: newId, name: stem })
       return newId
     }
+    case 'spriteEffect': {
+      const a = deps.spriteEffects.find(e => e.id === id)
+      if (!a) return null
+      // A copy is the user's: it stops following the Creator's bakes (its defaults go with the link).
+      const { creatorDefaults: _was, ...own } = copyOf(a)
+      deps.addSpriteEffect({ ...own, id: newId, name: stem })
+      return newId
+    }
     case 'scene': {
       const a = deps.scenes.find(s => s.id === id)
       if (!a) return null
       return null
     }
+    // Not offered: a copy would be the same points under another name, and a second payload of hundreds of
+    // megabytes. Two nodes can show one scan.
+    case 'pointCloud':
+    case 'splats':
+    case 'volumeScan':
+    // Nor a video: the same file twice. Two screens can play one video.
+    case 'video':
+      return null
     case 'texture': {
       const a = deps.textures.find(t => t.id === id)
       if (!a) return null
@@ -784,6 +892,15 @@ export async function regenerateThumbnail(
       deps.updateParticleSystem(id, { ...a, thumbnail })
       return true
     }
+    case 'spriteEffect': {
+      // Drawn as the one-particle system it stands for, a moment into its flipbook.
+      const a = deps.spriteEffects.find(e => e.id === id)
+      if (!a) return false
+      const thumbnail = await renderParticleSystemThumbnail(engine, { id: a.id, name: a.name, system: spriteEffectSystem(toRuntimeEffect(a)) })
+      if (!thumbnail) return false
+      deps.updateSpriteEffect(id, { ...a, thumbnail })
+      return true
+    }
     case 'scene':
       return false
     case 'template':
@@ -799,6 +916,8 @@ export async function regenerateThumbnail(
     case 'pose':
     // A field's card shows its kind icon: its content is a 2D plot, not a posed model.
     case 'animationField':
+    // A motion database is a list of clips on a rig: its card shows the kind glyph.
+    case 'motionDatabase':
     // Clips in source-rig space, with no character attached — there is nothing to pose for a picture.
     case 'animation':
     // A skeleton with no mesh on it. Its editor previews it through a character, but there is no single
@@ -824,6 +943,12 @@ export async function regenerateThumbnail(
     case 'spriteAnim':
     // A landscape's shape carries its own shaded relief, drawn from its heights when it is made.
     case 'landscapeGeometry':
+    // A scan's picture is drawn by its import, from its points; the record keeps it.
+    case 'pointCloud':
+    case 'splats':
+    case 'volumeScan':
+    // A video's poster frame is taken by its import, from the file.
+    case 'video':
       return false
   }
 }
@@ -840,12 +965,14 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
     case 'model': deps.enterModelEditor(id); return true
     case 'script': deps.enterScriptEditor(id); return true
     case 'animationField': deps.enterAnimationFieldEditor(id); return true
+    case 'motionDatabase': deps.enterMotionDatabaseEditor(id); return true
     case 'tileset': deps.enterTilesetEditor(id); return true
     case 'aiBrain': deps.enterAiBrainEditor(id); return true
     case 'scene': void deps.openScene(id); return true
     case 'texture': deps.enterTextureEditor(id); return true
     case 'soundSample': deps.enterSoundEditor(id); return true
     case 'particleSystem': deps.enterParticleSystemEditor(id); return true
+    case 'spriteEffect': deps.enterSpriteEffectEditor(id); return true
     case 'sequence': deps.enterSequenceEditor(id); return true
     case 'surface': deps.enterSurfaceEditor(id); return true
     case 'face': deps.enterFaceEditor(id); return true
@@ -854,6 +981,13 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
     case 'spriteAnim': deps.enterSpriteAnimEditor(id); return true
     // No editor of its own: it is placed by dragging it into a scene, and edited there (Save edits to asset).
     case 'landscapeGeometry': return false
+    // No tab either: a scan is placed by dragging it into a scene, and how it is drawn is its node's.
+    case 'pointCloud':
+    case 'splats':
+    case 'volumeScan':
+      return false
+    // A video opens its details: the picture, what the file holds, and its captions (features/video/VideoDetailsModal).
+    case 'video': openVideoDetails(id); return true
     // Raw bytes have nothing to author, so an image opens the preview pane instead. What makes an image
     // usable — wrap, filters, mipmaps — belongs to a texture, and that is what has an editor.
     case 'image': return false
@@ -894,6 +1028,7 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'model': return 'placed copies stay in the scene'
     case 'script': return 'nodes using it lose their script and its variables'
     case 'animationField': return 'animation states playing it fall back to no clip'
+    case 'motionDatabase': return 'motion-matching states playing it fall back to the bind pose'
     case 'animation': return 'models using it lose those clips'
     case 'rig': return 'models and animations using it fall back to their embedded skeleton'
     case 'tileset': return 'tilemap layers painted with it, and sprites drawing from it, are cleared'
@@ -905,6 +1040,7 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'pose': return 'states holding its poses hold nothing, and clip pose offsets using them are skipped'
     // Embedded like a brain: the node keeps the effect it copied and goes on playing it.
     case 'particleSystem': return 'particle systems keep the effect they copied, but stop tracking this asset'
+    case 'spriteEffect': return 'sprite effects keep the effect they copied, but stop tracking this asset'
     // Embedded like an effect: a Sequence node keeps the timeline it copied and goes on playing it.
     case 'sequence': return 'sequence nodes keep the timeline they copied, but stop tracking this asset'
     // Named by id, never copied: what named it falls back to the default surface.
@@ -916,6 +1052,11 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'dialogue': return 'dialogue nodes keep the lines they copied, but stop tracking this asset'
     case 'spriteAnim': return 'animated sprites keep the clips they copied, but stop tracking this asset'
     case 'landscapeGeometry': return 'landscapes made from it keep their shape, but stop tracking this asset'
+    // Named by id and never copied: the node keeps the id of a scan that is gone, and shows nothing.
+    case 'pointCloud': return 'Point Cloud nodes showing it go empty; its points are deleted'
+    case 'splats': return 'Gaussian Splats nodes showing it go empty; its splats are deleted'
+    case 'volumeScan': return 'Volume Scan nodes showing it go empty; its voxels are deleted'
+    case 'video': return 'Video nodes and screens showing it go black; its file is deleted'
     case 'scene': return 'the project switches to another scene'
     case 'texture': return 'materials and tilesets using it show no texture'
     case 'image': return 'textures sourcing it lose their pixels'
@@ -933,6 +1074,7 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'terrainMaterial': return [['text/cleo-terrain-material', assetId]]
     case 'script': return [['text/cleo-script', assetId]]
     case 'animationField': return [['text/cleo-animation-field', assetId]]
+    case 'motionDatabase': return [['text/cleo-motion-database', assetId]]
     case 'animation': return [['text/cleo-animation', assetId]]
     case 'rig': return [['text/cleo-rig', assetId]]
     case 'tileset': return [['text/cleo-tileset', assetId]]
@@ -941,6 +1083,7 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'boneMask': return [['text/cleo-bone-mask', assetId]]
     case 'pose': return [['text/cleo-pose', assetId]]
     case 'particleSystem': return [['text/cleo-particle-system', assetId]]
+    case 'spriteEffect': return [[SPRITE_EFFECT_DRAG_MIME, assetId]]
     case 'sequence': return [['text/cleo-sequence', assetId]]
     case 'surface': return [['text/cleo-surface', assetId]]
     case 'face': return [[FACE_DRAG_MIME, assetId]]
@@ -948,6 +1091,10 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'dialogue': return [['text/cleo-dialogue', assetId]]
     case 'spriteAnim': return [[SPRITE_ANIM_DRAG_MIME, assetId]]
     case 'landscapeGeometry': return [[LANDSCAPE_GEOMETRY_DRAG_MIME, assetId]]
+    case 'pointCloud': return [[POINT_CLOUD_DRAG_MIME, assetId]]
+    case 'splats': return [[SPLATS_DRAG_MIME, assetId]]
+    case 'volumeScan': return [[VOLUME_SCAN_DRAG_MIME, assetId]]
+    case 'video': return [[VIDEO_DRAG_MIME, assetId]]
     case 'scene': return [['text/cleo-scene', assetId], ['text/plain', assetId]]
     // Deliberately NOT the texture payload: dropping raw bytes into a material slot must not appear to
     // work, because a slot needs a texture's sampling, not just an image.
@@ -998,10 +1145,13 @@ export const ASSET_CATEGORY: Record<AssetKind, IconCategory> = {
   audioSource: 'audio', soundSample: 'audio', music: 'audio', dialogue: 'audio', surface: 'audio',
   landscapeGeometry: 'environment', terrainMaterial: 'environment',
   model: 'geometry', material: 'geometry', texture: 'geometry', image: 'geometry',
-  particleSystem: 'effects',
+  // Scans are drawn things, as an Element Model is: the colour their nodes take.
+  pointCloud: 'geometry', splats: 'geometry',
+  volumeScan: 'geometry',
+  particleSystem: 'effects', spriteEffect: 'effects',
   script: 'gameplay', aiBrain: 'gameplay',
-  sequence: 'cinematics',
-  animation: 'animation', animationField: 'animation', animController: 'animation', rig: 'animation',
+  sequence: 'cinematics', video: 'cinematics',
+  animation: 'animation', animationField: 'animation', motionDatabase: 'animation', animController: 'animation', rig: 'animation',
   boneMask: 'animation', pose: 'animation', face: 'animation',
   tileset: 'twoD', spriteAnim: 'twoD',
   scene: 'template', template: 'template',
@@ -1027,6 +1177,8 @@ const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
   script: glyph('gameplay', c => `<rect x="4" y="3" width="16" height="18" rx="2" fill="${c}" fill-opacity=".18"/><path d="M10 9 8 12l2 3M14 9l2 3-2 3"/>`),
   // A blend space: two axes with sample points scattered across them.
   animationField: glyph('animation', c => `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="${c}" fill-opacity=".18"/><path d="M3.5 16.5h17M8 20.5v-17" stroke-opacity=".5"/><circle cx="8" cy="16.5" r="1.5"/><circle cx="13" cy="10" r="1.5"/><circle cx="18" cy="7" r="1.5"/>`),
+  // A motion database: a stack of takes, a path picked out across them.
+  motionDatabase: glyph('animation', c => `<rect x="3.5" y="4" width="17" height="4" rx="1" fill="${c}" fill-opacity=".18"/><rect x="3.5" y="10" width="17" height="4" rx="1" fill="${c}" fill-opacity=".18"/><rect x="3.5" y="16" width="17" height="4" rx="1" fill="${c}" fill-opacity=".18"/><path d="M6 6l5 6 4-6 3 12" stroke-opacity=".8"/>`),
   // A clip: a keyframe track, with its keys marked on it.
   animation: glyph('animation', c => `<rect x="3.5" y="6" width="17" height="12" rx="2" fill="${c}" fill-opacity=".18"/><path d="M3.5 12h17" stroke-opacity=".5"/><path d="M7 12V8.5M12 12v-2M17 12v-4" stroke-opacity=".7"/><circle cx="7" cy="8.5" r="1.4"/><circle cx="12" cy="10" r="1.4"/><circle cx="17" cy="8.5" r="1.4"/>`),
   // A skeleton: two bones meeting at a joint, with the joints picked out.
@@ -1042,12 +1194,22 @@ const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
   pose: glyph('animation', c => `<circle cx="12" cy="4.5" r="2" fill="${c}" fill-opacity=".5"/><path d="M12 6.5v7M12 9l-5-2.5M12 9l4.5 3.5M12 13.5l-4 6.5M12 13.5l4 6" stroke-opacity=".85"/>`),
   // Sparks rising from one point — the scene tree's ParticlesIcon.
   particleSystem: glyph('effects', c => `<circle cx="12" cy="19.5" r="1.6" fill="${c}" stroke="none"/><circle cx="7" cy="11" r="1.5"/><circle cx="12" cy="7" r="1.9" fill="${c}" fill-opacity=".35"/><circle cx="17" cy="10.5" r="1.4"/><circle cx="9.5" cy="4" r="0.9" fill="${c}" stroke="none"/><circle cx="15.5" cy="4.5" r="1" fill="${c}" stroke="none"/><path d="M12 17.5 7.8 12.6M12 17.5V9.2M12 17.5l4.3-5.5" stroke-dasharray="1.6 1.6" stroke-opacity=".75"/>`),
+  // A flame in a frame: one baked flipbook played in place.
+  spriteEffect: glyph('effects', c => `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="${c}" fill-opacity=".15" stroke-opacity=".6"/><path d="M12 18.5c-2.8 0-4.5-1.9-4.5-4.3 0-2.6 2.3-3.9 2.6-6.7 1.6 1 2.2 2.6 2.1 3.9.9-.7 1.5-1.8 1.6-3 1.8 1.6 2.7 3.6 2.7 5.6 0 2.6-1.8 4.5-4.5 4.5z" fill="${c}" fill-opacity=".45"/>`),
   // A sequence: a film strip, the cinematic laid out over time.
   sequence: glyph('cinematics', c => `<rect x="3" y="5" width="18" height="14" rx="2" fill="${c}" fill-opacity=".2"/><path d="M3 9h18M3 15h18M7.5 5v4M12 5v4M16.5 5v4M7.5 15v4M12 15v4M16.5 15v4"/>`),
   // A sprite animation: three frames of a strip, the figure in them stepping forward.
   spriteAnim: glyph('twoD', c => `<rect x="2.5" y="5.5" width="6" height="13" rx="1" fill="${c}" fill-opacity=".25"/><rect x="9" y="5.5" width="6" height="13" rx="1" fill="${c}" fill-opacity=".25"/><rect x="15.5" y="5.5" width="6" height="13" rx="1" fill="${c}" fill-opacity=".25"/><path d="M5.5 9v6M12 9l-1 6M12 12l1.5 3M18.5 9l-1.5 6M18.5 12l2 3" stroke-opacity=".85"/>`),
   // A landscape's shape: ridges over a grid of ground, the mesh a landscape material is laid on.
   landscapeGeometry: glyph('environment', c => `<path d="M2 17.5 7.5 9l3.5 4.5L14.5 7 22 17.5z" fill="${c}" fill-opacity=".25"/><path d="M2 20.5h20M5 17.5l-1 3M9.5 17.5l-.5 3M14.5 17.5l.5 3M19 17.5l1 3" stroke-opacity=".55"/>`),
+  // A point cloud: a mound of measured dots, thinning toward its top.
+  pointCloud: glyph('geometry', c => `<circle cx="4" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="8" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="12" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="16" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="20" cy="19" r="1.3" fill="${c}" stroke="none"/><circle cx="6" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="10" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="14" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="18" cy="14.5" r="1.2" fill="${c}" fill-opacity=".85" stroke="none"/><circle cx="8" cy="10" r="1.1" fill="${c}" fill-opacity=".7" stroke="none"/><circle cx="12" cy="10" r="1.1" fill="${c}" fill-opacity=".7" stroke="none"/><circle cx="16" cy="10" r="1.1" fill="${c}" fill-opacity=".7" stroke="none"/><circle cx="10" cy="5.5" r="1" fill="${c}" fill-opacity=".55" stroke="none"/><circle cx="14" cy="5.5" r="1" fill="${c}" fill-opacity=".55" stroke="none"/>`),
+  // A volume scan: a stack of slices, the scan they build up between them.
+  volumeScan: glyph('geometry', c => `<path d="M3.5 16.5 12 20.5l8.5-4L12 12.5z" fill="${c}" fill-opacity=".45"/><path d="M3.5 12 12 16l8.5-4L12 8z" fill="${c}" fill-opacity=".3" stroke-opacity=".85"/><path d="M3.5 7.5 12 11.5l8.5-4L12 3.5z" fill="${c}" fill-opacity=".18" stroke-opacity=".7"/>`),
+  // A video: a screen with the play mark on it (the scene tree's VideoIcon).
+  video: glyph('cinematics', c => `<rect x="3" y="5" width="18" height="14" rx="2" fill="${c}" fill-opacity=".2"/><path d="M10 9.2v5.6l4.8-2.8z" fill="${c}" fill-opacity=".7"/>`),
+  // Gaussian splats: soft ellipses overlapping, each a blob of colour, together the captured thing.
+  splats: glyph('geometry', c => `<ellipse cx="9" cy="9.5" rx="6" ry="3.8" transform="rotate(-25 9 9.5)" fill="${c}" fill-opacity=".2" stroke-opacity=".6"/><ellipse cx="15.5" cy="12.5" rx="5.5" ry="3.4" transform="rotate(22 15.5 12.5)" fill="${c}" fill-opacity=".25" stroke-opacity=".8"/><ellipse cx="10" cy="16.5" rx="4.2" ry="2.6" transform="rotate(-8 10 16.5)" fill="${c}" fill-opacity=".35"/>`),
   // A dialogue: two speech bubbles, one answering the other.
   dialogue: glyph('audio', c => `<path d="M3.5 5.5h10a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.5v-2.5H3.5A1.5 1.5 0 0 1 2 12V7a1.5 1.5 0 0 1 1.5-1.5z" fill="${c}" fill-opacity=".3"/><path d="M17 9.5h3a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-1v2.5l-3-2.5h-4.5a1.5 1.5 0 0 1-1.5-1.5v-1" stroke-opacity=".8"/><path d="M5.5 9.5h6" stroke-opacity=".7"/>`),
   // A piece of music: two notes on a stave, its sections laid along it.

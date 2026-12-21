@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Smoke test for the PUBLISHED player: builds a tiny game per case (physics backend x physics thread) the way
+// Smoke test for the PUBLISHED player: builds a tiny application per case (physics backend x physics thread) the way
 // Publish does, from the player in applications/studio/public/player (run `npm run build:player` first), runs
-// each as a desktop game in Electron -- served over game:// by the real GAME_MAIN_JS, so the module entry,
-// its chunks and the module worker load exactly as they do for a player of a published game -- and checks
+// each as a desktop application in Electron -- served over app:// by the real APP_MAIN_JS, so the module
+// entry, its chunks and the module worker load exactly as they do for a player of a published application -- and checks
 // that it reached a frame, ran on the backend and thread it asked for, and that its crate fell onto the floor.
 //
 //   node tools/playerSmoke.mjs [outDir]          (SMOKE_ONLY=name,name runs only those cases)
 //
-// Prints what each game ships (files, bytes) beside the result; exits 1 if any case failed.
+// Prints what each application ships (files, bytes) beside the result; exits 1 if any case failed.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +25,7 @@ const electron = (() => {
 })();
 if (!electron || !existsSync(electron)) { console.error(`No Electron (${electron ?? 'not installed'}): run npm install in applications/app-kit/desktop.`); process.exit(1); }
 
-// 1. Write the games (TypeScript, through vite-node with Studio's aliases).
+// 1. Write the applications (TypeScript, through vite-node with Studio's aliases).
 const viteNode = path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'vite-node.cmd' : 'vite-node');
 const packed = spawnSync(viteNode, ['--config', 'applications/studio/vitest.config.ts', 'tools/playerSmoke/pack.ts', out],
   { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -43,7 +43,7 @@ let casesRun = 0;
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE; // set by VS Code-hosted shells: Electron would start as plain Node
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-/** End a game and every process it started: killing Electron's main process alone leaves its renderers running. */
+/** End an application and every process it started: killing Electron's main process alone leaves its renderers running. */
 function stop(child) {
   if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
   else child.kill('SIGKILL');
@@ -51,7 +51,7 @@ function stop(child) {
 
 async function evaluate(port, expression) {
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const page = targets.find(t => t.type === 'page' && t.url.startsWith('game://'));
+  const page = targets.find(t => t.type === 'page' && t.url.startsWith('app://'));
   if (!page) return undefined;
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
@@ -65,7 +65,7 @@ async function evaluate(port, expression) {
 async function run(c, port) {
   // One profile for every case (above): the first compiles the shaders (tens of seconds with an empty GPU cache),
   // the rest reuse them.
-  // A window another one covers draws no frames on Windows (native occlusion), so a game launched behind the
+  // A window another one covers draws no frames on Windows (native occlusion), so an application launched behind the
   // terminal never reaches its first frame and the case times out: keep it drawing however it is stacked.
   // --expose-gc: the probe collects after leaving its scene, to show nothing still holds it.
   const child = spawn(electron, [c.dir, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
@@ -86,22 +86,22 @@ async function run(c, port) {
       if (s.smoke) {
         const why = [];
         if (s.smoke.backend !== c.backend) why.push(`ran on ${s.smoke.backend} (${s.smoke.fallback ?? 'no reason'})`);
-        // The graphics API it was published to run on (a WebGPU-only game: WebGPU).
+        // The graphics API it was published to run on (a WebGPU-only application: WebGPU).
         const wantGraphics = c.graphics ?? (c.webgl2 ? null : 'webgpu');
         if (wantGraphics && s.smoke.graphics !== wantGraphics) why.push(`drew with ${s.smoke.graphics ?? 'nothing'} instead of ${wantGraphics}`);
         if (s.smoke.executor !== (c.worker === 'on' ? 'worker' : 'inline')) why.push(`stepped ${s.smoke.executor}${s.smoke.fallback ? ` (${s.smoke.fallback})` : ""}`);
         if (!(Math.abs(s.smoke.crateY - 0.5) < 0.1)) why.push(`crate at y=${s.smoke.crateY}`);
         // Each optional feature's node came through its chunk; a left-out one's names tell a script why.
         if (s.smoke.decals !== (c.decals ? 1 : 0)) why.push(`${s.smoke.decals} decals`);
-        // game.bin read by range over game:// (gameProtocol.js), never whole; the texture on the GPU with its
+        // data.bin's packs read by range over app:// (appProtocol.js), never whole; the texture on the GPU with its
         // decoded image let go, the sound decoded with no bytes kept (TextureManager.setRetention, Sound).
-        if (s.smoke.source?.kind !== 'range') why.push(`game.bin read as ${s.smoke.source?.kind ?? 'nothing'}`);
+        if (s.smoke.source?.kind !== 'packs') why.push(`data.bin read as ${s.smoke.source?.kind ?? 'nothing'}`);
         const t = s.smoke.texture;
         if (!t || t.width !== 2 || t.height !== 2 || !t.released) why.push(`texture ${JSON.stringify(t)}`);
         if (s.smoke.pendingTextures !== 0) why.push(`${s.smoke.pendingTextures} textures still loading`);
         if (!s.smoke.sound || s.smoke.sound.kept) why.push(`sound ${JSON.stringify(s.smoke.sound)}`);
-        // Game.loadScene to an empty scene, then a collection: the scene left must be gone, or every mesh of a
-        // level stays in memory after the game moves on from it.
+        // App.loadScene to an empty scene, then a collection: the scene left must be gone, or every mesh of a
+        // level stays in memory after the application moves on from it.
         if (s.smoke.sceneFreed !== true) why.push(`the scene it left is still in memory after ${s.smoke.sceneFreedFrames} frames (${s.smoke.sceneFreed})`);
         if (s.smoke.fogVolumes !== (c.fog ? 1 : 0)) why.push(`${s.smoke.fogVolumes} fog volumes`);
         if (c.decals ? s.smoke.absent !== null : !/Decals feature/.test(s.smoke.absent ?? '')) why.push(`DecalNode: ${s.smoke.absent ?? 'defined'}`);
@@ -109,8 +109,8 @@ async function run(c, port) {
         if (s.smoke.decorators !== 'ok') why.push(`decorators: ${s.smoke.decorators}`);
         // The event system: decorators, events at nodes and the frame's deferred flush, in the published player.
         if (s.smoke.events !== 'ok') why.push(`events: ${s.smoke.events}`);
-        // The startup script: it ran before anything loaded, knew the game from its page, put up its own start-up
-        // screen (driven forwards only), and the first scene started after its one-second intro card.
+        // The startup script: it ran before anything loaded, knew the application from its page, put up its own
+        // start-up screen (driven forwards only), and the first scene started after its one-second intro card.
         if (c.startup) {
           const st = s.smoke.startup;
           if (!st) why.push('the startup script never ran');
@@ -121,8 +121,8 @@ async function run(c, port) {
             if (!(st.sceneAt - st.ranAt >= 1100)) why.push(`the first scene started ${Math.round(st.sceneAt - st.ranAt)} ms after the startup script, before its card ended`);
           }
         }
-        // SaveGame through the shell: a file in <profile>/saves, and, from the second game on, the one an
-        // earlier game (another process) wrote, already listed when this one started.
+        // Saves through the shell: a file in <profile>/saves, and, from the second application on, the one an
+        // earlier application (another process) wrote, already listed when this one started.
         const sv = s.smoke.saves;
         if (!sv || sv.error) why.push(`save failed: ${sv?.error ?? 'no report'}`);
         else {
@@ -148,7 +148,7 @@ for (const c of cases) {
   casesRun++;
   if (!r.ok) failed++;
   const mb = (c.bytes / 1e6).toFixed(2);
-  console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${c.name.padEnd(14)} ${String(c.files).padStart(2)} files + game.bin ${mb.padStart(6)} MB` +
+  console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${c.name.padEnd(14)} ${String(c.files).padStart(2)} files + data.bin and packs ${mb.padStart(6)} MB` +
     (r.ok ? `  ${r.backend}/${r.executor} on ${r.graphics ?? '?'} crate y=${r.crateY.toFixed(3)} first frame ${Math.round(r.firstFrame)} ms` +
             ` read ${(r.source.bytesRead / 1e6).toFixed(2)} of ${(r.source.size / 1e6).toFixed(2)} MB in ${r.source.requests} requests` +
             ` left scene freed after ${r.sceneFreedFrames} frames saved ${r.saves.size} chars to a file` : `  ${r.why}`) +

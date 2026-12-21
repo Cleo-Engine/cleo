@@ -302,7 +302,7 @@ export default function AnimationPlayer() {
           <SegmentedControl<'test' | 'clip'> size='sm' joined
             value={testing ? 'test' : 'clip'} onChange={v => setTesting(v === 'test')}
             options={[
-              { value: 'test', label: icon(<TestMachineIcon />), title: 'Test the animator (T): run its graph on the character as the game will, unsaved edits included. Drive its parameters in the Parameters panel.' },
+              { value: 'test', label: icon(<TestMachineIcon />), title: 'Test the animator (T): run its graph on the character as the application will, unsaved edits included. Drive its parameters in the Parameters panel.' },
               { value: 'clip', label: icon(<ClipIcon />), title: 'Play one clip by itself, with its events' },
             ]} />
         )}

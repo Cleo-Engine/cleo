@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { packGameBin, packGameBinCompressed } from '../src/features/publish/pack';
+import { packDataBin, packDataBinCompressed } from '../src/features/publish/pack';
 import { encodeChunk } from '../src/features/publish/chunkCodec';
-import { unpackGameBin, readGameHeader, readChunkSet, collectSceneRefs } from '../src/player/unpack';
-import { bufferSource } from '../src/player/gameSource';
+import { unpackDataBin, readDataHeader, readChunkSet, collectSceneRefs } from '../src/player/unpack';
+import { bufferSource } from '../src/player/dataBinSource';
 import { collectGiBakeIds } from '../src/utils/references';
 
 /**
- * Baked occlusion maps in a published game: a mesh's lightmap uv set travels with its geometry (both pack layouts),
- * and a GI Volume's occlusion bake is collected and read like its probe bake.
+ * Baked occlusion maps in a published application: a mesh's lightmap uv set travels with its geometry (both pack
+ * layouts), and a GI Volume's occlusion bake is collected and read like its probe bake.
  */
 
 const quad = () => ({
@@ -18,7 +18,7 @@ const quad = () => ({
   indices: [0, 1, 2, 0, 2, 3],
 });
 
-const game = () => ({
+const app = () => ({
   version: 2,
   entry: 'main',
   scenes: { main: { name: 'Main', scene: { name: 'root', children: [
@@ -30,15 +30,15 @@ const game = () => ({
   giBakes: [{ id: 'gi-probes', bytes: new Uint8Array(40).fill(1) }, { id: 'gi-occlusion', bytes: new Uint8Array(80).fill(2) }],
 });
 
-describe('a published game with baked occlusion', () => {
+describe('a published application with baked occlusion', () => {
   it('keeps a mesh\'s lightmap uvs in both layouts', async () => {
-    const whole = unpackGameBin(packGameBin(game()).buffer);
+    const whole = unpackDataBin(packDataBin(app()).buffer);
     const ref = Object.keys(whole.manifest.geometries)[0];
     expect([...whole.geometryFor(ref)!.lightmapUVs!].map(v => +v.toFixed(2))).toEqual([0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9]);
 
-    const { buffer } = await packGameBinCompressed(game(), encodeChunk);
+    const { buffer } = await packDataBinCompressed(app(), encodeChunk);
     const source = bufferSource(buffer);
-    const header = await readGameHeader(source);
+    const header = await readDataHeader(source);
     const scene = header.manifest.scenes.main.scene;
     const refs = collectSceneRefs(scene, header.manifest);
     // Both of the volume's bakes are read with the scene.
@@ -51,7 +51,7 @@ describe('a published game with baked occlusion', () => {
 
   it('collects the occlusion bake for publishing', () => {
     const ids = new Set<string>();
-    collectGiBakeIds(game().scenes.main.scene, ids);
+    collectGiBakeIds(app().scenes.main.scene, ids);
     expect([...ids].sort()).toEqual(['gi-occlusion', 'gi-probes']);
   });
 });

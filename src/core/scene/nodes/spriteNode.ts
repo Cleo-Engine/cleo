@@ -1,4 +1,4 @@
-import { Sprite, remapLegacyFrame } from "../../../graphics/sprite";
+import { Sprite } from "../../../graphics/sprite";
 import { ShaderManager } from "../../../graphics/systems/shaderManager";
 import { Tileset } from "../../../graphics/tilemap/tileset";
 import { FollowedLight } from "./lightNode";
@@ -9,12 +9,17 @@ import type { Camera } from "../../camera";
 import { spriteQuadInto } from "../../math";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
+import { TextureManager } from "../../../graphics/systems/textureManager";
+import {
+    BoundAssetCancelled, isAssetAddress, throwIfCancelled,
+    type BoundAssetAccess, type BoundAssetRequest, type BoundAssetState, type BoundAssetTarget,
+} from "../boundAsset";
 
 /**
  * Billboarded textured quad drawn from a tileset.
  */
 
-export class SpriteNode extends Node {
+export class SpriteNode extends Node implements BoundAssetTarget {
     protected _sprite: Sprite;
     protected _initialized: boolean;
     protected _constraints: 'free' | 'spherical' | 'cylindrical';
@@ -36,6 +41,16 @@ export class SpriteNode extends Node {
     public editorIcon: boolean = false;
 
     private readonly _followed = new FollowedLight();
+
+    /** @experimental */
+    public readonly boundAssetKind = 'sprite' as const;
+    /**
+     * Runtime only, never saved: the image a Data Binding put in place of the sprite's tile, whether this node read it
+     * from an address (and so lets go of it), the tileset and tile it had before, and where the latest request is.
+     */
+    private _bound: { textureId: string; owned: boolean; tileset: Tileset | null; tileIndex: number } | null = null;
+    private _boundState: BoundAssetState | null = null;
+    private _boundRequest = 0;
 
     /** This frame's multiplier from the light the sprite follows (Sprite.followLight); 1 when none. */
     public get lightFollowScale(): number {
@@ -95,9 +110,78 @@ export class SpriteNode extends Node {
     }
 
     protected _serializePayload(): any {
-        return {
-            sprite: { constraints: this._constraints, ...this._sprite.serialize() },
-        };
+        const sprite = { constraints: this._constraints, ...this._sprite.serialize() };
+        // Saved as authored: a bound image is the running application's alone.
+        const bound = this._bound;
+        if (bound) Object.assign(sprite, { tilesetId: bound.tileset?.id ?? null, tileset: bound.tileset ? bound.tileset.serialize() : null, tileIndex: bound.tileIndex });
+        return { sprite };
+    }
+
+    /** @experimental Where its bound image is (null: none asked for). */
+    public get boundAssetState(): BoundAssetState | null { return this._boundState; }
+
+    /**
+     * @experimental Show the image a Data Binding asks for, whole, instead of its tile: a texture in the project by id, or
+     * an image file at an address. The tile it showed stays until the new image is on the GPU.
+     */
+    public async applyBoundAsset(request: BoundAssetRequest<unknown>, signal: AbortSignal, access: BoundAssetAccess = { auth: 'none' }): Promise<void> {
+        const asset = typeof request?.asset === 'string' ? request.asset.trim() : '';
+        throwIfCancelled(signal, asset);
+        if (!asset) throw new Error('A request names no asset');
+        const requestNo = ++this._boundRequest;
+        const current = () => requestNo === this._boundRequest && !signal.aborted;
+        const set = (state: BoundAssetState) => { if (current()) this._boundState = state; };
+        set({ phase: 'loading', asset, progress: 0, message: null });
+        const textures = TextureManager.Instance;
+        let loaded: { id: string; owned: boolean } | null = null;
+        try {
+            if (isAssetAddress(asset)) {
+                // An image read whole (scaled down past `maxSize`), or a KTX2 file streamed (src/remote/boundTextureContent.ts).
+                const { startBoundTexture } = await import('../../../remote/boundTextureContent');
+                const maxSize = (request.options as { maxSize?: number } | undefined)?.maxSize;
+                const made = await startBoundTexture(asset, {
+                    auth: access.auth, signal, maxSize,
+                    onProgress: share => set({ phase: 'loading', asset, progress: share, message: null }),
+                });
+                loaded = { id: made.id, owned: true };
+                throwIfCancelled(signal, asset);
+                if (!await made.loaded) throw new Error(`${asset} is not an image that can be read`);
+            } else {
+                if (!textures.getTexture(asset)) throw new Error(`There is no texture '${asset}' in the project`);
+                loaded = { id: asset, owned: false };
+            }
+            if (!current()) throw new BoundAssetCancelled(asset);
+        } catch (error) {
+            if (loaded?.owned) textures.removeTexture(loaded.id);
+            if (error instanceof BoundAssetCancelled || !current()) throw new BoundAssetCancelled(asset);
+            this._boundState = { phase: 'failed', asset, progress: 0, message: String((error as Error)?.message ?? error) };
+            throw error;
+        }
+        this._useBoundTexture(loaded);
+        this._boundState = { phase: 'ready', asset, progress: 1, message: null };
+    }
+
+    /** @experimental Show its own tile again. */
+    public clearBoundAsset(): void {
+        this._boundRequest++;
+        this._boundState = null;
+        if (this._bound) this._useBoundTexture(null);
+    }
+
+    private _useBoundTexture(next: { id: string; owned: boolean } | null): void {
+        const was = this._bound;
+        if (was?.textureId === next?.id) return;
+        const authored = was ? { tileset: was.tileset, tileIndex: was.tileIndex } : { tileset: this._sprite.tileset, tileIndex: this._sprite.tileIndex };
+        if (next) {
+            this._sprite.tileset = Sprite.textureTileset(next.id);
+            this._sprite.tileIndex = 0;
+            this._bound = { textureId: next.id, owned: next.owned, ...authored };
+        } else {
+            this._sprite.tileset = authored.tileset;
+            this._sprite.tileIndex = authored.tileIndex;
+            this._bound = null;
+        }
+        if (was?.owned) TextureManager.Instance.removeTexture(was.textureId);
     }
 
     public static parse(parent: Node, json: any) {
@@ -139,8 +223,8 @@ export class SpriteNode extends Node {
      * the draw, the selection outline and the selection bounds all go through. A parallax layer overrides it.
      */
     public quadMatrixInto(out: mat4, camera: Camera): mat4 {
-        billboardMatrix(out, this.worldTransform, this.worldScale, this._constraints, camera.viewMatrix, camera.position,
-                        camera.type !== 'orthographic');
+        billboardMatrix(out, this.worldTransform, this.editorIcon ? uniformIconScale(this.worldScale) : this.worldScale,
+                        this._constraints, camera.viewMatrix, camera.position, camera.type !== 'orthographic');
         return this._sizeQuad(out);
     }
 
@@ -222,6 +306,19 @@ export class SpriteNode extends Node {
 /** Scratch for {@link SpriteNode.quadMatrixInto} and the bounds. */
 const _quadSize: [number, number] = [1, 1];
 const _boundsMatrix = mat4.create();
+const _iconScale = vec3.create();
+
+/**
+ * The scale a viewport icon (SpriteNode.editorIcon) draws at: the same on every axis, the largest of its world
+ * scale's. An icon hangs under the node it stands for, so it inherits that node's scale; a volume stretched to
+ * 10 × 2 × 5 or a decal flattened on one axis would otherwise stretch or squash its badge, or mirror it under a
+ * negative scale. Uniformly scaled, it draws at the same size as before; its on-screen size is clamped anyway
+ * (min/maxScreenSize).
+ */
+export function uniformIconScale(worldScale: ArrayLike<number>, out: vec3 = _iconScale): vec3 {
+    const s = Math.max(Math.abs(worldScale[0]), Math.abs(worldScale[1]), Math.abs(worldScale[2]));
+    return vec3.set(out, s, s, s);
+}
 
 /** The sprite payload to hand `Sprite.parse`. Legacy saves nest the material one level deeper. */
 export function spritePayload(json: any): any {

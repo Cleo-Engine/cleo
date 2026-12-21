@@ -7,7 +7,7 @@ import { loadSceneData, type SceneMeta } from '../../utils/sceneStorage'
 import type { Template } from '../../utils/templates'
 import type { MaterialAsset } from '../../utils/materials'
 import type { ScriptAsset } from '../../utils/scripts'
-import { bakeTemplates } from '../publish/buildGameData'
+import { bakeTemplates } from '../publish/buildAppData'
 import { featureUsage, type FeatureUsage, type UsageSource } from '../publish/featureUsage'
 import { expandStoredScene } from '../../utils/storedScenes'
 
@@ -46,7 +46,7 @@ export async function detectProjectUsage(src: ProjectUsageSources): Promise<Feat
 /**
  * Detect from Project: each feature the scan can see (one with nodes, materials or render settings to look for)
  * is on if the project uses it and off if not; the rest keep their state, since nothing here can tell
- * whether a game takes input. Returns the new disabled list.
+ * whether an application takes input. Returns the new disabled list.
  */
 export function detectedDisabled(usage: FeatureUsage, current: readonly string[]): string[] {
   const out = new Set(current)

@@ -50,8 +50,9 @@ describe('the sun disc drawn per pixel', () => {
     });
 
     it('stops at the horizon of the bake\'s viewer, 1 m above the planet', () => {
-        // The draw's threshold (sky.ts) against where a view ray from the bake's viewer starts meeting the ground.
-        expect(SKY).toContain('-Math.sqrt(2 * r + 1) / (r + 1)');
+        // The draw's threshold (sunDiscHorizon.ts, which sky.ts sets) against where a view ray from the bake's viewer
+        // starts meeting the ground.
+        expect(read('src', 'graphics', 'sunDiscHorizon.ts')).toContain('-Math.sqrt(2 * r + 1) / (r + 1)');
         for (const R of [6.1e6, 6.36e6, 1e5]) {
             const ro: Vec3 = [0, R + 1, 0];
             const y = -Math.sqrt(2 * R + 1) / (R + 1);
@@ -69,8 +70,9 @@ describe('the sun disc drawn per pixel', () => {
         expect(DRAW).toMatch(/if \(u_sky\.u_sunDisc != 0\) \{ c \+= sunDisc\(normalize\(in\.dir\)\); \}/);
         expect(SKY).toMatch(/const display = sky === atmo\.cubemap \? atmo\.displayCubemap : null;/);
         expect(SKY).toMatch(/this\._drawSky\(pass, display, this\.iblCubeMesh, camera\.viewMatrix, proj, true, atmo\.bakedSunDisc, atmo\.planetRadius\)/);
-        // A user skybox: no disc.
-        expect(SKY).toMatch(/this\._drawSky\(pass, node\.skybox\.texture, node\.skybox\.mesh, camera\.viewMatrix, proj, false\);/);
+        // A user skybox (its faces, or its panorama's cube): no disc.
+        expect(SKY).toMatch(/const cube = this\.skyboxCube\(node\);/);
+        expect(SKY).toMatch(/this\._drawSky\(pass, cube, node\.skybox\.mesh, camera\.viewMatrix, proj, false\);/);
     });
 
     it('takes the fog colour from the sky without the disc', () => {
@@ -121,12 +123,14 @@ describe('clouds in front of the sun disc', () => {
         expect(RAYMARCH).toMatch(/let cover = select\(1\.0 - transmittance, 1\.0, transmittance < 0\.01\);/);
     });
 
-    // The import pulls in the renderer's program table, whose WGSL (every variant of it) is translated on the way:
-    // past the default 30 s on a loaded machine.
+    // The calculation is its own module: importing render/clouds.ts to reach it translated every WGSL variant of the
+    // renderer's programs, 10 to 15 s of a test whose assertion is one line. The draws are checked from their source.
     it('stop the disc where the sky draw stops it', async () => {
-        const { sunDiscHorizonY } = await import('../src/graphics/render/clouds');
+        const { sunDiscHorizonY } = await import('../src/graphics/sunDiscHorizon');
         const r = 6371000;
         expect(sunDiscHorizonY(r)).toBe(-Math.sqrt(2 * r + 1) / (r + 1));
-        expect(SKY).toMatch(/setUniform\('u_sunDiscHorizonY', -Math\.sqrt\(2 \* r \+ 1\) \/ \(r \+ 1\)\)/);
-    }, 90_000);
+        expect(sunDiscHorizonY(0)).toBe(sunDiscHorizonY(1));
+        expect(SKY).toMatch(/setUniform\('u_sunDiscHorizonY', sunDiscHorizonY\(planetRadius\)\)/);
+        expect(read('src', 'graphics', 'render', 'clouds.ts')).toMatch(/setUniform\('u_sunDiscHorizonY', sunDiscHorizonY\(atmo\.planetRadius\)\)/);
+    });
 });

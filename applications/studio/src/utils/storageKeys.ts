@@ -27,7 +27,10 @@ export const KEYS = {
   modelPrefix: 'cleo_model:',
   scripts: 'cleo_scripts',
   animationFields: 'cleo_animation_fields',
+  /** Pre-sharding single array of animation assets. Still READ, to migrate it; never written again. */
   animations: 'cleo_animations',
+  /** Animation assets are one key each, `cleo_animation:<id>` — see animationStore for why. */
+  animationPrefix: 'cleo_animation:',
   rigs: 'cleo_rigs',
   tilesets: 'cleo_tilesets',
   aiBrains: 'cleo_ai_brains',
@@ -42,6 +45,17 @@ export const KEYS = {
   landscapeGeometries: 'cleo_landscape_geometries',
   spriteAnimAssets: 'cleo_spriteanim',
   faces: 'cleo_faces',
+  spriteEffects: 'cleo_sprite_effects',
+  motionDatabases: 'cleo_motion_databases',
+  /**
+   * The two scan libraries (utils/scanAssets.ts). Records only: each payload (an octree, a capture's parts) stays in
+   * the `scans` IndexedDB object store, keyed by asset id (see scanStore.ts), never in these arrays.
+   */
+  pointClouds: 'cleo_point_clouds',
+  splatAssets: 'cleo_splat_assets',
+  volumeScanAssets: 'cleo_volume_scan_assets',
+  /** Video records (utils/videoAssets.ts). Each file stays in the `scans` object store too, never in this array. */
+  videoAssets: 'cleo_video_assets',
   /**
    * The two halves of the image/texture split. Metadata only — image BYTES stay in the `textures`
    * IndexedDB object store, keyed by image id (see textureStore.ts), never in these arrays.
@@ -67,12 +81,14 @@ export const KEYS = {
 } as const;
 
 /** The asset libraries, as `usePersistedLibrary` and the bundle importer address them. */
-export type LibName = 'materials' | 'terrainMaterials' | 'templates' | 'models' | 'scripts' | 'animationFields' | 'animations' | 'rigs' | 'tilesets' | 'aiBrains' | 'animControllers' | 'boneMasks' | 'poseAssets' | 'images' | 'textures' | 'audioSources' | 'soundSamples' | 'particleSystems' | 'sequences' | 'surfaces' | 'musicAssets' | 'dialogueAssets' | 'spriteAnimAssets' | 'landscapeGeometries' | 'faces';
+export type LibName = 'materials' | 'terrainMaterials' | 'templates' | 'models' | 'scripts' | 'animationFields' | 'animations' | 'rigs' | 'tilesets' | 'aiBrains' | 'animControllers' | 'boneMasks' | 'poseAssets' | 'images' | 'textures' | 'audioSources' | 'soundSamples' | 'particleSystems' | 'sequences' | 'surfaces' | 'musicAssets' | 'dialogueAssets' | 'spriteAnimAssets' | 'landscapeGeometries' | 'faces' | 'spriteEffects' | 'motionDatabases' | 'pointClouds' | 'splatAssets' | 'volumeScanAssets' | 'videoAssets';
 
 export const LIB_NAMES: readonly LibName[] = [
   'materials', 'terrainMaterials', 'templates', 'models', 'scripts', 'animationFields', 'animations', 'rigs', 'tilesets',
   'aiBrains', 'animControllers', 'boneMasks', 'poseAssets', 'images', 'textures', 'audioSources', 'soundSamples',
-  'particleSystems', 'sequences', 'surfaces', 'musicAssets', 'dialogueAssets', 'spriteAnimAssets', 'landscapeGeometries', 'faces',
+  'particleSystems', 'sequences', 'surfaces', 'musicAssets', 'dialogueAssets', 'spriteAnimAssets', 'landscapeGeometries', 'faces', 'spriteEffects', 'motionDatabases',
+  'pointClouds', 'splatAssets',
+  'volumeScanAssets', 'videoAssets',
 ];
 
 /**
@@ -108,6 +124,11 @@ export function modelPrefix(projectId?: string): string {
 
 export function modelKey(id: string, projectId?: string): string {
   return modelPrefix(projectId) + id;
+}
+
+/** `p:<project>:cleo_animation:` — the prefix an animation-shard scan (idbKeysByPrefix) must use. */
+export function animationPrefix(projectId?: string): string {
+  return scoped(KEYS.animationPrefix, projectId);
 }
 
 export function vfsKey(projectId?: string): string {
@@ -151,4 +172,17 @@ export function folderStateKey(projectId?: string): string {
  */
 export function folderPendingKey(projectId?: string): string {
   return scoped('cleo_folder_pending', projectId);
+}
+
+/**
+ * `p:<project>:cleo_recovery:` — the recovery copies of open documents with unsaved edits, one key each
+ * (features/recovery). Deliberately not in MIGRATABLE_KEYS: a duplicate, an export or a bundle never carries
+ * someone's unsaved work. Deleting the project sweeps them with the rest of its prefix.
+ */
+export function recoveryPrefix(projectId?: string): string {
+  return scoped('cleo_recovery:', projectId);
+}
+
+export function recoveryKey(docKey: string, projectId?: string): string {
+  return recoveryPrefix(projectId) + docKey;
 }

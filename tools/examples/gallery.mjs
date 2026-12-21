@@ -11,6 +11,7 @@
 // with CLEO_EXAMPLES_REQUIRED=1, or `required` (the examples release), that is an error instead. An example whose folder has not
 // changed since its bundle was built is skipped: a stamp of the tools that build it and of every file it reads.
 // Each example builds in a child process of its own, with a large heap (the biggest are several hundred MB).
+// A bundle whose example folder is gone (an example deleted, renamed) is taken out of the gallery.
 
 import fs from 'fs'
 import path from 'path'
@@ -57,13 +58,31 @@ async function buildOne(slug) {
   fs.writeFileSync(path.join(out, STAMP), JSON.stringify({ stamp: stampOf(dir) }) + '\n')
 }
 
+/** Take out the bundles whose example folder is gone. Returns their slugs. */
+export function pruneGallery(known = new Set(listExamples().map(e => e.slug))) {
+  if (!fs.existsSync(GALLERY_DIR)) return []
+  const pruned = []
+  for (const entry of fs.readdirSync(GALLERY_DIR, { withFileTypes: true })) {
+    if (!entry.isDirectory() || known.has(entry.name)) continue
+    const out = path.join(GALLERY_DIR, entry.name)
+    // Only what this tool builds: a folder with a bundle's manifest or stamp.
+    if (!fs.existsSync(path.join(out, 'manifest.json')) && !fs.existsSync(path.join(out, STAMP))) continue
+    fs.rmSync(out, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    pruned.push(entry.name)
+  }
+  return pruned
+}
+
 /**
- * Bring the gallery up to date: build what is stale, drop what has no data. Returns {built, skipped, missing}.
+ * Bring the gallery up to date: build what is stale, drop what has no data and what has no folder any more.
+ * Returns {built, skipped, missing, pruned}.
  * `required`: an example without its data is an error (CLEO_EXAMPLES_REQUIRED=1).
  */
 export async function buildGallery({ slugs, force = false, required = process.env.CLEO_EXAMPLES_REQUIRED === '1', log = console.log } = {}) {
-  const examples = listExamples().filter(e => !slugs?.length || slugs.includes(e.slug))
-  const result = { built: [], skipped: [], missing: [] }
+  const all = listExamples()
+  const examples = all.filter(e => !slugs?.length || slugs.includes(e.slug))
+  const result = { built: [], skipped: [], missing: [], pruned: pruneGallery(new Set(all.map(e => e.slug))) }
+  for (const slug of result.pruned) log(`  ${slug}: no example folder, its bundle taken out of the gallery`)
   for (const { slug, dir } of examples) {
     const out = path.join(GALLERY_DIR, slug)
     // The lock first, as npm test does: data an edit in Studio stored (or let go of) is the example's.

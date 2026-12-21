@@ -1,9 +1,9 @@
 import { Terrain, TerrainLodSettings } from "../../../terrain/terrain";
-import type { Scene } from "../scene";
 import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { ModelNode } from "./modelNode";
 import { Node } from "./node";
+import { deferParseWork } from "../parseWork";
 
 /**
  * Terrain: owns a `Terrain` and the generated render chunks it subdivides into.
@@ -195,5 +195,7 @@ export class LandscapeNode extends Node {
         const terrain = Terrain.deserialize(json.terrain);
         const node = new LandscapeNode(json.name, terrain, json.id);
         Node.finishParse(node, parent, json);
+        // After the terrain's chunk fills (see Terrain._buildChunks), which run first: each chunk's bounds again.
+        deferParseWork(() => { for (const chunk of node._chunkNodes) chunk.markDirty('bounds'); });
     }
 }

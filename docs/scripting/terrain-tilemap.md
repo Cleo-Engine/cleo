@@ -259,6 +259,23 @@ empty cell, and a packed cell carries tile index plus three orientation flags (`
 name is the diagonal flip (the tile mirrored across its top-left to bottom-right diagonal; the diagonal is
 applied first, then the flips). A quarter turn clockwise is `rot90` with flip X, the brush's **Z** turn.
 
+### Stamps
+
+A template's tilemap is a **stamp** ([Tilemaps in templates](../studio/tilemap-2d.md#tilemaps-in-templates)).
+`scene.instantiate('House', { position })` lays the copy's tiles onto the scene's first tilemap as it starts: its
+tilemap arrives as a `TileStampNode`, an empty node that keeps the template's children and scripts, and lets its tiles
+go once they are laid. Removing the copy does not put back the tiles it replaced. In a scene with no tilemap the
+stamp shows its tiles as a tilemap of its own, a child of the `TileStampNode`.
+
+The same rule is there for your own code:
+
+```ts
+stampAnchor(host: Tilemap, stamp: Tilemap): [col, row]   // the host cell under the stamp's cell (0, 0)
+stampInto(host, stamp, anchor): StampLayerTarget[]        // lay it, and where each stamp layer went
+```
+
+Both maps' origins must be set first (`setOrigin(node.worldPosition)`).
+
 ---
 
 ## Light occluders

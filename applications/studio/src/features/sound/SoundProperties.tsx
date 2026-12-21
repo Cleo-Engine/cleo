@@ -143,7 +143,7 @@ export default function SoundProperties() {
 
 /** The slices as a table: name, start, end, length, level, play and remove; Add, Detect (in a popover), Normalize. */
 function SlicesTable({ cursor, duration }: { cursor: number; duration: number }) {
-  const { asset, patch, peaks, playSlice, chosenSlice, chooseSlice, selection } = useSound()
+  const { asset, patch, peaks, playSlice, chooseSlice, chosenSlices, chooseSlices, selection } = useSound()
   const [sensitivity, setSensitivity] = useState(0.35)
   const [prefix, setPrefix] = useState('Slice')
   if (!asset) return null
@@ -154,7 +154,7 @@ function SlicesTable({ cursor, duration }: { cursor: number; duration: number })
   const rename = (i: number, name: string) => {
     const clean = name.trim()
     if (!clean || slices.some((s, k) => k !== i && s.name === clean)) return
-    if (chosenSlice === slices[i].name) chooseSlice(clean)
+    if (chosenSlices.includes(slices[i].name)) chooseSlices(chosenSlices.map(n => (n === slices[i].name ? clean : n)))
     update(i, { name: clean }, 'Rename slice')
   }
   const add = () => {
@@ -172,7 +172,7 @@ function SlicesTable({ cursor, duration }: { cursor: number; duration: number })
           <span className={head}>Length</span><span className={head}>Level</span><span /><span />
           {slices.map((s, i) => (
             <div key={s.name} className='contents' onClick={() => chooseSlice(s.name)}>
-              <TextInput className={chosenSlice === s.name ? 'border-highlight' : ''} value={s.name} onChange={v => rename(i, v)} title="The slice's name, what a Sound node plays it by" />
+              <TextInput className={chosenSlices.includes(s.name) ? 'border-highlight' : ''} value={s.name} onChange={v => rename(i, v)} title="The slice's name, what a Sound node plays it by" />
               <NumberInput value={s.start} min={0} step={0.001} onChange={v => update(i, { start: Math.min(v, s.end - 0.001) }, 'Slice start')} title='Start, in seconds' />
               <NumberInput value={s.end} min={0} step={0.001} onChange={v => update(i, { end: Math.max(v, s.start + 0.001) }, 'Slice end')} title='End, in seconds' />
               <span className='text-ui-xs tabular-nums text-muted'>{formatSeconds(s.end - s.start)}</span>

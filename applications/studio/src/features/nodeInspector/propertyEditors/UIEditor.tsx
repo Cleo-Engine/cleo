@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { UINode, UIRootNode, UIStackNode, UIGridNode, declarationOf } from 'cleo';
+import { UINode, UIRootNode, UIStackNode, UIGridNode, declarationOf, type UIVideoNode } from 'cleo';
 import { offsetsKeepingRect } from '../../../utils/uiWrap';
 import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import { UI_ICONS, CanvasIcon } from '../../sceneInspector/uiIcons';
@@ -8,10 +8,11 @@ import { ACTIVE_TINT, DocScope, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui';
 import { useEventBus } from '../../EventBusContext';
 import { DeclaredSection } from '../../properties/DeclaredSections';
 import { useCleoEngine } from '../../EngineContext';
-import { uiAuthoring, useUIAuthoring } from '../../gameUi/uiAuthoring';
-import type { UIForcedState } from '../../gameUi/uiSync';
+import { uiAuthoring, useUIAuthoring } from '../../ui/uiAuthoring';
+import type { UIForcedState } from '../../ui/uiSync';
 import { SegmentedControl, Select } from '@cleo/app-kit/ui';
-import { lintText, MIN_READABLE_PX } from '../../gameUi/uiLint';
+import { lintText, MIN_READABLE_PX } from '../../ui/uiLint';
+import { VideoPicker, VideoPreview } from '../../video/VideoEditor';
 
 /**
  * A Text's readability, as its card warns of it: too small on the screen it is laid out for, or too close in colour to
@@ -118,7 +119,7 @@ function PreviewState({ node }: { node: UINode }) {
     const looks = node.nodeType === 'uiButton' ? LOOKS : LOOKS.filter(l => l.value === 'none' || l.value === 'focused');
     const value = authoring.forced.get(node.id) ?? 'none';
     return (
-        <div className='flex items-center gap-2 px-1 pt-2' title='How it is shown in UI mode only: what the game shows is unchanged'>
+        <div className='flex items-center gap-2 px-1 pt-2' title='How it is shown in UI mode only: what the application shows is unchanged'>
             <span className='w-24 shrink-0 text-ui-sm text-muted'>Preview state</span>
             <SegmentedControl<UIForcedState | 'none'> size='sm' value={value} options={looks}
                 onChange={v => uiAuthoring.setForced(node.id, v === 'none' ? null : v)} />
@@ -318,7 +319,9 @@ export default function UIEditor({ node }: { node: UINode }) {
     const focusable = node.nodeType === 'uiButton' || node.acceptsFocus;
     const mark = useStyleMark(node, bump);
     const body = <div className='w-full p-2'>
+        {node.nodeType === 'uiVideo' && <><VideoPicker node={node as UIVideoNode} onChange={bump} /><VideoPreview node={node as UIVideoNode} /></>}
         {payload && <DeclaredSection node={node} title='' mark={mark} />}
+        {node.nodeType === 'uiVideo' && <DeclaredSection node={node} title='Sound' mark={mark} />}
         {node.nodeType === 'uiText' && <TextLintNote node={node} />}
         {focusable && <PreviewState node={node} />}
     </div>;

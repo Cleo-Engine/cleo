@@ -224,7 +224,8 @@ export class ShallowWaterBake {
 
     constructor(setup: WaterBakeSetup) {
         this._s = setup;
-        const nx = this.nx = setup.nx, nz = this.nz = setup.nz, cell = this.cell = setup.cell;
+        const nx = this.nx = setup.nx, nz = this.nz = setup.nz;
+        this.cell = setup.cell;
         const n = nx * nz;
         this._h = new Float32Array(n); this._hNext = new Float32Array(n);
         this._u = new Float32Array((nx + 1) * nz); this._uNext = new Float32Array((nx + 1) * nz);

@@ -1,6 +1,11 @@
 // What the 2D world feature adds to the engine API (scripts' `import { ... } from 'cleo'`, and the full barrel
-// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published game loads the feature as a chunk.
+// src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published application loads the feature as a
+// chunk.
 export { TilemapNode } from "../../core/scene/nodes/tilemapNode";
+export type { EditorTileStamp } from "../../core/scene/nodes/tilemapNode";
+export { TileStampNode } from "../../core/scene/nodes/tileStampNode";
+export { stampAnchor, stampInto, matchStampLayer, stampLayerKey, stampedChunks, stampCovers } from "../../graphics/tilemap/stamp";
+export type { StampLayerTarget } from "../../graphics/tilemap/stamp";
 export { Camera2DNode } from "../../core/scene/nodes/camera2DNode";
 export { Room2DNode } from "../../core/scene/nodes/room2DNode";
 export { ParallaxLayerNode } from "../../core/scene/nodes/parallaxLayerNode";

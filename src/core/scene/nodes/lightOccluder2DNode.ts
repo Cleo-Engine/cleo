@@ -6,7 +6,7 @@ import { Shape2DNode } from "./shape2DNode";
  * A shape in a 2D scene that blocks light: a light that Casts Shadows does not reach a lit tile or a lit sprite
  * past it (render/occluders2D.ts, shaders/wgsl/chunks/shadow2D.wgsl). Its outline is a Collider 2D's (Shape2DNode):
  * a box square to the world, or a circle, capsule or convex polygon that turns and scales with the node. It draws
- * nothing in the game; Studio outlines it (the eye menu's Light occluders).
+ * nothing in the application; Studio outlines it (the eye menu's Light occluders).
  *
  * `insideLit` (on by default): the shadow starts at its far side, so what it covers takes the light, as a wall's
  * face does; off, its own area is in its shadow too. An occluder that holds the light inside it does not block that

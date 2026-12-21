@@ -4,6 +4,13 @@ import { CubemapFaces, Texture, TextureConfig } from "../texture";
 import { parseBase64DataUri } from "../../core/base64";
 import { Logger } from "../../core/logger";
 import { v4 as uuidv4 } from 'uuid';
+import { device } from '../rhi/deviceHandle';
+import { compressedSizeError } from '../rhi/types';
+import { readKtx2Index, isKtx2, type Ktx2Index } from '../ktx2/ktx2Index';
+import { rgbaToPng } from '../utils/pngEncode';
+import { chooseTranscodeTarget, prefersBC, RGBA8_CHOICE, type TranscodeChoice } from '../ktx2/formatSelect';
+import { ktx2ToRgba, type Ktx2Transcoder } from '../ktx2/transcoder';
+import { TextureStreamer, type Ktx2RangeSource } from '../streaming/textureStreamer';
 
 /**
  * Decode an encoded image through a blob: URL into an `HTMLImageElement` (never an ImageBitmap: see
@@ -33,14 +40,24 @@ function decodeBlob(blob: Blob): Promise<{ image: HTMLImageElement; url: string 
 }
 
 /**
- * What a published game keeps of a texture once its image is on the GPU (see {@link TextureManager.setRetention}).
- * Studio sets none and keeps everything: it saves, publishes and previews from what it kept.
+ * What a published application keeps of a texture once its image is on the GPU (see {@link
+ * TextureManager.setRetention}). Studio sets none and keeps everything: it saves, publishes and previews from what it
+ * kept.
  */
 export interface TextureRetention {
     /** Keep the decoded image of `id` (`width` x `height`) after upload, because something reads it. */
     keep(id: string, width: number, height: number): boolean;
     /** The encoded image of `id` once more, for {@link TextureManager.ensureImage}; null when it cannot be had. */
     reload(id: string): Promise<Blob | null>;
+}
+
+/**
+ * Something that writes a texture each frame from outside the draws: a Video node's picture. Pumped by the renderer
+ * before anything binds a texture (TextureManager.addLiveSource).
+ */
+export interface LiveTextureSource {
+    /** Write this frame's picture, if there is a new one and anything still draws it. `frame`: the renderer's counter. */
+    pump(frame: number): void;
 }
 
 export class TextureManager {
@@ -59,9 +76,31 @@ export class TextureManager {
     private _bytesOnlyDepth = 0;
     /** Textures registered for their bytes alone: never decoded, never uploaded. */
     private readonly _bytesOnly = new WeakSet<Texture>();
+    /** What writes a texture each frame from outside the draws (a video's picture). See {@link addLiveSource}. */
+    private readonly _liveSources = new Set<LiveTextureSource>();
+    /** What registers a texture asked for and not registered (a published application's). See {@link setTextureLoader}. */
+    private _loader: ((id: string) => boolean) | null = null;
+    /** The ids already put to the loader since it was set, so a draw that keeps asking asks it once. */
+    private readonly _askedLoader = new Set<string>();
 
     private constructor() {
         this._textures = new Map<string, Texture>();
+    }
+
+    /**
+     * Have `source` pumped once a frame, before anything binds a texture (Renderer.pumpTextures): a Video node writes
+     * its newest picture there, so every view of the frame shows the same one. Until {@link removeLiveSource}.
+     */
+    public addLiveSource(source: LiveTextureSource): void { this._liveSources.add(source); }
+    public removeLiveSource(source: LiveTextureSource): void { this._liveSources.delete(source); }
+
+    /** Pump every live source (see {@link addLiveSource}). `frame` is the renderer's frame counter. */
+    public pumpLiveSources(frame: number): void {
+        if (this._liveSources.size === 0) return;
+        // Copied: a source may leave (its node removed) from inside its pump.
+        for (const source of [...this._liveSources]) {
+            try { source.pump(frame); } catch (e) { console.warn('A live texture source failed:', e); }
+        }
     }
 
     public static get Instance(): TextureManager {
@@ -109,11 +148,144 @@ export class TextureManager {
     public get imageRevision(): number { return this._imageRevision; }
 
     /**
-     * What to keep of each texture after upload. A published game sets one, so a texture read from game.bin
+     * What to keep of each texture after upload. A published application sets one, so a texture read from data.bin
      * keeps neither its encoded bytes nor, unless `keep` says so, its decoded image; null (Studio's)
      * keeps both, as always.
      */
     public setRetention(retention: TextureRetention | null): void { this._retention = retention; }
+
+    private _transcoder: Ktx2Transcoder | null = null;
+    /** Compressed textures whose file was encoded flipped (see addCompressedTexture). */
+    private _ktx2Flipped = new Set<string>();
+
+    /**
+     * What turns KTX2 textures into GPU blocks: the host's (a Basis worker pool, ktx2/basisWorkerPool.ts), set once
+     * at startup. Without one, {@link addCompressedTexture} fails every texture.
+     */
+    public setTranscoder(transcoder: Ktx2Transcoder | null): void { this._transcoder = transcoder; }
+    public get transcoder(): Ktx2Transcoder | null { return this._transcoder; }
+
+    /**
+     * Register a texture from a Basis-encoded KTX2 file (ETC1S or UASTC), transcoded to the best format this device
+     * samples (ktx2/formatSelect.ts) and uploaded level by level, smallest first. The id is usable at once, as with
+     * {@link addTextureFromBlob}; `loaded` resolves true once every level is on the GPU, false when the texture could
+     * not be made (it is then dropped, with a warning).
+     *
+     * The file's orientation and mips were baked in when it was encoded, so `config.flipY` and `config.mipMap` are
+     * overridden: nothing is flipped, and the chain is the file's. No pixels are kept: such a texture has no `data`
+     * and no `source`; with a {@link setRetention} policy, {@link ensureImage} decodes its level 0 for a reader.
+     *
+     * `bytes` may be a promise (a published application reading data.bin) when `index` says what the file is: the
+     * texture is then registered and allocated at once, and filled when the bytes land.
+     */
+    public addCompressedTexture(bytes: Uint8Array | Promise<Uint8Array>, config?: TextureConfig, id?: string,
+                                index?: Ktx2Index): { id: string; loaded: Promise<boolean> } {
+        const identifier = id || uuidv4();
+        if (!index) {
+            try {
+                if (!(bytes instanceof Uint8Array)) throw new Error('its index is needed when its bytes are still on the way');
+                index = readKtx2Index(bytes);
+            } catch (err) {
+                Logger.warn(`Could not read KTX2 texture "${identifier}": ${(err as Error).message}`, 'Texture');
+                return { id: identifier, loaded: Promise.resolve(false) };
+            }
+        }
+        const made = this._compressedTextureFor(index, config, identifier);
+        if (!made) return { id: identifier, loaded: Promise.resolve(false) };
+        const { texture, choice, blocks } = made;
+        this._textures.set(identifier, texture);
+        if (blocks) texture.allocateCompressed(index.width, index.height, index.levelCount);
+
+        this._beginLoad();
+        const transcoder = this._transcoder;
+        const target = choice.basis;
+        // Blocks: every level, smallest first, so what lands first is drawable. RGBA8: level 0, mips built on the GPU.
+        const levels = blocks ? [...Array(index.levelCount).keys()].reverse() : [0];
+        const loaded = (async () => {
+            if (!transcoder) throw new Error('no texture transcoder is set (TextureManager.setTranscoder)');
+            const file = await bytes;
+            if (this._textures.get(identifier) !== texture) return false;
+            const out = await transcoder.transcode({ file, levels, target });
+            if (this._textures.get(identifier) !== texture) return false;   // removed or replaced meanwhile
+            if (blocks) {
+                for (const level of out) texture.writeCompressedLevel(level.level, level.data);
+            } else {
+                const base = out[0];
+                texture.createFromPixels(new Uint8ClampedArray(base.data.buffer, base.data.byteOffset, base.data.byteLength),
+                                         base.width, base.height);
+            }
+            return true;
+        })().catch(err => {
+            Logger.warn(`Failed to transcode KTX2 texture "${identifier}": ${err?.message ?? err}`, 'Texture');
+            if (this._textures.get(identifier) === texture) { this._textures.delete(identifier); texture.delete(); }
+            return false;
+        }).finally(() => this._endLoad());
+        return { id: identifier, loaded };
+    }
+
+    /**
+     * The texture a KTX2 file of `index` is uploaded into, in the best format this device samples it as (ktx2/
+     * formatSelect.ts; RGBA8 with GPU mips where it has no block format for it), nothing allocated. Null, with a
+     * warning, when the device cannot sample it at all.
+     */
+    private _compressedTextureFor(index: Ktx2Index, config: TextureConfig | undefined, identifier: string):
+        { texture: Texture; choice: TranscodeChoice; blocks: boolean } | null {
+        let choice: TranscodeChoice | null = chooseTranscodeTarget(index, device.capabilities.compressedFormats,
+                                                                    { preferBC: prefersBC() });
+        // A file not padded to whole blocks cannot be allocated compressed on every device: decoded instead.
+        if (choice && choice !== RGBA8_CHOICE && compressedSizeError(choice.format, index.width, index.height))
+            choice = index.mode === 'uastc-hdr' ? null : RGBA8_CHOICE;
+        if (!choice) {
+            Logger.warn(`KTX2 texture "${identifier}" is ${index.mode}, which this device cannot sample`, 'Texture');
+            return null;
+        }
+        const blocks = choice !== RGBA8_CHOICE;
+        const texture = new Texture({
+            ...config,
+            // TextureConfig.flipY reads backwards (see there): true uploads as stored, which the encoder already flipped.
+            flipY: true,
+            mipMap: index.levelCount > 1 || !blocks,
+            ...(blocks ? { format: choice.format } : { format: undefined, precision: 'low' as const, channels: 'rgba' as const }),
+        });
+        // The encoder baked the flip in (TextureConfig.flipY false: flipped), so an image decoded back for a reader
+        // is upside down by the same rows (ensureImage).
+        if (config?.flipY !== true) this._ktx2Flipped.add(identifier); else this._ktx2Flipped.delete(identifier);
+        return { texture, choice, blocks };
+    }
+
+    /**
+     * The streamer of KTX2 textures registered by {@link addStreamedTexture}: their levels read as they are wanted,
+     * under its memory budget (graphics/streaming/textureStreamer.ts). The renderer pumps it once a frame.
+     */
+    public readonly streamer = new TextureStreamer(() => this._transcoder,
+        { alive: (id, texture) => this._textures.get(id) === texture });
+
+    /**
+     * Register a texture whose KTX2 file is read from `source` a range at a time: `index` (the file's, from
+     * ktx2/ktx2Index.ts) says what it is, so the id is usable at once. `loaded` resolves true once its preview (its
+     * levels up to 128 texels) is drawn, which is all a first frame waits for; its finer levels follow, as the
+     * streamer's budget allows, and may be given back when it is out of view. False when it cannot be read at all
+     * (it is then dropped, with a warning). `options.maxSize`: its levels larger than this many texels a side are
+     * never read (a texture read from an address someone else chose).
+     */
+    public addStreamedTexture(index: Ktx2Index, source: Ktx2RangeSource, config?: TextureConfig, id?: string,
+                              options: { maxSize?: number } = {}): { id: string; loaded: Promise<boolean> } {
+        const identifier = id || uuidv4();
+        const made = this._compressedTextureFor(index, config, identifier);
+        if (!made) return { id: identifier, loaded: Promise.resolve(false) };
+        const { texture, choice, blocks } = made;
+        this._textures.set(identifier, texture);
+        this._beginLoad();
+        const loaded = new Promise<boolean>(resolve => {
+            this.streamer.add(identifier, texture, index, source,
+                              { format: blocks ? choice.format : null, target: choice.basis }, resolve, options);
+        }).then(ok => {
+            if (!ok && this._textures.get(identifier) === texture) { this._textures.delete(identifier); texture.delete(); }
+            if (ok) this._imageRevision++;
+            return ok;
+        }).finally(() => this._endLoad());
+        return { id: identifier, loaded };
+    }
 
     private _beginLoad(): void { this._pending++; }
 
@@ -245,6 +417,26 @@ export class TextureManager {
 
     /** Decode compressed bytes into an already-registered texture, retaining them for serialization. */
     private _decodeInto(texture: Texture, identifier: string, bytes: Uint8Array, mime: string): void {
+        // No browser decodes a KTX2 either: it becomes a PNG of its level 0 (transcoded to RGBA8), and the texture
+        // keeps the PNG. What Studio does with an imported .ktx2 or a glTF's KHR_texture_basisu image, so a project
+        // only ever stores decodable images; publishing encodes them again (and to the device's format in a player).
+        // Told by the bytes, never the mime: a project saves the PNG under the file's old name (`x.ktx2`), and the
+        // mime read back from that name would send a PNG through here.
+        if (isKtx2(bytes)) {
+            this._beginLoad();
+            const fail = (why: string) => { Logger.warn(`Could not read KTX2 texture "${identifier}": ${why}`, 'Texture'); this._textures.delete(identifier); };
+            const transcoder = this._transcoder;
+            if (!transcoder) { fail('no texture transcoder is set (TextureManager.setTranscoder)'); this._endLoad(); return; }
+            void ktx2ToRgba(transcoder, bytes)
+                .then(level => rgbaToPng(new Uint8ClampedArray(level.data.buffer, level.data.byteOffset, level.data.byteLength), level.width, level.height))
+                .then(png => {
+                    if (this._textures.get(identifier) !== texture) return;   // removed or replaced meanwhile
+                    if (png) this._decodeInto(texture, identifier, png, 'image/png');
+                    else fail('there is no canvas here to make a PNG with');
+                }, error => fail(String((error as Error)?.message ?? error)))
+                .finally(() => this._endLoad());
+            return;
+        }
         // No browser decodes a TGA: it becomes a PNG first, and the texture keeps the PNG (utils/tga.ts).
         if (isTga(bytes, mime)) {
             this._beginLoad();
@@ -290,7 +482,7 @@ export class TextureManager {
     /**
      * Register a texture whose encoded image arrives as `blob` (or a promise of one) and is decoded and
      * uploaded when it does. Keeps no copy of the encoded bytes, so such a texture cannot be serialized: what a
-     * published game does with the textures it reads from game.bin. The id is usable at once, as with
+     * published application does with the textures it reads from data.bin. The id is usable at once, as with
      * {@link addTextureFromBytes}; `loaded` resolves true once the image is on the GPU (false if it never gets
      * there, the texture then being dropped). With a {@link setRetention} policy the decoded image is let go
      * after upload unless the policy keeps it.
@@ -331,12 +523,14 @@ export class TextureManager {
     public ensureImage(id: string): Promise<boolean> {
         const texture = this._textures.get(id);
         if (!texture) return Promise.resolve(false);
-        if (!texture.released) return Promise.resolve(!!texture.data);
+        // A compressed texture never had an image to let go; its file's level 0 is decoded instead.
+        if (!texture.released && !(texture.compressed && !texture.data)) return Promise.resolve(!!texture.data);
         const pending = this._reloading.get(id);
         if (pending) return pending;
         const retention = this._retention;
         if (!retention) return Promise.resolve(false);
         const job = retention.reload(id)
+            .then(blob => (blob ? this.decodableBlob(id, blob) : null))
             .then(blob => (blob ? decodeBlob(blob) : null))
             .then(decoded => {
                 if (!decoded) return false;
@@ -352,6 +546,21 @@ export class TextureManager {
             .finally(() => this._reloading.delete(id));
         this._reloading.set(id, job);
         return job;
+    }
+
+    /**
+     * Texture `id`'s encoded file as an image a browser shows: as it is, or for a KTX2 file a PNG of its level 0,
+     * the right way up (null without a transcoder). What a page showing a compressed texture as an <img> needs.
+     */
+    public async decodableBlob(id: string, blob: Blob): Promise<Blob | null> {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        if (!isKtx2(bytes)) return blob;
+        if (!this._transcoder) return null;
+        const level = await ktx2ToRgba(this._transcoder, bytes);
+        const rows = new Uint8ClampedArray(level.data.buffer, level.data.byteOffset, level.data.byteLength);
+        if (this._ktx2Flipped.has(id)) flipRows(rows, level.width, level.height);
+        const png = await rgbaToPng(rows, level.width, level.height);
+        return png ? new Blob([png as BlobPart], { type: 'image/png' }) : null;
     }
 
     public addTextureFromFile(file: File, config?: TextureConfig, id?: string): string | undefined {
@@ -388,9 +597,47 @@ export class TextureManager {
         return identifier;
     }
 
-    /** The texture registered under `id`, or undefined. Absent ids are routine — entries drop on failure. */
+    /**
+     * The texture registered under `id`, or undefined. Absent ids are routine — entries drop on failure. With a
+     * {@link setTextureLoader loader}, an absent id is put to it once, and what it registers is answered at once.
+     */
     public getTexture(id: string): Texture | undefined {
-        return this._textures.get(id);
+        const texture = this._textures.get(id);
+        if (texture || !this._loader || this._askedLoader.has(id)) return texture;
+        this._askedLoader.add(id);
+        return this._loader(id) ? this._textures.get(id) : undefined;
+    }
+
+    /**
+     * Register textures as they are first asked for: `loader` is given an id {@link getTexture} has not got, once, and
+     * answers whether it registered one under it (a published application loads each scene's textures with the scene,
+     * and this one late: a script that names a texture no scene of it lists). Until its image arrives, what draws it
+     * draws the fallback, as for any texture still loading. Null stops it.
+     *
+     * @experimental
+     */
+    public setTextureLoader(loader: ((id: string) => boolean) | null): void {
+        this._loader = loader;
+        this._askedLoader.clear();
+    }
+
+    /**
+     * Forget `id` and free its GPU texture: a published application letting go of what the scene it left drew and the
+     * next one does not. Unlike {@link removeTexture}, nothing may draw it afterwards; asked for again, it is looked up
+     * (and put to the loader) afresh.
+     *
+     * @experimental
+     */
+    public releaseTexture(id: string): void {
+        this._askedLoader.delete(id);
+        const texture = this._textures.get(id);
+        if (!texture) return;
+        this.streamer.remove(texture);
+        this._textures.delete(id);
+        this._ktx2Flipped.delete(id);
+        this._awaitingBytes.delete(id);
+        texture.delete();
+        this._imageRevision++;
     }
 
     /**
@@ -541,8 +788,11 @@ export class TextureManager {
 
     public removeTexture(id: string): void {
         // Release the blob: URL only. The GPU texture is left alone — other holders may still draw it.
-        this._textures.get(id)?.revokeObjectUrl();
+        const texture = this._textures.get(id);
+        texture?.revokeObjectUrl();
+        if (texture) this.streamer.remove(texture);
         this._textures.delete(id);
+        this._ktx2Flipped.delete(id);
     }
 
     /**
@@ -553,7 +803,9 @@ export class TextureManager {
     public clearExcept(keep: ReadonlySet<string>): void {
         for (const [id, texture] of [...this._textures]) {
             if (keep.has(id)) continue;
+            this.streamer.remove(texture);
             this._textures.delete(id);
+            this._ktx2Flipped.delete(id);
             texture.delete();
         }
         this._imageRevision++;
@@ -561,5 +813,16 @@ export class TextureManager {
 
     public get textures(): Map<string, Texture> {
         return this._textures;
+    }
+}
+
+/** Reverse the row order of an RGBA8 image in place. */
+function flipRows(rgba: Uint8ClampedArray, width: number, height: number): void {
+    const stride = width * 4;
+    const row = new Uint8ClampedArray(stride);
+    for (let top = 0, bottom = height - 1; top < bottom; top++, bottom--) {
+        row.set(rgba.subarray(top * stride, top * stride + stride));
+        rgba.copyWithin(top * stride, bottom * stride, bottom * stride + stride);
+        rgba.set(row, bottom * stride);
     }
 }

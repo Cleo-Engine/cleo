@@ -25,8 +25,8 @@ export interface InstallHost {
   readonly deps: AssetDeps
   /** The template save path (cascade to variants, sync placed copies). Without it, an update is a plain record update. */
   readonly commitTemplate?: (t: Template) => void
-  /** The script save path (re-derive dependents, hot reload). */
-  readonly saveScriptSource?: (id: string, source: string) => void
+  /** The script save path (re-derive dependents, hot reload), with the stamp the update gives the script. */
+  readonly saveScriptSource?: (id: string, source: string, stamp?: AnyRecord['prefab']) => void
   readonly setInputMap: (map: InputMap) => void
   /** Turn disabled project features back on. */
   readonly enableFeatures: (ids: readonly string[]) => void
@@ -66,6 +66,8 @@ export const LIVE: Record<PackKind, Live> = {
   boneMask: live('addBoneMask', 'updateBoneMask'),
   pose: live('addPoseAsset', 'updatePoseAsset'),
   particleSystem: live('addParticleSystem', 'updateParticleSystem'),
+  spriteEffect: live('addSpriteEffect', 'updateSpriteEffect'),
+  motionDatabase: live('addMotionDatabase', 'updateMotionDatabase'),
   sequence: live('addSequence', 'updateSequence'),
   surface: live('addSurface', 'updateSurface'),
   music: live('addMusicAsset', 'updateMusicAsset'),
@@ -136,10 +138,10 @@ export async function applyPrefabInstall(plan: PrefabInstallPlan, host: InstallH
   if (plan.features.length) host.enableFeatures(plan.features)
   if (plan.textures.length || textures.length) host.emit('TEXTURES_CHANGED')
   if (samples.length) host.emit('SOUNDS_CHANGED')
-  // The updated scripts once the library holds their new sources: dependents re-derive, a running game reloads.
+  // The updated scripts once the library holds their new sources: dependents re-derive, a running application reloads.
   if (updatedScripts.length && host.saveScriptSource) {
     await Promise.resolve()
-    for (const s of updatedScripts) host.saveScriptSource(s.id, s.source)
+    for (const s of updatedScripts) host.saveScriptSource(s.id, s.source, s.prefab)
   }
 
   function apply(item: PlannedAsset): void {

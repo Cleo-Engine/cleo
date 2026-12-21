@@ -3,7 +3,7 @@ import { PipelineCache, DEPTH_ALWAYS, DEPTH_TEST, DEPTH_WRITE } from '../src/gra
 import type { BlendState, DepthStencilState } from '../src/graphics/rhi/types';
 
 /**
- * The pipeline cache key is a published contract: a game ships the recipes its editor session recorded
+ * The pipeline cache key is a published contract: an application ships the recipes its editor session recorded
  * (`config.graphics.pipelines`), and the player warms each one under this key so the first draw that wants
  * it finds it built. `get` and the warm-up share one key function; this pins its spelling, so a reworded
  * field (which would make every shipped recipe miss, silently) fails here first.
@@ -49,7 +49,7 @@ describe('the pipeline cache key', () => {
 
     it('keeps the always-on-top state from writing the depth it borrows', () => {
         // Gizmos and the selection silhouette draw through geometry into the scene's own depth attachment,
-        // which game sprites are still tested against later in the frame.
+        // which scene sprites are still tested against later in the frame.
         expect(DEPTH_ALWAYS.depthWriteEnabled).toBe(false);
         expect(DEPTH_ALWAYS.depthCompare).toBe('always');
     });

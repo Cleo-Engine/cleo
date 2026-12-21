@@ -63,7 +63,8 @@ const SIDED_SYNONYMS: Record<SidedSlot, string[]> = {
     pinky1: ['pinky1', 'pinky01', 'little1', 'handpinky1', 'fingerpinky1'],
     pinky2: ['pinky2', 'pinky02', 'little2', 'handpinky2', 'fingerpinky2'],
     pinky3: ['pinky3', 'pinky03', 'little3', 'handpinky3', 'fingerpinky3'],
-    upLeg: ['upleg', 'upperleg', 'thigh', 'legupper', 'thighbend'],
+    // A SIDED `hip` (`RightHip`) is the thigh joint; a bare `hip` is the pelvis, which the centre lookup takes first.
+    upLeg: ['upleg', 'upperleg', 'thigh', 'legupper', 'thighbend', 'hip'],
     leg: ['leg', 'lowerleg', 'shin', 'calf', 'knee', 'leglower'],
     foot: ['foot', 'ankle'],
     toe: ['toe', 'toebase', 'ball'],
@@ -121,6 +122,41 @@ export function humanoidSlotOf(name: string): string | null {
         if (slot) return `${slot}.${side}`;
     }
     return null;
+}
+
+/**
+ * The humanoid slot of every bone of one skeleton, read together, so the skeleton can settle what a name alone
+ * cannot. `names[i]` is bone i's name (null for none), `parents[i]` the index of its parent in the same list, or -1.
+ *
+ * Two cases need it:
+ *  - A skeleton that names its clavicle `Collar` and its upper arm `Shoulder` (collar, shoulder, elbow, wrist). Read
+ *    one at a time, both are the side's `shoulder`, the upper arm is lost, and the arm is driven from the clavicle.
+ *    So a `shoulder` whose parent is that side's `shoulder` too is the upper arm, when nothing else on that side
+ *    claims the upper arm already.
+ *  - A `root` bone above the pelvis. Both read as `hips` (some skeletons do call their hips `root`), and the first
+ *    one found, the root, took the hips' motion while the pelvis took the spine's. So of two `hips` on one chain
+ *    the lower is the hips, and the one above it is nothing.
+ */
+export function humanoidSlotsOfSkeleton(names: (string | null)[], parents: number[]): (string | null)[] {
+    const slots = names.map(n => (n ? humanoidSlotOf(n) : null));
+    for (let i = 0; i < slots.length; i++) {
+        if (slots[i] !== 'hips') continue;
+        let p = parents[i] ?? -1;
+        for (let guard = 0; p >= 0 && guard < slots.length; guard++) {
+            if (slots[p] === 'hips') slots[p] = null;
+            p = parents[p] ?? -1;
+        }
+    }
+    for (let i = 0; i < slots.length; i++) {
+        const slot = slots[i];
+        if (!slot || !slot.startsWith('shoulder.')) continue;
+        const parent = parents[i] ?? -1;
+        if (parent < 0 || slots[parent] !== slot) continue;
+        const upperArm = `upperArm.${slot.slice('shoulder.'.length)}`;
+        if (slots.includes(upperArm)) continue;
+        slots[i] = upperArm;
+    }
+    return slots;
 }
 
 /**

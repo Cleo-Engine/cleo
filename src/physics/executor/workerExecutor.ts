@@ -31,7 +31,7 @@ import { NO_CONTACTS, type ContactSource, type PhysicsExecutor, type StepResult 
 //     frame ran longer than predicted, or the step has not come back (see visualPose);
 //   - the body keeps the latest simulated pose. Node._showSimulatedPose remembers the gap, so a script that
 //     moves or turns the node moves the body by the same amount (root motion, a character's turn).
-// This is how engines that step physics off the game thread draw it: decoupled ticks, interpolated
+// This is how engines that step physics off the application thread draw it: decoupled ticks, interpolated
 // presentation.
 //
 // One step is in flight at a time, with no SharedArrayBuffer (no cross-origin isolation is needed
@@ -87,7 +87,7 @@ interface Track {
     to: Float64Array;
     /**
      * What the body is drawn from: its pose [px py pz qx qy qz qw] at the ends of its last KEYS steps, with
-     * their game-clock times, in a ring (`keyHead` is the next to write). Whatever is written to the body
+     * their application-clock times, in a ring (`keyHead` is the next to write). Whatever is written to the body
      * between two steps moves this whole history with it, so a script's nudge or a teleport is drawn at once.
      */
     keys: Float64Array;
@@ -116,7 +116,7 @@ export class WorkerExecutor implements PhysicsExecutor {
     private readonly _contacts = new ContactRows();
 
     // ---- the clock (see the header) ----
-    /** Every frame delta step() was given: the game's clock, which the drawn poses follow. */
+    /** Every frame delta step() was given: the application's clock, which the drawn poses follow. */
     private _now = 0;
     /**
      * The frame delta expected next, an average of recent ones, in REAL seconds: how far past now each step
@@ -124,9 +124,9 @@ export class WorkerExecutor implements PhysicsExecutor {
      * (the time scale dropping for a few frames) is a known change of speed, not a misprediction.
      */
     private _lead = 0;
-    /** This frame's time scale (CleoEngine's), which game-time deltas are divided by to get real time. */
+    /** This frame's time scale (CleoEngine's), which application-time deltas are divided by to get real time. */
     private _scale = 1;
-    /** The lead the last step was posted with, in game time. */
+    /** The lead the last step was posted with, in application time. */
     private _leadSent = 0;
     /** How far frames stray from the lead, on average (real seconds). The drawn time trails the clock by about this. */
     private _jitter = 0;
@@ -135,13 +135,11 @@ export class WorkerExecutor implements PhysicsExecutor {
     /** Simulated time owed to the worker: how far the target is past the end of the last step sent. */
     private _owed = 0;
     private _started = false;
-    /** The game-clock span the step in flight covers, and the span of the step last applied. */
+    /** The application-clock span the step in flight covers, and the span of the step last applied. */
     private _flightFrom = 0;
     private _flightTo = 0;
-    private _from = 0;
-    private _to = 0;
     /**
-     * The DRAWN clock: the game time bodies are drawn at, about one frame behind the clock. It advances by
+     * The DRAWN clock: the application time bodies are drawn at, about one frame behind the clock. It advances by
      * each frame's own delta (so motion is drawn exactly as smoothly as the frames are paced, like inline)
      * and drifts toward `now − lead` by at most DRAWN_DRIFT of a frame per frame. Behind the clock because the
      * step that just arrived reaches a frame AHEAD: one frame back, the drawn time falls inside the steps
@@ -151,7 +149,7 @@ export class WorkerExecutor implements PhysicsExecutor {
     /** Water spec keys the worker has been sent (it keeps them until a reset). */
     private readonly _waterKeys = new Set<string>();
     private _visReady = false;
-    /** A slow average of the time scale: how much game time "one frame behind" is (see _advance). */
+    /** A slow average of the time scale: how much application time "one frame behind" is (see _advance). */
     private _scaleAvg = 1;
     /**
      * A slow average of the frame time, for the drawn clock's target. The lead itself follows the frame rate
@@ -160,7 +158,7 @@ export class WorkerExecutor implements PhysicsExecutor {
      */
     private _visLead = 0;
     /**
-     * How often results arrive, in real seconds (a slow average), and the game time the last one was applied
+     * How often results arrive, in real seconds (a slow average), and the application time the last one was applied
      * at. Every frame on a fast round trip; every second or third frame when the reply takes longer than a
      * frame (a high refresh rate, a busy main thread). The drawn clock stays far enough behind to cover it.
      */
@@ -260,7 +258,7 @@ export class WorkerExecutor implements PhysicsExecutor {
         physicsStats.workerLeadMs = this._lead * 1000;
         physicsStats.workerJitterMs = this._jitter * 1000;
         // The drawn clock (see _vis): this frame's delta exactly, nudged toward one frame behind. "One frame"
-        // in game time follows the time scale slowly, so a hit-stop does not yank the drawn time forward.
+        // in application time follows the time scale slowly, so a hit-stop does not yank the drawn time forward.
         this._scaleAvg += (this._scale - this._scaleAvg) * Math.min(1, DRAWN_SCALE_RATE * real);
         this._visLead = this._visLead === 0 ? this._lead : this._visLead + (real - this._visLead) * DRAWN_LEAD_RATE;
         // One frame behind when results arrive every frame. When they arrive every k frames, each step still
@@ -297,8 +295,6 @@ export class WorkerExecutor implements PhysicsExecutor {
     private _apply(s: Snapshot): void {
         // The bodies, and the events the step raised (out of the world's drainEvents next).
         this._mirror.apply(s, this._track);
-        this._from = this._flightFrom;
-        this._to = this._flightTo;
         // The last substep's contacts, for ground stamping, minus any with a body removed since (both sides
         // are needed to stamp).
         const contacts = this._contacts;
@@ -501,7 +497,7 @@ export class WorkerExecutor implements PhysicsExecutor {
         physicsStats.syncMs += performance.now() - start;
     }
 
-    /** The game time bodies are drawn at this frame (see _vis): what the water's waves are drawn at too. */
+    /** The application time bodies are drawn at this frame (see _vis): what the water's waves are drawn at too. */
     public get drawnTime(): number {
         return this._visReady ? this._vis : this._host.world.time;
     }
@@ -513,7 +509,7 @@ export class WorkerExecutor implements PhysicsExecutor {
         this._started = false;
         this._owed = 0;
         this._sincePost = 0;
-        this._from = this._to = this._flightFrom = this._flightTo = 0;
+        this._flightFrom = this._flightTo = 0;
         this._visReady = false;
         this._visLead = 0;
         this._applyGap = 0;

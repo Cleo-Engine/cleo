@@ -12,7 +12,7 @@ import {
   PANE_CULLING_KEYS, PANE_CULLING_LABELS, PANE_LAYOUTS, PANE_PRESETS, anyCulling,
   type PaneCullingKey, type PaneLayout, type PanePreset,
 } from './paneState';
-import { CullingIcon, LAYOUT_ICONS, PRESET_ICONS, PaneGlyph, RealtimeIcon } from './paneIcons';
+import { CullingIcon, LAYOUT_ICONS, PRESET_ICONS, PaneGlyph, RealtimeIcon, SceneCameraIcon } from './paneIcons';
 import { usePaneView } from './paneView';
 import type { ViewportPanes } from './useViewportPanes';
 
@@ -79,6 +79,8 @@ export function PaneFrames({ panes, pane0Title, culling: cullingMenu, extra, clu
       const underCluster = box.top === 0 && box.left > 0;
       const culling = settings.culling;
       const cullingOn = anyCulling(culling);
+      // A pane looking through a camera of the scene's own (PaneSettings.camera), when that camera is there.
+      const sceneCamera = i > 0 && settings.camera ? panes.sceneCameras().find(c => c.id === settings.camera) ?? null : null;
       return (
         <div key={i} className='pointer-events-none absolute z-10'
              style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
@@ -91,20 +93,37 @@ export function PaneFrames({ panes, pane0Title, culling: cullingMenu, extra, clu
                 </span>
               : <Popover
                   align='left'
-                  title={`${presetTitle(settings.preset)}: click to change what this pane looks through`}
-                  triggerClassName={ITEM}
-                  trigger={<PaneGlyph icon={PRESET_ICONS[settings.preset]} />}
+                  title={sceneCamera
+                    ? `${sceneCamera.name}: this pane looks through the scene's camera, with what it renders and is lit by. Click to change it`
+                    : `${presetTitle(settings.preset)}: click to change what this pane looks through`}
+                  triggerClassName={cn(ITEM, sceneCamera && 'bg-primary/20')}
+                  trigger={<PaneGlyph icon={sceneCamera ? SceneCameraIcon : PRESET_ICONS[settings.preset]} />}
                 >
-                  {close => (
-                    <div data-cleo-overlay>
-                      <SegmentedControl<PanePreset>
-                        joined size='sm'
-                        options={PANE_PRESETS.map(p => ({ value: p.id, title: presetTitle(p.id), label: <PaneGlyph icon={PRESET_ICONS[p.id]} /> }))}
-                        value={settings.preset}
-                        onChange={preset => { panes.setPreset(i, preset); close(); }}
-                      />
-                    </div>
-                  )}
+                  {close => {
+                    const cameras = panes.sceneCameras();
+                    return (
+                      <div data-cleo-overlay className='flex flex-col gap-1'>
+                        <SegmentedControl<PanePreset>
+                          joined size='sm'
+                          options={PANE_PRESETS.map(p => ({ value: p.id, title: presetTitle(p.id), label: <PaneGlyph icon={PRESET_ICONS[p.id]} /> }))}
+                          value={sceneCamera ? (undefined as unknown as PanePreset) : settings.preset}
+                          onChange={preset => { panes.setSceneCamera(i, null); panes.setPreset(i, preset); close(); }}
+                        />
+                        {cameras.length > 0 && <div className='flex flex-col border-t border-border-subtle pt-1'>
+                          {cameras.map(c => (
+                            <button key={c.id} type='button' data-cleo-overlay
+                                    title={`Look through ${c.name}: what it renders and is lit by, its sun and its post chain. A preview only: you edit in another pane`}
+                                    onClick={() => { panes.setSceneCamera(i, c.id); close(); }}
+                                    className={cn('flex items-center gap-1.5 rounded px-1.5 py-1 text-left text-ui-xs hover:bg-surface-raised',
+                                                  sceneCamera?.id === c.id && 'bg-primary/20')}>
+                              <PaneGlyph icon={SceneCameraIcon} />
+                              <span className='truncate'>{c.name}</span>
+                            </button>
+                          ))}
+                        </div>}
+                      </div>
+                    );
+                  }}
                 </Popover>}
             <button
               type='button'

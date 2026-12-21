@@ -5,8 +5,8 @@ import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
 
 /**
- * The game windows' debug port for VS Code (applications/app-kit/desktop/debugPort.js): a stand-in for
- * Chrome's remote debugging endpoint with the game windows as its only targets. Run here in plain Node
+ * The application windows' debug port for VS Code (applications/app-kit/desktop/debugPort.js): a stand-in for
+ * Chrome's remote debugging endpoint with the application windows as its only targets. Run here in plain Node
  * against a fake window, with Node's own WebSocket as the debugger — the same requests VS Code's js-debug
  * makes: /json/version, the browser socket, Target.setDiscoverTargets, Target.attachToTarget {flatten},
  * then page commands by sessionId.
@@ -153,7 +153,7 @@ describe('the debug port for VS Code', () => {
     target.dbg.emit('message', {}, 'Runtime.consoleAPICalled', { type: 'log' }, 'CHILD1');
     expect(await c.next(m => m.method === 'Runtime.consoleAPICalled')).toMatchObject({ sessionId: 'CHILD1' });
 
-    // js-debug's last setup step: Studio may let the game boot.
+    // js-debug's last setup step: Studio may let the application boot.
     await c.call('Runtime.runIfWaitingForDebugger', {}, sessionId);
     expect(events).toContainEqual(expect.objectContaining({ type: 'vscode-ready', sessionId: target.id }));
     expect(events.filter(e => e.type === 'vscode-status').at(-1)).toMatchObject({ listening: true, clients: 1 });

@@ -4,8 +4,8 @@ import { useCleoEngine } from '../EngineContext'
 import { SkyIcon } from '../nodeInspector/sectionIcons'
 import {
   CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon, NavMeshIcon, ModelIcon, InstancedModelIcon, LightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon, SkyboxIcon, SkyLightIcon, CloudsIcon, WindIcon, WeatherIcon,
-  SpriteIcon, AnimatedSpriteIcon, TilemapIcon, LandscapeIcon, VisibleIcon, HiddenIcon, SoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, FluidVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, WheelIcon, JointIcon,
-  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon, TriggerIcon, PlayerSpawnIcon,
+  SpriteIcon, AnimatedSpriteIcon, TilemapIcon, LandscapeIcon, VisibleIcon, HiddenIcon, SoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, FluidVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, WheelIcon, JointIcon, DataBindingIcon, ElementModelIcon, PointCloudIcon, SplatsIcon, VolumeScanIcon, VideoIcon,
+  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon, TriggerIcon, StartPointIcon,
   TemplateIcon, EmptyIcon, GroupIcon, SceneRootIcon,
 } from './nodeIcons'
 import { nodeTypeLabel } from './nodeTypeCatalog'
@@ -27,19 +27,19 @@ import { LOCK_VAR, setLocked } from '../../utils/nodeLock';
 const TYPE_ICONS: Record<string, () => JSX.Element> = {
   // A plain node (Add ▸ Empty): the empty circle, so a row of one lines up with the rest.
   node: EmptyIcon,
-  camera: CameraIcon, cameraRig: CameraRigIcon, model: ModelIcon, instancedModel: InstancedModelIcon,
+  camera: CameraIcon, physicalCamera: CameraIcon, cameraRig: CameraRigIcon, model: ModelIcon, instancedModel: InstancedModelIcon,
   character: CharacterAddIcon, controller: ControllerAddIcon, navMesh: NavMeshIcon,
-  sprite: SpriteIcon, animatedSprite: AnimatedSpriteIcon, tilemap: TilemapIcon,
+  sprite: SpriteIcon, animatedSprite: AnimatedSpriteIcon, tilemap: TilemapIcon, tileStamp: TilemapIcon,
   light: LightIcon, lightProbe: LightProbeIcon, exposureVolume: ExposureVolumeIcon, giVolume: GiVolumeIcon, volumetricFog: VolumetricFogIcon, decal: DecalIcon,
   skybox: SkyboxIcon, volumetricClouds: CloudsIcon, skyAtmosphere: SkyIcon, skyLight: SkyLightIcon, wind: WindIcon, weather: WeatherIcon,
   landscape: LandscapeIcon,
   // One glyph for both modes: the tree shows what a node IS, and ambient vs spatial is a property of it.
   sound: SoundIcon, reverbZone: ReverbZoneIcon, footsteps: FootstepsIcon, face: FaceIcon, music: MusicIcon, dialogue: DialogueIcon,
-  particleSystem: ParticlesIcon, forceField: ForceFieldIcon, cloth: ClothIcon, vehicle: VehicleIcon, wheel: WheelIcon, joint: JointIcon, waterVolume: WaterVolumeIcon, fluidVolume: FluidVolumeIcon, occlusionVolume: OcclusionVolumeIcon,
+  particleSystem: ParticlesIcon, spriteEffect: SpriteEffectIcon, forceField: ForceFieldIcon, cloth: ClothIcon, vehicle: VehicleIcon, wheel: WheelIcon, joint: JointIcon, dataBinding: DataBindingIcon, elementModel: ElementModelIcon, pointCloud: PointCloudIcon, splats: SplatsIcon, volumeScan: VolumeScanIcon, video: VideoIcon, waterVolume: WaterVolumeIcon, fluidVolume: FluidVolumeIcon, occlusionVolume: OcclusionVolumeIcon,
   sequence: SequenceIcon,
   camera2D: Camera2DIcon, room2D: Room2DIcon, parallaxLayer: ParallaxLayerIcon,
   characterBody2D: CharacterBody2DIcon, body2D: Collider2DIcon, lightOccluder2D: LightOccluder2DIcon,
-  collider: ColliderIcon, trigger: TriggerIcon, playerSpawn: PlayerSpawnIcon,
+  collider: ColliderIcon, trigger: TriggerIcon, startPoint: StartPointIcon,
 };
 
 /** The glyph a node type is drawn with, UI elements included; undefined for a type with none. */
@@ -70,7 +70,7 @@ export function NodeTypeGlyph({ type, templateId, nodeId, tint: tintProp, classN
   role?: PlainNodeRole
 }) {
   const { templates } = useCleoEngine()
-  // A light's own colour, from the LightTintsProvider over the tree (none over the live game tree).
+  // A light's own colour, from the LightTintsProvider over the tree (none over the live application tree).
   const lightTint = useLightTint(nodeId)
   const tint = tintProp ?? (templateId ? undefined : lightTint)
   const category = templateId ? 'template' : nodeCategoryOf(type)
@@ -114,8 +114,8 @@ export const GraphViewIcon = () => (
   </Glyph>
 );
 
-/** The Game tree toggle: a window with a hierarchy in it, i.e. the tree of the game running in a window. */
-export const GameTreeIcon = () => (
+/** The Application tree toggle: a window with a hierarchy in it, i.e. the tree of the application running in a window. */
+export const AppTreeIcon = () => (
   <Glyph>
     <rect x="2.5" y="3.5" width="19" height="17" rx="2" />
     <path d="M2.5 7.5h19" />
@@ -163,6 +163,9 @@ export function NodeControls({ data }: { data: NodeDescription }) {
     const target = editorScene?.getNodeById(data.id);
     if (target) target.visible = !target.visible;
   };
+
+  // A locked copy's insides (shown while a part is selected) take no edits: no eye, padlock or script button.
+  if (data.inLockedCopy) return null;
 
   return (
     <div className='flex flex-row items-center shrink-0 gap-1 pl-1'>

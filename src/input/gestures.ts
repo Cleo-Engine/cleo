@@ -11,10 +11,11 @@
  * The recognizer is deliberately small. It resolves the ambiguities that actually bite —
  *   * a press that has become a long press can never also become a tap on release,
  *   * a pointer that has travelled past the drag threshold can never become a tap,
- *   * a second finger converts a drag into a pinch rather than producing both,
- *   * a finger lifting out of a pinch ends it without a final frame of garbage delta
- * — and leaves anything more elaborate (rotation, three-finger anything, flick velocity) to game code
- * reading the raw pointer set.
+ *   * a second finger converts a drag into a pinch or a two-finger pan rather than producing both,
+ *   * a finger lifting out of a pinch or a pan ends it without a final frame of garbage delta
+ * — and leaves anything more elaborate (rotation, three-finger anything, flick velocity) to application code
+ * reading the raw pointer set. Pinch and pan are the same two fingers read two ways (their separation and the
+ * point between them), so both can run at once: a view zooms and slides together.
  */
 
 import type { TouchGestureConfig } from "./actionMap";
@@ -45,7 +46,7 @@ export interface TrackedPointer {
 
 /**
  * Everything the recognizer remembers between frames. Carried by the caller rather than held here, so
- * two engines — or a test and a running game — cannot share a half-finished gesture.
+ * two engines — or a test and a running application — cannot share a half-finished gesture.
  */
 export interface GestureState {
     /** Seconds since recognition began. A monotonic clock, not wall time: it advances by `dt`. */
@@ -58,6 +59,12 @@ export interface GestureState {
     pinchStartDistance: number;
     pinchDistance: number;
     pinchActive: boolean;
+    /** The two pointers a pan follows (their ids), null with any other count of fingers down. */
+    panIds: [number, number] | null;
+    /** The point between them where the pan began, and where it was last frame, in CSS pixels. */
+    panStart: [number, number];
+    panLast: [number, number];
+    panActive: boolean;
 }
 
 /** What fired this frame. One-shot flags are true for exactly one frame; the rest are per-frame deltas. */
@@ -73,6 +80,9 @@ export interface GestureOutput {
     /** Separation relative to where the pinch began. 2 means "twice as far apart as at the start". */
     pinchScale: number;
     pinchActive: boolean;
+    /** Movement of the point between two fingers this frame, in CSS pixels. Zero with any other count of fingers. */
+    pan: [number, number];
+    panActive: boolean;
 }
 
 export function createGestureState(): GestureState {
@@ -84,6 +94,10 @@ export function createGestureState(): GestureState {
         pinchStartDistance: 0,
         pinchDistance: 0,
         pinchActive: false,
+        panIds: null,
+        panStart: [0, 0],
+        panLast: [0, 0],
+        panActive: false,
     };
 }
 
@@ -92,6 +106,7 @@ function emptyOutput(): GestureOutput {
         tap: false, doubleTap: false, longPress: false,
         drag: [0, 0], dragActive: false,
         pinch: 0, pinchScale: 1, pinchActive: false,
+        pan: [0, 0], panActive: false,
     };
 }
 
@@ -120,6 +135,10 @@ export function stepTouchGestures(
         pinchStartDistance: state.pinchStartDistance,
         pinchDistance: state.pinchDistance,
         pinchActive: state.pinchActive,
+        panIds: state.panIds ? [state.panIds[0], state.panIds[1]] : null,
+        panStart: [state.panStart[0], state.panStart[1]],
+        panLast: [state.panLast[0], state.panLast[1]],
+        panActive: state.panActive,
     };
     const output = emptyOutput();
 
@@ -197,6 +216,7 @@ export function stepTouchGestures(
     }
 
     stepPinch(next, output, config);
+    stepPan(next, output, config);
 
     if (!output.pinchActive && !multiTouched) {
         const primary = next.pointers.find(p => p.id === next.primaryId);
@@ -246,4 +266,36 @@ function stepPinch(state: GestureState, output: GestureOutput, config: TouchGest
     output.pinchActive = true;
     output.pinchScale = state.pinchStartDistance > 1e-6 ? distance / state.pinchStartDistance : 1;
     output.pinch = previous > 1e-6 ? distance / previous - 1 : 0;
+}
+
+/**
+ * Two-finger pan: the point between two fingers, followed while the SAME two are down. Like pinch it ends the moment
+ * it is not two fingers, and a new pair (a finger lifted and another put down within a frame) starts over rather than
+ * reporting the jump between the two pairs' midpoints. Its threshold is on total travel of that point, as the drag's.
+ */
+function stepPan(state: GestureState, output: GestureOutput, config: TouchGestureConfig): void {
+    if (state.pointers.length !== 2) {
+        state.panIds = null;
+        state.panActive = false;
+        return;
+    }
+    const [a, b] = state.pointers;
+    const mid: [number, number] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+    const same = state.panIds !== null
+        && ((state.panIds[0] === a.id && state.panIds[1] === b.id) || (state.panIds[0] === b.id && state.panIds[1] === a.id));
+    if (!same) {
+        state.panIds = [a.id, b.id];
+        state.panStart = mid;
+        state.panLast = mid;
+        state.panActive = false;
+        return;
+    }
+    const dx = mid[0] - state.panLast[0];
+    const dy = mid[1] - state.panLast[1];
+    state.panLast = mid;
+    if (!state.panActive && Math.hypot(mid[0] - state.panStart[0], mid[1] - state.panStart[1]) > config.dragMinPixels)
+        state.panActive = true;
+    if (!state.panActive) return;
+    output.panActive = true;
+    output.pan = [dx, dy];
 }

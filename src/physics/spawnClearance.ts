@@ -4,7 +4,7 @@ import {
     clipSegmentToPlanes, closestSegmentSegment, dot3, quatMultiplyTuple, quatRotateTuple, sub3,
 } from "../core/math";
 
-// WILL IT FIT: whether a template, made at a spot, would start inside something solid. A Player Spawn asks it
+// WILL IT FIT: whether a template, made at a spot, would start inside something solid. A Start Point asks it
 // while it is edited (Studio's scene builds no bodies, so the physics world has nothing to query) and once more
 // as it spawns (a parsed scene's bodies are built at the first physics step, which has not run yet). So it reads
 // node data, not bodies: the template's colliders from its JSON, the scene's from its Collider nodes and

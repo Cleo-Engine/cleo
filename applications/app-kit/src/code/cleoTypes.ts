@@ -16,31 +16,12 @@ import { PROJECT_TYPES_REL, getProjectTypes, subscribeProjectTypes } from './pro
 /** One declaration file, at the path it must live at for module resolution to find it. */
 export type TypeFile = { rel: string; content: string }
 
-// Counting up to applications/node_modules (the workspace root's, where npm links `cleo`): code -> src -> app-kit -> applications.
-// The path runs through the `cleo` symlink into ../dist, which Vite's glob follows; the URLs it emits
-// are the real ../dist ones, which is why vite.config.ts widens server.fs.allow to the repo root.
-//
-// This replaces webpack's require.context. Two things about it are load-bearing:
-//   - `exhaustive`, because import.meta.glob skips **/node_modules/** without it, and this glob is
-//     aimed squarely inside node_modules;
-//   - the pattern spells the whole path out instead of using the `base` option, which would have given
-//     the './core/base64.d.ts' keys require.context used to. `base` is broken on Windows: Vite resolves
-//     it with posix.resolve, and a 'D:/...' importer directory does not start with '/', so posix
-//     prepends the cwd and the glob goes looking under '/Users/.../studio/D:/...'. It matches nothing,
-//     silently. Hence PREFIX below rather than a leading-'./' strip.
-const PREFIX = '../../../node_modules/cleo/';
-
-const engineDeclarations = import.meta.glob('../../../node_modules/cleo/**/*.d.ts', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-  exhaustive: true,
-}) as Record<string, string>;
-
-// A silently empty tree is exactly the failure this file exists to prevent: every engine type quietly
-// degrades to `any` and nothing else says so.
-if (import.meta.env.DEV && Object.keys(engineDeclarations).length === 0)
-  console.error('[cleo] No engine declarations found. Run `npm run build` at the repo root.');
+// The declarations themselves (engineDeclarations.ts) load on first use, never with Studio: they are about nine
+// hundred files, a quarter of every module Studio's page fetched to open, and a dev start rewrites all of them
+// (`npm run watch:types`) while that page is loading.
+let declarations: Promise<{ files: Record<string, string>; prefix: string }> | null = null
+const engineDeclarations = () =>
+  (declarations ??= import('./engineDeclarations').then(m => ({ files: m.engineDeclarations, prefix: m.DECLARATIONS_PREFIX })))
 
 /** The workspace tree is gathered from a glob of .d.ts files, so it carries no manifest of its own; this
  *  is what makes a bare `import … from 'cleo'` resolve inside it. (The real dist/package.json does have
@@ -52,12 +33,13 @@ const CLEO_PACKAGE_JSON = JSON.stringify({ name: 'cleo', version: '1.0.0', types
  * tree goes under a real `node_modules/cleo` so plain Node resolution applies and F12 walks it for real.
  * Declarations only -- the workspace is types-only, dist/cleo.js is not copied.
  */
-export function workspaceTypeFiles(): TypeFile[] {
+export async function workspaceTypeFiles(): Promise<TypeFile[]> {
   const files: TypeFile[] = [{ rel: 'node_modules/cleo/package.json', content: CLEO_PACKAGE_JSON }];
 
-  for (const key of Object.keys(engineDeclarations)) {
-    const rel = key.slice(PREFIX.length);
-    files.push({ rel: `node_modules/cleo/${rel}`, content: engineDeclarations[key] });
+  const { files: declared, prefix } = await engineDeclarations();
+  for (const key of Object.keys(declared)) {
+    const rel = key.slice(prefix.length);
+    files.push({ rel: `node_modules/cleo/${rel}`, content: declared[key] });
   }
 
   // Referenced explicitly from the generated tsconfig "include": a dot-directory is not matched by "**/*.ts".
@@ -67,6 +49,15 @@ export function workspaceTypeFiles(): TypeFile[] {
 }
 
 let loaded = false;
+let engineLibs: Promise<void> = Promise.resolve();
+
+/**
+ * Settles once the engine's declarations are in Monaco (they load after the editor opens, see `loadCleoTypes`). A
+ * check that reads diagnostics at once awaits it, or every `cleo` import would read as unresolved.
+ */
+export function cleoTypesLoaded(): Promise<void> {
+  return engineLibs;
+}
 
 /** Idempotent -- safe to call every time the script editor mounts. */
 export function loadCleoTypes(monaco: typeof Monaco): void {
@@ -86,12 +77,15 @@ export function loadCleoTypes(monaco: typeof Monaco): void {
   applyProjectTypes();
   subscribeProjectTypes(applyProjectTypes);
 
-  for (const key of Object.keys(engineDeclarations)) {
-    const rel = key.slice(PREFIX.length);
-    // Re-homed at the URI each file would have inside node_modules, so relative imports between engine
-    // files resolve exactly as they do for Studio's real dependency.
-    defaults.addExtraLib(engineDeclarations[key], `file:///node_modules/cleo/${rel}`);
-  }
+  // The engine's tree a moment after the editor opens: until it has loaded, `cleo` imports read as unresolved.
+  engineLibs = engineDeclarations().then(({ files, prefix }) => {
+    for (const key of Object.keys(files)) {
+      const rel = key.slice(prefix.length);
+      // Re-homed at the URI each file would have inside node_modules, so relative imports between engine
+      // files resolve exactly as they do for Studio's real dependency.
+      defaults.addExtraLib(files[key], `file:///node_modules/cleo/${rel}`);
+    }
+  });
   defaults.addExtraLib(CLEO_PACKAGE_JSON, 'file:///node_modules/cleo/package.json');
 
   // Ambient, so its location is irrelevant -- being in the program is what counts.

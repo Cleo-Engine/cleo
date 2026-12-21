@@ -1,23 +1,23 @@
-// A published game's page (the player's index.html) with its splash written in: the same screen the engine then
-// drives (cleoLook.ts), so the first paint, before any script has loaded, already shows the game's name and version
-// in Cleo's look, or the look the project's settings give. Plain strings, no DOM and no imports beyond cleoLook: the
-// player's build fills the template with the defaults (vite.player.config.ts), and Studio's Publish fills it again
-// for each game.
+// A published application's page (the player's index.html) with its splash written in: the same screen the engine then
+// drives (cleoLook.ts), so the first paint, before any script has loaded, already shows the application's name and
+// version in Cleo's look, or the look the project's settings give. Plain strings, no DOM and no imports beyond
+// cleoLook: the player's build fills the template with the defaults (vite.player.config.ts), and Studio's Publish fills
+// it again for each application.
 //
 // The template marks two regions, refilled in place each time (so filling is idempotent):
-//   <!--CLEO_SPLASH_HEAD--> … <!--/CLEO_SPLASH_HEAD-->   the screens' styles and window.CLEO_GAME_INFO
+//   <!--CLEO_SPLASH_HEAD--> … <!--/CLEO_SPLASH_HEAD-->   the screens' styles and window.CLEO_APP_INFO
 //   <!--CLEO_SPLASH--> … <!--/CLEO_SPLASH-->             the start-up screen, #cleo-loading
 
 import { cleoFontFace, cleoScreenCss, cleoScreenRootHtml, escapeHtml, lookFromStyle, type LookStyle } from './cleoLook';
 
-/** Where a published game serves Cleo's logo and its pixelated copy (Publish writes them). */
+/** Where a published application serves Cleo's logo and its pixelated copy (Publish writes them). */
 export const CLEO_LOGO_FILES = { logo: 'cleo/logo.png', logoPixels: 'cleo/logo-pixel.png' } as const;
 
-/** Where a published game serves the brand typeface, Outfit (the wordmarks'), and its licence (Publish writes them). */
+/** Where a published application serves the brand typeface, Outfit (the wordmarks'), and its licence (Publish writes them). */
 export const CLEO_BRAND_FONT = { font: 'cleo/outfit.ttf', license: 'cleo/outfit-OFL.txt' } as const;
 
 /** One intro card as the page carries it: images as URLs. */
-export interface GamePageCard {
+export interface AppPageCard {
     image?: string;
     text?: string;
     background?: string;
@@ -25,14 +25,14 @@ export interface GamePageCard {
     fade?: number;
 }
 
-/** What a game's page says about it: `window.CLEO_GAME_INFO`. */
-export interface GamePageInfo {
+/** What an application's page says about it: `window.CLEO_APP_INFO`. */
+export interface AppPageInfo {
     name: string;
     version: string;
     /** The loading screen's style from the project's settings, images as URLs. */
     style?: LookStyle;
-    /** The intro cards the project's settings play as the game starts. */
-    cards?: GamePageCard[];
+    /** The intro cards the project's settings play as the application starts. */
+    cards?: AppPageCard[];
     /** Whether the "Made with Cleo Engine" card comes first. */
     madeWithCleo?: boolean;
 }
@@ -48,20 +48,20 @@ function scriptJson(value: unknown): string {
 }
 
 /**
- * The two regions' contents for a game: its splash's styles (with the brand typeface from `font`) and info, and the
+ * The two regions' contents for an application: its splash's styles (with the brand typeface from `font`) and info, and the
  * start-up screen.
  */
-export function gamePageSplash(info: GamePageInfo, logo: { logo: string; logoPixels: string } = CLEO_LOGO_FILES,
+export function appPageSplash(info: AppPageInfo, logo: { logo: string; logoPixels: string } = CLEO_LOGO_FILES,
     font: string = CLEO_BRAND_FONT.font): { head: string; body: string } {
     const { look } = lookFromStyle(info.style ?? {}, info, logo);
-    const pageInfo: GamePageInfo = {
+    const pageInfo: AppPageInfo = {
         name: info.name, version: info.version, style: info.style ?? {}, cards: info.cards ?? [], madeWithCleo: !!info.madeWithCleo,
     };
     return {
         head: `<style id="cleo-screen-style">${cleoScreenCss()}</style>\n`
             + `<style id="cleo-screen-font" data-url="${escapeHtml(font)}">${cleoFontFace(font)}</style>\n`
             + `<link rel="preload" href="${escapeHtml(font)}" as="font" type="font/ttf" crossorigin>\n`
-            + `<script>window.CLEO_GAME_INFO = ${scriptJson(pageInfo)};</script>`,
+            + `<script>window.CLEO_APP_INFO = ${scriptJson(pageInfo)};</script>`,
         // The logo sweeps until the engine knows any progress, as Studio's own pre-bundle splash does.
         body: cleoScreenRootHtml(look, { id: 'cleo-loading', sweep: true, stage: 'Loading…', fixed: true }),
     };
@@ -75,9 +75,9 @@ function fillRegion(html: string, begin: string, end: string, content: string): 
     return html.slice(0, a + begin.length) + content + html.slice(b);
 }
 
-/** A page template with the game's splash written into its two regions. */
-export function fillGamePage(html: string, info: GamePageInfo, logo?: { logo: string; logoPixels: string }, font?: string): string {
-    const { head, body } = gamePageSplash(info, logo, font);
+/** A page template with the application's splash written into its two regions. */
+export function fillAppPage(html: string, info: AppPageInfo, logo?: { logo: string; logoPixels: string }, font?: string): string {
+    const { head, body } = appPageSplash(info, logo, font);
     return fillRegion(fillRegion(html, HEAD_BEGIN, HEAD_END, head), BODY_BEGIN, BODY_END, body);
 }
 

@@ -27,11 +27,11 @@ export declare class SoundNode extends Node {
   /** Plays when Play On Start is set. */
   onStart(): void;
 }
-export declare const Game: { loadScene(name: string): void };
+export declare const App: { loadScene(name: string): void };
 `;
 const DECORATORS = `export declare function child(name: string): any;
 export declare function onEvent(name: string | readonly string[]): any;`;
-const SCRIPT = `import { Node, LightNode, Game } from 'cleo'
+const SCRIPT = `import { Node, LightNode, App } from 'cleo'
 import { child, onEvent } from 'cleo/decorators'
 
 class Helper {}
@@ -50,7 +50,7 @@ export default class Player extends Node {
     this.position
     this.speed
     this.jump()
-    Game.loadScene('x')
+    App.loadScene('x')
   }
 
   jump() {}
@@ -126,7 +126,7 @@ describe('semantic tokens', () => {
     expect(styleOf('Player')).toBe('class.declaration');
     expect(styleOf('play')).toBe('method.engine');
     expect(styleOf('position')).toBe('property.engine');
-    expect(styleOf('Game', '    Game')).toBe('variable.engine.readonly');
+    expect(styleOf('App', '    App')).toBe('variable.engine.readonly');
     expect(styleOf('loadScene')).toBe('method.engine');
     expect(styleOf('Math')).toBe('variable.lib');
     expect(styleOf('max')).toBe('method.lib');
@@ -212,7 +212,7 @@ describe('cursor context', () => {
     expect(lamp).toMatchObject({ callee: 'child', decorator: true, engine: true, text: 'Lamp' });
     expect(SCRIPT.slice(lamp!.start, lamp!.end)).toBe('Lamp');
     const scene = cursorContext(ts, prog, file, at("loadScene('"), EDITOR_ORIGINS, HANDLERS).string;
-    expect(scene).toMatchObject({ callee: 'loadScene', receiver: 'Game', engine: true });
+    expect(scene).toMatchObject({ callee: 'loadScene', receiver: 'App', engine: true });
     expect(scene!.pick).toBeUndefined();
   });
 

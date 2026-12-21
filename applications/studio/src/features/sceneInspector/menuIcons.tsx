@@ -9,6 +9,9 @@ export const SwapIcon = () => (<Glyph><path d='M8 20V5' /><path d='M4.5 8.5 8 5l
 /** Group under new node: a frame round two boxes. */
 export const GroupIcon = () => (<Glyph><rect x='3' y='3' width='18' height='18' rx='2' strokeDasharray='3 2.5' /><rect x='7' y='7' width='5' height='5' rx='1' /><rect x='12' y='12' width='5' height='5' rx='1' /></Glyph>);
 
+/** Select the parent: an arrow up (the scene tree's selected row, in its parent's guide column). */
+export const ParentArrowIcon = () => (<Glyph strokeWidth='2.4'><path d='M12 21V4' /><path d='M5.5 10.5 12 4l6.5 6.5' /></Glyph>);
+
 /** Move to top level: an arrow up to a bar. */
 export const TopLevelIcon = () => (<Glyph><path d='M5 4h14' /><path d='M12 20V8' /><path d='M7.5 12.5 12 8l4.5 4.5' /></Glyph>);
 

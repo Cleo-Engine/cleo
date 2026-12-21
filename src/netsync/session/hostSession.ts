@@ -19,7 +19,7 @@ import {
 } from './messages';
 
 export interface HostSessionOptions {
-    /** Hash of the game content (see hashContent); a peer with a different one is refused. */
+    /** Hash of the application content (see hashContent); a peer with a different one is refused. */
     contentHash: string;
     /** Simulation rate, Hz. Default 30. */
     tickRate?: number;
@@ -184,7 +184,7 @@ export class HostSession extends TypedEmitter<HostSessionEvents> {
             return;
         }
         if (hello.contentHash !== this.contentHash) {
-            this._refuse(link, 'content', 'peer and host run different game content');
+            this._refuse(link, 'content', 'peer and host run different application content');
             return;
         }
         const denied = this._authorize?.(hello) ?? null;

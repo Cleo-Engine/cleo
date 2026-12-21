@@ -51,7 +51,7 @@ export function CreatorReadOnlyBar({ kind, id }: { kind: Kind; id: string }) {
           : 'From Cleo Creator: it follows every publish there, so it is not saved here.'}
       </span>
       <Button size='sm' variant='subtle' className='shrink-0 flex items-center gap-1' onClick={duplicate}
-        title='Make a project copy of it, in your game folders, and open it: the copy is yours to edit'>
+        title='Make a project copy of it, in your application folders, and open it: the copy is yours to edit'>
         <span className='w-3.5 h-3.5'><CopyIcon /></span>Duplicate to edit
       </Button>
     </div>

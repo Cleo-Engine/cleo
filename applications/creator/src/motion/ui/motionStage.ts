@@ -30,7 +30,7 @@ export interface RiggingBuild {
 
 // The Motion Creator's preview stage: the character on a floor under the sun, playing whatever the panels
 // last baked -- the whole motion, or one pose held while it is being edited. The clip goes through the
-// engine's own animator, the same path Studio and a published game play it with.
+// engine's own animator, the same path Studio and a published application play it with.
 //
 // Every frame (its own rAF) it also carries the character's unskinned parts with the bones they hang
 // from. The skeleton over the character -- the handles you pose it by -- is the puppet layer's

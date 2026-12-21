@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { dataReady, readThisExample } from '@tools/exampleKit/testKit';
 import { layerByName } from '@engine/physics/collisionLayers';
 // The whole engine: it registers itself as the scripts' 'cleo' module, so the demo's scripts run headless.
-import { Scene, CleoEngine, ControllerNode, AISystem, NavGraph2D, parseNavGraph2D, EDGE_JUMP, setGameHost, SaveGame, setSaveStore, createMemorySaveStore, parseRuntimeScene, resetSaveSession } from 'cleo';
+import { Scene, CleoEngine, ControllerNode, AISystem, NavGraph2D, parseNavGraph2D, EDGE_JUMP, setAppHost, Saves, setSaveStore, createMemorySaveStore, parseRuntimeScene, resetSaveSession } from 'cleo';
 import type { CharacterBody2DNode } from 'cleo';
 import { fakeInput } from '@engine-tests/helpers/fakeInput';
-import { injectSaveFields } from '@studio/features/publish/buildGameData';
+import { injectSaveFields } from '@studio/features/publish/buildAppData';
 import type { FakeInput } from '@engine-tests/helpers/fakeInput';
 import { registerTemplates, clearTemplates } from '@engine/core/scene/templates';
 import { setUIStrings, setUILocale, resetUILocale, setUITextScale } from '@engine/core/scene/nodes/ui/uiStrings';
@@ -490,7 +490,7 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         // The host a running game has: every visit is built from the authored scene through the save session.
         const store = createMemorySaveStore();
         resetSaveSession();
-        setSaveStore(store, { gameVersion: 0 });
+        setSaveStore(store, { appVersion: 0 });
         const prevEngine = (CleoEngine as any)._instance;
         const engine: any = { scene: null, timeSinceStart: 0 };
         (CleoEngine as any)._instance = engine;
@@ -508,7 +508,7 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             scene.start();
             return scene;
         };
-        setGameHost({ loadScene: () => { build(); }, currentSceneName: () => 'Duskwell', sceneNames: () => ['Duskwell'] });
+        setAppHost({ loadScene: () => { build(); }, currentSceneName: () => 'Duskwell', sceneNames: () => ['Duskwell'] });
         const settle = () => new Promise(resolve => setTimeout(resolve, 20));
         // A pickup is told by where it stands: one taken is gone, and the next of its name moves up.
         const at = (scene: Scene, ref: Ref) => [...nthIn(scene, ref).worldPosition] as number[];
@@ -542,7 +542,7 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             take(scene, player, second);
             expect(player.diamonds).toBe(2);
 
-            await SaveGame.load('auto');
+            await Saves.load('auto');
             scene = engine.scene;
             player = scene.findNode('Player') as any;
             run(scene, 0.1);
@@ -559,7 +559,7 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             expect((scene.findNode('Title') as any).isOpen).toBe(false);
             scene.stop?.();
         } finally {
-            setGameHost(null);
+            setAppHost(null);
             setSaveStore(null);
             resetSaveSession();
             (CleoEngine as any)._instance = prevEngine;

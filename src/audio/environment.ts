@@ -7,7 +7,7 @@ import { dbToGain } from './mixerConfig';
 /**
  * The place's reverb, as Web Audio: the stage the environment aux (mixerConfig.ts `role: 'environment'`) runs before
  * its own inserts. Live on howler's context; in a movie's mixdown on the offline one, from the same params, so a
- * render rings as the game did.
+ * render rings as the application did.
  *
  *     input -> pre-delay -> convolver A -> gain A --+-> damping (low-pass) -> wet -> output
  *                       `-> convolver B -> gain B --'

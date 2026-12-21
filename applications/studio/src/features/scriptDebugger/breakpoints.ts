@@ -1,10 +1,10 @@
 // The project's script breakpoints: set in the script editor's gutter, listed in the Debugger panel, sent
-// to the game window by the debugger (debugController.ts) when it plays in a window.
+// to the application window by the debugger (debugController.ts) when it plays in a window.
 //
 // Per project (they name the project's scripts) and per machine (a debugging session is a person's, not
 // the project's): localStorage under the project's prefix, never in a project file or bundle. Keyed by
 // module id — the script's path — which is also what its runtime URL names (cleo-script:///Player/Hero.ts),
-// so a breakpoint survives the script being reopened, and follows the path the game runs it under.
+// so a breakpoint survives the script being reopened, and follows the path the application runs it under.
 
 import { useSyncExternalStore } from 'react';
 import { lsKey, LS_KEYS } from '../../utils/lsScope';

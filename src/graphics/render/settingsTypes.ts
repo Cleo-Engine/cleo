@@ -366,9 +366,9 @@ export interface RenderSettings {
      */
     foliageShadowDistance?: number;
     /**
-     * Run the render clock at the game's time scale: at ×2 the wind, the clouds' drift, fog, flicker, water
+     * Run the render clock at the application's time scale: at ×2 the wind, the clouds' drift, fog, flicker, water
      * ripples and custom materials' `u_time` all go twice as fast, so a sped-up day reads as a time-lapse.
-     * Paused keeps real time. Off (or absent) = real time whatever the game's speed.
+     * Paused keeps real time. Off (or absent) = real time whatever the application's speed.
      */
     effectsFollowTimeScale?: boolean;
     /**
@@ -402,6 +402,13 @@ export interface RenderSettings {
      * see particles/particleLod.ts). 2 keeps full detail twice as far; 0.5 thins effects sooner.
      */
     particleLodDistanceScale: number;
+    /**
+     * Levels added to the detail every streamed texture asks for (graphics/streaming/textureStreamer.ts): 1 reads
+     * each a level softer (a quarter of the memory), -1 a level sharper than the screen needs. Set by the quality tier.
+     */
+    textureDetailBias?: number;
+    /** Megabytes streamed textures may hold on the GPU; 0 (the default) picks 512, or 192 on phones and tablets. */
+    textureBudgetMB?: number;
     foliageDensityFalloff: number;
     foliageCellSize: number;
     terrainLodEnabled: boolean;
@@ -536,6 +543,8 @@ export interface QualityTier {
     shadowFilterRadius: number;
     /** Particle LOD distance multiplier (see RenderSettings.particleLodDistanceScale). */
     particleLodDistanceScale: number;
+    /** Streamed texture detail (see RenderSettings.textureDetailBias). */
+    textureDetailBias: number;
     bloomEnabled: boolean;
     motionBlurEnabled: boolean;
     taaEnabled: boolean;
@@ -563,7 +572,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         weatherShelterEnabled: true, weatherShelterResolution: 2048, precipitationDensity: 1,
         shadowMapResolution: 4096, shadowCascades: 4, shadowFilterMode: 1, shadowFilterRadius: 2.0,
         bloomEnabled: true, motionBlurEnabled: true, taaEnabled: true, fxaaEnabled: false,
-        particleLodDistanceScale: 1.5,
+        particleLodDistanceScale: 1.5, textureDetailBias: 0,
     },
     high: {
         renderScale: 1.0,
@@ -576,7 +585,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         weatherShelterEnabled: true, weatherShelterResolution: 1024, precipitationDensity: 1,
         shadowMapResolution: 2048, shadowCascades: 3, shadowFilterMode: 0, shadowFilterRadius: 1.0,
         bloomEnabled: true, motionBlurEnabled: true, taaEnabled: true, fxaaEnabled: false,
-        particleLodDistanceScale: 1,
+        particleLodDistanceScale: 1, textureDetailBias: 0,
     },
     medium: {
         renderScale: 1.0,
@@ -592,7 +601,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         // Kept at medium: one fullscreen resolve is cheap next to what this tier already spends on
         // clouds and shadows, and aliasing is the most visible artefact left at a reduced tier.
         bloomEnabled: true, motionBlurEnabled: false, taaEnabled: true, fxaaEnabled: false,
-        particleLodDistanceScale: 0.75,
+        particleLodDistanceScale: 0.75, textureDetailBias: 0,
     },
     low: {
         renderScale: 0.75,
@@ -605,7 +614,7 @@ export const QUALITY_TIERS: Record<Exclude<QualityPreset, 'custom'>, QualityTier
         weatherShelterEnabled: false, weatherShelterResolution: 512, precipitationDensity: 0.4,
         shadowMapResolution: 1024, shadowCascades: 2, shadowFilterMode: 0, shadowFilterRadius: 0.0,
         bloomEnabled: false, motionBlurEnabled: false, taaEnabled: false, fxaaEnabled: true,
-        particleLodDistanceScale: 0.5,
+        particleLodDistanceScale: 0.5, textureDetailBias: 1,
     },
 };
 

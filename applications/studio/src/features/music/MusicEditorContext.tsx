@@ -7,6 +7,7 @@ import { useHistory } from '../HistoryContext'
 import type { MusicAsset } from '../../utils/musicAssets'
 import { ClickScheduler } from './clickScheduler'
 import { metronomeTicks } from './previewClicks'
+import { draftMap } from '../recovery/sessionDrafts'
 
 // The music tab's working copy: edited here (every change an undo step; drags coalesce), saved back into the library by
 // Ctrl+S, which re-embeds it into the Music nodes that link it. A preview player plays the working copy as it is,
@@ -20,16 +21,20 @@ import { metronomeTicks } from './previewClicks'
 /** What a working copy is compared by: its name and its music. */
 const contentOf = (a: MusicAsset): string => JSON.stringify([a.name, a.music])
 
-/** What is selected in the arrangement, for the Properties cards. Event-track events by their keys (eventEdit.ts). */
+/**
+ * What is selected in the arrangement, for the Properties cards. Event-track events by their keys (eventEdit.ts). Ctrl +
+ * click picks several sections, or several tempo and meter changes: `ids` lists them all (the one the cards show among
+ * them), and is absent while there is one.
+ */
 export type MusicSelection =
-  | { kind: 'section'; id: string }
+  | { kind: 'section'; id: string; ids?: string[] }
   | { kind: 'stem'; id: string }
   | { kind: 'stinger'; id: string }
   | { kind: 'event'; keys: string[] }
-  /** A tempo change in the tempo lane, by its beat (0: the opening tempo). */
-  | { kind: 'tempo'; beat: number }
+  /** A tempo change in the tempo lane, by its beat (0: the opening tempo); `ids` the lane's markers (`tempo:<beat>`, `meter:<bar>`). */
+  | { kind: 'tempo'; beat: number; ids?: string[] }
   /** A meter change in the tempo lane, by its bar (1: the opening meter). */
-  | { kind: 'meter'; bar: number }
+  | { kind: 'meter'; bar: number; ids?: string[] }
   | null
 
 /** The divisions of a beat events snap to: whole beats to eighths of a beat (32nd notes in 4/4), triplets too. */
@@ -108,7 +113,8 @@ export function MusicEditorProvider({ children }: { children: React.ReactNode })
   const tabsRef = useRef(tabs)
   tabsRef.current = tabs
   /** Unsaved working copies by music id, so leaving the tab and coming back does not reload the library's copy. */
-  const workingCopiesRef = useRef(new Map<string, MusicAsset>())
+  // The tabs' drafts (recovery/sessionDrafts.ts), which crash recovery copies too.
+  const workingCopiesRef = useRef(draftMap<MusicAsset>('music'))
   /** What each piece of music was when it was last read from the library or saved (contentOf), to tell an edit from none. */
   const savedRef = useRef(new Map<string, string>())
 

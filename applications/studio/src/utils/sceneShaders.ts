@@ -6,18 +6,18 @@
 // Why: on WebGPU a pipeline's shader compiles when the pipeline is made. On Electron 31, whose Windows runtime had
 // no dxcompiler.dll, Chromium's D3D12 backend compiled the big ones with FXC for seconds each (the Sketch project's
 // pencil screen material took 45 s); Electron 45 ships DXC, many times faster, but a cold compile still takes a
-// while. Built while the project was already open, a material popped in late, and the game camera's effect arrived
-// well into Play.
+// while. Built while the project was already open, a material popped in late, and the application camera's effect
+// arrived well into Play.
 //
 // What the scene can SPAWN is drawn with it too (`spawnables`, mounted by spawnWarmup.ts): a template only a script
-// instantiates met its shaders the frame it first appeared, and the Sandbox's first shot froze the game for seconds
-// while its muzzle flash's particles and its bullet hole's decal compiled.
+// instantiates met its shaders the frame it first appeared, and the Sandbox's first shot froze the application for
+// seconds while its muzzle flash's particles and its bullet hole's decal compiled.
 //
 // Only what the PROJECT uses, though, never the engine's every shader: Studio's engine boots with its core and
 // editor programs alone (`lazyPrograms`), each scene's own are linked before it parses (`ensureScenePrograms`), and
-// of the effects a game can switch on in play the sweep prepares those on in the settings and those the project's
-// scripts name (`effects`). Anything else (an effect turned on in the settings panel, a node type added) builds
-// when it is first drawn: off the main thread where the draw can wait a few frames.
+// of the effects an application can switch on in play the sweep prepares those on in the settings and those the
+// project's scripts name (`effects`). Anything else (an effect turned on in the settings panel, a node type added)
+// builds when it is first drawn: off the main thread where the draw can wait a few frames.
 
 import { CustomMaterial, mountSpawnWarmup, createProgramUsage, usageFromSceneJson, usageFromRenderSettings,
          usageFromScriptSources, castsShadows, type Scene, type RenderSettings, type SwitchableEffect } from 'cleo'

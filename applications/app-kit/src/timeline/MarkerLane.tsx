@@ -31,6 +31,13 @@ export interface MarkerLaneProps {
   snap?: (id: string, t: number) => number;
   /** A marker let go at `t` (as `snap` gave it): one call per drag. */
   onMove?: (id: string, t: number) => void;
+  /**
+   * A selected marker dragged with the others selected: each let go at its own `t`, moved by the same time and snapped
+   * on its own. One call per drag, in place of `onMove`. Absent: a drag moves the one pressed.
+   */
+  onMoveMany?: (moves: readonly { id: string; t: number }[]) => void;
+  /** A press on a marker let go without dragging, after `onSelect`: e.g. narrow a selection of several to it. */
+  onMarkerClick?: (id: string, event: PointerEvent) => void;
   /** A click on an empty spot of row `row`, at `t`. */
   onAdd?: (t: number, row: number) => void;
   /** The inline editor committed `text` for a marker. */
@@ -43,23 +50,28 @@ export interface MarkerLaneProps {
   editRequest?: { id: string } | null;
   /** The marker shown selected (its chip outlined), e.g. the one Properties edits. */
   selectedId?: string | null;
-  /** A marker pressed: select it (a drag that follows still moves it). */
-  onSelect?: (id: string) => void;
+  /** Every marker shown selected, for a selection of several (Ctrl + click). */
+  selectedIds?: readonly string[];
+  /** A marker pressed: select it (a drag that follows still moves it). `event` says whether Ctrl / Cmd adds it. */
+  onSelect?: (id: string, event: React.PointerEvent | React.MouseEvent) => void;
   className?: string;
 }
 
 /**
  * A lane of markers at points of a timeline, in one or more rows: a piece of music's tempo and meter changes, cue points.
- * Click a marker to select it, drag it to move it (drawn where `snap` puts it, committed on release), double-click one
- * to edit its value inline, click an empty spot to add one there, right-click either for a menu. Sits inside the scrolled content, under a
+ * Click a marker to select it (Ctrl / Cmd + click adds it or takes it out), drag it to move it (drawn where `snap` puts
+ * it, committed on release; with `onMoveMany` the selection moves with it), double-click one to edit its value inline,
+ * click an empty spot to add one there, right-click either for a menu. Sits inside the scrolled content, under a
  * TimeRuler with the same `pxPerSec` and `gutter`.
  */
 export function MarkerLane({
-  markers, pxPerSec, gutter = 0, height = 22, rows = 1, snap, onMove, onAdd, onEdit, onMarkerMenu, onLaneMenu, editRequest,
-  selectedId, onSelect, className,
+  markers, pxPerSec, gutter = 0, height = 22, rows = 1, snap, onMove, onMoveMany, onMarkerClick, onAdd, onEdit, onMarkerMenu,
+  onLaneMenu, editRequest, selectedId, selectedIds, onSelect, className,
 }: MarkerLaneProps) {
+  const isSelected = (id: string) => selectedId === id || !!selectedIds?.includes(id);
   const laneRef = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<{ id: string; t: number } | null>(null);
+  /** Where each marker being dragged is drawn, by id. */
+  const [drag, setDrag] = useState<Record<string, number> | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   useEffect(() => { if (editRequest && onEdit) setEditing(editRequest.id); }, [editRequest]);
   const rowHeight = height / Math.max(1, rows);
@@ -74,12 +86,29 @@ export function MarkerLane({
   const onMarkerDown = (m: LaneMarker, e: React.PointerEvent) => {
     if (e.button !== 0 || editing) return;
     e.stopPropagation();
-    onSelect?.(m.id);
-    if (m.locked || !onMove) return;
-    const at = (dx: number) => { const t = Math.max(0, m.t + dx / pxPerSec); return snap ? snap(m.id, t) : t; };
+    // The selection rule every timeline shares (timelineNavigation's pressSelection): a press on a selected marker drags
+    // the selection with it, Ctrl / Cmd adds an unselected one to it first, and takes a selected one out (no drag then).
+    const additive = e.ctrlKey || e.metaKey;
+    const was = isSelected(m.id);
+    onSelect?.(m.id, e);
+    const movable = !m.locked && !!onMove && !(additive && was);
+    const group = movable && onMoveMany && (was || additive)
+      ? markers.filter(x => x.id !== m.id && !x.locked && isSelected(x.id)) : [];
+    const place = (x: LaneMarker, t: number) => { const c = Math.max(0, t); return snap ? snap(x.id, c) : c; };
+    const movesAt = (dx: number) => {
+      const t = place(m, m.t + dx / pxPerSec);
+      return [{ id: m.id, t }, ...group.map(x => ({ id: x.id, t: place(x, x.t + t - m.t) }))];
+    };
     startPointerDrag(e, {
-      onMove: dx => setDrag({ id: m.id, t: at(dx) }),
-      onEnd: (moved, ev) => { setDrag(null); if (moved) onMove(m.id, at(ev.clientX - e.clientX)); },
+      onMove: dx => { if (movable) setDrag(Object.fromEntries(movesAt(dx).map(v => [v.id, v.t]))); },
+      onEnd: (moved, ev) => {
+        setDrag(null);
+        if (!moved) { onMarkerClick?.(m.id, ev); return; }
+        if (!movable) return;
+        const moves = movesAt(ev.clientX - e.clientX);
+        if (group.length && onMoveMany) onMoveMany(moves);
+        else onMove?.(m.id, moves[0].t);
+      },
     });
   };
 
@@ -91,16 +120,17 @@ export function MarkerLane({
         <div key={i} className='pointer-events-none absolute inset-x-0 border-t border-border-subtle/60' style={{ top: (i + 1) * rowHeight }} />
       ))}
       {markers.map(m => {
-        const t = drag?.id === m.id ? drag.t : m.t;
+        const dragged = drag?.[m.id] !== undefined;
+        const t = dragged ? drag![m.id] : m.t;
         const color = m.color ?? 'rgb(var(--accent))';
         const top = (m.row ?? 0) * rowHeight;
         return (
           <div key={m.id} title={m.title ?? m.label}
-            className={cn('absolute flex items-center', m.locked ? 'cursor-default' : 'cursor-ew-resize', drag?.id === m.id && 'z-10')}
+            className={cn('absolute flex items-center', m.locked ? 'cursor-default' : 'cursor-ew-resize', dragged && 'z-10')}
             style={{ left: timeToX(t, pxPerSec, gutter), top, height: rowHeight }}
             onPointerDown={e => onMarkerDown(m, e)}
             onDoubleClick={e => { if (onEdit && m.edit !== undefined) { e.stopPropagation(); setEditing(m.id); } }}
-            onContextMenu={e => { if (onMarkerMenu) { e.stopPropagation(); onSelect?.(m.id); onMarkerMenu(m.id, e); } }}>
+            onContextMenu={e => { if (onMarkerMenu) { e.stopPropagation(); onSelect?.(m.id, e); onMarkerMenu(m.id, e); } }}>
             <span className='h-full w-[2px] shrink-0' style={{ background: color }} />
             {editing === m.id ? (
               <input autoFocus defaultValue={m.edit} className='ml-0.5 w-14 rounded-sm bg-control px-0.5 text-ui-2xs text-fg outline-none'
@@ -114,8 +144,8 @@ export function MarkerLane({
             ) : (
               <span className='ml-px whitespace-nowrap rounded-r-sm px-1 text-ui-2xs leading-none text-fg'
                 style={{
-                  background: `color-mix(in srgb, ${color} ${selectedId === m.id ? 55 : 28}%, transparent)`,
-                  boxShadow: selectedId === m.id ? `inset 0 0 0 1px ${color}` : undefined,
+                  background: `color-mix(in srgb, ${color} ${isSelected(m.id) ? 55 : 28}%, transparent)`,
+                  boxShadow: isSelected(m.id) ? `inset 0 0 0 1px ${color}` : undefined,
                 }}>{m.label}</span>
             )}
           </div>

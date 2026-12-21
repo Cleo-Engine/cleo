@@ -1,16 +1,16 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { packGameBin } from '../src/features/publish/pack';
-import { unpackGameBin } from '../src/player/unpack';
+import { packDataBin } from '../src/features/publish/pack';
+import { unpackDataBin } from '../src/player/unpack';
 import { extractScripts } from '../src/features/publish/extractScripts';
 import { registerSequenceWorkingCopies, applySequenceWorkingCopiesToJson } from '../src/features/sequencer/workingCopies';
 import { staleSessionIds, STALE_SESSION_MS } from '../src/features/playWindow/sessionStore';
 import { encodeLogEntry, encodeLogValue, isMessageFor, newSessionId } from '../src/features/playWindow/protocol';
 
-// Play in window boots the published player's runtime (src/player/boot.tsx) from a packed game.bin, but
-// one whose scripts stay SOURCE — the game window compiles them, as Studio Play does. These are the data
+// Play in window boots the published player's runtime (src/player/boot.tsx) from a packed data.bin, but
+// one whose scripts stay SOURCE — the application window compiles them, as Studio Play does. These are the data
 // paths that differ from Publish.
 
-const game = (extra: Record<string, unknown> = {}) => ({
+const app = (extra: Record<string, unknown> = {}) => ({
   version: 2,
   entry: 'main',
   scenes: { main: { name: 'Main', scene: { name: 'root', children: [{ name: 'Hero', script: 'export default class Hero {}', scriptPath: '/Player/Hero', children: [] }] } } },
@@ -20,7 +20,7 @@ const game = (extra: Record<string, unknown> = {}) => ({
 describe('the pack a play window boots from', () => {
   it('keeps script module sources, which an un-extracted game imports at runtime', () => {
     const modules = { '/Shared/Math': 'export const clamp01 = (x: number) => Math.min(1, Math.max(0, x))' };
-    const { manifest } = unpackGameBin(packGameBin(game({ modules })).buffer);
+    const { manifest } = unpackDataBin(packDataBin(app({ modules })).buffer);
     expect(manifest.modules).toEqual(modules);
     // ...and each node's own script, with the path its relative imports resolve against.
     const hero = manifest.scenes.main.scene.children[0];
@@ -28,23 +28,23 @@ describe('the pack a play window boots from', () => {
     expect(hero.scriptPath).toBe('/Player/Hero');
   });
 
-  it('a published game still carries no module sources: extractScripts moves them into game.scripts.js', () => {
-    const data: any = game({ modules: { '/Shared/Math': 'export const one = 1' } });
+  it('a published application still carries no module sources: extractScripts moves them into app.scripts.js', () => {
+    const data: any = app({ modules: { '/Shared/Math': 'export const one = 1' } });
     const { modules } = extractScripts(data);
     expect(Object.keys(modules)).toEqual(['/Shared/Math']);
-    expect(unpackGameBin(packGameBin(data).buffer).manifest.modules).toBeUndefined();
+    expect(unpackDataBin(packDataBin(data).buffer).manifest.modules).toBeUndefined();
   });
 
   // The player has always read `retargets` (player/animations.ts); the packer used to drop it, so every
-  // published game played its corrected clips uncorrected.
+  // published application played its corrected clips uncorrected.
   it('ships the rig retarget corrections', () => {
     const retargets = { model1: { anim1: [{ sourceName: 'mixamorig:Hips', targetName: 'pelvis' }] } };
-    const { manifest } = unpackGameBin(packGameBin(game({ retargets })).buffer);
+    const { manifest } = unpackDataBin(packDataBin(app({ retargets })).buffer);
     expect(manifest.retargets).toEqual(retargets);
   });
 
   it('adds neither field when the build has none', () => {
-    const { manifest } = unpackGameBin(packGameBin(game()).buffer);
+    const { manifest } = unpackDataBin(packDataBin(app()).buffer);
     expect('modules' in manifest).toBe(false);
     expect('retargets' in manifest).toBe(false);
   });
@@ -69,7 +69,7 @@ describe("the Sequencer's working copies in a serialized scene", () => {
     expect(applySequenceWorkingCopiesToJson(scene)).toBe(2);
     expect(scene.children[0].sequence).toEqual(copy);
     expect(scene.children[1].children![0].sequence).toEqual(copy);
-    // A copy, never the tab's own object: the game must not alias Studio's working state.
+    // A copy, never the tab's own object: the application must not alias Studio's working state.
     expect(scene.children[0].sequence).not.toBe(copy);
     // Not linked to an open tab: the saved timeline stays.
     expect(scene.children[1].children![1].sequence).toEqual({ name: 'Outro', duration: 2 });
@@ -99,7 +99,7 @@ describe('the play channel', () => {
   it('only accepts messages of this session, for this side', () => {
     const msg = { to: 'editor', session: 'abc123', type: 'hello', state: { phase: 'waiting' } };
     expect(isMessageFor(msg, 'editor', 'abc123')).toBe(true);
-    expect(isMessageFor(msg, 'game', 'abc123')).toBe(false);
+    expect(isMessageFor(msg, 'app', 'abc123')).toBe(false);
     expect(isMessageFor(msg, 'editor', 'other')).toBe(false);
     expect(isMessageFor({ to: 'editor', session: 'abc123' }, 'editor', 'abc123')).toBe(false);
     expect(isMessageFor(null, 'editor', 'abc123')).toBe(false);

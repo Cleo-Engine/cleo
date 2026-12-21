@@ -16,6 +16,8 @@ import type { TextureAsset } from './textureAssets'
 import type { AudioSourceAsset } from './audioSources'
 import type { SoundSampleAsset } from './soundSamples'
 import type { ParticleSystemAsset } from './particleSystems'
+import type { SpriteEffectAsset } from './spriteEffects'
+import type { MotionDatabaseAsset } from './motionDatabases'
 import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { MusicAsset } from './musicAssets'
@@ -23,6 +25,8 @@ import type { DialogueAsset } from './dialogueAssets'
 import type { LandscapeGeometryAsset } from './landscapeGeometry'
 import type { SpriteAnimAsset } from './spriteAnimAssets'
 import type { FaceAsset } from './faces'
+import type { ScanAsset } from './scanAssets'
+import type { VideoAsset } from './videoAssets'
 import { MATERIAL_INSTANCE_EXT, isMaterialInstance } from './materialInstances'
 
 // Studio's virtual filesystem: a side table giving each flat asset library a folder path.
@@ -32,7 +36,8 @@ import { MATERIAL_INSTANCE_EXT, isMaterialInstance } from './materialInstances'
 // FileTree.normalizeFile, the extension is everything after the LAST dot.
 
 export type AssetKind = 'image' | 'texture' | 'audioSource' | 'soundSample' | 'material' | 'terrainMaterial' | 'template' | 'model' | 'scene' | 'script' | 'animationField' | 'animation' | 'rig' | 'tileset' | 'aiBrain'
-  | 'animController' | 'boneMask' | 'pose' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'landscapeGeometry' | 'face'
+  | 'animController' | 'boneMask' | 'pose' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'landscapeGeometry' | 'face' | 'spriteEffect' | 'motionDatabase'
+  | 'pointCloud' | 'splats' | 'volumeScan' | 'video'
 
 /**
  * The BYTE kinds — image and audioSource — keep their real file extensions; every other kind carries a
@@ -68,6 +73,12 @@ export const KIND_EXT: Record<Exclude<AssetKind, RawByteKind>, string> = {
   landscapeGeometry: '.landscape',
   spriteAnim: '.spriteanim',
   face: '.face',
+  spriteEffect: '.spritefx',
+  motionDatabase: '.motiondb',
+  pointCloud: '.pointcloud',
+  splats: '.splats',
+  volumeScan: '.volumescan',
+  video: '.video',
 }
 
 /**
@@ -111,6 +122,12 @@ export const KIND_LABEL: Record<AssetKind, string> = {
   landscapeGeometry: 'landscape geometry',
   spriteAnim: 'sprite animation',
   face: 'face',
+  spriteEffect: 'sprite effect',
+  motionDatabase: 'motion database',
+  pointCloud: 'point cloud',
+  splats: 'Gaussian splats',
+  volumeScan: 'volume scan',
+  video: 'video',
 }
 
 export type VfsEntry = {
@@ -164,6 +181,16 @@ export type LibSnapshot = {
   spriteAnimAssets: SpriteAnimAsset[]
   /** Optional: a snapshot from before faces were assets has none. */
   faces?: FaceAsset[]
+  /** Optional: a snapshot from before sprite effects has none. */
+  spriteEffects?: SpriteEffectAsset[]
+  /** Optional: a snapshot from before motion databases has none. */
+  motionDatabases?: MotionDatabaseAsset[]
+  /** Optional: a snapshot from before scans has none. The records only: each payload lives in the scan store. */
+  pointClouds?: ScanAsset[]
+  splatAssets?: ScanAsset[]
+  volumeScanAssets?: ScanAsset[]
+  /** Optional: a snapshot from before videos has none. The records only: each file lives in the scan store. */
+  videoAssets?: VideoAsset[]
   /**
    * Every live TextureManager id. No longer drives entries — `textures` does — but bundle export and the
    * missing-asset audit still ask what is actually registered, which is not the same question.
@@ -231,6 +258,12 @@ export function kindOfExt(ext: string): AssetKind {
     case '.landscape': return 'landscapeGeometry'
     case '.spriteanim': return 'spriteAnim'
     case '.face': return 'face'
+    case '.spritefx': return 'spriteEffect'
+    case '.motiondb': return 'motionDatabase'
+    case '.pointcloud': return 'pointCloud'
+    case '.splats': return 'splats'
+    case '.volumescan': return 'volumeScan'
+    case '.video': return 'video'
     default: return 'image'
   }
 }
@@ -513,7 +546,7 @@ type ReconcileOpts = {
    * The folder an asset is KEPT in, when something owns its place (the Creator sync's /Creator folders).
    * Unlike the landing folder this is an invariant within the pin's top-level folder: a pinned asset that sits
    * anywhere else in it is moved back. One the user moved out of that folder (Creator assets can be moved into the
-   * game's folders, utils/assetRoots.ts) stays where they put it.
+   * application's folders, utils/assetRoots.ts) stays where they put it.
    * Raw-byte kinds go into its `Source` subfolder, as they do under the landing folder.
    */
   pinnedFolder?: (kind: AssetKind, assetId: string) => string | undefined
@@ -668,6 +701,12 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
   for (const g of libs.landscapeGeometries ?? []) visit('landscapeGeometry', g.id, g.name)
   for (const a of libs.spriteAnimAssets ?? []) visit('spriteAnim', a.id, a.name)
   for (const f of libs.faces ?? []) visit('face', f.id, f.name)
+  for (const e of libs.spriteEffects ?? []) visit('spriteEffect', e.id, e.name)
+  for (const d of libs.motionDatabases ?? []) visit('motionDatabase', d.id, d.name)
+  for (const p of libs.pointClouds ?? []) visit('pointCloud', p.id, p.name)
+  for (const s of libs.splatAssets ?? []) visit('splats', s.id, s.name)
+  for (const v of libs.volumeScanAssets ?? []) visit('volumeScan', v.id, v.name)
+  for (const v of libs.videoAssets ?? []) visit('video', v.id, v.name)
   for (const s of libs.scenes) visit('scene', s.id, s.name)
   // Both halves of the image/texture split are ordinary libraries now — the entries no longer come from
   // whatever happens to be registered in the TextureManager.
@@ -771,6 +810,12 @@ export function findMissingFromExplorer(vfs: VfsIndex, libs: LibSnapshot, treeId
   for (const g of libs.landscapeGeometries ?? []) check('landscapeGeometry', g.id, g.name)
   for (const a of libs.spriteAnimAssets ?? []) check('spriteAnim', a.id, a.name)
   for (const f of libs.faces ?? []) check('face', f.id, f.name)
+  for (const e of libs.spriteEffects ?? []) check('spriteEffect', e.id, e.name)
+  for (const d of libs.motionDatabases ?? []) check('motionDatabase', d.id, d.name)
+  for (const p of libs.pointClouds ?? []) check('pointCloud', p.id, p.name)
+  for (const s of libs.splatAssets ?? []) check('splats', s.id, s.name)
+  for (const v of libs.volumeScanAssets ?? []) check('volumeScan', v.id, v.name)
+  for (const v of libs.videoAssets ?? []) check('video', v.id, v.name)
   for (const s of libs.scenes) check('scene', s.id, s.name)
   for (const i of libs.images) check('image', i.id, i.name)
   for (const t of libs.textures) check('texture', t.id, t.name)
@@ -831,6 +876,12 @@ function aliveIds(libs: LibSnapshot): Record<AssetKind, Set<string>> {
     landscapeGeometry: new Set((libs.landscapeGeometries ?? []).map(g => g.id)),
     spriteAnim: new Set((libs.spriteAnimAssets ?? []).map(a => a.id)),
     face: new Set((libs.faces ?? []).map(f => f.id)),
+    spriteEffect: new Set((libs.spriteEffects ?? []).map(e => e.id)),
+    motionDatabase: new Set((libs.motionDatabases ?? []).map(d => d.id)),
+    pointCloud: new Set((libs.pointClouds ?? []).map(p => p.id)),
+    splats: new Set((libs.splatAssets ?? []).map(s => s.id)),
+    volumeScan: new Set((libs.volumeScanAssets ?? []).map(v => v.id)),
+    video: new Set((libs.videoAssets ?? []).map(v => v.id)),
     scene: new Set(libs.scenes.map(s => s.id)),
     image: new Set(libs.images.map(i => i.id)),
     // The RECORD, not the live registration: a texture whose image failed to decode is still an asset the

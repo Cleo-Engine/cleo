@@ -1,4 +1,5 @@
-import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode, InstancedModelNode, JointNode } from 'cleo'
+import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, PhysicalCameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, StartPointNode, InstancedModelNode, JointNode, DataBindingNode, ElementModelNode, PointCloudNode, SplatNode, ModelNode } from 'cleo'
+import type { VolumeScanNode, VideoNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
 import MorphsSlot from '../../morphs/MorphsSlot'
@@ -13,6 +14,7 @@ import DecalEditor from './DecalEditor'
 import { nodeSupportsMaterial } from '../../../utils/materials'
 import NodeInfo from './NodeInfo'
 import CameraEditor from './CameraEditor'
+import PhysicalCameraEditor from './PhysicalCameraEditor'
 import SpriteEditor from './SpriteEditor'
 import AnimatedSpriteEditor from './SpriteSheetEditor'
 import VolumetricCloudsEditor from './VolumetricCloudsEditor'
@@ -26,13 +28,20 @@ import ControllerEditor from './ControllerEditor'
 import NavMeshEditor from './NavMeshEditor'
 import SoundEditor from './SoundEditor'
 import ParticleSystemEditor from './ParticleSystemEditor'
+import SpriteEffectNodeEditor from './SpriteEffectNodeEditor'
 import ForceFieldEditor from './ForceFieldEditor'
 import ClothEditor from './ClothEditor'
 import { VehicleEditor, WheelEditor } from './VehicleEditor'
 import { JointEditor } from '../physicsEditors/JointEditor'
+import { DataBindingEditor } from '../../data/DataBindingEditor'
+import { ElementModelEditor } from '../../elements/ElementModelEditor'
+import { PointCloudEditor } from '../../scans/PointCloudEditor'
+import { SplatEditor } from '../../scans/SplatEditor'
+import { VolumeScanEditor } from '../../volumeScans/VolumeScanEditor'
+import { VideoEditor } from '../../video/VideoEditor'
 import WaterVolumeEditor from './WaterVolumeEditor'
 import OcclusionVolumeEditor from './OcclusionVolumeEditor'
-import PlayerSpawnEditor from './PlayerSpawnEditor'
+import StartPointEditor from './StartPointEditor'
 import InstancedModelEditor from '../../instancedModels/InstancedModelEditor'
 import ExposureVolumeEditor from './ExposureVolumeEditor'
 import ReverbZoneEditor from './ReverbZoneEditor'
@@ -140,19 +149,27 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'decal' && <DecalEditor key={props.node.id} node={props.node as DecalNode} /> }
           { props.node.nodeType === 'skybox' && <SkyboxEditor node={props.node as SkyboxNode} /> }
           { props.node.nodeType === 'camera' && <CameraEditor node={props.node as CameraNode} /> }
+          { props.node.nodeType === 'physicalCamera' && <PhysicalCameraEditor key={props.node.id} node={props.node as PhysicalCameraNode} /> }
           { props.node.nodeType === 'cameraRig' && <CameraRigEditor node={props.node as CameraRigNode} /> }
           { props.node.nodeType === 'character' && <CharacterEditor node={props.node as CharacterNode} /> }
           { props.node.nodeType === 'controller' && <ControllerEditor node={props.node as ControllerNode} /> }
-          { props.node.nodeType === 'playerSpawn' && <PlayerSpawnEditor key={props.node.id} node={props.node as PlayerSpawnNode} /> }
+          { props.node.nodeType === 'startPoint' && <StartPointEditor key={props.node.id} node={props.node as StartPointNode} /> }
           { props.node.nodeType === 'instancedModel' && <InstancedModelEditor key={props.node.id} node={props.node as InstancedModelNode} /> }
           { props.node.nodeType === 'navMesh' && <NavMeshEditor node={props.node as NavMeshNode} /> }
           { props.node.nodeType === 'sound' && <SoundEditor node={props.node as SoundNode} /> }
           { props.node.nodeType === 'particleSystem' && <ParticleSystemEditor key={props.node.id} node={props.node as ParticleSystemNode} /> }
+          { props.node.nodeType === 'spriteEffect' && <SpriteEffectNodeEditor key={props.node.id} node={props.node as SpriteEffectNode} /> }
           { props.node.nodeType === 'forceField' && <ForceFieldEditor key={props.node.id} node={props.node as ForceFieldNode} /> }
           { props.node.nodeType === 'cloth' && <ClothEditor key={props.node.id} node={props.node as ClothNode} /> }
           { props.node.nodeType === 'vehicle' && <VehicleEditor key={props.node.id} node={props.node as VehicleNode} /> }
           { props.node.nodeType === 'wheel' && <WheelEditor key={props.node.id} node={props.node as WheelNode} /> }
           { props.node.nodeType === 'joint' && <JointEditor key={props.node.id} node={props.node as JointNode} /> }
+          { props.node.nodeType === 'dataBinding' && <DataBindingEditor key={props.node.id} node={props.node as DataBindingNode} /> }
+          { props.node.nodeType === 'elementModel' && <ElementModelEditor key={props.node.id} node={props.node as ElementModelNode} /> }
+          { props.node.nodeType === 'pointCloud' && <PointCloudEditor key={props.node.id} node={props.node as PointCloudNode} /> }
+          { props.node.nodeType === 'splats' && <SplatEditor key={props.node.id} node={props.node as SplatNode} /> }
+          { props.node.nodeType === 'volumeScan' && <VolumeScanEditor key={props.node.id} node={props.node as VolumeScanNode} /> }
+          { props.node.nodeType === 'video' && <VideoEditor key={props.node.id} node={props.node as VideoNode} /> }
           { props.node.nodeType === 'waterVolume' && <WaterVolumeEditor key={props.node.id} node={props.node as WaterVolumeNode} /> }
           { props.node.nodeType === 'occlusionVolume' && <OcclusionVolumeEditor key={props.node.id} node={props.node as OcclusionVolumeNode} /> }
           { props.node.nodeType === 'tilemap' && <TilemapEditor node={props.node as TilemapNode} /> }

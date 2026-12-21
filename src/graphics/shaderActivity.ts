@@ -1,12 +1,12 @@
 // Shader work the engine does in the background, as it happens: pipelines built off the main thread on WebGPU
 // (PipelineCache.getOrDefer: materials, water, screen materials, post effects), the warm-up that builds a published
-// game's recorded pipelines ahead of use, and programs linked in parallel on WebGL2 (custom materials, a scene's
+// application's recorded pipelines ahead of use, and programs linked in parallel on WebGL2 (custom materials, a scene's
 // programs ensured before it opens, variants). Studio shows it in its
 // progress popup, so an effect that "appears late" says why.
 //
 // Synchronous compiles are not here: they block the frame they run in, so nothing could be drawn while they last.
 //
-// A plain module-level observable with no editor concepts. A published game never subscribes, and the cost is a
+// A plain module-level observable with no editor concepts. A published application never subscribes, and the cost is a
 // map insert per background build. The snapshot is immutable and replaced only on a change, because React's
 // `useSyncExternalStore` compares it by reference.
 
@@ -47,7 +47,7 @@ export const shaderActivity = {
     /** A background build started. Returns the id `end` takes. */
     begin(build: { program: string; builtFor?: string | null; kind: ShaderBuild['kind'] }): number {
         const id = nextId++;
-        const started = performance.now(); // wall-clock: how long the driver has been compiling, not game time
+        const started = performance.now(); // wall-clock: how long the driver has been compiling, not application time
         builds.set(id, { id, program: build.program, builtFor: build.builtFor ?? null, kind: build.kind, started });
         begun++;
         publish();

@@ -1,0 +1,6 @@
+{
+  "name": "Simple 3D Game",
+  "description": "Flux Paddles, a small 3D game: you against a paddle run by an AI brain, on a surface of liquid light that the ball and both paddles stir as they move, taking the colour of whoever hit last. First to seven wins; every point shakes the camera and throws sparks. Keyboard, gamepad and touch, with a layout that keeps the score and the controls on a phone held upright.",
+  "order": 2,
+  "createdAt": 1797831567366
+}

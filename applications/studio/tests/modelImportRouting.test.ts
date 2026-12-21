@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { groupImportFiles, isModelFile } from '../src/utils/importGrouping';
+import { groupImportFiles, isModelFile, isMotionFile } from '../src/utils/importGrouping';
+import { runUpload } from '../src/features/assets/uploadRouter';
 
 // Model import has two silent-failure modes that these cover.
 //
@@ -145,5 +146,43 @@ describe('unresolved-texture classification', () => {
     const r = classifyGltfImage({ kind: 'file', fileName: 'char_D.png' }, ['char_D.png']);
     expect(r.missingFiles).toEqual([]);
     expect(r.unloadable).toEqual([]);
+  });
+});
+
+describe('motion-capture files', () => {
+  it('are a bundle each, claiming no textures, beside the models', () => {
+    const files = [
+      fileAt('Takes/walk.bvh'),
+      fileAt('Takes/run.bvh'),
+      fileAt('Takes/preview.png'),
+      fileAt('Character/char.fbx'),
+      fileAt('Character/char_D.png'),
+    ];
+    const bundles = groupImportFiles(files);
+    expect(bundles.map(b => b.name)).toEqual(['char', 'walk', 'run']);
+    expect(namesOf(bundles[1].files)).toEqual(['walk.bvh']);
+    // The model's textures stay the model's: the motion files are not models.
+    expect(namesOf(bundles[0].files)).not.toContain('walk.bvh');
+    expect(isModelFile(files[0])).toBe(false);
+    expect(isMotionFile(files[0])).toBe(true);
+  });
+
+  it('go to the animation import, and the rest of the drop to the models', async () => {
+    const order: string[] = [];
+    await runUpload([fileAt('walk.bvh'), fileAt('crate.glb')], {
+      importAnimations: async files => { order.push(`anim:${files.map(f => f.name).join(',')}`); },
+      importModelFiles: async files => { order.push(`models:${files.map(f => f.name).join(',')}`); },
+      emit: () => {},
+    });
+    expect(order).toEqual(['anim:walk.bvh', 'models:crate.glb']);
+  });
+
+  it('with no animation import to go to, go with the models, which hand them on', async () => {
+    const order: string[] = [];
+    await runUpload([fileAt('walk.bvh')], {
+      importModelFiles: async files => { order.push(`models:${files.map(f => f.name).join(',')}`); },
+      emit: () => {},
+    });
+    expect(order).toEqual(['models:walk.bvh']);
   });
 });

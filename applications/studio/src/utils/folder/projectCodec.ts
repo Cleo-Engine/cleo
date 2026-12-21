@@ -8,7 +8,7 @@
 //
 // Pure: no DOM, engine or Electron. Runs in the project worker and in Node tests.
 
-import type { BundleAudio, BundleData, BundleGiBake, BundleLibraries, BundleTexture } from '../bundle'
+import { scanBytes, type BundleAudio, type BundleData, type BundleGiBake, type BundleLibraries, type BundleScan, type BundleTexture } from '../bundle'
 import type { SceneAssetData, SceneMeta } from '../sceneStorage'
 import type { ImageAsset } from '../images'
 import type { ProjectPrefs } from '../projectStorage'
@@ -21,7 +21,7 @@ import {
 import { BLOB_MIN_BYTES, decodeAsset, encodeAsset, readAssetJson, withoutMeasured, type AssetInput } from './codec'
 import {
   ASSETS_DIR, AUDIO_REL, DERIVED_DIR, INPUT_REL, PROJECT_FILE, SETTINGS_REL, bakeIdOfRel, bakeRel, collisionKey, derivedRel,
-  dirOfRel, kindOfFileName, metaRelOf, nameOfRel, relOfVfsFolder, relOfVfsPath, roleOfRel, vfsFolderOfRel, vfsPathOfRel,
+  dirOfRel, kindOfFileName, metaRelOf, nameOfRel, relOfVfsFolder, relOfVfsPath, roleOfRel, scanOfRel, scanRel, vfsFolderOfRel, vfsPathOfRel,
 } from './layout'
 import { parseJsonText, toJsonText } from './jsonText'
 import { resolveIdentities, type BlockedFile, type FileFacts, type IdentityResult, type KnownEntry } from './identity'
@@ -82,8 +82,8 @@ export const LIB_OF_KIND = {
   material: 'materials', terrainMaterial: 'terrainMaterials', template: 'templates', model: 'models',
   script: 'scripts', animationField: 'animationFields', animation: 'animations', rig: 'rigs', tileset: 'tilesets',
   aiBrain: 'aiBrains', animController: 'animControllers', boneMask: 'boneMasks', pose: 'poseAssets',
-  particleSystem: 'particleSystems', sequence: 'sequences', surface: 'surfaces', face: 'faces', music: 'musicAssets', dialogue: 'dialogueAssets', spriteAnim: 'spriteAnimAssets', landscapeGeometry: 'landscapeGeometries', audioSource: 'audioSources', soundSample: 'soundSamples',
-  image: 'images', texture: 'textures',
+  particleSystem: 'particleSystems', spriteEffect: 'spriteEffects', motionDatabase: 'motionDatabases', sequence: 'sequences', surface: 'surfaces', face: 'faces', music: 'musicAssets', dialogue: 'dialogueAssets', spriteAnim: 'spriteAnimAssets', landscapeGeometry: 'landscapeGeometries', audioSource: 'audioSources', soundSample: 'soundSamples',
+  image: 'images', texture: 'textures', pointCloud: 'pointClouds', splats: 'splatAssets', volumeScan: 'volumeScanAssets', video: 'videoAssets',
 } as const satisfies Record<Exclude<AssetKind, 'scene'>, keyof FolderLibraries>
 
 /** Every library a folder carries: the bundle's, plus the image and texture records. */
@@ -149,7 +149,8 @@ function libSnapshotOf(lib: FolderLibraries, scenes: SceneMeta[]): LibSnapshot {
     materials: lib.materials, terrainMaterials: lib.terrainMaterials, templates: lib.templates, models: lib.models,
     scripts: lib.scripts, animationFields: lib.animationFields, animations: lib.animations, rigs: lib.rigs,
     tilesets: lib.tilesets, aiBrains: lib.aiBrains, animControllers: lib.animControllers, boneMasks: lib.boneMasks,
-    poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, sequences: lib.sequences, surfaces: lib.surfaces, faces: lib.faces, musicAssets: lib.musicAssets, dialogueAssets: lib.dialogueAssets, spriteAnimAssets: lib.spriteAnimAssets, landscapeGeometries: lib.landscapeGeometries,
+    poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, spriteEffects: lib.spriteEffects, motionDatabases: lib.motionDatabases, sequences: lib.sequences, surfaces: lib.surfaces, faces: lib.faces, musicAssets: lib.musicAssets, dialogueAssets: lib.dialogueAssets, spriteAnimAssets: lib.spriteAnimAssets, landscapeGeometries: lib.landscapeGeometries,
+    pointClouds: lib.pointClouds, splatAssets: lib.splatAssets, volumeScanAssets: lib.volumeScanAssets, videoAssets: lib.videoAssets,
     scenes: scenes.map(s => ({ id: s.id, name: s.name, updatedAt: s.updatedAt })),
     // LOD twins never have an explorer entry: they go to Derived/.
     images: lib.images.filter(i => !isLodTextureId(i.id)),
@@ -261,6 +262,8 @@ export async function bundleToFolder(
   for (const texture of lib.textures.filter(t => isLodTextureId(t.id)))
     await put(derivedRel('texture', texture.id, ''), { kind: 'texture', guid: texture.id, record: texture })
   for (const bake of input.giBakes ?? []) files.set(bakeRel(bake.id), new Uint8Array(bake.bytes))
+  // Scan payloads, beside the bakes: one file each, named by the asset (its record is the .pointcloud or .splats file).
+  for (const scan of input.scans ?? []) files.set(scanRel(scan.id, scan.kind), await scanBytes(scan))
 
   const prefs: ProjectFile['prefs'] = {}
   if (input.manifest.prefs?.dimension) prefs.dimension = input.manifest.prefs.dimension
@@ -332,6 +335,7 @@ export async function folderToBundle(snapshot: FolderSnapshot, opts: ReadFolderO
   const metas = new Map<string, string>()
   const parsedJson = new Map<string, any>()
   const bakes: BundleGiBake[] = []
+  const scans: BundleScan[] = []
   const rels = [...snapshot.files.keys()].sort()
   for (const rel of rels) {
     const role = roleOfRel(rel)
@@ -340,6 +344,11 @@ export async function folderToBundle(snapshot: FolderSnapshot, opts: ReadFolderO
     if (role === 'bake') {
       const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content
       bakes.push({ id: bakeIdOfRel(rel)!, bytes: bytes.slice().buffer as ArrayBuffer })
+      continue
+    }
+    if (role === 'scan') {
+      const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content
+      scans.push({ ...scanOfRel(rel)!, bytes: bytes.slice().buffer as ArrayBuffer })
       continue
     }
     if (role !== 'asset' && role !== 'derived') continue
@@ -481,6 +490,7 @@ export async function folderToBundle(snapshot: FolderSnapshot, opts: ReadFolderO
     textures,
     audio,
     giBakes: bakes,
+    scans,
   }
   return { bundle, project, identity, blocked, fixes, refs, entries }
 }

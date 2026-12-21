@@ -8,7 +8,7 @@ import { fogTileToFit } from '../../core/math';
  * and shelter map sizes, GI rays per frame, the Ultra tier's clouds — and turns off what trades the picture
  * for frame time (staggered shadow cascades, asynchronous occlusion verdicts). It never touches the LOOK:
  * exposure, tone curve, grading, bloom, fog, draw distances, which effects are on at all, and the shadows'
- * filter. Those are the project's, and the movie must look like the game.
+ * filter. Those are the project's, and the movie must look like the application.
  *
  * Anti-aliasing and motion blur follow the samples. With two or more per frame the movie's own average does
  * both (render/movieCapture.ts), so TAA, FXAA and the post motion blur are off — they would filter an image

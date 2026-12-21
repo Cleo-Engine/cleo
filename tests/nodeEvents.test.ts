@@ -100,11 +100,11 @@ describe('dispatchEvent at a node', () => {
         const { leaf, root } = chain();
         const got: string[] = [];
         const fn = () => got.push('x');
-        const before = targetListenerCount('game');
+        const before = targetListenerCount('app');
         root.addEventListener('E', fn);
-        expect(targetListenerCount('game')).toBe(before + 1);
+        expect(targetListenerCount('app')).toBe(before + 1);
         expect(root.removeEventListener('E', fn)).toBe(true);
-        expect(targetListenerCount('game')).toBe(before);
+        expect(targetListenerCount('app')).toBe(before);
         leaf.dispatchEvent('E');
         expect(got).toEqual([]);
     });
@@ -139,11 +139,11 @@ describe('listener lifetime', () => {
         const got: string[] = [];
         leaf.listen('Ping', () => got.push('listen'));
         root.addEventListener('E', () => got.push('target'));
-        const before = targetListenerCount('game');
+        const before = targetListenerCount('app');
         scene.dispose();
         Events.emit('Ping');
         expect(got).toEqual([]);
-        expect(targetListenerCount('game')).toBe(before - 1);
+        expect(targetListenerCount('app')).toBe(before - 1);
     });
 });
 

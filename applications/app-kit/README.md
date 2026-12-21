@@ -31,6 +31,6 @@ Tests: `npm test` here (pure stores and math, node environment).
 
 ## Desktop shell
 
-`desktop/` (beside `src/`, not in it) is the Electron shell: main process, preload, the published-game
+`desktop/` (beside `src/`, not in it) is the Electron shell: main process, preload, the published-application
 templates and the on-disk script workspace. It is its own npm project (`npm run desktop:install`,
 `desktop:dev`, `desktop:build` at the repo root) and currently hosts the Editor; see `desktop/README.md`.

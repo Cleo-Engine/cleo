@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest'
 import { Scene, Node } from 'cleo'
 import { buildScriptAsset, parseScriptVariables, saveFieldNames, type ScriptAsset } from '../src/utils/scripts'
 import { buildScriptGraphCtx } from '../src/utils/scriptGraph'
-import { injectSaveFields } from '../src/features/publish/buildGameData'
+import { injectSaveFields } from '../src/features/publish/buildAppData'
 import { reinstantiate } from '../src/utils/sceneResync'
 import { prepareNodeTypeChange } from '../src/utils/nodeTypeConversion'
 
 // The Studio half of saving: a script tags the fields a save keeps with `@save`, and the runtime builds list
-// them per node as `saveFields`, because a published game ships no script schema at all. A field the build
+// them per node as `saveFields`, because a published application ships no script schema at all. A field the build
 // misses is a value a player's save silently loses.
 
 const fields = (src: string) => saveFieldNames(parseScriptVariables(src))

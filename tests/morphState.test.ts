@@ -11,7 +11,7 @@ import { MorphState, inBetweenGroups, isInBetweenName } from '../src/animation/m
 import { ModelNode, setMorphs } from '../src/core/scene/nodes/modelNode';
 import { Node } from '../src/core/scene/nodes/node';
 import { keyableProperties } from '../src/sequencer/keyable';
-import { compilePropertyPath } from '../src/sequencer/propertyPath';
+import { compilePropertyPath } from '../src/core/properties/propertyPath';
 
 /**
  * A model's morph weights, by name: defaults < animation curves < held values (setMorph) < this frame's writes

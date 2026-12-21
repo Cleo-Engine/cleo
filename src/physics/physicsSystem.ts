@@ -4,7 +4,7 @@ import { Scene } from "../core/scene/scene";
 import { Node } from "../core/scene/nodes/node";
 import { ModelNode } from "../core/scene/nodes/modelNode";
 import { unwrapScriptNode, routeTrigger } from "../core/scene/nodes/nodeScripting";
-import { quat, vec3 } from "gl-matrix";
+import { vec3 } from "gl-matrix";
 import { authoring } from "../core/eventBus";
 import { RigidBody, Trigger, triggerState } from "./body";
 import type { TriggerContact } from "./body";
@@ -183,7 +183,7 @@ interface FrozenState {
 }
 
 export class PhysicsSystem {
-  private _scene!: Scene;
+  private _scene?: Scene;
   /** The world on its backend (see pal/). Every simulation and query goes through it. */
   private _world!: PhysicsWorld;
   private _gravity: number[];
@@ -219,8 +219,6 @@ export class PhysicsSystem {
   private _suspended = new Map<PhysicsBody, { grounded: boolean }>();
   /** Scratch for the per-frame body facing; never escapes the write-back pass. */
   private _forwardScratch = vec3.create();
-  /** Scratch for the per-frame node-space body position; never escapes the write-back pass. */
-  private _originScratch = vec3.create();
   /** Where the step runs: this thread, or a Web Worker. See executor/physicsExecutor.ts. */
   private _executor!: PhysicsExecutor;
   private _workerMode: PhysicsWorkerMode = 'off';
@@ -398,32 +396,28 @@ export class PhysicsSystem {
    * the backend the config asked for (see pal/backendSelect.ts). Synchronous either way.
    */
   public initialize(world?: PhysicsWorld): void {
-    try {
-      if (!world) {
-        let { kind, reason } = resolvePhysicsBackendRequest(this._backendRequest);
-        // A backend whose library loads first (see load) and has not: cannon, which needs no loading, saying why.
-        // Not the default: that is a backend that loads first too.
-        if (!isPhysicsBackendLoaded(kind)) {
-          const notLoaded = this._loadFailure ?? `the ${kind} backend was not loaded before the world was built`;
-          reason = reason ? `${reason}, and ${notLoaded}` : notLoaded;
-          kind = FALLBACK_PHYSICS_BACKEND;
-        }
-        this._backendFallbackReason = reason;
-        // Built the same way the physics worker builds its own, so both step alike.
-        world = createPhysicsWorld(kind, this._gravity);
+    if (!world) {
+      let { kind, reason } = resolvePhysicsBackendRequest(this._backendRequest);
+      // A backend whose library loads first (see load) and has not: cannon, which needs no loading, saying why.
+      // Not the default: that is a backend that loads first too.
+      if (!isPhysicsBackendLoaded(kind)) {
+        const notLoaded = this._loadFailure ?? `the ${kind} backend was not loaded before the world was built`;
+        reason = reason ? `${reason}, and ${notLoaded}` : notLoaded;
+        kind = FALLBACK_PHYSICS_BACKEND;
       }
-      this._world = world;
-      this._world.gravity = [this._gravity[0], this._gravity[1], this._gravity[2]];
-      // Buoyancy: once per SUBSTEP, before the solver, so the water's push is integrated exactly like
-      // gravity is. See physics/buoyancy.ts. (Trigger enter/exit come from the world's events, drained
-      // after each step: see _drainEvents.)
-      this._world.onPreSubstep = dt => this._applyWater(dt);
-      this._executor = this._inlineExecutor();
-      // A mode set before the world existed (the engine constructor) takes effect now.
-      if (this._workerMode === 'on') this._useWorker();
-    } catch (e) {
-      Logger.error(e.toString());
+      this._backendFallbackReason = reason;
+      // Built the same way the physics worker builds its own, so both step alike.
+      world = createPhysicsWorld(kind, this._gravity);
     }
+    this._world = world;
+    this._world.gravity = [this._gravity[0], this._gravity[1], this._gravity[2]];
+    // Buoyancy: once per SUBSTEP, before the solver, so the water's push is integrated exactly like
+    // gravity is. See physics/buoyancy.ts. (Trigger enter/exit come from the world's events, drained
+    // after each step: see _drainEvents.)
+    this._world.onPreSubstep = dt => this._applyWater(dt);
+    this._executor = this._inlineExecutor();
+    // A mode set before the world existed (the engine constructor) takes effect now.
+    if (this._workerMode === 'on') this._useWorker();
   }
 
   /**
@@ -508,7 +502,7 @@ export class PhysicsSystem {
   }
 
   /**
-   * `deltaTime` is game time: the frame's delta with the engine's time scale applied. `timeScale` is that
+   * `deltaTime` is application time: the frame's delta with the engine's time scale applied. `timeScale` is that
    * scale (1 unless slow motion or a hit-stop runs), which the worker predicts its next step's reach by.
    */
   public update(deltaTime: number, timeScale: number = 1): void {
@@ -544,7 +538,7 @@ export class PhysicsSystem {
       if (inline || stepDt > 0) {
         this._reactionsAfterStep(stepDt, result.contacts);
         this._updateRagdolls(stepDt);
-        // update() runs only while unpaused, so the grace window cannot expire behind a paused game.
+        // update() runs only while unpaused, so the grace window cannot expire behind a paused application.
         this._time += stepDt;
         this._stampGroundContacts(result.contacts);
         this._holdSuspendedGround();
@@ -1575,7 +1569,7 @@ export class PhysicsSystem {
    * motion record are tracked, i.e. the simulated ones, excluding the pooled foliage colliders.
    */
   private _updateAirborneTimes(deltaTime: number): void {
-    // initialize() swallows a World construction failure, so every per-frame pass must tolerate no world.
+    // The host can step before a world exists or after disposal.
     if (deltaTime <= 0 || !this._world) return;
     for (const body of this.bodies) {
       if (!this._motion.has(body)) continue;
@@ -1727,7 +1721,7 @@ export class PhysicsSystem {
   /**
    * The most powered ragdolls (reacting bodies, physics/reactive/) simulating at once. A hit that would only make a
    * character flinch or stumble when this many are already reacting (or when it is farther than
-   * {@link flinchDistance} from what the game is looking at) makes no ragdoll: the hit still counts (its `Hit`
+   * {@link flinchDistance} from what the application is looking at) makes no ragdoll: the hit still counts (its `Hit`
    * event, the script reading it), the body only does not move. A fall always gets one: it takes the place of the
    * least important flinch (the farthest). A body lying still is frozen and does not count. A project setting
    * (Options ▸ Engine ▸ Physics).
@@ -1737,7 +1731,7 @@ export class PhysicsSystem {
   public flinchDistance: number = 40;
 
   /** Powered ragdolls simulating now (not frozen). */
-  /** Seconds this system has simulated (stepped, unpaused): a clock that runs with the game. */
+  /** Seconds this system has simulated (stepped, unpaused): a clock that runs with the application. */
   public get simulatedTime(): number { return this._time; }
 
   public get poweredRagdollCount(): number {
@@ -1746,7 +1740,7 @@ export class PhysicsSystem {
     return n;
   }
 
-  /** Where the game is looked at from: the simulation origins, else the active camera; empty: nowhere in particular. */
+  /** Where the application is looked at from: the simulation origins, else the active camera; empty: nowhere in particular. */
   private _origins(): readonly ArrayLike<number>[] {
     if (this.simulationOrigins) return this.simulationOrigins();
     const cam = this._scene?.activeCamera;
@@ -1828,7 +1822,7 @@ export class PhysicsSystem {
     if (!this.reactionsSupported) {
       if (!this._saidNoReactions && this._world) {
         this._saidNoReactions = true;
-        Logger.info(`Reactions run only on the Jolt physics backend; this game runs on ${this.backend}, so its characters do not react to hits with their bodies.`, 'Physics');
+        Logger.info(`Reactions run only on the Jolt physics backend; this application runs on ${this.backend}, so its characters do not react to hits with their bodies.`, 'Physics');
       }
       return null;
     }
@@ -2013,6 +2007,12 @@ export class PhysicsSystem {
    * (CleoEngine.replacePhysics, a test) is disposed rather than dropped. Nothing may use it afterwards.
    */
   public dispose(): void {
+    this._detachScene();
+    this.rollbackInitialization();
+  }
+
+  /** @internal Free even a partially built world, preserving configuration and any pre-boot binding. */
+  public rollbackInitialization(): void {
     try { this.clear(); } catch (e) { Logger.warn(`Physics: clearing a disposed world failed: ${e}`); }
     this._pendingWorker?.dispose();
     this._pendingWorker = null;
@@ -2021,7 +2021,6 @@ export class PhysicsSystem {
     const world = this._world;
     this._world = undefined as any;
     if (world) { world.onPreSubstep = null; world.dispose(); }
-    this._scene = undefined as any;
   }
 
   // ---- Where the step runs ----
@@ -2232,8 +2231,14 @@ export class PhysicsSystem {
     return out;
   }
 
+  private _detachScene(): void {
+    if (this._scene?.physics === this) this._scene.physics = undefined;
+    this._scene = undefined;
+  }
+
   public set scene(scene: Scene) {
     this.clear();
+    this._detachScene();
     this._scene = scene;
     scene.physics = this;
   }
@@ -2241,7 +2246,7 @@ export class PhysicsSystem {
   /** Let go of the scene: every body goes, and nothing steps until a scene is bound again (a project closing). */
   public releaseScene(): void {
     this.clear();
-    this._scene = undefined as any;
+    this._detachScene();
   }
 
   /** Current gravity vector (m/s^2). Settable at runtime. */

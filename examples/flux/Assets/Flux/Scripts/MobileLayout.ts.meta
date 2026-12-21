@@ -1,0 +1,36 @@
+{
+  "cleo": 1,
+  "guid": "c40342e9aa6be02947a8fae77611a228",
+  "kind": "script",
+  "created": 1797812168007,
+  "record": {
+    "id": "c40342e9aa6be02947a8fae77611a228",
+    "name": "MobileLayout",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "width",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "height",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

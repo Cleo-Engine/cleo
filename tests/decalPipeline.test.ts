@@ -221,7 +221,9 @@ describe('the programs', () => {
                                               'waterFlowAdvect', 'waterFlowLimit', 'waterFlowDepth', 'waterFlowAccelerate',
                                               'waterFlowWaves', 'waterFlowSurface', 'referenceBackdrop', 'panoramaCube',
                                               'celInstanced', 'tilemapLit', 'transparentFogBuild', 'lightmapRadiance',
-                                              'lightmapReduce', 'subsurfaceBlur', 'subsurfaceComposite']);
+                                              'lightmapReduce', 'subsurfaceBlur', 'subsurfaceComposite', 'shadowMapCard',
+                                              'pointCloud', 'pointCloudForward', 'pointCloudEdl', 'splatDraw', 'splatColor',
+                                              'volumeScan', 'elementEdges', 'elementEdgesPost', 'outlineDistance']);
     });
 
     it('read every map through the flipbook cells, inset per cell so no neighbouring frame bleeds in', () => {

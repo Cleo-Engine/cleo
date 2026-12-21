@@ -1,0 +1,72 @@
+{
+  "id": "63451aeec19ebffcde6a6a08d790e46e",
+  "name": "Aim Move",
+  "rigId": "c0518b7a00286f9e646c769c86ea59c2",
+  "mode": "2d",
+  "xAxis": {
+    "name": "Left",
+    "min": -1.4,
+    "max": 1.4
+  },
+  "yAxis": {
+    "name": "Forward",
+    "min": -1.8,
+    "max": 1.8,
+    "wrap": false
+  },
+  "samples": [
+    {
+      "clipName": "Idle",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "clipName": "Walk",
+      "x": -0.04,
+      "y": 0.79,
+      "phaseOffset": 0.508
+    },
+    {
+      "clipName": "Jog",
+      "x": -0.08,
+      "y": 1.73,
+      "phaseOffset": 0.917
+    },
+    {
+      "clipName": "Walk Back",
+      "x": 0.02,
+      "y": -0.66,
+      "phaseOffset": 0.19199999999999995
+    },
+    {
+      "clipName": "Jog Back",
+      "x": 0.13,
+      "y": -0.99,
+      "phaseOffset": 0.7669999999999999
+    },
+    {
+      "clipName": "Walk Left",
+      "x": 0.58,
+      "y": 0.07,
+      "phaseOffset": 0.579
+    },
+    {
+      "clipName": "Walk Right",
+      "x": -0.57,
+      "y": 0.11,
+      "phaseOffset": 0.817
+    },
+    {
+      "clipName": "Jog Left",
+      "x": 1.25,
+      "y": -0.02,
+      "phaseOffset": 0.742
+    },
+    {
+      "clipName": "Jog Right",
+      "x": -1.33,
+      "y": 0.02,
+      "phaseOffset": 0.31299999999999994
+    }
+  ]
+}

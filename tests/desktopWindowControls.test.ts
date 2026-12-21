@@ -147,7 +147,7 @@ describe('the desktop title bar', () => {
   });
 
   it('leaves the game windows their frame', () => {
-    // A game, not Studio: no title bar of ours, and no preload to offer one.
+    // An application, not Studio: no title bar of ours, and no preload to offer one.
     expect(PLAY).not.toMatch(/frame:\s*false/);
     expect(PLAY).not.toContain('windowControls');
   });

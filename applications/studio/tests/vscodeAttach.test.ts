@@ -20,7 +20,7 @@ describe('VS Code attached to the debug port', () => {
     expect(stoppedInVsCode(S)).toBe(true);
     onVsCodeEvent({ type: 'vscode-resumed', sessionId: S });
     expect(stoppedInVsCode(S)).toBe(false);
-    // Play in window asks the game for its state again.
+    // Play in window asks the application for its state again.
     expect(resumed).toEqual([S]);
     onVsCodeEvent({ type: 'vscode-paused', sessionId: S });
     forgetVsCodeSession(S);
@@ -82,8 +82,8 @@ describe('the project folder\'s launch configuration', () => {
     const text = launchJson(9339);
     const json = JSON.parse(text.split('\n').filter(l => !l.trim().startsWith('//')).join('\n'));
     expect(json.version).toBe('0.2.0');
-    expect(json.configurations.map((c: any) => c.name)).toEqual(['Debug Cleo game', 'Attach to the Cleo game']);
-    // "Debug Cleo game" first runs `npm run debug` (tasks.json), which starts Play in window with the port on.
+    expect(json.configurations.map((c: any) => c.name)).toEqual(['Debug Cleo app', 'Attach to the Cleo app']);
+    // "Debug Cleo app" first runs `npm run debug` (tasks.json), which starts Play in window with the port on.
     expect(json.configurations[0].preLaunchTask).toBe('cleo: debug');
     expect(json.configurations[1].preLaunchTask).toBeUndefined();
   });

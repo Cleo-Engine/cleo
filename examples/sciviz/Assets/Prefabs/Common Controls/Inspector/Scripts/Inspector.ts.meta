@@ -1,0 +1,365 @@
+{
+  "cleo": 1,
+  "guid": "74657ead0ea288c1bdec4c83d72eadc5",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "74657ead0ea288c1bdec4c83d72eadc5",
+    "name": "Inspector",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "hoverDelay",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.5,
+        "hidden": false,
+        "attribute": {
+          "group": "Inspect",
+          "min": 0,
+          "max": 5,
+          "step": 0.1,
+          "tooltip": "Seconds the pointer rests on something before the tooltip names it."
+        }
+      },
+      {
+        "name": "showTooltip",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Inspect",
+          "tooltip": "Name what the pointer rests on in a tooltip."
+        }
+      },
+      {
+        "name": "outlineHover",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Inspect",
+          "tooltip": "Outline what the pointer is over."
+        }
+      },
+      {
+        "name": "selectWhole",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Inspect",
+          "tooltip": "A click selects the whole template copy a surface belongs to; off, the surface's own node."
+        }
+      },
+      {
+        "name": "onlyGroup",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "",
+        "hidden": false,
+        "attribute": {
+          "group": "Inspect",
+          "tooltip": "Only nodes in this group (or under one in it) can be picked. Empty: anything drawn."
+        }
+      },
+      {
+        "name": "skipGroup",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "not inspectable",
+        "hidden": false,
+        "attribute": {
+          "group": "Inspect",
+          "tooltip": "Nodes in this group (or under one in it) are never picked: a floor, a sky dome."
+        }
+      },
+      {
+        "name": "outlineColor",
+        "type": {
+          "kind": "color"
+        },
+        "access": "public",
+        "default": [0.04, 0.35, 1],
+        "hidden": false,
+        "attribute": {
+          "group": "Inspect",
+          "tooltip": "The outline's colour."
+        }
+      },
+      {
+        "name": "showVariables",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Card",
+          "tooltip": "Show the node's public variables on the card."
+        }
+      },
+      {
+        "name": "maxVariables",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 12,
+        "hidden": false,
+        "attribute": {
+          "group": "Card",
+          "min": 0,
+          "max": 40,
+          "tooltip": "The most variables the card lists."
+        }
+      },
+      {
+        "name": "tapAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Select",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "A tap selects."
+        }
+      },
+      {
+        "name": "cancelAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Cancel",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Lets the selection go."
+        }
+      },
+      {
+        "name": "tooltip",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Tooltip"
+        }
+      },
+      {
+        "name": "tooltipText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Tooltip Text"
+        }
+      },
+      {
+        "name": "card",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Card"
+        }
+      },
+      {
+        "name": "cardTitle",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Title"
+        }
+      },
+      {
+        "name": "cardKind",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Kind"
+        }
+      },
+      {
+        "name": "cardDetails",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Details"
+        }
+      },
+      {
+        "name": "isolateButton",
+        "type": {
+          "kind": "node",
+          "className": "UIButtonNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Isolate"
+        }
+      },
+      {
+        "name": "_inspPointer",
+        "type": {
+          "kind": "node",
+          "className": "PointerGesture",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_inspSelected",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_inspHovered",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_inspRested",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_inspLastXY",
+        "type": {
+          "kind": "vector",
+          "size": 2
+        },
+        "access": "private",
+        "default": [-1, -1],
+        "hidden": true
+      },
+      {
+        "name": "_inspSinceProbe",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_inspOn",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": true,
+        "hidden": true
+      },
+      {
+        "name": "_inspHidden",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "node",
+            "className": "Node"
+          }
+        },
+        "access": "private",
+        "default": [],
+        "hidden": true
+      },
+      {
+        "name": "_inspIsolated",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      }
+    ],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.common-controls",
+      "name": "Common Controls",
+      "version": "1.0.0",
+      "key": "74657ead0ea288c1bdec4c83d72eadc5",
+      "path": "/Prefabs/Common Controls/Inspector/Scripts/Inspector.script",
+      "hash": "58966ebe",
+      "installed": "58966ebe"
+    }
+  }
+}

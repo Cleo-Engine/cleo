@@ -17,7 +17,7 @@ import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections
 
 // The Music node inspector: the music it plays (a `.music` asset, copied onto the node and kept in step when the asset is
 // saved), a transport to hear it from any section, and how it plays (declared rows, documented in music.md). While the
-// game plays, the header shows the section and bar heard.
+// application plays, the header shows the section and bar heard.
 
 export default function MusicNodeEditor(props: { node: MusicNode }) {
   const { musicAssets, linkMusicAssetToNode, enterMusicEditor, isPlayMode } = useCleoEngine()

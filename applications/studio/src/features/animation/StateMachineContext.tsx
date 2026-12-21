@@ -3,7 +3,7 @@ import { useCleoEngine } from '../EngineContext'
 import type {
   AnimationStateMachine, AnimationParameter, AnimationState,
   AnimationTransition, AnimationCondition, AnimationConditionGroup, AnimationConditionNode,
-  AnimationParameterType, AnimationLayer, AnimationSlotDef, EventActionBinding, AnimationStateGroup, AnimationFork,
+  AnimationParameterType, AnimationLayer, AnimationSlotDef, EventActionBinding, AnimationStateGroup, AnimationFork, AnimationStyle,
 } from 'cleo'
 import { isConditionGroup } from 'cleo'
 import { getAnimationTarget, accessibleNodeVariables, AccessibleVariable, AnimationTarget } from './skeleton'
@@ -29,6 +29,7 @@ import { clearView, pruneReroutes, renameInReroutes, withPoints, type ReroutePoi
 import { addHitLayer as addHitLayerTo, addKnockDown as addKnockDownTo } from './reactionPresets'
 import { machineRecorder, selectionHolds, viewIn, type MachineEditOpts, type MachineView } from './machineHistory'
 import { useHistory } from '../HistoryContext'
+import { draftMap } from '../recovery/sessionDrafts'
 
 export { layerView, writeLayer }
 
@@ -132,6 +133,8 @@ interface StateMachineContextValue {
   removeParam: (i: number) => void
   /** Replace the machine's Event Actions (what each named animation event does). */
   setEventActions: (next: EventActionBinding[]) => void
+  /** The machine's styles (see AnimationStateMachine.styles), as one edit; `merge` folds a run of edits into one step. */
+  setStyles: (next: AnimationStyle[], label?: string, merge?: string) => void
   /** Add a trigger parameter of this name unless the machine has one (a state's trigger, typed in). */
   addTriggerParam: (name: string) => void
   /** Ragdoll and Get Up states on the base layer, wired to follow the body down and up (reactionPresets.ts). */
@@ -309,7 +312,7 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
     scriptAssets, markTabDirty, clearTabDirty, registerAnimationApply, editSharedClip,
     adoptModelAsset, resolveModelAssetId,
   } = useCleoEngine()
-  const { animations, animationFields, boneMasks, poseAssets, animControllers, addAnimController, updateAnimController, models } = useAssetLibrary()
+  const { animations, animationFields, boneMasks, poseAssets, motionDatabases, animControllers, addAnimController, updateAnimController, models } = useAssetLibrary()
 
   const target = getAnimationTarget(editorScene, stateMachineTargetId)
   const hasBoneNames = !!(target && target.skin.nodeNames && target.skin.nodeNames.size > 0)
@@ -350,7 +353,8 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
 
   // Un-applied working copies, per animation tab. Only ONE session is live at a time, so this cache is what
   // keeps un-applied edits alive across a tab switch.
-  const smCacheRef = useRef(new Map<string, AnimationStateMachine>())
+  // The tabs' drafts (recovery/sessionDrafts.ts), which crash recovery copies too.
+  const smCacheRef = useRef(draftMap<AnimationStateMachine>('stateMachine'))
 
   // Load the tab's un-applied working copy if it has one, else the model's.
   useEffect(() => {
@@ -486,7 +490,7 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
     // the machine self-contained through scene saves, templates, bundles and publish. A state whose field
     // asset is gone has its copy cleared, degrading to "no clip".
     // Masks and poses are resolved here too, on every layer and slot — see `resolveMachineLinks`.
-    const libs = { animationFields, boneMasks, poses: poseAssets }
+    const libs = { animationFields, boneMasks, poses: poseAssets, motionDatabases }
     let applied = resolveMachineLinks(clone(fullSm), libs)
     const linked = fullSm.controllerId ? animControllers.find(c => c.id === fullSm.controllerId) : undefined
     if (linked) {
@@ -511,7 +515,7 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
    */
   const previewWorkingCopy = () => {
     if (!target) return
-    const libs = { animationFields, boneMasks, poses: poseAssets }
+    const libs = { animationFields, boneMasks, poses: poseAssets, motionDatabases }
     let machine = resolveMachineLinks(clone(fullSm), libs)
     const linked = fullSm.controllerId ? animControllers.find(c => c.id === fullSm.controllerId) : undefined
     if (linked) {
@@ -635,6 +639,11 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
     { label: 'Remove parameter' })
   const setEventActions = (next: EventActionBinding[]) => update(prev => ({ ...prev, eventActions: next }),
     { label: 'Event actions', merge: 'eventActions' })
+  const setStyles = (next: AnimationStyle[], label = 'Styles', merge?: string) => update(prev => {
+    const out: AnimationStateMachine = { ...prev, styles: next }
+    if (!next.length) delete out.styles
+    return out
+  }, { label, ...(merge ? { merge } : {}) })
   const addTriggerParam = (name: string) => {
     if (!name) return
     update(prev => prev.parameters.some(p => p.name === name) ? prev
@@ -1046,7 +1055,7 @@ export function StateMachineProvider({ children }: { children: ReactNode }) {
     boneMasks, poseAssets, controller, saveAsController, detachController, sourceCharacterName: sourceNode?.name ?? null,
     selection, setSelection, simulate, setSimulate: setSimulateLive, testValue, setTestValue,
     apply, paramOf,
-    addParam, setParam, removeParam, setEventActions, addTriggerParam, addKnockDown, addHitLayer,
+    addParam, setParam, removeParam, setEventActions, setStyles, addTriggerParam, addKnockDown, addHitLayer,
     addState, setState, removeState, stateIndex, commitLayout, tidyView, setReroutes, deleteElements,
     groups, groupOf, createGroup, setGroup, removeGroup, moveToGroup, openGroup, setOpenGroup: showGroup,
     forks, isFork, addFork, setFork, removeFork, dissolveFork, moveTransition,

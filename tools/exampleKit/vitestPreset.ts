@@ -37,7 +37,7 @@ const OTHER_BACKENDS = ['rapier', 'jolt']
  * freed when collected, backendSetup.ts) and an 8 GB heap. vitest 3 reads `poolOptions` only from the top of the config
  * it was started with, never from a project's, so these must be set there: `exampleVitest` below for `npm test` in a
  * folder, and the root's vitest.config.ts for the root run (and CI). Before that, every worker had node's default heap
- * (about 4 GB), and the Sandbox's suite, which plays its scene some hundreds of times, ran out of it.
+ * (about 4 GB), and a suite that played its scene some hundreds of times ran out of it.
  */
 export const EXAMPLE_WORKER_EXEC_ARGV = ['--expose-gc', '--max-old-space-size=8192']
 

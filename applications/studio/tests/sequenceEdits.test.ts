@@ -325,6 +325,67 @@ describe('sequence edits', () => {
   })
 })
 
+describe('a selection of several', () => {
+  const ref = { trackId: 'hour', sectionId: 'h1' }
+
+  it('moves sections, keys, events and markers by the same time as one edit, none before 0', () => {
+    const seq = sample()
+    const before = JSON.stringify(seq)
+    const items: E.TimedItem[] = [
+      { kind: 'section', trackId: 'path', sectionId: 'p1' }, { kind: 'event', trackId: 'ev', index: 0 }, { kind: 'marker', index: 0 },
+    ]
+    const later = E.moveItems(seq, items, 1)
+    expect(E.findSection(later.seq, { trackId: 'path', sectionId: 'p1' })).toMatchObject({ start: 3, end: 13 })
+    expect(E.itemTime(later.seq, items[1])).toBe(6)
+    expect(later.seq.markers[0].t).toBe(4)
+    expect(later.items).toEqual(items)
+    // The earliest of them (the section, at 2) stops at 0; the rest keep their distance from it.
+    const earlier = E.moveItems(seq, items, -10).seq
+    expect(E.findSection(earlier, { trackId: 'path', sectionId: 'p1' })).toMatchObject({ start: 0, end: 10 })
+    expect(E.itemTime(earlier, items[1])).toBe(3)
+    expect(earlier.markers[0].t).toBe(1)
+    expect(JSON.stringify(seq)).toBe(before)
+  })
+
+  it('keeps a key inside its section, and moves a key once when its section moves too', () => {
+    const seq = sample()
+    const key: E.TimedItem = { kind: 'key', ...ref, index: 1 }
+    expect(E.findSection(E.moveItems(seq, [key], -3).seq, ref)!.curve!.keys[1].t).toBe(7)
+    expect(E.findSection(E.moveItems(seq, [key], 5).seq, ref)!.curve!.keys[1].t).toBe(10)
+    const both = E.moveItems(seq, [{ kind: 'section', ...ref }, key], 1).seq
+    expect(E.findSection(both, ref)).toMatchObject({ start: 5, end: 15 })
+    expect(E.findSection(both, ref)!.curve!.keys.map(k => k.t)).toEqual([0, 10])
+  })
+
+  it('follows an event that passes another to its new place in the list', () => {
+    const seq = E.addEventKey(sample(), 'ev', { t: 7, name: 'b' })
+    const moved = E.moveItems(seq, [{ kind: 'event', trackId: 'ev', index: 0 }], 3)
+    expect(moved.items).toEqual([{ kind: 'event', trackId: 'ev', index: 1 }])
+    expect(E.itemTime(moved.seq, moved.items[0])).toBe(8)
+  })
+
+  it('deletes them as one edit, a property curve keeping a key', () => {
+    const seq = sample()
+    const gone = E.deleteItems(seq, [
+      { kind: 'section', trackId: 'path', sectionId: 'p1' }, { kind: 'event', trackId: 'ev', index: 0 }, { kind: 'marker', index: 0 },
+      { kind: 'key', ...ref, index: 0 }, { kind: 'key', ...ref, index: 1 },
+    ])
+    expect(E.findTrack(gone, 'path')).toMatchObject({ sections: [] })
+    expect(E.findTrack(gone, 'ev')).toMatchObject({ keys: [] })
+    expect(gone.markers).toEqual([])
+    expect(E.findSection(gone, ref)!.curve!.keys).toHaveLength(1)
+    expect(E.findSection(sample(), { trackId: 'path', sectionId: 'p1' })).toBeDefined()
+  })
+
+  it('tells selected things apart', () => {
+    expect(E.sameItem({ kind: 'key', ...ref, index: 1 }, { kind: 'key', trackId: 'hour', sectionId: 'h1', index: 1 })).toBe(true)
+    expect(E.sameItem({ kind: 'key', ...ref, index: 1 }, { kind: 'key', ...ref, index: 0 })).toBe(false)
+    expect(E.sameItem({ kind: 'event', trackId: 'ev', index: 0 }, { kind: 'marker', index: 0 })).toBe(false)
+    expect(E.isTimedItem({ kind: 'track' })).toBe(false)
+    expect(E.isTimedItem({ kind: 'marker' })).toBe(true)
+  })
+})
+
 describe('sequence files', () => {
   it('round-trips a sequence through its file format', () => {
     const seq = sample()

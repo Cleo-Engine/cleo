@@ -1,0 +1,28 @@
+{
+  "id": "f5574e8eeb2e9cf5d54b615e89dc8ac9",
+  "name": "la_011",
+  "thumbnail": "",
+  "source": {
+    "file": "la_011.nii.gz",
+    "format": "NIfTI",
+    "bytes": 13892390
+  },
+  "summary": {
+    "count": 12288000,
+    "bounds": {
+      "min": [-0.2, -0.08220000028610229, -0.2],
+      "max": [0.2, 0.08220000028610229, 0.2]
+    },
+    "origin": [0, 0, 0],
+    "parts": 17,
+    "volume": {
+      "dims": [320, 320, 120],
+      "spacing": [1.25, 1.25, 1.3700000047683716],
+      "modality": "",
+      "unit": "",
+      "labels": 1,
+      "precision": 16
+    }
+  },
+  "bytes": 55836824
+}

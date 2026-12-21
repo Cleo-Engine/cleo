@@ -25,7 +25,12 @@ test('the mirror holds the declarations under dist/ and the docs under docs/, an
     assert.equal(readStamp(root), 's1');
     assert.ok(fs.existsSync(path.join(root, 'dist', 'node.d.ts')));
     assert.ok(fs.existsSync(path.join(root, 'docs', 'scripting', 'node-api.md')));
-    assert.match(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), /Cleo Companion/);
+    for (const name of ['CLAUDE.md', 'AGENTS.md']) {
+        const guide = fs.readFileSync(path.join(root, name), 'utf8');
+        assert.match(guide, /Cleo Companion/, name);
+        assert.match(guide, /editor_status \{"brief":true\}/, `${name}: the project brief first`);
+        assert.match(guide, /\{"docs":"enemy patrol"\}/, `${name}: the documentation search`);
+    }
     const api = new EngineApi({ engineRoot: root, cacheDir: path.join(root, '.cache') });
     assert.match((await api.answer({ symbol: 'Node.rotateY' })).text, /DEGREES/);
     assert.match((await api.answer({ doc: 'scripting/node-api.md#transform' })).text, /rotateY turns a node/);
@@ -69,4 +74,21 @@ test('sync asks Studio with the stamp it has, and leaves the mirror alone when S
     const older = { call: async () => { throw new Error('This Studio does not know the command "engine.files".'); } };
     assert.equal(await syncEngineFiles(older, root), 'failed');
     assert.equal(readStamp(root), 's1');
+});
+
+test('after a sync the guide ends with the engine API at a glance, for Claude Code and Codex alike', async () => {
+    const root = tmp();
+    const bridge = { call: async () => ({ data: PACK }) };
+    assert.equal(await syncEngineFiles(bridge, root, () => {}, { digest: async r => {
+        const api = new EngineApi({ engineRoot: r, cacheDir: path.join(r, '.cache') });
+        await api.load();
+        return api.apiDigest();
+    } }), 'written');
+    const claude = fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8');
+    assert.equal(fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8'), claude);
+    assert.match(claude, /## Engine API at a glance\n\nMost-used engine API/);
+    // A failed digest leaves the guide without it, the files synced all the same.
+    const other = tmp();
+    assert.equal(await syncEngineFiles(bridge, other, () => {}, { digest: async () => { throw new Error('no index'); } }), 'written');
+    assert.doesNotMatch(fs.readFileSync(path.join(other, 'CLAUDE.md'), 'utf8'), /at a glance/);
 });

@@ -1,0 +1,26 @@
+{
+  "cleo": 1,
+  "guid": "72df995da6a02301fb73067e3bb21383",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "72df995da6a02301fb73067e3bb21383",
+    "name": "Framing",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "module",
+    "variables": [],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.common-controls",
+      "name": "Common Controls",
+      "version": "1.0.0",
+      "key": "72df995da6a02301fb73067e3bb21383",
+      "path": "/Prefabs/Common Controls/Core/Scripts/Framing.script",
+      "hash": "26e49640",
+      "installed": "26e49640"
+    }
+  }
+}

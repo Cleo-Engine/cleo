@@ -11,10 +11,10 @@ import type { AddCategory, AddItem } from './addCatalog'
 
 /** Every node type's category. A Record over the union, so a new node type cannot be added without one. */
 export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
-  // Gameplay & logic
-  node: 'gameplay', character: 'gameplay', controller: 'gameplay', playerSpawn: 'gameplay', navMesh: 'gameplay',
+  // Logic (the `gameplay` category)
+  node: 'gameplay', character: 'gameplay', controller: 'gameplay', startPoint: 'gameplay', navMesh: 'gameplay',
   // Cameras & cinematics
-  camera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics',
+  camera: 'cinematics', physicalCamera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics', video: 'cinematics',
   // Lights
   light: 'light',
   // Animation
@@ -27,27 +27,33 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   volumetricClouds: 'environment', landscape: 'environment', wind: 'environment', weather: 'environment',
   waterVolume: 'environment', fluidVolume: 'environment',
   // Geometry
-  model: 'geometry', instancedModel: 'geometry', lodGroup: 'geometry',
+  model: 'geometry', instancedModel: 'geometry', lodGroup: 'geometry', elementModel: 'geometry',
+  // Scans: drawn things, as an Element Model is, whatever palette group adds them
+  pointCloud: 'geometry', splats: 'geometry',
+  volumeScan: 'geometry',
   // Effects
-  decal: 'effects', particleSystem: 'effects', forceField: 'effects',
+  decal: 'effects', particleSystem: 'effects', spriteEffect: 'effects', forceField: 'effects',
   // Physics
   collider: 'physics', trigger: 'physics', cloth: 'physics', vehicle: 'physics', wheel: 'physics', joint: 'physics',
+  // Live data: logic, as scripts are
+  dataBinding: 'gameplay',
   // 2D
-  sprite: 'twoD', animatedSprite: 'twoD', tilemap: 'twoD', camera2D: 'twoD', room2D: 'twoD', parallaxLayer: 'twoD',
+  sprite: 'twoD', animatedSprite: 'twoD', tilemap: 'twoD', tileStamp: 'twoD', camera2D: 'twoD', room2D: 'twoD', parallaxLayer: 'twoD',
   characterBody2D: 'twoD', body2D: 'twoD', lightOccluder2D: 'twoD', area2D: 'twoD',
   // UI
   uiRoot: 'ui', uiPanel: 'ui', uiText: 'ui', uiImage: 'ui', uiButton: 'ui', uiStack: 'ui', uiSpacer: 'ui', uiGrid: 'ui',
   uiScroll: 'ui', uiList: 'ui', uiProgressBar: 'ui', uiSlider: 'ui', uiToggle: 'ui', uiTextInput: 'ui', uiKeyCapture: 'ui',
+  uiVideo: 'ui',
 }
 
-/** A node type's category; a type this build does not know (an old save, a feature's) reads as gameplay. */
+/** A node type's category; a type this build does not know (an old save, a feature's) reads as Logic. */
 export const nodeCategoryOf = (type: string): IconCategory =>
   NODE_CATEGORY[type as NodeType] ?? 'gameplay'
 
 /** The category of what an Add palette's group holds, by default (see ADD_ITEM_CATEGORY for the exceptions). */
 const ADD_GROUP_CATEGORY: Record<AddCategory, IconCategory> = {
   gameplay: 'gameplay', cameras: 'cinematics', lights: 'light', audio: 'audio', sprites: 'twoD',
-  primitives: 'geometry', complex: 'geometry', environment: 'environment', effects: 'effects', simulation: 'physics',
+  primitives: 'geometry', complex: 'geometry', environment: 'environment', effects: 'effects', simulation: 'physics', data: 'gameplay',
   uiLayout: 'ui', uiCore: 'ui', uiWidgets: 'ui', uiPresets: 'ui',
 }
 
@@ -61,7 +67,11 @@ export const ADD_ITEM_CATEGORY: Readonly<Record<string, IconCategory>> = {
   wind: 'environment',
   weather: 'environment',
   sequence: 'cinematics',
+  video: 'cinematics',
+  videoScreen: 'cinematics',
   trigger: 'physics',
+  pointCloud: 'geometry',
+  splats: 'geometry',
 }
 
 /** The colour an Add palette group's own icon (the palette's rail) takes: what most of the group adds. */

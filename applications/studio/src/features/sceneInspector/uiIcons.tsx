@@ -60,10 +60,15 @@ export const KeyCaptureIcon = () => (
   <S><rect x="4" y="6" width="16" height="12" rx="2.5" /><path d="M8 10h1M11.5 10h1M15 10h1M9 14h6" /></S>
 );
 
+/** A box with a play mark in it: a video in the UI. */
+export const UIVideoIcon = () => (
+  <S><rect x="3.5" y="5" width="17" height="14" rx="1.5" /><path d="M10.2 9.4v5.2l4.4-2.6z" fill="currentColor" stroke="none" /></S>
+);
+
 /** Glyph per UI node type. Shared by the scene tree and the inspector cards. */
 export const UI_ICONS: Record<string, () => JSX.Element> = {
   uiRoot: CanvasIcon, uiPanel: PanelIcon, uiText: TextIcon, uiImage: ImageIcon,
   uiButton: ButtonIcon, uiStack: StackIcon, uiSpacer: SpacerIcon, uiGrid: GridIcon, uiScroll: ScrollIcon, uiList: ListIcon,
   uiProgressBar: ProgressIcon, uiSlider: SliderIcon, uiToggle: ToggleIcon,
-  uiTextInput: TextInputIcon, uiKeyCapture: KeyCaptureIcon,
+  uiTextInput: TextInputIcon, uiKeyCapture: KeyCaptureIcon, uiVideo: UIVideoIcon,
 };

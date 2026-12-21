@@ -43,14 +43,14 @@ export class Capture {
                 private readonly _view: FrameView,
                 private readonly _targets: FrameTargets,
                 private readonly _passes: PassEncoder,
-                private readonly _pipelines: PipelineCache,
+                _pipelines: PipelineCache,
                 private readonly _bindGroups: BindGroupCache,
                 private readonly _temporal: TemporalPasses,
                 private readonly _post: PostEffects,
-                private readonly _shadows: ShadowPasses,
-                private readonly _lighting: LightingPasses,
-                private readonly _sky: SkyPasses,
-                private readonly _forward: ForwardPass,
+                _shadows: ShadowPasses,
+                _lighting: LightingPasses,
+                _sky: SkyPasses,
+                _forward: ForwardPass,
                 private readonly _fullscreen: FullscreenPasses,
                 sys: RenderSubsystems) {
         this.probes = new ProbeBaker(_host, _view, _passes, _shadows, _lighting, _sky, _forward, _fullscreen, sys);
@@ -90,7 +90,7 @@ export class Capture {
     /**
      * Render `scene` offscreen at `size`x`size` as a base64 PNG with a TRANSPARENT background; the
      * visible canvas is never bound. The pipeline is restored BEFORE the await, never in a `finally`
-     * around it — a game-loop frame landing mid-suspension would render through the retarget.
+     * around it — an application-loop frame landing mid-suspension would render through the retarget.
      */
     public async screenshotOffscreen(scene: Scene, size: number = 256): Promise<string> {
         if (size <= 0) return '';
@@ -139,7 +139,7 @@ export class Capture {
         this._passes.drawFullscreenAndEnd(pass);
 
         // Viewport restored BEFORE the await, for the same reason the capture above restores its
-        // buffers first: a game-loop frame that lands while this is suspended must find the live
+        // buffers first: an application-loop frame that lands while this is suspended must find the live
         // viewport, not the preview's 2:1 one.
         this._passes.setViewport(this._host.renderWidth, this._host.renderHeight);
 
@@ -181,6 +181,8 @@ export class Capture {
         // so a frame that graded the viewport would otherwise leak into every thumbnail after it.
         this._shaderManager.setUniform('u_lutIntensity', 0.0);
         this._shaderManager.setUniform('u_lutSize', IDENTITY_LUT_SIZE);
+        // No white balance either: a physical camera's, left from the frame before, would tint the asset.
+        this._shaderManager.setUniform('u_whiteBalance', [1, 1, 1]);
         // The whole reason this pass exists. Set here for the same reason the two above are: the
         // on-screen `_post.presentPass` writes 0.0 on EVERY frame, so a thumbnail that does not write it
         // back inherits an opaque alpha and the capture comes out as a solid rectangle — a black one,

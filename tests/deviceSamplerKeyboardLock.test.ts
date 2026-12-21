@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DeviceSampler, shouldLockKeyboard } from '../src/input/deviceSampler';
 
-// Ctrl+W closes the tab over a game that binds Ctrl and W (walk, forward): a page cannot cancel it with
+// Ctrl+W closes the tab over an application that binds Ctrl and W (walk, forward): a page cannot cancel it with
 // preventDefault. Only the Keyboard Lock API takes it, and only in fullscreen, so the sampler holds the whole
-// keyboard while the game owns it, the pointer is locked and the page is fullscreen, and gives it back the moment
-// any of the three ends. Under the lock Esc no longer frees the mouse: the release key does.
+// keyboard while the application owns it, the pointer is locked and the page is fullscreen, and gives it back the
+// moment any of the three ends. Under the lock Esc no longer frees the mouse: the release key does.
 
 type Listener = (event: any) => void;
 
@@ -76,7 +76,7 @@ describe('the Keyboard Lock in fullscreen Play', () => {
         expect(escape.preventDefault).toHaveBeenCalled();
         expect(sampler.isPointerLocked).toBe(false);
         expect(sampler.isKeyboardLocked).toBe(false);
-        // The key that let go does not reach the game as a press.
+        // The key that let go does not reach the application as a press.
         expect(sampler.keys.has('Escape')).toBe(false);
     });
 

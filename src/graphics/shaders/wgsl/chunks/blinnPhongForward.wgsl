@@ -91,13 +91,15 @@ struct BlinnPhongMaterial {
     alphaCutoff: f32,
     /**
      * Texture mapping — chunks/uvProjection.wgsl. Tiling u/v and offset u/v (every mode); projection
-     * 0 mesh uv / 1 box / 2 triplanar; space 0 object / 1 world; metres per repeat; triplanar sharpness.
+     * 0 mesh uv / 1 box / 2 triplanar; space 0 object / 1 world; metres per repeat; triplanar sharpness;
+     * anti-tiling strength (0 off .. 1, projections only).
      */
     uvTransform: vec4<f32>,
     uvProjection: i32,
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+    uvAntiTiling: f32,
     /**
      * Which textures join a TRANSPARENT surface's coverage: 1 the base texture's alpha, 2 the mask's red as an
      * opacity map (graphics/materialCoverage.ts). Written by MaterialBinder, 0 on every opaque draw, whose alpha is
@@ -111,7 +113,7 @@ struct BlinnPhongMaterial {
 /** This material's mapping settings, for chunks/uvProjection.wgsl. */
 fn materialUv() -> UvParams {
     return UvParams(u_material.uvTransform, u_material.uvProjection, u_material.uvSpace,
-                    u_material.uvWorldSize, u_material.uvBlend);
+                    u_material.uvWorldSize, u_material.uvBlend, u_material.uvAntiTiling);
 }
 
 struct BlinnPhongLighting {

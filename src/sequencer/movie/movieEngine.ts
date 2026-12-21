@@ -15,8 +15,8 @@ import type { MovieEngine } from './renderMovie';
  *   finally { const audio = movie.end(); }
  *
  * `begin` expects the Sequence node in the scene, and starts the scene through `start` (or finds it started).
- * It plays the node from `from` unless something already started it (a game script reading
- * Game.movieRender, the Valley's menu among them).
+ * It plays the node from `from` unless something already started it (an application script reading
+ * App.movieRender, the Valley's menu among them).
  */
 
 export interface MovieEngineOptions {
@@ -70,7 +70,7 @@ export function beginMovieEngine(engine: CleoEngine, node: SequenceNode, options
     // Physics in this thread: the worker draws bodies on a clock of its own, estimated from wall time.
     const workerMode = engine.physics.workerMode;
     if (workerMode !== 'off') engine.physics.setWorkerMode('off');
-    // Filmed, not played: a key pressed meanwhile must not reach the game.
+    // Filmed, not played: a key pressed meanwhile must not reach the application.
     InputSystem.instance.muted = true;
     const recording = options.audio;
     if (recording) AudioManager.Instance.beginRecording(() => movieTime);
@@ -116,7 +116,7 @@ export function beginMovieEngine(engine: CleoEngine, node: SequenceNode, options
     const movie: MovieEngine = {
         advance(seconds: number) {
             movieTime += seconds;
-            // The game UI lays out for the movie's frame, whatever Studio's viewport says meanwhile.
+            // The UI lays out for the movie's frame, whatever Studio's viewport says meanwhile.
             engine.scene?.setUIViewport(options.width, options.height, 1);
             engine.stepFrame(seconds, { render: false });
             track();

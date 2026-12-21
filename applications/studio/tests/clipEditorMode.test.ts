@@ -44,7 +44,8 @@ describe('the Clip Player mode is fully wired', () => {
   })
 
   it('the bottom strip opens on the timeline rather than whatever was last used', () => {
-    expect(DOCK()).toContain("editorMode === 'animation' ? 'clipTimeline'")
+    // A motion database tab opens on it too: its timeline plays the selected clip and its stretches.
+    expect(DOCK()).toContain("editorMode === 'animation' || editorMode === 'motionDatabase' ? 'clipTimeline'")
   })
 
   it('the layout version was bumped for the renamed panel, and the old key retired', () => {

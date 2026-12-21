@@ -55,6 +55,10 @@ describe('the Studio projects list', () => {
     expect(destinationLine(0)).toMatch(/^No Studio project is linked yet/);
     expect(destinationLine(1)).toMatch(/the 1 linked Studio project,/);
     expect(destinationLine(3)).toMatch(/the 3 linked Studio projects/);
+    // A mode that bakes by hand: Studio follows each Bake, not every change.
+    expect(destinationLine(2, true)).toMatch(/follows each Bake you make here\.$/);
+    expect(destinationLine(2, false)).toMatch(/follows every change you make here\.$/);
+    expect(destinationLine(2)).toMatch(/each time you Bake it\.$/);
   });
 
   it('asks before unlinking only when something would be left frozen, and says what is kept', () => {

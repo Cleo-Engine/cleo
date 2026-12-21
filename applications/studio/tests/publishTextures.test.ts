@@ -4,7 +4,7 @@ import { collectPublishedTextureIds } from '../src/utils/references';
 /**
  * Publishing now ships only the textures the scenes reference, instead of the entire TextureManager.
  *
- * The failure mode is asymmetric and silent: an id this walker misses is a texture the published game
+ * The failure mode is asymmetric and silent: an id this walker misses is a texture the published application
  * renders white or magenta, with nothing in the build log to say so. These cases are therefore pinned
  * individually — every one of them is a path that lives OUTSIDE a plain node material.
  */
@@ -30,7 +30,7 @@ describe('published texture references', () => {
 
   it('finds a UI image’s texture, which hangs off its `ui` payload', () => {
     // A uiImage holds a bare texture id on `ui.textureId` — no material, no tileset — so the generic
-    // walk cannot see it. Missing it publishes a game whose HUD images are blank.
+    // walk cannot see it. Missing it publishes an application whose HUD images are blank.
     expect(ids({
       children: [
         { type: 'uiRoot', ui: { textureId: null }, children: [
@@ -46,7 +46,7 @@ describe('published texture references', () => {
   it('finds a tilemap’s and a sprite’s embedded atlases', () => {
     // Both hide their atlas id on an embedded tileset rather than in a `textures` map, so the generic
     // deep walk cannot see them. A tilemap embeds an ARRAY; a sprite embeds a single object — missing
-    // either one publishes a game whose tiles or sprites render untextured.
+    // either one publishes an application whose tiles or sprites render untextured.
     expect(ids({
       children: [
         { nodeType: 'tilemap', tilemap: { tilesets: [{ textureId: 'atlas.png' }] }, children: [] },
@@ -151,7 +151,7 @@ describe('published texture references', () => {
 
   it('finds a weather volume\'s rain or snow sprite sheet, never the engine\'s own sprites', () => {
     // Its sprite is a bare texture id on `weather.precipitationSprite`, not in a `textures` map: missing it
-    // ships a game whose rain samples nothing.
+    // ships an application whose rain samples nothing.
     expect(ids({
       children: [
         { type: 'weather', weather: { precipitation: 'snow', precipitationSprite: { textureId: 'flakes', columns: 4, rows: 2, frames: 8, fps: 0 } }, children: [] },

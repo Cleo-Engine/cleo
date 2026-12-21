@@ -1,0 +1,23 @@
+{
+  "id": "dc9d6e81f0cfde605c8375ffbd5fa41e",
+  "name": "Cyan Neon",
+  "material": {
+    "type": "basic",
+    "color": [0.01, 2.5, 4],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": ""
+}

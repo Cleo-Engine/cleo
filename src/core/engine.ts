@@ -1,5 +1,8 @@
+import { claimFeatures } from './features/registry';
+import { EngineContext } from './engineContext';
 import { Renderer } from "../graphics/renderer";
 import { InputSystem } from "../input/inputSystem";
+import type { PhysicsStepper } from '../physics/ports';
 import { PhysicsSystem } from "../physics/physicsSystem";
 import { describePhysicsCapabilities } from "../physics/pal/capabilities";
 import { AISystem } from "../ai/aiSystem";
@@ -10,7 +13,7 @@ import { frameHistory, gpuProfiler } from "../graphics/gpuProfiler";
 import { frameStats } from "../graphics/renderStats";
 import { engineStats, frameAccount } from "./engineStats";
 import { TimeDilation, type DilateOptions } from "./timeDilation";
-import { setDevice } from "../graphics/rhi/deviceHandle";
+import { releaseDevice, setDevice } from "../graphics/rhi/deviceHandle";
 import { NullDevice } from "../graphics/rhi/null/nullDevice";
 
 interface CleoConfig {
@@ -28,7 +31,7 @@ interface CleoConfig {
      */
     backend?: 'webgl2' | 'webgpu';
     /**
-     * The shader programs to build at boot, written by publish from what the game uses (see
+     * The shader programs to build at boot, written by publish from what the application uses (see
      * `programUsage.ts`). Absent builds every program (unless `lazyPrograms`). Anything missing from the
      * list is still built on first use, with a warning.
      */
@@ -83,10 +86,10 @@ interface CleoConfig {
 }
 
 /**
- * Longest frame delta, in seconds, the loop will report. Below 10 fps the whole game slows down rather
+ * Longest frame delta, in seconds, the loop will report. Below 10 fps the whole application slows down rather
  * than taking bigger steps.
  *
- * Game time and wall-clock time diverge across a tab-out, GC pause or breakpoint — a `this.after(5, ...)`
+ * Application time and wall-clock time diverge across a tab-out, GC pause or breakpoint — a `this.after(5, ...)`
  * spanning a 30s tab-out fires ~5s AFTER the tab returns. Physics advances by exactly this delta as well
  * (PhysicsSystem.update, in substeps of at most 1/60 s), so the simulation and the scripts never
  * disagree about how much time passed; that is why the cap is 0.1 s and not a third of a second — that
@@ -109,7 +112,15 @@ export class CleoEngine {
   private _maxFrameDelta: number = MAX_DELTA;
   private _timeSinceStart: number = 0;
   private _ready: boolean = false;
-  /** The game clock's speed: the time scale times any hit-stop running. See timeDilation.ts. */
+  private _initializing: Promise<void> | null = null;
+  private _cancelStartup?: (error: Error) => void;
+  private _closed = false;
+  private _frameDepth = 0;
+  private _inputBound = false;
+  private _listening = false;
+  /** @internal */
+  public readonly context = new EngineContext(InputSystem.instance);
+  /** The application clock's speed: the time scale times any hit-stop running. See timeDilation.ts. */
   private _dilation = new TimeDilation();
   /** The last frame's delta before the time scale, and the scale it ran at. */
   private _unscaledDelta = 0;
@@ -122,14 +133,16 @@ export class CleoEngine {
   private _physicsSystem: PhysicsSystem;
   private _aiSystem: AISystem = new AISystem();
 
-  private _scene!: Scene;
+  private _scene?: Scene;
 
   private _paused: boolean = true;
 
   /** True while the host steps the engine itself ({@link detachLoop}): no frame is scheduled. */
   private _loopDetached = false;
   /** The pending animation frame, so {@link detachLoop} can cancel it. */
-  private _rafHandle = 0;
+  private _rafHandle: number | null = null;
+  private _loop: (() => void) | null = null;
+  private _runPending = false;
 
   /** Why {@link initialize} failed, or null. See {@link initializeError}. */
   private _initializeError: Error | null = null;
@@ -141,18 +154,18 @@ export class CleoEngine {
   public static eventEmitter = engineEventBus;
 
   // Authoring gate for property-level SCENE_CHANGED events (the kinds fired from every setter). Default
-  // false, so Play mode and a published game pay nothing. STRUCTURAL changes (add/remove/visible) ignore
+  // false, so Play mode and a published application pay nothing. STRUCTURAL changes (add/remove/visible) ignore
   // it — the Scene relies on those for correctness. Delegates to `authoring.enabled` in eventBus.ts.
   public static get authoringMode(): boolean { return authoring.enabled; }
   public static set authoringMode(value: boolean) { authoring.enabled = value; }
 
-  // The one engine running in this process; how the script-facing Game facade reaches it (game.ts).
+  // The one engine running in this process; how the script-facing App facade reaches it (app.ts).
   private static _instance: CleoEngine | null = null;
   public static get instance(): CleoEngine | null { return CleoEngine._instance; }
 
   /**
    * The longest frame delta, in seconds, the loop reports (default 0.1 — see MAX_DELTA). A project option:
-   * lower keeps the simulation finer on slow machines at the cost of the game running slower than real
+   * lower keeps the simulation finer on slow machines at the cost of the application running slower than real
    * time there; higher keeps real time at the cost of larger steps. Clamped to [1/240, 0.5].
    */
   public get maxFrameDelta(): number { return this._maxFrameDelta; }
@@ -189,6 +202,7 @@ export class CleoEngine {
     this.onPreInitialize = async () => {};
     this.onPostInitialize = () => {};
 
+    this.context.lifetime.own(claimFeatures());
     CleoEngine._instance = this;
   }
 
@@ -197,12 +211,35 @@ export class CleoEngine {
    * asynchronous; nothing may construct a GPU resource — a Texture, a Mesh, a Material's shader —
    * until this has resolved. Idempotent, and also called by `run()` for embedders that never awaited it.
    *
-   * REJECTS on failure, and stores the error on {@link initializeError}.
+   * Concurrent callers share the first caller's progress options and promise. On failure the engine
+   * rolls back its resources, sets {@link initializeError} and permits retry. Host hooks must clean up
+   * their own side effects. After {@link shutdown}, initialization always rejects.
    */
-  public async initialize(options: EngineInitializeOptions = {}): Promise<void> {
+  public initialize(options: EngineInitializeOptions = {}): Promise<void> {
+    if (this._closed) return Promise.reject(new Error('Engine has shut down'));
+    if (this._initializing) return this._initializing;
+    if (this._ready) return Promise.resolve();
+    // Defer the first callback until the shared promise is visible, including to reentrant hosts.
+    this._initializing = new Promise<void>((resolve, reject) => {
+      this._cancelStartup = reject;
+      void Promise.resolve().then(() => this._initializeOnce(options)).then(resolve, reject);
+    });
+    return this._initializing;
+  }
+
+  private _requireOpen(): void {
+    if (this._closed) throw new Error('Engine has shut down');
+  }
+
+  private async _initializeOnce(options: EngineInitializeOptions): Promise<void> {
     try {
-      if (this._ready) return;
-      const report = options.onProgress;
+      this._requireOpen();
+      const onProgress = options.onProgress;
+      const report: EngineInitializeOptions['onProgress'] = onProgress && ((phase, done, total) => {
+        this._requireOpen();
+        onProgress(phase, done, total);
+        this._requireOpen();
+      });
       // The physics backend's library, if it has one to load (a WASM engine), loads while the GPU comes up.
       const physicsLoaded = this._physicsSystem.load();
 
@@ -212,10 +249,14 @@ export class CleoEngine {
         // the GPU.
         report?.('device', 0, 1);
         await renderer.initialize();
+        this._requireOpen();
+        this.context.device = renderer.device;
         report?.('device', 1, 1);
 
+        this._inputBound = true;
         InputSystem.initialize(renderer.canvas);
-        window.addEventListener('resize', this.onResize.bind(this));
+        window.addEventListener('resize', this._onWindowResize);
+        this._listening = true;
 
         // With someone watching, compile in slices so the page can repaint between them; without, the
         // plain synchronous path every embedder has always taken.
@@ -224,26 +265,38 @@ export class CleoEngine {
       } else {
         // Headless: meshes, textures and programs are still made (a model parses, an animator poses), on a
         // device that keeps nothing.
-        setDevice(new NullDevice());
+        this.context.device = new NullDevice();
+        setDevice(this.context.device);
       }
+      this._requireOpen();
       await this.onPreInitialize();
+      this._requireOpen();
 
       report?.('physics', 0, 1);
       await physicsLoaded;
+      this._requireOpen();
       this._physicsSystem.initialize();
       const physics = this._physicsSystem;
       if (physics.backendFallbackReason)
         Logger.warn(`Physics runs on ${physics.backend} instead of ${physics.requestedBackend}: ${physics.backendFallbackReason}`, 'Runtime');
       if (physics.capabilities) Logger.info(`Physics ready — ${describePhysicsCapabilities(physics.capabilities)}`, 'Runtime');
       this.onPostInitialize();
+      this._requireOpen();
       report?.('physics', 1, 1);
 
+      this._initializeError = null;
       this._ready = true;
       Logger.info('Engine Ready')
     } catch (e) {
-      Logger.error(e);
-      this._initializeError = e instanceof Error ? e : new Error(String(e));
+      if (!this._closed) {
+        this._initializeError = e instanceof Error ? e : new Error(String(e));
+        this._runPending = false;
+        this._releaseSystems(true);
+      }
       throw e;
+    } finally {
+      this._initializing = null;
+      this._cancelStartup = undefined;
     }
   }
 
@@ -254,27 +307,24 @@ export class CleoEngine {
   public get initializeError(): Error | null { return this._initializeError; }
 
   public run(): void {
-    try {
-      Logger.info('Engine starting');
-      if (!this._ready) {
-        // A host that did not await initialize() has no device yet, so the loop starts when it lands.
-        // The `.catch` is required: initialize() re-throws, and this promise is fire-and-forget.
-        void this.initialize().then(() => this._startLoop()).catch((e) => Logger.error(e));
-        return;
-      }
-
+    if (this._closed || this._loop || this._runPending) return;
+    if (this._ready) return this._startLoop();
+    this._runPending = true;
+    void this.initialize().then(() => {
+      this._runPending = false;
       this._startLoop();
-    } catch (e) {
-      Logger.error(e);
-    }
+    }).catch(e => { if (!this._closed) Logger.error(e); });
   }
 
   private _startLoop(): void {
+    if (!this._ready || this._closed || this._loopDetached || this._loop) return;
     // _lastTimestamp is set at CONSTRUCTION, which can be long before run(); without this reset the
     // whole gap is charged to the first frame's delta.
     this._lastTimestamp = performance.now();
-    if (this._loopDetached) return;
-    this._gameLoop();
+    // The closure identifies this chain even after a detach/attach inside a frame.
+    const loop = () => this._appLoop(loop);
+    this._loop = loop;
+    loop();
   }
 
   /** Whether the loop is detached and the host steps the engine with {@link stepFrame}. */
@@ -282,17 +332,18 @@ export class CleoEngine {
 
   /**
    * Stop scheduling frames: from here the host advances the engine itself with {@link stepFrame}. A movie
-   * render does this so every frame is exactly 1/fps of game time, however long it took to draw.
+   * render does this so every frame is exactly 1/fps of application time, however long it took to draw.
    */
   public detachLoop(): void {
     this._loopDetached = true;
-    if (this._rafHandle) cancelAnimationFrame(this._rafHandle);
-    this._rafHandle = 0;
+    this._loop = null;
+    if (this._rafHandle != null) cancelAnimationFrame(this._rafHandle);
+    this._rafHandle = null;
   }
 
   /** Give the frame loop back after {@link detachLoop}. The first frame's delta starts from now. */
   public attachLoop(): void {
-    if (!this._loopDetached || this._headless) return;
+    if (this._closed || !this._loopDetached || this._headless) return;
     this._loopDetached = false;
     if (this._ready) this._startLoop();
   }
@@ -303,6 +354,7 @@ export class CleoEngine {
    * time scale and hit-stops apply to it as they do to a live frame. For a host that detached the loop.
    */
   public stepFrame(unscaledDt: number, options?: { render?: boolean }): void {
+    if (this._closed) return;
     const dt = Number.isFinite(unscaledDt) ? Math.max(0, unscaledDt) : 0;
     this._tick(dt, options?.render !== false, false);
   }
@@ -312,29 +364,69 @@ export class CleoEngine {
    * or taking another sample of a frame).
    */
   public renderFrame(): void {
-    if (this._scene) this._renderer?.render(this._scene);
+    if (!this._closed && this._scene) this._renderer?.render(this._scene);
   }
 
+  /** Final and idempotent. Disposes the current scene. Release it first to retain ownership. */
   public shutdown(): void {
-    Logger.info('Shutting down');
+    if (this._closed) return;
+    this._closed = true;
     this._ready = false;
-
-    InputSystem.instance.dispose();
-    this._physicsSystem.clear();
-    this._aiSystem.clear();
-    this._scene.stop();
+    this._runPending = false;
+    this.detachLoop();
+    this._cancelStartup?.(new Error('Engine has shut down'));
+    this._cancelStartup = undefined;
+    this._initializing = null;
+    if (!this._frameDepth) this._finishShutdown();
   }
 
-  private _gameLoop(): void {
-    this._rafHandle = 0;
-    if (this._loopDetached) return;
+  private _finishShutdown(): void {
+    const scene = this._scene;
+    this._scene = undefined;
+    this.context.closeAttachment();
+    if (scene) scene.ai = undefined;
+    this._cleanup(() => scene?.dispose());
+    this.context.lifetime.close();
+    this._cleanup(() => this._aiSystem.clear());
+    this._releaseSystems(false);
+    if (CleoEngine._instance === this) CleoEngine._instance = null;
+  }
+
+  private _cleanup(release: () => void): void {
+    try { release(); } catch (e) { Logger.error(e); }
+  }
+
+  private _releaseSystems(retry: boolean): void {
+    this._cleanup(() => retry ? this._physicsSystem.rollbackInitialization() : this._physicsSystem.dispose());
+    if (this._listening) {
+      this._listening = false;
+      this._cleanup(() => window.removeEventListener('resize', this._onWindowResize));
+    }
+    if ((this._inputBound || this.context.device) && CleoEngine.instance === this) {
+      this._inputBound = false;
+      this._cleanup(() => this.context.input.dispose());
+    }
+    const renderer = this._renderer;
+    if (renderer) {
+      this._cleanup(() => renderer.dispose());
+      if (retry) this._renderer = renderer.forRetry();
+    }
+    const gpu = this.context.device;
+    this.context.device = undefined;
+    if (gpu && !renderer) this._cleanup(() => releaseDevice(gpu));
+  }
+
+  private _appLoop(loop: () => void): void {
+    if (this._loopDetached || !this._ready || this._loop !== loop) return;
+    this._rafHandle = null;
     try {
       // Clamped at the source, not per-consumer: _timeSinceStart accumulates this same value, so
       // physics, timers, node.update, onUpdate and `time` stay on one clock. See MAX_DELTA.
       const unscaled = Math.min((performance.now() - this._lastTimestamp) / 1000, this._maxFrameDelta);
       this._tick(unscaled, true, true);
-      if (!this._loopDetached) this._rafHandle = requestAnimationFrame(this._gameLoop.bind(this));
+      if (this._loop === loop) this._rafHandle = requestAnimationFrame(loop);
     } catch (e) {
+      if (this._loop === loop) this._loop = null;
       Logger.error(e);
     }
   }
@@ -344,6 +436,15 @@ export class CleoEngine {
    * the only caller whose wall-clock period means anything to the frame statistics.
    */
   private _tick(unscaled: number, render: boolean, live: boolean): void {
+    this._frameDepth++;
+    try {
+      this._advanceFrame(unscaled, render, live, this._physicsSystem);
+    } finally {
+      if (--this._frameDepth === 0 && this._closed) this._finishShutdown();
+    }
+  }
+
+  private _advanceFrame(unscaled: number, render: boolean, live: boolean, stepper: PhysicsStepper): void {
     const currentTimestamp = performance.now();
     // The time scale applies to everything that SIMULATES — physics, timers, scripts, animators, particles
     // — and not to input, camera rigs or UI, which keep the frame's real delta. A dilation (a hit-stop)
@@ -355,49 +456,59 @@ export class CleoEngine {
 
     // FIRST in the frame: poll the pads, step the gestures, resolve every action. Nothing downstream
     // may read a half-built action table, and physics is downstream. Runs even while paused — a
-    // paused game still has to see the action that unpauses it, and Studio's camera map is live
+    // paused application still has to see the action that unpauses it, and Studio's camera map is live
     // in edit mode. What pausing gates is DELIVERY to scripts, which Scene.update already handles.
     // Each phase timed here, by the loop that runs it — see core/engineStats.ts for what that fixed.
     let mark = performance.now();
-    InputSystem.instance.beginFrame(unscaled);
+    this.context.input.beginFrame(unscaled);
+    if (this._closed) return;
     let now = performance.now();
     const inputMs = now - mark;
     let physicsMs = 0, sceneMs = 0, renderMs = 0;
 
     if (!this._paused) {
       mark = now;
-      this._physicsSystem.update(deltaTime, scale);
+      stepper.update(deltaTime, scale);
+      if (this._closed) return;
       now = performance.now();
       physicsMs += now - mark;
       this._timeSinceStart += deltaTime * 1000;
     }
 
-    if (this._scene) {
+    const scene = this._scene;
+    if (scene) {
       mark = now;
-      this._scene.update(deltaTime, this._timeSinceStart, this._paused, unscaled);
+      scene.update(deltaTime, this._timeSinceStart, this._paused, unscaled);
+      if (this._closed) return;
       now = performance.now();
       sceneMs = now - mark;
       // After every script, before the render: with the physics worker, this frame's changes and its
       // step go out now, and the worker steps while this thread renders. Nothing inline.
       // The scale the NEXT frame starts at goes with it: a hit-stop landed in this frame's scripts has
       // already lowered it, so the worker's step reaches only as far as that frame will go.
-      if (!this._paused) {
+      if (!this._paused && this._scene === scene) {
         mark = now;
-        this._physicsSystem.endFrame(deltaTime, this._dilation.scale);
+        stepper.endFrame(deltaTime, this._dilation.scale);
+        if (this._closed) return;
         now = performance.now();
         physicsMs += now - mark;
       }
       mark = now;
-      // The render clock's rate, should the project ask effects to follow the game's speed
+      // The render clock's rate, should the project ask effects to follow the application's speed
       // (RenderSettings.effectsFollowTimeScale): this frame's scale, real time while paused.
       this._renderer?.setEffectsTimeScale(this._paused ? 1 : scale);
-      if (render) this._renderer?.render(this._scene);
+      if (render && this._scene === scene) this._renderer?.render(scene);
+      if (this._closed) return;
       renderMs = performance.now() - mark;
+    } else {
+      // Nothing to draw, but textures may be streaming in for the scene to come (a player's boot waits on them).
+      this._renderer?.pumpTextures();
     }
 
     this.onUpdate(deltaTime, this._timeSinceStart);
+    if (this._closed) return;
     if (!live) {
-      InputSystem.instance.endFrame();
+      this.context.input.endFrame();
       return;
     }
 
@@ -418,7 +529,7 @@ export class CleoEngine {
     // LAST: clear the per-frame accumulators. Must be the END and not the start — DOM events land
     // between rAF callbacks, so clearing here is what makes "everything that arrived during this
     // frame is visible during this frame" true. Same reason resetMouseVelocity sat here.
-    InputSystem.instance.endFrame();
+    this.context.input.endFrame();
     engineStats.loopMs = performance.now() - currentTimestamp;
     // The first turn has no previous one to measure an interval from.
     if (engineStats.periodMs < 1000) frameAccount.add(engineStats, frameStats.frameMs);
@@ -430,31 +541,41 @@ export class CleoEngine {
   }
 
   public setScene(scene: Scene) {
+    this._requireOpen();
+    if (this._scene && this._scene !== scene) {
+      this._scene.ai = undefined;
+      this.context.detach(false);
+      if (this._closed) return;
+    }
     this._scene = scene;
     // Time scale and hit-stops belong to the scene that set them: never carried into the next one, or back
     // into Studio when Play stops.
     this._dilation.clear();
     this._dilation.base = 1;
-    this._scene.update(0, 0, true);
-    this._physicsSystem.scene = this._scene;
+    scene.update(0, 0, true);
+    if (this._closed || this._scene !== scene) return;
+    this._physicsSystem.scene = scene;
     // Binding CLEARS, which is the whole reason it goes through the system rather than being assigned:
     // Studio calls setScene on every tab switch, and per-scene AI state must not ride along.
-    this._aiSystem.setScene(this._scene);
-    this._scene.ai = this._aiSystem;
+    this._aiSystem.setScene(scene);
+    scene.ai = this._aiSystem;
   }
 
   /**
    * Let go of the scene, keeping the engine: the loop runs on with nothing to step or draw until
-   * {@link setScene}. Studio does this when it closes a project and opens another in the same window.
+   * {@link setScene}. The host owns the detached scene and must dispose it when done.
    */
   public releaseScene(): void {
+    if (this._closed) return;
+    this.context.detach(true);
     // The scene's GI volumes and light-probe work stop with it (and stop being reported as under way).
     this._renderer?.releaseSceneWork();
     this._dilation.clear();
     this._dilation.base = 1;
     this._physicsSystem.releaseScene();
     this._aiSystem.clear();
-    this._scene = undefined as any;
+    if (this._scene) this._scene.ai = undefined;
+    this._scene = undefined;
   }
 
   /**
@@ -464,6 +585,7 @@ export class CleoEngine {
    * new world is running; a backend that cannot load falls back to cannon, as at startup.
    */
   public async replacePhysics(options: { backend?: string }): Promise<PhysicsSystem> {
+    this._requireOpen();
     const old = this._physicsSystem;
     const next = new PhysicsSystem({ gravity: old.gravity, backend: options.backend, layers: old.layerNames });
     next.maxSubsteps = old.maxSubsteps;
@@ -471,9 +593,16 @@ export class CleoEngine {
     next.maxPoweredRagdolls = old.maxPoweredRagdolls;
     next.simulationOrigins = old.simulationOrigins;
     next.profileStep = old.profileStep;
-    await next.load();
-    next.initialize();
-    next.setWorkerMode(old.workerMode);
+    try {
+      await next.load();
+      this._requireOpen();
+      if (old !== this._physicsSystem) throw new Error('Physics replacement superseded');
+      next.initialize();
+      next.setWorkerMode(old.workerMode);
+    } catch (e) {
+      this._cleanup(() => next.dispose());
+      throw e;
+    }
     this._physicsSystem = next;
     old.dispose();
     if (this._scene) next.scene = this._scene;
@@ -487,7 +616,11 @@ export class CleoEngine {
     this._renderer?.resize();
   }
 
-  public get scene(): Scene { return this._scene; }
+  /** The window's resize listener, one function so shutdown can take it off again. */
+  private readonly _onWindowResize = () => this.onResize();
+
+  /** Undefined before setScene, after releaseScene and after shutdown. */
+  public get scene(): Scene | undefined { return this._scene; }
   public get viewport(): HTMLElement { return this._viewport; }
 
   /**
@@ -515,21 +648,21 @@ export class CleoEngine {
   /** True for an engine made with `headless: true`: no renderer, no DOM, stepped by its host. */
   public get headless(): boolean { return this._headless; }
   /** The action-mapping input system: `engine.input.pressed('Jump')`, map enable/disable, rebinding. */
-  public get input(): InputSystem { return InputSystem.instance; }
+  public get input(): InputSystem { return this.context.input; }
   public get isPaused(): boolean { return this._paused; }
   public set isPaused(paused: boolean) {
-    // Resuming is a menu closing: a click on the game may take the cursor again (Input.releaseMouse held it).
-    if (this._paused && !paused) InputSystem.instance.endCursorHold();
+    // Resuming is a menu closing: a click on the application may take the cursor again (Input.releaseMouse held it).
+    if (this._paused && !paused) this.context.input.endCursorHold();
     this._paused = paused;
   }
   public get physics(): PhysicsSystem { return this._physicsSystem; }
   /** Navigation: which navmesh answers a path query, and what those queries cost. */
   public get ai(): AISystem { return this._aiSystem; }
-  /** Milliseconds of unpaused game time since the engine started — the same clock onUpdate's `time` gets. */
+  /** Milliseconds of unpaused application time since the engine started — the same clock onUpdate's `time` gets. */
   public get timeSinceStart(): number { return this._timeSinceStart; }
 
   /**
-   * How fast game time runs: 1 is real time, 0.5 half speed, 0 stops the simulation while scripts still
+   * How fast application time runs: 1 is real time, 0.5 half speed, 0 stops the simulation while scripts still
    * get onUpdate (with a delta of 0). Multiplies with any running {@link dilate}.
    */
   public get timeScale(): number { return this._dilation.base; }
@@ -539,7 +672,7 @@ export class CleoEngine {
   /** The last frame's delta in seconds before the time scale: what input, camera rigs and UI step by. */
   public get unscaledDelta(): number { return this._unscaledDelta; }
   /**
-   * Slow game time to `scale` for `seconds` of REAL time, then return to the time scale (easing back over
+   * Slow application time to `scale` for `seconds` of REAL time, then return to the time scale (easing back over
    * the last `easeOut` share of it). Overlapping calls keep the slower scale and the later end.
    */
   public dilate(scale: number, seconds: number, options?: DilateOptions): void { this._dilation.dilate(scale, seconds, options); }

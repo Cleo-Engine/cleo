@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  // Unused locals and imports fail the check. Unused parameters do not yet: see tsconfig.unused.json.
+  "compilerOptions": { "noUnusedLocals": true },
+  "include": ["tests/types/**/*.ts"]
+}

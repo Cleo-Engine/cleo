@@ -76,6 +76,13 @@ export type RigAsset = {
    * retarget someone reviewed, where `retargets` alone is empty for a pair that needed no corrections.
    */
   retargetTargets?: string[]
+  /**
+   * A POSTURE for the clips of each OTHER skeleton, keyed by its rig id like `retargets`: a pose of THIS skeleton
+   * (a pose asset on it) added to every clip retargeted from that one, after the retarget, in this skeleton's own
+   * bones. For a source whose stance does not read right on this body: a performer's relaxed shoulders on a
+   * character with longer collarbones hunch it, and a pose that draws them back fixes every clip at once.
+   */
+  retargetPostures?: Record<string, RetargetPosture>
   /** The ragdoll profile; see {@link RigRagdollProfile}. */
   ragdoll?: RigRagdollProfile
   /**
@@ -98,7 +105,7 @@ export type RigAsset = {
    * like `retargets`, so a name backfill or a re-export cannot repoint one.
    *
    * Authored here and EMBEDDED into the skin of every model on the rig (`syncRigSockets`), because that
-   * skin is what travels into templates, bundles and the published game; the runtime never sees a rig.
+   * skin is what travels into templates, bundles and the published application; the runtime never sees a rig.
    */
   sockets?: RigSocket[]
   /** How the skeleton reacts (see {@link RigReactions}): edited in the rig's Reactions tab. */
@@ -305,6 +312,24 @@ export function withRetargetTarget(rig: RigAsset, sourceRigId: string): RigAsset
 // Retarget overrides
 // ---------------------------------------------------------------------------------------------------
 
+/** A posture (see `RigAsset.retargetPostures`): the pose, and how much of it (0..1, default 1). */
+export type RetargetPosture = { assetId: string; poseId: string; weight?: number }
+
+/** The posture added to `sourceRigId`'s clips on `rig`, if it has one. */
+export function postureFor(rig: RigAsset | null | undefined, sourceRigId: string | undefined): RetargetPosture | null {
+  if (!rig || !sourceRigId) return null
+  return rig.retargetPostures?.[sourceRigId] ?? null
+}
+
+/** A copy of `rig` with `sourceRigId`'s posture set, or taken away with null. */
+export function withPosture(rig: RigAsset, sourceRigId: string, posture: RetargetPosture | null): RigAsset {
+  const all = { ...(rig.retargetPostures ?? {}) }
+  if (posture) all[sourceRigId] = posture
+  else delete all[sourceRigId]
+  const { retargetPostures: _old, ...rest } = rig
+  return Object.keys(all).length ? { ...rest, retargetPostures: all } : rest
+}
+
 /** The corrections stored for retargeting `sourceRigId`'s clips onto `rig`. Never undefined. */
 export function overridesFor(rig: RigAsset | null | undefined, sourceRigId: string | undefined): RetargetOverride[] {
   if (!rig || !sourceRigId) return []
@@ -369,6 +394,18 @@ export function withOverrides(rig: RigAsset, sourceRigId: string, overrides: Ret
   let next = rig
   for (const o of overrides) next = withOverride(next, sourceRigId, o.sourceName, o.targetName)
   return next
+}
+
+/**
+ * Whether `next` is `prev` with only its clip list (`animationIds`) changed: a link or an unlink. Every other field
+ * must be the very same value, as `withAnimationRef` leaves it. No retarget reads the clip list, so such an edit keeps
+ * the retarget cache (see `updateRig`).
+ */
+export function onlyClipLinksChanged(prev: RigAsset, next: RigAsset): boolean {
+  if (prev === next) return false
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]) as Set<keyof RigAsset>
+  for (const key of keys) if (key !== 'animationIds' && prev[key] !== next[key]) return false
+  return true
 }
 
 /** Every override on `rig` cleared for one source rig — the "back to automatic" button. */

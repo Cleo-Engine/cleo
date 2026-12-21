@@ -5,7 +5,8 @@ import { TAB_ACTIVE, TAB_BASE } from '@cleo/app-kit/ui/activeStyles';
 import type { CreatorAssetState, TabStart } from '../core/useCreatorAsset';
 
 // A mode's open projects as tabs (core/useCreatorAsset.tsx): each a saved asset (its dot green once the last change
-// reached the library, amber while saving) or a draft (no Studio project has it until File ▸ Save as Asset). Click
+// reached the library, amber while saving -- or, in a mode that bakes by hand, while it has unbaked changes) or a draft
+// (no Studio project has it until File ▸ Save as Asset). Click
 // to show one, double-click to rename, middle-click or × to close; + starts a new project from one of the mode's
 // starts or a copy of the one shown. File ▸ New… opens the same menu (`openNewTabMenu`).
 
@@ -32,17 +33,21 @@ export function DocumentTabs<D>({ state }: { state: CreatorAssetState<D> }) {
         {state.tabs.map(t => {
           const shown = t.id === state.active?.id;
           const saving = shown && !t.draft && !state.syncedRevision;
+          const unbaked = !t.draft && state.isUnbaked(t.id);
           return (
             <div key={t.id} role='tab' aria-selected={shown} tabIndex={0}
                  className={cn('group flex max-w-[220px] shrink-0 cursor-default items-center gap-1.5 border-r border-border pl-2.5 pr-1 text-ui-sm', TAB_BASE, shown && TAB_ACTIVE)}
-                 title={t.draft ? `${t.name}: a draft, not in Studio until File ▸ Save as Asset` : `${t.name}: ${saving ? 'saving…' : 'saved, syncs to Studio'}`}
+                 title={t.draft ? `${t.name}: a draft, not in Studio until File ▸ Save as Asset`
+                   : unbaked ? `${t.name}: unbaked changes. Studio keeps the last bake until Bake`
+                   : `${t.name}: ${saving ? 'saving…' : state.manualBake ? 'baked, Studio has it' : 'saved, syncs to Studio'}`}
                  onClick={() => { if (!shown) void state.open(t.id); }}
                  onDoubleClick={() => void state.renameTab(t.id)}
                  onAuxClick={e => { if (e.button === 1) { e.preventDefault(); void state.closeTab(t.id); } }}
                  onKeyDown={e => { if (e.key === 'Enter' && !shown) void state.open(t.id); }}>
               {t.draft
                 ? <span className='inline-block h-2 w-2 shrink-0 rounded-full border border-dim' />
-                : <span className={cn('inline-block h-2 w-2 shrink-0 rounded-full', saving ? 'bg-warning' : 'bg-success')} />}
+                : <span className={cn('inline-block h-2 w-2 shrink-0 rounded-full', saving || unbaked ? 'bg-warning' : 'bg-success')}
+                        aria-label={unbaked ? 'unbaked changes' : undefined} />}
               <span className={cn('truncate', t.draft && 'italic')}>{t.name}</span>
               {t.draft && state.isEdited(t.id) && <span className='shrink-0 text-dim' aria-label='edited'>•</span>}
               <button type='button' className='ml-0.5 grid h-4 w-4 shrink-0 place-items-center rounded text-muted opacity-0 hover:bg-control-hover hover:text-fg group-hover:opacity-100 focus:opacity-100'

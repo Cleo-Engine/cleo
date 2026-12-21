@@ -5,7 +5,7 @@ import {
     aimFromDirection, clamp01, evaluateKeyedNumber, evaluateKeyedStep, evaluateKeyedVector, rampWeight, smoothstep,
     Spline3, type Vec3Tuple,
 } from '../core/math';
-import { captureVisibility, compilePropertyPath, isTransformPath, snapshotValue, type PropertyAccessor } from './propertyPath';
+import { captureVisibility, compilePropertyPath, isTransformPath, snapshotValue, type PropertyAccessor } from '../core/properties/propertyPath';
 import { blendPresetValue, presetFields, sequencePresetsFor } from './presetRegistry';
 import type {
     AnimationTrack, AudioTrack, CameraCutTrack, EventKey, EventTrack, FoliageTrack, PathSection, PathTrack, ControlTrack,
@@ -40,13 +40,13 @@ export interface SequencePlayerHost {
     readonly scene: any | null;
     /** Roots for property tracks with a `target`. */
     readonly renderer?: any | null;
-    readonly game?: any | null;
+    readonly app?: any | null;
     /**
      * Whether the camera cut takes the scene's camera (pins it and switches it on). False while Studio
      * previews: the viewport keeps Studio's camera, and the shot is only reported in `shotCamera`.
      */
     readonly applyCuts?: boolean;
-    /** True while Studio previews: spawn tracks spawn nothing (the scene being edited is not the game's). */
+    /** True while Studio previews: spawn tracks spawn nothing (the scene being edited is not the application's). */
     readonly authoring?: boolean;
     /** Sequence seconds per real second right now, which audio tracks play at. Default 1. */
     readonly playbackRate?: number;
@@ -365,7 +365,7 @@ export class SequencePlayer {
 
     private _propertyRoot(track: PropertyTrack): unknown {
         if (track.target === 'renderer') return this._host.renderer ?? null;
-        if (track.target === 'game') return this._host.game ?? null;
+        if (track.target === 'app') return this._host.app ?? null;
         return this._host.resolveSlot(track.slot!);
     }
 
@@ -384,7 +384,7 @@ export class SequencePlayer {
         const accessor = state.accessor;
 
         // A node's own transform moves its world matrix: report it, so the host refreshes it this frame (and
-        // again when the original is put back). Renderer and game targets are not nodes.
+        // again when the original is put back). Renderer and application targets are not nodes.
         const moves = !track.target && isTransformPath(track.path) && typeof (root as any).updateTransforms === 'function';
         if (!this._restores.has(key)) {
             const original = snapshotValue(accessor.get());

@@ -1,6 +1,6 @@
 /**
  * The arithmetic of a rectangle's eight grips, kept free of React and the DOM so it can be tested. Shared by UI
- * mode's boxes (Studio's gameUi/uiDragSolve, screen space, y down) and the 2D view's rects (RectGizmo, world XY,
+ * mode's boxes (Studio's ui/uiDragSolve, screen space, y down) and the 2D view's rects (RectGizmo, world XY,
  * y up): the grips, the guide snapping and the drag solve are the same in both.
  */
 

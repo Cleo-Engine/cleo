@@ -1,5 +1,6 @@
 import type { LightBakeSnapshot, LightNode } from './nodes/lightNode';
 import type { LightProbeNode } from './nodes/lightProbeNode';
+import { DEFAULT_RENDER_LAYER } from '../renderLayers';
 
 /**
  * Whether the light probes' bakes still match the lights they baked: what Studio warns about when a
@@ -110,7 +111,8 @@ export function lightBakeChanges(then: LightBakeSnapshot, now: LightBakeSnapshot
  */
 export function probeBakeStaleness(probes: Iterable<LightProbeNode>, lights: Iterable<LightNode>): StaleProbe[] {
     const current = new Map<string, LightNode>();
-    for (const light of lights) if (light.bake) current.set(light.id, light);
+    // What bakes (render/viewSun.ts lightBakes): set to, and on the Default render layer.
+    for (const light of lights) if (light.bake && (light.renderLayers & DEFAULT_RENDER_LAYER) !== 0) current.set(light.id, light);
     const snapshots = new Map<LightNode, LightBakeSnapshot>();
     const snap = (light: LightNode) => {
         let s = snapshots.get(light);

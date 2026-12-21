@@ -1,0 +1,23 @@
+{
+  "id": "2fe0365e8362bf3ff05df8e31b0e0b52",
+  "name": "Court Base",
+  "material": {
+    "type": "basic",
+    "color": [0.012, 0.016, 0.048],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": ""
+}

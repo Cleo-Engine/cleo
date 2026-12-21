@@ -137,7 +137,7 @@ export class OcclusionMaps {
                     lightBase = lightLayers;
                     lightLayers += lit.pages;
                 }
-                // Valid until the first check says otherwise: a game without GI still wears its baked light.
+                // Valid until the first check says otherwise: an application without GI still wears its baked light.
                 loaded.push({ volume, bytes, bake, layerBase: layers, lightBase, lightValid: true });
                 layers += bake.pages;
             } catch (e) {
@@ -248,7 +248,8 @@ export class OcclusionMaps {
             if (record[4] > 0) status.applied++;
         }
         for (const [id, { bake }] of byNode) if (!seen.has(id)) this.status.get(bake.volume)!.outdated++;
-        // Said when it changes (a bake loaded, a model moved, the light), so a game's console shows what its bakes did.
+        // Said when it changes (a bake loaded, a model moved, the light), so an application's console shows what its
+        // bakes did.
         for (const [volume, st] of this.status) {
             const said = `${st.applied}/${st.outdated}/${st.lit}/${st.lightingChanged}`;
             if (this._said.get(volume) === said) continue;

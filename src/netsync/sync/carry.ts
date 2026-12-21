@@ -19,7 +19,7 @@ import { FIRST_APP_TYPE } from '../session/messages';
 import type { Node } from '../../core/scene/nodes/node';
 import type { HostPeer, HostSession } from '../session/hostSession';
 import type { PeerSession } from '../session/peerSession';
-import type { PhysicsSystem } from '../../physics/physicsSystem';
+import type { SphereSweepQuery } from '../../physics/ports';
 import { packQuaternion, unpackQuaternion } from './quantize';
 import type { SyncHost } from './syncHost';
 import type { SyncPeer } from './syncPeer';
@@ -204,7 +204,7 @@ export interface CarryPeerOptions {
     blendMs?: number;
     gravity?: ArrayLike<number>;
     /** This peer's physics, when it runs some (a predicting peer): a thrown prop's flight stops on what it hits. */
-    physics?: () => PhysicsSystem | null;
+    physics?: () => SphereSweepQuery | null;
 }
 
 export class CarryPeer {

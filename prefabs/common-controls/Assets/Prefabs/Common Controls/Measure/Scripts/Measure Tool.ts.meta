@@ -1,0 +1,419 @@
+{
+  "cleo": 1,
+  "guid": "3f7dd09e6a83cddf62416723df7c6d8a",
+  "kind": "script",
+  "created": 1797427241566,
+  "record": {
+    "id": "3f7dd09e6a83cddf62416723df7c6d8a",
+    "name": "Measure Tool",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "unit",
+        "type": {
+          "kind": "choice",
+          "values": [
+            "m",
+            "cm",
+            "mm",
+            "ft"
+          ]
+        },
+        "access": "public",
+        "default": "m",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The unit lengths are shown in (areas in its square)."
+        }
+      },
+      {
+        "name": "decimals",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 2,
+        "hidden": false,
+        "attribute": {
+          "min": 0,
+          "max": 4,
+          "tooltip": "Decimal places shown."
+        }
+      },
+      {
+        "name": "lineWidth",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 3,
+        "hidden": false,
+        "attribute": {
+          "min": 1,
+          "max": 12,
+          "step": 0.5,
+          "tooltip": "The lines' width on screen, in pixels."
+        }
+      },
+      {
+        "name": "showScale",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Ruler marks along a distance or a height, numbered where they fit."
+        }
+      },
+      {
+        "name": "scaleGap",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 8,
+        "hidden": false,
+        "attribute": {
+          "min": 4,
+          "max": 40,
+          "tooltip": "The least gap between ruler marks on the screen, in pixels."
+        }
+      },
+      {
+        "name": "mode",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "distance",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "What it measures when it is first turned on."
+        }
+      },
+      {
+        "name": "showModes",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Show the mode buttons while it is on."
+        }
+      },
+      {
+        "name": "distanceHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Click two points",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "heightHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Click two points: how far one is above the other",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "angleHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Click three points: the angle at the second",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "areaHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Click round an area. Double-click or Enter closes it",
+        "hidden": false,
+        "attribute": {
+          "group": "Words"
+        }
+      },
+      {
+        "name": "toggleAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Measure",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Turns the tool on and off."
+        }
+      },
+      {
+        "name": "modeAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Measure Mode",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "The next mode."
+        }
+      },
+      {
+        "name": "tapAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Select",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "A tap places a point."
+        }
+      },
+      {
+        "name": "finishAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Submit",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Closes an area."
+        }
+      },
+      {
+        "name": "cancelAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "Cancel",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Clears the measurement, then turns the tool off."
+        }
+      },
+      {
+        "name": "overlayRoot",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Overlay"
+        }
+      },
+      {
+        "name": "readingBox",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Reading"
+        }
+      },
+      {
+        "name": "lengthText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Length"
+        }
+      },
+      {
+        "name": "modesRoot",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Modes"
+        }
+      },
+      {
+        "name": "hintText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Mode Hint"
+        }
+      },
+      {
+        "name": "_measureOn",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_measureMode",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "distance",
+        "hidden": true
+      },
+      {
+        "name": "_measurePoints",
+        "type": {
+          "kind": "vector",
+          "size": 3
+        },
+        "access": "private",
+        "default": [],
+        "hidden": true
+      },
+      {
+        "name": "_measureDone",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "_measureValue",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_measurePointer",
+        "type": {
+          "kind": "node",
+          "className": "PointerGesture",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_overlay",
+        "type": {
+          "kind": "node",
+          "className": "MeasureOverlay",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_clock",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_placedAt",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "number"
+          }
+        },
+        "access": "private",
+        "default": [],
+        "hidden": true
+      },
+      {
+        "name": "_doneAt",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": -1,
+        "hidden": true
+      },
+      {
+        "name": "_follow",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_drawn",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": true,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

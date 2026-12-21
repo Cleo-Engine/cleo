@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { CleoEngine, Logger, TextureManager, AudioManager, isDerivedTextureId } from 'cleo'
+import { CleoEngine, Logger, TextureManager, AudioManager, isDerivedTextureId, isVideoTextureId } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { idbGet, idbSet } from '@cleo/app-kit/utils/idb'
@@ -27,10 +27,11 @@ import { externalRootsOf, landingFolderFor } from '../../utils/assetRoots'
 
 // Built-in textures the explorer must never show. `__packed__` ids are engine-derived channel packs,
 // rebuilt from the source maps on demand, so they are not assets and have no bytes to store. `__uiComposite:` ids are
-// a running game's pictures of its world panels (the engine's uiComposite.ts), made and dropped as it plays: filed as
-// assets, every Play wrote a texture file per panel into the project.
+// a running application's pictures of its world panels (the engine's uiComposite.ts), made and dropped as it plays:
+// filed as assets, every Play wrote a texture file per panel into the project. `video:` ids are a playing Video node's
+// picture (engine core/assets/videoSources.ts): the video asset is the asset, and its texture has no bytes of its own.
 export function isUserTexture(id: string): boolean {
-  return !(id.includes('__editor__') || id.includes('__debug__') || id.startsWith('__uiComposite:')
+  return !(id.includes('__editor__') || id.includes('__debug__') || id.startsWith('__uiComposite:') || isVideoTextureId(id)
     || isDerivedTextureId(id) || isLodTextureId(id) || id === 'Null')
 }
 
@@ -66,7 +67,7 @@ type VfsContextValue = {
   /** Everything the per-kind adapters need, behind a ref so event handlers can register once. */
   depsRef: React.MutableRefObject<AssetDeps>
   /**
-   * The folders shown as roots beside the game's own (utils/assetRoots.ts): one per asset source the project has
+   * The folders shown as roots beside the application's own (utils/assetRoots.ts): one per asset source the project has
    * downloaded from (`/Poly Haven`), then `/Creator`. Same value behind a ref for handlers registered once.
    */
   externalRoots: readonly string[]
@@ -98,7 +99,8 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const {
     assetsLoaded,
     materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
+    particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
+    pointClouds, splatAssets, volumeScanAssets, videoAssets,
     images, textures, addImage, addTextureAsset, updateTextureAsset,
     audioSources, soundSamples, addAudioSource, addSoundSample,
   } = useAssetLibrary()
@@ -118,7 +120,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
       setTextureIds(prev => (prev.length === ids.length && prev.every((id, i) => id === ids[i]) ? prev : ids))
     }
     refresh()
-    // A running game changes its scene constantly and never registers a texture: skip the walk then.
+    // A running application changes its scene constantly and never registers a texture: skip the walk then.
     const onScene = () => { if (CleoEngine.authoringMode) refresh() }
     eventEmitter.on('TEXTURES_CHANGED', refresh)
     eventEmitter.on('SCENE_CHANGED', onScene)
@@ -229,16 +231,17 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const libs: LibSnapshot = useMemo(
     // LOD twins are left out of what the explorer indexes — including the records minted for them before
     // they were hidden, which the reconcile then prunes from the tree (the records themselves stay).
-    () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, scenes: sceneList,
+    () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, pointClouds, splatAssets, volumeScanAssets, videoAssets, scenes: sceneList,
       images: images.filter(i => !isLodTextureId(i.id)), textures: textures.filter(t => !isLodTextureId(t.id)),
       audioSources, soundSamples, textureIds }),
-    [materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, sceneList, images, textures, audioSources, soundSamples, textureIds],
+    [materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, pointClouds, splatAssets, volumeScanAssets, videoAssets, sceneList, images, textures, audioSources, soundSamples, textureIds],
   )
 
   const depsRef = useRef<AssetDeps>(null as any)
   depsRef.current = {
     materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
+    particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
+    pointClouds, splatAssets, volumeScanAssets, videoAssets,
     images, textures, audioSources, soundSamples,
     scenes: sceneList,
     addImage: engine.addImage,
@@ -286,6 +289,12 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     addParticleSystem: engine.addParticleSystem,
     updateParticleSystem: engine.updateParticleSystem,
     removeParticleSystem: engine.removeParticleSystem,
+    addSpriteEffect: engine.addSpriteEffect,
+    updateSpriteEffect: engine.updateSpriteEffect,
+    removeSpriteEffect: engine.removeSpriteEffect,
+    addMotionDatabase: engine.addMotionDatabase,
+    updateMotionDatabase: engine.updateMotionDatabase,
+    removeMotionDatabase: engine.removeMotionDatabase,
     addSequence: engine.addSequence,
     updateSequence: engine.updateSequence,
     removeSequence: engine.removeSequence,
@@ -307,6 +316,18 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     addLandscapeGeometry: engine.addLandscapeGeometry,
     updateLandscapeGeometry: engine.updateLandscapeGeometry,
     removeLandscapeGeometry: engine.removeLandscapeGeometry,
+    addPointCloud: engine.addPointCloud,
+    updatePointCloud: engine.updatePointCloud,
+    removePointCloud: engine.removePointCloud,
+    addSplatAsset: engine.addSplatAsset,
+    updateSplatAsset: engine.updateSplatAsset,
+    removeSplatAsset: engine.removeSplatAsset,
+    addVolumeScanAsset: engine.addVolumeScanAsset,
+    updateVolumeScanAsset: engine.updateVolumeScanAsset,
+    removeVolumeScanAsset: engine.removeVolumeScanAsset,
+    addVideoAsset: engine.addVideoAsset,
+    updateVideoAsset: engine.updateVideoAsset,
+    removeVideoAsset: engine.removeVideoAsset,
     addAnimController: engine.addAnimController,
     updateAnimController: engine.updateAnimController,
     removeAnimController: engine.removeAnimController,
@@ -336,6 +357,8 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     enterTilesetEditor: engine.enterTilesetEditor,
     enterAiBrainEditor: engine.enterAiBrainEditor,
     enterParticleSystemEditor: engine.enterParticleSystemEditor,
+    enterSpriteEffectEditor: id => engine.enterSpriteEffectEditor(id),
+    enterMotionDatabaseEditor: id => engine.enterMotionDatabaseEditor(id),
     enterSequenceEditor: id => engine.enterSequenceEditor(id),
     enterSurfaceEditor: id => { engine.enterSurfaceEditor(id) },
     enterFaceEditor: id => { engine.enterFaceEditor(id) },
@@ -353,8 +376,8 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   // The names of the asset sources the project's assets came from: the running addons' and those the downloads
   // recorded (provenance), so the roots stay apart while a source's addon is off.
   const registeredSources = useAssetSources()
-  // Not a prefab source's: a prefab installs as the game's own files, under /Prefabs (features/prefabs), which stay
-  // editable and movable like any of the game's folders.
+  // Not a prefab source's: a prefab installs as the application's own files, under /Prefabs (features/prefabs), which
+  // stay editable and movable like any of the application's folders.
   const sourceNames = useMemo(() => {
     const names = new Set(registeredSources.filter(s => s.kinds.some(k => k !== 'prefab')).map(s => s.name))
     for (const list of [models, materials, textures] as const)
@@ -391,13 +414,14 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   // merely look empty deletes the whole folder layout, so require at least one asset to be present.
   const librariesPopulated = !!(materials.length || terrainMaterials.length || templates.length
     || models.length || scriptAssets.length || animationFields.length || animations.length || tilesets.length
-    || aiBrains.length || particleSystems.length || sequences.length || surfaces.length || faces.length || musicAssets.length || dialogueAssets.length || spriteAnimAssets.length || landscapeGeometries.length || animControllers.length || boneMasks.length || poseAssets.length)
+    || aiBrains.length || particleSystems.length || spriteEffects.length || motionDatabases.length || sequences.length || surfaces.length || faces.length || musicAssets.length || dialogueAssets.length || spriteAnimAssets.length || landscapeGeometries.length || animControllers.length || boneMasks.length || poseAssets.length
+    || pointClouds.length || splatAssets.length || volumeScanAssets.length || videoAssets.length)
 
   useEffect(() => {
     if (!vfsLoaded) return
     setVfs(prev => {
       // The live folder when the explorer can say; else the mirror — and never a folder that is gone, nor one in
-      // Poly Haven or Creator (what they hold comes from elsewhere: something made here belongs to the game).
+      // Poly Haven or Creator (what they hold comes from elsewhere: something made here belongs to the application).
       const wanted = browsedFolderRef.current?.() ?? landingFolderRef.current
       const roots = externalRootsOf(prev.folders, sourceNamesRef.current)
       const landingFolder = landingFolderFor(wanted === '/' || prev.folders.includes(wanted) ? wanted : '/', roots)

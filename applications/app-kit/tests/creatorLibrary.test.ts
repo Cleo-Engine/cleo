@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   creatorChannel, deleteCreatorAsset, duplicateCreatorAsset, getCreatorAsset, getCreatorFiles, hashChunks, listCreatorAssets, memoryBackend,
-  moveCreatorAsset, putCreatorAsset, putCreatorFile, renameCreatorAsset, resetCreatorChannel, saveCreatorDraft, setCreatorBackend, type CreatorMessage,
+  moveCreatorAsset, putCreatorAsset, putCreatorFile, renameCreatorAsset, resetCreatorChannel, saveCreatorDraft, saveCreatorWorkingDoc, setCreatorBackend, type CreatorMessage,
   applyLinkChange, getCreatorLinks, getStudioDirectory, hasCreatorLinks, initCreatorLinks, isAssetMessage, linkedProjects, projectsReceiving,
   putStudioDirectory, receives, updateCreatorLinks, type StudioProjectEntry,
 } from '../src/creatorLibrary';
@@ -81,6 +81,37 @@ describe('Creator library', () => {
     await putCreatorAsset(input({ contentHash: 'h3', name: 'Grass' }));
     expect((await getCreatorAsset('foliage_a'))!.draft).toBeUndefined();
     expect(await saveCreatorDraft('foliage_a', 'Other')).toBeNull();
+  });
+
+  it('keeps an unbaked document beside the baked one, quietly, until the next bake clears it', async () => {
+    await putCreatorAsset(input());
+    heard.length = 0;
+    expect(await saveCreatorWorkingDoc('foliage_a', { seed: 7 })).toBe(true);
+    const kept = (await getCreatorAsset('foliage_a'))!;
+    // No new revision and nothing announced: no Studio project re-imports anything for it.
+    expect([kept.revision, kept.doc, kept.working]).toEqual([1, { seed: 1 }, { seed: 7 }]);
+    expect(heard).toEqual([]);
+    // Renamed or moved, it keeps it; a copy takes it.
+    await renameCreatorAsset('foliage_a', 'Oak');
+    expect((await getCreatorAsset('foliage_a'))!.working).toEqual({ seed: 7 });
+    const copy = (await duplicateCreatorAsset('foliage_a', 'Oak copy'))!;
+    expect(copy.working).toEqual({ seed: 7 });
+    // Baked: its document is the new one, and the unbaked one is gone.
+    const baked = (await putCreatorAsset(input({ name: 'Oak', doc: { seed: 7 }, contentHash: 'h2' })))!;
+    expect([baked.doc, 'working' in baked]).toEqual([{ seed: 7 }, false]);
+    // Cleared by hand too; a gone asset says so.
+    await saveCreatorWorkingDoc(copy.id, null);
+    expect('working' in (await getCreatorAsset(copy.id))!).toBe(false);
+    expect(await saveCreatorWorkingDoc('nope', { seed: 1 })).toBe(false);
+    // With private files: they become its whole private set, still without a revision.
+    await putCreatorAsset(input({ id: 'world_w', privateFiles: [file('mask_a.png', 'a'), file('mask_b.png', 'b')], contentHash: 'w1' }));
+    heard.length = 0;
+    await saveCreatorWorkingDoc('world_w', { seed: 3 }, [file('mask_a.png', 'A'), file('mask_c.png', 'c')]);
+    const w = (await getCreatorAsset('world_w'))!;
+    expect([w.revision, w.privateFileNames]).toEqual([1, ['mask_a.png', 'mask_c.png']]);
+    expect(await (await getCreatorFiles('world_w', ['mask_a.png']))[0].blob.text()).toBe('A');
+    expect(await getCreatorFiles('world_w', ['mask_b.png'])).toEqual([]);
+    expect(heard).toEqual([]);
   });
 
   it('renames and deletes with a tombstone', async () => {

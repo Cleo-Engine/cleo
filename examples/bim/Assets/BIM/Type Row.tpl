@@ -1,0 +1,73 @@
+{
+  "id": "505f6012b2afb7ba7df7dc11c60c13ae",
+  "name": "Type Row",
+  "nodeJson": {
+    "id": "05662257306138968345238b45098b67",
+    "name": "Type Row",
+    "type": "uiPanel",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [
+      {
+        "id": "656d8f5a95774411d07a6f0d65085ac0",
+        "name": "Shown",
+        "type": "uiToggle",
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "visible": true,
+        "ui": {
+          "anchorMin": [0, 0],
+          "anchorMax": [0, 0],
+          "offsetMin": [0, 0],
+          "offsetMax": [300, 26],
+          "pivot": [0, 0],
+          "rotationDeg": 0,
+          "scale2d": [1, 1],
+          "opacity": 1,
+          "tint": [1, 1, 1, 1],
+          "zOrder": 0,
+          "interactive": true,
+          "clip": false,
+          "sizing": "fixed",
+          "padding": [0, 0, 0, 0],
+          "borderRadius": 0,
+          "borderWidth": 0,
+          "borderColor": [0, 0, 0, 1],
+          "checked": true,
+          "label": "Type",
+          "onTint": [0.16, 0.42, 0.86, 1],
+          "offTint": [0.3, 0.32, 0.37, 1]
+        }
+      }
+    ],
+    "variables": {},
+    "spawnOnStart": true,
+    "visible": true,
+    "ui": {
+      "anchorMin": [0, 0],
+      "anchorMax": [0, 0],
+      "offsetMin": [0, 0],
+      "offsetMax": [300, 26],
+      "pivot": [0, 0],
+      "rotationDeg": 0,
+      "scale2d": [1, 1],
+      "opacity": 1,
+      "tint": [0, 0, 0, 0],
+      "zOrder": 0,
+      "interactive": false,
+      "clip": false,
+      "sizing": "fixed",
+      "padding": [0, 0, 0, 0],
+      "borderRadius": 0,
+      "borderWidth": 0,
+      "borderColor": [0, 0, 0, 1]
+    }
+  },
+  "textureIds": [],
+  "scripts": {}
+}

@@ -18,7 +18,7 @@ export function cleoVitest(options: CleoVitestOptions = {}): Record<string, unkn
     test: {
       include: ['tests/**/*.test.ts', ...(options.include ?? [])],
       environment: 'node',
-      // One engine per worker: scripts and their modules are process-wide, as in a game.
+      // One engine per worker: scripts and their modules are process-wide, as in an application.
       pool: 'forks',
       testTimeout: 30_000,
       // A new project has no tests yet; `npm test` says so instead of failing.

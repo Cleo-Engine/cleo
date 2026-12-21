@@ -1,5 +1,5 @@
 // "Show this script at that line" — asked by the Console's links to a script error and by the script
-// debugger when the game stops; answered by the Script tab's Monaco editor.
+// debugger when the application stops; answered by the Script tab's Monaco editor.
 //
 // Two halves, both module-level so neither caller needs to sit inside the engine context:
 // - the OPENER (registered by EngineContext) opens the script's tab, or hands the file to VSCode when the

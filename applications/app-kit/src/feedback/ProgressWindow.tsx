@@ -1,12 +1,16 @@
 import { useSyncExternalStore } from 'react'
 import {
-  Task, TaskStep, StepStatus, cancelTask, dismissTask, getSnapshot, isSettled, subscribe, taskFraction,
+  Task, TaskStep, StepStatus, cancelTask, dismissTask, getSnapshot, isSettled, minimizeTask, subscribe, taskFraction,
 } from './progressStore'
 import { Button, cn, hintClass, sectionTitleClass, valueClass } from '../ui'
+import { JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS } from '../ui/SegmentedControl'
+import { CloseIcon, MinimizeIcon } from '../ui/icons'
 
 // The one progress surface of Studio and the Creator: every long operation reports to progressStore and is
 // rendered here (jobCard.ts gives a job of the app's own a card).
 // Not a modal — it has to stay up underneath the import review modal. Several tasks stack.
+// A card can be minimized into the bottom bar's Tasks item (TasksStatus.tsx), which brings it back; the popup sits
+// just above that bar.
 
 /** Leading glyph: spinner while working, a verdict once settled, a pause when it's waiting on a person. */
 function StatusGlyph({ status }: { status: StepStatus }) {
@@ -66,10 +70,19 @@ function TaskCard({ task }: { task: Task }) {
       <div className='px-3 py-2 border-b border-border'>
         <div className='flex items-center justify-between gap-2'>
           <span className={cn(sectionTitleClass, 'truncate')} title={heading}>{heading}</span>
-          {!running && (
-            <Button variant='remove' size='sm' className='leading-none px-1' title='Dismiss'
-              onClick={() => dismissTask(task.id)}>✕</Button>
-          )}
+          {/* Minimize (always) and Dismiss (once it is over), one joined strip. */}
+          <div className={cn(JOINED_GROUP_CLASS, 'shrink-0')}>
+            <button type='button' className={CARD_BUTTON} title='Minimize: keep it in the bottom bar, where its Tasks item brings it back'
+              aria-label='Minimize' onClick={() => minimizeTask(task.id)}>
+              <span className='w-3 h-3'><MinimizeIcon /></span>
+            </button>
+            {!running && (
+              <button type='button' className={cn(CARD_BUTTON, JOINED_DIVIDER_CLASS, 'hover:text-danger-fg hover:bg-danger/15')}
+                title='Dismiss' aria-label='Dismiss' onClick={() => dismissTask(task.id)}>
+                <span className='w-3 h-3'><CloseIcon /></span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className='mt-2 h-1.5 rounded-full bg-surface-sunken overflow-hidden'>
@@ -113,14 +126,18 @@ function TaskCard({ task }: { task: Task }) {
   )
 }
 
+/** A card header's icon button, in its joined strip. */
+const CARD_BUTTON = 'flex items-center justify-center w-[22px] h-[20px] text-dim hover:text-fg hover:bg-control transition-colors'
+
 export default function ProgressWindow() {
   const tasks = useSyncExternalStore(subscribe, getSnapshot)
-  if (!tasks.length) return null
+  const shown = tasks.filter(t => !t.minimized)
+  if (!shown.length) return null
 
   return (
-    // z-40 keeps this under the review modals (z-50).
-    <div className='fixed bottom-4 right-4 z-40 flex flex-col gap-2 items-end'>
-      {tasks.map(t => <TaskCard key={t.id} task={t} />)}
+    // z-40 keeps this under the review modals (z-50). Just above the bottom bar (22 px), whose Tasks item it answers to.
+    <div className='fixed bottom-[30px] right-2 z-40 flex flex-col gap-2 items-end'>
+      {shown.map(t => <TaskCard key={t.id} task={t} />)}
     </div>
   )
 }

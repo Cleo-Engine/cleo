@@ -50,7 +50,7 @@ export const HANDLER_STUBS: readonly HandlerStub[] = [
   { name: 'onThink', params: 'delta: number', args: 'delta', returns: '', receives: 'ControllerNode',
     when: 'every frame in the control pass, before any onUpdate: write or patch the intent through this.controlled?.drive()' },
   { name: 'onMove2D', params: 'dt: number, substep: number', args: 'dt, substep', returns: ': boolean', receives: 'CharacterBody2DNode',
-    when: "a move of the game's own (a dash, a double jump); return true to own this substep",
+    when: "a move of the application's own (a dash, a double jump); return true to own this substep",
     body: 'return false',
     commented: 'Uncommenting calls this on every physics substep (1/120 s or shorter), before the engine steers the body.' },
   { name: 'onPress', params: '', args: '', returns: '', receives: 'UIButtonNode',
@@ -89,12 +89,12 @@ export const HANDLER_STUBS: readonly HandlerStub[] = [
   { name: 'onSave', params: '', args: '', returns: ': unknown', receives: ALL,
     when: 'what a save keeps of this node, as plain data (it comes back to onRestore)',
     body: 'return undefined',
-    commented: 'Uncommenting makes saves (SaveGame, and the scene\'s memory between visits) capture this node.' },
+    commented: 'Uncommenting makes saves (Saves, and the scene\'s memory between visits) capture this node.' },
   { name: 'onRestore', params: 'data: unknown', args: 'data', returns: '', receives: ALL,
     when: 'a save restored this node; data is what onSave returned',
     commented: 'Goes with onSave above.' },
   { name: 'onReload', params: '', args: '', returns: '', receives: ALL,
-    when: 'this script was saved while the game runs (hot reload): redo what onStart set up' },
+    when: 'this script was saved while the application runs (hot reload): redo what onStart set up' },
 ]
 
 type Ctor = abstract new (...args: never[]) => unknown

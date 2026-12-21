@@ -40,7 +40,7 @@ describe('script imports', () => {
   });
 
   it('starts the imports of a script that has none, and skips a name bound already', () => {
-    expect(addImports('class A {}\n', { cleo: ['Game'] })).toBe("import { Game } from 'cleo'\n\nclass A {}\n");
+    expect(addImports('class A {}\n', { cleo: ['App'] })).toBe("import { App } from 'cleo'\n\nclass A {}\n");
     expect(addImports("import { Game as G } from './Mine'\n", { cleo: ['G'] })).toBe("import { Game as G } from './Mine'\n");
     expect([...importedNames("import Def, { a, b as c, type D } from 'x'\nimport * as NS from 'y'")]).toEqual(['Def', 'a', 'c', 'D', 'NS']);
   });
@@ -135,11 +135,11 @@ describe('docs for a name', () => {
   it('finds engine members, decorators and facades', () => {
     expect(findSymbolDoc(index, { name: 'getNode', container: 'Node' })).toEqual({ page: 'scripting/node-api', anchor: 'paths-getnode' });
     expect(findSymbolDoc(index, { name: 'vector', container: 'Input' })?.page).toBe('scripting/input');
-    expect(findSymbolDoc(index, { name: 'loadScene', container: 'Game' })?.page).toBe('scripting/scene-and-game');
+    expect(findSymbolDoc(index, { name: 'loadScene', container: 'App' })?.page).toBe('scripting/scene-and-app');
     expect(findSymbolDoc(index, { name: 'child', decorator: true })).toEqual({ page: 'scripting/decorators', anchor: 'finding-nodes-child-find-and-node' });
     expect(findSymbolDoc(index, { name: 'onAction', decorator: true })?.page).toBe('scripting/decorators');
-    expect(findSymbolDoc(index, { name: 'Game' })).toEqual({ page: 'scripting/scene-and-game', anchor: 'the-game-facade' });
-    expect(findSymbolDoc(index, { name: 'save', container: 'SaveGame' })?.page).toBe('scripting/save-game');
+    expect(findSymbolDoc(index, { name: 'App' })).toEqual({ page: 'scripting/scene-and-app', anchor: 'the-app-facade' });
+    expect(findSymbolDoc(index, { name: 'save', container: 'Saves' })?.page).toBe('scripting/saves');
   });
 
   it("sends a handler the script writes to the engine's lifecycle docs", () => {
@@ -157,7 +157,7 @@ describe('docs for a name', () => {
   });
 
   it('points every home page at a heading that exists', () => {
-    for (const name of ['Node', 'Scene', 'Game', 'Input', 'SaveGame', 'Events', 'GameEvents', 'Logger', 'MathUtils', 'Vec', 'SoundNode', 'CharacterNode', 'ActionState']) {
+    for (const name of ['Node', 'Scene', 'App', 'Input', 'Saves', 'Events', 'AppEvents', 'Logger', 'MathUtils', 'Vec', 'SoundNode', 'CharacterNode', 'ActionState']) {
       const doc = findSymbolDoc(index, { name })!;
       expect(SOURCES[doc.page], name).toBeDefined();
       if (doc.anchor) expect(parsePage(doc.page, SOURCES[doc.page]).headings.map(h => h.anchor), name).toContain(doc.anchor);

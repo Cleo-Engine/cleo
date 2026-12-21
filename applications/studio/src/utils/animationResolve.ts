@@ -9,12 +9,12 @@
 
 import { mat4 } from 'gl-matrix'
 import {
-  AnimatedModel, buildBoneMapping, retargetAnimation, applyManualMapping, applyClipEdits, Logger,
+  AnimatedModel, buildBoneMapping, retargetAnimation, applyManualMapping, applyClipEdits, applyPoseOffset, Logger,
   type Animation, type BoneMapping, type ClipEdit, type Node, type PoseBone, type Skin,
 } from 'cleo'
-import { loadSkin, type AnimationAsset, type StoredClip } from './animationAssets'
-import { nodeByName, overridesFor, type RetargetOverride, type RigAsset } from './rigAssets'
-import { posesForRig, type PoseAsset } from './poseAssets'
+import { loadSkin, type AnimationAsset, type StoredClip, type StoredSkin } from './animationAssets'
+import { nodeByName, overridesFor, postureFor, type RetargetOverride, type RigAsset } from './rigAssets'
+import { posesForRig, resolvedPoseFor, type PoseAsset } from './poseAssets'
 import { skinnedModelJsonOf } from './modelClips'
 import { onProjectClose } from '../utils/projectLifecycle';
 
@@ -22,6 +22,11 @@ const toMat4 = (a: number[]) => {
   const m = mat4.create()
   for (let i = 0; i < 16 && i < a.length; i++) m[i] = a[i]
   return m
+}
+
+/** A stored skeleton (a rig's, an asset's) as a live skin, or null. */
+export function skinOfStored(stored: StoredSkin | null | undefined): Skin | null {
+  return stored ? (loadSkin(stored, toMat4) as Skin) : null
 }
 
 /**
@@ -136,6 +141,19 @@ function posesOfRig(rig: RigAsset | null): Map<string, PoseBone[]> | undefined {
   return new Map(all.map(p => [p.id, p.bones as PoseBone[]]))
 }
 
+/**
+ * The bones and weight of the posture `rig` adds to `sourceRigId`'s clips, resolved against the pose assets (a
+ * variant through its base); null when it has none, or its pose is gone.
+ */
+export function postureBonesFor(rig: RigAsset | null, sourceRigId: string | undefined, assets?: PoseAsset[]): { bones: PoseBone[]; weight: number } | null {
+  const posture = postureFor(rig, sourceRigId)
+  if (!posture) return null
+  const pose = resolvedPoseFor(assets ?? poseAssetResolver?.() ?? [], { assetId: posture.assetId, poseId: posture.poseId })
+  if (!pose?.bones.length) return null
+  const weight = Math.max(0, Math.min(1, posture.weight ?? 1))
+  return weight > 0 ? { bones: pose.bones as PoseBone[], weight } : null
+}
+
 /** A per-session cache: the retarget is deterministic, so the same pair never needs computing twice. */
 const cache = new Map<string, Animation[]>()
 
@@ -200,9 +218,13 @@ export function resolveAnimationAsset(
       mapping = applyRetargetOverrides(mapping, overrides, sourceSkin, targetSkin, `${asset.id}:${targetRigId}`)
     }
     out = edited.map(c => retargetAnimation(c, sourceSkin, targetSkin, mapping))
+    // ...and the target's posture for this source, in its own bones (RigAsset.retargetPostures). The player does
+    // the same at load (player/animations.ts), from what publish flattens (sharedAnimations.ts).
+    const posture = postureBonesFor(rigById(targetRigId), asset.rigId)
+    if (posture) out = out.map(c => applyPoseOffset(c, targetSkin, posture.bones, { weight: posture.weight }))
   }
   // Stamp the origin: AnimatedModel.serialize drops a clip carrying one, so a resolved clip plays but is
-  // never written into a scene, a template or the published game.
+  // never written into a scene, a template or the published application.
   out = out.map(c => ({ ...c, assetId: asset.id }))
   if (key) cache.set(key, out)
   return out
@@ -248,13 +270,29 @@ export function resolveModelAnimations(
   for (const id of ids) {
     const asset = animations.find(a => a.id === id)
     if (!asset) continue
-    // Corrections are read from the model's OWN skeleton's rig, which they map onto — `nativeRigId` when
-    // the model plays another skeleton. Passing `rigId` there would look the foreign rig's corrections up
-    // against itself, which is always empty.
-    const targetRigId = modelAsset.nativeRigId ?? modelAsset.rigId
-    out.push(...(resolveAnimationAsset(asset, skin, modelAsset.id, targetRigId) as unknown as StoredClip[]))
+    out.push(...(resolveAnimationAsset(asset, skin, modelAsset.id, correctionRigOf(modelAsset)) as unknown as StoredClip[]))
   }
   return out
+}
+
+// Corrections are read from the model's OWN skeleton's rig, which they map onto — `nativeRigId` when the model plays
+// another skeleton. Passing `rigId` there would look the foreign rig's corrections up against itself, which is always
+// empty.
+const correctionRigOf = (modelAsset: { rigId?: string; nativeRigId?: string }) => modelAsset.nativeRigId ?? modelAsset.rigId
+
+/**
+ * Retarget one animation asset onto a model asset NOW, into the cache {@link resolveModelAnimations} reads: the same
+ * skeleton, the same key and the same corrections, so linking the asset later costs no retarget. A batch import calls
+ * this file by file, between paints, instead of retargeting the whole batch in one block when it links. False when the
+ * model has no skeleton.
+ */
+export function warmModelAnimation(
+  modelAsset: { id: string; nodeJson: any; rigId?: string; nativeRigId?: string }, asset: AnimationAsset,
+): boolean {
+  const skin = modelAssetSkin(modelAsset)
+  if (!skin) return false
+  resolveAnimationAsset(asset, skin, modelAsset.id, correctionRigOf(modelAsset))
+  return true
 }
 
 /**

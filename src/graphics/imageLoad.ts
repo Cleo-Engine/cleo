@@ -1,6 +1,6 @@
 // Decoding an image from a URL: what the runtime needs from what used to be the model loader (loader.ts).
 // Its own leaf module so a texture, a skybox or a heightmap can load an image without importing the model
-// importers (assimp's WASM alone is 5 MB), which are editor tools a published game never runs.
+// importers (assimp's WASM alone is 5 MB), which are editor tools a published application never runs.
 
 /** Load an image element from a URL or data URI. */
 export function loadImage(path: string): Promise<HTMLImageElement> {

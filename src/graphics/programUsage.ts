@@ -1,7 +1,7 @@
-// Which shader programs a published game needs, worked out from its serialized scenes and settings.
+// Which shader programs a published application needs, worked out from its serialized scenes and settings.
 //
 // A first launch compiles every program the renderer builds at boot, and on Windows (ANGLE -> D3D) that
-// is the black screen a player waits through: ~50 s for all ~80. A game uses far fewer — no cel
+// is the black screen a player waits through: ~50 s for all ~80. An application uses far fewer — no cel
 // shading, no clouds, no decals, one shadow filter, particles without force fields — so publish writes
 // the list this module produces into `config.graphics.programs`, and the player builds only those.
 //
@@ -11,11 +11,13 @@
 //
 // Names are PHYSICAL (programVariants.ts): `pbr~pcf`, `particleSim~s9`. Every program-table name is
 // classified in PROGRAM_CLASS, and tests/programUsage.test.ts fails when a new program is not, so a
-// program added later cannot silently be left out of published games.
+// program added later cannot silently be left out of published applications.
 
 import { physicalFor, particleSimProgram, type ShadowFilter } from './programVariants';
 import { packEmitter, simStripMask } from '../particles/particlePack';
 import { parseParticleSystem } from '../particles/particleSystemAsset';
+import { spriteEffectSystem } from '../particles/spriteEffectSystem';
+import { parseSpriteEffect } from '../particles/spriteEffect';
 import { resolveSubEmitters } from '../particles/particleRuntime';
 import { precipitationSystem, type FallingKind } from '../particles/precipitation';
 import { SPRAY_LOOKS, sprayLookSystem } from '../water/spray/sprayParticles';
@@ -27,11 +29,11 @@ import { PROGRAM_CLASS } from './programClass';
 
 export { PROGRAM_CLASS };
 
-/** What a game uses, accumulated over every scene and template. Logical names, plus the filter. */
+/** What an application uses, accumulated over every scene and template. Logical names, plus the filter. */
 export interface ProgramUsage {
     /** Logical program names (`pbrPom`, `cel`, `particleSim~s9`...). */
     readonly names: Set<string>;
-    /** Shadow filters any of the game's render settings select. */
+    /** Shadow filters any of the application's render settings select. */
     readonly filters: Set<ShadowFilter>;
 }
 
@@ -59,7 +61,15 @@ function declaresCubemap(m: any): boolean {
 
 /** The serialized form of the parallax test in `usesParallax` (programVariants.ts). */
 function marches(m: any): boolean {
-    return m?.type === 'pbr' && !!m.textures?.displacementMap && m.uvProjection !== 'triplanar';
+    return m?.type === 'pbr' && !!m.textures?.displacementMap && m.uvProjection !== 'triplanar' && !antiTiledJson(m);
+}
+
+/**
+ * The serialized form of `antiTiled` (programVariants.ts): a box or triplanar projection with Anti-tiling above 0.
+ * Its reads are compiled into the `extras` programs only (chunks/uvProjection.wgsl), so it takes them as an extra does.
+ */
+function antiTiledJson(m: any): boolean {
+    return (m?.uvProjection === 'box' || m?.uvProjection === 'triplanar') && Number(m?.uvAntiTiling) > 0;
 }
 
 /**
@@ -109,9 +119,10 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
     const skinned = !!model?.skin;
     const mats = materialsOf(model);
     const pom = mats.some(marches) ? 'Pom' : '';
-    // One submesh with an extra puts the whole model on the extras variants, as usesExtras does at draw time.
-    const extras = mats.some(hasExtrasJson) ? 'Extras' : '';
-    const geometryExtras = mats.some(geometryExtrasJson) ? 'Extras' : '';
+    // One submesh with an extra (or anti-tiling) puts the whole model on the extras variants, as usesExtras does at
+    // draw time.
+    const extras = mats.some(m => hasExtrasJson(m) || antiTiledJson(m)) ? 'Extras' : '';
+    const geometryExtras = mats.some(m => geometryExtrasJson(m) || antiTiledJson(m)) ? 'Extras' : '';
     const add = (n: string) => use.names.add(n);
     for (const m of mats) {
         const type: string = typeof m?.type === 'string' ? m.type : 'pbr';
@@ -127,7 +138,7 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
         // Forward (transparent, cel, blinn-phong, the forward path, probe captures) and deferred both:
         // which one a material takes depends on runtime state the JSON does not pin down.
         add(base + (skinned ? 'Skinned' : '') + (base === 'pbr' ? pom : ''));
-        // The extras variants, beside the plain ones: Studio and a running game switch extras on and off.
+        // The extras variants, beside the plain ones: Studio and a running application switch extras on and off.
         // Basic's are forward only (its transparency extras); a lit model's G-buffer twin only for the others.
         if (extras) {
             add(base + (skinned ? 'Skinned' : '') + (base === 'pbr' ? pom : '') + extras);
@@ -200,7 +211,7 @@ const FOLIAGE_PROGRAMS = ['foliageBillboardInstanced', 'foliageImpostorInstanced
 
 /**
  * Accumulate what one serialized subtree uses — a scene root or a template node. `shadows`: whether any
- * light in the game casts them (a scene's lights decide for its models; pass true when unsure).
+ * light in the application casts them (a scene's lights decide for its models; pass true when unsure).
  */
 export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true): void {
     if (!node || typeof node !== 'object') return;
@@ -226,7 +237,7 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
         case 'instancedModel':
             for (const n of FOLIAGE_PROGRAMS) add(n);
             break;
-        // The far cards' wind: built only for a game that has a Wind node, or a Force Field that moves the
+        // The far cards' wind: built only for an application that has a Wind node, or a Force Field that moves the
         // air (local wind sways the cards on its own).
         case 'wind':
             for (const n of ['foliageBillboardInstancedWind', 'shadowMapInstancedCutoutWind']) add(n);
@@ -242,8 +253,22 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
             break;
         // A pixel-perfect 2D camera draws its frame at art resolution and scales it up (render/frame2d.ts).
         case 'camera2D': if (node.camera2D?.pixelPerfect !== false) add('pixelUpscale'); break;
+        // A physical camera's lens always has its depth of field, vignetting and sensor noise, and its light meter
+        // reads the scene, whatever the render settings (render/physicalView.ts).
+        case 'physicalCamera':
+            for (const n of ['dofCoc', 'dofGather', 'dofComposite', 'vignette', 'filmGrain', 'exposureMeter']) add(n);
+            break;
         case 'parallaxLayer': add('sprite'); break;
         case 'decal': add('decalSurface'); add('decalResolve'); add('decalColor'); break;
+        case 'pointCloud': add('pointCloud'); add('pointCloudForward'); add('pointCloudEdl'); break;
+        case 'splats': add('splatDraw'); add('splatColor'); break;
+        case 'volumeScan': add('volumeScan'); break;
+        // Its ghosts and its Shaded with edges look draw their edges through these (render/elementEdges.ts).
+        case 'elementModel':
+            // Its batches draw through the element programs (graphics/elementStates.ts), its edges through the edge pass.
+            for (const n of ['pbrGeometryElement', 'pbrElement', 'pbrElementGhost', 'elementEdges', 'elementEdgesPost']) add(n);
+            if (shadows) add('shadowMapElement');
+            break;
         case 'waterVolume': add('water'); add('waterUnderwater'); add('waterWaveField'); add('waterWaveAdvect'); add('waterWaveStep');
             for (const p of ['Ground', 'Shift', 'Advect', 'Limit', 'Depth', 'Accelerate', 'Waves', 'Surface']) add(`waterFlow${p}`);
             // The spray its running water throws (water/spray/): its three particle systems.
@@ -268,6 +293,14 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
         case 'lightProbe': add('prefilterOct'); add('skyProject'); break;
         case 'giVolume': add('giReduce'); add('giVisibility'); add('giRadiance'); add('giIntegrate'); add('giResolve'); add('giAmbientCube'); add('giRescale'); add('giStateStamp'); break;
         case 'particleSystem': addParticles(node.particleSystem, use); break;
+        // Drawn as the one-particle system it stands for (particles/spriteEffectSystem.ts), and the card it casts into
+        // the sun's shadow when it casts one (render/shadows.ts, shadowMapCard.wgsl).
+        case 'spriteEffect': {
+            const effect = parseSpriteEffect(node.spriteEffect?.effect);
+            addParticles({ system: spriteEffectSystem(effect) }, use);
+            if (shadows && effect.castShadow && effect.spray) add('shadowMapCard');
+            break;
+        }
         // Rain or snow falls from it: the scene's precipitation runs it as a particle system (Scene.precipitation).
         case 'weather': {
             const w = node.weather ?? {};
@@ -332,7 +365,7 @@ export function usageFromRenderSettings(settings: Partial<RenderSettings> | null
     if (on('fxaaEnabled', 'fxaaEnabled')) add('fxaa');
     if (taa || blur) add('motionBlurVelocity');
     if (blur) add('motionBlurTileMax', 'motionBlurNeighborMax', 'motionBlur');
-    // The foliage depth prepass is opt-in and off by default, so only a game that turns it on ships it.
+    // The foliage depth prepass is opt-in and off by default, so only an application that turns it on ships it.
     if (s.foliagePrepass === true)
         add('pbrGeometryInstancedPrepass', 'pbrGeometryInstancedPrepassFoliage',
             'pbrGeometryInstancedLeanOpaque', 'pbrGeometryInstancedLeanOpaqueFoliage');
@@ -353,9 +386,9 @@ const EFFECT_ON: Readonly<Record<Exclude<SwitchableEffect, 'shadowFilter'>, [key
 const OTHER_SWITCHABLE: Partial<Record<keyof RenderSettings, boolean>> = { localExposureEnabled: true, foliagePrepass: true };
 
 /**
- * Accumulate what the game's scripts can switch on: every effect any of whose render settings their source names (a
- * `Game.updateRenderSettings({ dofEnabled: true })` aiming a gun, a `bloomIntensity` raised for a flash). The
- * published settings are only how the game starts; a program a script turns on later would otherwise be missing
+ * Accumulate what the application's scripts can switch on: every effect any of whose render settings their source names
+ * (a `App.updateRenderSettings({ dofEnabled: true })` aiming a gun, a `bloomIntensity` raised for a flash). The
+ * published settings are only how the application starts; a program a script turns on later would otherwise be missing
  * from the list and link on the spot, a stall, the first time the effect runs. A name is enough to count: the list
  * errs toward including. A script naming `shadowFilterMode` gets both filters' programs.
  */
@@ -385,7 +418,7 @@ const VELOCITY = ['objectVelocity', 'objectVelocitySkinned', 'objectVelocityBasi
 
 /**
  * The physical program list for `use`, in no particular order (the renderer builds in table order).
- * Each filter-dependent name contributes the variant of every filter the settings select, so a game
+ * Each filter-dependent name contributes the variant of every filter the settings select, so an application
  * whose scenes disagree on the filter still has both ready.
  */
 export function programsFor(use: ProgramUsage): string[] {

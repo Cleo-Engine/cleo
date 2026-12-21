@@ -31,7 +31,7 @@ describe('customShaderResources — forward', () => {
 
 // A screen material reads the sun's shadow map only when its source calls `cleoSunShadow`. The opt-in is
 // what keeps every screen material saved before it hashing exactly as it did: a prelude that changed for
-// all of them would have stranded their stored WGSL, and published games would stop drawing them.
+// all of them would have stranded their stored WGSL, and published applications would stop drawing them.
 describe('customShaderResources — screen, sun shadow', () => {
     const plain = 'vec4 fragment() { return texture(u_screenTexture, fragTexCoord); }';
     const shadowed = 'vec4 fragment() { vec3 p = vec3(0.0); return vec4(cleoSunShadow(p, vec3(0.0, 1.0, 0.0))); }';

@@ -6,7 +6,7 @@ import { device } from "./rhi/deviceHandle";
 import type { TextureView as RhiTextureView } from './rhi/resources';
 import type { CommandEncoder } from './rhi/device';
 import type { Texture as RhiTexture } from "./rhi/resources";
-import { TextureUsage } from "./rhi/types";
+import { TextureUsage, isCompressedFormat } from "./rhi/types";
 import type { TextureFormat, TextureDimension, AddressMode, TextureConfigureDescriptor } from "./rhi/types";
 
 // Float-texture capability, as the device reported it at boot.
@@ -41,6 +41,12 @@ export interface TextureConfig {
      * importers set it for the maps they wire into data slots.
      */
     colorSpace?: 'srgb' | 'linear';
+    /**
+     * Authoring intent only, like {@link colorSpace}: how a published application should ship this image. Never read
+     * by the engine; Studio's publish encodes the texture as KTX2 from it ('etc1s' small, 'uastc' faithful), or keeps
+     * the image as it is ('none'). Absent or 'auto' lets publish choose from how the texture is used.
+     */
+    compression?: TextureCompression;
     /**
      * INVERTED, historically: `false` — the default — means the image IS flipped on upload.
      *
@@ -110,6 +116,10 @@ export interface TextureConfig {
     unfiltered?: boolean;
 }
 
+/** How a published application ships a texture: see {@link TextureConfig.compression}. */
+export type TextureCompression = 'auto' | 'etc1s' | 'uastc' | 'none';
+export const TEXTURE_COMPRESSIONS: readonly TextureCompression[] = ['auto', 'etc1s', 'uastc', 'none'];
+
 /** The six images of a cubemap, in GL face order. Every face is required. */
 export interface CubemapFaces {
     posX: HTMLImageElement,
@@ -130,8 +140,6 @@ export class Texture {
     private readonly _gpu: RhiTexture;
     private _width: number = 0;
     private _height: number = 0;
-    // Colour channels actually allocated (1 for an R8/R16F target, 4 otherwise). Only affects byteSize.
-    private _channels: number = 4;
     // Third dimension: slices of a TEXTURE_3D volume, or layers of a TEXTURE_2D_ARRAY.
     private _depth: number = 0;
     private _data: HTMLImageElement | CubemapFaces | null = null;
@@ -158,12 +166,17 @@ export class Texture {
     // Definite-assignment: written by the constructor, immediately below.
     private _resolvedFormat!: TextureFormat;
     private _downgraded: boolean = false;
+    // Authoring intent, carried so `config` hands it back (see TextureConfig.colorSpace and .compression).
+    private _colorSpace: 'srgb' | 'linear' | undefined;
+    private _compression: TextureCompression | undefined;
 
     constructor(options?: TextureConfig) {
         this._flipY = options?.flipY || false;
         this._usage = options?.usage || 'color';
         this._precision = options?.precision || 'low';
         this._mipMap = options?.mipMap === undefined ? true : options.mipMap;
+        this._colorSpace = options?.colorSpace;
+        this._compression = options?.compression;
 
         const dimension: TextureDimension = options?.target === 'cubemap' ? 'cube'
                      : options?.target === 'texture3D' ? '3d'
@@ -207,8 +220,9 @@ export class Texture {
                 // STORAGE_BINDING replaces attachment usage rather than joining it — asking for both
                 // narrows the formats WebGPU accepts.
                 // A load-only data texture asks for nothing else: no attachment, no readback. See
-                // `TextureConfig.loadOnly`.
-                : options?.loadOnly
+                // `TextureConfig.loadOnly`. A block-compressed one is the same shape: WebGPU refuses to render
+                // into or read back any compressed format.
+                : options?.loadOnly || isCompressedFormat(resolved.format)
                     ? TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST
                 : options?.storage
                     ? TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST | TextureUsage.STORAGE_BINDING
@@ -218,7 +232,6 @@ export class Texture {
                       | TextureUsage.RENDER_ATTACHMENT | TextureUsage.COPY_SRC,
         });
 
-        this._channels = this._usage === 'depth' ? 1 : (options?.channels === 'r' ? 1 : 4);
 
         const filter = options?.mipMapFilter === 'nearest' ? 'nearest' : 'linear';
         this._mipMapFilter = filter;
@@ -245,7 +258,7 @@ export class Texture {
             magFilter: this._magFilterMode,
             mipmapFilter: this._mipMap ? this._mipMapFilter : null,
             maxAnisotropy: this._anisotropy,
-            ...(this._lodMin !== undefined ? { lodMinClamp: this._lodMin } : {}),
+            ...(this._effectiveLodMin() !== undefined ? { lodMinClamp: this._effectiveLodMin() } : {}),
             ...(this._lodMax !== undefined ? { lodMaxClamp: this._lodMax } : {}),
             // `TextureConfig.flipY` reads backwards for compatibility (see its doc comment); the
             // descriptor is truthful, so the inversion happens exactly here and nowhere else.
@@ -265,6 +278,116 @@ export class Texture {
      * itself loudly rather than render something wrong (see `Renderer._checkTaaFormats`).
      */
     public get downgraded(): boolean { return this._downgraded; }
+
+    // --- block-compressed levels ------------------------------------------------------------------
+    // A texture created with a compressed `format` (a transcoded KTX2) is filled a level at a time, from the
+    // smallest: what arrived first is drawn while the larger levels stream in. The sampler is clamped to the
+    // levels present (`lodMinClamp`), so a level not yet written is never read.
+
+    private _residentLevel = 0;
+    private _residencyVersion = 0;
+    private _allocated = false;
+
+    /**
+     * The renderer's frame when a bind group last named this texture (render/bindGroups.ts stamps it); -1 never. What
+     * a streamer reads to tell the textures in view from the rest.
+     */
+    public lastDrawn = -1;
+
+    /** Whether this texture holds block-compressed levels rather than pixels. */
+    public get compressed(): boolean { return isCompressedFormat(this._resolvedFormat); }
+
+    /**
+     * The finest level written, which is the finest the sampler may read: 0 once the whole chain is in. Equal to the
+     * level count while nothing is (the texture then draws as nothing).
+     */
+    public get residentLevel(): number { return this._residentLevel; }
+
+    /**
+     * Moves whenever the levels a compressed texture holds change: what a cache derived from its pixels (the ORM
+     * packer) compares to know a finer level arrived.
+     */
+    public get residencyVersion(): number { return this._residencyVersion; }
+
+    /**
+     * Allocate `levels` mips of `width` x `height` in this texture's compressed format, nothing written yet. The size
+     * must be whole blocks (the publisher pads). Replaces any storage the texture had.
+     */
+    public allocateCompressed(width: number, height: number, levels: number): void {
+        if (!this.compressed) throw new Error(`allocateCompressed needs a compressed format, not ${this._resolvedFormat}`);
+        this._data = null;
+        this._width = width;
+        this._height = height;
+        this._gpu.allocateCompressed(width, height, levels);
+        this._residentLevel = levels;
+        this._residencyVersion++;
+        if (!this._allocated) TEXTURE_TALLY.add({ textures: 1 });
+        this._allocated = true;
+    }
+
+    /**
+     * Write mip `level`'s blocks. Levels must arrive from the smallest up, each finer than the last: the sampler is
+     * opened to `level` at once, so every level below it must already be there.
+     */
+    public writeCompressedLevel(level: number, data: ArrayBufferView): void {
+        this._gpu.writeCompressedLevel(level, data);
+        if (level < this._residentLevel) {
+            this._residentLevel = level;
+            this._residencyVersion++;
+            this._applyResidentClamp();
+        }
+    }
+
+    private _chainBase = 0;
+
+    /**
+     * The level of the file the storage's level 0 is (a streamed texture holds levels `chainBase` and coarser of a
+     * chain whose level 0 is larger); 0 for a texture holding its whole chain.
+     */
+    public get chainBase(): number { return this._chainBase; }
+
+    /**
+     * Replace the storage with levels `base` and coarser of a chain whose level 0 is `fileWidth` x `fileHeight`, and
+     * write them all at once: `levels[i]` is the file's level `base + i`. What a streamer does to add finer levels or
+     * give memory back. The sides at `base` must be whole blocks. The texture's width and height become those of
+     * level `base`; sampling sees a complete chain throughout, since nothing is drawn between the two steps.
+     */
+    public setCompressedChain(fileWidth: number, fileHeight: number, base: number, levels: readonly ArrayBufferView[]): void {
+        if (!levels.length) throw new Error('setCompressedChain needs at least one level');
+        const width = Math.max(1, fileWidth >> base), height = Math.max(1, fileHeight >> base);
+        if (width !== this._width || height !== this._height || levels.length !== this._gpu.mipLevelCount || !this._allocated)
+            this.allocateCompressed(width, height, levels.length);
+        for (let i = levels.length - 1; i >= 0; i--) this._gpu.writeCompressedLevel(i, levels[i]);
+        this._chainBase = base;
+        this._residentLevel = 0;
+        this._residencyVersion++;
+        this._applyResidentClamp();
+    }
+
+    /**
+     * Drop the sampler back to `level` and finer levels no longer count as present: a streamer giving memory back
+     * (the GPU storage stays until the texture is reallocated smaller).
+     */
+    public setResidentLevel(level: number): void {
+        const clamped = Math.max(0, Math.min(level, this._gpu.mipLevelCount));
+        if (clamped === this._residentLevel) return;
+        this._residentLevel = clamped;
+        this._residencyVersion++;
+        this._applyResidentClamp();
+    }
+
+    private _applyResidentClamp(): void {
+        this._gpu.configure(this._samplingDescriptor());
+    }
+
+    /**
+     * The sampler's lower lod bound: the authored lodMin, raised to the finest level a compressed texture holds so
+     * a level not yet written is never read. The authored value alone is what `config` reports and saves.
+     */
+    private _effectiveLodMin(): number | undefined {
+        if (!this.compressed || this._residentLevel === 0) return this._lodMin;
+        return Math.max(this._lodMin ?? 0, this._residentLevel);
+    }
 
     /** Close an upload: record the dimensions it established. (The device releases its upload unit.) */
     private _finishUpload(): void {
@@ -525,7 +648,7 @@ export class Texture {
     /**
      * Let go of the decoded image (and the blob: URL it was decoded from) once it is on the GPU. Nothing
      * uploads from it again — mipmaps are rebuilt on the device — so only a reader of {@link data} misses it:
-     * a published game releases the images nothing reads (TextureManager.setRetention) and asks for one back
+     * a published application releases the images nothing reads (TextureManager.setRetention) and asks for one back
      * with TextureManager.ensureImage. The size stays.
      */
     public releaseImage(): void {
@@ -618,6 +741,8 @@ export class Texture {
             ...(this._lodMax !== undefined ? { lodMax: this._lodMax } : {}),
             precision: this._precision,
             format: this._resolvedFormat,
+            ...(this._colorSpace ? { colorSpace: this._colorSpace } : {}),
+            ...(this._compression ? { compression: this._compression } : {}),
             target: this._gpu.dimension === '2d' ? 'texture2D'
                   : this._gpu.dimension === '3d' ? 'texture3D'
                   : this._gpu.dimension === '2d-array' ? 'texture2DArray' : 'cubemap'
@@ -636,7 +761,8 @@ export class Texture {
      * Returns false when mipmaps were requested on a texture with nothing uploaded yet.
      */
     public applySettings(options: TextureConfig): boolean {
-        const wanted = options.mipMap ?? this._mipMap;
+        // A compressed texture's chain is the file's: it cannot be built or dropped here, only sampled.
+        const wanted = this.compressed ? this._mipMap : options.mipMap ?? this._mipMap;
         const gaining = wanted && !this._mipMap;
 
         this._addressMode = ADDRESS_MODES[options.wrapping ?? 'clamp'];
@@ -650,6 +776,8 @@ export class Texture {
         this._lodMin = options.lodMin;
         this._lodMax = options.lodMax;
         this._mipMap = wanted;
+        if (options.colorSpace !== undefined) this._colorSpace = options.colorSpace;
+        if (options.compression !== undefined) this._compression = options.compression;
 
         // The chain must exist before the sampler is told to read it, or the texture samples as
         // incomplete and comes back black. Size first: it is what fixes the level count.
@@ -674,6 +802,9 @@ export class Texture {
     // Push the dimensions this wrapper holds into the device texture. Must be called BEFORE every
     // upload as well as after: on WebGPU this call IS the allocation.
     private _syncGpuSize(): void {
+        // Compressed storage is sized once, by allocateCompressed, with the file's level count; re-sizing it here
+        // from a derived chain length would replace it (WebGPU) and lose every level written.
+        if (this.compressed) return;
         const slices = (this._gpu.dimension === '3d' || this._gpu.dimension === '2d-array')
             ? Math.max(1, this._depth) : 1;
         this._gpu.setSize(this._width, this._height, slices, this._levelCount());

@@ -944,9 +944,7 @@
     "8c2afcac89dd1f6e03bcc91c91c3f309",
     "748ff41720bcb3ecaa0bfd63682b6318",
     "53867c1e300307b7f5fe8ba5234ac2ba",
-    "3d6745c2be48d19f70b5c98f0ee8427c",
     "12155bc5ba715974bd272d26a9709262",
-    "9ebb0ff3637709024f68a1d6686c3387",
     "246cfb070351239f3e3df7b87062f8cc",
     "a22dd611cf9e42100453e49818067465",
     "121a9ae72d0e3fba476f7fe1b051de4d",
@@ -957,6 +955,50 @@
     "f88f6a7098e447aeb81d8c03e62db608",
     "89cef492259db0f6ce3e31897249f971",
     "548d1aee1e211ae6a8579132591bf3df",
-    "1aeae23708f48d5e396af0bc8d4d28a4"
-  ]
+    "6246507c90763e33de735f9a42e3b6c6",
+    "24b4241b23330632ad007077412fea89",
+    "522694291d7b7f703c69f3ec8ffa1c94",
+    "5bc25f38171c1ee6b770d5367636fa2a",
+    "6ed4ac4fe9d4f56f66d50870338156f4",
+    "036ce6d2f25cb014859aafdeea54477f",
+    "8005f9743d2b7c93515d846ec07daf68",
+    "451d60f5af75d4beb3ffec5ad0863c87",
+    "f8e27654793b7f434d0c3ad86842d847"
+  ],
+  "retargetPostures": {
+    "1e4a0979486d8431dd9cbef09f15b69f": {
+      "assetId": "02d1ff27ffb6a8fbaeaf45073739f572",
+      "poseId": "bbf96aa5ef554a4c0f6481c790f88d65"
+    }
+  },
+  "ikRig": {
+    "feet": [
+      {
+        "thigh": 57,
+        "shin": 56,
+        "foot": 55,
+        "toe": 54
+      },
+      {
+        "thigh": 62,
+        "shin": 61,
+        "foot": 60,
+        "toe": 59
+      }
+    ],
+    "hips": 63,
+    "footHeight": 0.122,
+    "traceUp": 0.5,
+    "traceDown": 0.45,
+    "maxHipDrop": 0.35,
+    "maxSlopeDeg": 40,
+    "swingRelease": 0.02,
+    "smoothing": 0.1,
+    "footLock": 1,
+    "lockBlendIn": 0.04,
+    "lockRelease": 0.2,
+    "lockBlendCurve": "smooth",
+    "lockCatchSpeed": 0.6,
+    "lockDistance": 0.5
+  }
 }

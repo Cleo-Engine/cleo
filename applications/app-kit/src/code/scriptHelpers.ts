@@ -1,4 +1,4 @@
-// The script editor's helpers: short recipes for what a game script does most (find a node, read an input
+// The script editor's helpers: short recipes for what an application script does most (find a node, read an input
 // action, wait, spawn, play a sound), each a snippet with the imports it needs and the page of the docs that
 // explains it. Offered two ways: in the completion list where the cursor can take them (a statement inside a
 // method, or a member of the class), and from the Helpers menu above the editor, grouped by what they are
@@ -77,14 +77,14 @@ export const SCRIPT_HELPERS: readonly ScriptHelper[] = [
   { id: 'every-method', label: 'A method run every few seconds', category: 'Time', where: 'class',
     snippet: '@every(${1:1}) ${2:tick}() {\n  $0\n}', imports: { [DECORATORS]: ['every'] },
     docs: { page: 'scripting/decorators', anchor: 'events-and-timers' }, keywords: 'every repeat interval timer method' },
-  { id: 'hit-stop', label: 'Freeze the game for a hit (hit-stop)', category: 'Time', where: 'method',
-    snippet: 'Game.hitStop(${1:0.08})$0', imports: { cleo: ['Game'] },
+  { id: 'hit-stop', label: 'Freeze the application for a hit (hit-stop)', category: 'Time', where: 'method',
+    snippet: 'App.hitStop(${1:0.08})$0', imports: { cleo: ['App'] },
     docs: { page: 'scripting/lifecycle', anchor: 'time-scale-and-hit-stop' }, keywords: 'hitstop slow motion time scale freeze' },
 
   // Spawning
   { id: 'instantiate', label: 'Spawn a copy of a template', category: 'Spawning', where: 'method',
     snippet: "const ${1:copy} = this.scene?.instantiate('${2:Template}', { position: [${3:0}, ${4:0}, ${5:0}] })$0",
-    docs: { page: 'scripting/scene-and-game', anchor: 'spawning-from-templates' }, keywords: 'instantiate spawn template prefab create' },
+    docs: { page: 'scripting/scene-and-app', anchor: 'spawning-from-templates' }, keywords: 'instantiate spawn template prefab create' },
 
   // Physics
   { id: 'raycast-down', label: 'Cast a ray down from this node', category: 'Physics', where: 'method',
@@ -100,23 +100,23 @@ export const SCRIPT_HELPERS: readonly ScriptHelper[] = [
     docs: { page: 'scripting/audio', anchor: 'playing-a-sound' }, keywords: 'sound play audio sfx' },
 
   // Events
-  { id: 'emit', label: 'Send a game event', category: 'Events', where: 'method',
+  { id: 'emit', label: 'Send an application event', category: 'Events', where: 'method',
     snippet: "Events.emit('${1:door:opened}', ${2:this})$0", imports: { cleo: ['Events'] },
     docs: { page: 'scripting/events', anchor: 'without-decorators' }, keywords: 'emit event send publish signal' },
-  { id: 'listen', label: 'Listen for a game event while this node lives', category: 'Events', where: 'method',
+  { id: 'listen', label: 'Listen for an application event while this node lives', category: 'Events', where: 'method',
     snippet: "this.listen('${1:door:opened}', (${2:door}) => {\n  $0\n})", docs: { page: 'scripting/events', anchor: 'without-decorators' },
     keywords: 'listen event on subscribe signal' },
-  { id: 'on-event', label: 'A method run on a game event', category: 'Events', where: 'class',
+  { id: 'on-event', label: 'A method run on an application event', category: 'Events', where: 'class',
     snippet: "@onEvent('${1:door:opened}') ${2:doorOpened}() {\n  $0\n}", imports: { [DECORATORS]: ['onEvent'] },
     docs: { page: 'scripting/events', anchor: 'the-decorators' }, keywords: 'onEvent event listener handler' },
 
   // Saving
   { id: 'save-value', label: 'Keep a value in the save', category: 'Saving', where: 'method',
-    snippet: "SaveGame.set('${1:coins}', ${2:0})$0", imports: { cleo: ['SaveGame'] },
-    docs: { page: 'scripting/save-game', anchor: 'the-savegame-facade' }, keywords: 'save set store keep' },
+    snippet: "Saves.set('${1:coins}', ${2:0})$0", imports: { cleo: ['Saves'] },
+    docs: { page: 'scripting/saves', anchor: 'the-saves-facade' }, keywords: 'save set store keep' },
   { id: 'load-value', label: 'Read a value from the save', category: 'Saving', where: 'method',
-    snippet: "const ${1:coins} = SaveGame.get<${2:number}>('${3:coins}', ${4:0})$0", imports: { cleo: ['SaveGame'] },
-    docs: { page: 'scripting/save-game', anchor: 'the-savegame-facade' }, keywords: 'load get read save' },
+    snippet: "const ${1:coins} = Saves.get<${2:number}>('${3:coins}', ${4:0})$0", imports: { cleo: ['Saves'] },
+    docs: { page: 'scripting/saves', anchor: 'the-saves-facade' }, keywords: 'load get read save' },
   { id: 'save-field', label: 'A field the save keeps', category: 'Saving', where: 'class',
     snippet: '@save ${1:coins} = ${2:0}$0', imports: { [DECORATORS]: ['save'] },
     docs: { page: 'scripting/decorators', anchor: 'fields-for-the-inspector-and-saves' }, keywords: 'save field persist' },
@@ -128,11 +128,11 @@ export const SCRIPT_HELPERS: readonly ScriptHelper[] = [
 
   // Scenes
   { id: 'load-scene', label: 'Load another scene', category: 'Scenes', where: 'method',
-    snippet: "Game.loadScene('${1:Level 2}')$0", imports: { cleo: ['Game'] },
-    docs: { page: 'scripting/scene-and-game', anchor: 'the-game-facade' }, keywords: 'load scene level change' },
-  { id: 'pause', label: 'Pause or resume the game', category: 'Scenes', where: 'method',
-    snippet: 'Game.togglePause()$0', imports: { cleo: ['Game'] },
-    docs: { page: 'scripting/scene-and-game', anchor: 'the-game-facade' }, keywords: 'pause resume menu' },
+    snippet: "App.loadScene('${1:Level 2}')$0", imports: { cleo: ['App'] },
+    docs: { page: 'scripting/scene-and-app', anchor: 'the-app-facade' }, keywords: 'load scene level change' },
+  { id: 'pause', label: 'Pause or resume the application', category: 'Scenes', where: 'method',
+    snippet: 'App.togglePause()$0', imports: { cleo: ['App'] },
+    docs: { page: 'scripting/scene-and-app', anchor: 'the-app-facade' }, keywords: 'pause resume menu' },
 ];
 
 /** The helpers that fit where the cursor is: a statement in a method, or a class member. */

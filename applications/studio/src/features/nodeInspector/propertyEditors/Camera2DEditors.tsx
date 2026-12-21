@@ -7,7 +7,7 @@ import { CameraIcon, SpriteIcon } from '../sectionIcons'
 import SpriteEditor from './SpriteEditor'
 import DeclaredSections from '../../properties/DeclaredSections'
 
-// The inspectors of the 2D nodes: the 2D game camera, a room of a 2D world, and a parallax backdrop. Their rows
+// The inspectors of the 2D nodes: the 2D camera, a room of a 2D world, and a parallax backdrop. Their rows
 // are the nodes' declared properties (src/properties/twoD.ts), documented with the rest of 2D
 // (docs/studio/tilemap-2d.md).
 

@@ -1,12 +1,16 @@
 import { TextureManager, AudioManager } from 'cleo'
-import { groupImportFiles, isModelFile } from '../../utils/importGrouping'
+import { groupImportFiles, isModelFile, isMotionFile } from '../../utils/importGrouping'
 import { AUDIO_EXTS } from '../../utils/vfs'
+import { plyHoldsMesh } from '../../utils/scans/ply'
+import { sniffDicom, volumeFileKind } from '../../utils/scans/volume/volumeImport'
+import { isCaptionFileName, isVideoFileName } from '../../utils/videoAssets'
 
 // Routes a batch of OS files dropped on (or picked from) the asset explorer to the right ingestion path.
 // SVAR's built-in <Uploader> is not used: it never records a dropped file's relative path, and
 // groupImportFiles needs those paths to pair a .bin and a textures/ folder with the right .gltf.
 
-export const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.bmp', '.tga', '.webp', '.tiff', '.gif']
+// A .ktx2 is kept as a PNG of its level 0 (engine TextureManager: no browser decodes KTX2); publishing makes KTX2 again.
+export const IMAGE_EXTS = ['.png', '.jpg', '.jpeg', '.bmp', '.tga', '.webp', '.tiff', '.gif', '.ktx2']
 
 function extOf(name: string): string {
   const i = name.lastIndexOf('.')
@@ -17,8 +21,99 @@ export function isImageFile(file: File): boolean {
   return IMAGE_EXTS.includes(extOf(file.name))
 }
 
+/** A building or plant model from a BIM tool (.ifc, or .ifczip), imported as an Element Model (features/elements/useIfcImport.ts). */
+export function isIfcFile(file: File): boolean {
+  const ext = extOf(file.name)
+  return ext === '.ifc' || ext === '.ifczip'
+}
+
+/**
+ * A scan: a point cloud (PLY, LAS, LAZ) or a Gaussian splat capture (PLY, .splat, .spz), imported through the scan
+ * review (scans/useScanImport.ts), which reads which of the two a PLY is. A PLY with faces is a mesh, and a model:
+ * {@link scanFilesOf} leaves it to the model import.
+ */
+export const SCAN_EXTS = ['.ply', '.las', '.laz', '.splat', '.spz'] as const
+
+/** Whether `file` may be a scan, by its extension alone (a PLY may also be a mesh: see {@link scanFilesOf}). */
+export function isScanFile(file: File): boolean {
+  return (SCAN_EXTS as readonly string[]).includes(extOf(file.name))
+}
+
+/**
+ * The scans among `files`: every LAS, LAZ, SPLAT and SPZ file, and every PLY that is not a mesh. A PLY's header says
+ * which it is; a PLY mesh (a scanned object with its faces, often textured) goes to the model import instead.
+ */
+export async function scanFilesOf(files: readonly File[]): Promise<File[]> {
+  const scans: File[] = []
+  for (const file of files) {
+    if (!isScanFile(file)) continue
+    if (extOf(file.name) === '.ply' && await plyHoldsMesh(file)) continue
+    scans.push(file)
+  }
+  return scans
+}
+
+/**
+ * The volume scan files among `files` (scans/../volumeScans/useVolumeImport.ts): NIfTI, NRRD (with the data file a
+ * detached header names), DICOM (by extension, or sniffed when a file has none: a series' slices often have no
+ * extension), and a dataset.json naming labels when a NIfTI comes with it.
+ */
+export async function volumeFilesOf(files: readonly File[]): Promise<File[]> {
+  const out: File[] = []
+  const byName = new Map(files.map(f => [f.name.toLowerCase(), f]))
+  let nifti = false
+  for (const file of files) {
+    const kind = volumeFileKind(file.name)
+    if (kind === 'nifti') nifti = true
+    if (kind === 'nifti' || kind === 'nrrd' || kind === 'dicom') out.push(file)
+    else if (kind === 'maybeDicom' && await sniffDicom(file)) out.push(file)
+    else if (kind === 'nhdr') {
+      out.push(file)
+      const named = /^data ?file:\s*(.+)$/im.exec(await file.slice(0, 8192).text())?.[1]?.trim()
+      const data = named ? byName.get(named.replace(/^.*[\\/]/, '').toLowerCase()) : undefined
+      if (data) out.push(data)
+    }
+  }
+  if (nifti) for (const file of files) if (volumeFileKind(file.name) === 'dataset') out.push(file)
+  return out
+}
+
 export function isAudioFile(file: File): boolean {
   return (AUDIO_EXTS as readonly string[]).includes(extOf(file.name))
+}
+
+/**
+ * Whether a file has a picture: what decides a `.webm`, which is an audio extension too. Read with mediabunny, the
+ * container's headers only; a file it cannot read has none.
+ */
+export async function hasVideoTrack(file: Blob): Promise<boolean> {
+  try {
+    const { ALL_FORMATS, BlobSource, Input } = await import('mediabunny')
+    const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
+    try { return !!(await input.getPrimaryVideoTrack()) } finally { input.dispose() }
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The videos among `files` (features/video/videoImport.ts): every .mp4, .m4v, .mov and .mkv, and each .webm that has a
+ * picture (one with only sound stays audio). With them, the captions files (.vtt, .srt) named as one of them is
+ * (`talk.mp4` with `talk.vtt` or `talk.en.srt`), which become its captions.
+ */
+export async function videoFilesOf(files: readonly File[], hasVideo: (file: File) => Promise<boolean> = hasVideoTrack): Promise<File[]> {
+  const videos: File[] = []
+  for (const file of files) {
+    if (!isVideoFileName(file.name)) continue
+    if (extOf(file.name) === '.webm' && !(await hasVideo(file))) continue
+    videos.push(file)
+  }
+  if (!videos.length) return videos
+  const stem = (name: string) => name.replace(/\.[^.]+$/, '').toLowerCase()
+  const stems = new Set(videos.map(v => stem(v.name)))
+  const captions = files.filter(f => isCaptionFileName(f.name)
+    && (stems.has(stem(f.name)) || stems.has(stem(f.name).replace(/\.[a-z]{2,3}(?:-[a-z]{2,4})?$/, ''))))
+  return [...videos, ...captions]
 }
 
 /**
@@ -67,6 +162,22 @@ export type UploadDeps = {
    * effect, a UI sound, music, a voice line) before anything is made. Unset, each file becomes a plain sound at once.
    */
   importAudio?: (files: File[]) => Promise<unknown>
+  /**
+   * Where motion files (`.bvh`) go, when set: the animation import, which asks which character to retarget them onto.
+   * Unset, they go with the models, whose import hands them on to the same place.
+   */
+  importAnimations?: (files: File[]) => Promise<unknown>
+  /** Where IFC files go: each one an Element Model (features/elements/useIfcImport.ts). Unset, they are ignored. */
+  importIfc?: (files: File[]) => Promise<unknown>
+  /** Where scans go (point clouds, splat captures): the scan review (features/scans/useScanImport.ts). Unset, ignored. */
+  importScans?: (files: File[]) => Promise<unknown>
+  /** Where volume scans go (NIfTI, NRRD, DICOM series): their review (features/volumeScans/useVolumeImport.ts). Unset, ignored. */
+  importVolumes?: (files: File[]) => Promise<unknown>
+  /**
+   * Where videos go, with the captions files named as they are (features/video/videoImport.ts). Unset, ignored: a
+   * `.webm` with a picture is not taken for audio either way.
+   */
+  importVideos?: (files: File[]) => Promise<unknown>
 }
 
 /**
@@ -76,6 +187,14 @@ export type UploadDeps = {
  */
 export async function runUpload(files: File[], deps: UploadDeps): Promise<void> {
   if (!files.length) return
+
+  // Videos before audio: a `.webm` is either, and only one with a picture is a video. Nothing else claims them.
+  const videos = await videoFilesOf(files)
+  if (videos.length) {
+    if (deps.importVideos) await deps.importVideos(videos)
+    files = files.filter(f => !videos.includes(f))
+    if (!files.length) return
+  }
 
   // Audio is routed first and independently of everything else: no import bundle ever claims a sound
   // file, so it can never be double-registered by the model path below.
@@ -89,7 +208,42 @@ export async function runUpload(files: File[], deps: UploadDeps): Promise<void> 
     for (const file of sounds) addSound(file, () => deps.emit('SOUNDS_CHANGED'))
   }
 
-  const hasModel = files.some(isModelFile)
+  // IFC files carry their own geometry and data, and nothing else claims them: straight to their import.
+  const ifcs = files.filter(isIfcFile)
+  if (ifcs.length) {
+    if (deps.importIfc) await deps.importIfc(ifcs)
+    files = files.filter(f => !isIfcFile(f))
+    if (!files.length) return
+  }
+
+  // Volume scans: their files go together (a series' slices, a scan and its labels), claimed by nothing else.
+  if (deps.importVolumes) {
+    const volumes = await volumeFilesOf(files)
+    if (volumes.length) {
+      await deps.importVolumes(volumes)
+      files = files.filter(f => !volumes.includes(f))
+      if (!files.length) return
+    }
+  }
+
+  // Scans, the same: a file of their own each, claimed by nothing else. A PLY mesh stays in the batch, for the
+  // model import below.
+  const scans = await scanFilesOf(files)
+  if (scans.length) {
+    if (deps.importScans) await deps.importScans(scans)
+    files = files.filter(f => !scans.includes(f))
+    if (!files.length) return
+  }
+
+  // Motion files have no mesh and no textures: straight to the animation import, and out of the batch below.
+  const motions = files.filter(isMotionFile)
+  if (motions.length && deps.importAnimations) {
+    await deps.importAnimations(motions)
+    files = files.filter(f => !isMotionFile(f))
+    if (!files.length) return
+  }
+
+  const hasModel = files.some(isModelFile) || files.some(isMotionFile)
   if (!hasModel) {
     const images = files.filter(isImageFile)
     if (!images.length) return

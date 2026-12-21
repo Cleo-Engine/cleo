@@ -213,6 +213,7 @@ export class VolumetricFogPasses {
         const volumes = haze ? [...scene.volumetricFogs, haze] : scene.volumetricFogs;
         for (const node of volumes) {
             if (!node.enabled || !node.visible || (node.density <= 0 && node.emissiveIntensity <= 0)) continue;
+            if (this._sys.visibility.layerHidden(node)) continue;
             const box = node.getBoundingBox();
             if (!frustum.intersectsAABB(box.min, box.max)) continue;
             // Distance from the camera to the box (0 inside), against the fog's reach.

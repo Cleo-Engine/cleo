@@ -1,4 +1,4 @@
-// Dev startup guard for the standalone game player (applications/studio/public/player/, git-ignored). Publishing
+// Dev startup guard for the standalone application player (applications/studio/public/player/, git-ignored). Publishing
 // fetches that bundle, so it has to exist and match the engine -- but rebuilding it on every
 // `npm run studio:dev` / `desktop:dev` cost a full Vite build each launch for a file most dev
 // sessions never touch. It is rebuilt only when it is missing, built against an older player contract,
@@ -38,9 +38,9 @@ function staleReason() {
 
 const reason = staleReason();
 if (!reason) {
-    console.log('cleo: game player is up to date');
+    console.log('cleo: the player is up to date');
 } else {
-    console.log(`cleo: rebuilding game player (${reason})`);
+    console.log(`cleo: rebuilding the player (${reason})`);
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
     const res = spawnSync(npm, ['run', 'build:player:only'], { cwd: editor, stdio: 'inherit', shell: process.platform === 'win32' });
     if (res.status !== 0) process.exit(res.status ?? 1);

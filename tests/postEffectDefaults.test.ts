@@ -71,11 +71,13 @@ describe('every chain effect is gated where the ping-pong is decided', () => {
         return RENDERER.slice(start, end);
     })();
 
+    // Depth of field, the vignette and the grain ask PostEffects, which answers from the setting, or for a physical
+    // camera from its lens (render/physicalView.ts); what the answer is made of is pinned below.
     it.each([
-        ['depthOfField', '_post.dofEnabled'],
+        ['depthOfField', '_post.depthOfFieldWanted(scene)'],
         ['lensFlare', '_post.lensFlareIntensity'],
-        ['vignette', '_post.vignetteStrength'],
-        ['filmGrain', '_post.filmGrainIntensity'],
+        ['vignette', '_post.vignetteWanted()'],
+        ['filmGrain', '_post.filmGrainWanted()'],
         ['bloom', '_post.bloomIntensity'],
         ['chromatic', '_post.chromaticAberrationStrength'],
     ])('%s is gated on %s at build time', (effect, field) => {
@@ -85,6 +87,15 @@ describe('every chain effect is gated where the ping-pong is decided', () => {
         const branch = GRAPH.slice(at, GRAPH.indexOf('graph.addPass', at));
         expect(branch, `${effect} is not gated on ${field} before adding its pass`).toContain(field);
         expect(branch).toContain('continue;');
+    });
+
+    it('answers from the settings for any camera that is not physical', () => {
+        const post = readFileSync(join(__dirname, '../src/graphics/render/postEffects.ts'), 'utf-8').replace(/\r\n/g, '\n');
+        const method = (name: string) => post.slice(post.indexOf(`public ${name}(`), post.indexOf('\n    }\n', post.indexOf(`public ${name}(`)));
+        expect(method('depthOfFieldWanted')).toContain('if (!physical) return this.dofEnabled;');
+        expect(method('depthOfFieldWanted')).toContain('if (this.dofMaxBlur <= 0) return false;');
+        expect(method('vignetteWanted')).toContain(': this.vignetteStrength > 0');
+        expect(method('filmGrainWanted')).toContain('if (!physical) return this.filmGrainIntensity > 0;');
     });
 
     it('gives every built-in effect a branch', () => {

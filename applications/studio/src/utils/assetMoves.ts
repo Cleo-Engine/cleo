@@ -32,9 +32,9 @@ const clean = (p: string): string => {
 /**
  * The pairs `moves` make, or why not. A script may be named by its `.ts` file as well as its `.script` entry; a new
  * name keeps the asset's extension (it encodes the kind). Refused (utils/assetRoots.ts): a root, anything into an
- * external root (Poly Haven, Creator; moving OUT of one into the game's folders is fine), renaming what Cleo Creator
- * keeps in step; then a folder into itself, a path nothing is at, and a destination already taken (by the index or an
- * earlier move). A new name in the same folder is a rename, which a source's downloads allow.
+ * external root (Poly Haven, Creator; moving OUT of one into the application's folders is fine), renaming what Cleo
+ * Creator keeps in step; then a folder into itself, a path nothing is at, and a destination already taken (by the index
+ * or an earlier move). A new name in the same folder is a rename, which a source's downloads allow.
  */
 export function planAssetMoves(vfs: VfsIndex, moves: readonly AssetMove[], rules: MoveRules = {}): PlannedMoves {
   const roots = rules.roots ?? []

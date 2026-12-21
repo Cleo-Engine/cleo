@@ -1,8 +1,7 @@
 import { Logger } from '../../core/logger';
-import { EXTRA_LOGICAL_NAMES, LAZY_LOGICAL_NAMES, physicalFor, splitPhysical, logicalNamesFor, FILTER_DEPENDENT } from '../programVariants';
+import { EXTRA_LOGICAL_NAMES, LAZY_LOGICAL_NAMES, physicalFor, splitPhysical, logicalNamesFor, FILTER_DEPENDENT, readsOwnVertexInput } from '../programVariants';
 import type { ShadowFilter } from '../programVariants';
 import type { DeviceCapabilities, Device } from '../rhi/device';
-import { device } from '../rhi/deviceHandle';
 import type { ShaderProgramDescriptor, ShaderProgram } from '../rhi/shaderProgram';
 import { ProgramCompileQueue, shaderOptimizerStats, recordStall } from '../shaderOptimizer';
 import { shaderStats } from '../shaderStats';
@@ -24,16 +23,16 @@ export interface ProgramRegistryHost {
 
 /**
  * The shader programs a session has: which the boot builds (the core and editor ones in Studio, which then
- * ensures each project's own; every one for a renderer told nothing; a published list in a game), build-time variants and the shadow filter their aliases point at, programs built
- * on first use with a stand-in drawing while they compile, and the filter switch that waits for its
- * variants before swapping. Also the program side of PipelineCache: the variant filter, a logical
- * name's physical program, and a program's descriptor. Split out of Renderer.
+ * ensures each project's own; every one for a renderer told nothing; a published list in an application), build-time
+ * variants and the shadow filter their aliases point at, programs built on first use with a stand-in drawing while they
+ * compile, and the filter switch that waits for its variants before swapping. Also the program side of PipelineCache:
+ * the variant filter, a logical name's physical program, and a program's descriptor. Split out of Renderer.
  */
 export class ProgramRegistry implements PipelineCacheHost {
     private readonly _shaderManager = ShaderManager.Instance;
 
     /**
-     * `programs` is a published game's program list (`config.programs`); `shaderVariants` turns on
+     * `programs` is a published application's program list (`config.programs`); `shaderVariants` turns on
      * build-time variants without one (`config.shaderVariants`); `lazy` boots only the core and editor
      * programs and leaves the rest to {@link ensurePrograms} and first use (`config.lazyPrograms`: Studio).
      */
@@ -146,7 +145,7 @@ export class ProgramRegistry implements PipelineCacheHost {
         if (this._tableDescriptors.size === 0)
             for (const [n, d] of programTable()) this._tableDescriptors.set(n, d);
         const split = splitPhysical(name);
-        // A program a published game left out (its feature is off) has no descriptor: nothing can build it.
+        // A program a published application left out (its feature is off) has no descriptor: nothing can build it.
         if (!split) { const d = this._tableDescriptors.get(name); return d && shaderIsShipped(d) ? d : null; }
         const base = this._tableDescriptors.get(split[0]);
         return (base && shaderIsShipped(base) && ProgramRegistry._variantsOf(base)?.[split[1]]) || null;
@@ -176,7 +175,7 @@ export class ProgramRegistry implements PipelineCacheHost {
     /**
      * Build a program the boot did not: a name a published list missed, a particle variant, the other
      * side of a shadow-filter switch. Installed as ShaderManager's resolver, so it runs on the first
-     * bind of a name nothing has registered yet. Synchronous, so it is a hitch: a published game whose
+     * bind of a name nothing has registered yet. Synchronous, so it is a hitch: a published application whose
      * list is right never gets here, which is why it says so when it does.
      */
     public buildOnDemand(name: string): ShaderProgram | undefined {
@@ -226,9 +225,9 @@ export class ProgramRegistry implements PipelineCacheHost {
 
     /**
      * Whether `name` draws with its OWN program now: built, rather than a stand-in drawing in its place while it
-     * compiles (buildOnDemand) or its family's base serving a variant a published game did not ship. Asking starts
-     * the build when nothing has. For a variant whose outputs differ from its base's, which no stand-in can draw for:
-     * the deferred lighting's `sss` variants write a second target (render/subsurface.ts).
+     * compiles (buildOnDemand) or its family's base serving a variant a published application did not ship. Asking
+     * starts the build when nothing has. For a variant whose outputs differ from its base's, which no stand-in can draw
+     * for: the deferred lighting's `sss` variants write a second target (render/subsurface.ts).
      */
     public ownProgramReady(name: string): boolean {
         const physical = this.physicalOf(name);
@@ -248,11 +247,11 @@ export class ProgramRegistry implements PipelineCacheHost {
     private readonly _unshippedWarned = new Set<string>();
 
     /**
-     * A variant a published game did not ship: its shader library carries the variants the game's program
+     * A variant a published application did not ship: its shader library carries the variants the application's program
      * list names (src/graphics/shaderLibrary.ts), and this one was not among them -- the other side of a
      * shadow-filter switch, a particle module set no emitter had at publish. Its family's base program serves
      * its names for good: the base's runtime branches cover what the variant compiles out, all but the
-     * parallax march, so a height-mapped material it serves draws flat. Undefined outside a published game,
+     * parallax march, so a height-mapped material it serves draws flat. Undefined outside a published application,
      * where every variant is at hand and a missing one is a name nothing provides.
      */
     private _unshippedVariant(physical: string): ShaderProgram | undefined {
@@ -262,7 +261,7 @@ export class ProgramRegistry implements PipelineCacheHost {
         if (!split || !base || !shaderIsShipped(base)) return undefined;
         if (!this._unshippedWarned.has(physical)) {
             this._unshippedWarned.add(physical);
-            Logger.warn(`[shaders] '${physical}' was not shipped with this game; '${split[0]}' draws in its place`, 'Renderer');
+            Logger.warn(`[shaders] '${physical}' was not shipped with this application; '${split[0]}' draws in its place`, 'Renderer');
         }
         let program = this._builtByDescriptor.get(base);
         if (!program) {
@@ -282,6 +281,10 @@ export class ProgramRegistry implements PipelineCacheHost {
     private _standInFor(physical: string): ShaderProgram | undefined {
         const split = splitPhysical(physical);
         if (!split) return undefined;
+        // A variant that reads a vertex input its family does not (an Element Model batch's element states) has no
+        // stand-in: a pipeline laid out for the stand-in would never bind that input for the variant that replaces it,
+        // and WebGL2 would read its constant default instead. It is compiled at once, the one time.
+        if (readsOwnVertexInput(split[1])) return undefined;
         const base = split[0];
         const own = this._shaderManager.find(base);
         if (own) return own;

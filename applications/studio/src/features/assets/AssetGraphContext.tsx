@@ -41,7 +41,8 @@ export function AssetGraphProvider({ children }: { children: React.ReactNode }) 
     assetsLoaded,
     materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations,
     tilesets, aiBrains, images, textures, audioSources, soundSamples, rigs,
-    animControllers, boneMasks, poseAssets, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries,
+    animControllers, boneMasks, poseAssets, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries,
+    pointClouds, splatAssets, volumeScanAssets, videoAssets,
   } = useAssetLibrary()
 
   const [version, setVersion] = useState(0)
@@ -96,6 +97,8 @@ export function AssetGraphProvider({ children }: { children: React.ReactNode }) 
     for (const t of tilesets) visit('tileset', t)
     for (const b of aiBrains) visit('aiBrain', b)
     for (const p of particleSystems) visit('particleSystem', p)
+    for (const e of spriteEffects) visit('spriteEffect', e)
+    for (const d of motionDatabases) visit('motionDatabase', d)
     for (const q of sequences) visit('sequence', q)
     for (const s of surfaces) visit('surface', s)
     for (const f of faces) visit('face', f)
@@ -103,6 +106,10 @@ export function AssetGraphProvider({ children }: { children: React.ReactNode }) 
     for (const d of dialogueAssets) visit('dialogue', d)
     for (const a of spriteAnimAssets) visit('spriteAnim', a)
     for (const g of landscapeGeometries) visit('landscapeGeometry', g)
+    for (const p of pointClouds) visit('pointCloud', p)
+    for (const s of splatAssets) visit('splats', s)
+    for (const v of volumeScanAssets) visit('volumeScan', v)
+    for (const v of videoAssets) visit('video', v)
     for (const c of animControllers) visit('animController', c)
     for (const m of boneMasks) visit('boneMask', m)
     for (const p of poseAssets) visit('pose', p)
@@ -134,8 +141,8 @@ export function AssetGraphProvider({ children }: { children: React.ReactNode }) 
     if (changed) setVersion(v => v + 1)
   }, [
     assetsLoaded, materials, terrainMaterials, templates, models, scriptAssets, animationFields,
-    animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, images, textures,
-    audioSources, soundSamples, sceneList, openSceneId,
+    animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, motionDatabases, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, images, textures,
+    audioSources, soundSamples, pointClouds, splatAssets, volumeScanAssets, videoAssets, sceneList, openSceneId,
   ])
 
   // --- the open scene, live ---------------------------------------------------------------------------
@@ -161,7 +168,7 @@ export function AssetGraphProvider({ children }: { children: React.ReactNode }) 
     // kind of work on the same event.
     let timer = 0
     const onChange = () => {
-      // A running game's scene churn is not an asset reference change: what references what is read
+      // A running application's scene churn is not an asset reference change: what references what is read
       // from the AUTHORING scene, which play does not touch (it runs a copy).
       if (!CleoEngine.authoringMode) return
       window.clearTimeout(timer)

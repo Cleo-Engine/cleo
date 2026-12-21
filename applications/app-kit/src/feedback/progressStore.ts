@@ -32,6 +32,10 @@ export interface Task {
   cancellable: boolean
   /** No meaningful fraction to show (a single opaque operation) — the window shows a moving bar. */
   indeterminate: boolean
+  /** Put away into the bottom bar's Tasks item: the popup does not show its card until it is restored. */
+  minimized: boolean
+  /** The kind of work it is, when the same work comes back on its own (StartTaskOptions.group). */
+  group?: string
 }
 
 export interface TaskHandle {
@@ -53,6 +57,12 @@ export interface StartTaskOptions {
   indeterminate?: boolean
   /** Called when the user hits Cancel, in addition to flipping `handle.cancelled`. */
   onCancel?: () => void
+  /**
+   * The kind of work, for work that comes back on its own (the engine's shader builds, its GI captures): once a task
+   * of a group is minimized, the next ones of that group start minimized too, until one is restored. Work the user
+   * starts has none, so its card opens each time.
+   */
+  group?: string
 }
 
 /** How far through a step is, for the overall bar. A settled step counts as complete either way. */
@@ -84,6 +94,8 @@ let tasks: Task[] = []
 let snapshot: readonly Task[] = tasks
 const listeners = new Set<() => void>()
 const cancelHandlers = new Map<string, () => void>()
+/** The groups whose next tasks start minimized: one of them was minimized last (for this run of the app). */
+const minimizedGroups = new Set<string>()
 let nextId = 1
 
 function publish(): void {
@@ -120,6 +132,8 @@ export function startTask(options: StartTaskOptions): TaskHandle {
     cancelled: false,
     cancellable: !!options.cancellable,
     indeterminate: !!options.indeterminate,
+    minimized: !!options.group && minimizedGroups.has(options.group),
+    ...(options.group ? { group: options.group } : {}),
   }
   if (options.onCancel) cancelHandlers.set(id, options.onCancel)
 
@@ -186,4 +200,40 @@ export function dismissTask(id: string): void {
   tasks = tasks.filter(t => t.id !== id)
   cancelHandlers.delete(id)
   publish()
+}
+
+/** Remember (or forget) that `task`'s group was put away, so its next tasks start the same way. */
+function noteGroup(task: Task | undefined, minimized: boolean): void {
+  if (!task?.group) return
+  if (minimized) minimizedGroups.add(task.group)
+  else minimizedGroups.delete(task.group)
+}
+
+/** Put a card away into the bottom bar. Its work goes on; done, it goes away as it would have. */
+export function minimizeTask(id: string): void {
+  const task = tasks.find(t => t.id === id)
+  noteGroup(task, true)
+  if (!task || task.minimized) return
+  patch(id, t => ({ ...t, minimized: true }))
+}
+
+/** Bring a minimized card back into the popup. */
+export function restoreTask(id: string): void {
+  const task = tasks.find(t => t.id === id)
+  noteGroup(task, false)
+  if (!task || !task.minimized) return
+  patch(id, t => ({ ...t, minimized: false }))
+}
+
+/** Minimize every card, or restore every one (the bottom bar's Tasks item). Publishes once. */
+export function setAllMinimized(minimized: boolean): void {
+  for (const t of tasks) noteGroup(t, minimized)
+  if (tasks.every(t => t.minimized === minimized)) return
+  tasks = tasks.map(t => (t.minimized === minimized ? t : { ...t, minimized }))
+  publish()
+}
+
+/** Forget every remembered group (the tests). */
+export function resetMinimizedGroups(): void {
+  minimizedGroups.clear()
 }

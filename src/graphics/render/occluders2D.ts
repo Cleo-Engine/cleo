@@ -77,18 +77,21 @@ export function occluderPolygons2D(nodes: Iterable<LightOccluder2DNode>): Occlud
 
 /**
  * The light records, walked as LightingPasses.packLightRecords walks them (no directional light, none unnumbered, at
- * most MAX_LIGHTS), and the key directional light (the first): its direction toward it, and whether it casts.
+ * most MAX_LIGHTS), and the key directional light: the view's sun when `viewSun` is given (render/viewSun.ts), else
+ * the first: its direction toward it, and whether it casts.
  */
-export function occluderLights2D(lights: Iterable<LightNode>): { records: OccluderLight2D[]; sun: { toward: [number, number, number]; casts: boolean } | null } {
+export function occluderLights2D(lights: Iterable<LightNode>, viewSun?: LightNode | null): { records: OccluderLight2D[]; sun: { toward: [number, number, number]; casts: boolean } | null } {
     const records: OccluderLight2D[] = [];
     let sun: { toward: [number, number, number]; casts: boolean } | null = null;
+    const sunOf = (node: LightNode) => {
+        // Toward the light: against the way it shines (its forward).
+        const f = node.worldForward;
+        return { toward: [-f[0], -f[1], -f[2]] as [number, number, number], casts: node.castShadows };
+    };
+    if (viewSun) sun = sunOf(viewSun);
     for (const node of lights) {
         if (node.type === 'directional') {
-            if (!sun) {
-                // Toward the light: against the way it shines (its forward).
-                const f = node.worldForward;
-                sun = { toward: [-f[0], -f[1], -f[2]], casts: node.castShadows };
-            }
+            if (!sun && viewSun === undefined) sun = sunOf(node);
             continue;
         }
         if (node.index < 0) continue;
@@ -215,8 +218,9 @@ export class Occluders2D {
     }
 
     /** Build this frame's edges for `view` (world min x, min y, max x, max y). Uploads only when they changed. */
-    public build(occluders: Iterable<LightOccluder2DNode>, lights: Iterable<LightNode>, view: readonly [number, number, number, number]): void {
-        const plan = planOccluders2D(occluderPolygons2D(occluders), occluderLights2D(lights), view);
+    public build(occluders: Iterable<LightOccluder2DNode>, lights: Iterable<LightNode>, view: readonly [number, number, number, number],
+                 sun?: LightNode | null): void {
+        const plan = planOccluders2D(occluderPolygons2D(occluders), occluderLights2D(lights, sun), view);
         this._plan = plan;
         this._sunReach = 2 * Math.hypot(view[2] - view[0], view[3] - view[1]);
         if (!plan) return;

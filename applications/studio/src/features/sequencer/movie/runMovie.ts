@@ -3,11 +3,11 @@
 //   1. Play's session, built and installed but not started (EngineContext.startMovieSession), with the open
 //      Sequencer tabs' working copies, so unsaved keys are filmed.
 //   2. The Sequence node to film: the tab's own node in the scene, else the first that links the asset, else a
-//      host carrying the working copy (no director script then). Game.movieRender names it before the scene
-//      starts, so a game that starts its cinematic from a menu (the Valley) plays it at once.
+//      host carrying the working copy (no director script then). App.movieRender names it before the scene
+//      starts, so an application that starts its cinematic from a menu (the Valley) plays it at once.
 //   3. The movie's render settings (the project's look, cinematic quality), the engine handed to the driver
-//      (cleo's renderMovie + beginMovieEngine), and every frame read back, the game UI drawn over it by the page
-//      itself (gameUi/uiElementCapture.ts) and written: MP4 through WebCodecs, or numbered PNGs.
+//      (cleo's renderMovie + beginMovieEngine), and every frame read back, the UI drawn over it by the page
+//      itself (ui/uiElementCapture.ts) and written: MP4 through WebCodecs, or numbered PNGs.
 //   4. The sound, mixed offline window by window as the frames pass each window's end, so the MP4 muxes the
 //      two side by side and nothing waits for the end.
 //   5. Whatever happens, the session stopped and Studio given back.
@@ -17,7 +17,7 @@ import {
   Logger,
 } from 'cleo'
 import type { CleoEngine, Scene, SequenceData, MovieProgress, MovieResult } from 'cleo'
-import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../../gameUi/uiElementCapture'
+import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../../ui/uiElementCapture'
 import { createMp4Writer, createPngWriter, type MovieSettings, type MovieWriter } from './movieOutput'
 import { setBackgroundThrottling, type MovieFile, type MovieFolder } from './movieFiles'
 
@@ -120,7 +120,7 @@ export async function runMovieJob(deps: MovieJobDeps, ref: MovieSequenceRef, set
     }, {
       async frame(f) {
         ctx.putImageData(new ImageData(new Uint8ClampedArray(f.rgba.buffer as ArrayBuffer, f.rgba.byteOffset, f.rgba.byteLength), f.width, f.height), 0, 0)
-        // The game UI as the page draws it, laid out for the movie's size (the movie engine set the UI viewport to it).
+        // The UI as the page draws it, laid out for the movie's size (the movie engine set the UI viewport to it).
         const live = instance.scene
         if ((live?.uiRoots.size ?? 0) > 0) {
           const layer = document.querySelector(UI_LAYER_SELECTOR)
@@ -128,8 +128,8 @@ export async function runMovieJob(deps: MovieJobDeps, ref: MovieSequenceRef, set
           if (!drew && !skipped.has('ui')) {
             skipped.add('ui')
             Logger.warn(elementCaptureSupported()
-              ? 'The game UI is not in the movie: the page could not draw it into the frame.'
-              : 'The game UI is not in the movie: this browser cannot draw page elements into a canvas (the desktop Studio can).', 'Studio')
+              ? 'The UI is not in the movie: the page could not draw it into the frame.'
+              : 'The UI is not in the movie: this browser cannot draw page elements into a canvas (the desktop Studio can).', 'Studio')
           }
         }
         await out.addFrame(canvas, f.timestampUs, f.durationUs, f.index)

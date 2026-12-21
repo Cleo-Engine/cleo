@@ -10,11 +10,11 @@ import type { AssetAuthor, AssetLicense } from '../assetSources/types'
 import {
   PREFABS_ROOT, PREFAB_FORMAT, validatePrefabManifest,
   type PrefabCategory, type PrefabCompanion, type PrefabContent, type PrefabControl, type PrefabCredit, type PrefabEntry,
-  type PrefabInputMap, type PrefabManifest, type PrefabPlacement, type PrefabRequirement,
+  type PrefabInputMap, type PrefabManifest, type PrefabPlacement, type PrefabRequirement, type RigLinkPosture,
 } from './manifest'
 import {
   KIND_FOLDER_NAME, LIBRARY_OF, PACK_KINDS, REMAP_OF, assetKeyOf, emptyRemaps, fallbackFileName, recordsOf, remapRecord,
-  remapsEmpty, type AnyRecord, type PackKind,
+  remapsEmpty, isPackKind, type AnyRecord, type PackKind,
 } from './libraries'
 
 // The packer: what a prefab carries, and the pack itself. One pure module for both the repo's build tool
@@ -90,11 +90,18 @@ export interface PrefabClosure {
   readonly nodeTypes: ReadonlySet<string>
   /** Modules imported that no script provides. */
   readonly missingModules: readonly string[]
+  /** Its own clips linked to a skeleton a kit it builds on installed, by that skeleton (see PrefabRigLink). */
+  readonly rigLinks: readonly {
+    readonly prefab: string; readonly rig: string; readonly rigId: string; readonly animations: readonly string[]
+    readonly postures?: Readonly<Record<string, RigLinkPosture>>
+  }[]
 }
 
 /** A record's content, for hashing: what installing it writes, without the stamps saying where it came from. */
 export function contentHash(kind: PackKind, rec: AnyRecord): string {
-  if (kind === 'script') return hashAsset({ source: rec.source })
+  // A script's line endings are not an edit: a project folder checked out or written on Windows holds CRLF where the
+  // prefab packed LF, and an update took every script of it for one the user had changed, and kept the old.
+  if (kind === 'script') return hashAsset({ source: typeof rec.source === 'string' ? rec.source.replace(/\r\n?/g, '\n') : rec.source })
   const { provenance: _p, prefab: _s, created: _c, updatedAt: _u, ...rest } = rec
   return hashAsset(rest)
 }
@@ -157,49 +164,91 @@ export function prefabClosure(project: PackProject, seeds: readonly (string | Cl
   const seen = new Set<string>()
 
   const queue: ClosureAsset[] = seeds.map(s => (typeof s === 'string' ? { kind: 'template' as const, id: s } : s))
-  while (queue.length) {
-    const { kind, id } = queue.shift()!
-    const key = assetKeyOf(kind, id)
-    if (seen.has(key)) continue
-    seen.add(key)
-    const rec = records.get(key)
-    if (!rec) {
-      if ((kind === 'texture' || kind === 'image') && payloadIds.has(id)) bareTextures.push(id)
-      else missing.push({ kind, id })
-      continue
-    }
-    if (rec.prefab && rec.prefab.id !== packId) {
-      const p = rec.prefab
-      if (!requires.has(p.id)) requires.set(p.id, { version: p.version, name: p.name })
-      kitAssets.set(key, { packId: p.id, packKey: p.key, packPath: p.path })
-      continue
-    }
-    own.push({ kind, id })
-    for (const e of edgesOfAsset(kind, rec)) queue.push({ kind: e.to.kind as PackKind, id: e.to.id })
+  drain()
 
-    if (kind === 'script') {
-      const { modules, missing: lost } = importClosure([{ source: rec.source, path: ctx.pathOf(rec.id) }], ctx)
-      for (const m of modules.values()) queue.push({ kind: 'script', id: m.id })
-      for (const m of lost) missingModules.add(m)
-      for (const a of actionsInSource(rec.source)) actions.add(a)
-      // A field's default names a template (`flash: TemplateName = 'Muzzle Flash'`), whichever node runs it.
-      for (const v of (rec.variables ?? []) as ScriptVarSchema[]) nameRefs(v, v.default)
+  // Clips the prefab plays on a kit's skeleton: its own animations linked to a rig a kit it builds on installed (a
+  // kit's rig is not walked, so nothing above reaches them). They go with it, and the installer links them again. So
+  // do the postures the skeleton adds to clips from the prefab's own source skeletons, and their poses.
+  const links = new Map<string, { prefab: string; rig: string; rigId: string; animations: string[]; postures?: Record<string, RigLinkPosture> }>()
+  const ownRecord = (kind: PackKind, id: string) => { const r = records.get(assetKeyOf(kind, id)); return r && (!r.prefab || r.prefab.id === packId) ? r : undefined }
+  for (let grew = true; grew;) {
+    grew = false
+    for (const rig of recordsOf(libs, 'rig')) {
+      const stamp = rig.prefab
+      if (!stamp || stamp.id === packId || !requires.has(stamp.id)) continue
+      const linkOf = () => { const l = links.get(rig.id) ?? { prefab: stamp.id, rig: stamp.key, rigId: rig.id, animations: [] }; links.set(rig.id, l); return l }
+      const want = (kind: PackKind, id: string) => { if (!seen.has(assetKeyOf(kind, id))) { queue.push({ kind, id }); grew = true } }
+      for (const id of (rig.animationIds ?? []) as string[]) {
+        if (!ownRecord('animation', id)) continue
+        const link = linkOf()
+        if (!link.animations.includes(id)) link.animations.push(id)
+        want('animation', id)
+      }
+      for (const [source, posture] of Object.entries((rig.retargetPostures ?? {}) as Record<string, { assetId?: string; poseId: string; weight?: number }>)) {
+        const pose = posture.assetId
+        if (!pose || !ownRecord('rig', source) || !ownRecord('pose', pose)) continue
+        const link = linkOf()
+        link.postures = { ...(link.postures ?? {}), [source]: { pose, poseId: posture.poseId, ...(posture.weight !== undefined ? { weight: posture.weight } : {}) } }
+        want('rig', source)
+        want('pose', pose)
+      }
     }
-    if (kind === 'template' || kind === 'model') {
-      forEachNode(rec.nodeJson, n => {
-        if (typeof n.type === 'string') nodeTypes.add(n.type)
-        if (n.type === 'controller') for (const k of CONTROLLER_ACTION_KEYS) if (typeof n[k] === 'string' && n[k]) actions.add(n[k])
-        const script = scriptById.get(n.variables?.__scriptId?.value)
-        if (script && n.scriptVars && typeof n.scriptVars === 'object')
-          for (const v of script.variables ?? []) if (v.name in n.scriptVars) nameRefs(v, n.scriptVars[v.name])
-      })
-      for (const source of Object.values(rec.scripts ?? {})) if (typeof source === 'string') for (const a of actionsInSource(source)) actions.add(a)
-    }
+    if (grew) drain()
   }
 
   return {
     own, requires, kitAssets, bareTextures, missing, unknownTemplateNames: [...unknownTemplateNames], actions, nodeTypes,
-    missingModules: [...missingModules],
+    missingModules: [...missingModules], rigLinks: [...links.values()],
+  }
+
+  function drain(): void {
+    while (queue.length) {
+      const { kind, id } = queue.shift()!
+      const key = assetKeyOf(kind, id)
+      if (seen.has(key)) continue
+      seen.add(key)
+      const rec = records.get(key)
+      if (!rec) {
+        if ((kind === 'texture' || kind === 'image') && payloadIds.has(id)) bareTextures.push(id)
+        else missing.push({ kind, id })
+        continue
+      }
+      if (rec.prefab && rec.prefab.id !== packId) {
+        const p = rec.prefab
+        if (!requires.has(p.id)) requires.set(p.id, { version: p.version, name: p.name })
+        kitAssets.set(key, { packId: p.id, packKey: p.key, packPath: p.path })
+        continue
+      }
+      own.push({ kind, id })
+      // A scan a template's node shows is not carried (PackKind): that node installs showing nothing until it is given one.
+      for (const e of edgesOfAsset(kind, rec)) if (isPackKind(e.to.kind)) queue.push({ kind: e.to.kind, id: e.to.id })
+
+      if (kind === 'script') {
+        const { modules, missing: lost } = importClosure([{ source: rec.source, path: ctx.pathOf(rec.id) }], ctx)
+        for (const m of modules.values()) queue.push({ kind: 'script', id: m.id })
+        for (const m of lost) missingModules.add(m)
+        for (const a of actionsInSource(rec.source)) actions.add(a)
+        // A field's default names a template (`flash: TemplateName = 'Muzzle Flash'`), whichever node runs it.
+        for (const v of (rec.variables ?? []) as ScriptVarSchema[]) nameRefs(v, v.default)
+      }
+      if (kind === 'template' || kind === 'model') {
+        forEachNode(rec.nodeJson, n => {
+          if (typeof n.type === 'string') nodeTypes.add(n.type)
+          if (n.type === 'controller') for (const k of CONTROLLER_ACTION_KEYS) if (typeof n[k] === 'string' && n[k]) actions.add(n[k])
+          // A List makes its entries from the template it names (its Item template): that template goes too.
+          const item = n.type === 'uiList' ? (n.ui?.itemTemplate ?? n.itemTemplate) : undefined
+          if (typeof item === 'string' && item) {
+            const t = templatesByName.get(item)
+            if (t) queue.push({ kind: 'template', id: t.id })
+            else unknownTemplateNames.add(item)
+          }
+          const script = scriptById.get(n.variables?.__scriptId?.value)
+          if (script && n.scriptVars && typeof n.scriptVars === 'object')
+            for (const v of script.variables ?? []) if (v.name in n.scriptVars) nameRefs(v, n.scriptVars[v.name])
+        })
+        for (const source of Object.values(rec.scripts ?? {})) if (typeof source === 'string') for (const a of actionsInSource(source)) actions.add(a)
+      }
+    }
   }
 
   function nameRefs(v: ScriptVarSchema, value: unknown): void {
@@ -281,13 +330,16 @@ export function buildPrefabPack(project: PackProject, draft: PrefabDraft, opts: 
   for (const sel of draft.include ?? []) {
     const found = project.vfs.entries.filter(e => e.kind !== 'scene' && (e.assetId === sel || isUnder(e.path, sel)))
     if (!found.length) warnings.push(`"${sel}" names no asset to include.`)
-    for (const e of found) included.push({ kind: e.kind as PackKind, id: e.assetId })
+    for (const e of found) {
+      if (isPackKind(e.kind)) included.push({ kind: e.kind, id: e.assetId })
+      else warnings.push(`"${e.path}" is a scan, which a prefab does not carry.`)
+    }
   }
   const seeds = [...[...entryRefs, ...companionRefs].map(x => x.t?.id).filter((id): id is string => !!id), ...included]
 
   const closure = prefabClosure(project, seeds, draft.id)
   for (const m of closure.missing) warnings.push(`A ${m.kind} it uses (${m.id}) is not in the project.`)
-  for (const n of closure.unknownTemplateNames) warnings.push(`A script field names the template "${n}", which the project does not have.`)
+  for (const n of closure.unknownTemplateNames) warnings.push(`A script field or a List names the template "${n}", which the project does not have.`)
   for (const m of closure.missingModules) warnings.push(`A script imports "${m}", which no script provides.`)
 
   // --- paths: the prefab's own assets, re-rooted under /Prefabs/<folder> ----------------------------
@@ -388,7 +440,7 @@ export function buildPrefabPack(project: PackProject, draft: PrefabDraft, opts: 
 
   // --- spawn entries must be players ---------------------------------------------------------------------
   for (const { e, t } of entryRefs) if (t && e.placement === 'spawn' && !isPlayerTemplate(t.nodeJson))
-    errors.push(`"${e.label ?? t.name}" is placed by a Player Spawn but is no player: it needs a Controller with Source Player controlling a Character inside it.`)
+    errors.push(`"${e.label ?? t.name}" is placed by a Start Point but is no player: it needs a Controller with Source Player controlling a Character inside it.`)
 
   // --- input, features, credits ------------------------------------------------------------------------
   const inputMap = (libs.inputMap ?? DEFAULT_INPUT_MAP) as InputMap
@@ -439,6 +491,9 @@ export function buildPrefabPack(project: PackProject, draft: PrefabDraft, opts: 
     ...(features.size ? { features: [...features].sort() } : {}),
     ...(draft.controls?.length ? { controls: draft.controls } : {}),
     ...(credits.length ? { credits } : {}),
+    ...(closure.rigLinks.length ? { rigLinks: closure.rigLinks.map(l => ({
+      prefab: l.prefab, rig: l.rig, animations: [...l.animations], ...(l.postures ? { postures: { ...l.postures } } : {}),
+    })) } : {}),
     contents,
   }
   errors.push(...validatePrefabManifest(manifest))

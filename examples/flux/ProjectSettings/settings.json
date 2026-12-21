@@ -1,0 +1,86 @@
+{
+  "version": 7,
+  "engine": {
+    "gravity": [0, -9.81, 0],
+    "maxSubsteps": 8,
+    "simulationRange": 0,
+    "physicsWorker": "on",
+    "physicsBackend": "cannon",
+    "maxFrameDelta": 0.1,
+    "masterVolume": 1
+  },
+  "publish": {
+    "title": "Flux Paddles",
+    "width": 1280,
+    "height": 720,
+    "fullscreen": false,
+    "resizable": true,
+    "onlyUsedShaders": true,
+    "webgl2Fallback": true
+  },
+  "identity": {
+    "version": "1.0.0",
+    "appId": "com.cleo.game.flux.u7mxcn",
+    "icon": "",
+    "cover": ""
+  },
+  "features": {
+    "disabled": []
+  },
+  "addons": {
+    "enabled": [
+      "mcp-server",
+      "cleo-prefabs",
+      "codex"
+    ],
+    "settings": {}
+  },
+  "saves": {
+    "version": 0,
+    "folder": ""
+  },
+  "collisionLayers": [
+    "Default",
+    "Ragdoll",
+    "See Through",
+    "No Camera",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+  ],
+  "netsync": {
+    "enabled": false,
+    "tickRate": 30,
+    "maxPeers": 16,
+    "playerTemplate": "",
+    "spawn": [0, 1, 0],
+    "trust": "coop",
+    "allocator": "",
+    "mode": ""
+  },
+  "embed": {
+    "enabled": true,
+    "allowedOrigins": [
+      "https://cleoengine.com",
+      "http://localhost:5173",
+      "http://localhost:4173"
+    ],
+    "permissions": {
+      "scenes": true,
+      "write": true,
+      "camera": true,
+      "events": true,
+      "data": true,
+      "capture": true
+    }
+  }
+}

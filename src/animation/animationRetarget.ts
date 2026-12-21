@@ -1,7 +1,7 @@
 import { mat4, quat, vec3 } from 'gl-matrix';
 import { Animation, AnimationChannel, AnimationSampler, Skin } from './animatedModel';
 import { copyCurves } from './curveNodes';
-import { normalizeBoneName, humanoidSlotOf } from './boneNames';
+import { normalizeBoneName, humanoidSlotOf, humanoidSlotsOfSkeleton } from './boneNames';
 import { skeletonTopology } from './skeletonTopology';
 import { sampleQuat, sampleVec3, unionKeyTimes } from './samplerSample';
 import { quatAngleDeg } from '../core/math';
@@ -137,6 +137,25 @@ function nearIdentity(q: quat): boolean {
     return Math.acos(Math.min(1, Math.abs(q[3]))) < IDENTITY_EPS;
 }
 
+// Per-skin humanoid slots, read over the whole skeleton (humanoidSlotsOfSkeleton), keyed on the Skin object,
+// which is fixed once parsed. A bone the skeleton cannot place reads null, as humanoidSlotOf would.
+const slotCache = new WeakMap<Skin, Map<number, string>>();
+function skeletonSlotOf(skin: Skin, node: number): string | null {
+    let slots = slotCache.get(skin);
+    if (!slots) {
+        const read = new Map<number, string>();
+        const nodes = [...(skin.nodeNames?.keys() ?? [])];
+        const at = new Map(nodes.map((n, i) => [n, i] as const));
+        const names = nodes.map(n => skin.nodeNames?.get(n) ?? null);
+        const parents = nodes.map(n => { const p = skin.nodeParents?.get(n); return p !== undefined ? at.get(p) ?? -1 : -1; });
+        const slotOf = humanoidSlotsOfSkeleton(names, parents);
+        nodes.forEach((n, i) => { const slot = slotOf[i]; if (slot) read.set(n, slot); });
+        slotCache.set(skin, read);
+        slots = read;
+    }
+    return slots.get(node) ?? null;
+}
+
 // Per-skin topology cache, keyed on the Skin object, which is fixed once parsed.
 const topoCache = new WeakMap<Skin, ReturnType<typeof skeletonTopology>>();
 function topoOf(skin: Skin) {
@@ -167,8 +186,7 @@ function isRootJoint(skin: Skin, node: number): boolean {
 function hipsNodeOf(skin: Skin): number | null {
     if (skin.nodeNames) {
         for (const j of skin.joints) {
-            const nm = skin.nodeNames.get(j.nodeIndex);
-            if (nm && humanoidSlotOf(nm) === 'hips') return j.nodeIndex;
+            if (skeletonSlotOf(skin, j.nodeIndex) === 'hips') return j.nodeIndex;
         }
     }
     const root = skin.joints.find(j => isRootJoint(skin, j.nodeIndex));
@@ -191,8 +209,7 @@ function spineChain(skin: Skin): number[] {
     let neck: number | null = null;
     if (skin.nodeNames) {
         for (const j of skin.joints) {
-            const nm = skin.nodeNames.get(j.nodeIndex);
-            if (nm && humanoidSlotOf(nm) === 'neck') { neck = j.nodeIndex; break; }
+            if (skeletonSlotOf(skin, j.nodeIndex) === 'neck') { neck = j.nodeIndex; break; }
         }
     }
     if (hips === null || neck === null) return [];
@@ -231,7 +248,7 @@ export function buildBoneMapping(clips: Animation[], sourceSkin: Skin, targetSki
             if (!byExact.has(nm)) byExact.set(nm, j.nodeIndex);
             const norm = normalizeBoneName(nm);
             if (!byNormalized.has(norm)) byNormalized.set(norm, j.nodeIndex);
-            const slot = humanoidSlotOf(nm);
+            const slot = skeletonSlotOf(targetSkin, j.nodeIndex);
             if (slot && !byHumanoid.has(slot)) byHumanoid.set(slot, j.nodeIndex);
         }
         // Non-joint nodes (assimp `$AssimpFbx$` pivots carry rotation curves) by EXACT name only, and
@@ -259,7 +276,7 @@ export function buildBoneMapping(clips: Animation[], sourceSkin: Skin, targetSki
         if (exact !== undefined) return { targetNode: exact, kind: 'exact' };
         const norm = byNormalized.get(normalizeBoneName(nm));
         if (norm !== undefined) return { targetNode: norm, kind: 'normalized' };
-        const slot = humanoidSlotOf(nm);
+        const slot = skeletonSlotOf(sourceSkin, node);
         if (slot) { const h = byHumanoid.get(slot); if (h !== undefined) return { targetNode: h, kind: 'humanoid' }; }
         return { targetNode: null, kind: 'none' };
     };
@@ -931,8 +948,7 @@ function nodeScale(skin: Skin, node: number): [number, number, number] {
 export function humanoidRigOf(skin: Skin): Map<string, number> {
     const out = new Map<string, number>();
     for (const j of skin.joints) {
-        const nm = skin.nodeNames?.get(j.nodeIndex);
-        const slot = nm ? humanoidSlotOf(nm) : null;
+        const slot = skin.nodeNames?.get(j.nodeIndex) ? skeletonSlotOf(skin, j.nodeIndex) : null;
         if (slot && !out.has(slot)) out.set(slot, j.nodeIndex);
     }
     return out;

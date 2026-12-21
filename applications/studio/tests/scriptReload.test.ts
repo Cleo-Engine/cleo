@@ -4,8 +4,9 @@ import { applyScriptChanges, patchSceneScripts, reloadPlan, type ChangedScript }
 import { WindowPlayController } from '../src/features/playWindow/playWindowController';
 import { SCRIPT_ID_VAR } from '../src/utils/scripts';
 
-// Hot reload from Studio: a saved script reaches the nodes linked to its asset, the templates a game spawns from, and
-// the scenes a game in a window loads later. The engine half (fields kept, no second start) is tests/hotReload.test.ts.
+// Hot reload from Studio: a saved script reaches the nodes linked to its asset, the templates an application spawns
+// from, and the scenes an application in a window loads later. The engine half (fields kept, no second start) is
+// tests/hotReload.test.ts.
 
 const V1 = `import { Node } from 'cleo'
 export default class Lamp extends Node {
@@ -74,7 +75,7 @@ describe('hot reload from Studio', () => {
       openWindow: () => true, closeWindow: () => {}, focusWindow: () => {},
       popupsCanBeBlocked: false,
       pack: async () => 1, dropSession: async () => {},
-      holdOwnerLock: () => null, watchGameLock: () => false, onWindowEvent: () => null,
+      holdOwnerLock: () => null, watchAppLock: () => false, onWindowEvent: () => null,
       emitLog: () => {}, notify: () => {}, log: () => {},
       now: () => 0, setTimeout: () => 0, clearTimeout: () => {},
     });
@@ -82,7 +83,7 @@ describe('hot reload from Studio', () => {
     expect(sent).toEqual([]);
     c.start(() => new Promise(() => {}), { width: 1, height: 1, title: 'Game' });
     c.reloadScripts([lamp]);
-    expect(sent).toEqual([{ to: 'game', session: 's1', type: 'scripts', scripts: [lamp] }]);
+    expect(sent).toEqual([{ to: 'app', session: 's1', type: 'scripts', scripts: [lamp] }]);
     c.dispose();
   });
 });

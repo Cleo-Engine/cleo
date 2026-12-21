@@ -28,7 +28,7 @@ export default function DimensionSwitchModal() {
         </p>
         <p className='text-warning'>
           Publishing is the exception: a published build discards the unused {noun} so {count === 1 ? 'it does' : 'they do'} not
-          take up space in the shipped game.
+          take up space in the shipped application.
         </p>
       </div>
 

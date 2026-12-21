@@ -3,14 +3,14 @@ import type { CleoEvent } from "../../../events/event";
 import type { UINode } from "./uiNode";
 
 /**
- * The events game UI sends, on the `ui` channel. Each is dispatched AT the widget (or screen) it is about, with that
+ * The events UI sends, on the `ui` channel. Each is dispatched AT the widget (or screen) it is about, with that
  * node as the first argument, and bubbles up through its ancestors: one controller script on a menu's root hears
  * every widget under it.
  *
  *   @eventListener('ui:Pressed', { where: { name: 'Resume' } }) resume() { this.close() }
  *   @eventListener('ui:ValueChanged') changed(widget: UINode, value: unknown) { … }
  *
- * Sent whether or not the game is paused, as a menu needs.
+ * Sent whether or not the application is paused, as a menu needs.
  */
 export const UIEvents = {
     /** A button was pressed: by a click, by Submit while it holds the focus, or by a script calling `press()`. (button) */

@@ -19,8 +19,8 @@ export interface MusicNodeOptions {
     volume?: number;
     /** 0..1: which intensity-ranged stems are heard. */
     intensity?: number;
-    /** Holds while the game is paused, and goes on when it resumes. */
-    pausesWithGame?: boolean;
+    /** Holds while the application is paused, and goes on when it resumes. */
+    pausesWithApp?: boolean;
     /** The event channel it fires on; absent, empty or not a channel name: `music`. */
     channel?: string;
 }
@@ -40,12 +40,12 @@ export class MusicNode extends Node {
     private _music: MusicData;
     public musicName: string;
     public playOnStart: boolean;
-    public pausesWithGame: boolean;
+    public pausesWithApp: boolean;
     private _channel: string;
     private _volume: number;
     private _intensity: number;
     private _player: MusicPlayer | null = null;
-    private _pausedByGame = false;
+    private _pausedByApp = false;
     private _auditioning = false;
 
     constructor(name: string, options: MusicNodeOptions = {}, id: string = uuidv4()) {
@@ -54,7 +54,7 @@ export class MusicNode extends Node {
         this._music = options.music ? parseMusic(options.music) : defaultMusic();
         this.musicName = typeof options.musicName === 'string' && options.musicName ? options.musicName : name;
         this.playOnStart = options.playOnStart !== false;
-        this.pausesWithGame = options.pausesWithGame === true;
+        this.pausesWithApp = options.pausesWithApp === true;
         this._channel = typeof options.channel === 'string' ? options.channel : '';
         this._volume = clamp01(finiteOr(options.volume, 1));
         this._intensity = clamp01(finiteOr(options.intensity, 1));
@@ -98,15 +98,15 @@ export class MusicNode extends Node {
     public onDespawn(): void { this.stop(0.25); }
 
     /**
-     * Once a frame, from the scene's audio pass: the player's clock (scheduling and events), and the game's pause for
-     * music that holds with it.
+     * Once a frame, from the scene's audio pass: the player's clock (scheduling and events), and the application's
+     * pause for music that holds with it.
      */
-    public frame(gamePaused: boolean): void {
+    public frame(appPaused: boolean): void {
         const player = this._player;
         if (!player) return;
-        if (this.pausesWithGame && gamePaused !== this._pausedByGame) {
-            this._pausedByGame = gamePaused;
-            if (gamePaused) player.pause(); else player.resume();
+        if (this.pausesWithApp && appPaused !== this._pausedByApp) {
+            this._pausedByApp = appPaused;
+            if (appPaused) player.pause(); else player.resume();
         }
         player.update();
     }
@@ -139,7 +139,7 @@ export class MusicNode extends Node {
     /** Fade out over `fade` seconds and stop. */
     public stop(fade = 0.5): void { this._player?.stop(fade); }
     /** Stop at once and let go of the player (its scene is being dropped); a later play makes a new one. */
-    public dispose(): void { this._player?.dispose(); this._player = null; this._pausedByGame = false; }
+    public dispose(): void { this._player?.dispose(); this._player = null; this._pausedByApp = false; }
     public pause(): void { this._player?.pause(); }
     public resume(): void { this._player?.resume(); }
 
@@ -164,7 +164,7 @@ export class MusicNode extends Node {
     }
 
     public get isPlaying(): boolean { return !!this._player?.isPlaying; }
-    /** Held by {@link pause} (or the game's pause), to go on from the same place. */
+    /** Held by {@link pause} (or the application's pause), to go on from the same place. */
     public get isPaused(): boolean { return !!this._player?.isPaused; }
     /** The section heard now (its name), '' when silent. */
     public get section(): string { return this._player?.section ?? ''; }
@@ -225,7 +225,7 @@ export class MusicNode extends Node {
             music: {
                 musicId: this.musicId, musicName: this.musicName, music: structuredClone(this._music),
                 playOnStart: this.playOnStart, volume: this._volume, intensity: this._intensity,
-                ...(this.pausesWithGame ? { pausesWithGame: true } : {}),
+                ...(this.pausesWithApp ? { pausesWithApp: true } : {}),
                 ...(this._channel ? { channel: this._channel } : {}),
             },
         };

@@ -16,8 +16,12 @@ attachLogStore();
 // First line in the console, so a pasted screenshot identifies the build it came from.
 console.log(`%cCLEO ENGINE%c ${VERSION_LABEL}`, 'font-weight:600;letter-spacing:0.2em', 'color:#94a3b8');
 
-// A game in Play owns the keyboard (its input system cancels the browser's defaults too): F1 is the game's.
+// An application in Play owns the keyboard (its input system cancels the browser's defaults too): F1 is the
+// application's.
 const docsKeysEnabled = () => !InputSystem.instance.preventDefault;
+
+// The code arrived and runs: index.html's guard may count afresh the next time a load fails.
+try { sessionStorage.removeItem('cleo:boot-retries'); } catch { /* storage refused: the guard counts nothing */ }
 
 const rootElement = document.getElementById('root');
 if (rootElement) {

@@ -63,7 +63,7 @@ frame — no script in the loop:
 | Direction | Variable → Parent → `moveDir` | The strafe angle. |
 | Jumping | Variable → Parent → `isJumping` | |
 
-Use `setFloat` / `setBool` / `setTrigger` for game state the engine cannot measure — health,
+Use `setFloat` / `setBool` / `setTrigger` for application state the engine cannot measure — health,
 weapon type, whether a door is locked.
 
 ```ts
@@ -117,6 +117,10 @@ acceleration ramp and no facing turn, so its ground speed goes to 0 at once and 
 root motion still moves it. A hard landing that crouches where it came down, whatever the stick says, is the
 case. The animator reaches the Character as root motion reaches its body: the first ancestor with an
 `animationHold` field (`CharacterNode.animationHold`, set each frame, read-only to scripts).
+
+After a vault or a climb (the `'traverse'` drive) lets the Character go, its turning eases back in over half a second
+(`CharacterNode.easeTurning()`, which a script can call too after turning it itself), so it turns back to where it is
+aimed instead of spinning there.
 
 **Sync groups.** States that share a `syncGroup` hand over in step:
 
@@ -265,6 +269,37 @@ interface AnimationTriggerInfo {
 - **A trigger waiting** for a combo segment's end stays raised if the swing is interrupted; reset it
   (`resetTrigger`), or it fires the next time that segment ends.
 
+## Styles
+
+A machine's `styles` are other sets of animations the whole graph plays while their conditions hold (an injured
+character, a tired one): each swaps motion database tags and clips for others, wherever the states use them, with no
+states or transitions of its own. The first whose conditions hold plays; none holding, the graph plays as authored.
+Authored in Studio (see [Styles](../studio/animation.md#styles)); a script usually only sets the parameter they ask
+about.
+
+```ts
+interface AnimationStyle {
+  name: string
+  conditions?: AnimationCondition[]   // as a transition's; or condition: a compound tree. None: always
+  tags?: Record<string, string[]>     // motion database tag -> the tags searched in its place
+  databases?: string[]                // a row: the databases of a motion state's set it searches (see Motion matching)
+  searchTags?: string[]               // a row: the tags a motion state searches, in place of its own
+  clips?: Record<string, string>      // clip -> the clip played in its place (clip states, blend space samples)
+  blendTime?: number                  // seconds a switch into it blends over
+}
+
+animator.setBool('Injured', this.health < 30)   // the style asking about Injured plays
+animator.styleName                               // 'Injured', or null when none plays
+animator.forceStyle('Injured')                   // play it whatever its conditions (a cutscene)
+animator.forceStyle(null)                        // play none
+animator.forceStyle(undefined)                   // follow the conditions again
+```
+
+A switch blends: a searching motion state searches the new tags at its next search (inertialized), a clip state
+cross-fades to its swapped clip at the same point of its cycle, a blend space keeps its phase; a vault, climb or jump
+under way plays on as it started. Every layer plays the base's style. A swap the character cannot play is left as it
+was, said once in the Console.
+
 ## Actions
 
 An action is a clip played **once over whatever the machine is doing**, with no state or transition
@@ -366,7 +401,6 @@ Marker times are in CLIP seconds, so a state playing at `speed: 1.5` fires the m
 `time / 1.5` wall-clock seconds. A marker beyond a state's `exitTime` is never reached at all.
 A marker AT time 0 fires when its clip starts or restarts (a one-shot retriggered every shot fires it
 each time); a state that joins its clip part-way (`startTime`) fires only the markers after that.
-`examples/dungeon/Assets/Characters/Enemies/Base Enemy/Scripts/SoulsEnemy.ts` times its attacks' hits this way.
 
 ### Event Actions: effects without a script
 
@@ -458,6 +492,138 @@ runtime composes it, and on an additive layer adds what it changes from the base
 
 If two clips at a diagonal look like the legs are fighting rather than blending, they start at
 different points in the gait. Set `phaseOffset` to `0.5` on one of them.
+
+## Motion matching
+
+A motion-matching state plays neither one clip nor a blend space: it plays whichever frame of a **motion database**
+best fits the pose on screen and the path the character means to take, chosen again several times a second. Each
+switch is eased by inertialization (the difference between the pose on screen and the new one dies away over
+`blendHalfLife`), so the character can start, stop, turn and plant a foot exactly as the captured motion did, from
+long unedited captures rather than cut loops. Base layer only; layers, foot IK, sockets and actions apply on top as
+they do for any state.
+
+```ts
+interface AnimationState { motion?: AnimationMotionState /* ... */ }
+interface AnimationMotionState {
+  databaseId?: string            // the Motion Database asset (Studio)
+  databaseIds?: string[]         // a set of them searched as one (Studio; databaseId names the first)
+  database?: MotionDatabase      // its copy (a set's merged: mergeMotionDatabases), embedded on Apply: what plays
+  tags?: string[]                // only frames with one of these tags; absent: all
+  drive?: 'character' | 'animation' | 'blend' | 'traverse' | 'air'
+  doneTrigger?: string           // 'traverse', 'air': fired when the vault, climb or landing has played through
+  adjustHalfLife?: number        // 'blend': seconds for the mesh's drift off the Character to halve (0.2)
+  adjustDistance?: number        // 'blend': the farthest it may drift, world units (0.3)
+  adjustAngle?: number           // 'blend': the most it may turn off the Character, degrees (30)
+  adjustTurnHalfLife?: number    // 'blend': seconds for that turn to halve (adjustHalfLife)
+  steer?: { halfLife?: number; lookAhead?: number }   // 'blend': turned ahead toward the Character's facing lookAhead s on
+  warp?: { orientation?: { maxAngle?: number; halfLife?: number }      // legs toward its travel, the spine back (45)
+           stride?: { min?: number; max?: number; halfLife?: number } } // stride to its pace (0.8 to 1.25)
+  searchInterval?: number        // seconds between searches (the database's by default)
+  blendHalfLife?: number         // seconds for a switch's difference to halve
+  attributes?: Record<string, string>   // a database attribute -> the parameter it is matched against
+}
+interface MotionDatabase {
+  entries: { clip: string; ranges?: [number, number][]; exclude?: [number, number][]; tags?: string[]; mirror?: boolean
+             database?: string                                // in a merged set: the database it came from
+             tagSpans?: Record<string, [number, number][]>   // tags of stretches only: { crouch: [[12, 18.5]] }
+             traverse?: { contact: number; height: number; depth?: number }   // a vault or a climb: see below
+             jump?: { takeoff: number; land: number }                         // a jump: see below
+             bias?: [number, number, number][]   // [start, end, cost]: + picked less, - picked more
+             noEntry?: [number, number][]        // never switched to (played on into)
+             playThrough?: [number, number][]    // no switch away inside them
+             values?: Record<string, number | [number, number, number][]> }[]   // attribute values: whole clip or [start, end, value]
+  attributes?: { name: string; weight?: number; scale?: number; default?: number }[]   // e.g. { name: 'slope', scale: 10 }
+  continuingBias?: number        // cost added to carrying on: negative keeps a stretch playing longer
+  reselectHistory?: number       // seconds a search keeps away from what just played (a standing pose's stutter)
+  bones?: { slot: string; position?: number; velocity?: number }[]   // default: both feet
+  hipsVelocity?: number
+  trajectory?: { times?: number[]; position?: number; direction?: number    // default 1/3, 2/3 and 1 s ahead
+                 history?: number[]; historyWeight?: number }               // seconds back compared (none), its weight (1)
+  sampleRate?: number            // frames a second the clips are measured at (30)
+  searchInterval?: number        // 0.1
+  blendHalfLife?: number         // 0.1
+}
+get motionDebug   // the clip and time playing, its tags, switches a second, the last search's costs and path,
+                  // and how many searches ran early because what the character was asked to do changed
+motionTrajectories(step?: number)   // where it wants to go, and where the frames playing would take it (model frame)
+setMotionTarget(t: { distance: number; height: number; yaw: number; slant?: number; depth?: number; land?: number; after?: number } | null)
+                  // the obstacle the next 'traverse' state goes over: world units ahead and high, the yaw to go
+                  // over it by, degrees that is off square to the wall, how deep it is (near edge to far), how high
+                  // the ground beyond is over the floor here (below 0: lower; past 0.35 lower a vault lets go over
+                  // the far edge and the character falls), and how far on past the contact to be when it is over
+                  // (onto a ledge far enough to stand)
+```
+
+**Sets of databases.** `mergeMotionDatabases([{ name, database }, ...])` makes one database of several, each entry
+marked with its `database`, measured on one scale with the first one's settings (at most `MAX_MOTION_DATABASES`, 32;
+`motionDatabaseNames` lists them). A motion state takes the first style that holds and names any of its databases (`databases`)
+or tags (`searchTags`) as what its searches keep to, passing over styles naming none (those are about another state),
+and searches again at once when that changes. Studio embeds a state's **With** set this way. With a `trajectory.history`, the
+animator records where the Character has been as it plays and the search compares it with where each frame's own path
+was, measured back before its stretch starts as far as its clip goes.
+
+**What an entry carries.** `tags` tag every frame of the entry; `tagSpans` tag stretches of it, so one long take
+holds a walk, a crouch and a run apart: a frame carries the entry's `tags` and every stretch tag covering it, and a
+state keeps to the frames with one of its tags. A `mirror` entry's mirror image carries its tags with a side swapped
+(`mirroredTag('turnLeft')` is `'turnRight'`: a tag ending in `Left` or `Right`, or in the word `left` or `right`), so a
+state searching `walkLeft` never plays a mirrored walk that goes right. A database's frames carry at most
+`MAX_MOTION_TAGS` (32) tags, the side-swapped ones included (`motionTags` lists them); the ones past that, in the order
+the entries first use them, tag nothing, and the log names them. Beyond its
+stretches and tags, an entry can weigh its frames: `bias` adds a cost to a
+stretch (prefer the clean takes, keep the odd ones for when nothing else fits), `noEntry` stretches are never switched
+to and `playThrough` ones are never left early, and `values` give the database's `attributes` (a slope, stairs, a
+load) per clip or per stretch. A motion state's `attributes` match them against parameters: with
+`attributes: { slope: 'GroundSlope' }` and a float parameter bound to the Character's `groundSlope`, the search adds
+`weight · ((value − GroundSlope) / scale)²` to each frame and picks the captures on the slope the character is on. See
+[Attributes](../studio/motion-matching.md#attributes).
+
+**Over an obstacle.** `drive: 'traverse'` vaults or climbs: entering, the state picks the entry with `traverse`
+(among its tags) that best fits what `setMotionTarget` gave it and plays it through, carrying the character up and
+over and firing `doneTrigger` at its end. See [Vaulting and climbing](../studio/motion-matching.md#vaulting-and-climbing).
+
+```ts
+// Jump in front of a waist-high wall 0.8 m ahead, facing +Z:
+animator.setMotionTarget({ distance: 0.8, height: 1.0, yaw: 0 })
+animator.setTrigger('Vault')
+// A ledge as high: on until a metre past where the hands meet it, standing on it.
+animator.setMotionTarget({ distance: 0.8, height: 1.0, yaw: 0, after: 1 })
+animator.setTrigger('Climb')
+// A wall 0.3 m thick with the ground 1.2 m lower behind it: over, then a fall to the ground.
+animator.setMotionTarget({ distance: 0.8, height: 0.9, yaw: 0, depth: 0.3, land: -1.2 })
+animator.setTrigger('Vault')
+```
+
+**In the air.** `drive: 'air'` jumps and falls on captured jumps: entering (the Character jumping, or walking off an
+edge), the state picks the entry with `jump` (among its tags) whose pose, speed and time in the air fit, plays its
+flight paced to land when the Character does, holds its last moment in the air while the fall goes on, plays its
+landing as the Character touches down, and fires `doneTrigger` at its end. The Character's own jump carries it: the
+capture's height is taken off the pose. A Character with a `jumpWindup` enters it before leaving the ground: the state
+plays the capture's wind-up up to its take-off and sets the Character's `takeOffIn` so the two leave together. See
+[Jumping and falling](../studio/motion-matching.md#jumping-and-falling).
+
+**Where the path comes from.** A model under a Character asks it (`CharacterNode.predictMotionPath`): its locomotion
+step run forward from now with its intent as it is, so the path the state matches is the one the body will take.
+Anything else carries its body's measured motion on: its speed and its rate of turn held.
+
+**What moves the character.** With `drive: 'character'` (the default) the Character moves by its own locomotion and the
+mesh stays on it: the travel and heading of the frames are taken off the bone that carries them. With `'animation'`
+the frames' own travel moves the character (its body, if it has one), as root motion does, and the Character stops
+steering while the state plays, still saying where it wants to go. With `'blend'` the Character moves by its
+locomotion and the mesh follows the frames' own travel, drifting off the Character by up to `adjustDistance` and drawn
+back to it with a half-life of `adjustHalfLife`: the feet stay planted while the body leads.
+
+**When it searches.** Every `searchInterval` while the frame playing still fits, and at once (between searches, looked
+at 30 times a second) when the path wanted moves by more than 0.2 units at any point or turns a facing by more than
+20°: a stick flicked another way or a camera swung round is answered on the frame it happens.
+
+**The database is baked where it plays**, from the clips the character has (retargeted onto its skeleton), the
+first time a state needs it, and shared by every character with the same skeleton and clips. Clips it names that the
+character lacks are left out, with a warning; a state with nothing to play holds the bind pose.
+
+**Tags pick subsets.** Give each entry tags (`neutral`, `crouched`), and have each state ask for its own: a Stand state
+and a Crouch state on one database switch with an ordinary transition, and the switch is eased like any other.
+
+**Clip events** fire while a stretch plays on; a switch fires none for the time it skips.
 
 ## Foot IK
 
@@ -580,7 +746,7 @@ A character with [reactions](reactions.md) can do it in its graph instead, with 
 | `animator.reactionEffects` | The [reaction effects](../studio/animation.md#reaction-effects) in force now, merged over the layers: `{ react, busyHands, force, shove }`. |
 | `animator.endReactionStates()` | Back to the entry state at once from a Ragdoll or Get Up state (`reactions.reset()` calls it). |
 
-To start a fall from a script, fire the trigger the graph enters its Ragdoll state on (the Sandbox's `Trip`) rather
+To start a fall from a script, fire the trigger the graph enters its Ragdoll state on (a `Trip` trigger, say) rather
 than calling `reactions.trip()`: the graph then owns the body until it rises.
 
 ## Sockets
@@ -693,7 +859,7 @@ Each frame the controls are mixed in layers, each over the one before:
 5. blinks and the look, added, held back by the overrides of what else is on;
 6. a Sequencer track's value for the frame (`controls.<name>` on the Face node), over everything.
 
-Values stay within 0..1. Blinks, eye darts and looks run in the game only; everything else shows in Studio too. A
+Values stay within 0..1. Blinks, eye darts and looks run in the application only; everything else shows in Studio too. A
 look turns the head bone by the face's **Follow** and the eyes the rest, after the animation and foot placement,
 and lets go when the face looks ahead again. The face is taken to look along its model's +Z at rest.
 
@@ -709,7 +875,7 @@ animator.getUnturnedJointModelMatrix(jointIndex: number): mat4 | null           
 Each takes skeleton node indices and lets go with `null`. A skeleton nothing animates poses once when they change.
 A face drives these itself: on a character with a Face node, its turns and offsets replace yours.
 
-Faces are data too: `faceLibrary` holds the game's faces by id (`resolve(id, morphNames)` gives one ready to
+Faces are data too: `faceLibrary` holds the application's faces by id (`resolve(id, morphNames)` gives one ready to
 evaluate), and `parseFaceDef`, `compileFace` and `faceFromMorphNames` read, compile and make them.
 
 ## Bone matrices

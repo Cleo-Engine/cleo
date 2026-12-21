@@ -1,0 +1,17 @@
+{
+  "cleo": 1,
+  "guid": "fbaf4aba2231769457e506a2174e92fd",
+  "kind": "script",
+  "created": 1797422221556,
+  "record": {
+    "id": "fbaf4aba2231769457e506a2174e92fd",
+    "name": "View Space",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "module",
+    "variables": [],
+    "reflect": 3
+  }
+}

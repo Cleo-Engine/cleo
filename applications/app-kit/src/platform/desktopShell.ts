@@ -22,6 +22,11 @@ export type ShellBridge = {
   onConfirmUnload(cb: (action: UnloadAction) => void): () => void
   /** `true` carries out what the user asked for, `false` leaves Studio as it is. */
   respondToUnload(allow: boolean): void
+  /**
+   * Still answering: the shell's watchdog starts over. Call it every couple of seconds while a question is on screen
+   * or the work is being kept, or the shell takes the page for hung and proceeds. Absent in an older shell.
+   */
+  holdUnload?(): void
 }
 
 export function getShellBridge(): ShellBridge | undefined {

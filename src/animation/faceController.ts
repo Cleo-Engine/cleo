@@ -17,7 +17,7 @@
  *  4. a look turns the head bone part of the way and the eyes the rest: their bones when the skeleton has eye
  *     bones, else the look controls (Animator.setBoneTurns). The face looks along its model's +Z at rest.
  *
- * Blinking, eye darts and looks run only where animation does (a playing game, not Studio's authoring view);
+ * Blinking, eye darts and looks run only where animation does (a playing application, not Studio's authoring view);
  * everything else applies everywhere. Duck-typed against the scene graph, which it never imports.
  */
 import { mat3, mat4, quat, vec3 } from 'gl-matrix';

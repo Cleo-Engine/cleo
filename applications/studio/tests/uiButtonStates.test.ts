@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { UIButtonNode } from 'cleo'
-import { buttonOverlay } from '../src/features/gameUi/uiTypes'
-import { syncUI, type UIBinding, type UIRegistry } from '../src/features/gameUi/uiSync'
+import { buttonOverlay } from '../src/features/ui/uiTypes'
+import { syncUI, type UIBinding, type UIRegistry } from '../src/features/ui/uiSync'
 
 // A button's hover and pressed colours were stored, templated and never drawn. The DOM layer now reports where the
 // pointer is (UINode.setPointerState), and the sync lays the matching colour over the button's own.
@@ -70,8 +70,8 @@ describe('button states', () => {
     expect(style.background).toBe('rgba(51, 102, 204, 1)')
   })
 
-  it('the UI layer reports enter, leave, press and release while the game runs', () => {
-    const layer = readFileSync(resolve(__dirname, '../src/features/gameUi/UILayer.tsx'), 'utf8')
+  it('the UI layer reports enter, leave, press and release while the application runs', () => {
+    const layer = readFileSync(resolve(__dirname, '../src/features/ui/UILayer.tsx'), 'utf8')
     for (const handler of ['onPointerEnter: handlePointerEnter', 'onPointerLeave: handlePointerLeave', 'onPointerUp: handlePointerUp'])
       expect(layer).toContain(handler)
     expect(layer).toContain('node.setPointerState(true, true)')

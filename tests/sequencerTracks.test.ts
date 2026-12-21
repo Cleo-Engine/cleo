@@ -10,7 +10,7 @@ import type { AnimatedModel, Animation, Skin } from '../src/animation/animatedMo
 import type { SequenceData, SequenceScriptContext } from '../src/sequencer/types';
 
 // The tracks M4 added: script sections (and their holds), animation, audio, spawn and control. Script and
-// hold go through a SequenceNode in a Scene, as a game plays them; the rest through the player against plain
+// hold go through a SequenceNode in a Scene, as an application plays them; the rest through the player against plain
 // objects standing in for the engine's (the player only calls their public surface), and the animation track
 // against a real Animator.
 

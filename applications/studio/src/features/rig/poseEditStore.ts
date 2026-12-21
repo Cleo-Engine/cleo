@@ -6,7 +6,7 @@ import type { PoseRef } from '../../utils/poseAssets'
 // how the preview character shows it:
 //
 //   layered   the character's own animator plays on, every layer on (a hold under its aim, Steady, hand IK), with
-//             the edited pose swapped in as it is dragged: what the game will show
+//             the edited pose swapped in as it is dragged: what the application will show
 //   alone     the pose pinned on the character by itself (`setBoneLocalOverride`), nothing else
 //
 // Session state only: nothing here is saved.

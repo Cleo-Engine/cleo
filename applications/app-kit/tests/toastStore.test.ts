@@ -1,14 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  clearToasts, dismissToast, getSnapshot, showToast, subscribe, toast,
+  NOTICE_HISTORY_MAX, clearNotices, clearToasts, dismissToast, getNotices, getSnapshot, markNoticesRead, runToastAction, showToast,
+  subscribe, subscribeNotices, toast,
 } from '../src/feedback/toastStore';
+import { noticeAge } from '../src/feedback/NoticesStatus';
 
 // Toasts replaced the two window.alert() validation guards. They dismiss themselves on a timer, which is
 // the whole risk surface: a timer that outlives its toast fires against an id that is gone, and a toast
 // dropped by the stack cap without clearing its timer leaks one. Both are asserted here via
 // vi.getTimerCount() rather than trusted.
 
-beforeEach(() => { vi.useFakeTimers(); clearToasts(); });
+beforeEach(() => { vi.useFakeTimers(); clearToasts(); clearNotices(); });
 afterEach(() => { clearToasts(); vi.useRealTimers(); });
 
 describe('toastStore', () => {
@@ -105,5 +107,76 @@ describe('toastStore', () => {
 
     toast.info('Two', { duration: 5000 });
     expect(getSnapshot()).not.toBe(before);
+  });
+
+  // The recovery notice: "Discard all" runs from the toast, and answering it takes the notice down.
+  it('runs an action and dismisses its toast', () => {
+    const ran: string[] = [];
+    const id = toast.info('Recovered unsaved changes in 2 tabs', {
+      duration: 0,
+      actions: [{ label: 'Show', run: () => ran.push('show') }, { label: 'Discard all', run: () => ran.push('discard') }],
+    });
+    expect(getSnapshot()[0].actions?.map(a => a.label)).toEqual(['Show', 'Discard all']);
+    runToastAction(id, 1);
+    expect(ran).toEqual(['discard']);
+    expect(getSnapshot()).toHaveLength(0);
+  });
+});
+
+// The bottom bar's Recent notices: what a toast said, kept after it is gone, newest first, with how many came since
+// the list was last opened.
+describe('the notices kept after their toast', () => {
+  it('keeps a notice after its toast fades or is dismissed, newest first', () => {
+    toast.info('Saved', { duration: 1000 });
+    const id = toast.error('Publish failed', { title: 'Publish' });
+    vi.advanceTimersByTime(1000);
+    dismissToast(id);
+    expect(getSnapshot()).toHaveLength(0);
+    const { notices, unread } = getNotices();
+    expect(notices.map(n => [n.tone, n.title, n.message])).toEqual([['error', 'Publish', 'Publish failed'], ['info', undefined, 'Saved']]);
+    expect(unread).toBe(2);
+    expect('actions' in notices[0], 'buttons are not kept').toBe(false);
+  });
+
+  it('counts a repeat on the same notice, moved to the top, not as a new one', () => {
+    toast.warning('Pick a texture', { duration: 5000 });
+    toast.info('Other', { duration: 5000 });
+    vi.setSystemTime(Date.now() + 3000);
+    toast.warning('Pick a texture', { duration: 5000 });
+    const { notices, unread } = getNotices();
+    expect(notices.map(n => [n.message, n.count])).toEqual([['Pick a texture', 2], ['Other', 1]]);
+    expect(unread).toBe(2);
+    expect(notices[0].at).toBeGreaterThan(notices[1].at);
+  });
+
+  it('forgets the oldest beyond its cap', () => {
+    for (let i = 0; i < NOTICE_HISTORY_MAX + 5; i++) toast.info(`Notice ${i}`, { duration: 10 });
+    const { notices } = getNotices();
+    expect(notices).toHaveLength(NOTICE_HISTORY_MAX);
+    expect(notices[0].message).toBe(`Notice ${NOTICE_HISTORY_MAX + 4}`);
+  });
+
+  it('reads and clears, telling listeners only of a change', () => {
+    let calls = 0;
+    const off = subscribeNotices(() => { calls++; });
+    toast.info('One');
+    expect(calls).toBe(1);
+    markNoticesRead();
+    expect(getNotices().unread).toBe(0);
+    markNoticesRead();
+    expect(calls, 'already read').toBe(2);
+    clearNotices();
+    expect(getNotices().notices).toHaveLength(0);
+    clearNotices();
+    expect(calls, 'already empty').toBe(3);
+    off();
+  });
+
+  it('says how long ago a notice came', () => {
+    const now = 10_000_000;
+    expect(noticeAge(now - 5_000, now)).toBe('just now');
+    expect(noticeAge(now - 4 * 60_000, now)).toBe('4 min ago');
+    expect(noticeAge(now - 2 * 3_600_000, now)).toBe('2 h ago');
+    expect(noticeAge(now - 3 * 86_400_000, now)).toBe('3 d ago');
   });
 });

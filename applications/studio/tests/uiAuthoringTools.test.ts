@@ -1,15 +1,15 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { Scene, UIRootNode, UIButtonNode, UIPanelNode, UIStackNode, UITextNode } from 'cleo'
 import type { UINode } from 'cleo'
-import { guidesOf, measureBetween, planAlign, planDistribute, touchedGuides, unionBox } from '../src/features/gameUi/uiSelectionOps'
-import { elementsUnderPoint } from '../src/features/gameUi/uiPick'
-import { uiAuthoring } from '../src/features/gameUi/uiAuthoring'
-import { placeUIAt, shiftUIElements } from '../src/features/gameUi/uiArrange'
+import { guidesOf, measureBetween, planAlign, planDistribute, touchedGuides, unionBox } from '../src/features/ui/uiSelectionOps'
+import { elementsUnderPoint } from '../src/features/ui/uiPick'
+import { uiAuthoring } from '../src/features/ui/uiAuthoring'
+import { placeUIAt, shiftUIElements } from '../src/features/ui/uiArrange'
 import { offsetsKeepingRect, panelOffsets, wrapInPanel } from '../src/utils/uiWrap'
-import { syncUI, type UIBinding, type UIEditorView, type UIRegistry } from '../src/features/gameUi/uiSync'
-import { buttonOverlay } from '../src/features/gameUi/uiTypes'
+import { syncUI, type UIBinding, type UIEditorView, type UIRegistry } from '../src/features/ui/uiSync'
+import { buttonOverlay } from '../src/features/ui/uiTypes'
 import { dialogPreset, labelledBarPreset, labelledPreset, menuScreenPreset } from '../src/features/sceneInspector/addCatalog'
-import { uiChain } from '../src/features/gameUi/UIBreadcrumb'
+import { uiChain } from '../src/features/ui/UIBreadcrumb'
 
 // UI mode's authoring tools: the selection's arithmetic (align, distribute, guides, measure), the right-click list, the
 // editor-only hiding and forced looks the layer draws, the drop at the cursor, Wrap in panel, and the presets.
@@ -175,7 +175,7 @@ describe('placing and wrapping', () => {
 describe('the presets', () => {
   it('builds a menu screen ready for UI.screens.push', () => {
     const menu = menuScreenPreset()
-    expect(menu.pausesGame).toBe(true)
+    expect(menu.pausesApp).toBe(true)
     expect(menu.closeOnCancel).toBe(true)
     expect(menu.visible).toBe(false)
     expect(menu.find('Resume')).toBeInstanceOf(UIButtonNode)

@@ -14,9 +14,9 @@
 //     "modes": { "coop": { "maxPeers": 8 }, "deathmatch": { "maxPeers": 16, "scene": "Arena" } },
 //     "hooks": "./hooks.mjs",                         // exports onRequest(join, req) and/or chooseRegion(join, req)
 //     "fleet": { "type": "static", "hosts": [ { "name": "fra-1", "control": "http://10.0.0.5:4490", "publicAddress": "203.0.113.5" } ] }
-//     //       { "type": "docker", "image": "mygame-host:1.2", "publicAddress": "203.0.113.5" }
-//     //       { "type": "agones", "fleet": "mygame" }
-//     //       { "type": "edgegap", "apiToken": "…", "application": "mygame", "version": "1.2" }   // NETSYNC_EDGEGAP_TOKEN
+//     //       { "type": "docker", "image": "myapp-host:1.2", "publicAddress": "203.0.113.5" }
+//     //       { "type": "agones", "fleet": "myapp" }
+//     //       { "type": "edgegap", "apiToken": "…", "application": "myapp", "version": "1.2" }   // NETSYNC_EDGEGAP_TOKEN
 //   }
 
 import { readFileSync } from 'node:fs';

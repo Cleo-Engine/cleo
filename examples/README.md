@@ -5,10 +5,10 @@ Each folder here is a Cleo project folder, the same kind desktop Studio creates
 
 | Folder | Example |
 |---|---|
-| `valley/` | Valley: a 2 km mountain valley with a day and night cycle, shown by a looping cinematic tour |
-| `dungeon/` | Dungeon: an action RPG in a three-level dungeon ([docs/SOULS_DEMO.md](dungeon/docs/SOULS_DEMO.md)) |
-| `duskwell/` | Duskwell: a small 2D action platformer |
-| `sandbox/` | Sandbox: eight-way locomotion with planted feet, a car, and three guns in first or third person |
+| `bim/` | BIM Viewer: six IFC models in one scene, loaded by a Data Binding, to inspect element by element and measure, under Poly Haven skies and materials ([docs](../docs/studio/bim-example.md)) |
+| `sciviz/` | Scientific Visualization: heart MRI scans, a lidar point cloud and Gaussian splats to probe, measure and label ([docs](../docs/studio/sciviz-example.md)) |
+| `flux/` | Simple 3D Game: Flux Paddles, a paddle game against an AI on a fluid surface ([docs](../docs/studio/simple-3d-game-example.md)) |
+| `duskwell/` | Duskwell: a small 2D action platformer ([docs](../docs/studio/duskwell-example.md)) |
 
 A folder IS the example, and it is edited in the Cleo desktop app and nowhere else: no tool generates or patches
 it. Studio's Examples gallery installs a bundle built from the folder, and its tests are its own.
@@ -19,6 +19,7 @@ Each folder commits its text: `project.cleo`, `ProjectSettings/`, and under `Ass
 `.meta`, and the scripts as `.ts` files beside the assets that use them. The binary data is not in git:
 
 - the `Blobs/` store (meshes, clips, terrain);
+- `Scans/` (the payloads of volume scans, point clouds, Gaussian splats and videos);
 - `Baked/` (GI bakes);
 - the image and audio files under `Assets/`.
 
@@ -27,7 +28,7 @@ Each folder's `data.lock.json` lists those files by sha256. They are kept as pac
 
 ```
 npm run examples:fetch            # download every example's data (once, and after a pull that changed a lock)
-npm run examples:fetch valley     # one example's
+npm run examples:fetch sciviz     # one example's
 npm run examples:status           # what differs from the locks: missing, changed, not listed
 ```
 
@@ -99,7 +100,7 @@ Every example also runs `tests/project.test.ts`, which checks what Studio's own 
 - read and written back through Studio's folder codec, it is the same bytes.
 
 `npm run test:example-folders` checks the same promise in the real desktop app: a copy of each example (Duskwell and
-Sandbox by default, `E2E_EXAMPLES=valley,dungeon` for others) opens with Open Folder, and opening it writes nothing;
+BIM by default, `E2E_EXAMPLES=sciviz` for others) opens with Open Folder, and opening it writes nothing;
 an edit to one material changes only that material's file. It needs a built editor (`npm run studio:build`).
 
 ## How the examples ship

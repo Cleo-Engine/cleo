@@ -1,29 +1,29 @@
-// Play in window: the Studio side of a game running in a window — and a renderer process — of its own.
+// Play in window: the Studio side of an application running in a window — and a renderer process — of its own.
 //
-// The game page is play.html (src/player/session.tsx). On Play the window opens AT ONCE, inside the click's
+// The application page is play.html (src/player/session.tsx). On Play the window opens AT ONCE, inside the click's
 // user activation (a popup opened after a multi-second build would be blocked), and shows its loading
-// screen while Studio builds the game the way Publish does, packs it in the project worker and leaves
+// screen while Studio builds the application the way Publish does, packs it in the project worker and leaves
 // it in the play-session store. The window boots from there; the two talk over the play channel.
 //
-// Studio never enters play mode for this: it stays editable, its Console stays up (the game's log rows
-// arrive in it), and a change reaches the game on Restart, which rebuilds while the old game keeps running
-// and then reloads the window.
+// Studio never enters play mode for this: it stays editable, its Console stays up (the application's log rows
+// arrive in it), and a change reaches the application on Restart, which rebuilds while the old application keeps
+// running and then reloads the window.
 //
-// Whether the window is still there is decided WITHOUT the game's JavaScript running: a game stopped at a
-// breakpoint must look paused, not closed. Web Locks (protocol.ts) and, on the desktop, the main process's
-// own window events do that; the game's goodbye message is only a hint.
+// Whether the window is still there is decided WITHOUT the application's JavaScript running: an application stopped at
+// a breakpoint must look paused, not closed. Web Locks (protocol.ts) and, on the desktop, the main process's
+// own window events do that; the application's goodbye message is only a hint.
 //
 // Everything platform-specific comes in through `WindowPlayEnv`, so the session logic is testable.
 
 import type { LogEntry } from 'cleo';
 import {
-  type GameState, type PlayMessage, type EditorCommand, type GameEvent, type RemoteLogEntry, type ChangedScript,
+  type AppState, type PlayMessage, type EditorCommand, type AppEvent, type RemoteLogEntry, type ChangedScript,
   type LiveEdit,
   isMessageFor,
 } from './protocol';
 
-/** What the game says to Studio's Game tree (liveGame.ts). */
-export type LiveEvent = Extract<GameEvent, { type: 'live-tree' | 'live-node' }>;
+/** What the application says to Studio's Application tree (liveApp.ts). */
+export type LiveEvent = Extract<AppEvent, { type: 'live-tree' | 'live-node' }>;
 
 export type WindowPlayStatus = 'idle' | 'building' | 'starting' | 'running' | 'paused' | 'failed';
 
@@ -32,9 +32,9 @@ export interface WindowPlaySnapshot {
   /** A session exists: from Play until Stop or the window closing (a failed one stays until dismissed). */
   active: boolean;
   sessionId: string | null;
-  /** The running scene's name, once the game reported one. */
+  /** The running scene's name, once the application reported one. */
   scene?: string;
-  /** A Restart's rebuild is in progress while the previous game keeps running. */
+  /** A Restart's rebuild is in progress while the previous application keeps running. */
   rebuilding: boolean;
   /** Why the session failed. */
   error?: string;
@@ -42,13 +42,13 @@ export interface WindowPlaySnapshot {
 
 export interface WindowSize { width: number; height: number; title: string }
 
-/** Builds the game data (EngineContext.buildWindowPlayData). */
-export type BuildGame = () => Promise<any>;
+/** Builds the application data (EngineContext.buildWindowPlayData). */
+export type BuildApp = () => Promise<any>;
 
 /**
- * The script debugger's part in a session (scriptDebugger/debugSession.ts). It drives the game window over
+ * The script debugger's part in a session (scriptDebugger/debugSession.ts). It drives the application window over
  * the DevTools protocol from outside, so it needs to know when a session starts, builds, boots and ends;
- * and while it holds the game stopped at a breakpoint it must hold back the commands that would be lost
+ * and while it holds the application stopped at a breakpoint it must hold back the commands that would be lost
  * (a page stopped in the debugger drops the channel's messages).
  */
 export interface WindowPlayDebugHooks {
@@ -56,11 +56,11 @@ export interface WindowPlayDebugHooks {
   started(sessionId: string): void;
   /** A build finished: what is about to be packed is Studio's state as of now. */
   built(sessionId: string): void;
-  /** Resolves when the game may boot (the debugger is attached, its breakpoints are in); capped by the hook. */
+  /** Resolves when the application may boot (the debugger is attached, its breakpoints are in); capped by the hook. */
   ready(sessionId: string): Promise<void>;
-  /** A game page said hello: a first load, or the reload after Restart. */
+  /** An application page said hello: a first load, or the reload after Restart. */
   hello(sessionId: string): void;
-  /** Run `send` once the game can hear it. `reloads`: the command reloads the page (Restart). */
+  /** Run `send` once the application can hear it. `reloads`: the command reloads the page (Restart). */
   whenRunning(send: () => void, reloads: boolean): void;
   ended(sessionId: string): void;
 }
@@ -70,7 +70,7 @@ export interface WindowPlayEnv {
   /** Open the play channel; `onMessage` gets every message on it, ours or not. */
   openChannel(onMessage: (message: unknown) => void): { post(message: PlayMessage): void; close(): void };
   /**
-   * Open the game window for `sessionId`. MUST start synchronously: on the web it calls `window.open`,
+   * Open the application window for `sessionId`. MUST start synchronously: on the web it calls `window.open`,
    * which needs the click's user activation. Returns false when it cannot open one at all.
    */
   openWindow(sessionId: string, size: WindowSize): boolean;
@@ -83,8 +83,8 @@ export interface WindowPlayEnv {
   dropSession(sessionId: string): Promise<void>;
   /** Hold the owner lock until the returned release is called. Null without Web Locks. */
   holdOwnerLock(sessionId: string): (() => void) | null;
-  /** Call `gone` once the game page holding the session's lock is gone. False without Web Locks. */
-  watchGameLock(sessionId: string, gone: () => void): boolean;
+  /** Call `gone` once the application page holding the session's lock is gone. False without Web Locks. */
+  watchAppLock(sessionId: string, gone: () => void): boolean;
   /** Platform window events (the desktop shell), or null. */
   onWindowEvent(cb: (sessionId: string, event: 'closed' | 'crashed', detail?: string) => void): (() => void) | null;
   emitLog(kind: 'add' | 'update', entry: LogEntry): void;
@@ -133,17 +133,20 @@ export class WindowPlayController {
   private session: Session | null = null;
   private snapshot: WindowPlaySnapshot = IDLE;
   private readonly listeners = new Set<() => void>();
-  private build: BuildGame | null = null;
+  private build: BuildApp | null = null;
   private readonly offWindowEvents: (() => void) | null;
-  /** What Studio's Game tree watches: kept across sessions and restarts, and told to every new game page. */
+  /** What Studio's Application tree watches: kept across sessions and restarts, and told to every new application page. */
   private live: { watch: boolean; inspect: string | null } = { watch: false, inspect: null };
   private readonly liveListeners = new Set<(event: LiveEvent) => void>();
+  /** Screenshots asked of the application, by request id. */
+  private readonly captures = new Map<number, (event: Extract<AppEvent, { type: 'capture-result' }>) => void>();
+  private nextCapture = 1;
 
   constructor(private readonly env: WindowPlayEnv) {
     this.offWindowEvents = env.onWindowEvent((sessionId, event, detail) => {
       if (this.session?.id !== sessionId) return;
       if (event === 'closed') this.end();
-      else this.fail(`The game window's process stopped (${detail ?? 'crashed'}).`);
+      else this.fail(`The application window's process stopped (${detail ?? 'crashed'}).`);
     });
   }
 
@@ -161,14 +164,14 @@ export class WindowPlayController {
 
   private send(command: EditorCommand): void {
     const s = this.session;
-    if (s) s.channel.post({ to: 'game', session: s.id, ...command } as PlayMessage);
+    if (s) s.channel.post({ to: 'app', session: s.id, ...command } as PlayMessage);
   }
 
   /**
    * Play in window. Opens the window first (synchronously — call straight from the click), then builds.
    * With a session already running, brings its window forward instead.
    */
-  start(build: BuildGame, size: WindowSize): void {
+  start(build: BuildApp, size: WindowSize): void {
     if (this.session) {
       this.env.focusWindow(this.session.id);
       this.send({ type: 'focus' });
@@ -182,17 +185,17 @@ export class WindowPlayController {
       watch: 0, building: false, rebuildAgain: false, closing: false,
     };
     this.session = session;
-    // Before the window exists, so the owner lock is first in the queue the game page joins.
+    // Before the window exists, so the owner lock is first in the queue the application page joins.
     session.releaseOwner = this.env.holdOwnerLock(id);
     if (!this.env.openWindow(id, size)) {
-      this.fail('The game window could not be opened.');
+      this.fail('The application window could not be opened.');
       return;
     }
     this.env.debug?.started(id);
     if (this.env.popupsCanBeBlocked) {
       session.helloTimer = this.env.setTimeout(() => {
         if (this.session === session && !session.heard)
-          this.fail('The browser blocked the game window. Allow pop-ups for this site, then press Play again.');
+          this.fail('The browser blocked the application window. Allow pop-ups for this site, then press Play again.');
       }, HELLO_TIMEOUT_MS);
     }
     this.snapshot = { status: 'building', active: true, sessionId: id, rebuilding: false };
@@ -200,8 +203,8 @@ export class WindowPlayController {
     void this.runBuild(session, false);
   }
 
-  /** Rebuild from Studio's current state and reload the window. The old game runs until then. */
-  restart(build?: BuildGame): void {
+  /** Rebuild from Studio's current state and reload the window. The old application runs until then. */
+  restart(build?: BuildApp): void {
     const session = this.session;
     if (!session) return;
     if (build) this.build = build;
@@ -212,7 +215,7 @@ export class WindowPlayController {
   pause(): void { this.command({ type: 'pause' }); }
   resume(): void { this.command({ type: 'resume' }); }
 
-  /** Scripts saved in Studio: the running game puts them on its nodes at once (hot reload). */
+  /** Scripts saved in Studio: the running application puts them on its nodes at once (hot reload). */
   reloadScripts(scripts: ChangedScript[]): void {
     if (this.session && scripts.length) this.command({ type: 'scripts', scripts });
   }
@@ -223,21 +226,42 @@ export class WindowPlayController {
     if (this.session) this.command({ type: 'live-watch', ...this.live });
   }
 
-  /** Change a node of the running game (the Game tree's inspector). */
+  /** Change a node of the running application (the Application tree's inspector). */
   editLive(id: string, edit: LiveEdit): void {
     if (this.session) this.command({ type: 'live-edit', id, edit });
   }
 
-  /** Hear what the game says to the Game tree. */
+  /** Hear what the application says to the Application tree. */
   onLive(listener: (event: LiveEvent) => void): () => void {
     this.liveListeners.add(listener);
     return () => { this.liveListeners.delete(listener); };
   }
 
-  /** Ask the game for its state again: after the debugger let it go, whatever it said meanwhile was lost. */
+  /** Ask the application for its state again: after the debugger let it go, whatever it said meanwhile was lost. */
   ping(): void { this.send({ type: 'ping' }); }
 
-  /** A command the game must hear: held while the debugger has it stopped (see WindowPlayDebugHooks). */
+  /**
+   * A screenshot of the application in its window (the agent's capture), its UI included. Rejects when no application
+   * runs in a window, or it does not answer in time (an application stopped at a breakpoint renders nothing).
+   */
+  capture(maxSize: number, format: 'jpeg' | 'png'): Promise<{ data: string; mimeType: string; width: number; height: number }> {
+    if (!this.session) return Promise.reject(new Error('No application is running in a window.'))
+    const reqId = this.nextCapture++
+    return new Promise((resolve, reject) => {
+      const timer = this.env.setTimeout(() => {
+        this.captures.delete(reqId)
+        reject(new Error('The application window did not answer within 10 s (an application paused at a breakpoint, or a minimised window, draws nothing).'))
+      }, 10_000)
+      this.captures.set(reqId, event => {
+        this.env.clearTimeout(timer)
+        if (event.error || !event.data) reject(new Error(event.error ?? 'The application window sent no image.'))
+        else resolve({ data: event.data, mimeType: event.mimeType ?? 'image/jpeg', width: event.width ?? 0, height: event.height ?? 0 })
+      })
+      this.send({ type: 'capture', reqId, maxSize, format })
+    })
+  }
+
+  /** A command the application must hear: held while the debugger has it stopped (see WindowPlayDebugHooks). */
   private command(command: EditorCommand, reloads = false): void {
     const debug = this.env.debug;
     if (debug) debug.whenRunning(() => this.send(command), reloads);
@@ -253,7 +277,7 @@ export class WindowPlayController {
     this.end();
   }
 
-  /** The Studio page is going away: take the game window with it. */
+  /** The Studio page is going away: take the application window with it. */
   stopForUnload(): void {
     if (this.session) this.stop();
   }
@@ -280,7 +304,7 @@ export class WindowPlayController {
         const bytes = await this.env.pack(data, session.id);
         if (this.session !== session) return;
         // Where a slow start goes: the build (every scene, the textures they use) or the pack.
-        this.env.log(`Built the game in ${Math.round(t1 - t0)} ms, packed ${(bytes / 1048576).toFixed(1)} MB in ${Math.round(this.env.now() - t1)} ms`);
+        this.env.log(`Built the application in ${Math.round(t1 - t0)} ms, packed ${(bytes / 1048576).toFixed(1)} MB in ${Math.round(this.env.now() - t1)} ms`);
       } while (session.rebuildAgain);
       // A first boot waits for the debugger to be in, so a breakpoint in onStart is there when it runs.
       if (!restart && this.env.debug) {
@@ -297,8 +321,8 @@ export class WindowPlayController {
       }
     } catch (e: any) {
       if (this.session !== session) return;
-      const message = `The game could not be built: ${e?.message ?? e}`;
-      // A failed Restart keeps the game that was running; a failed first build has nothing to keep.
+      const message = `The application could not be built: ${e?.message ?? e}`;
+      // A failed Restart keeps the application that was running; a failed first build has nothing to keep.
       if (restart) { this.set({ rebuilding: false }); this.env.notify('error', message); }
       else this.fail(message);
     } finally {
@@ -320,7 +344,7 @@ export class WindowPlayController {
         // A page that came up after `data-ready` went out (or a reload) still finds the bytes itself; this
         // is the belt to that brace.
         if (session.packed) this.send({ type: 'data-ready' });
-        // A new page (the first, or the one after Restart) knows nothing of what the Game tree watches.
+        // A new page (the first, or the one after Restart) knows nothing of what the Application tree watches.
         if (this.live.watch) this.send({ type: 'live-watch', ...this.live });
         this.applyState(message.state);
         break;
@@ -330,18 +354,24 @@ export class WindowPlayController {
         break;
       case 'log':
         for (const op of message.ops) {
-          // The game's own Clear stays in the game: it must not wipe Studio's rows.
+          // The application's own Clear stays in the game: it must not wipe Studio's rows.
           if (op.op === 'clear') continue;
           this.env.emitLog(op.op, this.localEntry(session.id, op.entry));
         }
         break;
       case 'failed':
-        this.fail(`The game failed to start: ${message.message}`);
+        this.fail(`The application failed to start: ${message.message}`);
         break;
       case 'live-tree':
       case 'live-node':
         for (const listener of this.liveListeners) listener(message);
         break;
+      case 'capture-result': {
+        const done = this.captures.get(message.reqId);
+        this.captures.delete(message.reqId);
+        done?.(message);
+        break;
+      }
       case 'bye':
         // Only a hint: the lock (or the desktop shell) decides. A goodbye that is not a reload shortens the
         // wait, and without Web Locks it is all there is to go on.
@@ -350,7 +380,7 @@ export class WindowPlayController {
     }
   }
 
-  private applyState(state: GameState): void {
+  private applyState(state: AppState): void {
     const status: WindowPlayStatus | null =
       state.phase === 'running' ? 'running'
       : state.phase === 'paused' ? 'paused'
@@ -362,7 +392,7 @@ export class WindowPlayController {
 
   private watch(session: Session): void {
     const token = ++session.watch;
-    this.env.watchGameLock(session.id, () => {
+    this.env.watchAppLock(session.id, () => {
       if (this.session === session && session.watch === token) this.startGrace(session);
     });
   }
@@ -379,15 +409,15 @@ export class WindowPlayController {
     }, session.closing ? CLOSE_GRACE_MS : RELOAD_GRACE_MS);
   }
 
-  /** A row from the game, with an id and flush key of its own and a scope that says where it came from. */
+  /** A row from the application, with an id and flush key of its own and a scope that says where it came from. */
   private localEntry(sessionId: string, entry: RemoteLogEntry): LogEntry {
     return {
-      id: `game:${sessionId}:${entry.id}`,
+      id: `app:${sessionId}:${entry.id}`,
       method: entry.method,
       data: entry.data as any[],
-      scope: `Game/${entry.scope}`,
+      scope: `App/${entry.scope}`,
       timestamp: entry.timestamp,
-      ...(entry.flushKey !== undefined ? { flushKey: `game:${sessionId}:${entry.flushKey}` } : {}),
+      ...(entry.flushKey !== undefined ? { flushKey: `app:${sessionId}:${entry.flushKey}` } : {}),
       ...(entry.source ? { source: entry.source } : {}),
     };
   }

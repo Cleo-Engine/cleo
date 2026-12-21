@@ -2,9 +2,9 @@
 // and handed back as the next dialog's `defaultPath`.
 //
 // Why: since Electron 43 a dialog given no `defaultPath` opens in Downloads every time, and Windows no longer starts
-// it where the last one ended. Publishing a game twice, or rendering a second movie, then meant walking back to the
-// same folder by hand. Kept per purpose (`publish`, `movie-file`, `movie-frames`, `screenshot-file`) so each opens where it last went.
-// A folder that no longer exists is not offered.
+// it where the last one ended. Publishing an application twice, or rendering a second movie, then meant walking back to
+// the same folder by hand. Kept per purpose (`publish`, `movie-file`, `movie-frames`, `screenshot-file`) so each opens
+// where it last went. A folder that no longer exists is not offered.
 
 const fs = require('fs');
 const path = require('path');

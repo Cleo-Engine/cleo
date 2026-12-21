@@ -2,6 +2,7 @@ import { device } from '../rhi/deviceHandle';
 import type { BindGroup, RenderPipeline } from '../rhi/resources';
 import { Texture } from '../texture';
 import { TextureManager } from '../systems/textureManager';
+import { isVideoTextureId } from '../../core/assets/videoSources';
 import { DILATED_BASE_SLOT } from '../systems/texturePacker';
 import { WRINKLED_NORMAL_SLOT } from '../systems/wrinkleMaps';
 import type { Material, CustomMaterial } from '../material';
@@ -97,6 +98,9 @@ export class BindGroupCache {
     /** 1x1 white 2D texture, bound wherever a material declares a map it does not have. */
     public fallbackTexture!: Texture;
 
+    /** 1x1 black 2D texture, bound for a video's picture no Video node is writing (a screen that is off). */
+    public fallbackBlack!: Texture;
+
     /**
      * The cubes a custom material's cubemap uniforms bind, wrapped from the panoramas they name
      * (render/panoramaCubes.ts). Set with {@link fallbackCube}; null until then, which binds the fallback.
@@ -191,8 +195,14 @@ export class BindGroupCache {
      * recreated `GPUTexture` must invalidate the group naming it. WebGL2's `generation` is constant,
      * so a resize correctly does not invalidate there.
      */
+    /** The frame being drawn, which {@link textureGroup} stamps on each texture it binds: the renderer sets it. */
+    public drawFrame = 0;
+
     public textureGroup(pipeline: RenderPipeline, group: number, textures: Texture[],
                               bindings?: readonly number[], owner?: object): BindGroup {
+        // Every texture a draw binds is stamped with the frame, which is how the texture streamer tells the textures in
+        // view from the rest (Texture.lastDrawn).
+        for (let i = 0; i < textures.length; i++) textures[i].lastDrawn = this.drawFrame;
         // `bindings` is not compared: every caller derives it from the pipeline's own resources, so the
         // pipeline and group index already decide it.
         const last = owner ? this._lastGroupOf(owner, pipeline, group) : null;
@@ -312,7 +322,7 @@ export class BindGroupCache {
             const dilatedTexture = dilated ? TextureManager.Instance.getTexture(dilated) : null;
             const id = material.textures.get(field);
             const texture = dilatedTexture ?? (id ? TextureManager.Instance.getTexture(id) : null);
-            textures.push(texture ?? this.fallbackTexture);
+            textures.push(texture ?? (id && isVideoTextureId(id) ? this.fallbackBlack ?? this.fallbackTexture : this.fallbackTexture));
         }
         return this.textureGroup(pipeline, 0, textures, slots.bindings, material);
     }

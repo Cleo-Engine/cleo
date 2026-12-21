@@ -256,7 +256,7 @@ describe('modifier suppression', () => {
     });
 
     it('does not suppress across maps', () => {
-        // Two maps are two contexts. A modifier claimed in Studio map must not silence a game one.
+        // Two maps are two contexts. A modifier claimed in Studio map must not silence an application one.
         const other: InputActionMap = {
             name: 'Game', enabled: true,
             actions: [{ name: 'Crouch', kind: 'button', bindings: [{ id: 'c', source: { device: 'key', code: 'KeyS' } }] }],
@@ -303,24 +303,24 @@ describe('name resolution', () => {
         name: 'UI', enabled: true,
         actions: [{ name: 'Cancel', kind: 'button', bindings: [{ id: 'esc', source: { device: 'key', code: 'Escape' } }] }],
     };
-    const game: InputActionMap = {
+    const app: InputActionMap = {
         name: 'Gameplay', enabled: true,
         actions: [{ name: 'Cancel', kind: 'button', bindings: [{ id: 'q', source: { device: 'key', code: 'KeyQ' } }] }],
     };
 
     it('gives a bare name to the first enabled map that defines it', () => {
-        const result = step([ui, game], ['UI', 'Gameplay'], keys('Escape'), createResolveState());
+        const result = step([ui, app], ['UI', 'Gameplay'], keys('Escape'), createResolveState());
         expect(result.states.get('Cancel')!.pressed).toBe(true);
         expect(result.states.get('Gameplay/Cancel')!.pressed).toBe(false);
     });
 
     it('skips a disabled map when handing out the bare name', () => {
-        const result = step([ui, game], ['Gameplay'], keys('KeyQ'), createResolveState());
+        const result = step([ui, app], ['Gameplay'], keys('KeyQ'), createResolveState());
         expect(result.states.get('Cancel')!.pressed).toBe(true);
     });
 
     it('always keeps the qualified name addressable', () => {
-        const result = step([ui, game], ['UI', 'Gameplay'], keys('KeyQ'), createResolveState());
+        const result = step([ui, app], ['UI', 'Gameplay'], keys('KeyQ'), createResolveState());
         expect(result.states.get('Cancel')!.pressed).toBe(false);
         expect(result.states.get('Gameplay/Cancel')!.pressed).toBe(true);
     });
@@ -359,7 +359,7 @@ describe('device attribution', () => {
 describe('change reporting', () => {
     it('reports an action only on the frames its phase moves', () => {
         // onAction and Studio monitor are driven by this; reporting every frame would make a
-        // published game pay an emit per action per frame forever.
+        // published application pay an emit per action per frame forever.
         let state = createResolveState();
         const counts: number[] = [];
         for (let i = 0; i < 5; i++) {
@@ -484,5 +484,28 @@ describe('the shipped default map', () => {
         const a = resolveFrame(maps, enabled, keys('KeyW'), createResolveState(), FRAME);
         const b = resolveFrame(reparsed.maps, enabled, keys('KeyW'), createResolveState(), FRAME);
         expect(b.states.get('Move')).toEqual<ActionState>(a.states.get('Move')!);
+    });
+});
+
+describe('touch pan binding', () => {
+    const PAN_MAP: InputActionMap = {
+        name: 'Viewer',
+        enabled: true,
+        actions: [
+            { name: 'View Pan', kind: 'vector', bindings: [{ id: 'pan', source: { device: 'touch', gesture: 'pan' } }] },
+            { name: 'View Pan X', kind: 'axis', bindings: [{ id: 'panX', source: { device: 'touch', gesture: 'pan', axis: 'x' } }] },
+        ],
+    };
+
+    it('reads the two-finger movement as a vector, and one axis of it', () => {
+        const gestures = { ...createDeviceSnapshot().gestures, pan: [12, -5] as [number, number], panActive: true };
+        const result = step([PAN_MAP], ['Viewer'], snapshot({ gestures }), createResolveState());
+        expect(result.states.get('Viewer/View Pan')?.vector).toEqual([12, -5]);
+        expect(result.states.get('Viewer/View Pan X')?.value).toBe(12);
+    });
+
+    it('is still with no pan', () => {
+        const result = step([PAN_MAP], ['Viewer'], snapshot(), createResolveState());
+        expect(result.states.get('Viewer/View Pan')?.vector).toEqual([0, 0]);
     });
 });

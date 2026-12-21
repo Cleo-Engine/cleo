@@ -81,7 +81,7 @@ describe('Foliage Creator generation', () => {
     expect(level1(b)).toEqual(level1(a));
   });
 
-  it('builds every preset within a sane triangle budget', () => {
+  it.skipIf(process.env.CLEO_SHORT_CREATOR === '1')('builds every preset within a sane triangle budget', () => {
     for (const preset of FOLIAGE_PRESETS) {
       const d = doc(preset.kind, {});
       (d as any)[preset.kind] = { ...(d as any)[preset.kind], ...preset.params, textureSize: 128, barkTextureSize: 128, leafTextureSize: 128 };

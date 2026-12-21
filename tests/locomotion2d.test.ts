@@ -8,7 +8,7 @@ import { createIntent, raiseRequest } from '../src/core/control/intent';
 
 // A 2D body's generic movement as pure steps -- what the engine owns, mirroring a 3D Character's
 // locomotion: walking and running, easing, a jump with coyote time and a buffer, dropping through a one-way
-// platform, a fall faster than the rise, flying. A game's own moves are its script's (duskPlayerAbilities).
+// platform, a fall faster than the rise, flying. An application's own moves are its script's (duskPlayerAbilities).
 
 const tuning = (o: Partial<Locomotion2DTuning> = {}): Locomotion2DTuning => ({ ...LOCOMOTION_2D_DEFAULTS, ...o });
 const air = (): Contacts2D => createContacts2D();

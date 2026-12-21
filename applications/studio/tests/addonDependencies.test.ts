@@ -26,8 +26,11 @@ describe('the built-in addons and what they need', () => {
     expect(ids(missingRequirements('mcp-server', []))).toEqual([]);
   });
 
-  it('turns Claude Code off with the MCP server, and not the other way round', () => {
-    expect(ids(dependentsOf('mcp-server'))).toEqual(['claude-code']);
+  it('turns the agents (Claude Code, Codex) off with the MCP server, and not the other way round', () => {
+    expect(ids(dependentsOf('mcp-server'))).toEqual(['claude-code', 'codex']);
+    expect(withoutAddon(['mcp-server', 'claude-code', 'codex'], 'mcp-server')).toEqual([]);
+    expect(withoutAddon(['mcp-server', 'claude-code', 'codex'], 'codex')).toEqual(['mcp-server', 'claude-code']);
+    expect(withAddon(['mcp-server'], 'codex')).toEqual(['mcp-server', 'codex']);
     expect(withoutAddon(['mcp-server', 'claude-code'], 'mcp-server')).toEqual([]);
     expect(withoutAddon(['mcp-server', 'claude-code'], 'claude-code')).toEqual(['mcp-server']);
     expect(withAddon(['mcp-server'], 'claude-code')).toEqual(['mcp-server', 'claude-code']);

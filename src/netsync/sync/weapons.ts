@@ -23,7 +23,7 @@ import { ByteReader, ByteWriter } from '../bytes';
 import { FIRST_APP_TYPE } from '../session/messages';
 import type { Node } from '../../core/scene/nodes/node';
 import type { Scene } from '../../core/scene/scene';
-import type { PhysicsSystem } from '../../physics/physicsSystem';
+import type { RaycastQuery } from '../../physics/ports';
 import type { HostPeer, HostSession } from '../session/hostSession';
 import type { PeerSession } from '../session/peerSession';
 import type { SyncHost } from './syncHost';
@@ -117,7 +117,7 @@ export interface HitReport {
 
 export interface WeaponHostOptions {
     controlledOf: (peerId: number) => Node | null;
-    physics: () => PhysicsSystem;
+    physics: () => RaycastQuery;
     /** The host tick just played. */
     currentTick: () => number;
     trust?: Trust;
@@ -133,7 +133,7 @@ export interface WeaponHostOptions {
     projectiles?: readonly string[];
     /** Fastest projectile accepted, m/s. Default 80. */
     maxProjectileSpeed?: number;
-    /** The game's say on a hit (damage, score). Peers are told regardless. */
+    /** The application's say on a hit (damage, score). Peers are told regardless. */
     onHit?: (hit: HitReport) => void;
     gravity?: () => ArrayLike<number>;
 }
@@ -153,7 +153,7 @@ export class WeaponHost {
 
     constructor(
         private readonly _session: HostSession,
-        private readonly _sync: SyncHost,
+        _sync: SyncHost,
         private readonly _history: LagCompensator,
         private readonly _scene: () => Scene,
         private readonly _options: WeaponHostOptions,

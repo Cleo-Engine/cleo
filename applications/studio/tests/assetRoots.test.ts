@@ -3,8 +3,8 @@ import {
   copyRefusal, createRefusal, deleteRefusal, externalRootOf, externalRootsOf, landingFolderFor, moveRefusal, renameRefusal,
 } from '../src/utils/assetRoots'
 
-// The Assets explorer's roots: the game's own under '/', and beside it one per asset source and Creator. What came
-// from elsewhere moves into the game; nothing goes the other way.
+// The Assets explorer's roots: the application's own under '/', and beside it one per asset source and Creator. What
+// came from elsewhere moves into the application; nothing goes the other way.
 
 const ROOTS = ['/Poly Haven', '/Creator']
 
@@ -62,7 +62,7 @@ describe('the one-way rule', () => {
     expect(deleteRefusal(['/Poly Haven/Models/Stool.model'], ROOTS, none)).toBeNull()
     expect(deleteRefusal(['/Poly Haven'], ROOTS, none)).toMatch(/stays/)
     expect(deleteRefusal(['/Creator/FX/Fire.vfx'], ROOTS, none)).toMatch(/Cleo Creator/)
-    // A game folder holding a Creator asset someone moved into it.
+    // An application folder holding a Creator asset someone moved into it.
     expect(deleteRefusal(['/Props'], ROOTS, p => p === '/Props')).toMatch(/Cleo Creator/)
   })
 

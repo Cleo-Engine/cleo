@@ -31,7 +31,7 @@ uncommenting does:
 
 | Handler | Defined at all, it… |
 |---|---|
-| `onSave` / `onRestore` | makes saves capture the node (see [Saving](../scripting/save-game.md#hooks)). |
+| `onSave` / `onRestore` | makes saves capture the node (see [Saving](../scripting/saves.md#hooks)). |
 | `onAction` | receives every input action, and counts every action as read, so on-screen controls show. For one action, use `@onAction('Jump')`. |
 | `onMove2D` | is called on every physics substep of a 2D character body. |
 
@@ -74,10 +74,10 @@ the script, else the one last chosen in the chip's list (choosing one selects it
 in the panel that runs it.
 
 **Dragging an asset in.** A script is imported, a template becomes `this.scene?.instantiate('Bullet')`,
-a scene `Game.loadScene('Level 2')`; any other asset is its name as a string.
+a scene `App.loadScene('Level 2')`; any other asset is its name as a string.
 
 **Names in strings.** Inside the quotes of `findNode('…')`, `getNode('…')`, `@child('…')`,
-`@node('…')`, `Input.pressed('…')`, `Game.loadScene('…')` or a parameter typed with a name kind (a
+`@node('…')`, `Input.pressed('…')`, `App.loadScene('…')` or a parameter typed with a name kind (a
 clip, a sound, a socket), the completion list offers the names that fit: the scene's nodes, the paths
 from the script's node, the project's input actions, scenes and clips. Inside `@onEvent('…')`,
 `@eventListener('…')`, `Events.on('…')`, `this.listen('…')` and the calls that send an event, it offers the events
@@ -225,7 +225,7 @@ The folder is a TypeScript project of its own:
   are written for it, so your IDE and Studio agree about types;
 - `package.json` has `npm run typecheck`, `npm run watch`, `npm run play`, `npm run debug` and `npm test`
   (see [Project folders](project-folders.md#scripts-and-npm));
-- `.vscode/launch.json` has **Debug Cleo game** and **Attach to the Cleo game**: see
+- `.vscode/launch.json` has **Debug Cleo app** and **Attach to the Cleo app**: see
   [Debugging in VS Code](debugging.md#debugging-in-vs-code).
 
 **Saving a script in VS Code** updates it in Cleo at once, its open tab included. If the tab had unsaved edits of its
@@ -242,20 +242,20 @@ Scripts are extracted and obfuscated at publish time and are resolved without `e
 how you write them changes.
 
 An instantiated copy of a scripted node resolves its script through the id it was copied *from*,
-which is why spawning template instances works in a published game.
+which is why spawning template instances works in a published application.
 
 ## Debugging
 
 A script error in the Console links to its line, and the script editor marks the lines that failed in
 the last run. In the desktop app you can set breakpoints in the script editor's margin and step through a
-game that plays in a window: see [Debugging scripts](debugging.md).
+application that plays in a window: see [Debugging scripts](debugging.md).
 
 ## Testing behaviour
 
 Studio has no test runner, but the engine's own suite runs against the same public API your
 scripts use. Where behaviour matters — a difficulty curve, a scoring rule — making the function
 public rather than private is worth doing, so it can be exercised directly rather than only through
-the game.
+the application.
 
 ## See also
 

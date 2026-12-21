@@ -1,6 +1,6 @@
 // The render subsystems of the engine's optional features (src/core/features/registry.ts), as the core sees them:
 // each one's surface (picked off its class, as a TYPE: nothing here loads a feature) and a null stand-in for a
-// renderer whose game was built without it. The Renderer asks the registry for each feature's factory and falls
+// renderer whose application was built without it. The Renderer asks the registry for each feature's factory and falls
 // back to the stand-in, so every pass that holds one calls it the same way either way; the stand-ins draw
 // nothing, allocate nothing, and keep any setting written to them so render settings still round-trip.
 import { Framebuffer } from '../framebuffer';
@@ -13,6 +13,10 @@ import type { VolumetricFogPasses } from './volumetricFog';
 import type { ParticlePasses } from './particlePasses';
 import type { FoliagePasses } from './foliage';
 import type { WaterPasses } from './water';
+import type { PointCloudPasses } from './pointClouds';
+import type { SplatPasses } from './splats';
+import type { VolumeScanPasses } from './volumeScans';
+import type { ElementEdgePasses } from './elementEdges';
 import { TemporalHistory } from './temporalHistory';
 
 /** A screen-sized target matched to the render resolution, made on first use. */
@@ -32,6 +36,10 @@ export const RENDER_FACTORY = {
     particles: 'render.particles',
     foliage: 'render.foliage',
     water: 'render.water',
+    pointClouds: 'render.pointClouds',
+    splats: 'render.splats',
+    volumeScans: 'render.volumeScans',
+    elementEdges: 'render.elementEdges',
 } as const;
 
 // --- Decals (feature `decals`) ------------------------------------------------------------------------------------
@@ -58,6 +66,42 @@ export function createNullFluids(): FluidSubsystem {
         // Allocates nothing until first used, which a stand-in never is.
         fluidHistory: new TemporalHistory({ depth: false }),
     };
+}
+
+// --- Point clouds (feature `pointClouds`) -------------------------------------------------------------------------
+
+/** What the renderer and the forward pass use of the point passes (render/pointClouds.ts). */
+export type PointCloudSubsystem = Pick<PointCloudPasses, 'prepare' | 'gBufferPass' | 'forwardPass' | 'edlPass' | 'hasPoints' | 'pendingPipelines' | 'releaseAll'>;
+
+export function createNullPointClouds(): PointCloudSubsystem {
+    return { prepare() {}, gBufferPass() {}, forwardPass() {}, edlPass() {}, hasPoints: false, pendingPipelines: 0, releaseAll() {} };
+}
+
+// --- Gaussian splats (feature `splats`) ----------------------------------------------------------------------------
+
+/** What the renderer and the transparents use of the splat passes (render/splats.ts). */
+export type SplatSubsystem = Pick<SplatPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'compositeExact' | 'exactDrawn' | 'pendingPipelines' | 'releaseAll'>;
+
+export function createNullSplats(): SplatSubsystem {
+    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, compositeExact() {}, exactDrawn: false, pendingPipelines: 0, releaseAll() {} };
+}
+
+// --- Volume scans (feature `volumeScans`) --------------------------------------------------------------------------
+
+/** What the renderer, the transparents and the post graph use of the volume passes (render/volumeScans.ts). */
+export type VolumeScanSubsystem = Pick<VolumeScanPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'compositeExact' | 'exactDrawn' | 'pendingPipelines' | 'releaseAll'>;
+
+export function createNullVolumeScans(): VolumeScanSubsystem {
+    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, compositeExact() {}, exactDrawn: false, pendingPipelines: 0, releaseAll() {} };
+}
+
+// --- Element Model edges (feature `elements`) -----------------------------------------------------------------------
+
+/** What the forward pass uses of the element edge passes (render/elementEdges.ts). */
+export type ElementEdgeSubsystem = Pick<ElementEdgePasses, 'render' | 'drawnNodes' | 'releaseAll'>;
+
+export function createNullElementEdges(): ElementEdgeSubsystem {
+    return { render() {}, drawnNodes: 0, releaseAll() {} };
 }
 
 // --- Water surfaces (feature `water`) ------------------------------------------------------------------------------
@@ -94,7 +138,7 @@ export type GiSubsystem = Pick<GiSystem,
     'producedThisFrame' | 'enabled' | 'resolutionScale' | 'raysPerFrame' | 'sunThreshold' | 'shadowTexel' |
     'shadowMaxSize' | 'fillDrawsPerFrame' | 'multiBounce' | 'texture' | 'targetWidth' | 'targetHeight' | 'supported' |
     'settled' | 'staleBakes' | 'outdatedBakes' | 'update' | 'resolve' | 'drawProbeOverlay' | 'lightingAt' | 'ambientAt' |
-    'isCaptured' | 'exportBake' | 'describe' | 'releaseAll' | 'occlusionTexture' | 'occlusionStatus'
+    'isCaptured' | 'exportBake' | 'bakeStatus' | 'describe' | 'releaseAll' | 'occlusionTexture' | 'occlusionStatus'
     | 'bakedLightingTexture' | 'lightInputs' | 'gatherLightmap' | 'cancelLightmapGathers' | 'resolveProbeFace' | 'lightSignature' | 'lightSettled'>;
 
 export function createNullGi(): GiSubsystem {
@@ -106,7 +150,7 @@ export function createNullGi(): GiSubsystem {
         texture: null, targetWidth: 0, targetHeight: 0, supported: false, settled: true,
         staleBakes: new Set(), outdatedBakes: new Set(),
         update() {}, resolve: () => false, drawProbeOverlay() {}, lightingAt: () => 0, ambientAt: () => 0,
-        isCaptured: () => false, exportBake: async () => null, describe: () => [], releaseAll() {},
+        isCaptured: () => false, exportBake: async () => null, bakeStatus: () => 'none', describe: () => [], releaseAll() {},
         occlusionTexture: null, occlusionStatus: () => null, bakedLightingTexture: null,
         lightInputs: () => ({ sunDir: null, sunIntensity: 0, skyL0: 0, lightSignature: 0 }),
         gatherLightmap: () => Promise.reject(new Error('GI is not part of this build')), cancelLightmapGathers: () => {},

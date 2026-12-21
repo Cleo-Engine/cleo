@@ -34,8 +34,8 @@ export { forwardFromYaw, rightFromYaw, shortestAngle } from "../math";
 export type Vec2 = [number, number];
 
 /**
- * One-shot requests a driver can raise. Deliberately generic verbs rather than game nouns — `primary`
- * is whatever the game decides it is, and adding `reload` here would be adding a genre.
+ * One-shot requests a driver can raise. Deliberately generic verbs rather than application-specific nouns — `primary`
+ * is whatever the application decides it is, and adding `reload` here would be adding a genre.
  */
 export const INTENT_REQUESTS = ['jump', 'interact', 'primary', 'secondary'] as const;
 export type IntentRequest = typeof INTENT_REQUESTS[number];
@@ -61,6 +61,11 @@ export interface ControlIntent {
      */
     look: Vec2;
     sprint: boolean;
+    /**
+     * Go at the character's slow walk instead of its usual pace (`CharacterNode.slowWalkSpeed`; a character without one
+     * ignores it). It wins over `sprint`: held together, the character walks.
+     */
+    walk: boolean;
     crouch: boolean;
     /**
      * The jump button HELD, as opposed to the jump REQUEST (a press edge, in {@link requests}). A character
@@ -85,7 +90,7 @@ function emptyRequests(): Record<IntentRequest, number> {
 export function createIntent(): ControlIntent {
     return {
         move: [0, 0], basisYaw: 0, aimYaw: 0, aimPitch: 0, look: [0, 0],
-        sprint: false, crouch: false, jumpHeld: false, speedScale: 1, requests: emptyRequests(),
+        sprint: false, walk: false, crouch: false, jumpHeld: false, speedScale: 1, requests: emptyRequests(),
     };
 }
 
@@ -102,6 +107,7 @@ export function clearIntent(out: ControlIntent): ControlIntent {
     out.look[0] = 0;
     out.look[1] = 0;
     out.sprint = false;
+    out.walk = false;
     out.crouch = false;
     out.jumpHeld = false;
     out.speedScale = 1;
@@ -119,6 +125,7 @@ export function copyIntent(out: ControlIntent, from: Readonly<ControlIntent>): C
     out.aimYaw = from.aimYaw;
     out.aimPitch = from.aimPitch;
     out.sprint = from.sprint;
+    out.walk = from.walk;
     out.crouch = from.crouch;
     out.speedScale = from.speedScale;
     for (const kind of INTENT_REQUESTS) out.requests[kind] = from.requests[kind];
@@ -224,6 +231,8 @@ export interface PlayerReading {
     /** The PRESS EDGE, not the held state: `Input.started(...)`. A held button must not re-raise. */
     jump: boolean;
     sprint: boolean;
+    /** The Walk action held (the slow walk); absent reads as not held. */
+    walk?: boolean;
     crouch: boolean;
     /** The jump button's HELD state (`Input.pressed(...)`); absent reads as not held. */
     jumpHeld?: boolean;
@@ -247,6 +256,7 @@ export function applyPlayerReading(
     out.look[0] = reading.look[0];
     out.look[1] = reading.look[1];
     out.sprint = reading.sprint;
+    out.walk = reading.walk === true;
     out.crouch = reading.crouch;
     out.jumpHeld = reading.jumpHeld === true;
     out.basisYaw = basisYaw;

@@ -1,4 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { NullDevice } from '../src/graphics/rhi/null/nullDevice';
+import { device } from '../src/graphics/rhi/deviceHandle';
 import { Renderer } from '../src/graphics/renderer';
 import { setParticleSimVariants } from '../src/graphics/particles/particleRenderer';
 
@@ -24,7 +26,7 @@ describe('Renderer.initialize concurrency', () => {
         const renderer = new Renderer({});
 
         // Called back to back, with no await in between — the interleaving that becomes ordinary the
-        // moment acquisition awaits an adapter, and that `_deviceReady` alone cannot see: it is still
+        // moment acquisition awaits an adapter, and that `deviceReady` alone cannot see: it is still
         // false when the second call arrives.
         const first = renderer.initialize();
         const second = renderer.initialize();
@@ -47,6 +49,28 @@ describe('Renderer.initialize concurrency', () => {
         expect(attempts).toBe(2);
     });
 
+    it('releases a partially prepared device before a direct renderer retry', async () => {
+        stubCanvas(() => null);
+        const renderer = new Renderer({});
+        const first = new NullDevice(), second = new NullDevice();
+        const destroy = vi.spyOn(first, 'destroy');
+        const release = vi.spyOn(renderer as any, '_releaseDeviceResources').mockImplementation(() => {});
+        vi.spyOn(renderer as any, '_acquireDevice').mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+        vi.spyOn(renderer as any, '_prepareDevice').mockImplementationOnce(() => { throw new Error('target'); })
+            .mockImplementationOnce(() => {});
+        await expect(renderer.initialize()).rejects.toThrow('target');
+        expect(renderer.deviceReady).toBe(false);
+        expect(device).toBeUndefined();
+        expect(destroy).toHaveBeenCalledOnce();
+        expect(release).toHaveBeenCalledOnce();
+        await renderer.initialize();
+        expect(renderer.device).toBe(second);
+        renderer.dispose();
+        renderer.dispose();
+        expect(release).toHaveBeenCalledTimes(2);
+        expect(device).toBeUndefined();
+    });
+
     it('reports the request even when nothing could be acquired', async () => {
         stubCanvas(() => null);
         // 'webgpu' with no navigator.gpu resolves to the browser fallback reason and drops through to
@@ -67,7 +91,7 @@ describe('Renderer.preInitializeAsync', () => {
     function stubbed() {
         stubCanvas(() => null);
         const renderer = new Renderer({}) as any;
-        renderer._deviceReady = true;
+        vi.spyOn(renderer, 'deviceReady', 'get').mockReturnValue(true);
         renderer._configureDefaultState = () => {};
         renderer._createTargets = vi.fn();
         const built: string[] = [];
@@ -85,6 +109,18 @@ describe('Renderer.preInitializeAsync', () => {
         expect(async_.renderer._createTargets).toHaveBeenCalledTimes(1);
     });
 
+    it('stops waiting for a shader when disposed between compile slices', async () => {
+        const { renderer, built } = stubbed();
+        renderer._programs.programReady = vi.fn(() => false);
+        const pending = renderer.preInitializeAsync();
+        expect(renderer._programs.programReady).toHaveBeenCalledTimes(1);
+        renderer.dispose();
+        await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+        expect(renderer._programs.programReady).toHaveBeenCalledTimes(1);
+        expect(built).toEqual([]);
+        expect(renderer._createTargets).not.toHaveBeenCalled();
+    });
+
     it('reports every program, ending at total / total', async () => {
         const { renderer, built } = stubbed();
         const reports: [number, number][] = [];
@@ -99,7 +135,7 @@ describe('Renderer.preInitializeAsync', () => {
     it('builds only a published list, as variants, in table order', async () => {
         stubCanvas(() => null);
         const renderer = new Renderer({ programs: ['particleSim~s15', 'screen', 'pbr~pcf', 'pbrGeometry~pom'] }) as any;
-        renderer._deviceReady = true;
+        vi.spyOn(renderer, 'deviceReady', 'get').mockReturnValue(true);
         renderer._configureDefaultState = () => {};
         renderer._createTargets = vi.fn();
         const built: string[] = [];

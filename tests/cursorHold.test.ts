@@ -4,8 +4,9 @@ import { Input } from '../src/input/inputApi';
 import { CleoEngine } from '../src/core/engine';
 
 // A menu opens with Input.releaseMouse(). Its backdrop does not catch clicks, so a click on it reaches the canvas,
-// and with click-to-lock on (Play, a published game) that click used to hide the cursor again under the open
-// menu. The release now holds the cursor free until the game takes it back: capture, resume, or a map re-enabled.
+// and with click-to-lock on (Play, a published application) that click used to hide the cursor again under the open
+// menu. The release now holds the cursor free until the application takes it back: capture, resume, or a map
+// re-enabled.
 
 type Listener = (event: any) => void;
 
@@ -70,17 +71,18 @@ describe('a released cursor stays released', () => {
     });
 
     it('resuming a paused game ends the hold', () => {
-        const engine = Object.create(CleoEngine.prototype) as CleoEngine;
-        (engine as any)._paused = false;
-        engine.isPaused = true;
-        Input.releaseMouse();
-        engine.isPaused = false;
-        expect(input().isCursorHeld).toBe(false);
-        browser.click();
-        expect(browser.canvas.requestPointerLock).toHaveBeenCalledTimes(1);
+        const engine = new CleoEngine({ headless: true });
+        try {
+            engine.isPaused = true;
+            Input.releaseMouse();
+            engine.isPaused = false;
+            expect(input().isCursorHeld).toBe(false);
+            browser.click();
+            expect(browser.canvas.requestPointerLock).toHaveBeenCalledTimes(1);
+        } finally { engine.shutdown(); }
     });
 
-    it('the host letting the cursor go (Escape in a published game) does not hold it', () => {
+    it('the host letting the cursor go (Escape in a published application) does not hold it', () => {
         input().releasePointerLock();
         expect(input().isCursorHeld).toBe(false);
         browser.click();

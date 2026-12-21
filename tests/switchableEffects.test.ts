@@ -7,7 +7,7 @@ import { createProgramUsage, usageFromScriptSources, programsFor } from '../src/
 
 describe('the effects scripts can switch on', () => {
     it('counts an effect named by any of its settings, not only its switch', () => {
-        expect([...effectsNamedIn(['Game.updateRenderSettings({ bloomIntensity: 2 })'])]).toEqual(['bloom']);
+        expect([...effectsNamedIn(['App.updateRenderSettings({ bloomIntensity: 2 })'])]).toEqual(['bloom']);
         expect([...effectsNamedIn(['renderer.dofEnabled = aiming'])]).toEqual(['depthOfField']);
         expect([...effectsNamedIn(['settings.vignetteStrength = 0.4; settings.ssaoRadius = 1'])].sort())
             .toEqual(['ssil', 'vignette']);
@@ -20,7 +20,7 @@ describe('the effects scripts can switch on', () => {
     });
 
     it('counts a quality preset as everything a tier can switch on, and the shadow filter by its setting', () => {
-        const preset = effectsNamedIn(["Game.updateRenderSettings({ quality: 'high' })"]);
+        const preset = effectsNamedIn(["App.updateRenderSettings({ quality: 'high' })"]);
         for (const e of ['bloom', 'fxaa', 'motionBlur', 'taa', 'ssr', 'ssil', 'shadowFilter'] as const) expect(preset.has(e)).toBe(true);
         expect(preset.has('depthOfField')).toBe(false);
         expect([...effectsNamedIn(['renderer.shadowFilterMode = 1'])]).toEqual(['shadowFilter']);
@@ -39,14 +39,14 @@ describe('the effects a published program list ships', () => {
 describe('a published list from what scripts name', () => {
     it('ships bloom for a script that only raises its intensity', () => {
         const use = createProgramUsage();
-        usageFromScriptSources(['Game.updateRenderSettings({ bloomIntensity: 3 })'], use);
+        usageFromScriptSources(['App.updateRenderSettings({ bloomIntensity: 3 })'], use);
         expect(programsFor(use)).toEqual(expect.arrayContaining(['bloom', 'bloomDownsample', 'bloomUpsample']));
         expect(programsFor(use)).not.toContain('dofGather');
     });
 
     it('still finds the settings with no effect of their own by their name', () => {
         const use = createProgramUsage();
-        usageFromScriptSources(['Game.updateRenderSettings({ localExposureEnabled: true })'], use);
+        usageFromScriptSources(['App.updateRenderSettings({ localExposureEnabled: true })'], use);
         expect(programsFor(use)).toEqual(expect.arrayContaining(['localExposureLum', 'localExposureDown']));
     });
 });

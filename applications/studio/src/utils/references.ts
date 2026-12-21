@@ -1,4 +1,4 @@
-import { Scene, CameraNode, isDerivedTextureId, isInlineTilesetId, isBuiltinTextureId, particleSystemReferences, allTerrainFoliageRules, isAssetRef } from 'cleo'
+import { Scene, CameraNode, isCameraType, type Material, isDerivedTextureId, isInlineTilesetId, isBuiltinTextureId, particleSystemReferences, allTerrainFoliageRules, isAssetRef, SpriteEffectNode, spriteEffectTextureIds, parseSpriteEffect, isVideoTextureId, videoIdOfTexture } from 'cleo'
 import type { AssetFieldKind } from 'cleo'
 import { getNodeMaterial, getMaterialIdsOf, MaterialAsset } from './materials'
 import { getScreenMaterialIds } from './screenMaterials'
@@ -93,6 +93,12 @@ export function collectSceneTextureIds(
       }
       collectFoliageLayerTextureIds(terrain.foliage, set)
     }
+    // An Element Model's materials by element type (their embedded copies).
+    for (const node of scene.nodes)
+      for (const m of elementTypeMaterials(node)) for (const id of m.textures.values()) if (!isDerivedTextureId(id)) set.add(id)
+    // A Skybox's panorama.
+    const sky = scene.skybox as { panoramaId?: string | null } | null
+    if (sky?.panoramaId) set.add(sky.panoramaId)
     // A weather volume's snow material (its embedded copy): the landscape draws its maps.
     // And its falling rain or snow's sprite sheet (the engine's own sprites are not assets).
     for (const w of scene.weatherVolumes ?? []) {
@@ -133,6 +139,8 @@ export function collectSceneTextureIds(
     for (const pn of scene.particleSystems ?? []) {
       if (pn.isEditorOwned) continue
       for (const id of particleSystemReferences(pn.system).textures) set.add(id)
+      // A sprite effect's stain draws from a decal the system does not name.
+      if (pn instanceof SpriteEffectNode) for (const id of spriteEffectTextureIds(pn.effect)) set.add(id)
     }
     // A script field's texture (`icon: Texture`).
     collectFieldAssetIds(scene, 'texture', set)
@@ -144,7 +152,7 @@ export function collectSceneTextureIds(
  * Every texture id a SERIALIZED scene tree references — what a published build actually needs. Driven off
  * the scenes, not the asset libraries, so a publish ships what is used rather than everything imported.
  *
- * Deliberately BROAD: an extra texture wastes a few KB, a missing one ships a broken game. Two passes:
+ * Deliberately BROAD: an extra texture wastes a few KB, a missing one ships a broken application. Two passes:
  *  1. a generic deep walk over every `textures` slot→id map, catching the indirect cases (a camera's
  *     inline `screenMaterials`, a CustomMaterial's sampler2D uniforms, terrain layer base surfaces);
  *  2. the terrain fields that are NOT inside a `textures` map: `displacementMap` and each foliage rule's
@@ -174,15 +182,18 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
     for (const key of lightingKeys)
       if (typeof spriteTileset?.[key] === 'string' && spriteTileset[key]) set.add(spriteTileset[key])
     // A uiImage's texture id sits on its `ui` payload, not in a `textures` map. Missing it packs no
-    // texture and the published game's UI images come back blank with nothing logged.
+    // texture and the published application's UI images come back blank with nothing logged.
     if (typeof n?.ui?.textureId === 'string' && n.ui.textureId) set.add(n.ui.textureId)
     // A particle node's sprite textures sit on each embedded emitter's renderer, not in a `textures` map.
-    // Missing them ships an effect whose billboards sample nothing — silently, in the published game only.
+    // Missing them ships an effect whose billboards sample nothing — silently, in the published application only.
     for (const e of n?.particleSystem?.system?.emitters ?? []) {
       for (const id of [e?.render?.textureId, e?.render?.normalTextureId, e?.render?.ormTextureId,
                         e?.render?.sixWayPositiveTextureId, e?.render?.sixWayNegativeTextureId])
         if (typeof id === 'string' && id && !isBuiltinTextureId(id)) set.add(id)
     }
+    // A sprite effect's atlas, lighting maps and stain, on its embedded effect.
+    if (n?.type === 'spriteEffect' && n.spriteEffect?.effect)
+      for (const id of spriteEffectTextureIds(parseSpriteEffect(n.spriteEffect.effect))) set.add(id)
     // A placed model's far impostor (a LOD group's `impostor`): its atlas and normals, bare ids.
     if (n?.type === 'lodGroup' && n.impostor)
       for (const id of [n.impostor.textureId, n.impostor.normalId]) if (typeof id === 'string' && id) set.add(id)
@@ -192,6 +203,9 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
     // A weather volume's falling rain or snow draws its sprite sheet from a bare texture id too.
     const weatherSprite = n?.weather?.precipitationSprite?.textureId
     if (typeof weatherSprite === 'string' && weatherSprite && !isBuiltinTextureId(weatherSprite)) set.add(weatherSprite)
+    // A Skybox showing a panorama names it by a bare id (its faces, when it has them, are base64 in the scene).
+    const panorama = n?.type === 'skybox' ? n.skybox?.panoramaId : undefined
+    if (typeof panorama === 'string' && panorama) set.add(panorama)
     for (const child of n?.children ?? []) walkTilesets(child)
   }
   walkTilesets(node)
@@ -247,12 +261,14 @@ export function collectSceneMaterialIds(scene: Scene | null | undefined): Set<st
       // Every submesh's link: a merged model's second material is referenced by nothing else, and the
       // scalar link covers slot 0 only.
       for (const id of getMaterialIdsOf(node)) if (id) set.add(id)
-      if (node.nodeType === 'camera')
+      if (isCameraType(node.nodeType))
         for (const sid of getScreenMaterialIds(node as CameraNode)) set.add(sid)
     }
     // A weather volume draws its snow with a copy of a Material asset.
     for (const w of scene.weatherVolumes ?? [])
       if (typeof w.snowMaterialId === 'string' && w.snowMaterialId) set.add(w.snowMaterialId)
+    // An Element Model draws an element type with a copy of a Material asset.
+    for (const node of scene.nodes) for (const id of elementTypeMaterialIds(node)) set.add(id)
     // A landscape material's slots take their surfaces from Material assets, and the landscape embeds
     // those landscape materials: a material used only as a rock slot is still used by this scene.
     for (const ln of scene.landscapes) {
@@ -307,14 +323,14 @@ export function collectReferencedTemplateIds(scene: Scene | null | undefined): S
 }
 
 /**
- * Template asset ids the scene's Player Spawns make their players from. NOT placed templates: kept out of
+ * Template asset ids the scene's Start Points make their players from. NOT placed templates: kept out of
  * {@link collectReferencedTemplateIds}, which decides what the shader warm-up skips as already drawn.
  */
-export function collectPlayerSpawnTemplateIds(scene: Scene | null | undefined): Set<string> {
+export function collectStartPointTemplateIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
   if (scene) {
     for (const node of scene.nodes) {
-      const id = node.nodeType === 'playerSpawn' ? (node as unknown as { templateId?: string | null }).templateId : null
+      const id = node.nodeType === 'startPoint' ? (node as unknown as { templateId?: string | null }).templateId : null
       if (id) set.add(id)
     }
   }
@@ -386,6 +402,58 @@ export function collectReferencedLandscapeGeometryIds(scene: Scene | null | unde
   return set
 }
 
+/**
+ * POINT CLOUD asset ids a scene's Point Cloud nodes show. A node names its asset by id and copies nothing of it (the
+ * payload is read from the scan store as the camera needs it), so the link is the whole relationship.
+ */
+export function collectReferencedPointCloudIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.pointClouds ?? []) if (node.pointCloudId && !node.isEditorOwned) set.add(node.pointCloudId)
+  return set
+}
+
+/** GAUSSIAN SPLATS asset ids a scene's Gaussian Splats nodes show (linked by id, like a point cloud). */
+export function collectReferencedSplatIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.splatNodes ?? []) if (node.splatsId && !node.isEditorOwned) set.add(node.splatsId)
+  return set
+}
+
+/** VOLUME SCAN asset ids a scene's Volume Scan nodes show (linked by id, like a point cloud), their sequences' too. */
+export function collectReferencedVolumeScanIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.volumeScanNodes ?? []) {
+    if (node.isEditorOwned) continue
+    if (node.volumeId) set.add(node.volumeId)
+    for (const id of node.volumeSequence) if (id) set.add(id)
+  }
+  return set
+}
+
+/**
+ * VIDEO asset ids a scene plays or shows: its Video and UI Video nodes' videos, and every video a material slot (or any
+ * other texture slot the scene reads) names as its texture, `video:<id>`. Linked by id: nothing of the video is copied.
+ */
+export function collectReferencedVideoIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  if (!scene) return set
+  for (const node of scene.nodes) {
+    if (node.isEditorOwned || node.nodeType !== 'video') continue
+    const id = (node as unknown as { videoId?: string | null }).videoId
+    if (id) set.add(id)
+  }
+  for (const node of scene.uiNodes) {
+    if (node.nodeType !== 'uiVideo') continue
+    const id = (node as unknown as { videoId?: string | null }).videoId
+    if (id) set.add(id)
+  }
+  for (const textureId of collectSceneTextureIds(scene)) {
+    const id = videoIdOfTexture(textureId)
+    if (id) set.add(id)
+  }
+  return set
+}
+
 /** DIALOGUE asset ids a scene's Dialogue nodes link (each embeds a copy; this is about the links). */
 export function collectReferencedDialogueIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -402,7 +470,7 @@ export function collectReferencedMusicIds(scene: Scene | null | undefined): Set<
 
 /**
  * SOUND SURFACE asset ids a scene names: what its colliders, water and Footsteps nodes are made of, and its
- * landscapes' surfaces. Named by id, never copied: the game resolves them through the surface library.
+ * landscapes' surfaces. Named by id, never copied: the application resolves them through the surface library.
  */
 export function collectReferencedSurfaceIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -420,7 +488,7 @@ export function collectReferencedSurfaceIds(scene: Scene | null | undefined): Se
 
 /**
  * FACE asset ids a scene names: the face each placed model's morphs follow (`faceAsset` on its root) and the one each
- * Face node uses. Named by id, never copied: the game resolves them through the face library.
+ * Face node uses. Named by id, never copied: the application resolves them through the face library.
  */
 export function collectReferencedFaceIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -441,6 +509,14 @@ export function collectReferencedFaceIds(scene: Scene | null | undefined): Set<s
  * entries the scene still points at. Editor-owned nodes are skipped — the particle tab's preview node is
  * never linked, but nothing Studio put in a scene may count as the scene using an asset.
  */
+export function collectReferencedSpriteEffectIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.particleSystems ?? [])
+    if (node instanceof SpriteEffectNode && node.spriteEffectId && !node.isEditorOwned) set.add(node.spriteEffectId)
+  return set
+}
+
+/** PARTICLE SYSTEM asset ids a scene references (see the note above {@link collectReferencedSpriteEffectIds}'s twin). */
 export function collectReferencedParticleSystemIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
   for (const node of scene?.particleSystems ?? []) {
@@ -594,7 +670,7 @@ export function collectPublishedSoundIds(node: any, set: Set<string>): void {
 
 /**
  * GI Volume bake ids named by a SERIALIZED node tree (`giVolume.bakeId`), walked recursively into `set`:
- * the bakes a published game carries.
+ * the bakes a published application carries.
  */
 export function collectGiBakeIds(node: any, set: Set<string>): void {
   if (!node || typeof node !== 'object') return
@@ -691,14 +767,18 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 3: a weather volume's rain or snow sprite sheet (its texture, and the tileset it was cut from).
 // 4: sequence links (`sequenceIds`).
 // 5: the assets script fields hold (`skin: Material`, `icon: Texture`, `hit: Sound`, `tiles: Tileset`).
-// 6: the templates Player Spawns make (`playerSpawnTemplateIds`).
+// 6: the templates Start Points make (`playerSpawnTemplateIds`).
 // 7: sound surface links (`surfaceIds`).
 // 8: music links (`musicIds`).
 // 9: dialogue links (`dialogueIds`).
 // 10: sprite animation links (`spriteAnimIds`).
 // 11: landscape links to Landscape Geometry (`landscapeGeometryIds`).
 // 12: face links (`faceIds`): placed models' faces and Face nodes' assets.
-export const SCENE_REFS_VERSION = 12
+// 13: sprite effect links (`spriteEffectIds`).
+// 14: scan links (`pointCloudIds`, `splatIds`): what Point Cloud and Gaussian Splats nodes show.
+// 15: volume scan links (`volumeScanIds`).
+// 16: video links (`videoIds`): Video and UI Video nodes, and `video:<id>` texture slots, which `textureIds` leaves out.
+export const SCENE_REFS_VERSION = 16
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -727,11 +807,12 @@ export function buildSceneRefs(
     materialIds: [...collectSceneMaterialIds(scene)],
     modelIds: [...modelIds],
     templateIds: [...collectReferencedTemplateIds(scene)],
-    playerSpawnTemplateIds: [...collectPlayerSpawnTemplateIds(scene)],
+    playerSpawnTemplateIds: [...collectStartPointTemplateIds(scene)],
     terrainMaterialIds: [...collectReferencedTerrainMaterialIds(scene)],
     tilesetIds: [...collectReferencedTilesetIds(scene)],
     aiBrainIds: [...collectReferencedAiBrainIds(scene)],
     particleSystemIds: [...collectReferencedParticleSystemIds(scene)],
+    spriteEffectIds: [...collectReferencedSpriteEffectIds(scene)],
     sequenceIds: [...collectReferencedSequenceIds(scene)],
     surfaceIds: [...collectReferencedSurfaceIds(scene)],
     faceIds: [...collectReferencedFaceIds(scene)],
@@ -739,6 +820,10 @@ export function buildSceneRefs(
     dialogueIds: [...collectReferencedDialogueIds(scene)],
     spriteAnimIds: [...collectReferencedSpriteAnimIds(scene)],
     landscapeGeometryIds: [...collectReferencedLandscapeGeometryIds(scene)],
+    pointCloudIds: [...collectReferencedPointCloudIds(scene)],
+    splatIds: [...collectReferencedSplatIds(scene)],
+    volumeScanIds: [...collectReferencedVolumeScanIds(scene)],
+    videoIds: [...collectReferencedVideoIds(scene)],
     scriptIds: [...collectReferencedScriptIds(scene)],
     animationFieldIds: [...collectReferencedAnimationFieldIds(scene)],
     animControllerIds: [...collectReferencedAnimControllerIds(scene)],
@@ -746,7 +831,8 @@ export function buildSceneRefs(
     poseAssetIds: [...collectReferencedPoseAssetIds(scene)],
     // The LUT and the lens-dirt mask live in RenderSettings, where no node walk can reach them. They were
     // never recorded at save time before, so a scene's grading LUT looked orphaned once the scene closed.
-    textureIds: [...collectSceneTextureIds(scene, [settings?.colorGradingLut, settings?.lensDirtTexture])],
+    // A slot showing a video names `video:<id>`, a texture with no bytes of its own: the video is in `videoIds`.
+    textureIds: [...collectSceneTextureIds(scene, [settings?.colorGradingLut, settings?.lensDirtTexture])].filter(id => !isVideoTextureId(id)),
     // Kept separate from `modelIds` so the viewer can say WHY a model is referenced — placed as a node, or
     // scattered as foliage. They are genuinely different relationships.
     foliageModelIds: [...collectSceneFoliageModelIds(scene)],
@@ -770,6 +856,8 @@ export type SceneRefsShape = {
   tilesetIds: string[]
   aiBrainIds: string[]
   particleSystemIds: string[]
+  /** Absent in refs from before sprite effects (version < 13). */
+  spriteEffectIds?: string[]
   sequenceIds: string[]
   surfaceIds: string[]
   faceIds: string[]
@@ -777,6 +865,13 @@ export type SceneRefsShape = {
   dialogueIds: string[]
   spriteAnimIds: string[]
   landscapeGeometryIds: string[]
+  /** Absent in refs from before scans (version < 14). */
+  pointCloudIds?: string[]
+  splatIds?: string[]
+  /** Absent in refs from before volume scans (version < 15). */
+  volumeScanIds?: string[]
+  /** Absent in refs from before videos (version < 16). */
+  videoIds?: string[]
   textureIds: string[]
   scriptIds: string[]
   animationFieldIds: string[]
@@ -787,4 +882,18 @@ export type SceneRefsShape = {
   soundSampleIds: string[]
   audioSourceIds: string[]
   foliageModelIds: string[]
+}
+
+/** What an Element Model node draws its element types with (its own copies), or nothing for any other node. */
+function elementTypeMaterials(node: unknown): Material[] {
+  const model = node as { nodeType?: string; typeMaterialTypes?: string[]; typeMaterial?: (t: string) => Material | null }
+  if (model?.nodeType !== 'elementModel' || !Array.isArray(model.typeMaterialTypes) || !model.typeMaterial) return []
+  return model.typeMaterialTypes.map(t => model.typeMaterial!(t)).filter((m): m is Material => !!m)
+}
+
+/** The Material assets an Element Model node's element types are drawn with copies of. */
+function elementTypeMaterialIds(node: unknown): string[] {
+  const model = node as { nodeType?: string; typeMaterialTypes?: string[]; typeMaterialAssetId?: (t: string) => string | null }
+  if (model?.nodeType !== 'elementModel' || !Array.isArray(model.typeMaterialTypes) || !model.typeMaterialAssetId) return []
+  return model.typeMaterialTypes.map(t => model.typeMaterialAssetId!(t)).filter((id): id is string => !!id)
 }

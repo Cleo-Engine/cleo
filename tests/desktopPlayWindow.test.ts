@@ -7,14 +7,14 @@ import { createRequire } from 'module';
 /**
  * Play in window, pinned at the desktop shell's seams.
  *
- * The game window is a BrowserWindow the main process creates (applications/app-kit/desktop/playWindow.js),
+ * The application window is a BrowserWindow the main process creates (applications/app-kit/desktop/playWindow.js),
  * opened and closed by Studio through the preload (`cleoDesktop.play`) and the typed view of it
  * (applications/studio/src/features/playWindow/desktopPlay.ts). Four files have to agree on channel names
  * across two process boundaries and a contextBridge, and nothing throws when they stop agreeing: an invoke
  * to a channel nobody handles rejects into a `.catch`, and Play quietly opens nothing.
  *
  * The two properties the window exists for are pinned too: it gets NO preload (Studio's file-system IPC
- * must stay out of reach of game scripts) and it is created by the main process, never by `window.open`
+ * must stay out of reach of application scripts) and it is created by the main process, never by `window.open`
  * (which would keep it in Studio's renderer process).
  */
 
@@ -60,7 +60,7 @@ describe('the desktop play window', () => {
     expect(create).toContain('contextIsolation: true');
     expect(create).toContain('nodeIntegration: false');
     expect(create).not.toMatch(/\bpreload\s*:/);
-    // The page is always the game page of the app's own origin, whatever the renderer sent.
+    // The page is always the application page of the app's own origin, whatever the renderer sent.
     expect(PLAY).toContain('`${appOrigin()}/play.html`');
     expect(PLAY).toMatch(/SESSION_ID\.test\(sessionId\)/);
   });
@@ -115,7 +115,7 @@ describe('the desktop play window', () => {
 });
 
 /**
- * The script debugger's relay (playDebugger.js): Studio drives the game window over the DevTools
+ * The script debugger's relay (playDebugger.js): Studio drives the application window over the DevTools
  * protocol through the main process, which only it can do. The same three-file agreement as above, plus
  * what the relay lets through in each direction.
  */

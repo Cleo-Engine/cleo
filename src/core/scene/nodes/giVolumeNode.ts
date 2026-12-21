@@ -158,6 +158,8 @@ export class GIVolumeNode extends Node {
     public occlusion: OcclusionMapSettings;
     /** True once the static geometry the capture saw has changed (or nothing was captured yet). */
     private _captureRequested = true;
+    /** True when someone asked for a capture from scratch (requestCapture), not just a first one. */
+    private _freshCaptureRequested = false;
     private readonly _invScratch = mat4.create();
     private readonly _gridScratch = mat4.create();
     private readonly _distScratch = vec3.create();
@@ -273,10 +275,15 @@ export class GIVolumeNode extends Node {
 
     /** Whether the capture must be taken again: nothing captured yet, or the grid or what it sees changed. */
     public get captureRequested(): boolean { return this._captureRequested; }
-    /** Ask for a fresh capture (Studio's Bake button, a static-geometry change). */
-    public requestCapture(): void { this._captureRequested = true; }
+    /**
+     * Whether the capture was asked for from scratch (Studio's Capture again): neither a saved bake nor a capture the
+     * renderer kept from before may stand in for it. A new volume's first capture is not one.
+     */
+    public get freshCaptureRequested(): boolean { return this._freshCaptureRequested; }
+    /** Ask for a fresh capture (Studio's Capture again, a static-geometry change). */
+    public requestCapture(): void { this._captureRequested = true; this._freshCaptureRequested = true; }
     /** The renderer took the capture. */
-    public markCaptured(): void { this._captureRequested = false; }
+    public markCaptured(): void { this._captureRequested = false; this._freshCaptureRequested = false; }
 
     // --- Geometry ---
 

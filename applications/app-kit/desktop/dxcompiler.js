@@ -5,7 +5,7 @@
 // against 11 s with DXC, and FXC's results for the big lit shaders (water, GI radiance, volumetric fog) were never
 // served from the cache, so every launch paid ~85 s again; with DXC a second launch compiled nothing. Electron 45's
 // runtime ships the DLL (Electron 31's did not). Each Windows build checks it is there after packaging (Studio's
-// afterPack.js, a game's installer in main.js) and copies it in from a known Electron folder if it is not.
+// afterPack.js, an application's installer in main.js) and copies it in from a known Electron folder if it is not.
 
 const fs = require('fs');
 const path = require('path');

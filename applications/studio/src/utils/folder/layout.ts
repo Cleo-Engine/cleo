@@ -6,6 +6,8 @@
 //   Derived/                      records that ship but have no explorer entry (LOD twins)
 //   Blobs/ab/<sha256>.bin         content-addressed payloads, shared project-wide
 //   Baked/<bakeId>.bake           GI and water bakes
+//   Scans/<assetId>.cgpts|.cgspl|.cgvol|.cgvid  scan payloads: a point cloud's octree, a splat capture's parts, a
+//                                 volume scan's voxels, a video's file as it was imported
 //   .cleo/                        regenerable, never committed
 //
 // The VFS path <-> file mapping is BIJECTIVE on every platform: a segment is %-encoded where a file system
@@ -17,6 +19,7 @@
 // Pure: no DOM, engine or Electron. Runs in the project worker and in Node tests.
 
 import { AUDIO_EXTS, KIND_EXT, kindOfExt, type AssetKind } from '../vfs'
+import { SCAN_FILE_EXT, type ScanKind } from '../scanAssets'
 
 export const PROJECT_FILE = 'project.cleo'
 export const SETTINGS_REL = 'ProjectSettings/settings.json'
@@ -27,12 +30,13 @@ export const ASSETS_DIR = 'Assets'
 export const DERIVED_DIR = 'Derived'
 export const BLOBS_DIR = 'Blobs'
 export const BAKED_DIR = 'Baked'
+export const SCANS_DIR = 'Scans'
 export const META_EXT = '.meta'
 export const SCRIPT_FILE_EXT = '.ts'
 export const BAKE_EXT = '.bake'
 
 /** Top-level folders Studio owns and watches. Everything else at the root is tooling or the user's. */
-export const WATCHED_DIRS = [ASSETS_DIR, 'ProjectSettings', DERIVED_DIR, BLOBS_DIR, BAKED_DIR] as const
+export const WATCHED_DIRS = [ASSETS_DIR, 'ProjectSettings', DERIVED_DIR, BLOBS_DIR, BAKED_DIR, SCANS_DIR] as const
 
 /** The image extensions a file dropped into Assets/ is read as. Matches the explorer's upload router. */
 export const IMAGE_FILE_EXTS = ['.png', '.jpg', '.jpeg', '.bmp', '.tga', '.webp', '.tiff', '.gif', '.ktx2', '.hdr', '.exr', '.avif'] as const
@@ -167,6 +171,23 @@ export function bakeIdOfRel(rel: string): string | null {
 }
 
 /**
+ * A scan asset's payload in a folder: 'Scans/<id>.cgpts' (a point cloud), '.cgspl' (Gaussian splats), '.cgvol' (a
+ * volume scan) or '.cgvid' (a video's file, byte for byte as it was imported). Named by the asset's id, as a bake is:
+ * the asset's record, which the explorer names, is its `.pointcloud`, `.splats`, `.volumescan` or `.video` file in
+ * Assets/.
+ */
+export const scanRel = (id: string, kind: ScanKind): string => `${SCANS_DIR}/${encodeSegment(id)}${SCAN_FILE_EXT[kind]}`
+
+const SCAN_KIND_OF_EXT = new Map(Object.entries(SCAN_FILE_EXT).map(([kind, ext]) => [ext, kind as ScanKind]))
+
+/** The scan a 'Scans/' file holds the payload of, or null when the rel is not one. */
+export function scanOfRel(rel: string): { id: string; kind: ScanKind } | null {
+  const m = /^Scans\/([^/]+)(\.[a-z]+)$/.exec(rel)
+  const kind = m ? SCAN_KIND_OF_EXT.get(m[2]) : undefined
+  return m && kind ? { id: decodeSegment(m[1]), kind } : null
+}
+
+/**
  * A record that ships but has no explorer entry (a LOD level's downscaled texture) lives in Derived/,
  * named by its id. `ext` is the byte file's real extension, or the kind's virtual one.
  */
@@ -177,7 +198,7 @@ export function derivedRel(kind: AssetKind, id: string, ext: string): string {
 /** What a project-relative path is to Studio. */
 export type RelRole =
   | 'project' | 'settings' | 'input' | 'audio'
-  | 'asset' | 'derived' | 'meta' | 'blob' | 'bake'
+  | 'asset' | 'derived' | 'meta' | 'blob' | 'bake' | 'scan'
   | 'other'
 
 export function roleOfRel(rel: string): RelRole {
@@ -188,6 +209,7 @@ export function roleOfRel(rel: string): RelRole {
   const top = rel.slice(0, rel.indexOf('/'))
   if (top === BLOBS_DIR) return hashOfBlobRel(rel) ? 'blob' : 'other'
   if (top === BAKED_DIR) return bakeIdOfRel(rel) !== null ? 'bake' : 'other'
+  if (top === SCANS_DIR) return scanOfRel(rel) ? 'scan' : 'other'
   if (top === ASSETS_DIR || top === DERIVED_DIR) {
     if (isMetaRel(rel)) return 'meta'
     return top === ASSETS_DIR ? 'asset' : 'derived'
@@ -196,14 +218,14 @@ export function roleOfRel(rel: string): RelRole {
 }
 
 /**
- * Whether a file is the project's binary data rather than text: a blob, a bake, or the bytes of an image or a
+ * Whether a file is the project's binary data rather than text: a blob, a bake, a scan, or the bytes of an image or a
  * sound (in Assets/, or a LOD twin in Derived/, which is named by its id and so needs no extension). Every
  * `.meta`, record, scene and script is text. What a repository can keep out of git (the shipped examples keep
  * these in a release, not in the repo).
  */
 export function isDataRel(rel: string, kind?: AssetKind | null): boolean {
   const role = roleOfRel(rel)
-  if (role === 'blob' || role === 'bake') return true
+  if (role === 'blob' || role === 'bake' || role === 'scan') return true
   if (role === 'derived') return !rel.toLowerCase().endsWith(KIND_EXT.texture)
   if (role !== 'asset') return false
   const k = kind ?? kindOfFileName(nameOfRel(rel))

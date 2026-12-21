@@ -11,7 +11,7 @@ import { DeleteIcon, ExportIcon, ImportIcon, PlayEditorIcon, PlayWindowIcon } fr
 import { PLAY_SAVES_DB, playSaveStore } from './playSaves'
 import { exportFileName, formatPlayTime, formatSavedAt, formatSize, importSlot, parseImportedSave, previewJson } from './savesModel'
 
-// The Saves panel: this project's Play saves (what SaveGame wrote while the game played here, in Studio
+// The Saves panel: this project's Play saves (what Saves wrote while the application played here, in Studio
 // or in a window), newest first, with the selected one's document beside them (under them, in a narrow panel: the
 // tab after the Add palettes on the left rail). From here a save can be played from, exported as a .cleosave file,
 // imported, or deleted. Documented in docs/studio/saves.md.
@@ -56,7 +56,8 @@ export default function SavesPanel() {
 
   useEffect(() => { void refresh() }, [refresh])
 
-  // Every write and delete is announced (the game's store, in this page or a game window's): the list keeps up.
+  // Every write and delete is announced (the application's store, in this page or an application window's): the list
+  // keeps up.
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(SAVES_CHANNEL)
@@ -82,7 +83,7 @@ export default function SavesPanel() {
     if (!selected || running) return
     if (inWindow) {
       // The window opens inside this click, as Play's does (a web popup needs the click's activation).
-      const title = projectSettings.publish.title.trim() || 'Cleo Game'
+      const title = projectSettings.publish.title.trim() || 'Cleo App'
       windowPlay().start(() => buildWindowPlayData({ fromSlot: selected }), { width: projectSettings.publish.width, height: projectSettings.publish.height, title })
     } else {
       void startPlayFromSave(selected)
@@ -123,7 +124,7 @@ export default function SavesPanel() {
 
   const deleteAll = async () => {
     if (!rows.length) return
-    if (!await confirmDialog({ title: `Delete all ${rows.length} Play saves?`, message: 'Every save this project\'s games wrote while playing in Studio is removed. Saves in published games are not touched.', confirmLabel: 'Delete all', tone: 'danger' })) return
+    if (!await confirmDialog({ title: `Delete all ${rows.length} Play saves?`, message: 'Every save this project\'s applications wrote while playing in Studio is removed. Saves in published applications are not touched.', confirmLabel: 'Delete all', tone: 'danger' })) return
     for (const row of rows) await store.delete(row.slot)
     await refresh()
   }
@@ -151,7 +152,7 @@ export default function SavesPanel() {
       </div>
 
       {rows.length === 0
-        ? <div className='p-3 text-ui-sm text-dim'>No saves yet. A game saves with <code>SaveGame.save()</code> while it plays, and its saves appear here.</div>
+        ? <div className='p-3 text-ui-sm text-dim'>No saves yet. An application saves with <code>Saves.save()</code> while it plays, and its saves appear here.</div>
         : <div className={cn('flex min-h-0 flex-1', stacked && 'flex-col')}>
             <div className='min-h-0 min-w-0 flex-1 overflow-auto'>
               <table className='w-full border-collapse text-ui'>

@@ -38,7 +38,7 @@ export function useSurfaceEditor(deps: {
     return asset
   }
 
-  /** Persist an edited surface (the game's library follows the Studio one). */
+  /** Persist an edited surface (the application's library follows the Studio one). */
   const saveSurface = (asset: SurfaceAsset) => {
     updateSurface(asset.id, asset)
     surfacesRef.current = surfacesRef.current.map(s => (s.id === asset.id ? asset : s))

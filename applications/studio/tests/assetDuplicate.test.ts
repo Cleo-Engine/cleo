@@ -59,7 +59,7 @@ describe('the asset explorer Duplicate', () => {
 
   it('makes nothing inside an asset source: the copy lands in the game', () => {
     expect(planDuplicate(VFS, ['/Poly Haven/Models/Stool/Stool.model'], OPTS).copies[0].path).toBe('/Props/Stool.model')
-    // Browsing inside the source itself: the game's root.
+    // Browsing inside the source itself: the application's root.
     const inside = { ...OPTS, landing: '/Poly Haven/Models' }
     expect(planDuplicate(VFS, ['/Poly Haven/Models/Stool'], inside).folders).toEqual(['/Stool'])
   })

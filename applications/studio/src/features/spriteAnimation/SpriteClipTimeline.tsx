@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isTextEntryEvent } from 'cleo'
 import { cn } from '@cleo/app-kit/ui'
-import { TimeRuler, fitZoom, startPointerDrag, zoomStep } from '@cleo/app-kit/timeline'
+import { TimeRuler, fitZoom, startPointerDrag, useTimelineNavigation, zoomStep } from '@cleo/app-kit/timeline'
 import {
   frameAtTime, frameStarts, insertFrames, moveFrames, patchFrames, removeFrames,
 } from '../../utils/spriteClipEdits'
@@ -11,7 +11,7 @@ import { useSpriteAnim } from './SpriteAnimContext'
 // The selected clip's frames along time, each as wide as it stays on screen. Click a frame to see it (the preview
 // pauses on it; Ctrl adds, Shift extends), drag it to reorder, drag its right edge to change how long it shows (whole
 // frames of the clip's rate; Ctrl for any time). The ruler scrubs. Delete, Ctrl+D, Ctrl+A and the arrows work while
-// the strip has focus.
+// the strip has focus. The wheel zooms about the pointer; a right-drag, a sideways wheel or Shift + wheel scrolls.
 
 const GUTTER = 8
 const RULER_H = 22
@@ -48,6 +48,29 @@ export default function SpriteClipTimeline() {
   // The playhead, moved every frame without a render.
   const live = useRef({ clip, starts, pps })
   live.current = { clip, starts, pps }
+
+  // The wheel zooms about the pointer (the time under it stays under it, once the strip is laid out at the new zoom),
+  // a right-drag pans. Several wheel events can come before the render: the time under the pointer is the first one's.
+  const zoomAnchor = useRef<{ t: number; x: number } | null>(null)
+  useTimelineNavigation(scrollRef, {
+    zoom: (deltaY, clientX) => {
+      const el = scrollRef.current
+      if (!el) return
+      const { pps: z } = live.current
+      const x = clientX - el.getBoundingClientRect().left
+      const next = zoomStep(z, deltaY)
+      if (next === z) return
+      zoomAnchor.current = { t: zoomAnchor.current?.t ?? (x + el.scrollLeft - GUTTER) / z, x }
+      live.current = { ...live.current, pps: next }
+      setZoom(next)
+    },
+    pan: dx => { if (scrollRef.current) scrollRef.current.scrollLeft += dx },
+  }, !!asset && !!clip)
+  useLayoutEffect(() => {
+    const el = scrollRef.current, a = zoomAnchor.current
+    zoomAnchor.current = null
+    if (el && a) el.scrollLeft = Math.max(0, GUTTER + a.t * pps - a.x)
+  }, [pps])
   useEffect(() => {
     let raf = 0
     const tick = () => {
@@ -199,26 +222,13 @@ export default function SpriteClipTimeline() {
     e.stopPropagation()
   }
 
-  const onWheel = (e: React.WheelEvent) => {
-    const el = scrollRef.current
-    if (!el) return
-    if (e.ctrlKey) {
-      // Zoom about the pointer: the time under it stays under it.
-      const rect = el.getBoundingClientRect()
-      const t = (e.clientX - rect.left + el.scrollLeft - GUTTER) / pps
-      const next = zoomStep(pps, e.deltaY)
-      setZoom(next)
-      requestAnimationFrame(() => { el.scrollLeft = Math.max(0, GUTTER + t * next - (e.clientX - rect.left)) })
-    } else if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY
-  }
-
   // The frame boxes fill the strip under the ruler; a tile fits in each between its number and its marks.
   const thumb = Math.max(16, view.h - RULER_H - 8 - 24)
   return (
     <div className='h-full flex flex-col min-h-0'>
       <div ref={scrollRef} className='relative flex-1 min-h-0 overflow-x-auto overflow-y-hidden outline-none focus-visible:ring-1 focus-visible:ring-highlight'
-        data-strip tabIndex={0} onKeyDown={onKeyDown} onWheel={onWheel}
-        onPointerDown={e => { if (e.target === e.currentTarget) selectFrames([]) }}>
+        data-strip tabIndex={0} onKeyDown={onKeyDown}
+        onPointerDown={e => { if (e.target === e.currentTarget && e.button === 0) selectFrames([]) }}>
         <div className='relative h-full' style={{ width: contentW }}>
           <TimeRuler from={0} to={contentW / pps} pxPerSec={pps} gutter={GUTTER} height={RULER_H} onPointerDown={onRulerDown}
             format={t => `${+t.toFixed(2)}s`} />

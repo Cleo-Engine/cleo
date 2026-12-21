@@ -92,10 +92,36 @@ export function restructureRefusal(node: Node): string | null {
 /**
  * What a click on `node` in the viewport selects in the scene: the copy it is locked inside of (its root), or the node
  * itself when it is free or inside a copy whose children are editable.
+ *
+ * A second click goes inside: while `selected` is that copy, or a node inside it, the click selects `node` itself, so a
+ * copy's parts can be looked at (their properties read-only) without opening the copy for editing. The hover card asks
+ * the same, so it names the part a click would select.
  */
-export function pickTarget(node: Node): Node {
+export function pickTarget(node: Node, selected?: Node | null): Node {
+  // An Element Model's batch, or a part of a model read from a URL (never in the tree), picks the model.
+  if ((node.name.startsWith('__element_chunk__') || node.name.startsWith('__content_part__')) && node.parent) node = node.parent
   for (let n = node.parent; n; n = n.parent) {
-    if (n.getVariable(TEMPLATE_ID_VAR)) return hasEditableChildren(n) ? node : n
+    if (!n.getVariable(TEMPLATE_ID_VAR)) continue
+    if (hasEditableChildren(n)) return node
+    return selected && (selected === n || isWithin(selected, n)) ? node : n
   }
   return node
+}
+
+/** Whether `ancestor` is above `node`. */
+function isWithin(node: Node, ancestor: Node): boolean {
+  for (let p = node.parent; p; p = p.parent) if (p === ancestor) return true
+  return false
+}
+
+/**
+ * The placed copies whose locked insides the scene tree opens because `selected` is inside them: every copy above it
+ * whose children are not editable (a copy inside another, both). Its own root is not among them, unless it is inside
+ * another copy: a selected copy stays one row.
+ */
+export function lockedCopiesAround(selected: Node | null | undefined): Node[] {
+  const out: Node[] = []
+  for (let n = selected?.parent ?? null; n; n = n.parent)
+    if (n.getVariable(TEMPLATE_ID_VAR) && !hasEditableChildren(n)) out.push(n)
+  return out
 }

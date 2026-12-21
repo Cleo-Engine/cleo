@@ -2,7 +2,7 @@ import { addChildRefusal, hasEditableChildren, isLockedInCopy, restructureRefusa
 import { useCallback, useMemo, useRef } from 'react'
 import { Logger, Node, UINode, UIRootNode, isTextEntryEvent, type ColliderNode } from 'cleo'
 import { wrapInPanel, wrapRefusal } from '../../utils/uiWrap'
-import { DUPLICATE_OFFSET, shiftUIElements } from '../gameUi/uiArrange'
+import { DUPLICATE_OFFSET, shiftUIElements } from '../ui/uiArrange'
 
 /** UI elements are grouped in a Panel round them (uiWrap.ts), never under a plain node, which would end their layout. */
 const isUIElement = (n: Node) => n instanceof UINode && !(n instanceof UIRootNode)
@@ -35,7 +35,8 @@ import {
 } from '../../utils/templateEdits'
 import type { Template } from '../../utils/templates'
 import { actionTargets, selectSet } from './panelSelection'
-import { DeleteIcon, FrameIcon } from '../topbarIcons'
+import { DeleteIcon, ExportIcon, FrameIcon } from '../topbarIcons'
+import { exportNodesAsGlb } from '../export/exportActions'
 import { ColliderIcon, HiddenIcon, InstancedModelIcon, TemplateIcon, VisibleIcon } from './nodeIcons'
 import { isInstancedModel, mergePlan } from '../instancedModels/instancedModelOps'
 import { breakOutInstances, instancedActionHost, mergeIntoInstancedModel } from '../instancedModels/instancedActions'
@@ -122,7 +123,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   const ctx = useMemo((): OpContext | null => (treeRoot ? { treeRoot, sceneMode: !templateRootId } : null), [treeRoot, templateRootId])
   const maps = useMemo(() => ({ scripts }), [scripts])
 
-  const lockedWhy = isPlayMode ? 'Not while the game runs'
+  const lockedWhy = isPlayMode ? 'Not while the application runs'
     : editorMode === 'sequence' ? 'The Sequencer keys nodes; restructure them from the scene tab'
     : 'Only in a scene or a template'
 
@@ -583,7 +584,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     }
 
     const view: MenuEntry[] = [
-      item('Frame in viewport', <FrameIcon />, () => frameSelected(), isPlayMode ? 'Not while the game runs' : null, { shortcut: chordLabel('frame') }),
+      item('Frame in viewport', <FrameIcon />, () => frameSelected(), isPlayMode ? 'Not while the application runs' : null, { shortcut: chordLabel('frame') }),
       item(visible ? 'Hide' : 'Show', visible ? <HiddenIcon /> : <VisibleIcon />, () => setVisible(nodes, !visible), isRoot ? 'The root is always shown' : null,
         { shortcut: chordLabel('hide') }),
     ]
@@ -696,6 +697,9 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
           ...templateRows, ...scriptRows, { kind: 'separator' },
           item('Copy node path', <NodePathIcon />, () => copyPath(node), !one ? 'One node at a time' : isRoot ? 'The root has no path' : null,
             { title: 'Its name path from the root, as getChildByName reads it' }),
+          item('Export as glTF…', <ExportIcon />, () => void exportNodesAsGlb(isRoot ? node.children.filter(c => !c.isEditorOwned && !c.name.startsWith('__')) : nodes,
+            nodes.length === 1 ? node.name : 'selection', engine.assetLibs().materials), null,
+            { title: 'Save them and everything under them as a .glb, for another tool to open' }),
         ],
       },
     ]

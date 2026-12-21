@@ -3,11 +3,11 @@ import { GIZMO_HIDDEN_MODES } from './viewport/viewportClick';
 import type { EditorMode } from './engineContextTypes';
 import { Logger, isDefaultInputMap, isDefaultAudioProjectSettings } from "cleo";
 import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf, twoDOf } from "./options/projectSettings";
-import { gameIconFiles, type GameIconFiles } from "./publish/gameIcons";
+import { appIconFiles, type AppIconFiles } from "./publish/appIcons";
 import { splashFiles, type SplashFiles } from "./publish/splashFiles";
 import { useCleoEngine, KIND_LABEL } from "./EngineContext";
 import { useVfs } from "./assets/VfsContext";
-import { buildMultiSceneGameData, PublishCanceledError } from "./publish/buildMultiSceneGameData";
+import { buildMultiSceneAppData, PublishCanceledError } from "./publish/buildMultiSceneAppData";
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { publishWeb, publishDesktop, isDesktop } from "./publish/publishClient";
 import { collectPublishedAssetIds, creditsText, sourceCredits } from "./assetSources/credits";
@@ -16,13 +16,14 @@ import { openFolderDialog, openProjectInCodeEditor, showProjectFolder } from "./
 import { folderSession } from "./projectFolder/folderSession";
 import { LocationModal } from "./projectFolder/LocationField";
 import { installBundleToFolder } from "./projectFolder/openFolder";
-import { AddonSlot } from "./addons/AddonHost";
+import { AgentToggleSlot } from "./addons/AddonHost";
 import AddonsModal from "./addons/AddonsModal";
 import { importBundleJob } from "../workers/workerClient";
 import { exportBundle } from "../utils/bundleExport";
 import { applyBundleReplace, applyBundleMerge, applyBundleAsNewProject, IMPORT_WRITE_STEPS } from "../utils/bundleImport";
 import { beginLoad, useLoad, type LoadStepSpec } from "@cleo/app-kit/feedback/loadingStore";
 import { confirmDiscard, reloadDiscarding } from "./unloadGuard";
+import { flushRecovery } from "./recovery/recoveryJournal";
 import type { BundleData } from "../utils/bundle";
 import ImportBundleModal from "./dialogs/ImportBundleModal";
 import { startTask } from "@cleo/app-kit/feedback/progressStore";
@@ -52,11 +53,12 @@ import { openDocumentation } from "@cleo/app-kit/docs/viewer/DocsViewerHost";
 import { startWhatsThis } from "@cleo/app-kit/docs/whatsThis";
 import {
   SaveIcon, ImportIcon, ExportIcon, PublishIcon, ChevronDownIcon,
-  SpinnerIcon, CheckIcon, AlertIcon, LayoutIcon, ReloadIcon,
+  SpinnerIcon, LayoutIcon, ReloadIcon,
   PlayGlyph, SimulateGlyph, PauseGlyph, StopGlyph, RestartGlyph, PlayWindowIcon, PlayEditorIcon,
   FrameIcon, DeleteIcon, KeyboardIcon, InfoIcon, WebIcon, DesktopIcon, InstallerIcon, FeaturesIcon, AddonsIcon,
-  SavedViewsIcon, ScreenshotIcon,
+  SavedViewsIcon, ScreenshotIcon, OpenFolderIcon, RevealFolderIcon, CodeEditorIcon, ArchiveIcon,
 } from "./topbarIcons";
+import { ModelIcon } from "./sceneInspector/nodeIcons";
 import {
   SCREENSHOT_SIZES, screenshotBlocked, screenshotSizeFor, setScreenshotHeight, takeHighFidelityScreenshot,
   useScreenshotHeight, useScreenshotRunning,
@@ -81,6 +83,7 @@ import { usePlayTarget, writePlayTarget } from "./playWindow/playTarget";
 import { playBlockedReason } from "./playWindow/playGate";
 import ProjectsModal from "./projects/ProjectsModal";
 import { useProjectName } from "./projects/useProjectName";
+import { exportSceneAsGlb } from './export/exportActions';
 
 // One playback control. Same shape as ModeSelector's Segment / the viewport's gizmo toggle — a 25px
 // segment in a bordered, rounded group.
@@ -122,7 +125,7 @@ function Transport({ title, disabled, active, accent, activeClass, onClick, pair
 const LOGO = `${import.meta.env.BASE_URL}brand/logo.png`;
 
 export default function MenuBar() {
-  const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, editingTemplate, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, viewDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
+  const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, editingTemplate, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, spriteEffects, videoAssets, sceneDimension, viewDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
   const history = useHistory();
   // What the project's features allow (Project ▸ Features): the palette offers no mode or node of one left out.
   const features = useProjectFeatures();
@@ -202,7 +205,7 @@ export default function MenuBar() {
       toast.error(`Could not check for updates: ${e?.message ?? e}`);
     }
   };
-  // Project ▸ Features, and Publish's question when the game uses one the project leaves out.
+  // Project ▸ Features, and Publish's question when the application uses one the project leaves out.
   const [showFeatures, setShowFeatures] = useState(false);
   const [showAddons, setShowAddons] = useState(false);
   const [featureCheck, setFeatureCheck] = useState<{ uses: FeatureUsage; answer: (enable: string[] | null) => void } | null>(null);
@@ -210,7 +213,7 @@ export default function MenuBar() {
   // A parsed bundle awaiting the user's Replace/Merge choice (ImportBundleModal).
   const [pendingBundle, setPendingBundle] = useState<BundleData | null>(null);
   // Current renderer look (post/SSAO/motion-blur/clear color) — embedded in exports/publishes so the
-  // standalone game reproduces what Studio is showing instead of falling back to renderer defaults.
+  // standalone application reproduces what Studio is showing instead of falling back to renderer defaults.
   const renderSettings = () => instance?.renderer.getRenderSettings();
   // Import/export/publish are project-level and stay tied to the scene: they act on the whole project, so a
   // library tab (template, (terrain-)material, mesh, script) has nothing for them to operate on.
@@ -257,7 +260,8 @@ export default function MenuBar() {
   const projectMeta = () => ({ version: 2 as const, mainSceneId, openSceneId, scenes: sceneList });
   // The input map travels only when it differs from the default — see BundleLibraries.inputMap.
   // The image and texture records travel too, so names, settings and pack specs survive (bundle.ts).
-  const libraries = () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures,
+  // Videos travel with their files (each a scan payload of kind 'video', read from the scan store by exportBundle).
+  const libraries = () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, spriteEffects, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, videoAssets,
     inputMap: isDefaultInputMap(inputMap) ? null : inputMap,
     projectSettings: isDefaultProjectSettings(projectSettings) ? null : projectSettings,
     audioSettings: isDefaultAudioProjectSettings(audioSettings) ? null : audioSettings });
@@ -330,47 +334,48 @@ export default function MenuBar() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, [showTargets]);
 
-  // Publish targets embed all assets: buildGameData with useCache=false so textures serialize to base64.
+  // Publish targets embed all assets: buildAppData with useCache=false so textures serialize to base64.
   // Split into two reported phases: serializing the scene (embedding every texture), then the build itself
   // (script obfuscation, asset packing, zipping), which runs in the project worker.
   const runPublish = async (
     title: string,
-    ship: (data: any, icons: GameIconFiles | null, splash: SplashFiles, onProgress: (detail: string) => void, credits: string) => Promise<string>,
+    ship: (data: any, icons: AppIconFiles | null, splash: SplashFiles, onProgress: (detail: string) => void, credits: string) => Promise<string>,
   ) => {
     setPublishing(title);
     const task = startTask({ title, steps: ['Serializing scene', 'Building & writing files'] });
     try {
       if (!editorScene) throw new Error('No scene to publish');
 
-      // Who the game is (Options ▸ Project ▸ Published game). A project from before it had an app id of its own
-      // keeps the one its installers were always given, frozen now so that renaming the game later cannot change it.
+      // Who the application is (Options ▸ Project ▸ Publishing). A project from before it had an app id of
+      // its own keeps the one its installers were always given, frozen now so that renaming the application later
+      // cannot change it.
       const appId = resolveAppId(projectSettings, projectName);
       if (!projectSettings.identity.appId)
         setProjectSettings(prev => (prev.identity.appId ? prev : { ...prev, identity: { ...prev.identity, appId } }));
-      const game = { name: gameName || 'Cleo Game', version: projectSettings.identity.version, appId };
-      // The graphics API the game runs on (Options ▸ Project ▸ Published game): "same as Studio" is the one this
-      // Studio was set to run on (Options ▸ Engine ▸ Renderer), as it is now.
+      const app = { name: appName || 'Cleo App', version: projectSettings.identity.version, appId };
+      // The graphics API the application runs on (Options ▸ Project ▸ Publishing): "same as Studio" is the
+      // one this Studio was set to run on (Options ▸ Engine ▸ Renderer), as it is now.
       const chosen = publishGraphicsOf(projectSettings.publish);
       const graphicsBackend = chosen === 'editor' ? readBackendPreference() : chosen;
 
       task.setStep(0, { status: 'running', detail: 'Embedding textures' });
       let data: any;
       try {
-        // Multi-scene game data: the open scene from the live editor (unsaved edits included), every other
+        // Multi-scene application data: the open scene from the live editor (unsaved edits included), every other
         // scene loaded + re-resolved against the current libraries, textures embedded once. Scripts can
-        // switch scenes at runtime via Game.loadScene.
-        data = await buildMultiSceneGameData({
+        // switch scenes at runtime via App.loadScene.
+        data = await buildMultiSceneAppData({
           mainSceneId, openSceneId, scenes: sceneList,
           liveScene: editorScene, liveScripts: scripts,
           // `rigs` is load-bearing: publish flattens each shipped animation's rig back into `sourceSkin`,
           // and without the table here every animation carrying only a `rigId` ships unretargetable.
           // Controllers, masks, poses and fields re-embed state machines in every scene that ships (see
-          // `reembedMachine`); `poseAssets` also carries clip pose offsets into the published game.
+          // `reembedMachine`); `poseAssets` also carries clip pose offsets into the published application.
           // `particleSystems` lets the resync refresh a CLOSED scene's embedded effects before it ships —
-          // the game itself needs no library, the copies ride inside the scenes. `sequences` does the same for
+          // the application itself needs no library, the copies ride inside the scenes. `sequences` does the same for
           // a closed scene's cinematics.
           libs: { materials, models, templates, terrainMaterials, scripts: scriptAssets, tilesets, aiBrains, animations, rigs,
-            animControllers, boneMasks, poseAssets, animationFields, particleSystems, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets },
+            animControllers, boneMasks, poseAssets, animationFields, particleSystems, spriteEffects, sequences, surfaces, faces, musicAssets, dialogueAssets, spriteAnimAssets },
           scriptAssets,
           // Script modules: each script's project path, so the build ships what the scripts import.
           scriptPaths,
@@ -381,12 +386,12 @@ export default function MenuBar() {
           audio: audioSettings,
           // Engine runtime + window options (Options ▸ Engine / Project ▸ General), into `config`.
           projectSettings,
-          // What this session drew, so the published game can build those pipelines up front. The more of
-          // the game was played (Play or Simulate) before publishing, the more of them there are.
+          // What this session drew, so the published application can build those pipelines up front. The more of
+          // the application was played (Play or Simulate) before publishing, the more of them there are.
           pipelines: instance?.renderer.pipelineRecipes(),
-          game,
+          app,
           graphicsBackend,
-          // The game uses a feature the project leaves out (Project ▸ Features): ask. Turning one back on is
+          // The application uses a feature the project leaves out (Project ▸ Features): ask. Turning one back on is
           // for good, as if done in Project ▸ Features.
           onDisabledFeatureUse: uses => new Promise<string[] | null>(resolve => {
             setFeatureCheck({ uses, answer: enable => {
@@ -405,17 +410,17 @@ export default function MenuBar() {
       task.setStep(1, { status: 'running', detail: 'Obfuscating scripts, packing assets' });
       let message: string;
       try {
-        // The game's icon, made from its image (gameIcons.ts): none keeps the default one.
-        const icon = await gameIconFiles(projectSettings.identity.icon, textures);
+        // The application's icon, made from its image (appIcons.ts): none keeps the default one.
+        const icon = await appIconFiles(projectSettings.identity.icon, textures);
         for (const warning of icon.warnings) Logger.warn(warning, 'Publish');
-        // The splash the page opens with (Options ▸ Project ▸ Published game ▸ Splash and loading): the game's name
-        // and version in Cleo's look, or the project's, and the images it shows.
-        const splash = await splashFiles(projectSettings, game, textures);
+        // The splash the page opens with (Options ▸ Project ▸ Publishing ▸ Splash and loading): the
+        // application's name and version in Cleo's look, or the project's, and the images it shows.
+        const splash = await splashFiles(projectSettings, app, textures);
         for (const warning of splash.warnings) Logger.warn(warning, 'Publish');
-        // CREDITS.txt: who made the downloaded assets the built game names, and their licenses (assetSources/credits.ts).
-        // Read from the game data itself, before the packer turns it into game.bin.
+        // CREDITS.txt: who made the downloaded assets the built application names, and their licenses
+        // (assetSources/credits.ts). Read from the application data itself, before the packer turns it into data.bin.
         const libs = { models, materials, textures };
-        const credits = creditsText(sourceCredits(libs, collectPublishedAssetIds(data, libs)), game);
+        const credits = creditsText(sourceCredits(libs, collectPublishedAssetIds(data, libs)), app);
         // The build says what it is on (compressing textures can take a while the first time), under this step.
         message = await ship(data, icon.files, splash.files, detail => task.setStep(1, { status: 'running', detail }), credits);
       } catch (e: any) {
@@ -433,22 +438,23 @@ export default function MenuBar() {
     }
   };
 
-  // The game's name: Options ▸ Project ▸ Published game ▸ Title, else the project name. A native publish
+  // The application's name: Options ▸ Project ▸ Publishing ▸ Title, else the project name. A native publish
   // saves into a folder of this name; the browser download is a slug of it.
-  const gameName = projectSettings.publish.title.trim() || projectName.trim();
+  const appName = projectSettings.publish.title.trim() || projectName.trim();
   const publishTo = (target: PublishTarget) => target === 'web'
     ? runPublish('Publishing web build',
-      (data, icons, splash, onProgress, credits) => publishWeb(data, gameName || undefined, { icons, splash, onProgress, credits }))
+      (data, icons, splash, onProgress, credits) => publishWeb(data, appName || undefined, { icons, splash, onProgress, credits }))
     : runPublish(target === 'installer' ? 'Publishing desktop installer' : 'Publishing desktop build',
       (data, icons, splash, onProgress, credits) => publishDesktop(data, {
-        installer: target === 'installer', name: gameName || undefined, window: projectSettings.publish,
+        installer: target === 'installer', name: appName || undefined, window: projectSettings.publish,
         savesFolder: resolveSaveFolder(projectSettings, projectName),
-        appId: data.game?.appId, version: data.game?.version,
+        appId: data.app?.appId, version: data.app?.version,
       }, { icons, splash, onProgress, credits }));
 
-  // Every publish opens on its settings first (publish/PublishSettingsModal.tsx): the Published game options, checked,
-  // for the developer to accept or stop. Accepting builds from the NEXT render (publishGo), so the build reads the
-  // settings as the window left them (a title typed there names the game), not as they were when the menu was clicked.
+  // Every publish opens on its settings first (publish/PublishSettingsModal.tsx): the Publishing options,
+  // checked, for the developer to accept or stop. Accepting builds from the NEXT render (publishGo), so the build reads
+  // the settings as the window left them (a title typed there names the application), not as they were when the menu
+  // was clicked.
   const [publishAsk, setPublishAsk] = useState<PublishTarget | null>(null);
   const [publishGo, setPublishGo] = useState<PublishTarget | null>(null);
   useEffect(() => {
@@ -469,11 +475,11 @@ export default function MenuBar() {
   const onPublishDesktop = (installer: boolean) => setPublishAsk(installer ? 'installer' : 'desktop');
 
   // Play in window. The window opens inside this click (a web popup needs its user activation) and the
-  // build follows; pressed while a window game runs, Play resumes it or brings its window forward.
+  // build follows; pressed while a window application runs, Play resumes it or brings its window forward.
   const windowActive = windowSession.active;
   const windowSize = () => ({
     width: projectSettings.publish.width, height: projectSettings.publish.height,
-    title: projectSettings.publish.title.trim() || projectName.trim() || 'Cleo Game',
+    title: projectSettings.publish.title.trim() || projectName.trim() || 'Cleo App',
   });
   // Stopped in the script debugger (a breakpoint, an exception): Play continues it.
   const debugStopped = windowActive && debugSession.phase === 'paused';
@@ -481,7 +487,8 @@ export default function MenuBar() {
   // Or stopped in VS Code's (Debug scripts with ▸ VS Code): Play lets it go, as VS Code's Continue does.
   const vscodeStopped = windowActive && !!windowSession.sessionId && vscodeDebug.stopped.includes(windowSession.sessionId);
   // Until the project (or a scene, an import) has opened, Studio's scene is not the project's yet: a new
-  // game would play the empty boot scene. Only STARTING one waits (playGate.ts); a running game is never held.
+  // application would play the empty boot scene. Only STARTING one waits (playGate.ts); a running application is never
+  // held.
   const load = useLoad();
   const openingReason = playBlockedReason({ sceneReady: isSceneReady, openSceneId, load });
   const startBlocked = !!openingReason && !windowActive && playState === 'stopped';
@@ -524,18 +531,12 @@ export default function MenuBar() {
     : windowSession.status === 'failed' ? 'Failed'
     : '';
 
-  // What the old Save / Publish buttons said on their face, now that they live in the menus: the last
-  // save's outcome and a publish under way. Status only; the menus hold the commands.
-  const status = publishing ? { icon: <SpinnerIcon />, text: `${publishing}…`, tone: 'text-muted' }
-    : savingState === 'saving' ? { icon: <SpinnerIcon />, text: 'Saving…', tone: 'text-muted' }
-    : savingState === 'saved' ? { icon: <CheckIcon />, text: 'Saved', tone: 'text-success-fg' }
-    : savingState === 'error' ? { icon: <AlertIcon />, text: 'Save failed', tone: 'text-danger-fg' }
-    : null;
 
-  // View ▸ Reload Studio. Asked in Studio's own dialog, then reloaded with the page's guard stood down, so the
-  // question is not asked a second time by the desktop shell's unload confirm.
+  // View ▸ Reload Studio. The unsaved work is kept and comes back with the page (features/recovery), so nothing is
+  // asked; with recovery off it is asked in Studio's own dialog. Either way reloaded with the page's guard stood
+  // down, so the desktop shell's unload confirm does not ask again.
   const reloadStudio = async () => {
-    if (await confirmDiscard('Reloading Studio')) reloadDiscarding();
+    if (await flushRecovery() || await confirmDiscard('Reloading Studio')) reloadDiscarding();
   };
 
   const stopped = playState === 'stopped';
@@ -628,7 +629,7 @@ export default function MenuBar() {
         ...(desktop ? [
           { kind: 'separator' as const },
           { kind: 'item' as const, label: 'Reload Studio', icon: <ReloadIcon />,
-            title: 'Reload Studio and reopen this project. Unsaved changes are asked about first',
+            title: 'Reload Studio and reopen this project. Unsaved changes come back with it, still unsaved',
             onSelect: () => void reloadStudio() },
         ] : []),
       ],
@@ -637,31 +638,39 @@ export default function MenuBar() {
       id: 'project', label: 'Project', items: [
         // A folder project: the folder is the project; these reach it from here.
         ...(folderProject ? [
-          { kind: 'item' as const, label: 'Open Folder…', icon: <ImportIcon />, title: 'Open a project folder (one holding project.cleo): a clone, a copy from another machine',
+          { kind: 'item' as const, label: 'Open Folder…', icon: <OpenFolderIcon />, title: 'Open a project folder (one holding project.cleo): a clone, a copy from another machine',
             disabled: !stopped, onSelect: () => void openFolderDialog() },
-          { kind: 'item' as const, label: 'Show Project Folder', icon: <ExportIcon />, title: 'Show this project\'s folder in the file manager',
+          { kind: 'item' as const, label: 'Show Project Folder', icon: <RevealFolderIcon />, title: 'Show this project\'s folder in the file manager',
             onSelect: () => void showProjectFolder() },
-          { kind: 'item' as const, label: 'Open in Code Editor', icon: <ExportIcon />, title: 'Open this project\'s folder in VS Code (or the editor chosen in Options ▸ Studio ▸ Scripts)',
+          { kind: 'item' as const, label: 'Open in Code Editor', icon: <CodeEditorIcon />, title: 'Open this project\'s folder in VS Code (or the editor chosen in Options ▸ Studio ▸ Scripts)',
             onSelect: () => void openProjectInCodeEditor() },
           { kind: 'separator' as const },
         ] : []),
-        { kind: 'item', label: 'Import Project…', icon: <ImportIcon />, title: 'Import a project .zip: a new project, or replace or merge this one',
-          disabled: libEdit, onSelect: () => importInput.current?.click() },
-        { kind: 'item', label: 'Export Project', icon: <ExportIcon />, title: 'Export the whole project (scenes, assets, textures) to a .zip',
-          disabled: libEdit, onSelect: () => void onExport() },
+        { kind: 'submenu', label: 'Import', icon: <ImportIcon />, title: 'Bring a project into Studio', disabled: libEdit, items: [
+          { kind: 'item', label: 'Project (.zip)…', icon: <ArchiveIcon />, title: 'Import a project .zip: a new project, or replace or merge this one',
+            onSelect: () => importInput.current?.click() },
+        ] },
+        // Disabled only when nothing in it can run: the command palette skips a disabled submenu's items.
+        { kind: 'submenu', label: 'Export', icon: <ExportIcon />, title: 'Write the project or the open scene out of Studio',
+          disabled: libEdit && !editorScene, items: [
+          { kind: 'item', label: 'Project (.zip)', icon: <ArchiveIcon />, title: 'Export the whole project (scenes, assets, textures) to a .zip',
+            disabled: libEdit, onSelect: () => void onExport() },
+          { kind: 'item', label: 'Scene as glTF…', icon: <span className='inline-block w-3.5 h-3.5'><ModelIcon /></span>, title: 'Save the open scene as a .glb, for another tool to open',
+            disabled: !editorScene, onSelect: () => { if (editorScene) void exportSceneAsGlb(editorScene, sceneList.find(s => s.id === openSceneId)?.name ?? activeTab.title, materials) } },
+        ] },
         { kind: 'separator' },
-        { kind: 'item', label: 'Features…', icon: <FeaturesIcon />, title: "Choose the engine features this project's games ship with: presets for 2D, 3D and more",
+        { kind: 'item', label: 'Features…', icon: <FeaturesIcon />, title: "Choose the engine features this project's applications ship with: presets for 2D, 3D and more",
           disabled: !stopped, onSelect: () => setShowFeatures(true) },
-        { kind: 'item', label: 'Addons…', icon: <AddonsIcon />, title: 'Turn editor addons on or off for this project, such as the Claude Code panel',
+        { kind: 'item', label: 'Addons…', icon: <AddonsIcon />, title: 'Turn editor addons on or off for this project, such as the AI agents of the Agent window',
           disabled: !stopped, onSelect: () => setShowAddons(true) },
         { kind: 'separator' },
-        { kind: 'submenu', label: 'Publish', icon: <PublishIcon />, title: 'Publish an optimized build of your game',
+        { kind: 'submenu', label: 'Publish', icon: <PublishIcon />, title: 'Publish an optimized build of your application',
           disabled: !!publishing || libEdit, items: [
             { kind: 'item', label: 'Web (HTML)', icon: <WebIcon />,
-              title: desktop ? 'Write index.html + game.js + game.bin to a folder' : 'Download a .zip of the game',
+              title: desktop ? 'Write index.html, app.js, data.bin and its packs to a folder' : 'Download a .zip of the application',
               onSelect: () => void onPublishWeb() },
             { kind: 'item', label: 'Desktop (Electron)', icon: <DesktopIcon />, disabled: !desktop,
-              title: desktop ? 'Runnable Electron game folder' : 'Only available in the desktop app',
+              title: desktop ? 'Runnable Electron application folder' : 'Only available in the desktop app',
               onSelect: () => void onPublishDesktop(false) },
             ...(desktop ? [{ kind: 'item' as const, label: 'Desktop installer', icon: <InstallerIcon />,
               title: 'Package a native installer (electron-builder)', onSelect: () => void onPublishDesktop(true) }] : []),
@@ -767,17 +776,11 @@ export default function MenuBar() {
         {showProjects && <ProjectsModal onClose={() => setShowProjects(false)} />}
         <AppMenuBar menus={menus} />
         {paletteOpen && <CommandPalette commands={paletteCommands()} onClose={() => setPaletteOpen(false)} />}
-        {/* Read by Project ▸ Import Project…: a file picker needs an input to open. */}
+        {/* Read by Project ▸ Import ▸ Project (.zip)…: a file picker needs an input to open. */}
         <input ref={importInput} className="hidden" type='file' accept='.zip' id='load-project-file' name='file' onChange={(e) => { onImport(e.target.files); e.currentTarget.value = ''; }} />
-        {status && (
-          <span className={cn('flex items-center gap-1 px-1.5 text-ui-xs whitespace-nowrap', status.tone)} role='status'>
-            {status.icon}{status.text}
-          </span>
-        )}
+        {/* The save's outcome, a publish under way and the agent link are the bottom bar's (StudioStatusBar). */}
         {/* A folder project's folder, only when it needs attention (changed on disk, unreadable files, a refused write). */}
         <FolderStatusChip />
-        {/* The addons' status chips: the Claude Code addon's agent link, shown while its panel is open and started. */}
-        <AddonSlot name="topbarChips" />
         {/* The bundle is dropped only once the import commits. New project and Merge ask about
             unsaved work first (see bundleImport), and a declined confirm leaves this modal up so the
             choice can be made again rather than dumping the user back into Studio. A successful
@@ -824,22 +827,22 @@ export default function MenuBar() {
       </div>
       <div className='relative flex items-center h-full gap-1.5' ref={targetsRef}>
         <div className='flex items-center rounded-md overflow-hidden border border-fg/10 my-[2px]'>
-          {/* Never gated by the active tab. Play runs the game scene from anywhere: startPlay switches to
+          {/* Never gated by the active tab. Play runs the application scene from anywhere: startPlay switches to
               the scene tab itself, and Stop returns to the tab you pressed it from. Play in window builds
               from the scene tab's scene whichever tab is in front, and never leaves it. */}
           {/* Play and where it runs share one segment, [ Play ▾ | … ]: the chevron sits against the play
               mark, with no divider. They are still two buttons, so the mark plays and the chevron opens the
-              menu. The frame carries Play's fill and dimming for both, so a running game lights the whole
+              menu. The frame carries Play's fill and dimming for both, so a running application lights the whole
               segment; a chevron that is fixed while Play is not dims only its own mark. */}
           <div className={cn('flex border-r border-fg/10', playLit ? 'bg-success' : 'bg-control', playDisabled && 'opacity-40')}>
             <Transport
               paired className='w-[22px] justify-end'
               title={startBlocked ? openingReason!
-                : debugStopped ? 'Continue — the game is stopped in the script debugger (F8)'
-                : vscodeStopped ? 'Continue — the game is stopped in VS Code'
+                : debugStopped ? 'Continue — the application is stopped in the script debugger (F8)'
+                : vscodeStopped ? 'Continue — the application is stopped in VS Code'
                 : windowActive
-                ? (windowSession.status === 'paused' ? 'Resume the game in its window' : 'Bring the game window forward')
-                : playTarget === 'window' && playState === 'stopped' ? 'Play in window — the game runs in a window and a process of its own' : 'Play'}
+                ? (windowSession.status === 'paused' ? 'Resume the application in its window' : 'Bring the application window forward')
+                : playTarget === 'window' && playState === 'stopped' ? 'Play in window — the application runs in a window and a process of its own' : 'Play'}
               disabled={playDisabled}
               active={playLit}
               activeClass='bg-success hover:bg-success text-fg'
@@ -847,7 +850,7 @@ export default function MenuBar() {
             >
               {windowActive || (playTarget === 'window' && playState === 'stopped') ? <PlayWindowIcon /> : <PlayGlyph />}
             </Transport>
-            {/* Where Play runs. Fixed while a game runs, either way. */}
+            {/* Where Play runs. Fixed while an application runs, either way. */}
             <Transport
               paired className={cn('w-[14px] justify-end [&>svg]:-ml-[2px]', !playDisabled && 'disabled:text-dim')}
               title='Where Play runs: in Studio, or in a window of its own'
@@ -878,18 +881,18 @@ export default function MenuBar() {
             <PauseGlyph />
           </Transport>
           <Transport
-            title={windowActive ? 'Stop — close the game window' : 'Stop'}
+            title={windowActive ? 'Stop — close the application window' : 'Stop'}
             disabled={!windowActive && windowSession.status !== 'failed' && playState === 'stopped'}
             active={false} activeClass=''
             accent='hover:text-danger' onClick={() => onStop()}
           >
             <StopGlyph />
           </Transport>
-          {/* Play in window only: rebuild from what Studio holds now, and reload the window. The game
+          {/* Play in window only: rebuild from what Studio holds now, and reload the window. The application
               that is running keeps going until the new one is ready. */}
           {windowActive && (
             <Transport
-              title={openingReason ?? 'Restart — rebuild the game from Studio and reload its window'}
+              title={openingReason ?? 'Restart — rebuild the application from Studio and reload its window'}
               disabled={windowBusy || !!openingReason}
               active={false} activeClass=''
               accent='hover:text-success' onClick={() => onRestart()}
@@ -906,10 +909,10 @@ export default function MenuBar() {
                 : debugStopped || vscodeStopped ? 'text-warning hover:bg-control'
                 : 'text-muted hover:text-fg hover:bg-control')}
             title={windowSession.status === 'failed'
-              ? `${windowSession.error ?? 'The game window failed.'} Click to dismiss.`
-              : debugStopped ? 'The game is stopped in the script debugger. Click to show the line.'
-              : vscodeStopped ? 'The game is stopped at a breakpoint in VS Code. Continue it there, or with Play.'
-              : 'The game is running in its own window. Click to bring it forward.'}
+              ? `${windowSession.error ?? 'The application window failed.'} Click to dismiss.`
+              : debugStopped ? 'The application is stopped in the script debugger. Click to show the line.'
+              : vscodeStopped ? 'The application is stopped at a breakpoint in VS Code. Continue it there, or with Play.'
+              : 'The application is running in its own window. Click to bring it forward.'}
             onClick={() => {
               if (windowSession.status === 'failed') windowPlay().stop();
               else if (debugStopped) scriptDebugger().selectFrame(debugSession.selectedFrame);
@@ -944,8 +947,8 @@ export default function MenuBar() {
       </div>
       <ModeSelector />
       <div className='flex items-center h-full px-1.5 gap-1.5'>
-        {/* The addons' toggles: the Claude Code addon's opens its panel, docked at the right edge. */}
-        <AddonSlot name="topbarRight" />
+        {/* The Agent window's button, while an agent addon (Claude Code, Codex) runs: it opens and closes the window. */}
+        <AgentToggleSlot />
         {/* The last thing on the bar: a newer version found, downloading, or waiting for a restart (desktop). */}
         <UpdateButton appName='Cleo Engine' onInstall={restartToUpdate} />
       </div>

@@ -25,6 +25,8 @@
 // flow; every fetch after that is `textureSampleGrad`, which WGSL permits in the per-fragment branches
 // and the data-dependent `continue`/`break` this loop is made of.
 
+#include "./antiTile.wgsl"
+
 @group(0) @binding(0) var u_masks_texture: texture_2d_array<f32>;
 @group(0) @binding(1) var u_masks_sampler: sampler;
 @group(0) @binding(2) var u_surfAlbedo_texture: texture_2d_array<f32>;
@@ -175,28 +177,9 @@ fn surfaceDebugColor(i: i32) -> vec3<f32> {
 }
 
 /**
- * ANTI-TILING (Quilez, "texture repetition", technique 3): two fetches at per-region random offsets,
- * blended across a low-frequency noise. Translation only - no rotation - so a tangent-space normal map
- * stays valid as it is. `strength` scales the offsets; 0 is a plain single fetch.
+ * One surface's fetch, anti-tiled when `at` says so. `AntiTile` and `antiTileOf` live in chunks/antiTile.wgsl
+ * (included at the top), shared with a material's projections.
  */
-struct AntiTile {
-    offA: vec2<f32>,
-    offB: vec2<f32>,
-    t: f32,
-    on: bool,
-};
-
-fn antiTileOf(uv: vec2<f32>, strength: f32) -> AntiTile {
-    if (strength <= 0.0) { return AntiTile(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, false); }
-    // One region every few repeats; the index walks a pseudo-random path between them.
-    let k = valueNoise(uv * 0.35) * 8.0;
-    let i = floor(k);
-    let f = k - i;
-    let offA = sin(vec2<f32>(3.0, 7.0) * i) * strength;
-    let offB = sin(vec2<f32>(3.0, 7.0) * (i + 1.0)) * strength;
-    return AntiTile(offA, offB, smoothstep(0.2, 0.8, f), true);
-}
-
 fn sampleSurfaceArray(tex: texture_2d_array<f32>, smp: sampler, uv: vec2<f32>, layer: i32,
                       gx: vec2<f32>, gy: vec2<f32>, at: AntiTile) -> vec4<f32> {
     if (!at.on) { return textureSampleGrad(tex, smp, uv, layer, gx, gy); }

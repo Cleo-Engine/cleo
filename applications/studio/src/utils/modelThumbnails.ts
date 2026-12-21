@@ -76,7 +76,7 @@ export function captureMaterialSphere(engine: CleoEngine, scene: Scene): Promise
   } finally {
     if (dollied) {
       cam.setPosition(prev);
-      cam.onUpdate = prevOnUpdate; // the game loop's next update restores the live view
+      cam.onUpdate = prevOnUpdate; // the application loop's next update restores the live view
     }
   }
 }

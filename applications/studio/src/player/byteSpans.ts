@@ -1,4 +1,4 @@
-// Reading many small byte ranges of game.bin in few requests. A scene's chunks (mesh attributes, terrain
+// Reading many small byte ranges of data.bin in few requests. A scene's chunks (mesh attributes, terrain
 // payloads, bone data) sit close together in the file, so neighbours are fetched as one SPAN and the span's
 // bytes are scattered into one exact-size buffer per range as they stream in. No span-sized buffer is ever
 // kept: a Geometry keeps the arrays it is given by reference, so a view onto a shared span would pin every
@@ -87,7 +87,7 @@ export async function scatter(
     if (ended) reader.releaseLock();
     else await reader.cancel().catch(() => {});
   }
-  if (pos < span.end) throw new Error(`game.bin ended early: got ${pos - span.start} of ${span.end - span.start} bytes at ${span.start}`);
+  if (pos < span.end) throw new Error(`data.bin ended early: got ${pos - span.start} of ${span.end - span.start} bytes at ${span.start}`);
   return pos - span.start;
 }
 

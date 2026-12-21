@@ -25,7 +25,7 @@ export interface SkinnedClothData {
     mass?: number;
     /**
      * Multiplier on gravity (default 1): above 1 the cloth falls faster and settles harder against its
-     * constraints — what reads as heavy, wet or thick cloth at game speed.
+     * constraints — what reads as heavy, wet or thick cloth at application speed.
      */
     gravityScale?: number;
     /** Solver substeps per 60 Hz step (default 6): more is stiffer and smoother, and costs in proportion. */

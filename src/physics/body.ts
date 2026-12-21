@@ -170,7 +170,7 @@ export class RigidBody extends PhysicsBody {
 
 /**
  * How a trigger volume behaves. Each option is also a live property on {@link Trigger}, so a script can
- * change it while the game runs.
+ * change it while the application runs.
  */
 export interface TriggerOptions {
   /**

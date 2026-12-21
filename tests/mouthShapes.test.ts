@@ -78,7 +78,11 @@ describe('a Dialogue node saying its lines', () => {
         const root = new Node('Town');
         const mara = new Node('Mara');
         const said: (Record<string, number> | null)[] = [];
-        Object.defineProperty(mara, 'face', { value: { setSpeech: (m: Map<string, number> | null) => said.push(m ? Object.fromEntries(m) : null) } });
+        // Her face as the Dialogue node finds it: through Node.faceControllerOf, which a script's own `face` member
+        // cannot hide (Node.face reads it too).
+        const face = { setSpeech: (m: Map<string, number> | null) => said.push(m ? Object.fromEntries(m) : null) };
+        const real = Node.faceControllerOf;
+        vi.spyOn(Node, 'faceControllerOf').mockImplementation((n: Node) => (n === mara ? face as any : real(n)));
         const talk = new DialogueNode('Talk', { spatial: false, dialogue: { speakers: [{ id: 'm', name: 'Mara', color: '#ff0000', node: 'Mara' }], lines: lines as any } });
         root.addChild(mara); root.addChild(talk);
         return { talk, said };

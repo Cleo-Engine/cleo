@@ -84,7 +84,7 @@ describe('Sprite.lit', () => {
         expect(flat.properties.get('mode')).toBe(0);
     });
 
-    it('draws through a registered forward program, which a published game ships when a scene has a lit sprite', () => {
+    it('draws through a registered forward program, which a published application ships when a scene has a lit sprite', () => {
         expect(FORWARD_PROGRAMS.spriteLit).toBeTruthy();
         const names = (FORWARD_PROGRAMS.spriteLit.resources as any[]).map(r => r.glslName);
         for (const n of ['u_material_texture', 'u_material_mapA', 'u_material_mapB', 'u_sceneDepth', 'u_shadowCascades'])
@@ -140,7 +140,7 @@ describe('2D lighting', () => {
         expect(src).toContain('dot(d, spriteRight) * spriteFlip.x, dot(d, spriteUp) * spriteFlip.y');
     });
 
-    it('draws a lit layer with its own program, which a published game ships only when a layer is lit', () => {
+    it('draws a lit layer with its own program, which a published application ships only when a layer is lit', () => {
         const entry = programTable().find(([name]) => name === 'tilemapLit');
         expect(entry).toBeTruthy();
         const names = (entry![1].resources as any[]).map(r => r.name);

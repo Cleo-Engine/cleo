@@ -16,7 +16,7 @@ import { tidyLayout } from './tidyLayout'
 import { isConditionGroup } from 'cleo'
 import type { AnimationTransition, AnimationCondition, AnimationConditionNode, AnimationReactionEffects } from 'cleo'
 import { graphPlan, inPort, outPort, realName, entryOf, PROXY_PREFIX, SELF_PREFIX, type PlanLink } from './stateGroups'
-import { GroupIcon, IntoGroupIcon, OutOfGroupIcon, UngroupIcon, EntryIcon, ForkIcon, DissolveIcon } from './groupIcons'
+import { GroupIcon, IntoGroupIcon, OutOfGroupIcon, UngroupIcon, EntryIcon, ForkIcon, DissolveIcon, StyleIcon } from './groupIcons'
 import { rankOf, waysIn, waysOut } from './forks'
 
 /**
@@ -220,6 +220,8 @@ export default function StateGraph() {
       : s.clipName ? `${s.clipName}${s.startTime ? ` @${s.startTime}s` : ''}`
       : (activeLayer > 0 ? '(empty — adds nothing)' : '(no clip)')
     const effects = effectsTitle(s.reactions)
+    // The styles that play it otherwise: its clip swapped, or a tag it searches.
+    const styled = (fullSm.styles ?? []).filter(st => (s.clipName && st.clips?.[s.clipName]) || (s.motion?.tags ?? []).some(t => st.tags?.[t])).map(st => st.name)
     return {
       id: s.name,
       ...posOf(i),
@@ -229,7 +231,10 @@ export default function StateGraph() {
       glyph: ragdoll ? <FallIcon /> : getUp ? <GetUpIcon /> : playsField ? '⊞' : undefined,
       glyphTitle: ragdoll ? 'Ragdoll state: the body is the physics’ while the graph is here'
         : getUp ? 'Get Up state: the body rises on its clip, face up or face down' : 'Animation field (blend space)',
-      marks: effects ? [{ icon: <HitIcon />, title: effects }] : undefined,
+      marks: [
+        ...(effects ? [{ icon: <HitIcon />, title: effects }] : []),
+        ...(styled.length ? [{ icon: <StyleIcon />, title: `Played otherwise in style${styled.length > 1 ? 's' : ''} ${styled.join(', ')}` }] : []),
+      ],
       // A rate read from a parameter is shown by NAME. It is the single most common reason a state
       // looks right in a preview (which always runs at rate 1) and wrong in Play, so it has to be
       // legible without selecting the node. Highlighted on a field state, where it multiplies an
@@ -248,7 +253,7 @@ export default function StateGraph() {
       chipsTitle: 'Entered directly by these triggers, from whatever state the layer is in',
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sm.states, posOf, animationFields])
+  }, [sm.states, posOf, animationFields, fullSm.styles])
 
   const nodes: GraphNodeModel[] = useMemo(() => {
     const out: GraphNodeModel[] = []

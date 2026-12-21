@@ -392,5 +392,14 @@ export function resolveMaterialRefs(json: any, materials: MaterialAsset[]): void
     }
   }
 
+  // An Element Model's material per element type (elementLook.typeMaterials), each linked by `elementMaterialId`.
+  const byType = json.type === 'elementModel' ? json.elementLook?.typeMaterials : undefined
+  if (byType && typeof byType === 'object') {
+    for (const entry of Object.values<any>(byType)) {
+      const resolved = entry && typeof entry === 'object' ? resolve(entry.elementMaterialId) : undefined
+      if (resolved) entry.material = resolved
+    }
+  }
+
   for (const child of json.children ?? []) resolveMaterialRefs(child, materials)
 }

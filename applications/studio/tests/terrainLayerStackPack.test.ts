@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { packGameBin } from '../src/features/publish/pack';
-import { unpackGameBin, inflateSceneGeometry, inflateTerrainData } from '../src/player/unpack';
+import { packDataBin } from '../src/features/publish/pack';
+import { unpackDataBin, inflateSceneGeometry, inflateTerrainData } from '../src/player/unpack';
 import { compressTerrainData } from '../src/features/publish/terrainImages';
 import { collectPublishedTextureIds } from '../src/utils/references';
 import { serializedTerrainLayers, serializedTerrainFoliageRules } from '../src/utils/terrainJson';
@@ -11,7 +11,7 @@ import { bytesToBase64 } from 'cleo';
 // one: the masks must survive publish byte for byte, and a slot's textures and a paint layer's foliage
 // must still ship. These pin each of those paths.
 
-const gameWith = (children: any[]) => ({
+const appWith = (children: any[]) => ({
   version: 2,
   entry: 'main',
   scenes: { main: { name: 'Main', scene: { name: 'root', children } } },
@@ -54,10 +54,10 @@ describe('the layer stack through publish', () => {
     expect(typeof (node.terrain.layerStack as any).masks).toBe('undefined');
     expect((node.terrain.layerStack as any).masksBytes).toBeInstanceOf(Uint8Array);
 
-    const { buffer } = packGameBin(gameWith([node]));
-    const game = unpackGameBin(buffer);
-    const scene = game.manifest.scenes.main.scene as any;
-    await inflateTerrainData(scene, game);
+    const { buffer } = packDataBin(appWith([node]));
+    const app = unpackDataBin(buffer);
+    const scene = app.manifest.scenes.main.scene as any;
+    await inflateTerrainData(scene, app);
     const stack = scene.children[0].terrain.layerStack;
     expect(Array.from(stack.masksData)).toEqual(Array.from(masks));
     expect(stack.masksChunk).toBeUndefined();
@@ -65,10 +65,10 @@ describe('the layer stack through publish', () => {
 
   it("interns a PAINT layer's foliage prototypes and restores them", async () => {
     const node = { terrain: stackTerrain(new Uint8Array(8 * 8 * 4)), children: [] };
-    const { buffer } = packGameBin(gameWith([node]));
-    const game = unpackGameBin(buffer);
-    const scene = game.manifest.scenes.main.scene as any;
-    inflateSceneGeometry(scene, game);
+    const { buffer } = packDataBin(appWith([node]));
+    const app = unpackDataBin(buffer);
+    const scene = app.manifest.scenes.main.scene as any;
+    inflateSceneGeometry(scene, app);
     const road = scene.children[0].terrain.layerStack.paintLayers[0].material;
     expect(Array.from(road.foliageInclude[0].models[0].geometry.positions)).toEqual(cube().positions);
   });

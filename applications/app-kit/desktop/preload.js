@@ -1,11 +1,15 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-// Bridge exposed to the Studio renderer. The renderer assembles the game files (index.html + the player's
-// modules + game.scripts.js + game.bin) and hands the bytes to the main process, which writes them to a
+// Bridge exposed to the Studio renderer. The renderer assembles the application files (index.html + the player's
+// modules + app.scripts.js + data.bin) and hands the bytes to the main process, which writes them to a
 // user-chosen folder.
 contextBridge.exposeInMainWorld('cleoDesktop', {
   publishWeb: (files, options) => ipcRenderer.invoke('publish:web', files, options),
   publishDesktop: (files, options) => ipcRenderer.invoke('publish:desktop', files, options),
+  // The pack files go first, one at a time, into a folder of the main process's (publish:web and publish:desktop then
+  // move them into place): a large application's packs never cross in one message.
+  publishStage: () => ipcRenderer.invoke('publish:stage'),
+  publishStagePack: (stage, file, bytes) => ipcRenderer.invoke('publish:stage-pack', stage, file, bytes),
 
   // A blocked close or reload, handed to Studio so it can ask in its own dialog. `beforeunload` can
   // stop the attempt but not ask about it, and what Chromium does with it here is nothing at all -- the
@@ -22,6 +26,11 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
       return () => ipcRenderer.removeListener('shell:confirm-unload', listener);
     },
     respondToUnload: (allow) => ipcRenderer.send('shell:unload-response', !!allow),
+    /**
+     * Still answering (the question is on screen, or the unsaved work is being kept for the reload): the shell
+     * waits a few more seconds before it proceeds on its own. Sent again and again while that lasts.
+     */
+    holdUnload: () => ipcRenderer.send('shell:unload-hold'),
   },
 
   // The title bar's buttons, in a window with no OS frame (windowControls.js): the menu bar stands in for it.
@@ -80,7 +89,7 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
     },
   },
 
-  // Play in window: the game in a window -- and a renderer process -- of its own, which the main process
+  // Play in window: the application in a window -- and a renderer process -- of its own, which the main process
   // creates (playWindow.js) from a session id; the URL is built there. `onEvent` reports the window's
   // process, its closing and a crash, and the script debugger's protocol events. Returns an unsubscribe --
   // the raw listener never escapes here.
@@ -88,14 +97,14 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
     open: (options) => ipcRenderer.invoke('play:open', options),
     close: (sessionId) => ipcRenderer.invoke('play:close', sessionId),
     focus: (sessionId) => ipcRenderer.invoke('play:focus', sessionId),
-    // The script debugger (playDebugger.js): one allowlisted DevTools-protocol command to the game window,
-    // attaching again after the session was lost, and bringing this Studio window forward when the game
+    // The script debugger (playDebugger.js): one allowlisted DevTools-protocol command to the application window,
+    // attaching again after the session was lost, and bringing this Studio window forward when the application
     // stops at a breakpoint.
     debug: (sessionId, method, params) => ipcRenderer.invoke('play:debug', sessionId, method, params),
     debugAttach: (sessionId, options) => ipcRenderer.invoke('play:debug-attach', sessionId, options),
     raiseEditor: () => ipcRenderer.invoke('play:raise-editor'),
-    // The VS Code debug port (debugPort.js): on, off or onto another port; its status and the game's stops in
-    // VS Code arrive through onEvent. `vscodeRelease` lets a game stopped in VS Code go.
+    // The VS Code debug port (debugPort.js): on, off or onto another port; its status and the application's stops in
+    // VS Code arrive through onEvent. `vscodeRelease` lets an application stopped in VS Code go.
     debugPort: (options) => ipcRenderer.invoke('debugport:set', options),
     vscodeRelease: (sessionId) => ipcRenderer.invoke('play:vscode-release', sessionId),
     onEvent: (cb) => {

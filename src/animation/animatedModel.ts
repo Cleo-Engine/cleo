@@ -1,8 +1,9 @@
 import { parseCorrectives, type MorphCorrective } from './correctives';
 import { Mesh } from '../graphics/mesh';
+import type { ElementDraw } from '../graphics/elementStates';
 import { Material, optInConfig } from '../graphics/material';
 import { extrasJson, parseExtras } from '../graphics/materialExtras';
-import { parseGeometry, serializeGeometry, type Submesh } from '../graphics/model';
+import { parseGeometry, requireModelFileImporter, serializeGeometry, type ImportedAnimatedModel, type Submesh } from '../graphics/model';
 import { Geometry } from '../core/geometry';
 import { Logger } from '../core/logger';
 import { mat4 } from 'gl-matrix';
@@ -90,7 +91,7 @@ export interface Skin {
     /**
      * Named attach points on bones — where a held weapon, a torch or a hat goes. Authored on the rig and
      * carried here, like {@link ikRig}, so they travel with the model into templates, bundles and the
-     * published game. Bones are named, never indexed: see `sockets.ts`.
+     * published application. Bones are named, never indexed: see `sockets.ts`.
      */
     sockets?: SkinSocket[];
     /**
@@ -193,6 +194,8 @@ export function packBoneStreams(jointIndices: ArrayLike<number> | null, jointWei
  * {@link Animator} to pose the mesh.
  */
 export class AnimatedModel {
+    /** Never an Element Model batch (graphics/elementStates.ts): those are static. */
+    public readonly elementDraw: ElementDraw | null = null;
     private readonly _geometry: Geometry;
     private readonly _mesh: Mesh;
     /** One per submesh; `material` aliases `[0]`. See {@link Model} for why the alias exists. */
@@ -207,6 +210,7 @@ export class AnimatedModel {
     
     // Animation data
     private readonly _animations: Animation[] = [];
+    private _clipsVersion = 0;
     
     /**
      * The parts of this mesh that are cloth (physics/cloth/skinnedCloth.ts): which vertices, and how
@@ -223,7 +227,8 @@ export class AnimatedModel {
      */
     public morphDefaults: Record<string, number> = {};
 
-    private _isAnimated: boolean = false;
+    /** {@link restJoint}, worked out on first use; -1 until then and after the weights change. */
+    private _restJoint = -1;
     
     constructor(
         geometry: Geometry,
@@ -263,18 +268,28 @@ export class AnimatedModel {
         this._initializeMesh();
     }
     
-    /** Load animated models from file paths. glTF only. */
-    public static async fromPath(config: FromPathOptions): Promise<{name: string, model: AnimatedModel}[]> {
-        // This will be implemented to use the enhanced GLTF loader
-        throw new Error('AnimatedModel.fromPath not yet implemented. Use GLTF loader directly.');
+    /**
+     * Load the skinned, animated models a glTF file holds. Needs the model importer the full engine installs; a
+     * published application, which loads its models packed, rejects. `material` replaces every model's materials.
+     */
+    public static async fromPath(config: FromPathOptions): Promise<ImportedAnimatedModel[]> {
+        const importer = requireModelFileImporter();
+        if (!importer.loadAnimatedModelsFromPath) throw new Error('AnimatedModel.fromPath: the installed model importer reads no animated models');
+        return AnimatedModel._withMaterial(await importer.loadAnimatedModelsFromPath(config.filePath), config.material);
     }
-    
-    /** Load animated models from uploaded files. glTF only. */
-    public static async fromFile(config: FromFileOptions): Promise<{name: string, model: AnimatedModel}[]> {
-        // This will be implemented to use the enhanced GLTF loader
-        throw new Error('AnimatedModel.fromFile not yet implemented. Use GLTF loader directly.');
+
+    /** As {@link fromPath}, from uploaded files: the .gltf or .glb and the buffers and images it names. */
+    public static async fromFile(config: FromFileOptions): Promise<ImportedAnimatedModel[]> {
+        const importer = requireModelFileImporter();
+        if (!importer.loadAnimatedModelsFromFile) throw new Error('AnimatedModel.fromFile: the installed model importer reads no animated models');
+        return AnimatedModel._withMaterial(await importer.loadAnimatedModelsFromFile(config.files), config.material);
     }
-    
+
+    private static _withMaterial(models: ImportedAnimatedModel[], material: Material | undefined): ImportedAnimatedModel[] {
+        if (material) for (const { model } of models) model.materials = model.materials.map(() => material);
+        return models;
+    }
+
     /** Reconstruct an animated model from {@link serialize} output. */
     public static parse(data: any): AnimatedModel {
         const geometry = parseGeometry(data.geometry);
@@ -694,12 +709,10 @@ export class AnimatedModel {
 
             const { indices: boneIndices, weights: boneWeights } = packBoneStreams(this._jointIndices, this._jointWeights, 0, vertexCount);
             this._mesh.createAnimated(vertices, vertexCount, boneIndices, boneWeights, this._geometry.indices);
-            this._isAnimated = true;
         } else {
             // For regular meshes, create normal mesh
             const vertices = this._geometry.getData(['position', 'normal', 'uv', 'tangent', 'bitangent']);
             this._mesh.create(vertices, vertexCount, this._geometry.indices);
-            this._isAnimated = false;
         }
     }
 
@@ -717,6 +730,7 @@ export class AnimatedModel {
             throw new RangeError(`AnimatedModel.setJointWeights: ${count} vertices from ${firstVertex} do not fit`);
         this._jointIndices.set(jointIndices, firstVertex * 4);
         this._jointWeights.set(jointWeights, firstVertex * 4);
+        this._restJoint = -1;
         const packed = packBoneStreams(this._jointIndices, this._jointWeights, firstVertex, count);
         this._mesh.updateBoneData(firstVertex, packed.indices, packed.weights);
     }
@@ -753,7 +767,37 @@ export class AnimatedModel {
     public get skin(): Skin | null { return this._skin; }
     public get jointIndices(): Float32Array | null { return this._jointIndices; }
     public get jointWeights(): Float32Array | null { return this._jointWeights; }
+
+    /**
+     * The joint that carries the most of this mesh's vertex weight: the one whose skinning matrix stands for the
+     * whole mesh at rest (bounds, picking, the selection outline). Not simply joint 0: an exporter can root the
+     * skeleton at a joint no vertex follows, whose identity inverse bind leaves the armature's scale in its matrix
+     * (0.01 for a skeleton in centimetres) where every weighted joint cancels it. Ties go to the lower index; 0 when
+     * the mesh has no weights.
+     */
+    public get restJoint(): number {
+        if (this._restJoint >= 0) return this._restJoint;
+        const indices = this._jointIndices, weights = this._jointWeights;
+        let best = 0;
+        if (indices && weights && this._skin?.joints.length) {
+            const totals = new Float64Array(this._skin.joints.length);
+            const n = Math.min(indices.length, weights.length);
+            for (let i = 0; i < n; i++) {
+                const w = weights[i], j = indices[i];
+                if (w > 0 && j >= 0 && j < totals.length) totals[j] += w;
+            }
+            for (let j = 1; j < totals.length; j++) if (totals[j] > totals[best]) best = j;
+        }
+        this._restJoint = best;
+        return best;
+    }
     public get animations(): Animation[] { return this._animations; }
+
+    /**
+     * Counts every clip added, removed or renamed. A state that looked its clips up before they were all there (a
+     * scene parsed first, its model's clips added after) compares it to know when to look again.
+     */
+    public get clipsVersion(): number { return this._clipsVersion; }
 
     /** This mesh's morphs, or null. Set to replace them; entries naming a vertex the mesh lacks are dropped. */
     public get morphTargets(): MorphTargets | null { return this._morphs; }
@@ -791,6 +835,7 @@ export class AnimatedModel {
         }
         const stored: Animation = { ...clip, name };
         this._animations.push(stored);
+        this._clipsVersion++;
         return stored;
     }
 
@@ -807,6 +852,7 @@ export class AnimatedModel {
         const i = this._animations.findIndex(a => a.name === name);
         if (i < 0) return false;
         this._animations.splice(i, 1);
+        this._clipsVersion++;
         return true;
     }
 
@@ -823,6 +869,7 @@ export class AnimatedModel {
                 name = `${name} (${n})`;
             }
         }
+        if (clip.name !== name) this._clipsVersion++;
         clip.name = name;
         return name;
     }

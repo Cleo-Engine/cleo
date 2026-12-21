@@ -1,6 +1,7 @@
 /**
- * Mixer snapshots: saved mixes a game moves between ("combat", "underwater", "pause menu"). A snapshot is a sparse map
- * of parameter paths to values (mixerConfig.ts SnapshotConfig); what it does not name keeps the live mix's value.
+ * Mixer snapshots: saved mixes an application moves between ("combat", "underwater", "pause menu"). A snapshot is a
+ * sparse map of parameter paths to values (mixerConfig.ts SnapshotConfig); what it does not name keeps the live mix's
+ * value.
  *
  * Two kinds of use, blended in order over the live values:
  * - ONE base snapshot at a time, crossfaded: going to another fades the old one out as the new one fades in.

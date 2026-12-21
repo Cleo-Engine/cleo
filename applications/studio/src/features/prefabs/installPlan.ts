@@ -216,6 +216,22 @@ export function renameTemplateDefaults(source: string, names: ReadonlyMap<string
 type Op = 'add' | 'update' | 'same' | 'kept' | 'reuse'
 
 /**
+ * A skeleton as its kit installed it: only the clips the kit itself put on it (`prefabId`'s), and only the postures for
+ * its own source skeletons; the rest unlinked.
+ */
+function withKitClipsOnly(rig: AnyRecord, prefabId: string, records: ReadonlyMap<string, AnyRecord>): AnyRecord {
+  const ids = (rig.animationIds ?? []) as string[]
+  const out: AnyRecord = { ...rig, animationIds: ids.filter(a => records.get(assetKeyOf('animation', a))?.prefab?.id === prefabId) }
+  if (rig.retargetPostures) {
+    const kept = Object.fromEntries(Object.entries(rig.retargetPostures as Record<string, unknown>)
+      .filter(([source]) => records.get(assetKeyOf('rig', source))?.prefab?.id === prefabId))
+    if (Object.keys(kept).length) out.retargetPostures = kept
+    else delete out.retargetPostures
+  }
+  return out
+}
+
+/**
  * The plan for installing `packs` (kits first: each pack's requirements must come before it in the list or be in the
  * project already). Throws when a pack's manifest is broken or a requirement is missing.
  */
@@ -272,10 +288,14 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
       const where = stamps.get(stampKeyOf(m.id, kind, c.key))
       if (where) {
         const ex = records.get(assetKeyOf(where.kind, where.id))!
-        // An edit that is what the new version has (the fix made in the project first) is no edit to keep.
+        // An edit that is what the new version has (the fix made in the project first) is no edit to keep. Nor are
+        // clips linked to a kit's skeleton, by the user, by another prefab or in the project a prefab is made in:
+        // without them it is as installed, so the update replaces it and keeps them (below).
         const now = contentHash(kind, ex)
+        const untouched = now === ex.prefab!.installed
+          || (kind === 'rig' && contentHash(kind, withKitClipsOnly(ex, m.id, records)) === ex.prefab!.installed)
         const op: Op = newer || ex.prefab!.hash === c.hash ? 'same'
-          : now !== ex.prefab!.installed && now !== c.hash ? 'kept' : 'update'
+          : !untouched && now !== c.hash ? 'kept' : 'update'
         ops.set(`${kind}:${c.key}`, { op, id: where.id })
         if (op === 'kept') out.kept.push({ kind, id: where.id, name: ex.name ?? where.id, prefab: m.name })
         continue
@@ -397,6 +417,22 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
       rec.id = id
       remapRecord(kind, rec, r)
       const existing = op === 'update' ? records.get(assetKeyOf(kind, id)) : undefined
+      // A skeleton keeps the clips linked to it that are not the kit's own (other prefabs' rigLinks, the user's): an
+      // update of the kit is no reason to take them away. The kit's own are its new list.
+      if (kind === 'rig' && existing) {
+        const ids: string[] = [...(rec.animationIds ?? [])]
+        for (const a of (existing.animationIds ?? []) as string[]) {
+          const clip = records.get(assetKeyOf('animation', a))
+          if (clip && clip.prefab?.id !== m.id && !ids.includes(a)) ids.push(a)
+        }
+        rec.animationIds = ids
+        // And the postures it gives clips from other source skeletons than the kit's own.
+        for (const [source, posture] of Object.entries((existing.retargetPostures ?? {}) as Record<string, unknown>)) {
+          const src = records.get(assetKeyOf('rig', source))
+          if (src && src.prefab?.id !== m.id && !(rec.retargetPostures && source in rec.retargetPostures))
+            rec.retargetPostures = { ...(rec.retargetPostures ?? {}), [source]: posture }
+        }
+      }
       if (kind === 'script') rec.source = renameTemplateDefaults(rewrite(rec.source, id), names)
       if (kind === 'script' && names.size) rec.variables = (rec.variables ?? []).map((v: ScriptVarSchema) =>
         isTemplateNameField(v) ? { ...v, default: renameIn(v.default, names) } : v)
@@ -428,7 +464,7 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
         }))
       }
       // Art someone else made says so the way a download does (features/assetSources/credits.ts): one credit each,
-      // keyed by the prefab AND the credit, so a published game's CREDITS.txt names every author it ships.
+      // keyed by the prefab AND the credit, so a published application's CREDITS.txt names every author it ships.
       const credit = credits.get(c.key)
       if (credit && !rec.provenance) rec.provenance = {
         sourceId: pack.sourceId ?? 'prefab', sourceName: m.name, kind: 'prefab', assetId: `${m.id}/${credit.id}`, name: credit.title,
@@ -455,6 +491,36 @@ export function planPrefabInstall(packs: readonly PackToInstall[], target: Insta
       stamps.set(stampKeyOf(m.id, kind, c.key), { kind, id })
       pathOf.set(assetKeyOf(kind, id), path)
       ownerOfPath.set(path, assetKeyOf(kind, id))
+    }
+    // --- clips it plays on a kit's skeleton: linked to that skeleton, as its author's project had them --------------
+    for (const link of m.rigLinks ?? []) {
+      const where = stamps.get(stampKeyOf(link.prefab, 'rig', link.rig))
+      const key = where ? assetKeyOf('rig', where.id) : ''
+      const base = where ? records.get(key) : undefined
+      if (!where || !base) { out.warnings.push(`${m.name} plays clips on a skeleton of ${link.prefab} the project does not have.`); continue }
+      const have: string[] = base.animationIds ?? []
+      const add = link.animations.map(k => ops.get(`animation:${k}`)?.id).filter((a): a is string => !!a && !have.includes(a))
+      // Its postures for clips from this prefab's own source skeletons, on the ids those got here.
+      const postures: Record<string, { assetId: string; poseId: string; weight?: number }> = {}
+      for (const [source, p] of Object.entries(link.postures ?? {})) {
+        const rigId = ops.get(`rig:${source}`)?.id, poseAsset = ops.get(`pose:${p.pose}`)?.id
+        if (rigId && poseAsset) postures[rigId] = { assetId: poseAsset, poseId: p.poseId, ...(p.weight !== undefined ? { weight: p.weight } : {}) }
+      }
+      const havePostures = (base.retargetPostures ?? {}) as Record<string, unknown>
+      const newPostures = Object.keys(postures).filter(k => JSON.stringify(havePostures[k]) !== JSON.stringify(postures[k]))
+      if (!add.length && !newPostures.length) continue
+      const rec: AnyRecord = {
+        ...base, animationIds: [...have, ...add],
+        ...(newPostures.length ? { retargetPostures: { ...havePostures, ...postures } } : {}),
+      }
+      // The skeleton is the kit's. A link the installer makes is no edit of the project's, so a kit update still
+      // replaces it (keeping the link, above); a skeleton the project HAD edited stays edited.
+      if (rec.prefab && contentHash('rig', base) === rec.prefab.installed) rec.prefab = { ...rec.prefab, installed: contentHash('rig', rec) }
+      // After the clips it names, whichever pack planned it first.
+      const at = out.assets.findIndex(x => x.kind === 'rig' && x.record.id === where.id)
+      const earlier = at >= 0 ? out.assets.splice(at, 1)[0] : undefined
+      out.assets.push({ kind: 'rig', op: earlier?.op ?? 'update', record: rec, path: earlier?.path ?? pathOf.get(key) ?? rec.prefab?.path ?? '' })
+      records.set(key, rec)
     }
     versions.set(m.id, previous && compareVersions(previous, m.version) > 0 ? previous : m.version)
     out.packs.push({ id: m.id, name: m.name, version: m.version, status, ...(previous ? { previous } : {}), root })

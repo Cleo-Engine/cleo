@@ -1,0 +1,32 @@
+{
+  "id": "ce9864ee3a8808a3e9dc68a2e1887c07",
+  "name": "Rail Housing Instance",
+  "material": {
+    "type": "basic",
+    "color": [0.025, 0.035, 0.09],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "5fcde97e7335a111c227de28eb50e89c",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "e5d98682-a48d-4f58-b9d6-b1ef26d3c3bd",
+      "name": "Wall-1"
+    }
+  }
+}

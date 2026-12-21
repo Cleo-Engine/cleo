@@ -103,6 +103,11 @@ describe('blend spaces', () => {
     const turned = field.with(e, made, applySet(field.data(e, made), { mode: '2d', 'samples.0.y': 90, 'samples.1.rateScale': 0.8 })) as any
     expect(turned.samples.map((s: any) => s.y)).toEqual([90, 0, 0])
     expect(turned.samples[1].rateScale).toBe(0.8)
+    // Its axes stay as they were when a change leaves them out (the y axis still wraps)...
+    expect(turned.yAxis.wrap).toBe(true)
+    // ...but an axis given is taken whole: one that does not say it wraps does not.
+    const strafe = field.build(e, 'Strafe', { rig: 'Mannequin', mode: '2d', xAxis: { name: 'Left', min: -2, max: 2 }, yAxis: { name: 'Forward', min: -2, max: 2 }, samples: [{ clipName: 'Walk', x: 0, y: 1 }] }) as any
+    expect(strafe.yAxis).toEqual({ name: 'Forward', min: -2, max: 2 })
   })
 
   it('refuses a clip the rig does not have, a rig there is not, axes the wrong way round and fields it does not have', () => {
@@ -133,6 +138,23 @@ describe('blend spaces', () => {
     expect(() => anim.build(e, 'X', { machine: noInput })).toThrow(/name the parameter that moves it along X \(Speed\)/)
     expect(() => anim.build(e, 'Y', { rig: 'Wolf', machine: named })).toThrow(/blends rig "Mannequin"'s clips, and this animator is for rig "Wolf"/)
     expect(() => anim.build(e, 'Z', { machine: { ...named, states: named.states.map((s: any) => (s.fieldId ? { ...s, fieldId: 'Nope' } : s)) } })).toThrow(/Nope/)
+  })
+})
+
+describe('animator styles', () => {
+  it('keeps styles whose conditions name parameters, and says what is wrong with one that does not', () => {
+    const anim = CODECS.animController
+    const machine = { parameters: [{ name: 'Injured', type: 'bool', default: false }], states: [{ name: 'Idle', clipName: 'Idle', loop: true, speed: 1 }], transitions: [], events: [] }
+    const withStyle = (st: any) => ({ ...machine, styles: [st] })
+    const hurt = { name: 'Hurt', conditions: [{ param: 'Injured', op: 'true' }], tags: { walk: ['hurt-walk'] }, clips: { Idle: 'Hurt Idle' } }
+    const out = anim.build(engine, 'Hero', { machine: withStyle(hurt) }) as any
+    expect(out.machine.styles).toEqual([hurt])
+    expect(() => anim.build(engine, 'X', { machine: withStyle({ ...hurt, conditions: [{ param: 'Hurt', op: 'true' }] }) })).toThrow(/condition on "Hurt", which is no parameter/)
+    expect(() => anim.build(engine, 'Y', { machine: withStyle({ name: 'Hurt', conditions: [] }) })).toThrow(/does nothing/)
+    // A row that only names what to search is something.
+    expect(() => anim.build(engine, 'Y', { machine: withStyle({ name: 'Stand', conditions: [], searchTags: ['idle'] }) })).not.toThrow()
+    expect(() => anim.build(engine, 'Y', { machine: withStyle({ name: 'Stand', conditions: [], searchTags: 'idle' }) })).toThrow(/list of names/)
+    expect(() => anim.build(engine, 'Z', { machine: withStyle({ ...hurt, tags: { walk: 'hurt-walk' } }) })).toThrow(/tags.walk is the list/)
   })
 })
 
@@ -185,5 +207,26 @@ describe('where what the agent makes is filed', () => {
     expect(folderFor('material', '')).toBe('/Materials')
     expect(() => folderFor('script', '/')).toThrow(/not the project root/)
     for (const k of Object.keys(CODECS)) expect(DEFAULT_FOLDERS[k], k).toMatch(/^\/[A-Z]/)
+  })
+})
+
+describe('motion databases', () => {
+  const e = {
+    ...engine, motionDatabases: [],
+    rigs: [{ id: 'rig-1', name: 'Mannequin', animationIds: ['a-take'] }],
+    animations: [{ id: 'a-take', name: 'Take', rigId: 'rig-1', clips: [{ name: 'Take' }] }],
+  } as any
+  const db = CODECS.motionDatabase
+
+  it('keeps a take\'s stretch tags, and says what is wrong with one', () => {
+    const made = db.build(e, 'Moves', { rig: 'Mannequin', entries: [{ clip: 'Take', tags: ['take'], tagSpans: { walk: [[0, 2]], crouch: [[2, 5]], none: [] } }] }) as any
+    expect(made.database.entries[0].tagSpans).toEqual({ walk: [[0, 2]], crouch: [[2, 5]] })
+    expect(() => db.build(e, 'X', { rig: 'Mannequin', entries: [{ clip: 'Take', tagSpans: { walk: [[2, 1]] } }] })).toThrow(/tagSpans\.walk\.0: the end comes after the start/)
+  })
+
+  it('refuses more tags than a frame can carry', () => {
+    const entries = Array.from({ length: cleo.MAX_MOTION_TAGS + 1 }, (_, i) => ({ clip: 'Take', tagSpans: { [`t${i}`]: [[0, 1]] } }))
+    expect(() => db.build(e, 'Many', { rig: 'Mannequin', entries })).toThrow(new RegExp(`at most ${cleo.MAX_MOTION_TAGS} tags.*Past the limit: t${cleo.MAX_MOTION_TAGS}`))
+    expect(() => db.build(e, 'Enough', { rig: 'Mannequin', entries: entries.slice(0, cleo.MAX_MOTION_TAGS) })).not.toThrow()
   })
 })

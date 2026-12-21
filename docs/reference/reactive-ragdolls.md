@@ -20,7 +20,7 @@ character keeps its control (`ReactionController.hasControl`).
 ### A behaviour system
 
 The best-known commercial system of this kind is built from behaviours. What its public message set (exposed to
-one game's scripts and documented by its scripting community) shows of it:
+one application's scripts and documented by its scripting community) shows of it:
 
 - **Muscles.** Every joint is an angular spring-damper toward a target. Stiffness is given as a natural
   frequency in rad/s, typically 6 to 16 (12 by default); damping as a ratio, 1 critical. Global messages scale
@@ -75,7 +75,7 @@ animation and dropped to a free ragdoll once the hips strayed too far.
 
 ## What makes a reaction convincing
 
-What shipped games and the literature do about the things that most often make a reactive ragdoll look wrong, with
+What shipped applications and the literature do about the things that most often make a reactive ragdoll look wrong, with
 the numbers they use. The behaviour system's parameter names and defaults are its library defaults (its public
 message set as its helpers document it); the shipped values are tuned per situation and not public. Its stiffness reads
 as an angular frequency in rad/s, critically damped at damping 1: its characters run soft but critically damped,
@@ -267,7 +267,7 @@ thirds with the recoil drawn over the body (`tests/reactionWiggle.test.ts`).
 Off its feet a reaction already has the whole character: the Collider leaves the world, the animator's Ragdoll and
 Get Up states hold it, foot IK and hand IK fade out. On its feet the body and the animation share it (physical
 animation: the legs the animation's, the upper body the muscles'), and nothing held the character's own control. A
-Sandbox civilian shot once sprinted off on the same frame: its brain fled at once, its capsule turned toward the run
+civilian shot once sprinted off on the same frame: its brain fled at once, its capsule turned toward the run
 at 480° a second through the 1.4 s flinch, faster than the kinematic hips could follow (their animated spin is capped
 at 8 rad/s), so the simulated trunk lagged and swung round after them. A second round staggered it in mid-turn, and
 its legs, switched from kinematic to dynamic, kept the turn as they stepped. The capsule went on turning under the
@@ -286,7 +286,7 @@ Who has what now:
 | Walk and turning (the AI's, the input's) | held from the first hit for **Hold control** (0.35 s), back over **Hand back** (0.3 s), turning at most **Turn while reacting** (half) until the hit reaction is over | held; the facing follows the body's heading | none: the Collider is out of the world | the Get Up state holds it |
 | Root motion | the animation's | none: the body moves the capsule | none | none |
 | Foot IK, foot lock | the animation's (unchanged) | foot lock off; the stepping legs the balancer's | faded out over 0.15 s, foot lock with them | off |
-| Look and aim layers | the muscles follow them; a held character's look stays where it was (the Sandbox) | the upper body held as shoved | muted | muted |
+| Look and aim layers | the muscles follow them; a held character's look stays where it was | the upper body held as shoved | muted | muted |
 | Support-hand IK | on; that hand never sent to a wound | on the target | faded | off |
 | Legs | kinematic on the animation | dynamic, the balancer's steps | the body's | pinned to the clip |
 | Capsule | the walk's (held) | follows the body | over the hips | placed by the get-up |
@@ -315,7 +315,7 @@ The pieces:
 Measured on the procedural humanoid (`tests/reactionHold.test.ts`), before and after: shot walking and asked to run
 the other way, it turned 128° in the first 0.3 s, now none; shoved while running round in a circle, its capsule
 ended 180° off the stepping body and the drawn hips jumped 156° in one frame as it was caught, now 3° and 8° (its
-own turn at full speed). In the Sandbox (`npcsHold.test.ts`) a civilian shot facing the shooter turned 16° a tick one
+own turn at full speed). A civilian shot facing the shooter turned 16° a tick one
 way and the other from the first frame; now it stands its flinch, then turns once toward where it runs, its brain's
 heading steady to the degree.
 

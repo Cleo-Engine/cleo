@@ -1,0 +1,32 @@
+{
+  "id": "a8b24b0648345f27a900a64b9dc2f8dd",
+  "name": "Cyan Neon Instance",
+  "material": {
+    "type": "basic",
+    "color": [0.01, 2.5, 4],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "dc9d6e81f0cfde605c8375ffbd5fa41e",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "7dfae328-f104-4f59-afec-763e29a7bde5",
+      "name": "Channel-1"
+    }
+  }
+}

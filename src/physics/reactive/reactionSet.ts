@@ -33,7 +33,7 @@ export type BehaviourId =
     | 'hitReact' | 'stepBalance' | 'catchFall' | 'protectHead' | 'landing' | 'airborne' | 'tumble' | 'vehicleBail'
     | 'struck' | 'writhe' | 'relax' | 'rollOver' | 'getUp' | 'armsOut';
 
-/** A pose a behaviour reaches for (a slot): a pose asset in Studio, its bones embedded for the game. */
+/** A pose a behaviour reaches for (a slot): a pose asset in Studio, its bones embedded for the application. */
 export interface ReactionPoseSlot {
     /** The pose asset it came from (editor only). */
     poseRef?: { assetId: string; poseId: string };

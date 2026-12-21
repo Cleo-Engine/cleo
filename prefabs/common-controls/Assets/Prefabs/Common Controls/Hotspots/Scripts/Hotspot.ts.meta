@@ -1,0 +1,111 @@
+{
+  "cleo": 1,
+  "guid": "5eb784db658fd9891def0e8959fe0cb0",
+  "kind": "script",
+  "created": 1797427013536,
+  "record": {
+    "id": "5eb784db658fd9891def0e8959fe0cb0",
+    "name": "Hotspot",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "title",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Hotspot",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Its title on the card."
+        }
+      },
+      {
+        "name": "text",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "",
+        "hidden": false,
+        "attribute": {
+          "multiline": true,
+          "tooltip": "What the card says about it."
+        }
+      },
+      {
+        "name": "order",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Its place in the tour, lowest first; it is also the number on its pin. 0: numbered by the scene's order."
+        }
+      },
+      {
+        "name": "view",
+        "type": {
+          "kind": "node",
+          "className": "ViewpointNode",
+          "script": true
+        },
+        "access": "public",
+        "default": null,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The view it opens with: a Viewpoint in the scene. None: the view turns to it from where it is."
+        }
+      },
+      {
+        "name": "viewDistance",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 4,
+        "hidden": false,
+        "attribute": {
+          "min": 0.2,
+          "tooltip": "How close the view comes when it has no Viewpoint of its own, in metres."
+        }
+      },
+      {
+        "name": "seconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1,
+        "hidden": false,
+        "attribute": {
+          "min": 0,
+          "max": 10,
+          "step": 0.1,
+          "tooltip": "Seconds the flight to it takes."
+        }
+      },
+      {
+        "name": "numberText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Number"
+        }
+      }
+    ],
+    "reflect": 3
+  }
+}

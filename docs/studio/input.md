@@ -1,6 +1,6 @@
 # Input
 
-**Options ▸ Project ▸ Input** authors the project's action map: what verbs the game has, and what
+**Options ▸ Project ▸ Input** authors the project's action map: what verbs the application has, and what
 drives them. It sits over a live scene, so you can judge a change immediately. See [Options](options.md).
 
 The vocabulary and the default map are in [Input bindings](../reference/input-bindings.md); reading
@@ -61,7 +61,8 @@ right now — a gamepad button with no pad plugged in, a touch gesture on a desk
 **⋯** opens a binding's modifiers and processors.
 
 Sources come from seven device kinds: *Keyboard*, *Mouse button*, *Mouse axis*, *Gamepad button*,
-*Gamepad axis*, *Touch gesture* and *On-screen control*. Keys are **physical**: `KeyW` is the same
+*Gamepad axis*, *Touch gesture* and *On-screen control*. The touch gestures are `tap`, `doubleTap`, `longPress`,
+`drag` (one finger), `pinch` and `pan` (two fingers moving together). Keys are **physical**: `KeyW` is the same
 key whether it prints `w` or `z`. Left and right modifiers are distinct, so "either Shift" is two
 bindings. A gamepad source can be fixed to one local player (*P1*, *P2*, …) or left on *Any pad*,
 which follows whichever pad is pushing hardest — right for one player.
@@ -86,7 +87,7 @@ Only sources with an unambiguous on/off reading may gate. An axis cannot, becaus
 held?" has no answer everyone agrees with.
 
 **Only while held** — a binding's gates, under its **⋯**: the left Ctrl, Shift, Alt and Meta keys,
-the mouse buttons, and two states: the pointer locked, and the pointer over the game. All of them
+the mouse buttons, and two states: the pointer locked, and the pointer over the application. All of them
 must be held. A plain binding on
 the same input stands down while a modified one is active, so Ctrl+S does not also fire S.
 
@@ -121,13 +122,13 @@ the three questions that come up:
 2. Is it the right magnitude?
 3. Which device is driving it?
 
-An action that does nothing in game and nothing in the monitor is a **binding** problem. One that
-moves in the monitor and does nothing in game is a **script or controller** problem — usually an
+An action that does nothing in application and nothing in the monitor is a **binding** problem. One that
+moves in the monitor and does nothing in application is a **script or controller** problem — usually an
 action name typo, since an unknown name reads idle rather than throwing.
 
 ## On-screen controls
 
-Virtual sticks and buttons drawn over the game on a phone or tablet, and bindable like any other
+Virtual sticks and buttons drawn over the application on a phone or tablet, and bindable like any other
 source (device *On-screen control*). Drag them onto a 16:9 preview drawn with the same layout maths
 the runtime uses. Two ship by default: a `moveStick` and a `jump` button. Their coordinates are
 fractions of the screen, so the layout holds at any resolution.
@@ -135,15 +136,15 @@ fractions of the screen, so the layout holds at any resolution.
 There is no enable switch. They appear when both of these hold:
 
 - **The device is a phone or tablet:** its main pointer is a finger. A laptop or desktop with a touch screen
-  besides its mouse shows none, in Studio's Play or in a published game.
-- **The game reads an action one of them drives**, in a map that is on: a script polls it (`Input.vector('Move')`),
+  besides its mouse shows none, in Studio's Play or in a published application.
+- **The application reads an action one of them drives**, in a map that is on: a script polls it (`Input.vector('Move')`),
   subscribes to it (`Input.onAction`), names it in `@onAction`, `@onHold` or `@onTap`, or has an `onAction` of its
-  own; or a Player Controller reads it. A game that reads none of them, such as the Valley's tour, shows no stick.
+  own; or a Player Controller reads it. An application that reads none of them, such as a cinematic tour, shows no stick.
   Each scene asks again, so a title screen that reads none of them puts them away.
 
-While the game runs, a finger on it is game input only: the browser does not pan or zoom the page under it
-(that would cancel a held stick), and a tap is not also a left click. A touch is placed in the game view's own
-pixels, so the controls answer where they are drawn in Studio's viewport as in a published game.
+While the application runs, a finger on it is application input only: the browser does not pan or zoom the page under it
+(that would cancel a held stick), and a tap is not also a left click. A touch is placed in the application view's own
+pixels, so the controls answer where they are drawn in Studio's viewport as in a published application.
 
 Bindings name a control by its id, so one action can be driven by a key, a stick and an on-screen
 control at once.

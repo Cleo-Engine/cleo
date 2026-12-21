@@ -15,6 +15,8 @@
 // Lights, as lit particles take them (render/particlePasses.ts): the key directional light (the sun, or
 // the moon) with the cascaded shadow it casts on the sprite's quad and the cloud shadow, the ambient and
 // sky fill, and the strongest local light near the sprite as a second key (the rest folded into the fill).
+// Every point and spot light of the cluster grid adds its own, through its shadow map when it casts one,
+// so a torch's shadow falls across smoke as it does across a wall.
 // The lit colour is scene-linear, like a model's: it takes the camera's whole exposure. Only the six-way
 // EMISSION (a fire inside its smoke) is scaled by the sprite's intensity (overdrive, exposure weight).
 //
@@ -227,8 +229,11 @@ fn localLights(p: vec3<f32>, viewDepth: f32, fragXY: vec2<f32>, mode: i32, N: ve
             let d2 = max(dot(toLight, toLight), floorRadius * floorRadius);
             let L = toLight * inverseSqrt(max(dot(toLight, toLight), 1e-8));
             let cone = spotAttenuation(dot(-L, cl.light.direction), cl.light.coneScale, cl.light.coneOffset);
-            // The occluders' say (1 outside the flat 2D frame), weighed by how much the sprite takes shadows.
-            let seen = mix(1.0, shadow2DVisible(p.xy, cl.light.position.xy, record), receive);
+            // The occluders' say (1 outside the flat 2D frame), weighed by how much the sprite takes shadows,
+            // and the light's own shadow map when it casts one (a single lookup, offset toward the light: a
+            // medium has no surface normal to offset along).
+            let seen = mix(1.0, shadow2DVisible(p.xy, cl.light.position.xy, record), receive)
+                     * cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot, p, L, cl.light.position);
             let E = cl.light.color * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * k * seen);
             if (mode == 1) {
                 out.sixWay += E * sixWayLight(spriteFrame(L), pos, neg);

@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { IDockviewPanelProps, IDockviewPanelHeaderProps } from 'dockview-react';
 import { ModelNode } from 'cleo';
 import EngineViewport from '../EngineViewport';
-import UIEditorLayer from '../gameUi/UIEditorLayer';
-import VirtualControlsLayer from '../gameUi/VirtualControlsLayer';
+import UIEditorLayer from '../ui/UIEditorLayer';
+import VirtualControlsLayer from '../ui/VirtualControlsLayer';
 import StateGraph from '../animation/StateGraph';
 import ShaderGraphPanel from '../shaderGraph/ShaderGraphPanel';
 import OverviewPanel from '../characterAnimation/OverviewPanel';
@@ -17,6 +17,9 @@ import BoneMasksPanel from '../rig/BoneMasksPanel';
 import ClipInspector from '../clip/ClipInspector';
 import ClipTimeline from '../clip/ClipTimeline';
 import ParticleStackPanel from '../particles/ParticleStackPanel';
+import SpriteEffectPanel from '../spriteEffects/SpriteEffectPanel';
+import MotionDatabasePanel from '../motionDatabase/MotionDatabasePanel';
+import MotionDatabaseTimeline from '../motionDatabase/MotionDatabaseTimeline';
 import ParticleTransportPanel from '../particles/ParticleTransportPanel';
 import SequencerPanel from '../sequencer/SequencerPanel';
 import SequenceProperties from '../sequencer/SequenceProperties';
@@ -84,15 +87,16 @@ import { PANEL_TAB_DOC_PAGE, PANEL_TAB_DOC_SECTION, panelDocPage } from './panel
 import { parseAddonPanelId, type AddonPanelParams } from './addonPanels';
 import { AddonLogo } from '../addons/AddonLogo';
 import ProvenanceSection from '../assetSources/ProvenanceSection';
-import { useAddonPanel } from '../addons/AddonHost';
-import { addonById } from '../addons/registry';
+import { useAddonPanel, useAgents } from '../addons/AddonHost';
+import { agentDock, effectiveProvider } from '../agentChat/agentDock';
+import { addonById, BUILT_IN_ADDONS } from '../addons/registry';
 import LiveNodeInspector from '../nodeInspector/LiveNodeInspector';
-import { useLiveGame } from '../playWindow/liveGame';
+import { useLiveApp } from '../playWindow/liveApp';
 import { useWindowPlay } from '../playWindow/windowPlay';
 
 // The wrapper must stay `relative` so UIOverlay/StateGraph/LoadingScreen (absolute inset-0) and the
 // data-cleo-overlay HUD anchor to the viewport, not the dock. Its group is locked and headerless. It is also what
-// Play's fullscreen takes (PLAY_SURFACE_ATTR): the canvas and the game UI painted over it go fullscreen together.
+// Play's fullscreen takes (PLAY_SURFACE_ATTR): the canvas and the UI painted over it go fullscreen together.
 function ViewportPanel(_: IDockviewPanelProps) {
   const { editorMode, inputMap, isPlayMode } = useCleoEngine();
   const previewTouch = useOptionPageShown(INPUT_PAGE_ID) && editorMode === 'options';
@@ -105,7 +109,7 @@ function ViewportPanel(_: IDockviewPanelProps) {
       {(isPlayMode || previewTouch) && (
         <VirtualControlsLayer controls={inputMap.virtualControls} alwaysShow={previewTouch} />
       )}
-      {/* Game UI: real scene nodes, laid out by the engine and painted as DOM over the canvas. Gated on
+      {/* UI: real scene nodes, laid out by the engine and painted as DOM over the canvas. Gated on
           the same predicate as the viewport chrome — a UI node carrying a z-index would otherwise paint
           over the full-panel editors below, which cover the canvas completely. */}
       {MODE_RENDERS_VIEWPORT[editorMode] && <UIEditorLayer />}
@@ -124,7 +128,7 @@ function ViewportPanel(_: IDockviewPanelProps) {
       {editorMode === 'music' && <MusicTabView />}
       {editorMode === 'dialogue' && <DialogueTabView />}
       {editorMode === 'spriteAnim' && <SpriteAnimTabView />}
-      {/* The game's captions, while it plays. */}
+      {/* The application's captions, while it plays. */}
       {isPlayMode && <CaptionsLayer />}
       {/* Loading splash covers only the viewport; the rest of Studio stays visible */}
       {/* Loads that cover only the viewport (opening a scene). The startup splash is full-window, in app.tsx. */}
@@ -191,8 +195,8 @@ function MaterialPanel() {
 function PropertiesPanel(_: IDockviewPanelProps) {
   const { editorMode, editingTemplate, editingTerrainMaterialNode } = useCleoEngine();
   const { node, readOnly, simulating } = useSelectedNode();
-  // A node picked in the Scene panel's Game tree (Play in window): that node, in the running game.
-  const live = useLiveGame();
+  // A node picked in the Scene panel's Application tree (Play in window): that node, in the running application.
+  const live = useLiveApp();
   const windowPlaying = useWindowPlay().active;
 
   // Terrain-material mode edits the dedicated unrendered edit node; the visible preview node carries
@@ -212,6 +216,10 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   // The particle tab's Properties is the effect itself — its emitters and module stacks — never the
   // editor-owned preview node, which carries nothing the author should edit.
   if (editorMode === 'particleSystem') return <SidePanel><ParticleStackPanel /></SidePanel>;
+  // A sprite effect tab's Properties is the effect, never its editor-owned preview node.
+  if (editorMode === 'spriteEffect') return <SidePanel><SpriteEffectPanel /></SidePanel>;
+  // A motion database tab's Properties is the database (and its Drive test), never its preview character.
+  if (editorMode === 'motionDatabase') return <SidePanel><MotionDatabasePanel /></SidePanel>;
   // Sequencer mode: the node inspector over the open scene, every change a key (see SequenceProperties).
   if (editorMode === 'sequence') return <SidePanel><SequenceProperties node={node} /></SidePanel>;
   // Model mode keeps the model's own controls (name, LOD levels, cull) above what is selected in it: the model or a
@@ -269,7 +277,7 @@ function LoggerPanel(_: IDockviewPanelProps) {
   );
 }
 
-// The script debugger (scriptDebugger/): a game playing in a window, stopped at a breakpoint.
+// The script debugger (scriptDebugger/): an application playing in a window, stopped at a breakpoint.
 function DebuggerDockPanel(_: IDockviewPanelProps) {
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
@@ -287,7 +295,7 @@ function MixerDockPanel(_: IDockviewPanelProps) {
   );
 }
 
-// The project's Play saves (features/saves/): what SaveGame wrote while the game played here.
+// The project's Play saves (features/saves/): what Saves wrote while the application played here.
 function SavesDockPanel(_: IDockviewPanelProps) {
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
@@ -355,7 +363,11 @@ function ClipInspectorPanel(_: IDockviewPanelProps) {
  * mid-clip.
  */
 function ClipTimelinePanel(_: IDockviewPanelProps) {
-  return <div className="flex flex-col h-full w-full overflow-hidden bg-surface-raised"><ClipTimeline /></div>;
+  const { editorMode } = useCleoEngine();
+  // A motion database tab shows its own timeline here: the entry it plays, and the stretches the search uses.
+  return <div className="flex flex-col h-full w-full overflow-hidden bg-surface-raised">
+    {editorMode === 'motionDatabase' ? <DocScope page='studio/motion-matching'><MotionDatabaseTimeline /></DocScope> : <ClipTimeline />}
+  </div>;
 }
 
 /**
@@ -447,6 +459,27 @@ function AddonDockPanel(props: IDockviewPanelProps<AddonPanelParams>) {
   );
 }
 
+/**
+ * The Agent window (agentChat/AgentPanel.tsx): the AI agents the agent addons bring, one shown at a time. The window
+ * itself comes from those addons, so it and its terminals load only while one is on; until then, a placeholder.
+ */
+function AgentDockPanel() {
+  const { providers, Panel } = useAgents();
+  return (
+    <div className="flex flex-col h-full w-full min-h-0 text-fg bg-surface overflow-hidden">
+      {Panel ? <Panel providers={providers} /> : <div className="m-auto text-ui-sm text-dim">Starting the agents…</div>}
+    </div>
+  );
+}
+
+/** The addon whose agent the Agent window shows, for its tab's mark. */
+function useShownAgentAddon() {
+  const { providers } = useAgents();
+  const dock = useSyncExternalStore(agentDock.subscribe, agentDock.getSnapshot);
+  const shown = effectiveProvider(providers, dock.selected);
+  return shown ? BUILT_IN_ADDONS.find(a => a.agent === shown) : undefined;
+}
+
 // Panels are movable but not closable, so the tab renders the title only; dockview's tab wrapper still
 // owns drag behavior and colors. The title's card is that panel's row in the docs' "Every panel" table.
 export function PanelTab(props: IDockviewPanelHeaderProps) {
@@ -456,7 +489,9 @@ export function PanelTab(props: IDockviewPanelHeaderProps) {
   const targetRef = useDocTargetRef<HTMLDivElement>(entry);
   // An addon's tab carries the mark of the service it is built on (Poly Haven, Sketchfab) before its title.
   const addonPanel = parseAddonPanelId(props.api.id);
-  const addon = addonPanel ? addonById(addonPanel.addonId) : undefined;
+  const agentAddon = useShownAgentAddon();
+  // The Agent window's tab carries the mark of the agent it shows.
+  const addon = addonPanel ? addonById(addonPanel.addonId) : props.api.id === 'agent' ? agentAddon : undefined;
   return (
     // data-dock-panel-id: a drag of an asset hovering the tab brings its panel up (DockLayout's useDragHoverActivatesTabs).
     <div ref={targetRef} data-dock-panel-id={props.api.id} className="flex items-center gap-1.5 h-full px-2 text-ui whitespace-nowrap select-none">
@@ -514,6 +549,7 @@ const panelComponents = {
   optionsEditor: EditorOptionsDockPanel,
   optionsProject: ProjectOptionsDockPanel,
   addonPanel: AddonDockPanel,
+  agent: AgentDockPanel,
 };
 
 export const dockComponents = Object.fromEntries(

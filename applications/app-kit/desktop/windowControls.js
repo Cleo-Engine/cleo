@@ -3,8 +3,8 @@
 // buttons (WindowControls.tsx) come here through the preload's `cleoDesktop.window`.
 //
 // macOS keeps its native frame: its traffic lights belong top-left, over where the Cleo logo is, and nothing
-// here has been tried on a Mac. Game windows (playWindow.js) and published games keep their frames too --
-// they are games, not Studio.
+// here has been tried on a Mac. Application windows (playWindow.js) and published applications keep their frames too --
+// they are applications, not Studio.
 //
 // Dragging the window by the bar is done HERE, not with CSS `app-region: drag`. Electron 31 ignores app-region
 // on a page served with `Cross-Origin-Opener-Policy: same-origin` (checked 2026-11-14: the same page drags

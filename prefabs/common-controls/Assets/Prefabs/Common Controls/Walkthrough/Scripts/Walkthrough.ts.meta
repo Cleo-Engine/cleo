@@ -1,0 +1,118 @@
+{
+  "cleo": 1,
+  "guid": "591d2ad8dc226d2910e62aadc30d220b",
+  "kind": "script",
+  "created": 1797424143570,
+  "record": {
+    "id": "591d2ad8dc226d2910e62aadc30d220b",
+    "name": "Walkthrough",
+    "baseType": "controller",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "walkOnClick",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "group": "Walk",
+          "tooltip": "A click (or a tap) on the floor walks there."
+        }
+      },
+      {
+        "name": "floorSlope",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 40,
+        "hidden": false,
+        "attribute": {
+          "group": "Walk",
+          "min": 0,
+          "max": 89,
+          "tooltip": "How steep a surface may be and still be floor to walk to, in degrees from flat."
+        }
+      },
+      {
+        "name": "arriveWithin",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.35,
+        "hidden": false,
+        "attribute": {
+          "group": "Walk",
+          "min": 0.05,
+          "max": 3,
+          "tooltip": "How close to the point a walk ends, in metres."
+        }
+      },
+      {
+        "name": "homeAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Home",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "Back where it started."
+        }
+      },
+      {
+        "name": "tapAction",
+        "type": {
+          "kind": "name",
+          "name": "action"
+        },
+        "access": "public",
+        "default": "View Select",
+        "hidden": false,
+        "attribute": {
+          "group": "Input",
+          "tooltip": "A tap on the floor walks there."
+        }
+      },
+      {
+        "name": "_walkPointer",
+        "type": {
+          "kind": "node",
+          "className": "PointerGesture",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_walkTo",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_walkStart",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

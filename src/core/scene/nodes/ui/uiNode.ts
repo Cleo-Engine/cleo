@@ -1,5 +1,5 @@
 import { clamp } from "../../../math";
-import { FlexItem, StackItem, UIAlign, UIAlignSelf, UIRect, copyRect, intersectRect, rectsEqual, setRect, solveRect } from "../../../uiLayout";
+import { FlexItem, StackItem, UIAlignSelf, UIRect, copyRect, intersectRect, rectsEqual, setRect, solveRect } from "../../../uiLayout";
 import { NodeType } from "../nodeType";
 import { Node } from "../node";
 import { engineEventBus } from "../../../eventBus";
@@ -143,7 +143,7 @@ export class UINode extends Node {
     /** Content size measured by the DOM layer for `sizing: 'content'`, consumed by the NEXT solve. */
     protected _measured: [number, number] = [0, 0];
 
-    // --- Pointer state, reported by the DOM layer while the game runs. Never saved. ---
+    // --- Pointer state, reported by the DOM layer while the application runs. Never saved. ---
     protected _hovered: boolean = false;
     protected _held: boolean = false;
     // --- Focus state, kept by the focus model (uiFocus.ts). Never saved. ---
@@ -345,10 +345,10 @@ export class UINode extends Node {
 
     // --- Animation ---
     /**
-     * Ease its look or place to `target` while the game runs (and while it is paused): `opacity`, `tint`, `position` (a
-     * slide), the offsets, `scale2d`, `rotationDeg`, a border or gradient colour. Resolves true when it lands, false
-     * when another animation of the same value takes over or it is stopped. With the player's reduced motion on, it
-     * lands at once.
+     * Ease its look or place to `target` while the application runs (and while it is paused): `opacity`, `tint`,
+     * `position` (a slide), the offsets, `scale2d`, `rotationDeg`, a border or gradient colour. Resolves true when it
+     * lands, false when another animation of the same value takes over or it is stopped. With the player's reduced
+     * motion on, it lands at once.
      *
      *   await this.animate({ opacity: 1, position: [0, 0] }, 0.3, 'easeOutBack')
      *
@@ -555,7 +555,7 @@ export class UINode extends Node {
         this._held = held;
         this._touch();
         // A press on an element that can take the focus takes it, without the ring, if its menu is the one being
-        // navigated: a click on a HUD button in a game with no menu open leaves the focus alone.
+        // navigated: a click on a HUD button in an application with no menu open leaves the focus alone.
         if (pressed && this.acceptsFocus) focusUINode(this, false, true);
     }
 

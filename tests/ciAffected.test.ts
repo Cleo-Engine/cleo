@@ -52,9 +52,9 @@ describe('affected: which areas a change touches', () => {
   });
 
   it('an example folder re-publishes that example only', () => {
-    const r = affected(['examples/duskwell/Assets/main.scene.json', 'examples/valley/project.cleo']);
+    const r = affected(['examples/duskwell/Assets/main.scene.json', 'examples/sciviz/project.cleo']);
     expect(on(r)).toEqual(['examples']);
-    expect(r.exampleSlugs).toEqual(['duskwell', 'valley']);
+    expect(r.exampleSlugs).toEqual(['duskwell', 'sciviz']);
   });
 
   it('the shared example assets and the bundle tools re-publish every example', () => {
@@ -99,9 +99,9 @@ describe('affected: which areas a change touches', () => {
   });
 
   it('writes one GITHUB_OUTPUT line per area, then any and the example slugs', () => {
-    expect(outputLines(affected(['examples/duskwell/a', 'examples/sandbox/b']))).toEqual([
+    expect(outputLines(affected(['examples/duskwell/a', 'examples/sciviz/b']))).toEqual([
       'engine=false', 'appkit=false', 'studio=false', 'creator=false', 'examples=true', 'companion=false', 'worker=false',
-      'prefabs=false', 'any=true', 'example_slugs=duskwell sandbox',
+      'prefabs=false', 'any=true', 'example_slugs=duskwell sciviz',
     ]);
     expect(outputLines(everything()).at(-1)).toBe('example_slugs=all');
   });

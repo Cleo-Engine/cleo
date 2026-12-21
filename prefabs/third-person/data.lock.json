@@ -3,7 +3,7 @@
   "repo": "arielriveros/cleo",
   "buckets": 1,
   "packs": [
-    ["third-person.0.97be350bf98e8d1f.pack","prefab-data",null,null]
+    ["third-person.0.97be350bf98e8d1f.pack","prefab-data","2feb0e1897c3709d37557e60d6c7b0baddbe59dd5243ab31059ae670cf9b118b",835219]
   ],
   "files": {
     "Blobs/25/25dd7fc7e90c32de9f536913cfd9519af637d69bac1aee52b8232e632f6c0b15.bin": ["25dd7fc7e90c32de9f536913cfd9519af637d69bac1aee52b8232e632f6c0b15",68368,0],

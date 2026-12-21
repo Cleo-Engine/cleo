@@ -7,6 +7,7 @@ import {
   toRuntimeField, DEFAULT_X_AXIS, DEFAULT_Y_AXIS,
 } from '../../utils/animationFields'
 import { lookupPose, poseChoices, poseSampleKey, type PoseAsset, type PoseRef } from '../../utils/poseAssets'
+import { draftMap } from '../recovery/sessionDrafts'
 
 // Shared editing session for one Animation Field: the plot, the sidebar and the transport all edit the SAME
 // working copy, provided from here to the whole dock. The PROBE is session state, never part of the asset.
@@ -97,8 +98,9 @@ export function AnimationFieldProvider({ children }: { children: ReactNode }) {
   const [weights, setWeights] = useState<{ clipName: string; weight: number }[]>([])
 
   // Un-saved working copies per tab. Only ONE session is live at a time, so this cache is what keeps
-  // unsaved edits alive across a tab switch.
-  const cacheRef = useRef(new Map<string, AnimationFieldAsset>())
+  // unsaved edits alive across a tab switch. The tabs' drafts (recovery/sessionDrafts.ts), which crash recovery
+  // copies too.
+  const cacheRef = useRef(draftMap<AnimationFieldAsset>('animationField'))
 
   // Load on entry: the tab's un-saved working copy if it has one, else the library's.
   useEffect(() => {

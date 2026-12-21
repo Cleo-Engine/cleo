@@ -151,6 +151,77 @@ test('docs come back one section at a time, or as a list of a file\'s sections',
     await assert.rejects(api.answer({ query: 'x', symbol: 'y' }), /exactly one of/);
 });
 
+/** More docs in the fixture: a manual page and a reference page, for the documentation search. */
+function withManual() {
+    const f = fixture();
+    const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(f.root, rel)), { recursive: true }); fs.writeFileSync(path.join(f.root, rel), text); };
+    write('docs/studio/physics.md', [
+        '# Physics',
+        'Bodies, shapes and what touches what.',
+        '## Layers',
+        'Every Collider sits on one layer.',
+        '',
+        'Two Colliders collide only when each one\'s **Collides with** holds the other\'s layer: put projectiles on their own layer and leave it out of the player\'s mask.',
+        '',
+        'A Trigger detects on the same rule.',
+        '## Friction',
+        'How slippery a surface is.',
+    ].join('\n'));
+    write('docs/reference/node-types.md', '# Node types\n## Collider\nA rigid body; its layer and mask decide what it hits.\n');
+    return f;
+}
+
+test('the documentation alone is searched: each section with the passage holding the words, an area narrows it, a clear winner comes whole', async () => {
+    const { root, cacheDir } = withManual();
+    const api = new EngineApi({ engineRoot: root, cacheDir });
+    const found = (await api.answer({ docs: 'projectile layer mask collide' })).text;
+    assert.match(found, /^Docs for "projectile layer mask collide": \d+ sections?/);
+    assert.match(found, /1\. studio\/physics\.md#layers — Physics › Layers\n {3}Two Colliders collide only when/, 'the paragraph with the words, not the heading\'s first line');
+    assert.doesNotMatch(found.split('Best match')[0], /How slippery/);
+    assert.match(found, /Best match, whole: Physics › Layers {2}\[docs\/studio\/physics\.md\]\nEvery Collider sits on one layer\./);
+
+    const scoped = (await api.answer({ docs: 'layer mask', area: 'reference' })).text;
+    assert.match(scoped, /in reference\//);
+    assert.match(scoped, /reference\/node-types\.md#collider/);
+    assert.doesNotMatch(scoped, /studio\/physics/);
+    assert.match((await api.answer({ docs: 'layer', area: 'nowhere' })).text, /No docs area "nowhere"\. The areas: reference, scripting, studio\./);
+    assert.match((await api.answer({ docs: 'zebra quantum' })).text, /^Nothing in the docs matches/);
+});
+
+test('several symbols or sections come back in one answer, each under its own heading', async () => {
+    const { root, cacheDir } = withManual();
+    const api = new EngineApi({ engineRoot: root, cacheDir });
+    const symbols = (await api.answer({ symbols: ['Animator.playAction', 'lerp', 'lerp'] })).text;
+    assert.match(symbols, /^=== Animator\.playAction\nmethod of Animator/);
+    assert.match(symbols, /\n\n=== lerp\nfunction lerp\(/);
+    assert.equal(symbols.match(/=== lerp/g)?.length, 1, 'a repeated one is answered once');
+    const sections = (await api.answer({ sections: ['studio/physics.md#friction', 'scripting/animation.md#actions'] })).text;
+    assert.match(sections, /=== studio\/physics\.md#friction\nPhysics › Friction/);
+    assert.match(sections, /=== scripting\/animation\.md#actions\nAnimation › Actions/);
+    await assert.rejects(api.answer({ symbols: ['a'], docs: 'b' }), /exactly one of/);
+});
+
+test('a misremembered member or export is answered with the closest ones, inherited members included', async () => {
+    const { root, cacheDir } = fixture();
+    const api = new EngineApi({ engineRoot: root, cacheDir });
+    await api.load();
+    const member = api.memberHint('Animator', 'setPos');
+    assert.match(String(member), /^Animator has no "setPos"\. Closest: Node\.setPosition\(pos: \[number, number, number\]\): Node/, 'a prefix wins, up the chain');
+    assert.match(String(api.memberHint('Animator', 'playActon')), /Closest: Animator\.playAction\(/);
+    assert.equal(api.memberHint('PlayerNode', 'jump'), null, 'not an engine type: no hint');
+    assert.match(String(api.exportHint('Animater')), /^'cleo' exports no "Animater"\. Closest: Animator/);
+});
+
+test('the API digest names the classes the docs use most, with the members they mention', async () => {
+    const { root, cacheDir } = fixture();
+    const api = new EngineApi({ engineRoot: root, cacheDir });
+    await api.load();
+    const digest = api.apiDigest();
+    assert.match(digest, /^Most-used engine API/);
+    assert.match(digest, /\nAnimator extends Node: playAction\(\)/, 'the docs mention playAction');
+    assert.ok(api.apiDigest(120).length <= 120, 'kept within its budget');
+});
+
 test('example scripts are found by what they do, read whole by path, and named where the API they use is', async () => {
     const { root, cacheDir } = fixture();
     const api = new EngineApi({ engineRoot: root, cacheDir });

@@ -3,22 +3,23 @@ import { CheckCircleIcon, CopyIcon, Section, WarningIcon, cn } from '@cleo/app-k
 import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { OptionsPageBody } from '@cleo/app-kit/ui/OptionsShell'
 import { useCleoEngine } from '../EngineContext'
-import { useProjectName } from './PublishedGameOptions'
-import { resolveGameName } from './projectSettings'
+import { useProjectName } from './PublishingOptions'
+import { resolveAppName } from './projectSettings'
 import { creditLimits, creditsText, type SourceCredit } from '../assetSources/credits'
 import { licenseRestricts } from '../assetSources/licenseText'
 import { useSourceCredits } from '../assetSources/useSourceCredits'
 
 // Options ▸ Project ▸ Credits: every asset this project downloaded from an asset source (Poly Haven, Sketchfab),
-// who made it and under which license, and whether the published game ships it. A publish writes the ones it ships
-// into CREDITS.txt beside the game (features/assetSources/credits.ts); the copy button gives that same text.
+// who made it and under which license, and whether the published application ships it. A publish writes the ones it
+// ships into CREDITS.txt beside the application (features/assetSources/credits.ts); the copy button gives that same
+// text.
 
 export default function CreditsOptions() {
   const credits = useSourceCredits()
   const { projectSettings } = useCleoEngine()
   const projectName = useProjectName()
   const shipped = credits.filter(c => c.ships)
-  const text = useMemo(() => creditsText(credits, { name: resolveGameName(projectSettings, projectName) || 'Cleo Game' }),
+  const text = useMemo(() => creditsText(credits, { name: resolveAppName(projectSettings, projectName) || 'Cleo App' }),
     [credits, projectSettings, projectName])
 
   const copy = () => {
@@ -32,7 +33,7 @@ export default function CreditsOptions() {
     <OptionsPageBody>
       <Section title='Credits' right={
         <button type='button' className='w-5 h-5 text-dim hover:text-fg disabled:opacity-40 disabled:pointer-events-none'
-          title='Copy the credits the published game carries (CREDITS.txt)' aria-label='Copy the credits' disabled={!text}
+          title='Copy the credits the published application carries (CREDITS.txt)' aria-label='Copy the credits' disabled={!text}
           onClick={copy}>
           <CopyIcon />
         </button>
@@ -43,7 +44,7 @@ export default function CreditsOptions() {
           <div className='flex flex-col gap-2'>
             <div className='text-ui-xs text-dim'>
               {shipped.length} of {credits.length} downloaded asset{credits.length === 1 ? '' : 's'} {shipped.length === 1 ? 'ships' : 'ship'} with
-              the game.
+              the application.
             </div>
             {credits.map(c => <CreditRow key={c.key} credit={c} />)}
           </div>
@@ -59,7 +60,7 @@ function CreditRow({ credit }: { credit: SourceCredit }) {
   return (
     <div className={cn('flex items-start gap-2 text-ui-sm', !credit.ships && 'opacity-60')}>
       <span className={cn('mt-px w-3.5 h-3.5 shrink-0', credit.ships ? 'text-success' : 'text-transparent')}
-        title={credit.ships ? 'The published game ships it' : undefined}>
+        title={credit.ships ? 'The published application ships it' : undefined}>
         <CheckCircleIcon />
       </span>
       <div className='flex-1 min-w-0'>

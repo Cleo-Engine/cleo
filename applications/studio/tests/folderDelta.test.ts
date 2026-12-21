@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createHash } from 'crypto';
 import type { BundleData } from '../src/utils/bundle';
 import { bundleToFolder, type FolderSnapshot } from '../src/utils/folder/projectCodec';
-import { filesToRead, readFolderDelta, type CachedFile, type ListedFile } from '../src/utils/folder/folderDelta';
+import { filesMissingFromCache, filesToRead, readFolderDelta, type CachedFile, type ListedFile } from '../src/utils/folder/folderDelta';
 import { planPushMoves, deleteLimit } from '../src/utils/folder/plan';
 import { roleOfRel } from '../src/utils/folder/layout';
 
@@ -41,6 +41,37 @@ async function coldRead(snap: FolderSnapshot) {
   const read = new Map(want.map(rel => [rel, snap.files.get(rel)!]));
   return readFolderDelta({ listing, dirs: dirsOf(snap), previous: new Map(), read, getBlob: h => snap.blobs.get(h) });
 }
+
+// The folder state is written when the FOLDER takes a write, the cache when IndexedDB does. A cache write that failed
+// (an animation library too large to store as one value) left assets on disk and in the state but not in the cache:
+// the next open read nothing, Studio came up without them and offered to delete their files. Such files are now
+// forgotten from the state and read again as new, keeping their identity.
+describe('a cache that lost assets the folder still has', () => {
+  it('names the files whose asset the cache does not hold, and only those', async () => {
+    const { snapshot } = await bundleToFolder(project(), { uid: 'u' });
+    const cold = await coldRead(snapshot);
+    const missing = filesMissingFromCache(cold.next, (kind, guid) => (kind === 'material' ? guid !== 'm1' : true));
+    expect(missing).toEqual(['Assets/Props/Rock.mat', 'Assets/Props/Rock.mat.meta']);
+    // A library it cannot tell is left alone, and so are scenes.
+    expect(filesMissingFromCache(cold.next, () => undefined)).toEqual([]);
+    expect(filesMissingFromCache(cold.next, kind => (kind === 'scene' ? false : true))).toEqual([]);
+  });
+
+  it('reads them again as the same assets, and removes nothing', async () => {
+    const { snapshot } = await bundleToFolder(project(), { uid: 'u' });
+    const cold = await coldRead(snapshot);
+    const previous = new Map(cold.next);
+    for (const rel of filesMissingFromCache(previous, (kind, guid) => !(kind === 'material' && guid === 'm1'))) previous.delete(rel);
+    const listing = listingOf(snapshot.files);
+    const want = filesToRead(listing, previous);
+    expect(want).toEqual(expect.arrayContaining(['Assets/Props/Rock.mat', 'Assets/Props/Rock.mat.meta']));
+    const read = new Map(want.map(rel => [rel, snapshot.files.get(rel)!]));
+    const warm = await readFolderDelta({ listing, dirs: snapshot.dirs, previous, read, getBlob: h => snapshot.blobs.get(h) });
+    expect(warm.upserts.map(u => `${u.kind}:${u.guid}`)).toEqual(['material:m1']);
+    expect(warm.removed).toEqual([]);
+    expect(warm.next.get('Assets/Props/Rock.mat')).toMatchObject({ kind: 'material', guid: 'm1' });
+  });
+});
 
 describe('reading a folder into the cache', () => {
   it('a cold cache reads everything; a second open of the same folder reads nothing', async () => {

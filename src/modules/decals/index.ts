@@ -1,5 +1,5 @@
 // The Decals feature (catalog id `decals`): decal volumes projected onto surfaces. Installed by the full engine
-// (src/modules/all.ts); a published game built with it loads it as a chunk of its own (src/modules/loaders.ts).
+// (src/modules/all.ts); a published application built with it loads it as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { DecalNode } from "../../core/scene/nodes/decalNode";

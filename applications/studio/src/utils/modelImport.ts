@@ -169,6 +169,7 @@ export async function parseBundleToRoot(
   for (const p of parsed) {
     const modelNode = new ModelNode(p.name || name, p.model)
     if (p.materialName) materialNames.set(modelNode, p.materialName)
+    applyImportExtras(modelNode, (p as { extras?: Record<string, unknown> }).extras)
     // Place the sub-mesh where its glTF scene node put it; an entry with no transform stays at the origin.
     const t = (p as any).transform as ImportedTransform | undefined
     if (t) {
@@ -180,4 +181,24 @@ export async function parseBundleToRoot(
     children.push(modelNode)
   }
   return { root, children, textures, materialNames }
+}
+
+/**
+ * What a file says of a part besides its mesh (its node's glTF `extras`): plain values become the part's variables,
+ * so an id a file carries (an asset tag, a sensor's name) can key a Data Binding; `cleoGroups` (what Studio's own
+ * glTF export writes) become its groups. Studio's own variables (`__…`) and Cleo's export notes are left out.
+ */
+export function applyImportExtras(node: Node, extras: Record<string, unknown> | undefined): void {
+  if (!extras) return
+  for (const [key, value] of Object.entries(extras)) {
+    if (key.startsWith('__') || key === 'cleoType' || key === 'targetNames') continue
+    if (key === 'cleoGroups') {
+      if (Array.isArray(value)) node.setGroups(value.filter((g): g is string => typeof g === 'string'))
+      continue
+    }
+    if (typeof value === 'number' && Number.isFinite(value)) node.setVariable(key, value, 'number')
+    else if (typeof value === 'string') node.setVariable(key, value, 'string')
+    else if (typeof value === 'boolean') node.setVariable(key, value, 'boolean')
+    else if (Array.isArray(value) && value.length === 3 && value.every(v => typeof v === 'number')) node.setVariable(key, [...value], 'vec3')
+  }
 }

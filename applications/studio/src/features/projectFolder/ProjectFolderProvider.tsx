@@ -125,8 +125,9 @@ function ProjectFolderLink({ children }: { children: ReactNode }) {
         materials: lib.materials, terrainMaterials: lib.terrainMaterials, templates: lib.templates, models: lib.models,
         scripts: lib.scriptAssets, animationFields: lib.animationFields, animations: lib.animations, rigs: lib.rigs,
         tilesets: lib.tilesets, aiBrains: lib.aiBrains, animControllers: lib.animControllers, boneMasks: lib.boneMasks,
-        poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, sequences: lib.sequences, surfaces: lib.surfaces, faces: lib.faces, musicAssets: lib.musicAssets, dialogueAssets: lib.dialogueAssets, spriteAnimAssets: lib.spriteAnimAssets,
-        landscapeGeometries: lib.landscapeGeometries,
+        poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, spriteEffects: lib.spriteEffects, motionDatabases: lib.motionDatabases, sequences: lib.sequences, surfaces: lib.surfaces, faces: lib.faces, musicAssets: lib.musicAssets, dialogueAssets: lib.dialogueAssets, spriteAnimAssets: lib.spriteAnimAssets,
+        landscapeGeometries: lib.landscapeGeometries, pointClouds: lib.pointClouds, splatAssets: lib.splatAssets, volumeScanAssets: lib.volumeScanAssets,
+        videoAssets: lib.videoAssets,
         audioSources: lib.audioSources, soundSamples: lib.soundSamples, images: lib.images, textures: lib.textures,
       },
       scenes: engine.sceneList,
@@ -165,6 +166,7 @@ function ProjectFolderLink({ children }: { children: ReactNode }) {
         ...lib.terrainMaterials.filter(a => !(a as any).thumbnail).map(a => ['terrainMaterial', a.id] as [AssetKind, string]),
         ...lib.models.filter(a => !a.thumbnail).map(a => ['model', a.id] as [AssetKind, string]),
         ...lib.particleSystems.filter(a => !(a as any).thumbnail).map(a => ['particleSystem', a.id] as [AssetKind, string]),
+        ...lib.spriteEffects.filter(a => !a.thumbnail).map(a => ['spriteEffect', a.id] as [AssetKind, string]),
       ]
       for (const [kind, id] of todo) {
         if (cancelled) return
@@ -204,7 +206,7 @@ function ProjectFolderLink({ children }: { children: ReactNode }) {
       const publish = e.projectSettings.publish
       windowPlay().start(e.buildWindowPlayData, {
         width: publish.width, height: publish.height,
-        title: publish.title.trim() || folderSession()?.project.name || 'Cleo Game',
+        title: publish.title.trim() || folderSession()?.project.name || 'Cleo App',
       })
       return { ok: true, port }
     })

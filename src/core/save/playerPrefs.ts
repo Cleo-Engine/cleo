@@ -1,11 +1,12 @@
 /**
- * The player's own preferences, kept between sessions in the game's save storage (IndexedDB on the web, the save folder
- * on the desktop): captions on or off and how they look, today. A document of its own in a reserved slot, which the save
- * menus never list (SaveGame leaves it out), read once at boot into memory and written back a moment after a change.
+ * The player's own preferences, kept between sessions in the application's save storage (IndexedDB on the web, the save
+ * folder on the desktop): captions on or off and how they look, today. A document of its own in a reserved slot, which
+ * the save menus never list (Saves leaves it out), read once at boot into memory and written back a moment after a
+ * change.
  */
 
 import { SAVE_FORMAT, SAVE_FORMAT_VERSION, type SaveDocument } from './doc';
-import { getSaveStore, PLAYER_PREFS_SLOT } from './saveGame';
+import { getSaveStore, PLAYER_PREFS_SLOT } from './saves';
 
 export { PLAYER_PREFS_SLOT };
 
@@ -46,14 +47,14 @@ export function onPlayerPrefs(fn: () => void): () => void {
     return () => { listeners.delete(fn); };
 }
 
-/** Forget them all (a test, or a new game session in Studio). */
+/** Forget them all (a test, or a new application session in Studio). */
 export function resetPlayerPrefs(): void { prefs = {}; if (timer) { clearTimeout(timer); timer = null; } }
 
 async function writePlayerPrefs(): Promise<void> {
     const store = getSaveStore();
     if (!store) return;
     const doc: SaveDocument = {
-        format: SAVE_FORMAT, formatVersion: SAVE_FORMAT_VERSION, gameVersion: 0, slot: PLAYER_PREFS_SLOT,
+        format: SAVE_FORMAT, formatVersion: SAVE_FORMAT_VERSION, appVersion: 0, slot: PLAYER_PREFS_SLOT,
         label: 'Player preferences', savedAt: new Date().toISOString(), playTime: 0, scene: { id: '', name: '' },
         globals: { ...prefs }, scenes: {},
     };

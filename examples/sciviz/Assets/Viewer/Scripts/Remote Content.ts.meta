@@ -1,0 +1,48 @@
+{
+  "cleo": 1,
+  "guid": "4e4ba6cbebef04f1ca422942183c947d",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "4e4ba6cbebef04f1ca422942183c947d",
+    "name": "Remote Content",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "progressive",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": true,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Show the content as it arrives (off: once it is all in)."
+        }
+      },
+      {
+        "name": "up",
+        "type": {
+          "kind": "choice",
+          "values": [
+            "auto",
+            "y",
+            "z",
+            "-y"
+          ]
+        },
+        "access": "public",
+        "default": "auto",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The up axis of a raw file: 'auto' takes the one its format implies (Z for lidar)."
+        }
+      }
+    ],
+    "reflect": 3
+  }
+}

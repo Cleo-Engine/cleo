@@ -8,7 +8,8 @@ import { startTask, type StartTaskOptions, type StepStatus, type TaskHandle } fr
 // - a row is added per item as it starts, marked done when it is no longer reported, and running again if it
 //   comes back;
 // - when nothing has been reported for `lingerMs` the card finishes, which dismisses it on its own when every
-//   row is done.
+//   row is done;
+// - its title is its group (progressStore): put away into the bottom bar once, the work's next cards start there.
 
 /** One item under way. `key` identifies it across reports; the rest is what its row shows now. */
 export interface WorkRow {
@@ -74,7 +75,8 @@ export class DelayedTask {
       if (!active.length) return
       if (this.since === null) this.since = now
       if (now - this.since < this.delayMs) return
-      this.handle = this.start({ title: this.options.title, steps: [], indeterminate: this.options.indeterminate })
+      // The work comes back on its own, so its title is its group: minimized once, its next cards start minimized.
+      this.handle = this.start({ title: this.options.title, steps: [], indeterminate: this.options.indeterminate, group: this.options.title })
       this.rows.clear()
       this.settled.clear()
       this.shown.clear()

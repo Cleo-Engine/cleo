@@ -1,7 +1,7 @@
 // The Emitter: one list of listeners per event name, the store every channel and every node target keeps.
 //
-// Built for the two things a game does to it a lot: deliver (every frame, often), and subscribe and unsubscribe in
-// crowds (a wave of a thousand enemies spawning, then despawning). So:
+// Built for the two things an application does to it a lot: deliver (every frame, often), and subscribe and unsubscribe
+// in crowds (a wave of a thousand enemies spawning, then despawning). So:
 //   - delivery walks the list as it is, allocating nothing;
 //   - adding appends (or, with a priority, inserts) in place; only while a delivery is walking the list is it
 //     copied first, so a listener added during an event is not called by that event;

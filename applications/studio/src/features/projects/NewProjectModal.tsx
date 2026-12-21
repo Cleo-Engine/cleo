@@ -14,7 +14,7 @@ import DesktopOnlyTag from '../addons/DesktopOnlyTag'
 import { AddonLogo } from '../addons/AddonLogo'
 import { missingRequirements, withAddon, withoutAddon } from '../addons/dependencies'
 
-// The new-project dialog: a name, the engine features its games ship (a preset to start from, every box
+// The new-project dialog: a name, the engine features its applications ship (a preset to start from, every box
 // changeable here and later in Project ▸ Features) and Studio addons it turns on. Creating switches to it.
 // In the desktop app a project is a folder, so the dialog also asks where it goes (and whether to start a git
 // repository and install the script tools there).
@@ -37,7 +37,7 @@ export default function NewProjectModal({ onClose, onCreated }: { onClose: () =>
         ...DEFAULT_PROJECT_SETTINGS,
         version: PROJECT_SETTINGS_VERSION,
         publish: { ...DEFAULT_PROJECT_SETTINGS.publish, webgl2Fallback: choice.webgl2 },
-        // Its own app id from the start, so renaming the game later never makes its installer a different app.
+        // Its own app id from the start, so renaming the application later never makes its installer a different app.
         identity: { ...DEFAULT_PROJECT_SETTINGS.identity, appId: newAppId(trimmed) },
         features: { disabled: choice.disabled },
         addons: { enabled: addons, settings: {} },

@@ -61,7 +61,7 @@ export interface CreatorWorkspaceProps {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   assetState?: CreatorAssetState<any>;
-  /** Controls that go with the saved asset, beside its chip (FX's Auto-bake). */
+  /** Controls that go with the asset, beside its chip (the Bake button of a mode that bakes by hand). */
   asset?: ReactNode;
   /** Dim text before the primary action (what is running, which backend). */
   toolbarStatus?: ReactNode;
@@ -216,11 +216,13 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
     buildDefault(api);
     lockAnchorPanel(api, 'viewport');
   }, [buildDefault]);
+  // A panel brought to the front of its group (the bottom bar's errors and warnings show the Console).
+  const showPanel = useCallback((pid: string) => { dockApi.current?.getPanel(pid)?.api.setActive(); }, []);
 
-  // What the menu bar offers for this mode (App.tsx): re-published every render, so it always holds the
-  // asset's and the action's current state; cleared when the mode closes.
+  // What the menu bar and the bottom bar offer for this mode (App.tsx): re-published every render, so it always
+  // holds the asset's and the action's current state; cleared when the mode closes.
   useLayoutEffect(() => {
-    creatorMenu.set({ asset: assetState, primaryAction, moreActions: props.moreActions, onFrame: props.onFrame, resetLayout, undo: props.undo });
+    creatorMenu.set({ asset: assetState, primaryAction, moreActions: props.moreActions, onFrame: props.onFrame, resetLayout, undo: props.undo, showPanel });
   });
   useEffect(() => () => creatorMenu.set(null), []);
 

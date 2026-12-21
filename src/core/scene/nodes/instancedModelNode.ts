@@ -13,7 +13,7 @@ import { base64ToBytes, bytesToBase64 } from "../../base64";
  * What an Instanced Model draws, flattened from its Model asset by Studio (utils/instancedPrototype.ts): the shape of
  * a mesh foliage rule (graphics/material.ts TerrainFoliageRule) — LOD0's sub-models with every transform baked into
  * their vertices, the further detail levels, the far impostor, the asset's cull distance — plus the pivot. Embedded in
- * the node, so a game loads it with no model library. Treated as immutable: a change replaces the whole object.
+ * the node, so an application loads it with no model library. Treated as immutable: a change replaces the whole object.
  */
 export interface InstancedModelPrototype {
     kind: 'mesh';

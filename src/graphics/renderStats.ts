@@ -92,6 +92,10 @@ export interface RenderStats {
     rhiStateCallsSaved: number;
     /** Particle pool slots drawn (capacity, live or not — the GPU alone knows how many are alive). */
     particlesDrawn: number;
+    /** Point Cloud points drawn (render/pointClouds.ts). */
+    pointsDrawn: number;
+    /** Gaussian splats drawn (render/splats.ts). */
+    splatsDrawn: number;
     /** Particle simulation steps run (one dispatch or ping-pong draw per emitter per step). */
     particleSteps: number;
     /** Particle systems that ran at least one step this frame. */
@@ -158,6 +162,8 @@ export const frameStats: RenderStats = {
     objectUploads: 0,
     objectUploadBytes: 0,
     particlesDrawn: 0,
+    pointsDrawn: 0,
+    splatsDrawn: 0,
     particleSteps: 0,
     particleSystems: 0,
     particleSystemsCulled: 0,
@@ -218,6 +224,8 @@ export function resetFrameStats(): void {
     frameStats.vertices = 0;
     frameStats.tilemapChunks = 0;
     frameStats.particlesDrawn = 0;
+    frameStats.pointsDrawn = 0;
+    frameStats.splatsDrawn = 0;
     frameStats.particleSteps = 0;
     frameStats.particleSystems = 0;
     frameStats.particleSystemsCulled = 0;

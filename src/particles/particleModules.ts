@@ -8,7 +8,7 @@
 // pre-compiled program serve every emitter on both backends with no shader permutations.
 
 import type { ParticleViews } from './particleViews';
-import { constantCurve, linearCurve, fadeGradient, whiteGradient, type Curve, type Gradient } from './curves';
+import { constantCurve, linearCurve, fadeGradient, whiteGradient } from './curves';
 import type { ParticleMeshData, ParticleMeshKind } from './particleMesh';
 import { formatNits, particleLuminanceNits } from '../graphics/particles/particleLighting';
 
@@ -416,7 +416,7 @@ export interface RenderSettings {
     mesh: ParticleMeshKind;
     /** The model asset `meshData` was captured from — informational, for Studio and the asset graph. */
     modelId: string | null;
-    /** The captured model geometry, unit diameter. Embedded so a published game needs no model library. */
+    /** The captured model geometry, unit diameter. Embedded so a published application needs no model library. */
     meshData: ParticleMeshData | null;
     /**
      * Draw back to front within the emitter (a GPU bitonic sort, every frame). Only alpha blending needs
@@ -468,6 +468,13 @@ export interface RenderSettings {
      * velocity streak and a multi-view flipbook (always square) ignore it.
      */
     aspect?: number;
+    /**
+     * Where a single-view billboard's particle sits in its tile, 0..1 across and up: [0.5, 0] stands the card on its
+     * foot, so a camera-facing one leans back from where the particle is rather than turning about its middle (and
+     * never dips under the ground it stands on). Absent: [0.5, 0.5], the middle. A streak and a multi-view flipbook,
+     * whose views turn about the effect's middle, ignore it.
+     */
+    pivot?: [number, number];
 }
 
 /** The narrowest and widest a billboard's aspect may be. */

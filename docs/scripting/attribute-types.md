@@ -1,7 +1,7 @@
 # Attribute types
 
 An `@attribute` field's **type** decides what it is. The type also decides how the inspector edits the field, and
-what the field holds while the game runs. Write `tint: Color` and you get a colour picker. Write `skin: Material`
+what the field holds while the application runs. Write `tint: Color` and you get a colour picker. Write `skin: Material`
 and you get the material picker, with the Material itself at runtime. A node class such as `door: LightNode`
 picks a node in the scene and holds that node. No decorator option is needed for any of these, and none
 exists: the type is the whole declaration.
@@ -43,6 +43,8 @@ The engine's own nodes use the same types for their properties: a light's colour
 | `ClipName`, `SoundName`, `SocketName`, `TemplateName`, `NodeName`, `TriggerName`, `SpriteClipName`, `ParamName`, `SliceName` | The names of that kind this node can reach | The name |
 | `ActionName`, `SceneName`, `LayerName` | The project's input actions, scenes, collision layers | The name |
 | `SurfaceName` | The project's sound surfaces, by name | The surface's id (`Surfaces.get(id)`) |
+| `BusName` | The mixer's buses, by name | The bus's id (`sfx`, `music`, or one of the project's own) |
+| `VideoName` | The project's videos, by name | The video's id (`playCutscene(id)`, a Video node's `videoId`) |
 | `Material` | The material picker: thumbnails, "+ New material", and a drop from the Assets panel | The Material |
 | `Texture` | A texture tile: pick, upload or drop | The Texture |
 | `Sound` | The project's sound samples | The Sound (`play()`, `stop()`) |
@@ -52,9 +54,9 @@ The engine's own nodes use the same types for their properties: a light's colour
 | `X[]`, a list of any type above | A list: one row per entry, Add and ✕ | An array |
 
 **Asset fields** start empty (`= null`). Studio stores the asset's id, and the engine looks the asset up
-when the script attaches, before `onConstruct`. A material or tileset is stored once in the game, however many
+when the script attaches, before `onConstruct`. A material or tileset is stored once in the application, however many
 fields and nodes name it, so every field naming it holds the same object. Change that object and the change
-shows wherever the material is used. An id the game does not have leaves the field `null` and logs one warning.
+shows wherever the material is used. An id the application does not have leaves the field `null` and logs one warning.
 
 **Node fields** start empty too. Studio stores the path from the script's node to the one picked
 (`../Gate/Lamp`). The path, unlike an id, keeps pointing at the right node in every copy of a template. The

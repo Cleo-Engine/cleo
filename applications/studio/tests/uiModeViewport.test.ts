@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { GIZMO_HIDDEN_MODES, viewportClickAction } from '../src/features/viewport/viewportClick'
-import { DRAG_OVER_EVENTS, DRAG_PASS_THROUGH_CSS, nextDragOver } from '../src/features/gameUi/uiEditorDrag'
+import { DRAG_OVER_EVENTS, DRAG_PASS_THROUGH_CSS, nextDragOver } from '../src/features/ui/uiEditorDrag'
 
 // UI mode used to cover the viewport with its overlay: every drop was refused, the mouse could not move the camera,
 // and the 3D gizmo's buttons and keys stayed live with nothing to act on. Empty space now reaches the viewport.
@@ -26,10 +26,10 @@ describe('a click on the viewport, by mode', () => {
   })
 
   it('leaves empty space to the viewport: the layer root and roots let the pointer through', () => {
-    const layer = src('src/features/gameUi/UILayer.tsx')
+    const layer = src('src/features/ui/UILayer.tsx')
     expect(layer).toContain("pointerEvents: 'none',")
     expect(layer).not.toContain('onSelect!(null)')
-    const sync = src('src/features/gameUi/uiSync.ts')
+    const sync = src('src/features/ui/uiSync.ts')
     // A root never takes an authoring click (nor a locked element: uiAuthoringTools.test.ts).
     expect(sync).toContain("editorPick && !isUI(node, 'uiRoot') && !view?.locked.has(node.id)")
   })
@@ -50,6 +50,6 @@ describe('a drag over UI mode', () => {
   it('listens for exactly the events that start and end it', () => {
     expect([...DRAG_OVER_EVENTS].sort()).toEqual(['dragend', 'dragenter', 'dragstart', 'drop', 'pointermove'])
     expect(DRAG_PASS_THROUGH_CSS).toContain('pointer-events:none !important')
-    expect(src('src/features/gameUi/UIEditorLayer.tsx')).toContain('data-ui-editor-layer')
+    expect(src('src/features/ui/UIEditorLayer.tsx')).toContain('data-ui-editor-layer')
   })
 })

@@ -3,7 +3,7 @@
 // The sync (creatorSync.ts) owns these; the asset index (VfsContext) reads them. A pinned asset sits in
 // its folder under /Creator -- the reconciler moves it back if it is moved elsewhere in /Creator -- and
 // that folder is read-only in the explorer (utils/assetRoots.ts), because the next sync would undo any
-// edit made there. The one way out is a move into the game's folders: the asset stays linked (the sync
+// edit made there. The one way out is a move into the application's folders: the asset stays linked (the sync
 // keeps updating it, so it still cannot be renamed or deleted) and stays where it was put. A module
 // store rather than React state: the sync runs outside any component.
 //

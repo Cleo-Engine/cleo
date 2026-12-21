@@ -1,7 +1,7 @@
-// The script debugger: Cleo's own breakpoints, stepping and variables for a game playing in a window.
+// The script debugger: Cleo's own breakpoints, stepping and variables for an application playing in a window.
 //
-// The game runs in a renderer process of its own (Play in window), so a script stopped at a breakpoint
-// stops only the game; Studio stays live and shows where. Studio drives that window over the
+// The application runs in a renderer process of its own (Play in window), so a script stopped at a breakpoint
+// stops only the application; Studio stays live and shows where. Studio drives that window over the
 // DevTools protocol, which the desktop shell's main process relays (app-kit/desktop/playDebugger.js) —
 // a web page cannot reach another page's debugger, so this exists on the desktop only.
 //
@@ -9,7 +9,7 @@
 // `/Player/Hero` runs as `cleo-script:///Player/Hero.ts`, and its line N is protocol line N-1. So a gutter
 // breakpoint is `setBreakpointByUrl(url, line - 1)`, and a stopped frame maps back by the same rule, with no
 // source map. Engine code is ignored by the session (blackboxed): stepping stays in scripts, Pause lands on
-// the next script line, and only exceptions thrown in or through script code stop the game.
+// the next script line, and only exceptions thrown in or through script code stop the application.
 //
 // Everything platform-specific comes in through `DebugEnv`, so the session logic is testable.
 
@@ -50,9 +50,9 @@ export interface DebugPause {
 }
 
 /**
- * Where a breakpoint stands in the running game:
+ * Where a breakpoint stands in the running application:
  * bound — in, on a line that runs; pending — sent, its script not parsed yet (or nothing runs there);
- * stale — its script changed since the game was built, so it waits for a Restart; disabled / inactive —
+ * stale — its script changed since the application was built, so it waits for a Restart; disabled / inactive —
  * switched off (this one, or all of them).
  */
 export type BreakpointState = 'bound' | 'pending' | 'stale' | 'disabled' | 'inactive';
@@ -63,19 +63,19 @@ export interface DebugSnapshot {
   paused: DebugPause | null;
   /** Index into `paused.frames`: the frame the panel and Studio show. */
   selectedFrame: number;
-  /** Pause was asked for: the game stops at the next script line that runs. */
+  /** Pause was asked for: the application stops at the next script line that runs. */
   pauseRequested: boolean;
   detachReason?: string;
   /** Per breakpoint id, during a session. */
   states: Readonly<Record<string, BreakpointState>>;
-  /** Scripts whose text differs from what the running game was built from. */
+  /** Scripts whose text differs from what the running application was built from. */
   staleModules: readonly string[];
   /** The node a user frame's `this` is, by call frame id: `Player`. */
   frameNodes: Readonly<Record<string, string>>;
 }
 
 export interface DebugEnv {
-  /** One protocol command to the session's game window. Rejects with the protocol's error. */
+  /** One protocol command to the session's application window. Rejects with the protocol's error. */
   send(sessionId: string, method: string, params?: object): Promise<any>;
   /** Attach the session again (after it was lost). */
   attach(sessionId: string, options: { pauseOnExceptions: boolean }): Promise<boolean>;
@@ -85,10 +85,10 @@ export interface DebugEnv {
   savedSources(): ReadonlyMap<string, string>;
   /** A script's text in Studio now: an open tab's buffer, else what is saved. */
   currentSource(moduleId: string): string | undefined;
-  /** Bring Studio forward: the game stopped while the player was in its window. */
+  /** Bring Studio forward: the application stopped while the player was in its window. */
   raiseEditor(): void;
-  focusGame(sessionId: string): void;
-  /** Ask the game for its state again (Play in window's controller). */
+  focusApp(sessionId: string): void;
+  /** Ask the application for its state again (Play in window's controller). */
   ping(): void;
   /** Show a script at a line in the built-in editor. */
   reveal(moduleId: string, line: number): void;
@@ -99,7 +99,7 @@ export interface DebugEnv {
 
 /** How long a first boot waits for the debugger before it goes ahead without it. */
 export const READY_TIMEOUT_MS = 1500;
-/** A step that has not stopped again this soon ran on into the game: it is running. */
+/** A step that has not stopped again this soon ran on into the application: it is running. */
 const STEP_SETTLE_MS = 150;
 /** After a command was let through a stop, breakpoints come back on this much later. */
 const RELEASE_MS = 400;
@@ -127,10 +127,10 @@ export class DebugController {
   private snapshot: DebugSnapshot = OFF;
   private readonly listeners = new Set<() => void>();
   private sessionId: string | null = null;
-  /** scriptId -> URL, for the user scripts the game parsed (only those reach here). */
+  /** scriptId -> URL, for the user scripts the application parsed (only those reach here). */
   private readonly scripts = new Map<string, string>();
   private readonly bound = new Map<string, Binding>();
-  /** What the running game was built from, by module id. */
+  /** What the running application was built from, by module id. */
   private shipped = new Map<string, string>();
   /** A Restart's build, waiting for its page. */
   private nextShipped: Map<string, string> | null = null;
@@ -171,25 +171,25 @@ export class DebugController {
 
   // ---- Session lifecycle (Play in window's hooks) ----------------------------------------------------
 
-  /** A game window is opening; its debugger session attaches when the page commits. */
+  /** An application window is opening; its debugger session attaches when the page commits. */
   started(sessionId: string): void {
     this.reset();
     this.sessionId = sessionId;
     this.set({ ...OFF, phase: 'attaching', sessionId });
   }
 
-  /** A build finished: the game is about to be what Studio's saved scripts are now. */
+  /** A build finished: the application is about to be what Studio's saved scripts are now. */
   built(sessionId: string): void {
     if (sessionId !== this.sessionId) return;
     const sources = new Map(this.env.savedSources());
     if (!this.builtOnce) {
-      // The first build: no game ran yet, so this IS what will run.
+      // The first build: no application ran yet, so this IS what will run.
       this.builtOnce = true;
       this.shipped = sources;
       this.refreshStates();
       return;
     }
-    // A Restart's build: the game running now is still the old one until the window reloads, and its
+    // A Restart's build: the application running now is still the old one until the window reloads, and its
     // breakpoints must stay on the old lines until then. The new page's hello swaps them.
     this.nextShipped = sources;
   }
@@ -206,8 +206,8 @@ export class DebugController {
   }
 
   /**
-   * A game page said hello: a new page, so new script ids — and after a Restart, the rebuilt game, so what
-   * was stale is current again and moved breakpoints go to their new lines (before it boots: the hello
+   * An application page said hello: a new page, so new script ids — and after a Restart, the rebuilt application, so
+   * what was stale is current again and moved breakpoints go to their new lines (before it boots: the hello
    * comes first).
    */
   hello(sessionId: string): void {
@@ -224,7 +224,7 @@ export class DebugController {
     }
   }
 
-  /** Run `send` once the game can hear it: let a stopped game go first (see WindowPlayDebugHooks). */
+  /** Run `send` once the application can hear it: let a stopped application go first (see WindowPlayDebugHooks). */
   whenRunning(send: () => void, reloads: boolean): void {
     if (this.snapshot.phase !== 'paused') { send(); return; }
     void this.release(send, reloads);
@@ -262,7 +262,7 @@ export class DebugController {
     if (!ok && this.sessionId === id) this.set({ phase: 'detached', detachReason: 'could not attach' });
   }
 
-  // ---- Events from the game window -------------------------------------------------------------------
+  // ---- Events from the application window -------------------------------------------------------------------
 
   onAttached(sessionId: string): void {
     if (sessionId !== this.sessionId) return;
@@ -329,7 +329,7 @@ export class DebugController {
     const exception = params.reason === 'exception' || params.reason === 'promiseRejection';
     if (exception) {
       const at = frames[firstUser];
-      // Only exceptions in or through scripts stop the game (engine code is ignored), and not one the user
+      // Only exceptions in or through scripts stop the application (engine code is ignored), and not one the user
       // waved through.
       if (!at || this.ignored.has(`${at.url}:${at.line}`)) {
         void this.send('Debugger.resume').catch(() => {});
@@ -355,7 +355,7 @@ export class DebugController {
     if (top?.moduleId) this.env.reveal(top.moduleId, top.line);
     if (!wasStepping) {
       this.env.raiseEditor();
-      // While it is stopped the game's music would play on over a frozen frame, and its window should say
+      // While it is stopped the application's music would play on over a frozen frame, and its window should say
       // why it froze. Both are best effort.
       if (frames[0]) void this.send('Debugger.evaluateOnCallFrame', {
         callFrameId: frames[0].callFrameId, expression: 'globalThis.__cleoDebug && globalThis.__cleoDebug.paused()', silent: true,
@@ -385,7 +385,7 @@ export class DebugController {
     this.set({ phase: 'running', paused: null, frameNodes: {} });
     void this.send('Runtime.releaseObjectGroup', { objectGroup: OBJECT_GROUP }).catch(() => {});
     if (this.stepping) {
-      // A step resumes, then stops again a moment later. If it does not, it ran on into the game.
+      // A step resumes, then stops again a moment later. If it does not, it ran on into the application.
       this.stepTimer = this.env.setTimeout(() => {
         this.stepTimer = null;
         this.stepping = false;
@@ -396,11 +396,11 @@ export class DebugController {
     this.afterRunning();
   }
 
-  /** The game runs again: its music back, the window's paused banner gone, and its state asked for. */
+  /** The application runs again: its music back, the window's paused banner gone, and its state asked for. */
   private afterRunning(): void {
     void this.send('Runtime.evaluate', { expression: 'globalThis.__cleoDebug && globalThis.__cleoDebug.resumed()', silent: true }).catch(() => {});
     void this.send('Overlay.setPausedInDebuggerMessage', {}).catch(() => {});
-    // Whatever the game said while it was stopped never arrived.
+    // Whatever the application said while it was stopped never arrived.
     this.env.ping();
   }
 
@@ -413,7 +413,7 @@ export class DebugController {
     return current !== undefined && current !== shipped;
   }
 
-  /** The store changed (or a script's text did): bring the game's breakpoints in line. */
+  /** The store changed (or a script's text did): bring the application's breakpoints in line. */
   requestSync(): Promise<void> {
     this.syncing = this.syncing.then(() => this.sync()).catch(e => this.env.log(`Breakpoints could not be set: ${e?.message ?? e}`));
     return this.syncing;
@@ -482,11 +482,11 @@ export class DebugController {
 
   // ---- Stepping --------------------------------------------------------------------------------------
 
-  /** Continue. The game window comes forward again: the player was playing it. */
+  /** Continue. The application window comes forward again: the player was playing it. */
   resume(): void {
     if (this.snapshot.phase !== 'paused' || !this.sessionId) return;
     void this.send('Debugger.resume').catch(() => {});
-    this.env.focusGame(this.sessionId);
+    this.env.focusApp(this.sessionId);
   }
 
   private step(method: 'Debugger.stepOver' | 'Debugger.stepInto' | 'Debugger.stepOut'): void {
@@ -506,7 +506,7 @@ export class DebugController {
     void this.send('Debugger.pause').catch(() => this.set({ pauseRequested: false }));
   }
 
-  /** Let a stopped game go to run one command, then stop at breakpoints again. */
+  /** Let a stopped application go to run one command, then stop at breakpoints again. */
   private async release(fn: () => void, reloads: boolean): Promise<void> {
     try {
       await this.send('Debugger.setSkipAllPauses', { skip: true });

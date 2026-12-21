@@ -15,6 +15,7 @@ import { MIGRATABLE_LS_KEYS, lsKey, projectLsKeys } from './lsScope';
 import { deleteProjectTextures, migrateUnscopedTextures } from './textureStore';
 import { deleteProjectAudio } from './audioStore';
 import { deleteProjectGiBakes } from './giBakeStore';
+import { deleteProjectScans } from './scanStore';
 import { deleteProjectPlaySaves } from '../features/saves/playSaves';
 import { createFreshProjectMeta } from './sceneStorage';
 import { EMPTY_VFS } from './vfs';
@@ -28,8 +29,8 @@ export type ProjectRecord = {
   /** Data URL of the project's main scene thumbnail, shown on its card in the browser. */
   thumbnail?: string;
   /**
-   * Data URL of the project's cover (Options ▸ Project ▸ Published game ▸ Cover), a small copy of it: shown on the
-   * card instead of the scene thumbnail while the project has one. `coverId` is the texture it was made from, so
+   * Data URL of the project's cover (Options ▸ Project ▸ Publishing ▸ Cover), a small copy of it: shown on
+   * the card instead of the scene thumbnail while the project has one. `coverId` is the texture it was made from, so
    * a new cover is noticed.
    */
   cover?: string;
@@ -177,8 +178,8 @@ async function copyProjectKeys(from: string | null, toPrefix: string): Promise<v
     const value = await idbGet<any>(fromPrefix + name);
     if (value !== null && value !== undefined) await idbSet(toPrefix + name, value);
   }
-  // Scene blobs and model assets are one key each, so they are found by prefix rather than enumerated.
-  for (const prefix of [KEYS.scenePrefix, KEYS.modelPrefix]) {
+  // Scene blobs, model assets and animation assets are one key each, so they are found by prefix rather than enumerated.
+  for (const prefix of [KEYS.scenePrefix, KEYS.modelPrefix, KEYS.animationPrefix]) {
     for (const key of await idbKeysByPrefix(fromPrefix + prefix)) {
       // Only same-level keys; an unscoped scan also matches every project's already-scoped blobs.
       if (fromPrefix === '' && key.startsWith('p:')) continue;
@@ -196,7 +197,7 @@ async function hasLegacyWorkspace(): Promise<boolean> {
     const value = await idbGet<any>(name);
     if (Array.isArray(value) ? value.length > 0 : !!value) return true;
   }
-  const perKey = [...await idbKeysByPrefix(KEYS.scenePrefix), ...await idbKeysByPrefix(KEYS.modelPrefix)];
+  const perKey = [...await idbKeysByPrefix(KEYS.scenePrefix), ...await idbKeysByPrefix(KEYS.modelPrefix), ...await idbKeysByPrefix(KEYS.animationPrefix)];
   return perKey.some(k => !k.startsWith('p:'));
 }
 
@@ -226,7 +227,7 @@ async function migrateWorkspace(existing?: ProjectRecord): Promise<ProjectRecord
   await writeActiveId(record.id);
 
   for (const name of MIGRATABLE_KEYS) await idbDelete(name);
-  for (const prefix of [KEYS.scenePrefix, KEYS.modelPrefix]) {
+  for (const prefix of [KEYS.scenePrefix, KEYS.modelPrefix, KEYS.animationPrefix]) {
     for (const key of await idbKeysByPrefix(prefix)) {
       if (!key.startsWith('p:')) await idbDelete(key);
     }
@@ -242,7 +243,7 @@ async function migrateWorkspace(existing?: ProjectRecord): Promise<ProjectRecord
 }
 
 /**
- * Erase every trace of a project: kv keys, texture, audio and GI bake payloads, its Play saves, localStorage,
+ * Erase every trace of a project: kv keys, texture, audio, GI bake and scan payloads, its Play saves, localStorage,
  * and its registry entry. A folder project's folder is the user's, and stays.
  */
 export async function wipeProject(id: string): Promise<void> {
@@ -250,6 +251,7 @@ export async function wipeProject(id: string): Promise<void> {
   await deleteProjectTextures(id);
   await deleteProjectAudio(id);
   await deleteProjectGiBakes(id);
+  await deleteProjectScans(id);
   try { await deleteProjectPlaySaves(id); } catch (e) { Logger.warn(`Could not delete the project's Play saves: ${e}`, 'Studio'); }
   for (const key of projectLsKeys(id)) {
     try { localStorage.removeItem(key); } catch { /* ignore */ }
@@ -355,7 +357,7 @@ export async function initProjects(): Promise<{ projects: ProjectRecord[]; activ
 
 /** What a new project starts with besides its name (the new-project dialog): its settings and first scene. */
 export interface NewProjectOptions {
-  /** Its Project Settings: the features its games ship, the addons it turns on. Absent: the defaults. */
+  /** Its Project Settings: the features its applications ship, the addons it turns on. Absent: the defaults. */
   settings?: ProjectSettings;
   /** Its first scene's dimension. */
   dimension?: '2D' | '3D';

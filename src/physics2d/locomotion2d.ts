@@ -6,7 +6,7 @@ import type { ControlIntent } from '../core/control/intent';
 // rises -- or flying, on both axes with no gravity. The 2D twin of control/locomotion.ts.
 //
 // What it deliberately does not do is a genre's moves: a dash, a double jump, a wall jump, a jump cut, a
-// knock-back. Those are the game's, written in its scripts with the body's per-substep hook
+// knock-back. Those are the application's, written in its scripts with the body's per-substep hook
 // (`onMove2D`), the way the 3D examples write a roll or a lunge over the engine's walking.
 //
 // Tuned the way a designer thinks: how high a jump goes and how long it takes to get there, rather than a

@@ -6,9 +6,9 @@ import { Shape } from '../../src/physics/shape';
 import { Node } from '../../src/core/scene/nodes/node';
 import { WaterVolumeNode } from '../../src/core/scene/nodes/waterVolumeNode';
 
-// One mixed physics scene, driven frame by frame the way the engine drives a game: physics.update, then
+// One mixed physics scene, driven frame by frame the way the engine drives an application: physics.update, then
 // the "scripts" (velocity writes, impulses, forces, a teleport, a camera move), then physics.endFrame.
-// It covers what a game leans on: a box pile settling, a sphere rolling over a heightfield, a character
+// It covers what an application leans on: a box pile settling, a sphere rolling over a heightfield, a character
 // steered by velocity with a ground probe walking through a trigger zone, a crate floating in water, a
 // jointed chain (every constraint type a ragdoll uses), a body frozen by the simulation range and thawed
 // again, collide events. The golden trace pins the inline step bit for bit; the worker parity tests run

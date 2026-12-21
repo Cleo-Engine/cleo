@@ -1,0 +1,34 @@
+{
+  "cleo": 1,
+  "guid": "Belfast Sunset (Pure Sky) 2k panorama.png",
+  "kind": "image",
+  "created": 1797600000000,
+  "record": {
+    "id": "Belfast Sunset (Pure Sky) 2k panorama.png",
+    "name": "Belfast Sunset (Pure Sky) 2k panorama.png",
+    "mime": "image/png",
+    "width": 0,
+    "height": 0,
+    "byteSize": 0,
+    "origin": "import",
+    "created": 1797800000000
+  },
+  "importer": {
+    "mime": "image/png",
+    "config": {
+      "flipY": false,
+      "wrapping": "repeat",
+      "wrapU": "repeat",
+      "wrapV": "clamp",
+      "wrapW": "clamp",
+      "minFilter": "linear",
+      "magFilter": "linear",
+      "mipMap": true,
+      "mipMapFilter": "linear",
+      "anisotropy": 1,
+      "precision": "low",
+      "colorSpace": "srgb",
+      "usage": "color"
+    }
+  }
+}

@@ -34,6 +34,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { selection } from './testSelection.mjs'
 import { TOOL_SOURCES } from '../examples/toolSources.mjs'
 
 export const AREAS = ['engine', 'appkit', 'studio', 'creator', 'examples', 'companion', 'worker', 'prefabs']
@@ -136,7 +137,7 @@ const SELF = fileURLToPath(import.meta.url)
 if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
   const args = process.argv.slice(2)
   const flag = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1] }
-  let result, how, count
+  let result, how, count, plan = selection([])
   if (args.includes('--all')) {
     result = everything(); how = 'everything'
   } else if (args.includes('--base') || args.includes('--head')) {
@@ -144,6 +145,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
     if (!base) { console.error('--base <sha> is required with --head'); process.exit(2) }
     try {
       const paths = changedPaths(base, head)
+      plan = selection(paths)
       result = affected(paths); how = `${base.slice(0, 8)}…${head.slice(0, 8)}`; count = paths.length
     } catch (e) {
       // A base the clone does not have (a shallow checkout, a force-pushed base): test and ship everything rather
@@ -153,9 +155,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
     }
   } else {
     const paths = args.filter(a => !a.startsWith('--'))
+    plan = selection(paths)
     result = affected(paths); how = 'the paths given'; count = paths.length
   }
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, outputLines(result).join('\n') + '\n')
-  else console.log(JSON.stringify(result, null, 2))
+  if (process.env.GITHUB_OUTPUT) {
+    const groups = Object.entries(plan).map(([area, full]) => `full_${area}=${full}`)
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, [...outputLines(result), ...groups].join('\n') + '\n')
+  } else console.log(JSON.stringify({ ...result, fullTests: plan }, null, 2))
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(result, how, count))
 }

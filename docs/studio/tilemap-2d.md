@@ -1,6 +1,6 @@
 # Tilemaps and 2D
 
-A 2D game in Cleo is a scene authored as **2D**: you get the Tilemap editor instead of Landscape, a
+A 2D application in Cleo is a scene authored as **2D**: you get the Tilemap editor instead of Landscape, a
 unified Y-sorted 2D draw pass, and sprites instead of meshes.
 
 Make one with **+ Add ▸ 2D Scene** in the Assets panel or **File ▸ New 2D Scene**: it starts with a
@@ -10,10 +10,10 @@ existing scene switches in [Scene settings](scene-authoring.md#scene-settings). 
 
 ## Tilesets
 
-A **tileset** (`.tileset`) is a sliced atlas plus per-tile metadata. Create one with
-**+ Add ▸ Tileset** and pick an atlas image: it is cut by the grid read from the image (see **Guess** below)
-and lands in Assets, where a double-click opens it. In the 2D view, [importing an image](#importing-images) as a
-sprite or a sheet makes one too.
+A **tileset** (`.tileset`) is a sliced atlas plus per-tile metadata. **+ Add ▸ Tileset** makes an empty one in the
+open folder and opens it: give it any image as its atlas in the **Atlas** card's **Image** slot (drop a texture on it,
+pick one, or upload an image), and the first atlas is cut by the grid read from the image (see **Guess** below). In
+the 2D view, [importing an image](#importing-images) as a sprite or a sheet makes one too.
 
 Tileset mode shows the atlas with its slicing grid in the main area, and the tileset's settings in the
 Properties panel, card by card. Every edit is undoable (**Ctrl+Z**), and dragging a value is one step.
@@ -235,8 +235,41 @@ The Tilemap node's own section: its grid, how its sprites sort, and the collider
 | **Sprite order** | **By Y** for a top-down map, **Side view** for a platformer (above). |
 | **3D colliders** | Build 3D physics boxes from the solid tiles, for 3D bodies on the XY plane. Off for a map only 2D character bodies walk on: they read its tiles directly. |
 | **Collision depth** | The half-depth along Z of the generated colliders. Square grids merge their solid cells into large boxes; isometric and hexagonal maps emit one prism per solid cell. |
+| **Stamp onto scene map** | Inside a template: lay its tiles onto the scene's own tilemap where a copy is placed (see [Tilemaps in templates](#tilemaps-in-templates)). On by default. |
 | **Entity layer** | The layer sprites join the draw band of when they depth-sort. |
 | **Layers** | How many layers the map has; they are edited in Tilemap mode. |
+
+## Tilemaps in templates
+
+A tilemap inside a [template](scene-authoring.md#templates) is a **stamp**. Where a copy of the template is placed
+in a scene that has its own tilemap, the copy's tiles replace the map's tiles under them. So a house, with its floor,
+walls, collision tiles, Light Occluder 2Ds and torches, is built once as a template and placed on a large map as
+many times as needed, instead of being painted tile by tile each time.
+
+- **Which map.** The scene's own tilemap is the first one not inside a placed copy. A scene with no tilemap of its
+  own leaves its templates' tilemaps as maps of their own.
+- **Which layers.** Each layer of the template's tilemap writes onto the scene map's layer with the same name (case
+  and spaces at the ends ignored): the template's **Walls** onto the map's **Walls**, **Collision** onto
+  **Collision**. A cell the template leaves empty keeps the map's tile. A layer whose name the map has not got is
+  added to the map, with the template layer's settings. A layer the map has, but which paints from another
+  tileset, clears the map's tiles under it and is drawn on a layer of its own, in the same draw band right above it.
+- **Where.** Cell for cell, like a block of tiles laid by the brush: the template's cell (0, 0) lands on the map's
+  cell under its centre, and its other cells on the cells beside it. The template's own cell size and grid kind do
+  not matter. Moving the copy moves the tiles a whole cell at a time.
+- **In Studio** the map shows the copy's tiles in place, exactly as the application will. The map's own cells
+  stay as they were painted: move or delete the copy and they come back. A click on the copy's tiles selects the
+  copy. Tilemap mode paints the map, not the copy, and the copy's tiles stay on top of what is painted under them.
+  The copy's **Tilemap** section names the map it is stamped onto and the layers it writes, marking the ones it adds.
+- **When the application runs**, a build (Play, Play in window, Publish) writes every placed copy's tiles into the
+  map for good: each scene ships one tilemap, and the copies' tilemaps become empty nodes holding the copies' other
+  nodes. A copy a script spawns (`scene.instantiate`) writes its tiles onto the map as it appears; removing it does
+  not put the old tiles back ([Stamps](../scripting/terrain-tilemap.md#stamps)).
+- **Several copies** that overlap are laid in scene order (breadth first): the later one wins.
+- **Stamp onto scene map**, in the Tilemap section, is on by default. Off, the template's tilemap is a map of its
+  own wherever it is placed. Expose it with its eye to choose per copy.
+
+Collision comes with the tiles: a tile its tileset makes solid, or any tile on a collision layer, collides where the
+copy lays it. Light Occluder 2Ds, Collider 2Ds, lights and sprites in the template stay ordinary nodes of the copy.
 
 ## Tilemap mode
 
@@ -331,7 +364,7 @@ with the same tileset.
 
 The list is in draw order, the layer drawn on top first: drag a row to move it. Each row has:
 
-- **Eye** — hide the layer in Studio's view only; the game still draws it (that is **Visible in game**).
+- **Eye** — hide the layer in Studio's view only; the application still draws it (that is **Visible in application**).
 - **Solo** — show this layer alone in Studio's view.
 - **Lock** — the brush leaves a locked layer alone, so it cannot be painted over by mistake.
 
@@ -347,7 +380,7 @@ The selected layer's settings are under the list:
 | Field | Meaning |
 |---|---|
 | **Name** | What the layer is called in the list and the toolbar. |
-| **Visible in game** | Whether the game draws the layer at all. |
+| **Visible in application** | Whether the application draws the layer at all. |
 | **Opacity** | How opaque the whole layer is drawn, 0 to 1. |
 | **Draw band** | The layer's place among the map's draw bands: a higher band draws over a lower one. |
 | **Z offset** | A small nudge along Z, so two layers in the same draw band do not flicker over each other. |
@@ -371,8 +404,8 @@ nothing is placed per tile.
 
 ## 2D physics
 
-2D games move their characters with the 2D physics, which reads tilemaps' tiles (solid, one-way, slopes,
-custom shapes) and 2D colliders, every frame the game plays. Character Body 2Ds, Collider 2Ds and Triggers are in the Add
+2D applications move their characters with the 2D physics, which reads tilemaps' tiles (solid, one-way, slopes,
+custom shapes) and 2D colliders, every frame the application plays. Character Body 2Ds, Collider 2Ds and Triggers are in the Add
 catalog's [2D](scene-authoring.md#2d) category, which the 2D view shows first.
 
 ### Character Body 2D
@@ -431,7 +464,7 @@ direction, easing in and out. Its box, layer and driver stay yours.
 
 ### Driving a 2D body
 
-The body owns walking and jumping; a game's own moves are its script's, the way the 3D examples add a roll
+The body owns walking and jumping; an application's own moves are its script's, the way the 3D examples add a roll
 or a lunge over a Character's walking. A dash, a double jump, a wall slide and wall jump, a jump that is
 shorter when the button is let go — Duskwell's warrior has all of them, in `examples/duskwell/Assets/Characters/Warrior/Scripts/DuskPlayer.ts`.
 
@@ -648,7 +681,7 @@ drawn: a click on its transparent corners selects what is behind it.
 
 ## The 2D view
 
-In Studio a 2D scene is viewed through an orthographic camera of Studio's own, which the game never sees. The
+In Studio a 2D scene is viewed through an orthographic camera of Studio's own, which the application never sees. The
 viewport's 2D/3D switch changes the view without changing the scene's authored dimension. A template opens in the
 view it is made for: one holding a 2D node (a tilemap, a 2D body, a Camera 2D, a Room) or only flat sprites opens
 in 2D, framed on its content.
@@ -738,11 +771,11 @@ one undo step.
 
 ## 2D cameras and rooms
 
-The game's view of a 2D scene is a Camera 2D's, and a Room says where it may go.
+The application's view of a 2D scene is a Camera 2D's, and a Room says where it may go.
 
 ### Camera 2D
 
-The game sees through a **Camera 2D** (**2D ▸ Camera 2D**, made at the project's pixels per unit), which
+The application sees through a **Camera 2D** (**2D ▸ Camera 2D**, made at the project's pixels per unit), which
 takes over in Play. Its presets set how it follows: **Platformer Follow** a little above the feet, looking
 ahead the way the target runs; **Top-Down** centred, the same in every direction; **Fixed Room** holding each
 room still and sliding to the next, one screen at a time. Its target, pixels and resolution stay yours. It is
@@ -767,7 +800,7 @@ and size its dead zone (see [Rect grips](#rect-grips)).
 
 | Field | Meaning |
 |---|---|
-| **Active** | The camera the game sees through in Play. |
+| **Active** | The camera the application sees through in Play. |
 | **Zoom** | How far in the view is: 2 shows half the reference resolution's world, twice as big. |
 | **Follow offset** | Where the camera looks from the followed node, in world units. |
 | **Dead zone** | The box round the view's centre the target moves in before the camera does, in world units. |
@@ -832,7 +865,7 @@ from the scene tree, never by a viewport click.
 A 2D scene draws through the renderer's **flat 2D frame**: the background, then one sorted and batched
 pass of tilemap layers, sprites and particles, then bloom and the rest of the post chain. None of the 3D
 frame runs — no shadow maps ([2D shadows](#2d-shadows) are its own), lighting pass, sky, fog, ambient occlusion, reflections, temporal antialiasing,
-motion blur or exposure meter — so a 2D game spends its frame on its own art. The exposure is fixed at
+motion blur or exposure meter — so a 2D application spends its frame on its own art. The exposure is fixed at
 1, so a pixel shows as it was drawn.
 
 Two things follow from that:
@@ -904,7 +937,7 @@ reaches: keep Cast Shadows to the lights that need it, and cover a long wall wit
 ### Light Occluder 2D
 
 A **Light Occluder 2D** (**2D ▸ Light Occluder 2D**) is a shape that blocks the light of lights that Cast Shadows
-([2D shadows](#2d-shadows)). It draws nothing in the game; the viewport outlines it in lilac (eye menu **Light
+([2D shadows](#2d-shadows)). It draws nothing in the application; the viewport outlines it in lilac (eye menu **Light
 occluders**, on by default), and it is placed, sized and turned as a [Collider 2D](#collider-2d) is: the same shapes,
 the same [rect grips](#rect-grips) and corner grips, and a **Polygon**'s **From sprite** button, which fits it to the
 outline of a sprite it carries, sits on or sits beside. Put one over each wall, floor or platform that should cast,

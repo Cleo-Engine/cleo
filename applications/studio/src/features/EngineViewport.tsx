@@ -1,14 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEngineViewport } from '@cleo/app-kit/engine/useEngineViewport';
 import { useCleoEngine } from "./EngineContext";
-import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey, UINode, Terrain } from "cleo";
+import { Raycaster, Node, Vec, Logger, SequenceNode, SpriteEffectNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey, UINode, Terrain } from "cleo";
 import { LANDSCAPE_GEOMETRY_DRAG_MIME, landscapeConfigFor, linkLandscape } from "../utils/landscapeGeometry";
+import { SPRITE_EFFECT_DRAG_MIME } from "../utils/spriteEffects";
+import { carriesScan, scanNodeFor, scanOfDrop } from "../utils/scanNodes";
+import { carriesVideo, videoOfDrop } from "./video/videoNodes";
+import { nodeForDroppedVideo } from "./video/videoDrop";
 import { assignLandscapeMaterial } from "../utils/terrainMaterials";
-import { arrangeTargets, clientToUI, endUINudge, nudgeUI, placeUIAt } from "./gameUi/uiArrange";
-import { uiAuthoring } from "./gameUi/uiAuthoring";
+import { arrangeTargets, clientToUI, endUINudge, nudgeUI, placeUIAt } from "./ui/uiArrange";
+import { uiAuthoring } from "./ui/uiAuthoring";
 import FoliageRulePopover, { type PlantTarget } from "./terrainMaterials/FoliageRulePopover";
 import { stackMaterials } from "../utils/terrainAccess";
 import { pickedByIcon } from "../utils/viewportPick";
+import { pickNodeAt } from "./viewport/pickNodeAt";
 import TransformGizmo from "./gizmo/TransformGizmo";
 import CollisionGizmo from "./gizmo/CollisionGizmo";
 import CollisionShapeMenu from "./gizmo/CollisionShapeMenu";
@@ -40,13 +45,15 @@ import DebugVisibilityMenu from "./DebugVisibilityMenu";
 import PlayFullscreenButton, { canPlayFullscreen } from "./PlayFullscreenButton";
 import PreviewShapeSwitch from './PreviewShapeSwitch';
 import DebugSkeletonOverlay from "./DebugSkeletonOverlay";
-import DebugAnimationOverlay from "./DebugAnimationOverlay";
+import AnimationCardsOverlay from "./AnimationCardsOverlay";
+import CameraPreviewOverlay from "./CameraPreviewOverlay";
+import NodeHoverCard from "./viewport/NodeHoverCard";
 
 import { Select, useContextMenu } from "@cleo/app-kit/ui";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
 import { actionTargets, clickedSelection, selectSet, subscribePanelSelection } from "./sceneInspector/panelSelection";
 import { instantiateTemplate } from "../utils/templates";
-import { copyLockApplies, isLockedInCopy, pickTarget } from "../utils/copyEditing";
+import { copyAround, copyLockApplies, isLockedInCopy, pickTarget } from "../utils/copyEditing";
 import { placeAt, placeNewAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky, setViewCentreSource } from "./viewportPlacement";
 import type { MaterialAsset } from "../utils/materials";
 import { SOURCE_ASSET_MIME, decodeSourceDrag } from "./assetSources/dragPayload";
@@ -55,7 +62,7 @@ import { placePrefab } from "./prefabs/placePrefab";
 import { committedVfs } from "./assets/VfsContext";
 import { PLACE_SOURCE_ASSET, type SourceDragPayload } from "./assetSources/dragPayload";
 import { toast } from "@cleo/app-kit/feedback/toastStore";
-import { NEW_NODE_MIME, addItemTo, findAddItem } from "./sceneInspector/addCatalog";
+import { NEW_NODE_MIME, addItemTo, findAddItem, resolveUIParent } from "./sceneInspector/addCatalog";
 import { noteAdded } from "./sceneInspector/addPrefs";
 import { captureViewport, releaseViewport, capturePointer2D, releasePointer2D } from "@cleo/app-kit/utils/pointerCapture";
 import { GizmoMode, GizmoSpace, MODE_RENDERS_VIEWPORT, EditorMode } from "./EngineContext";
@@ -96,7 +103,6 @@ const IsolateIcon = () => (
     </svg>
 );
 import { boxSelectIds, type BoxCandidate } from "../utils/boxSelect";
-import { spriteDrawnAt } from "../utils/spriteAlphaPick";
 import { awaitTextureImage } from "../utils/textureReady";
 import type { TilesetAsset } from "../utils/tilesets";
 import { isImageFile } from "./assets/uploadRouter";
@@ -131,9 +137,9 @@ const LANDING_LOOK: LandingLook<Node> = {
 export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, editingTemplate, viewDimension, setViewDimension, isSceneReady,
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
-            animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
+            animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode, spriteEffects, linkSpriteEffectToNode,
             mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings, tilesets, addTileset,
-            terrainMaterials, landscapeGeometries, setProjectSettings, rigs } = useCleoEngine();
+            terrainMaterials, landscapeGeometries, setProjectSettings, rigs, pointClouds, splatAssets, volumeScanAssets, videoAssets } = useCleoEngine();
     // Images dropped on the 2D view are asked about (texture, sprite, sheet) on their way in, as in Assets.
     const importImages = useImageImport();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
@@ -171,6 +177,10 @@ export default function EngineViewport() {
     const selectedNodeObject = selectedNode && editorScene ? editorScene.getNodeById(selectedNode) : null;
     const editingShape = collisionShapes && !isPlayMode && !!collisionSelection && collisionSelection.nodeId === selectedNode
         && !(editorMode === 'scene' && isLockedInCopy(selectedNodeObject));
+    // A part of a placed copy whose children are locked, selected by a second click into it: it stands where its
+    // template puts it, so it gets no move gizmo (its Transform card is read-only for the same reason).
+    const lockedPart = copyLockApplies(editorMode, editingTemplate) && !isSimulating && !!copyAround(selectedNodeObject)
+        && isLockedInCopy(selectedNodeObject);
     const viewportRef = useRef<HTMLDivElement>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
@@ -254,73 +264,20 @@ export default function EngineViewport() {
         const inOverlay = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('[data-cleo-overlay]');
 
         /**
-         * The landscape or tilemap under a ray, or null — the click-selection fallback for the two node
-         * types the generic raycaster skips. A tilemap only counts when the cell under the cursor holds a
-         * tile: its plane is infinite, so any plane hit would make deselecting impossible in a 2D scene.
-         */
-        const pickGroundNode = (ray: { origin: Vec.vec3; direction: Vec.vec3 }): Node | null => {
-            let best: Node | null = null;
-            let bestDistance = Infinity;
-
-            for (const landscape of Array.from(inspectedScene.landscapes) as any[]) {
-                if (!landscape.visible || isLocked(landscape)) continue;
-                const point = landscape.terrain?.raycast(ray.origin, ray.direction);
-                if (!point) continue;
-                const distance = Vec.vec3.distance(ray.origin as Vec.vec3, point);
-                if (distance < bestDistance) { bestDistance = distance; best = landscape; }
-            }
-
-            for (const node of Array.from(inspectedScene.tilemaps) as any[]) {
-                if (!node.visible || isLocked(node)) continue;
-                const dz = ray.direction[2];
-                if (Math.abs(dz) < 1e-6) continue;
-                const t = (node.worldPosition[2] - ray.origin[2]) / dz;
-                if (t <= 0 || t >= bestDistance) continue;
-                const x = ray.origin[0] + ray.direction[0] * t;
-                const y = ray.origin[1] + ray.direction[1] * t;
-                node.tilemap.setOrigin(node.worldPosition);
-                const [col, row] = node.tilemap.worldToCell(x, y);
-                const painted = node.tilemap.layers.some((_: unknown, i: number) =>
-                    node.tilemap.getTile(i, col, row) !== null);
-                if (painted) { bestDistance = t; best = node; }
-            }
-
-            return best;
-        };
-
-        /**
          * The node a click at the pointer selects, null for empty space, undefined when there is no camera to
-         * pick through. In scene mode a placed template instance behaves as one object: a hit on any of its
-         * children is its root.
+         * pick through (viewport/pickNodeAt.ts, which the hover card shares). In scene mode a placed template
+         * instance behaves as one object: a hit on any of its children is its root, and a second click, with the copy
+         * (or one of its parts) selected, the part.
          */
         const pickAt = (event: MouseEvent): Node | null | undefined => {
             if (!instance.scene || !instance.scene.activeCamera) return undefined;
             // The view the active camera draws into: the editing pane of a split viewport.
             const rect = viewRectOf(instance, viewportRef.current)!;
-            const camera = instance.scene.activeCamera.camera;
-            const x = event.clientX - rect.left, y = event.clientY - rect.top;
-            // In scene mode a placed template instance behaves as one object: a hit on any of its children is its root,
-            // unless the copy's Editable Children is on (copyEditing.ts).
-            const asPicked = (node: Node) => (editorMode === 'scene' ? pickTarget(node) : node);
-            // A viewport icon first: icons draw over the scene, so the one under the pointer is what was clicked. It is
-            // how a volume, the sky, a light or a sound is picked (utils/viewportPick.ts). A crowd's "+n" badge picks
-            // nothing and keeps the selection: it fans out under the pointer, and its icons are clicked then.
-            const icon = instance.renderer.editorIconAt(x, y, camera);
-            // A locked node (utils/nodeLock.ts) is never picked here: the click goes through to what is behind it.
-            if (icon && !(icon.owner && isLocked(icon.owner))) return icon.owner ? asPicked(icon.owner) : undefined;
-            const ray = Raycaster.screenToRay(x, y, rect.width, rect.height, camera);
-            // Exclude gizmo nodes so a stray ray can never select the transform gizmo itself (the gizmo has its
-            // own grab raycast in PositionGizmo), and the nodes picked only through their icons.
-            const allNodes = Array.from(inspectedScene.nodes).filter(n => !(n as any).isGizmo && !pickedByIcon(n) && !isLocked(n));
-            // A sprite is hit only where its image is drawn (utils/spriteAlphaPick.ts): its empty corners click through.
-            const hit = Raycaster.raycast(ray, allNodes)
-                .find(h => !(h.node instanceof SpriteNode) || spriteDrawnAt(h.node, ray.origin, ray.direction, camera));
-            pickedInstanceRef.current = hit && hit.instance !== undefined ? { nodeId: hit.node.id, index: hit.instance } : null;
-            if (hit) return asPicked(hit.node);
-            // Nothing ordinary was hit. Terrain and tilemaps are deliberately skipped by Raycaster.raycast (a
-            // terrain has its own analytic picker; a tilemap's box spans everything it has ever painted), so they
-            // get their own pass here.
-            return pickGroundNode(ray);
+            const selected = selectedIdRef.current ? inspectedScene.getNodeById(selectedIdRef.current) ?? null : null;
+            const picked = pickNodeAt(instance, inspectedScene, editorMode, event.clientX - rect.left, event.clientY - rect.top,
+                rect.width, rect.height, selected);
+            pickedInstanceRef.current = picked?.instance ?? null;
+            return picked?.node;
         };
 
         /**
@@ -731,7 +688,7 @@ export default function EngineViewport() {
         if (viewDimension !== '2D' || !editorScene) return {};
         return transformCaps2DOf(actionTargets(selectedNode).map(id => editorScene.getNodeById(id)), editorScene.dimension === '2D');
     }, [viewDimension, editorScene, selectedNode, selectionTick]);
-    // UI mode's arrows and H: the selected UI elements, offsets and editor-only hiding (gameUi/uiArrange.ts).
+    // UI mode's arrows and H: the selected UI elements, offsets and editor-only hiding (ui/uiArrange.ts).
     const uiKeys = useMemo(() => editorMode !== 'ui' ? undefined : {
         nudge: (dir: [number, number], big: boolean) =>
             nudgeUI(eventEmitter, arrangeTargets(editorScene, selectedNode, editorMode, editingTemplate), dir, big),
@@ -861,7 +818,7 @@ export default function EngineViewport() {
             return;
         }
         if (result.kind === 'prefab') {
-            // A player becomes a Player Spawn where it was dropped; anything else a copy (features/prefabs/placePrefab.ts).
+            // A player becomes a Start Point where it was dropped; anything else a copy (features/prefabs/placePrefab.ts).
             void placePrefab(result, {
                 scene, editorMode: live.editorMode, parent: drop.parent, point: drop.point,
                 templates: committedVfs()?.depsRef.current.templates ?? [], materials: live.materials, scripts,
@@ -921,7 +878,7 @@ export default function EngineViewport() {
     // view, and a material onto the selected model (every one of its submeshes) rather than the one under a cursor.
     const placeRequestRef = useRef<(payload: SourceDragPayload) => void>(() => {});
     placeRequestRef.current = (payload: SourceDragPayload) => {
-        if (!editorScene || isPlayMode || editorMode === 'sequence') { Logger.warn('Stop the game to place assets', 'Studio'); return; }
+        if (!editorScene || isPlayMode || editorMode === 'sequence') { Logger.warn('Stop the application to place assets', 'Studio'); return; }
         if (payload.kind === 'hdri' && editorMode !== 'scene') { Logger.warn('A sky can only be set on a scene: open a scene tab', 'Studio'); return; }
         const dropParent = currentDropParent();
         if (dropParent.isEditorOwned) { Logger.warn('LOD previews are read-only: switch to LOD 0 to add to this model', 'Studio'); return; }
@@ -996,7 +953,7 @@ export default function EngineViewport() {
         if (types.includes('text/cleo-template') || types.includes('text/cleo-model') || types.includes(NEW_NODE_MIME)
             || types.includes('text/cleo-sequence') || types.includes('text/cleo-material') || types.includes(SOURCE_ASSET_MIME)
             || types.includes(LANDSCAPE_GEOMETRY_DRAG_MIME) || types.includes('text/cleo-terrain-material')
-            || types.includes('text/cleo-tileset') || twoD) {
+            || types.includes('text/cleo-tileset') || types.includes(SPRITE_EFFECT_DRAG_MIME) || carriesScan(types) || carriesVideo(types) || twoD) {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
         }
@@ -1125,6 +1082,43 @@ export default function EngineViewport() {
             return;
         }
 
+        // A point cloud or a splat capture: a node showing it, at the origin -- a scan keeps the positions it was
+        // measured at, so the cursor's point is ignored, as a sequence's is.
+        const scan = scanOfDrop(e.dataTransfer);
+        if (scan) {
+            e.preventDefault();
+            const asset = (scan.kind === 'pointCloud' ? pointClouds : scan.kind === 'volumeScan' ? volumeScanAssets : splatAssets).find(a => a.id === scan.id);
+            if (!asset) return;
+            const node = scanNodeFor(scan.kind, asset.id, asset.name);
+            dropParent.addChild(node);
+            eventEmitter.emit('SCENE_CHANGED');
+            eventEmitter.emit('SELECT_NODE', node.id);
+            return;
+        }
+
+        // A video: a Video Screen of its shape standing where it is dropped, playing it. In UI mode a UI Video instead,
+        // at the cursor in the UI it went into, as a UI element from the Add section lands.
+        const videoId = videoOfDrop(e.dataTransfer);
+        if (videoId) {
+            e.preventDefault();
+            const asset = videoAssets.find(v => v.id === videoId);
+            if (!asset) return;
+            const intoUi = editorMode === 'ui';
+            const node = nodeForDroppedVideo(asset, intoUi);
+            if (intoUi) {
+                resolveUIParent(dropParent, { editorScene, eventEmitter, treeRoot: dropParent, copiesLock: copyLockApplies(editorMode, editingTemplate),
+                                              dimension: viewDimension, twoD: twoDOf(projectSettings) }, node).addChild(node);
+                const at = clientToUI(e.clientX, e.clientY);
+                if (at && node instanceof UINode) placeUIAt(node, at.x, at.y);
+            } else {
+                dropParent.addChild(node);
+                if (point) placeNewAt(node, point, dropParent);
+            }
+            eventEmitter.emit('SCENE_CHANGED');
+            eventEmitter.emit('SELECT_NODE', node.id);
+            return;
+        }
+
         const newNodeId = e.dataTransfer.getData(NEW_NODE_MIME);
         if (newNodeId) {
             e.preventDefault();
@@ -1158,6 +1152,21 @@ export default function EngineViewport() {
             const node = new SequenceNode(asset.name);
             linkSequenceToNode(node, asset.id);
             dropParent.addChild(node);
+            eventEmitter.emit('SCENE_CHANGED');
+            eventEmitter.emit('SELECT_NODE', node.id);
+            return;
+        }
+
+        // A sprite effect stands where it is dropped, playing the effect (a Sprite Effect node linked to it).
+        const spriteEffectId = e.dataTransfer.getData(SPRITE_EFFECT_DRAG_MIME);
+        if (spriteEffectId) {
+            e.preventDefault();
+            const asset = spriteEffects.find(x => x.id === spriteEffectId);
+            if (!asset) return;
+            const node = new SpriteEffectNode(asset.name);
+            linkSpriteEffectToNode(node, asset.id);
+            dropParent.addChild(node);
+            if (point) placeNewAt(node, point, dropParent);
             eventEmitter.emit('SCENE_CHANGED');
             eventEmitter.emit('SELECT_NODE', node.id);
             return;
@@ -1228,10 +1237,16 @@ export default function EngineViewport() {
                 Skeletons debug toggle is on (self-gates off in animation mode, where AnimationSkeletonTool
                 owns the overlay). Renders nothing itself. */}
             <DebugSkeletonOverlay />
-            {/* Live blend readout, bottom-right, behind the Animation blend toggle. Self-gates. Unlike the
-                State Machine inspector's copy this one runs in Play, which is the only place a blend driven
-                by measured motion has real inputs. */}
-            <DebugAnimationOverlay />
+            {/* A card over each model that plays an animation, while the application runs and the eye menu's
+                Animation cards Runtime switch is on. Self-gates. */}
+            <AnimationCardsOverlay />
+            {/* A card beside the selected camera showing what it shows, as the application will draw it (the eye
+                menu's Camera preview). Self-gates. */}
+            {overRender && <CameraPreviewOverlay />}
+            {/* The pointer resting on a node in the scene or a template outlines it and opens a card on it
+                (Options ▸ Studio ▸ Viewport ▸ Hover cards). */}
+            {overRender && !isPlayMode && (editorMode === 'scene' || editorMode === 'template') && prefs.hoverCards
+                && <NodeHoverCard viewportRef={viewportRef} />}
             {/* Floating top-right overlays: the debug-visibility menu + gizmo-mode toggle sit to the
                 left of the 2D/3D switch. Hidden during play; options mode holds the perf HUD instead.
                 The container is gated on `overRender`, so a mode that owns the whole panel shows none of
@@ -1241,7 +1256,7 @@ export default function EngineViewport() {
                 {(editorMode === 'material' || editorMode === 'terrainMaterial') && !isPlayMode && (
                     <PreviewShapeSwitch kind={editorMode} />
                 )}
-                {/* Play in fullscreen, where the game takes every key (Ctrl+W included). Web only. */}
+                {/* Play in fullscreen, where the application takes every key (Ctrl+W included). Web only. */}
                 {isPlayMode && !isSimulating && canPlayFullscreen() && <PlayFullscreenButton target={viewportRef} />}
                 {/* The debug menu stays available during play so Runtime toggles can be flipped live. */}
                 {editorMode !== 'options' && editorMode !== 'material' && editorMode !== 'terrainMaterial' && (
@@ -1267,7 +1282,7 @@ export default function EngineViewport() {
                 )}
             </div>}
             {showGizmo && <TransformGizmo
-                selectedNodeId={editingShape || partGizmoOff || instanceToolNode ? null : (instanceGizmo.proxyId ?? pivotProxyId ?? selectedNode)}
+                selectedNodeId={editingShape || partGizmoOff || instanceToolNode || lockedPart ? null : (instanceGizmo.proxyId ?? pivotProxyId ?? selectedNode)}
                 onTransformChange={handleTransformChange}
                 viewportRef={viewportRef}
                 duplicates

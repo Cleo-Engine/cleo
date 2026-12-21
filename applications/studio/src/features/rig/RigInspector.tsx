@@ -12,10 +12,10 @@ import PoseAssetsPanel from './PoseAssetsPanel'
 import RigFaceField from '../face/RigFaceField'
 import CorrectivesPanel from './CorrectivesPanel'
 import { loadSkin, type StoredSkin } from '../../utils/animationAssets'
-import { overridesFor } from '../../utils/rigAssets'
+import { overridesFor, postureFor, withPosture } from '../../utils/rigAssets'
 import { applyRetargetOverrides } from '../../utils/animationResolve'
 import { retargetView } from '../../utils/retargetView'
-import { Button, DocScope, Hint, SectionTitle, Select, TextInput, cn, hintClass, valueClass } from '@cleo/app-kit/ui'
+import { Button, DocScope, Hint, NumberInput, SectionTitle, Select, TextInput, cn, hintClass, valueClass } from '@cleo/app-kit/ui'
 
 // The Skeleton part's Properties panel: which character it is previewed through, its sockets and poses, and the
 // retarget corrections onto it. Its foot placement, ragdoll, reactions and bone masks are tabs of their own beside it.
@@ -29,7 +29,7 @@ const toMat4 = (a: number[]) => {
 export default function RigInspector() {
   // Every hook above any early return — a rig tab can be active before its working copy has been adopted.
   const { activeTab, setRigPreviewModel, modelsOnRig } = useCleoEngine()
-  const { rigs, animations } = useAssetLibrary()
+  const { rigs, animations, poseAssets } = useAssetLibrary()
   const { enterModelEditor } = useEditorSessions()
   const { asset, patch, setOverride, clearOverrides } = useRig()
   const [sourceRigId, setSourceRigId] = useState<string>('')
@@ -188,6 +188,30 @@ export default function RigInspector() {
                       Reset
                     </Button>
                   </div>
+                  {/* The posture added to that skeleton's clips here, after the retarget: one of this skeleton's poses. */}
+                  {(() => {
+                    const posture = postureFor(asset, sourceRigId)
+                    const poses = poseAssets.filter(a => a.rigId === asset.id).flatMap(a => a.poses.map(p => ({ assetId: a.id, pose: p })))
+                    const value = posture ? `${posture.assetId}|${posture.poseId}` : ''
+                    return (
+                      <div className='flex items-center gap-1 mt-1'>
+                        <span className='text-ui-sm text-muted w-[64px] shrink-0'>Posture</span>
+                        <Select className='flex-1 min-w-0' value={value}
+                          onChange={e => {
+                            const [assetId, poseId] = e.target.value.split('|')
+                            patch(withPosture(asset, sourceRigId, assetId && poseId ? { assetId, poseId, ...(posture?.weight !== undefined ? { weight: posture.weight } : {}) } : null))
+                          }}>
+                          <option value=''>None</option>
+                          {poses.map(p => <option key={`${p.assetId}|${p.pose.id}`} value={`${p.assetId}|${p.pose.id}`}>{p.pose.name}</option>)}
+                        </Select>
+                        {posture && (
+                          <NumberInput className='w-[56px]' value={Math.round((posture.weight ?? 1) * 100)} min={0} max={100} step={5}
+                            title='Strength, in percent of the pose'
+                            onChange={v => patch(withPosture(asset, sourceRigId, { ...posture, weight: Math.max(0, Math.min(100, v)) / 100 }))} />
+                        )}
+                      </div>
+                    )
+                  })()}
                   {mapperOpen && targetSkin && (
                     <RetargetMapper
                       sourceLabel={rigs.find(r => r.id === sourceRigId)?.name ?? 'Clips'}

@@ -9,7 +9,7 @@ import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { regenerateNodeIds } from '../src/core/scene/nodeJson';
 import { evaluateKeyedNumber, evaluateKeyedStep, evaluateKeyedVector, rampWeight, Spline3 } from '../src/core/math';
 import { parseSequence } from '../src/sequencer/parse';
-import { compilePropertyPath } from '../src/sequencer/propertyPath';
+import { compilePropertyPath } from '../src/core/properties/propertyPath';
 import type { SequenceData } from '../src/sequencer/types';
 
 const DT = 1 / 60;

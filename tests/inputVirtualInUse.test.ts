@@ -7,9 +7,9 @@ import '../src/cleo';   // registers the 'cleo' module a script's `import ... fr
 import { InputSystem } from '../src/input/inputSystem';
 import { DEFAULT_INPUT_MAP, cloneInputMap } from '../src/input/actionMap';
 
-// The on-screen controls go up only once the game reads an action one of them drives. The default map gives every
-// project a stick (Move) and a Jump button, so without this a game that reads no input at all — the Valley, a tour
-// that plays itself — showed a stick that moved nothing on every phone.
+// The on-screen controls go up only once the application reads an action one of them drives. The default map gives
+// every project a stick (Move) and a Jump button, so without this an application that reads no input at all — the
+// Valley, a tour that plays itself — showed a stick that moved nothing on every phone.
 
 const input = InputSystem.instance;
 

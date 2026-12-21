@@ -12,7 +12,7 @@ import type { EnvironmentParams } from './reverbPresets';
  * computed from the movie's clock and its rate — and every voice operation is logged at the movie time it
  * was made. Afterwards `mixAudioLog` replays the log through an `OfflineAudioContext`, the voices through
  * the same effect racks, mixer graph (mixerGraph.ts, built from the mixer the recording began with) and spatial
- * panners the live game uses, and hands the mix out window by window for the encoder.
+ * panners the live application uses, and hands the mix out window by window for the encoder.
  *
  * Virtual voices also answer `seek()` and `isPlaying()` from the movie clock, which matters beyond
  * silence: the sequencer's audio track re-seeks a voice that drifts more than 0.2 s from its timeline. On
@@ -72,7 +72,7 @@ export interface AudioLog {
     sounds: Record<string, AudioLogSound>;
     /** In time order. */
     ops: AudioOp[];
-    /** The mixer when recording began, with the values the game had set by then in place of the authored ones. */
+    /** The mixer when recording began, with the values the application had set by then in place of the authored ones. */
     mixer: MixerConfig;
     /** The output volume when recording began. */
     master: number;
@@ -617,7 +617,7 @@ export function automate(param: AudioParam, keys: readonly AudioKey[], base: num
 
 /**
  * Mixes a recorded log offline, one window at a time, through the effect racks, buses and panners the live
- * game uses. A window can be mixed as soon as the log reaches its end (what is asked later cannot change
+ * application uses. A window can be mixed as soon as the log reaches its end (what is asked later cannot change
  * it), so a movie mixes its sound alongside its frames and the encoder interleaves the two. Each window is
  * mixed with a pre-roll before it, dropped from the result, so a reverb's tail carries across the seam.
  */
@@ -650,7 +650,7 @@ export class AudioMixdown {
             try {
                 this._decoded.set(id, await ctx.decodeAudioData(sound.bytes.slice().buffer));
             } catch {
-                // An undecodable sample is silent in the movie, as it was in the game.
+                // An undecodable sample is silent in the movie, as it was in the application.
                 this._decoded.set(id, null);
             }
         }
@@ -659,7 +659,7 @@ export class AudioMixdown {
         const masterGain = ctx.createGain();
         masterGain.connect(ctx.destination);
         automate(masterGain.gain, schedule.master, base, to, 1);
-        // The mixer the live game had: every bus, routed to its parent and through master, never straight out.
+        // The mixer the live application had: every bus, routed to its parent and through master, never straight out.
         const graph = new MixerGraph(ctx, masterGain);
         const initial = mixerParamValues(log.mixer);
         graph.apply(log.mixer, initial);

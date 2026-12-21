@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 // File-system primitives the desktop shell writes project data with. Shared by the project folder
-// (projectFolder.js) and the saves of a published game (gameSaves.js has the same rename loop).
+// (projectFolder.js) and the saves of a published application (appSaves.js has the same rename loop).
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 

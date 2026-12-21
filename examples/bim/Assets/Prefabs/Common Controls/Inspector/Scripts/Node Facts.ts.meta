@@ -1,0 +1,26 @@
+{
+  "cleo": 1,
+  "guid": "e482d5ff8e4b1e35b2d4eaf610f4e387",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "e482d5ff8e4b1e35b2d4eaf610f4e387",
+    "name": "Node Facts",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "module",
+    "variables": [],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.common-controls",
+      "name": "Common Controls",
+      "version": "1.0.0",
+      "key": "e482d5ff8e4b1e35b2d4eaf610f4e387",
+      "path": "/Prefabs/Common Controls/Inspector/Scripts/Node Facts.script",
+      "hash": "37440f99",
+      "installed": "37440f99"
+    }
+  }
+}

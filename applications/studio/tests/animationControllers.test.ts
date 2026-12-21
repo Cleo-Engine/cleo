@@ -43,6 +43,13 @@ describe('controllers', () => {
     expect(out.layers![0].states[1].clipName).toBe('Point')
   })
 
+  it('lists the clips its styles play, and carries clip overrides into their swaps', () => {
+    const styled = { ...machine(), styles: [{ name: 'Hurt', conditions: [], clips: { Idle: 'Hurt Idle', Walk: 'Limp' } }] }
+    expect(machineClipNames(styled).sort()).toEqual(['Hurt Idle', 'Idle', 'Limp', 'Walk', 'Wave'])
+    const out = applyClipOverrides(styled, { Walk: 'Crawl', Limp: 'Drag' })
+    expect(out.styles![0].clips).toEqual({ Idle: 'Hurt Idle', Crawl: 'Drag' })
+  })
+
   it('embeds masks and poses on Apply', () => {
     const out = resolveMachineLinks(machine(), libs())
     expect(out.layers![0].mask).toEqual({ Spine: 1, Head: 1 })

@@ -1,5 +1,5 @@
 // Helpers in scope for every /eval body (tools/docsMedia/run.cjs). `CLEO_URL` is prepended by the driver: the
-// engine module Studio itself loaded, so its singletons (CleoEngine.instance, Game) are the live ones.
+// engine module Studio itself loaded, so its singletons (CleoEngine.instance, Application) are the live ones.
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 const cleo = () => import(/* @vite-ignore */ CLEO_URL);
 const engine = async () => (await cleo()).CleoEngine.instance;

@@ -3,7 +3,7 @@ import { Button, DocScope, Modal, ModalFooter, ModalHeader, cn } from '@cleo/app
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
-import PublishedGameOptions, { useProjectName } from '../options/PublishedGameOptions'
+import PublishingOptions, { useProjectName } from '../options/PublishingOptions'
 import { AlertIcon, DesktopIcon, InfoIcon, InstallerIcon, WebIcon } from '../topbarIcons'
 import { awaitTextureImage, textureImage } from '../../utils/textureReady'
 import { useSourceCredits } from '../assetSources/useSourceCredits'
@@ -12,13 +12,13 @@ import {
 } from './publishChecks'
 
 // Every publish (Project ▸ Publish ▸ Web, Desktop or Desktop installer) opens on this window first: the project's
-// Published game options, the same page as Options ▸ Project ▸ Published game, with what the game will be made of
-// checked above them. Publish goes ahead with the settings as they stand when it is pressed; an error keeps it off.
-// MenuBar awaits the answer (confirmPublishSettings).
+// Publishing options, the same page as Options ▸ Project ▸ Publishing, with what the application
+// will be made of checked above them. Publish goes ahead with the settings as they stand when it is pressed; an error
+// keeps it off. MenuBar awaits the answer (confirmPublishSettings).
 
 const TITLES: Record<PublishTarget, string> = {
   web: 'Publish for the web',
-  desktop: 'Publish a desktop game',
+  desktop: 'Publish a desktop application',
   installer: 'Build a desktop installer',
 }
 
@@ -101,8 +101,8 @@ export default function PublishSettingsModal({ target, onAnswer }: PublishSettin
           </ul>
         )}
         <div className='min-h-0 max-h-[62vh] overflow-y-auto'>
-          <DocScope page='studio/options' section='published-game'>
-            <PublishedGameOptions />
+          <DocScope page='studio/options' section='publishing'>
+            <PublishingOptions />
           </DocScope>
         </div>
         <ModalFooter>

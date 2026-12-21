@@ -1,6 +1,6 @@
 /**
- * `Input.mouse`: the mouse as a script sees it when a game wants the CURSOR rather than an action —
- * point-and-click, click-to-move, drag-to-aim, a strategy or 2D game. Position, button edges, wheel,
+ * `Input.mouse`: the mouse as a script sees it when an application wants the CURSOR rather than an action —
+ * point-and-click, click-to-move, drag-to-aim, a strategy game or 2D application. Position, button edges, wheel,
  * what is under the cursor and where it lands in the world.
  *
  * Independent of the action map: nothing here is bound, rebindable or gated by a map. For a verb the
@@ -76,6 +76,11 @@ export const mouse = {
     /** The same position normalized to the canvas, 0..1, Y down. */
     get nx(): number { return snapshot().pointer.x; },
     get ny(): number { return snapshot().pointer.y; },
+    /**
+     * The view's size in CSS pixels, `[width, height]`: what the cursor position and the pixel deltas (the mouse's,
+     * a drag's) are measured against. `[0, 0]` with no view.
+     */
+    get viewSize(): [number, number] { const s = canvasSize(); return s ? [s.w, s.h] : [0, 0]; },
 
     /** Movement this frame in pixels. The only motion there is while the mouse is captured. */
     get deltaX(): number { return snapshot().pointer.deltaX; },
@@ -84,19 +89,19 @@ export const mouse = {
     get wheelX(): number { return snapshot().pointer.wheelX; },
     get wheelY(): number { return snapshot().pointer.wheelY; },
 
-    /** The cursor is over the game canvas. */
+    /** The cursor is over the application canvas. */
     get overCanvas(): boolean { return snapshot().pointerOverCanvas; },
 
     /**
-     * The cursor is over Game UI that takes the pointer: an interactive node (a button, slider, toggle or text input,
+     * The cursor is over UI that takes the pointer: an interactive node (a button, slider, toggle or text input,
      * or any UI node marked interactive) that is drawn and on screen, or anywhere on an open menu screen that blocks
-     * what is below it. A click-to-move game checks this so pressing a button does not also move the player.
+     * what is below it. A click-to-move application checks this so pressing a button does not also move the player.
      */
     get overUI(): boolean {
         const scene = CleoEngine.instance?.scene;
         if (!scene || scene.uiRoots.size === 0) return false;
         const { px, py } = snapshot().pointer;
-        // The Game UI feature answers; a game built without it has no UI to be over.
+        // The UI feature answers; an application built without it has no UI to be over.
         return featureFactory<(scene: Scene, x: number, y: number) => boolean>('uiHitTest')?.(scene, px, py) ?? false;
     },
 
@@ -114,12 +119,12 @@ export const mouse = {
     // ----- Cursor appearance and capture -------------------------------------------------------
 
     /**
-     * Set the CSS cursor over the game: `'pointer'`, `'crosshair'`, `'grab'`, `'none'`, ... or `''` for the
-     * default. Stays until set again; the engine clears it when the game ends.
+     * Set the CSS cursor over the application: `'pointer'`, `'crosshair'`, `'grab'`, `'none'`, ... or `''` for the
+     * default. Stays until set again; the engine clears it when the application ends.
      */
     setCursor(css: string): void { InputSystem.instance.setCursor(css); },
     get cursor(): string { return InputSystem.instance.cursor; },
-    /** Hide the cursor over the game while it keeps reporting a position (a custom-drawn cursor). */
+    /** Hide the cursor over the application while it keeps reporting a position (a custom-drawn cursor). */
     hide(): void { InputSystem.instance.setCursor('none'); },
     /** Show the default cursor again. */
     show(): void { InputSystem.instance.setCursor(''); },
@@ -172,7 +177,7 @@ export const mouse = {
     },
 
     /**
-     * The cursor in a 2D game's world: where the ray meets the z = 0 plane the 2D nodes live on, as `[x, y]`
+     * The cursor in a 2D application's world: where the ray meets the z = 0 plane the 2D nodes live on, as `[x, y]`
      * in world units (Y up). Works for the orthographic 2D camera at any zoom or position.
      */
     worldPoint2D(): [number, number] | null {

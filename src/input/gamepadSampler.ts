@@ -9,7 +9,7 @@
  * Two things this file exists to get right:
  *
  *   * STABLE PLAYER SLOTS. `gamepad.index` is the browser's slot and it moves: unplug pad 0 in a
- *     two-player game and the other pad can be re-indexed. A binding that named "player 2" would
+ *     two-player application and the other pad can be re-indexed. A binding that named "player 2" would
  *     silently start driving player 1. So slots are assigned here, on first sight of a pad's `id`, and
  *     kept until that pad disconnects.
  *   * A DISCONNECT ZEROES, NEVER LATCHES. A pad unplugged mid-hold must not leave an axis stuck at full
@@ -71,7 +71,7 @@ export class GamepadSampler {
             if (slot < 0) {
                 slot = this._slots.indexOf(-1);
                 // More pads than slots: the extra ones are simply not readable. Silently ignoring them
-                // beats renumbering everyone, which would move a live player's bindings mid-game.
+                // beats renumbering everyone, which would move a live player's bindings mid-application.
                 if (slot < 0) continue;
                 this._slots[slot] = pad.index;
             }

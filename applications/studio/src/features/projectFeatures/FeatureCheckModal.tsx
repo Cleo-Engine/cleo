@@ -3,9 +3,9 @@ import { Button, DocScope, Modal, ModalFooter, ModalHeader } from '@cleo/app-kit
 import type { FeatureUsage } from '../publish/featureUsage'
 import ExperimentalTag from './ExperimentalTag'
 
-// Asked by Publish when the game uses features the project leaves out (Project ▸ Features): turn them back on
+// Asked by Publish when the application uses features the project leaves out (Project ▸ Features): turn them back on
 // for good, publish without them (their nodes are dropped from the build, nothing in the project changes), or
-// stop. buildMultiSceneGameData waits on the answer (onDisabledFeatureUse).
+// stop. buildMultiSceneAppData waits on the answer (onDisabledFeatureUse).
 
 export interface FeatureCheckProps {
   uses: FeatureUsage;
@@ -20,10 +20,10 @@ export default function FeatureCheckModal({ uses, onAnswer }: FeatureCheckProps)
   return (
     <Modal onClose={() => onAnswer(null)} className='w-[560px]'>
       <DocScope page='studio/project-features'>
-        <ModalHeader title='Features left out of this game' doc='studio/project-features#publishing' />
+        <ModalHeader title='Features left out of this application' doc='studio/project-features#publishing' />
         <div className='px-4 py-3 text-ui flex flex-col gap-3 max-h-[55vh] overflow-y-auto'>
           <p className='text-fg'>
-            The project leaves {ids.length === 1 ? 'this feature' : 'these features'} out of its games, and the game
+            The project leaves {ids.length === 1 ? 'this feature' : 'these features'} out of its applications, and the application
             still uses {ids.length === 1 ? 'it' : 'them'}. Without {ids.length === 1 ? 'it' : 'them'}, the build drops
             what uses {ids.length === 1 ? 'it' : 'them'}: nodes are removed, settings turned off.
           </p>

@@ -15,11 +15,14 @@ import type { MusicAsset } from './musicAssets'
 import type { DialogueAsset } from './dialogueAssets'
 import type { LandscapeGeometryAsset } from './landscapeGeometry'
 import type { SpriteAnimAsset } from './spriteAnimAssets'
+import type { SpriteEffectAsset } from './spriteEffects'
+import type { MotionDatabaseAsset } from './motionDatabases'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
 import type { AnimationFieldAsset } from './animationFields'
 import { isTupleBuffer } from './binaryPayload'
+import type { VideoAsset } from './videoAssets'
 
 // Content hashes let a closed scene decide, on its next open, whether each asset it references actually
 // changed — so an unchanged model or template is not re-instantiated, which would churn node ids and drop
@@ -201,6 +204,15 @@ export interface AssetLibs {
   spriteAnimAssets?: SpriteAnimAsset[]
   /** Faces: named by id and shipped as `config.faces`. Carried and not hashed, like surfaces: nothing embeds one. */
   faces?: FaceAsset[]
+  /** Sprite effects: embedded into Sprite Effect nodes (re-embedded on save and on resync). Carried and not hashed. */
+  spriteEffects?: SpriteEffectAsset[]
+  /** Motion databases: embedded into animation states (re-embedded on Apply, on save and on resync). Carried and not hashed. */
+  motionDatabases?: MotionDatabaseAsset[]
+  /**
+   * Videos: named by id (a Video node's `videoId`, a material slot's `video:<id>`) and shipped whole with their
+   * captions. Carried and not hashed: nothing embeds one.
+   */
+  videoAssets?: VideoAsset[]
 }
 
 /** The hash-map key for an asset of a given kind. Kept in one place so save and resync agree. */

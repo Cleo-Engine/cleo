@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What a handover asks of a building's walls and pumps: a hand-written IDS 1.0 file for tests/ifcIds.test.ts. -->
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema"
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+  <info>
+    <title>Handover</title>
+  </info>
+  <specifications>
+    <specification name="Walls have a fire rating" ifcVersion="IFC4" description="Every wall states its fire rating, EI30 or better.">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCWALL</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <property cardinality="required">
+          <propertySet><simpleValue>Pset_WallCommon</simpleValue></propertySet>
+          <baseName><simpleValue>FireRating</simpleValue></baseName>
+          <value>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="EI30"/>
+              <xs:enumeration value="EI60"/>
+              <xs:enumeration value="EI90"/>
+            </xs:restriction>
+          </value>
+        </property>
+        <material cardinality="required"/>
+      </requirements>
+    </specification>
+    <specification name="Pumps are classified" ifcVersion="IFC4">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCPUMP</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <classification cardinality="required">
+          <system><simpleValue>Uniclass 2015</simpleValue></system>
+          <value><xs:restriction base="xs:string"><xs:pattern value="Pr_65_.*"/></xs:restriction></value>
+        </classification>
+      </requirements>
+    </specification>
+    <specification name="Walls stand on a storey" ifcVersion="IFC4">
+      <applicability minOccurs="0" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCWALL</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE" cardinality="required">
+          <entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity>
+        </partOf>
+      </requirements>
+    </specification>
+  </specifications>
+</ids>

@@ -38,10 +38,18 @@ import CreatorButton from './CreatorButton'
 import { useCreatorProjectLink } from '../creator/useCreatorLink'
 import { CREATOR_ROOT } from '../creator/creatorPins'
 import { PLACE_INSTANCED_MODEL } from '../instancedModels/placeInstanced'
+import { exportModelAsGlb } from '../export/exportActions'
+import { useIfcImport } from '../elements/useIfcImport'
+import { useScanImport } from '../scans/useScanImport'
+import { exportScanFile } from '../remoteContent/exportScan'
+import { useVolumeImport } from '../volumeScans/useVolumeImport'
+import { addLabelsToVolumeScan, pickLabelFiles } from '../volumeScans/addVolumeLabels'
 import { useProjectName } from '../projects/useProjectName'
+import { useVideoImport } from '../video/videoImport'
+import VideoDetailsModal from '../video/VideoDetailsModal'
 
-/** What the toolbar's Import button takes: models, textures and sounds. */
-const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus'
+/** What the toolbar's Import button takes: models, textures, sounds, and videos with their captions. */
+const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.bvh,.ifc,.ifczip,.ply,.las,.laz,.splat,.spz,.nii,.gz,.nrrd,.nhdr,.raw,.dcm,.png,.jpg,.jpeg,.bmp,.tga,.tiff,.webp,.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus,.mp4,.m4v,.mov,.webm,.mkv,.vtt,.srt'
 
 // The bottom bar's single "Assets" tab: one file-manager view over all five asset libraries, with real
 // folders. Folder layout lives in VfsContext, SVAR's store owns what is on screen, useFileManagerBridge
@@ -81,14 +89,18 @@ export default function AssetsExplorer({ active = true }: { active?: boolean }) 
 
 function AssetsExplorerHost({ active }: { active: boolean }) {
   const {
-    enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, createTilesetFromImage, importAnimationFiles,
-    enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, enterSurfaceEditor, enterFaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
+    enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, enterTilesetEditor, importAnimationFiles,
+    enterAiBrainEditor, enterParticleSystemEditor, enterSpriteEffectEditor, enterSequenceEditor, enterSurfaceEditor, enterFaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
-    createMaterialInstance, viewDimension,
+    createMaterialInstance, viewDimension, assetLibs,
   } = useCleoEngine()
   // In the 2D view an image is asked about (texture, sprite or sheet) on its way in, as a model is.
   const importImages = useImageImport()
   const importAudio = useAudioImport()
+  const importIfc = useIfcImport()
+  const importScans = useScanImport()
+  const importVolumes = useVolumeImport()
+  const importVideos = useVideoImport()
   const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
   const features = useProjectFeatures()
   // The tree's root reads "<project> Files" rather than SVAR's "My files".
@@ -189,6 +201,11 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
         emit: (event: string) => eventEmitter.emit(event as any),
         importImages: viewDimension === '2D' ? importImages : undefined,
         importAudio,
+        importAnimations: importAnimationFiles,
+        importIfc,
+        importScans,
+        importVolumes,
+        importVideos,
       })
     } catch (err) {
       Logger.error('Import failed: ' + err, 'Studio')
@@ -196,7 +213,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       importingRef.current = false
       setImporting(false)
     }
-  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio])
+  }, [importModelFiles, eventEmitter, viewDimension, importImages, importAudio, importAnimationFiles, importIfc, importScans, importVolumes, importVideos])
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : []
@@ -408,6 +425,9 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   const menuTemplateRef = useRef<string | null>(null)
   // The model a "Place as Instanced Model" click places (features/instancedModels/placeInstanced.ts).
   const menuModelRef = useRef<string | null>(null)
+  const menuScanRef = useRef<{ id: string; kind: 'pointCloud' | 'splats'; name: string } | null>(null)
+  // The volume scan an "Add labels…" click labels (features/volumeScans/addVolumeLabels.ts).
+  const menuVolumeRef = useRef<string | null>(null)
   // The material a "Create Instance" or "Open Parent Material" click applies to (materialInstances.ts).
   const menuMaterialRef = useRef<{ id: string; parentId: string | null } | null>(null)
   // What a "Duplicate" click copies: the item the menu was opened on, or the whole selection.
@@ -434,20 +454,33 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     const entry = mode === 'file' && item ? pathIndexRef.current.get(item.id) : undefined
     menuTemplateRef.current = entry?.kind === 'template' ? entry.assetId : null
     menuModelRef.current = entry?.kind === 'model' ? entry.assetId : null
+    menuScanRef.current = entry && (entry.kind === 'pointCloud' || entry.kind === 'splats') && item
+      ? { id: entry.assetId, kind: entry.kind, name: item.id.split('/').pop() ?? entry.assetId } : null
+    menuVolumeRef.current = entry?.kind === 'volumeScan' ? entry.assetId : null
     const material = entry?.kind === 'material' ? depsRef.current.materials.find(m => m.id === entry.assetId) : undefined
     menuMaterialRef.current = material ? { id: material.id, parentId: isMaterialInstance(material) ? material.instance.parentMaterialId : null } : null
     // Something downloaded whose images are gone offers to download them again.
     menuRepairRef.current = item && mode !== 'multiselect' ? missingUnder(item.id, mode === 'folder') : []
-    // Duplicate copies what was right-clicked, or the selection; never a root (Poly Haven, Creator, the game's).
+    // Duplicate copies what was right-clicked, or the selection; never a root (Poly Haven, Creator, the application's),
+    // nor a scan, whose copy would be hundreds of megabytes of the same points (two nodes can show one).
     const state = apiRef.current?.getState()
     menuDuplicateRef.current = mode === 'multiselect'
       ? [...(state?.panels?.[state.activePanel ?? 0]?.selected ?? [])]
       : item ? [item.id] : []
-    const duplicable = menuDuplicateRef.current.some(p => p !== '/' && !externalRootsRef.current.includes(p))
+    const isScan = (p: string) => { const k = pathIndexRef.current.get(p)?.kind; return k === 'pointCloud' || k === 'splats' || k === 'video' }
+    const duplicable = menuDuplicateRef.current.some(p => p !== '/' && !externalRootsRef.current.includes(p) && !isScan(p))
     const extra: IFileMenuOption[] = []
     if (menuTemplateRef.current) extra.push({ id: 'cleo-create-variant', icon: 'wxi-plus', text: 'Create Variant' })
     // A model can go down as an instance: into the selected Instanced Model of it, or a new one (Alt-drop does the same).
     if (menuModelRef.current) extra.push({ id: 'cleo-place-instanced', icon: 'wxi-plus', text: 'Place as Instanced Model' })
+    if (menuModelRef.current) extra.push({ id: 'cleo-export-glb', icon: 'wxi-download', text: 'Export as glTF' })
+    // A scan's own file, for a server a Point Cloud or Gaussian Splats node reads it from by URL.
+    if (menuScanRef.current) extra.push({ id: 'cleo-export-scan', icon: 'wxi-download', text: 'Export scan file' })
+    // A volume scan takes labels imported apart from it (a label file, a segmentation, masks), in place of any it has.
+    if (menuVolumeRef.current) {
+      const labelled = (depsRef.current.volumeScanAssets.find(v => v.id === menuVolumeRef.current)?.summary.volume?.labels ?? 0) > 0
+      extra.push({ id: 'cleo-add-labels', icon: 'wxi-plus', text: labelled ? 'Replace Labels…' : 'Add Labels…' })
+    }
     // A material offers an instance of itself (in the MaterialInstances folder beside it); an instance, the material
     // it comes from.
     if (menuMaterialRef.current && !menuMaterialRef.current.parentId) extra.push({ id: 'cleo-create-instance', icon: 'wxi-plus', text: 'Create Instance' })
@@ -475,6 +508,12 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     'cleo-creator-unlink': () => { void creatorLinkRef.current.setLinked(false) },
     'cleo-create-variant': () => { if (menuTemplateRef.current) depsRef.current.createTemplateVariant(menuTemplateRef.current) },
     'cleo-place-instanced': () => { if (menuModelRef.current) eventEmitter.emit(PLACE_INSTANCED_MODEL, menuModelRef.current) },
+    'cleo-export-glb': () => { if (menuModelRef.current) void exportModelAsGlb(menuModelRef.current, assetLibs()) },
+    'cleo-export-scan': () => { const scan = menuScanRef.current; if (scan) void exportScanFile(scan.id, scan.kind, scan.name) },
+    'cleo-add-labels': () => {
+      const id = menuVolumeRef.current
+      if (id) void pickLabelFiles().then(files => addLabelsToVolumeScan(id, files, () => depsRef.current))
+    },
     'cleo-create-instance': () => {
       const target = menuMaterialRef.current
       const made = target && !target.parentId ? createMaterialInstance(target.id) : null
@@ -483,7 +522,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     'cleo-open-parent': () => { const parentId = menuMaterialRef.current?.parentId; if (parentId) enterMaterialEditor(parentId) },
     'cleo-download-missing': () => { const groups = menuRepairRef.current; if (groups.length) void repairSource(groups) },
     'cleo-duplicate': () => { if (menuDuplicateRef.current.length) duplicate(menuDuplicateRef.current) },
-  }), [newFolder, depsRef, repairSource, createMaterialInstance, enterMaterialEditor, duplicate, eventEmitter])
+  }), [newFolder, depsRef, repairSource, createMaterialInstance, enterMaterialEditor, duplicate, eventEmitter, assetLibs])
 
   // The explorer's entire chrome is ONE 28px row; every saved pixel goes to the card area below, which at
   // a 30vh bottom bar has only ~130px for a full card row.
@@ -497,7 +536,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     // Shared code — functions, constants, enums, a base class — that other scripts import by its path
     // ('@/Folder/Name'). It lands in the current folder like any new asset; the path IS its import name.
     { label: 'Script Module', icon: <img src={iconFor('script')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => createScriptModule(), title: 'Create shared code other scripts import, e.g. import { clamp01 } from \'@/Shared/Math\'' },
-    { label: 'Tileset', icon: <img src={iconFor('tileset')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('tileset-atlas-import')?.click(), title: 'Pick an atlas image and slice it into a tileset for tilemap layers' },
+    // Made empty and opened at once: its atlas is any image, picked or uploaded in its Atlas slot, which slices it.
+    { label: 'Tileset', icon: <img src={iconFor('tileset')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterTilesetEditor(), title: 'Create a tileset for tilemap layers and sprites, then give it any image as its atlas' },
     // Two entries for ONE kind: a brain is either a machine or a goal graph, and the choice is made at
     // creation because it decides which canvas the asset opens on. Asking afterwards would mean a modal.
     { label: 'AI Brain (Machine)', icon: <img src={iconFor('aiBrain')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterAiBrainEditor(undefined, 'behavior'), title: 'Create a behaviour state machine an AI controller can run' },
@@ -505,6 +545,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     // Minted from `buildParticleSystemAsset`'s default effect (one soft rising emitter) and opened at once,
     // so there is something on screen to start shaping rather than an empty stack.
     { label: 'Particle System', icon: <img src={iconFor('particleSystem')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterParticleSystemEditor(), title: 'Create a GPU particle effect: emitters, their module stacks and renderers' },
+    // Usually made by Cleo Creator's FX bakes; an empty one takes an atlas picked by hand.
+    { label: 'Sprite Effect', icon: <img src={iconFor('spriteEffect')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterSpriteEffectEditor(), title: 'Create a sprite effect: one flipbook played in place (a fire, a plume, a splash)' },
     // Opened at once in its Sequencer tab, over the open scene: the first change to a node there keys it.
     { label: 'Sequence', icon: <img src={iconFor('sequence')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterSequenceEditor(), title: 'Create a cinematic timeline, opened in Sequencer mode over the open scene' },
     // What a footstep on it and a hit against it sound like: colliders, a landscape's surfaces and water name one.
@@ -546,7 +588,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       toolbarStart={<>
         <AddMenu items={addItems} />
         <ImportButton accept={IMPORT_ACCEPT} onFiles={runImport} busy={importing}
-          title='Import models, textures and sounds' />
+          title='Import models, textures, sounds and videos' />
         <CreatorButton />
 
         {/* Audio. Routed through the same `runUpload` as everything else — the importer branches on the
@@ -555,22 +597,10 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
           accept='.wav,.mp3,.ogg,.m4a,.flac,.aac,.opus,.webm,audio/*'
           onChange={onPick} />
 
-        {/* "+ Add > Tileset" picks the atlas first and builds the tileset around it, so the new asset opens
-            already sliced. Its own input rather than the general importer's: this one takes exactly one
-            image and its result is a tileset, not a texture sitting loose in the library. */}
-        <input id='tileset-atlas-import' className='hidden' type='file'
-          accept='.png,.jpg,.jpeg,.bmp,.gif,.webp'
-          onChange={(e) => {
-            const file = e.target.files?.item(0)
-            // Reset first: picking the same file twice in a row fires no change event otherwise.
-            e.target.value = ''
-            if (file) void createTilesetFromImage(file)
-          }} />
-
-        {/* Animation clips. Its own input, like the tileset one above: the result is a shared animation
+        {/* Animation clips. Its own input: the result is a shared animation
             asset, not a model, and the flow asks which rig to retarget onto rather than placing anything. */}
         <input id='animation-clip-import' className='hidden' type='file' multiple
-          accept='.fbx,.glb,.gltf,.bin'
+          accept='.fbx,.glb,.gltf,.bin,.bvh'
           onChange={(e) => {
             const files = Array.from(e.target.files ?? [])
             e.target.value = ''   // picking the same file twice fires no change event otherwise
@@ -653,5 +683,6 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       </>}
     />
     {graphOpen && <AssetGraphModal onClose={() => setGraphOpen(false)} />}
+    <VideoDetailsModal />
   </>)
 }

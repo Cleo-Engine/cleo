@@ -56,7 +56,7 @@ export function useClipEditor(deps: {
    * The source rig leads: on it the clip plays exactly as it was authored, with no retarget in between, so an
    * event is judged against the frame it names. But a clip made in Cleo Creator is often authored on a rig no
    * character is built on, and previewing it on that left nothing on screen but a bare skeleton; the skeletons
-   * that link the clip are where it is actually played, retargeted as the game plays it.
+   * that link the clip are where it is actually played, retargeted as the application plays it.
    */
   const modelsForClip = (asset: AnimationAsset, preferRigId?: string | null): ModelAsset[] => {
     const owners = rigsRef.current.filter(r => r.animationIds?.includes(asset.id)).map(r => r.id);

@@ -65,6 +65,8 @@ export function VideoLane({ reference, video, thumbs, peaks, x, pxPerSec, width,
   }, [peaks, x0, x1, pxPerSec, width, reference.in, reference.out, reference.offset, reference.speed]);
 
   const drag = (e: React.PointerEvent, what: 'slip' | 'in' | 'out') => {
+    // The left button: a right-drag pans the timeline.
+    if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
     const startX = e.clientX, from = { ...reference };

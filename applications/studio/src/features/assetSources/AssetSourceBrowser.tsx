@@ -7,7 +7,7 @@ import {
 import { openDocs } from '@cleo/app-kit/docs/viewer/docsViewerStore'
 import { registerRuntimeDocPages } from '@cleo/app-kit/docs/docIndex'
 import { useCleoEngine } from '../EngineContext'
-import { ModelIcon, PlayerSpawnIcon, SkyboxIcon, TemplateIcon } from '../sceneInspector/nodeIcons'
+import { ModelIcon, StartPointIcon, SkyboxIcon, TemplateIcon } from '../sceneInspector/nodeIcons'
 import { installedPrefabs } from '../prefabs/installed'
 import { compareVersions } from '../prefabs/manifest'
 import { userDocsPage } from '../prefabs/usePrefabIngest'
@@ -48,9 +48,9 @@ const PLACE_TITLE: Record<SourceAssetKind, string> = {
 }
 /** What a drop of a prefab's template does, as its row in the details says. */
 const PLACEMENT_TITLE: Record<SourcePrefabEntry['placement'], string> = {
-  spawn: 'Dropped as a Player Spawn: the player starts there',
+  spawn: 'Dropped as a Start Point: the player starts there',
   copy: 'Dropped as a copy of the template',
-  autoload: "Added to the game's autoloads: made once when the game starts",
+  autoload: "Added to the application's autoloads: made once when the application starts",
 }
 /** The orders a source that names none of its own offers (sources.sorts), the first being the default. */
 const DEFAULT_SORTS: readonly SourceOption<SourceSort>[] = [
@@ -488,7 +488,7 @@ function PrefabBlocks({ prefab, onDragEntry }: { prefab: SourcePrefabDetails; on
             <div key={e.key} draggable onDragStart={ev => onDragEntry(ev, e)}
               title={`${e.why ?? e.summary ?? e.label}\n${PLACEMENT_TITLE[e.placement]}. Drag it onto the viewport.`}
               className='flex items-start gap-1.5 px-1 py-0.5 rounded cursor-grab hover:bg-control'>
-              <span className='w-3.5 h-3.5 mt-px shrink-0 text-muted'>{e.placement === 'spawn' ? <PlayerSpawnIcon /> : <TemplateIcon />}</span>
+              <span className='w-3.5 h-3.5 mt-px shrink-0 text-muted'>{e.placement === 'spawn' ? <StartPointIcon /> : <TemplateIcon />}</span>
               <span className='min-w-0 flex flex-col'>
                 <span className={cn('text-ui-sm truncate', e.primary ? 'text-fg' : 'text-muted')}>{e.label}</span>
                 {(e.why ?? e.summary) && <span className='text-ui-xs text-dim'>{e.why ?? e.summary}</span>}
@@ -517,7 +517,7 @@ function PrefabBlocks({ prefab, onDragEntry }: { prefab: SourcePrefabDetails; on
       {prefab.scripts.length > 0 && (
         <div className='flex flex-col gap-1'>
           <button type='button' className='flex items-center gap-1 text-left text-ui-sm text-muted hover:text-fg'
-            title='Scripts are code: they run when the game does' onClick={() => setScriptsOpen(o => !o)}>
+            title='Scripts are code: they run when the application does' onClick={() => setScriptsOpen(o => !o)}>
             <span className={cn('w-3 h-3 transition-transform', scriptsOpen && 'rotate-90')}><ChevronRightIcon /></span>
             {prefab.scripts.length === 1 ? 'Contains 1 script' : `Contains ${prefab.scripts.length} scripts`}
           </button>

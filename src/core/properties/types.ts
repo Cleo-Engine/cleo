@@ -4,7 +4,7 @@
 // `skin: Material`, `door: LightNode`) and Studio's reflection reads it from the source with
 // {@link typeFromAnnotation}. An engine node declares its properties with runtime TOKENS of the same names
 // (`{ key: 'albedo', type: Color }`, see declare.ts) and {@link typeOfToken} reads those. Both arrive at one
-// {@link PropertyType}, which decides how the value is stored, what it holds while the game runs, and the
+// {@link PropertyType}, which decides how the value is stored, what it holds while the application runs, and the
 // widget the inspector shows for it (docs/scripting/attribute-types.md).
 //
 // A leaf: no engine imports. The classes that are types of their own (Material, Texture, Sound, Tileset, every
@@ -13,20 +13,21 @@
 /** What a NAME field names: the inspector lists the names of that kind the node can reach. */
 export type NameKind =
     | 'clip' | 'sound' | 'socket' | 'template' | 'node' | 'trigger' | 'spriteClip'
-    | 'action' | 'scene' | 'layer' | 'param' | 'slice' | 'surface';
+    | 'action' | 'scene' | 'layer' | 'param' | 'slice' | 'surface'
+    | 'dataSource' | 'dataField' | 'propertyPath' | 'bus' | 'video';
 
 export const NAME_KINDS: readonly NameKind[] = [
     'clip', 'sound', 'socket', 'template', 'node', 'trigger', 'spriteClip', 'action', 'scene', 'layer', 'param', 'slice',
-    'surface',
+    'surface', 'dataSource', 'dataField', 'propertyPath', 'bus', 'video',
 ];
 
 /**
  * The assets a field can hold as the engine object itself. Stored as the asset's id (`{ $asset, id }`), turned
  * into the object when the script attaches (fieldRefs.ts).
  */
-export type AssetFieldKind = 'material' | 'texture' | 'sound' | 'tileset';
+export type AssetFieldKind = 'material' | 'texture' | 'sound' | 'tileset' | 'spriteEffect';
 
-export const ASSET_FIELD_KINDS: readonly AssetFieldKind[] = ['material', 'texture', 'sound', 'tileset'];
+export const ASSET_FIELD_KINDS: readonly AssetFieldKind[] = ['material', 'texture', 'sound', 'tileset', 'spriteEffect'];
 
 /** A property's type. Plain JSON, so a reflected script schema can store it. */
 export type PropertyType =
@@ -45,8 +46,11 @@ export type PropertyType =
      * class of a project script, whose nodes are the ones running it.
      */
     | { kind: 'node'; className: string; script?: true }
-    /** A collision layer (one bit), or a set of them (`mask`): the project's named layers. */
-    | { kind: 'layers'; mask?: true }
+    /**
+     * A collision layer (one bit), or a set of them (`mask`): the project's named layers. With `table: 'render'`
+     * the project's RENDER layers instead (src/core/renderLayers.ts): what a node is on, what a camera draws.
+     */
+    | { kind: 'layers'; mask?: true; table?: 'render' }
     | { kind: 'list'; of: PropertyType };
 
 /** A runtime stand-in for a type, for declarations written in code: `{ key: 'albedo', type: Color }`. */
@@ -139,9 +143,13 @@ const NAMED: Record<string, PropertyType> = {
     scenename: { kind: 'name', name: 'scene' }, layername: { kind: 'name', name: 'layer' },
     paramname: { kind: 'name', name: 'param' }, slicename: { kind: 'name', name: 'slice' },
     surfacename: { kind: 'name', name: 'surface' },
+    datasourcename: { kind: 'name', name: 'dataSource' }, datafieldname: { kind: 'name', name: 'dataField' },
+    propertypath: { kind: 'name', name: 'propertyPath' }, busname: { kind: 'name', name: 'bus' }, videoname: { kind: 'name', name: 'video' },
     collisionlayer: { kind: 'layers' }, collisionmask: { kind: 'layers', mask: true },
+    renderlayermask: { kind: 'layers', mask: true, table: 'render' },
     material: { kind: 'asset', asset: 'material' }, texture: { kind: 'asset', asset: 'texture' },
     sound: { kind: 'asset', asset: 'sound' }, tileset: { kind: 'asset', asset: 'tileset' },
+    spriteeffect: { kind: 'asset', asset: 'spriteEffect' },
 };
 
 /**
@@ -225,8 +233,9 @@ const NAME_LABEL: Record<NameKind, string> = {
     clip: 'ClipName', sound: 'SoundName', socket: 'SocketName', template: 'TemplateName', node: 'NodeName',
     trigger: 'TriggerName', spriteClip: 'SpriteClipName', action: 'ActionName', scene: 'SceneName',
     layer: 'LayerName', param: 'ParamName', slice: 'SliceName', surface: 'SurfaceName',
+    dataSource: 'DataSourceName', dataField: 'DataFieldName', propertyPath: 'PropertyPath', bus: 'BusName', video: 'VideoName',
 };
-const ASSET_LABEL: Record<AssetFieldKind, string> = { material: 'Material', texture: 'Texture', sound: 'Sound', tileset: 'Tileset' };
+const ASSET_LABEL: Record<AssetFieldKind, string> = { material: 'Material', texture: 'Texture', sound: 'Sound', tileset: 'Tileset', spriteEffect: 'SpriteEffect' };
 
 /** How a type is written in a script: `number`, `Color`, `Material`, `LightNode`, `ClipName[]`, `'a' | 'b'`. */
 export function propertyTypeLabel(type: PropertyType): string {
@@ -240,7 +249,7 @@ export function propertyTypeLabel(type: PropertyType): string {
         case 'name': return NAME_LABEL[type.name];
         case 'asset': return ASSET_LABEL[type.asset];
         case 'node': return type.className;
-        case 'layers': return type.mask ? 'CollisionMask' : 'CollisionLayer';
+        case 'layers': return type.table === 'render' ? 'RenderLayerMask' : type.mask ? 'CollisionMask' : 'CollisionLayer';
         case 'list': {
             const item = propertyTypeLabel(type.of);
             return type.of.kind === 'choice' ? `(${item})[]` : `${item}[]`;

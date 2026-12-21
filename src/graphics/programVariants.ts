@@ -10,7 +10,7 @@
 // writes uniforms has to know variants exist. A physical name is `<table name>~<tag>`; '~' never
 // appears in a program-table name.
 //
-// Variants are only used where the program set is planned up front (a published game, which knows its
+// Variants are only used where the program set is planned up front (a published application, which knows its
 // shadow filter and materials) or when asked for explicitly. Studio builds the base programs, whose
 // runtime branches cover every setting it can toggle without a recompile — with ONE exception: the
 // parallax march is never compiled into a base program, because the march writes frag_depth and that
@@ -97,6 +97,12 @@ const RULES: Readonly<Record<string, Rule>> = {
     // Basic takes the transparency extras alone (forward only: a transparent material is never in the G-buffer).
     basicExtras: fixed('basic', 'extras'),
     basicSkinnedExtras: fixed('basicSkinned', 'extras'),
+    // An Element Model batch (graphics/elementStates.ts): each vertex's element look read from a buffer of its own.
+    // The G-buffer, its glass, its ghosts, and its shadow casters.
+    pbrGeometryElement: fixed('pbrGeometry', 'element'),
+    pbrElement: { base: 'pbr', tag: f => FILTER_TAG(f) + '.element' },
+    pbrElementGhost: { base: 'pbr', tag: f => FILTER_TAG(f) + '.elementGhost' },
+    shadowMapElement: fixed('shadowMap', 'element'),
 };
 
 /**
@@ -145,7 +151,23 @@ export const EXTRA_LOGICAL_NAMES: Readonly<Record<string, string>> = {
     pbrGeometrySkinnedPomExtras: 'pbrGeometrySkinned',
     basicExtras: 'basic',
     basicSkinnedExtras: 'basicSkinned',
+    // The element programs likewise: the base programs read no element states.
+    pbrGeometryElement: 'pbrGeometry',
+    pbrElement: 'pbr',
+    pbrElementGhost: 'pbr',
+    shadowMapElement: 'shadowMap',
 };
+
+/**
+ * Whether a variant tag reads a vertex input its base program does not: the element variants (an Element Model batch's
+ * element states, graphics/elementStates.ts). No base program can stand in for one while it compiles.
+ */
+export function readsOwnVertexInput(tag: string): boolean {
+    return /(^|\.)element(Ghost)?$/.test(tag);
+}
+
+/** The Element Model batch programs (above): built only once an Element Model draws. */
+export const ELEMENT_LOGICAL_NAMES: readonly string[] = ['pbrGeometryElement', 'pbrElement', 'pbrElementGhost', 'shadowMapElement'];
 
 /** The material-extras program names (above): an opt-in feature, built only when something draws with one. */
 export const EXTRAS_LOGICAL_NAMES: readonly string[] = [
@@ -166,6 +188,7 @@ export const LAZY_LOGICAL_NAMES: ReadonlySet<string> = new Set([
     // Foliage on a Blinn-Phong or Cel material (the Foliage extra): rare, so built when first drawn.
     'blinn_phongGeometryInstancedFoliage', 'celInstancedFoliage',
     ...EXTRAS_LOGICAL_NAMES,
+    ...ELEMENT_LOGICAL_NAMES,
 ]);
 
 /** Logical names whose program depends on the shadow filter. */
@@ -202,24 +225,43 @@ export function opaqueEligible(materials: readonly { properties: Map<string, unk
 
 /**
  * Whether any of `materials` runs the parallax march — the condition chunks/pbrForward.wgsl and
- * chunks/pbrGBuffer.wgsl test, read off the material's properties: a height map, and not triplanar
- * (uvProjection 2), which has no single surface to march. There is no on/off flag: the map being there
- * IS the request. Such a model draws with the `Pom` variant, which keeps that same test inside, so one
- * marching submesh is enough to choose it.
+ * chunks/pbrGBuffer.wgsl test, read off the material's properties: a height map, not triplanar
+ * (uvProjection 2), which has no single surface to march, and not anti-tiled (a projection with
+ * `uvAntiTiling` above 0), whose colour blends two offset reads that one marched height field cannot follow.
+ * There is no on/off flag: the map being there IS the request. Such a model draws with the `Pom` variant,
+ * which keeps that same test inside, so one marching submesh is enough to choose it.
  */
 export function usesParallax(materials: readonly { properties: Map<string, unknown> }[]): boolean {
     return materials.some(m => !!m.properties.get('hasDisplacementMap')
-                               && m.properties.get('uvProjection') !== 2);
+                               && m.properties.get('uvProjection') !== 2
+                               && !antiTiled(m.properties));
 }
 
 /**
- * Whether any of `materials` has a material EXTRA that draws (graphics/materialExtras.ts `activeExtrasMask`: on,
- * drawable by its shading model, and a transparency extra only while the material is transparent): the model
- * draws through its program's `extras` variant, which keeps every extra behind its own runtime bit, so one
- * submesh with an extra is enough to choose it. Foliage is not counted: it has variants of its own.
+ * Whether a material's textures anti-tile (chunks/uvProjection.wgsl `SurfaceUv.antiTiled`): a box or triplanar
+ * projection with Anti-tiling above 0. Mesh uv ignores the setting.
+ */
+export function antiTiled(properties: Map<string, unknown>): boolean {
+    return ((properties.get('uvProjection') as number) ?? 0) > 0 && ((properties.get('uvAntiTiling') as number) ?? 0) > 0;
+}
+
+/**
+ * Whether any of `materials` draws through its program's `extras` variant (see {@link drawsExtras}), which keeps
+ * every extra behind its own runtime bit, so one submesh that needs it is enough to choose it.
  */
 export function usesExtras(materials: readonly ExtrasMaterial[]): boolean {
-    return materials.some(hasExtras);
+    return materials.some(drawsExtras);
+}
+
+/**
+ * Whether a material needs the `extras` programs: it has a material EXTRA that draws (graphics/materialExtras.ts
+ * `activeExtrasMask`: on, drawable by its shading model, and a transparency extra only while the material is
+ * transparent), or it anti-tiles ({@link antiTiled}), whose reads only those programs compile
+ * (chunks/uvProjection.wgsl). Foliage is not counted: it has variants of its own. Such a material is not
+ * instanced either: the instanced programs have no `extras` variant.
+ */
+export function drawsExtras(m: ExtrasMaterial): boolean {
+    return hasExtras(m) || antiTiled(m.properties);
 }
 
 // --- Particle simulation ----------------------------------------------------------------------------

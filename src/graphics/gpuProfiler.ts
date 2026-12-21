@@ -36,6 +36,11 @@ export const RENDER_PASSES = [
     'particles.sim',
     'geometry',
     'foliage',
+    // Point Clouds (render/pointClouds.ts): choosing and uploading this view's octree nodes in the prologue (with the
+    // splat captures' parts and colours), drawing them into the G-buffer, and their eye-dome lighting.
+    'pointClouds.upload',
+    'pointClouds',
+    'pointClouds.edl',
     // GPU occlusion query boxes against the finished G-buffer depth (graphics/gpuOcclusion.ts).
     'occlusion.queries',
     // Decal volumes: the landscape-only receiver depth, then the DBuffer write + its G-buffer resolve.
@@ -74,6 +79,12 @@ export const RENDER_PASSES = [
     // Froxel fog for VolumetricFogNode: lit, integrated and composited over the opaque scene.
     'volumetricFog',
     'transparent',
+    // Gaussian Splats, drawn among the transparents (render/splats.ts).
+    'splats',
+    // Volume Scans, drawn among the transparents (render/volumeScans.ts).
+    'volumeScans',
+    // Element Models' edges, over the transparents (render/elementEdges.ts).
+    'elementEdges',
     'particles',
     '2d',
     'gizmos',
@@ -109,7 +120,7 @@ export type RenderPass = typeof RENDER_PASSES[number];
 /** Passes the profiler panel offers as on/off switches. Excludes any pass the image cannot do without. */
 export const TOGGLEABLE_PASSES: RenderPass[] = [
     'shadows.cascades', 'shadows.spot', 'shadows.point', 'weather.shelter', 'foliage', 'decals', 'decals.emissive', 'ssao', 'ssao.temporal', 'ssao.blur', 'ssao.history', 'ssr', 'ssr.temporal', 'subsurface', 'sky', 'clouds', 'skyFog', 'taa', 'grid',
-    'transparent', 'particles', '2d', 'gizmos', 'overlay', 'velocity', 'motionBlur', 'godRays', 'bloom.bright',
+    'transparent', 'splats', 'pointClouds', 'pointClouds.edl', 'particles', '2d', 'gizmos', 'overlay', 'velocity', 'motionBlur', 'godRays', 'bloom.bright',
     'bloom.blur', 'bloom.composite', 'chromatic', 'screenMaterials',
     // `dof.coc` switches depth of field as a whole. Its other two passes report their own timings
     // but are deliberately NOT switchable: the gather and the composite are halves of one effect,
@@ -176,6 +187,16 @@ export const PASS_LABEL_TO_SCOPE: Readonly<Record<string, RenderPass>> = {
     forwardOpaque: 'forwardOpaque',
     transparent: 'transparent',
     particles: 'particles',
+    pointClouds: 'pointClouds',
+    'pointClouds.edl': 'pointClouds.edl',
+    splats: 'splats',
+    volumeScans: 'volumeScans',
+    // Exact volume scans' layer, and its composite after the display resolve.
+    'volumeScans.exact': 'volumeScans',
+    elementEdges: 'elementEdges',
+    'elementEdges.post': 'elementEdges',
+    // A capture's view-dependent colours, worked out in the prologue with the uploads.
+    'splats.color': 'pointClouds.upload',
     // The simulation step: a compute pass on WebGPU, the ping-pong render pass on WebGL2 — the same span.
     'particles.sim': 'particles.sim',
 
@@ -237,8 +258,21 @@ export const PASS_LABEL_TO_SCOPE: Readonly<Record<string, RenderPass>> = {
     paneBlit: 'present',
 };
 
+/**
+ * The views whose passes report apart from the main view's, by the prefix their labels and scopes carry while they
+ * render (Device.timedPassPrefix, PassEncoder.setViewScope): `preview:geometry` is the `preview.geometry` row. `preview`
+ * is a split viewport's panes, `cameraPreview` Studio's camera preview card.
+ */
+export const VIEW_SCOPES = ['preview', 'cameraPreview'] as const;
+export type ViewScope = typeof VIEW_SCOPES[number];
+
 /** The scope a pass label reports under, or a `pass:` row of its own when there is no honest scope. */
 export function scopeForPassLabel(label: string): string {
+    const colon = label.indexOf(':');
+    if (colon > 0) {
+        const view = label.slice(0, colon);
+        if ((VIEW_SCOPES as readonly string[]).includes(view)) return `${view}.${scopeForPassLabel(label.slice(colon + 1))}`;
+    }
     return PASS_LABEL_TO_SCOPE[label] ?? `pass:${label}`;
 }
 
@@ -248,8 +282,6 @@ const EMA_ALPHA = 0.1;
 // Frames of timing history kept for the graph — two seconds at 120Hz.
 const HISTORY_FRAMES = 240;
 
-// Cap on unresolved frames. Results normally land 1-3 behind; past this the oldest is recycled.
-const MAX_PENDING_FRAMES = 8;
 
 // Resolved frames a pass may go unreported before it drops out. Covers the staggered shadow cascades.
 const STALE_PASS_FRAMES = 10;
@@ -518,5 +550,10 @@ export const gpuProfiler = new GpuProfilerFacade();
  */
 export function initializeGpuProfiler(device: Device): void {
     gpuProfiler.useBackend(new PassGpuProfiler(device));
+}
+
+/** @internal Detach the timestamp sink before destroying its device. */
+export function releaseGpuProfiler(): void {
+    gpuProfiler.useBackend(new NullGpuProfiler(NO_DEVICE_REASON));
 }
 

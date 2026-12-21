@@ -7,8 +7,12 @@ import type { PrefabStamp } from './manifest'
 // Which bundle library holds each asset kind, and the small record helpers the packer and the installer share.
 // Pure; no engine.
 
-/** Every kind a prefab can carry: all but scenes (a prefab is assets, never a level). */
-export type PackKind = Exclude<AssetKind, 'scene'>
+/**
+ * Every kind a prefab can carry: all but scenes (a prefab is assets, never a level), scans and videos. A scan's payload
+ * is hundreds of megabytes of one place's points, and a video's file is as large, which a prefab's bundle does not
+ * carry; its record alone would install as a node showing nothing.
+ */
+export type PackKind = Exclude<AssetKind, 'scene' | 'pointCloud' | 'splats' | 'volumeScan' | 'video'>
 
 export const LIBRARY_OF: Record<PackKind, keyof BundleLibraries> = {
   image: 'images',
@@ -29,6 +33,8 @@ export const LIBRARY_OF: Record<PackKind, keyof BundleLibraries> = {
   boneMask: 'boneMasks',
   pose: 'poseAssets',
   particleSystem: 'particleSystems',
+  spriteEffect: 'spriteEffects',
+  motionDatabase: 'motionDatabases',
   sequence: 'sequences',
   surface: 'surfaces',
   music: 'musicAssets',
@@ -39,6 +45,10 @@ export const LIBRARY_OF: Record<PackKind, keyof BundleLibraries> = {
 }
 
 export const PACK_KINDS = Object.keys(LIBRARY_OF) as PackKind[]
+const PACK_KIND_SET: ReadonlySet<string> = new Set(PACK_KINDS)
+
+/** Whether a prefab can carry an asset of `kind` (see {@link PackKind}). */
+export const isPackKind = (kind: string): kind is PackKind => PACK_KIND_SET.has(kind)
 
 /**
  * The order assets enter a project, so that nothing arrives before what it names: bytes, then what samples them,
@@ -48,8 +58,8 @@ export const PACK_KINDS = Object.keys(LIBRARY_OF) as PackKind[]
  */
 export const INSTALL_ORDER: readonly PackKind[] = [
   'image', 'texture', 'audioSource', 'soundSample', 'surface', 'material', 'terrainMaterial', 'tileset',
-  'rig', 'animation', 'boneMask', 'pose', 'face', 'animationField', 'animController', 'model', 'landscapeGeometry',
-  'particleSystem', 'aiBrain', 'spriteAnim', 'music', 'dialogue', 'sequence', 'script', 'template',
+  'rig', 'animation', 'boneMask', 'pose', 'face', 'animationField', 'motionDatabase', 'animController', 'model', 'landscapeGeometry',
+  'particleSystem', 'spriteEffect', 'aiBrain', 'spriteAnim', 'music', 'dialogue', 'sequence', 'script', 'template',
 ]
 
 export type AnyRecord = { id: string; name?: string; provenance?: AssetProvenance; prefab?: PrefabStamp; [key: string]: any }
@@ -67,7 +77,7 @@ export const KIND_FOLDER_NAME: Record<PackKind, string> = {
   image: 'Textures', texture: 'Textures', audioSource: 'Audio', soundSample: 'Audio', material: 'Materials',
   terrainMaterial: 'Materials', template: 'Templates', model: 'Models', script: 'Scripts',
   animationField: 'Animation', animation: 'Animation', rig: 'Animation', tileset: 'Tilesets', aiBrain: 'AI',
-  animController: 'Animation', boneMask: 'Animation', pose: 'Animation', particleSystem: 'Effects',
+  animController: 'Animation', boneMask: 'Animation', pose: 'Animation', particleSystem: 'Effects', spriteEffect: 'Effects', motionDatabase: 'Animation',
   sequence: 'Sequences', surface: 'Surfaces', music: 'Audio', dialogue: 'Dialogue', spriteAnim: 'Animation',
   landscapeGeometry: 'Landscapes', face: 'Animation',
 }
@@ -83,11 +93,14 @@ export function fallbackFileName(kind: PackKind, rec: AnyRecord, mime?: string):
 /** Ids Studio mints at random (32 hex digits), as opposed to the readable ones textures and sounds may keep. */
 export const isRandomId = (id: string) => /^[0-9a-f]{32}$/.test(id)
 
+/** The `Remaps` tables a prefab fills: every one but the scans' and the videos', which a prefab never carries (see {@link PackKind}). */
+type PackRemap = Exclude<keyof Remaps, 'pointCloud' | 'splats' | 'volumeScan' | 'video'>
+
 /** The table of bundleMerge's `Remaps` each kind's re-minted ids go in (images and textures share one: an image id IS a texture id). */
-export const REMAP_OF: Record<PackKind, keyof Remaps> = {
+export const REMAP_OF: Record<PackKind, PackRemap> = {
   image: 'tex', texture: 'tex', audioSource: 'audio', soundSample: 'sound', material: 'mat', terrainMaterial: 'tmat',
   template: 'tpl', model: 'model', script: 'script', animationField: 'afield', animation: 'anim', rig: 'rig',
-  tileset: 'tileset', aiBrain: 'brain', animController: 'ctrl', boneMask: 'mask', pose: 'pose', particleSystem: 'vfx',
+  tileset: 'tileset', aiBrain: 'brain', animController: 'ctrl', boneMask: 'mask', pose: 'pose', particleSystem: 'vfx', spriteEffect: 'sfx', motionDatabase: 'mdb',
   sequence: 'seq', surface: 'surface', music: 'music', dialogue: 'dialogue', spriteAnim: 'spriteAnim',
   landscapeGeometry: 'landscapeGeometry', face: 'face',
 }

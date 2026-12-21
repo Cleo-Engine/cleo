@@ -116,7 +116,7 @@ export const Surfaces = {
     get(id: string | null | undefined): SurfaceData | null { return surfaceLibrary.get(id); },
     /** A surface by name, case ignored. */
     byName(name: string): SurfaceData | null { return surfaceLibrary.byName(name); },
-    /** Every surface the game has. */
+    /** Every surface the application has. */
     get list(): SurfaceData[] { return surfaceLibrary.list; },
     /** The project's default surface. */
     get default(): SurfaceData | null { return surfaceLibrary.get(surfaceLibrary.defaultId); },

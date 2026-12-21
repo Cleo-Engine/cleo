@@ -1,7 +1,7 @@
 // The geometry mesh particles instance: a built-in shape, or a model flattened into one indexed mesh.
 //
 // A model is captured INTO the particle system when it is picked (as `render.meshData`), rather than
-// resolved through the model library at runtime: an effect must play in a published game, which ships
+// resolved through the model library at runtime: an effect must play in a published application, which ships
 // no model library, exactly as an embedded decal material or tileset does.
 //
 // Every mesh is recentred and scaled to fit a unit-diameter sphere, so a particle's `size` means the same

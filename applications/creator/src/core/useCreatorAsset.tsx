@@ -10,21 +10,33 @@
 // asks to be saved or thrown away. The tabs are kept per mode in localStorage.
 //
 // Without tabs (a Character, the Pose library) the old way holds: one working document, "Scratch" until saved.
+//
+// A mode whose bake is heavy (FX, Foliage, World: `manualBake`) never bakes on its own. An edit is KEPT (`keep`), a
+// draft's as a saved asset's: the edited document is stored with the asset as its `working` copy, quietly (no
+// revision, so no Studio project re-imports anything), and the asset shows "Unbaked changes" until the user presses
+// Bake (`bake`), which writes the files and the document they came from as a new revision. Reopening the asset, in any
+// tab or window, shows the working copy. An asset with no files yet is unbaked whatever its document.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   creatorChannel, deleteCreatorAsset, duplicateCreatorAsset, getCreatorAsset, getCreatorFiles, hashChunks, isAssetMessage, listCreatorAssets,
-  newCreatorAssetId, putCreatorAsset, renameCreatorAsset, saveCreatorDraft, type CreatorAssetKind, type CreatorAssetMeta, type CreatorFile,
+  newCreatorAssetId, putCreatorAsset, renameCreatorAsset, saveCreatorDraft, saveCreatorWorkingDoc, type CreatorAssetKind, type CreatorAssetMeta,
+  type CreatorFile,
 } from '@cleo/app-kit/creatorLibrary';
 import { choiceDialog, promptDialog } from '@cleo/app-kit/feedback/dialogStore';
 import { closeTab as closeTabState, draftName, emptyTabs, focusTab, keepExisting, markEdited, readTabs, type DocTabs } from './docTabs';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
-import { cn } from '@cleo/app-kit/ui';
+import { Button, cn } from '@cleo/app-kit/ui';
 import type { ExportFile } from './generator';
 import { subscribeOpen, takeOpen } from './creatorOpen';
 import { linkedCount, whereSavedAssetsGo } from '../app/settings/studioLinks';
+import { isOwnMirror, recoverablePendingMirror, recoveringQuietly, removePendingMirror, resolveMirror, writePendingMirror } from './pendingMirror';
 
 const PUBLISH_DEBOUNCE_MS = 800;
+/** How long an edit settles before its working copy is stored (`keep`). */
+const KEEP_DEBOUNCE_MS = 400;
+/** How often an edit in progress is mirrored for crash recovery (pendingMirror.ts). */
+const MIRROR_MS = 150;
 const activeKey = (kind: CreatorAssetKind) => `cleo_creator_active_${kind}`;
 const tabsKey = (kind: CreatorAssetKind) => `cleo_creator_tabs_${kind}`;
 /** A mode's tabs as stored, or null. */
@@ -102,6 +114,24 @@ export interface CreatorAssetState<D> {
   renameTab: (id: string) => Promise<void>;
   /** A draft changed since it was made (closing it asks first). */
   isEdited: (id: string) => boolean;
+  /** The mode bakes by hand (`options.manualBake`): an edit is kept, never baked, until Bake. */
+  manualBake: boolean;
+  /** The project shown has edits its last bake does not have. */
+  unbaked: boolean;
+  /** A tab's project has edits its last bake does not have. */
+  isUnbaked: (id: string) => boolean;
+  /**
+   * Keep an edit (manual-bake modes): the document stored with the asset as its working copy, quietly, and the asset
+   * marked unbaked while it differs from the last bake. `signature`: what counts as a change (default: the document);
+   * `privateFiles`: the asset's private files as edited (a world's masks), stored with it. `id`: the asset the edit is
+   * of, when it was made before an await (ignored unless that asset is still the one shown).
+   */
+  keep: (doc: D, options?: { id?: string; signature?: string; privateFiles?: ExportFile[] }) => void;
+  /**
+   * Bake: write `input`'s files and document now, as a new revision (Studio follows); its working copy goes. `id`: the
+   * asset the bake was started for (default: the one shown), so a long bake lands where it began; `signature` as `keep`.
+   */
+  bake: (input: PublishInput<D>, options?: { id?: string; signature?: string }) => Promise<boolean>;
 }
 
 export interface CreatorAssetOptions<D = unknown> {
@@ -112,6 +142,11 @@ export interface CreatorAssetOptions<D = unknown> {
   onExternalOpen?: (id: string) => void;
   /** An asset of this kind was written (after a publish). */
   onPublished?: (meta: CreatorAssetMeta) => void;
+  /**
+   * The mode's bake is heavy (a simulation, a full-resolution world, an impostor): edits are kept (`keep`) and baked
+   * only when the user asks (`bake`), never on their own.
+   */
+  manualBake?: boolean;
   /**
    * The mode's projects as tabs: each open project a library asset, an unsaved one a DRAFT (no Studio project
    * receives it until Save as Asset). `starts`: what New offers (the first makes a fresh tab when the last closes);
@@ -195,6 +230,56 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
   const docRef = useRef(doc);
   docRef.current = doc;
 
+  // --- crash recovery: the latest edit, mirrored to localStorage as it is made (pendingMirror.ts) ---
+  /** The document `open` showed: what the asset holds, so not an edit. */
+  const openedDoc = useRef<{ id: string; doc: unknown } | null>(null);
+  /** An edit waiting to be mirrored (written at most every MIRROR_MS while editing goes on, and at once as the page goes). */
+  const mirrorWaiting = useRef<{ id: string; doc: unknown } | null>(null);
+  /** The document the stored mirror holds, by identity: the write that lands it deletes the mirror. */
+  const mirrored = useRef<{ id: string; doc: unknown } | null>(null);
+  const mirrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const writeMirror = () => {
+    if (mirrorTimer.current) { clearTimeout(mirrorTimer.current); mirrorTimer.current = null; }
+    const m = mirrorWaiting.current;
+    mirrorWaiting.current = null;
+    if (!m) return;
+    if (writePendingMirror(m.id, m.doc)) mirrored.current = m;
+    else if (mirrored.current?.id === m.id) mirrored.current = null;
+  };
+  /** The library now holds `d` for `id`: a mirror of exactly that document is no longer ahead of it. */
+  const landed = (id: string, d: unknown) => {
+    const waiting = mirrorWaiting.current;
+    if (waiting?.id === id && waiting.doc === d) {
+      mirrorWaiting.current = null;
+      if (mirrorTimer.current) { clearTimeout(mirrorTimer.current); mirrorTimer.current = null; }
+    }
+    if (mirrored.current?.id === id && mirrored.current.doc === d) { removePendingMirror(id); mirrored.current = null; }
+  };
+  /** Forget `id`'s unsaved edits on purpose (its draft thrown away, the asset deleted, Discard). */
+  const forgetMirror = (id: string) => {
+    if (mirrorWaiting.current?.id === id) mirrorWaiting.current = null;
+    if (mirrored.current?.id === id) mirrored.current = null;
+    removePendingMirror(id);
+  };
+  useEffect(() => {
+    const id = activeRef.current;
+    const opened = openedDoc.current;
+    if (!id || !opened || opened.id !== id || doc === opened.doc) return;
+    mirrorWaiting.current = { id, doc };
+    // A throttle, not a debounce: a drag that never pauses is still mirrored as it goes.
+    if (!mirrorTimer.current) mirrorTimer.current = setTimeout(writeMirror, MIRROR_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc]);
+  useEffect(() => {
+    // As the page goes (a reload, a closed window, a hidden tab that may be discarded): the last edit, now.
+    const now = () => writeMirror();
+    const hidden = () => { if (document.visibilityState === 'hidden') writeMirror(); };
+    window.addEventListener('pagehide', now);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { writeMirror(); window.removeEventListener('pagehide', now); document.removeEventListener('visibilitychange', hidden); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const refresh = useCallback(async () => {
     const list = (await listCreatorAssets()).filter(a => a.kind === kind && !a.deleted).sort((a, b) => a.name.localeCompare(b.name));
     allRef.current = list;
@@ -237,20 +322,108 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
       });
       setSynced(written?.revision ?? meta.revision);
       if (written) optionsRef.current.onPublished?.(written);
+      landed(job.id, job.input.from);
     } catch (e) {
       toast.error(String((e as Error)?.message ?? e), { title: 'Could not save the asset' });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind]);
   const flushNow = async () => { if (timer.current) { clearTimeout(timer.current); await flush(); } };
-  // The document a tab showed first: a later publish of another one marks the tab edited.
+
+  // --- manual bakes: the working copy, and what the last bake was of ---
+  const manualBake = !!options.manualBake;
+  /**
+   * What the shown asset's last bake was of, by signature: undefined until the first edit after opening it clean (that
+   * document is the baked one), null when it opened unbaked (only a bake makes it clean again).
+   */
+  const baked = useRef<{ id: string; sig: string | null | undefined } | null>(null);
+  const [unbaked, setUnbaked] = useState(false);
+  const keepJob = useRef<{ id: string; doc: D; dirty: boolean; privateFiles?: ExportFile[] } | null>(null);
+  const keepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** An asset's working copy changed: the list follows without a read, for the tabs' marks. */
+  const noteWorking = (id: string, working: unknown) => {
+    const list = allRef.current.map(a => (a.id !== id ? a : working === undefined ? (({ working: _w, ...rest }) => rest)(a) : { ...a, working }));
+    allRef.current = list;
+    setAll(list);
+  };
+  const writeKept = async () => {
+    keepTimer.current = null;
+    const job = keepJob.current;
+    keepJob.current = null;
+    if (!job) return;
+    const files = job.privateFiles?.map(toFile);
+    if (await saveCreatorWorkingDoc(job.id, job.dirty ? job.doc : null, files)) {
+      noteWorking(job.id, job.dirty ? job.doc : undefined);
+      landed(job.id, job.doc);
+    }
+  };
+  const keepNow = async () => { if (keepTimer.current) { clearTimeout(keepTimer.current); await writeKept(); } };
+  const keep = useCallback((d: D, opts: { id?: string; signature?: string; privateFiles?: ExportFile[] } = {}) => {
+    const id = activeRef.current;
+    const b = baked.current;
+    if (!manualBake || !id || !b || b.id !== id || (opts.id && opts.id !== id)) return;
+    const sig = opts.signature ?? JSON.stringify(d);
+    noteEdit(id, sig);
+    if (b.sig === undefined) b.sig = sig;
+    const dirty = b.sig !== sig;
+    setUnbaked(dirty);
+    const was = allRef.current.find(a => a.id === id)?.working !== undefined;
+    // Nothing to write: the library holds this document already, so its mirror is not ahead of it.
+    if (!dirty && !was && !opts.privateFiles) { landed(id, d); return; }
+    // Private files waiting from an earlier edit still go, unless this one brings newer.
+    const waiting = keepJob.current?.id === id ? keepJob.current.privateFiles : undefined;
+    keepJob.current = { id, doc: d, dirty, privateFiles: opts.privateFiles ?? waiting };
+    if (keepTimer.current) clearTimeout(keepTimer.current);
+    keepTimer.current = setTimeout(() => { void writeKept(); }, KEEP_DEBOUNCE_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manualBake]);
+  useEffect(() => () => { if (keepTimer.current) { clearTimeout(keepTimer.current); void writeKept(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const bake = async (input: PublishInput<D>, opts: { id?: string; signature?: string } = {}): Promise<boolean> => {
+    const id = opts.id ?? activeRef.current;
+    if (!id) return false;
+    // A pending working copy of this asset is older than this bake.
+    if (keepTimer.current && keepJob.current?.id === id) { clearTimeout(keepTimer.current); keepTimer.current = null; keepJob.current = null; }
+    const meta = await getCreatorAsset(id);
+    if (!meta || meta.deleted) return false;
+    let thumbnail: string | undefined;
+    // The stage pictures the asset only while it is the one shown.
+    if (activeRef.current === id) try { thumbnail = await captureRef.current?.() || undefined; } catch { /* a missing picture is fine */ }
+    try {
+      const built = input.build ? await input.build() : null;
+      const written = await writeCreatorAsset({
+        id, kind, name: meta.name, doc: input.from, files: built?.files ?? input.files,
+        privateFiles: built ? built.privateFiles : input.privateFiles, keepPrivateFiles: input.keepPrivateFiles, keepFiles: input.keepFiles, thumbnail,
+      });
+      if (activeRef.current === id) setSynced(written?.revision ?? meta.revision);
+      if (written) optionsRef.current.onPublished?.(written);
+      // A bake the library already had (the same document and files) writes nothing: its working copy goes all the same.
+      else await saveCreatorWorkingDoc(id, null);
+      landed(id, input.from);
+    } catch (e) {
+      toast.error(String((e as Error)?.message ?? e), { title: 'Could not bake the asset' });
+      return false;
+    }
+    noteWorking(id, undefined);
+    if (activeRef.current === id) {
+      baked.current = { id, sig: opts.signature ?? JSON.stringify(input.from) };
+      // Edited while it baked: still unbaked, and the working copy kept.
+      const moved = JSON.stringify(docRef.current) !== JSON.stringify(input.from);
+      setUnbaked(moved);
+      if (moved) { keepJob.current = { id, doc: docRef.current, dirty: true }; await writeKept(); }
+    }
+    await refresh();
+    return true;
+  };
+  // The document a tab showed first: a later publish (or keep) of another one marks the tab edited.
   const baseline = useRef<{ id: string; json: string } | null>(null);
+  function noteEdit(id: string, json: string) {
+    if (!tabbed || tabsRef.current.edited.includes(id)) return;
+    if (baseline.current?.id !== id) baseline.current = { id, json };
+    else if (baseline.current.json !== json) setTabs(markEdited(tabsRef.current, id));
+  }
   const publish = useCallback((input: PublishInput<D>) => {
     if (!activeId || input.from !== docRef.current) return;
-    if (tabbed && !tabsRef.current.edited.includes(activeId)) {
-      const json = JSON.stringify(input.from);
-      if (baseline.current?.id !== activeId) baseline.current = { id: activeId, json };
-      else if (baseline.current.json !== json) setTabs(markEdited(tabsRef.current, activeId));
-    }
+    noteEdit(activeId, JSON.stringify(input.from));
     pending.current = { input, id: activeId };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { void flush(); }, PUBLISH_DEBOUNCE_MS);
@@ -259,7 +432,10 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
   // Leaving the mode (or the page) writes what is queued rather than dropping it.
   useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); void flush(); } }, [flush]);
   useEffect(() => {
-    const leave = () => { if (timer.current) { clearTimeout(timer.current); void flush(); } };
+    const leave = () => {
+      if (timer.current) { clearTimeout(timer.current); void flush(); }
+      if (keepTimer.current) { clearTimeout(keepTimer.current); void writeKept(); }
+    };
     window.addEventListener('pagehide', leave);
     return () => window.removeEventListener('pagehide', leave);
   }, [flush]);
@@ -272,14 +448,67 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     await flushNow();
     if (seq !== openSeq.current) return;
     if (!id) { choose(null); return; }
+    await keepNow();
+    if (seq !== openSeq.current) return;
     const meta = await getCreatorAsset(id);
     if (seq !== openSeq.current || !meta || meta.deleted) return;
     baseline.current = null;
     choose(id);
-    if (meta.doc) setDoc(meta.doc as D);
+    // A manual-bake mode reopens the asset as it was being edited: its working copy, unbaked until the next bake (as is
+    // one never baked). What the library holds is what Studio has: nothing to sync until a bake.
+    const working = manualBake && meta.working !== undefined;
+    const never = manualBake && !meta.fileNames.length;
+    baked.current = { id, sig: working || never ? null : undefined };
+    setUnbaked(working || never);
+    if (manualBake) setSynced(meta.revision);
+    let shown = working ? meta.working : meta.doc;
+    const held = shown;
+    // Edits the library never got (a crash, a reload, a mode not ready to write them): the project opens with them,
+    // unbaked, and they are written as any edit is.
+    const mirror = await recoverablePendingMirror(id);
+    if (seq !== openSeq.current) return;
+    const verdict = resolveMirror(shown, mirror);
+    if (mirror && verdict === 'recover') {
+      shown = mirror.doc;
+      mirrored.current = { id, doc: shown };
+      if (manualBake) { baked.current = { id, sig: null }; setUnbaked(true); }
+      if (!isOwnMirror(mirror) && !recoveringQuietly()) announceRecovered(id, meta.name, held, meta.working);
+    } else if (verdict === 'stale') {
+      forgetMirror(id);
+    }
+    openedDoc.current = { id, doc: shown };
+    if (shown) setDoc(shown as D);
     if (!restore) return;
     const files = meta.privateFileNames.length ? await getCreatorFiles(id, meta.privateFileNames) : [];
     if (seq === openSeq.current) restore(files, id);
+  };
+
+  /**
+   * Say that `id` opened with edits a crash or a reload took away, with a way back to what the library held (`held`:
+   * the document it showed; `heldWorking`: a manual-bake mode's working copy then).
+   */
+  const announceRecovered = (id: string, name: string, held: unknown, heldWorking: unknown) => {
+    toast.info(`${name} is back as it was before Cleo Creator closed.`, {
+      title: 'Recovered unsaved changes',
+      duration: 0,
+      actions: [{
+        label: 'Discard',
+        run: () => void (async () => {
+          forgetMirror(id);
+          if (activeRef.current !== id) return;
+          if (manualBake) {
+            // The working copy back as it was, then the project opened again from it.
+            await keepNow();
+            await saveCreatorWorkingDoc(id, heldWorking ?? null);
+            await refresh();
+            await open(id);
+          } else if (held) {
+            // Written back as an edit is.
+            setDoc(held as D);
+          }
+        })(),
+      }],
+    });
   };
 
   // --- tabs ---
@@ -317,9 +546,9 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
         } else discard = true;
       } else discard = true;
     }
-    if (activeRef.current === id) await flushNow();
+    if (activeRef.current === id) { await flushNow(); await keepNow(); }
     await dropTab(id);
-    if (discard) await deleteCreatorAsset(id);
+    if (discard) { forgetMirror(id); await deleteCreatorAsset(id); }
     await refresh();
   };
   const newTab = async (start: TabStart<D>) => {
@@ -364,6 +593,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
       if (!isAssetMessage(msg)) return;
       void refresh().then(list => {
         if (msg.type !== 'delete' || list.some(a => a.id === msg.id)) return;
+        forgetMirror(msg.id);
         // Deleted (in the Assets explorer, or another window): its tab closes; without tabs, back to Scratch.
         if (tabbed) { if (tabsRef.current.open.includes(msg.id)) void dropTab(msg.id); }
         else if (msg.id === activeRef.current) choose(null);
@@ -388,10 +618,12 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
 
   const askName = async (title: string, defaultValue: string) => promptDialog({
     title, defaultValue, confirmLabel: 'Save',
-    message: await whereSavedAssetsGo(),
+    message: await whereSavedAssetsGo(manualBake),
     validate: v => v.trim() ? null : 'Give the asset a name.',
   });
 
+  /** How the saved toast ends: when Studio gets it. */
+  const savedSyncs = manualBake ? ': Studio receives each Bake' : ' and syncs to Studio';
   const saveAs = async () => {
     const shown = allRef.current.find(a => a.id === activeRef.current) ?? null;
     // A draft becomes the asset: same tab, from now on received by the linked Studio projects.
@@ -399,10 +631,11 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
       const name = await askName('Save as asset', shown.name);
       if (!name) return;
       await flushNow();
+      await keepNow();
       await saveCreatorDraft(shown.id, name.trim());
       await refresh();
       setTabs(markEdited(tabsRef.current, shown.id, false));
-      toast.success(`${name.trim()} is saved${await linkedCount() === 0 ? ': no Studio project is linked yet (Settings ▸ Studio projects)' : ' and syncs to Studio'}.`);
+      toast.success(`${name.trim()} is saved${await linkedCount() === 0 ? ': no Studio project is linked yet (Settings ▸ Studio projects)' : savedSyncs}.`);
       return;
     }
     const name = await askName('Save as asset', shown ? `${shown.name} copy` : '');
@@ -411,7 +644,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     const id = await createCreatorAsset(kind, name.trim(), docRef.current);
     await refresh();
     if (tabbed) await open(id); else choose(id);
-    toast.success(`${name.trim()} is saved${await linkedCount() === 0 ? ': no Studio project is linked yet (Settings ▸ Studio projects)' : ' and syncs to Studio'}.`);
+    toast.success(`${name.trim()} is saved${await linkedCount() === 0 ? ': no Studio project is linked yet (Settings ▸ Studio projects)' : savedSyncs}.`);
   };
 
   const rename = async () => { if (active) await renameTab(active.id); };
@@ -424,7 +657,33 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     syncedRevision, saveAs, open, rename, publish,
     tabbed, tabs: tabbed ? tabs.open.map(id => all.find(a => a.id === id)).filter((a): a is CreatorAssetMeta => !!a) : [],
     starts, newTab, closeTab, renameTab, isEdited: id => tabs.edited.includes(id),
+    manualBake, unbaked, keep, bake,
+    isUnbaked: id => {
+      if (!manualBake) return false;
+      if (id === activeId) return unbaked;
+      const a = all.find(x => x.id === id);
+      return !!a && (a.working !== undefined || !a.fileNames.length);
+    },
   };
+}
+
+/**
+ * A manual-bake mode's Bake button (`CreatorAssetState.bake`): the primary colour while the project shown has edits its
+ * last bake does not, quiet once baked. `onBake` runs the mode's bake and hands its files to `state.bake`.
+ */
+export function BakeButton<D>({ state, onBake, busy, title }: {
+  state: CreatorAssetState<D>; onBake: () => void; busy?: boolean; title?: string;
+}) {
+  if (!state.manualBake || !state.active) return null;
+  const tip = title ?? (state.unbaked
+    ? `Unbaked changes: ${state.shared ? 'Studio keeps the last bake until this one' : 'bake before saving it as an asset, or after'}`
+    : 'Baked: Studio has this version');
+  return (
+    <Button size='sm' variant={state.unbaked ? 'primary' : 'default'} disabled={busy} onClick={onBake} title={tip}
+            aria-label={state.unbaked ? 'Bake (unbaked changes)' : 'Bake'}>
+      {busy ? 'Baking…' : 'Bake'}
+    </Button>
+  );
 }
 
 /**

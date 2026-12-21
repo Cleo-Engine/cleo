@@ -116,7 +116,7 @@ export default function MonacoScriptEditor(props: {
 
   // The node references start from (scriptAnchors.ts): recomputed as the scenes change. Only the tree beside the
   // editor counts: the scene, or the template the script was opened from (scriptHost.ts), whose nodes are the
-  // ones that can be dragged in. The game scene is another document then.
+  // ones that can be dragged in. The application scene is another document then.
   const engine = useCleoEngine()
   const { inspectedScene, editorScene, selectedNode, eventEmitter, templateRootId } = engine
   const scenes = useMemo(() => [...new Set([inspectedScene, editorScene].filter(Boolean))] as Scene[], [inspectedScene, editorScene])
@@ -359,7 +359,7 @@ export default function MonacoScriptEditor(props: {
       if (!readOnlyRef.current && !applyingExternalRef.current) onChangeRef.current(model.getValue())
     })
 
-    // Breakpoints in the margin, the line a stopped game is on, values under the mouse (scriptDebugger/).
+    // Breakpoints in the margin, the line a stopped application is on, values under the mouse (scriptDebugger/).
     const debugging = attachScriptDebugging(editor, monaco, {
       moduleId: () => moduleIdRef.current,
       onGutterMenu: (line, at) => { const id = moduleIdRef.current; if (id) setBreakpointMenu({ moduleId: id, line, at }) },

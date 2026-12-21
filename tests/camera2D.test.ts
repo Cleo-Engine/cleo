@@ -14,7 +14,7 @@ import { Sprite } from '../src/graphics/sprite';
 import { Tileset } from '../src/graphics/tilemap/tileset';
 import { usageFromSceneJson } from '../src/graphics/programUsage';
 
-// The 2D game camera: its art-pixel layout, the follow (dead zone, damping, look-ahead), rooms (confinement,
+// The 2D camera: its art-pixel layout, the follow (dead zone, damping, look-ahead), rooms (confinement,
 // the slide between them, the enter/exit hooks) and shake; and the parallax backdrop's spans.
 
 let authoring = false;

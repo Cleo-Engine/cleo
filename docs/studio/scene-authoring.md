@@ -24,6 +24,15 @@ circle.
 A node picked in the viewport is shown in the tree (its parents opened, the list scrolled to it) and in the Graph view.
 Each document tab keeps its own selection: going back to a tab selects what was selected there.
 
+In a long tree the selected node's parents stay in reach:
+
+- **Pinned parents**: once a parent's own row has scrolled up out of view, it is pinned at the top of the tree, above
+  the rows, outermost first (the root never is). Click one to select it.
+- **The parent arrow**: the selected row shows an up arrow in its parent's guide line. Click it to select that parent.
+
+A name too long for the panel ends in "…", so a row's buttons (the eye, the template pen, the script and lock
+glyphs) always stay in view.
+
 ### Icon colours
 
 A node's icon is coloured by what the node is, and an asset's icon by the same rule, so a Sound node and the sound it
@@ -36,9 +45,9 @@ icons, the node's card in the inspector, the [Assets](assets.md) panel and the d
 | Blue | Environment | Sky Light, Light Probe, GI, Exposure and Occlusion Volumes, Volumetric Fog, Skybox, Sky Atmosphere, Clouds, Landscape, Wind, Weather, Water, Fluid | Landscape Geometry, Landscape Material |
 | The light's own | Lights | Lights (warm white in the Add palette) | — |
 | Mint | Geometry & materials | Models and shapes | Model, Material, Material Instance, Texture, Image |
-| Coral | Effects | Decal, Particle System, Force Field | Particle System |
+| Coral | Effects | Decal, Particle System, Sprite Effect, Force Field | Particle System |
 | Steel | Physics | Collider, Trigger, Cloth, Vehicle, Wheel | — |
-| Green | Gameplay & logic | Empty, Character, Controller, Player Spawn, Nav Mesh | Script, AI Brain |
+| Green | Logic | Empty, Character, Controller, Start Point, Nav Mesh | Script, AI Brain |
 | Peach | Cameras & cinematics | Camera, Camera Rig, Sequence | Sequence |
 | Gold | Animation | Face | Animation, Animator, Blend Space, Rig, Bone Mask, Pose, Face |
 | Lime | 2D | Sprites, Tilemap, Camera 2D, Room, Parallax Layer, the 2D bodies, Light Occluder 2D | Tileset, Sprite Animation |
@@ -96,6 +105,7 @@ Every move keeps where each node stands in the world, and each action is one und
 | **Save as template** | A template from the node, with its children, assets and scripts, as dropping it on the Assets panel makes. |
 | **Create script**, **Edit script**, **Detach script** | The node's behavior script. |
 | **Copy node path** | The node's name path from the root (`Player/Camera Rig/Camera`) to the clipboard, as `getChildByName` reads it. |
+| **Export as glTF…** | The selected nodes and everything under them as one `.glb`, for another tool to open (see [Export as glTF](models-and-materials.md#export-as-gltf)). On the root: the whole scene. |
 
 Duplicate, Copy, Cut, Paste, Group under new node and Swap with parent are in the **Edit** menu too, for the
 selection. Their keys act in the Scene panel and in the viewport, never while you type in a field, and Copy and
@@ -146,18 +156,18 @@ and nothing that only a 3D scene uses (meshes, skies, 3D colliders, the sun), an
 sprite lies flat in the plane, a Camera 2D takes the project's pixels per unit. In the 3D view the 2D-only nodes
 are left out. Each view remembers where its list was.
 
-### Gameplay
+### Logic
 
-The nodes a game's logic hangs on: empty holders, the character, driver and navigation mesh that AI and
+The nodes a scene's logic hangs on: empty holders, the character, driver and navigation mesh that AI and
 player characters are built from, and where the player starts. Colliders and triggers are in [Simulation](#simulation),
-and a 2D game's in [2D](#2d).
+and a 2D scene's in [2D](#2d).
 
 | Entry | What you get |
 |---|---|
 | **Empty** | A bare node: a transform, children, somewhere to hang a script. |
 | **Character** | The body a controller drives, standing in a [Collider](physics.md#character-setup) that holds its capsule (mass 1, no friction, no tipping). The Character is what gets selected. |
-| **Controller** | The brain that drives a character: the player's input or an AI's decisions. Point it at a Character; see [Controller](node-inspector.md#gameplay). |
-| **Player Spawn** | Where the player starts: names a template a player drives and makes a copy of it there when the scene starts. Its arrow and disc show green where the template fits, red where it would start inside something. See [Player Spawn](node-inspector.md#player-spawn). |
+| **Controller** | The brain that drives a character: the player's input or an AI's decisions. Point it at a Character; see [Controller](node-inspector.md#logic). |
+| **Start Point** | Where the player starts: names a template a player drives and makes a copy of it there when the scene starts. Its arrow and disc show green where the template fits, red where it would start inside something. See [Start Point](node-inspector.md#start-point). |
 | **Nav Mesh** | The walkable surface AI characters find their way on, baked inside a `20 × 10 × 20` box. See [Navigation meshes](ai-agents.md#navigation-meshes). |
 | **Sequence** | Plays a cinematic: a `.sequence` asset's camera paths, cuts, property animation and script calls, edited in [Sequencer mode](sequencer.md). |
 | **Face** | A character's face: put it under the character's root, and it moves the morphs and face bones of every model under that root as one face, blinks and looks. See [Faces](faces.md#the-face-node). |
@@ -168,12 +178,13 @@ and a 2D game's in [2D](#2d).
 
 ### Cameras
 
-What the game is seen through. The first active camera a scene starts with is the one the player sees.
+What the application is seen through. The first active camera a scene starts with is the one the player sees.
 
 | Entry | What you get |
 |---|---|
 | **Perspective** | A camera that sees in perspective, as an eye does: far things are smaller. Field of view, clip planes and depth of field are in its [Camera](node-inspector.md#camera) card. |
 | **Orthographic** | A camera with no perspective: things keep their size however far they are. For top-down, isometric and side views. |
+| **Physical** | A camera set as a real one is: a full-frame sensor and a 35 mm lens, with a manual exposure for a sunny day (f/8, 1/500 s, ISO 100). Its angle of view, exposure, depth of field and motion blur follow from its sensor, lens, aperture, shutter and ISO. See [Physical Camera](node-inspector.md#physical-camera). |
 | **Camera Rig** | A third-person camera boom, with its perspective camera child already attached: it follows a target, orbits it, and keeps out of walls. See [Camera Rig](node-inspector.md#camera-rig). |
 
 ### Lights
@@ -188,17 +199,19 @@ The lights of a scene, in real units (lux and lumens). The sky's own light is th
 | **Area** | A glowing panel, facing down as a ceiling light does: soft light from a whole rectangle, with soft shadows. |
 | **Sky Light** | Lights the scene with the sky itself, so a surface facing up takes the zenith's colour and one facing a sunset its glow. Scene-wide, so it is not placed. See [Sky Light](node-inspector.md#sky-light). |
 
-### Audio
+### Audio and video
 
-Sound in the world, the music and the spoken lines. See [Audio](audio.md).
+Sound in the world, the music and the spoken lines, and video. See [Audio](audio.md) and [Video](video.md).
 
 | Entry | What you get |
 |---|---|
 | **Spatial Sound** | A sound that comes from where it stands: heard louder near it and from its side. See [Sound nodes](audio.md#sound-nodes). |
 | **Ambient Sound** | A sound that fills a `10 × 4 × 10` area, heard the same everywhere inside it and fading over 2 m at its edge: a forest, a room's hum. See [Area](audio.md#area). |
+| **Video Screen** | A screen 1 m tall, 16:9, standing where you drop it: a quad whose glow is a video, with a Video under it that plays it and whose sound comes from the screen. Pick its video in the Video card, or drop a video from the Assets panel to make one already playing it. See [Video screens](video.md#video-screens). |
+| **Video** | A video playing on its own: its picture a texture any material can show, its sound heard the same everywhere (a cutscene's soundtrack). Not placed. See [The Video card](video.md#the-video-card). |
 | **Reverb Zone** | A `10 × 4 × 10` box whose echo every sound heard inside takes on: a room, a cave, a hall. See [Reverb zones](audio.md#reverb-zones). |
 | **Footsteps** | Plays the steps of the characters under it, the sound picked by the surface each foot lands on. See [Footsteps](surfaces.md#footsteps-node). |
-| **Music** | Plays a music asset's tracks and moves between them as the game asks. Scene-wide, so it is not placed. See [The Music node](music.md#the-music-node). |
+| **Music** | Plays a music asset's tracks and moves between them as the application asks. Scene-wide, so it is not placed. See [The Music node](music.md#the-music-node). |
 | **Dialogue** | Plays a dialogue asset's lines, with captions. See [The Dialogue node](dialogue.md#the-dialogue-node). |
 
 ### 2D
@@ -211,12 +224,12 @@ shows this category first. In the 3D view it holds the sprites and tilemaps a 3D
 | **Sprite** | One picture from a tileset: flat in the plane in the 2D view, facing the camera in the 3D one. It shows nothing until a tileset is picked. See [Sprite](tilemap-2d.md#sprite). |
 | **Animated Sprite** | A sprite that plays clips of frames from a tileset (12 frames a second, looping). See [Animated sprite](tilemap-2d.md#animated-sprite). |
 | **Tilemap** | A grid painted with tiles: orthogonal, 1 × 1 cells, one "Ground" layer. In a 2D scene, no 3D colliders and the project's sprite order. See [Tilemaps](tilemap-2d.md#tilemaps). |
-| **Camera 2D** | The 2D game camera, at the project's pixels per unit: sized in art pixels, it follows a node through rooms. 2D view only. See [2D cameras and rooms](tilemap-2d.md#2d-cameras-and-rooms). |
+| **Camera 2D** | The 2D camera, at the project's pixels per unit: sized in art pixels, it follows a node through rooms. 2D view only. See [2D cameras and rooms](tilemap-2d.md#2d-cameras-and-rooms). |
 | **Room** | One `30 × 17` screen of a 2D world, which a Camera 2D keeps inside. 2D view only. See [Room](tilemap-2d.md#room). |
 | **Parallax Layer** | A backdrop sprite that moves with only part of the camera's travel, so it seems far away. 2D view only. See [Parallax Layer](tilemap-2d.md#parallax-layer). |
 | **Character Body 2D** | A 2D character's box and its walking, jumping and falling. 2D view only. See [Character Body 2D](tilemap-2d.md#character-body-2d). |
 | **Collider 2D** | A 2D box: static, or falling onto the tilemaps and other colliders when it has mass. 2D view only. See [Collider 2D](tilemap-2d.md#collider-2d). |
-| **Light Occluder 2D** | A shape that blocks 2D lights that Cast Shadows: put one over a wall, a pillar or a ledge. Draws nothing in the game. 2D view only. See [Light Occluder 2D](tilemap-2d.md#light-occluder-2d). |
+| **Light Occluder 2D** | A shape that blocks 2D lights that Cast Shadows: put one over a wall, a pillar or a ledge. Draws nothing in the application. 2D view only. See [Light Occluder 2D](tilemap-2d.md#light-occluder-2d). |
 
 The **Trigger** is here in the 2D view as well, a 1 × 1 box there (see [Trigger 2D](tilemap-2d.md#trigger-2d)); in
 the 3D view it is in [Simulation](#simulation).
@@ -285,7 +298,7 @@ the scene is lit and culled. The wind, the weather and water are in [Simulation]
 
 | Entry | What you get |
 |---|---|
-| **Skybox** | A sky drawn from six images, the faces of a cube round the world. Scene-wide, so it is not placed. **Removes any Sky Atmosphere.** |
+| **Skybox** | A sky drawn from six images, the faces of a cube round the world, or from one 2:1 panorama (its card's **Panorama**: a texture of the project, which the renderer wraps onto the cube and the scene saves by id; a Poly Haven HDRI brought in makes one beside its faces). A Sky Light lights the scene from either. Scene-wide, so it is not placed. **Removes any Sky Atmosphere.** **Add ▸ Data ▸ Skybox (Data Binding)** makes one whose panorama a record names while the application runs ([Assets from data](data.md#assets-from-data)). |
 | **Sky Atmosphere** | A physically based sky that follows the sun, with air and fog presets. Scene-wide, so it is not placed. **Removes any Skybox.** |
 | **Light Probe** | Captures the light and reflections round it for what is inside its `10 × 10 × 10` box: a room's own reflections. See [Light Probe](node-inspector.md#light-probe). |
 | **Exposure Volume** | A `10 × 10 × 10` box with its own exposure while the camera is inside. Overrides nothing until a field or preset is picked. |
@@ -306,6 +319,7 @@ effects, and the force fields that push particles around.
 |---|---|
 | **Decal** | A material projected straight down onto what is under it, inside a `2 × 1 × 2` box: a stain, a crack, a painted line. |
 | **Particle System** | Starts with the default effect (soft rising puffs) so it is visibly doing something; **Create asset** on its slot turns that into a reusable `.vfx`. |
+| **Sprite Effect** | Plays a [sprite effect](sprite-effects.md) where it stands: pick one in its slot, or drag one from the Assets panel onto the viewport instead. |
 | **Force Field** | A spherical vortex that pushes the particles of emitters with the Force Fields module. |
 
 > **Decals land on PBR surfaces.** A decal's colour, normal and roughness only reach deferred-shaded
@@ -330,13 +344,28 @@ cloth they act on. A 2D scene's are in [2D](#2d).
 | **Vehicle** | A 1200 kg box [chassis](vehicles.md) (a Collider, no mesh) holding an empty Vehicle. Add its wheels and choose its drive from the Vehicle's Properties; the meshes are yours. |
 | **Joint** | A [joint](joints.md): a Hinge holding the selected Collider to the world, where the node is, its axis the node's X. Choose its Type, and **Connected to** another Collider to join the two. |
 
+### Data
+
+What brings the world outside the application into it: readings from sensors, machines and services
+([Live data](data.md)).
+
+| Entry | What you get |
+|---|---|
+| **Point Cloud** | A scanned site or survey: pick its point cloud asset in its card, or drop the asset from the Assets panel instead. Its points stream in as the camera needs them ([Point clouds](point-clouds.md)). |
+| **Gaussian Splats** | A place or object captured from photographs: pick its splat asset in its card, or drop the asset from the Assets panel instead ([Gaussian splats](splats.md)). |
+| **Volume Scan** | A CT, MRI or other 3D scan, with its labels: pick its volume scan asset in its card, or drop the asset from the Assets panel instead ([Volume scans](volume-scans.md)). |
+| **Model (Data Binding)** | An empty model with a Data Binding under it: a live record names the `.glb` (or template) it shows while the application runs ([Models from data](models-and-materials.md#models-from-data)). |
+| **Element Model (Data Binding)** | An empty Element Model with a Data Binding under it: a live record names the BIM model it shows while the application runs, an element file, an IFC file, a template or one of the project's Element Models ([Models from live data](elements.md#models-from-live-data)). |
+| **Skybox (Data Binding)** | A Skybox with a Data Binding under it: a live record names the panorama it shows while the application runs, a texture of the project or an image at an address ([Assets from data](data.md#assets-from-data)). **Removes any Sky Atmosphere.** |
+| **Data Binding** | Under the selected node: it writes a field of a live data source into one of the node's properties each time a reading arrives (a colour, a level, a light, a text). Pick its **Source**, **Field** and **Property** in its card; **Writes to** ▸ Matching nodes colours a whole floor of rooms, each by its own sensor. |
+
 ### UI — Layout
 
 The roots and containers a UI is laid out with.
 
 | Entry | What you get |
 |---|---|
-| **Canvas** | The root of a screen-space UI: the HUD and menus drawn over the game. Not placed. |
+| **Canvas** | The root of a screen-space UI: the HUD and menus drawn over the application. Not placed. |
 | **World UI** | The root of a UI that stands in the world, pivoted at its bottom centre: a name over a head, a sign. |
 | **Column** | Lays its children out one under another. See [Column and Row](ui.md#column-and-row). |
 | **Row** | Lays its children out side by side. See [Column and Row](ui.md#column-and-row). |
@@ -355,6 +384,7 @@ The visible pieces of a UI.
 | **Text** | A line or block of text. See [Text](ui.md#text). |
 | **Image** | A picture. See [Image](ui.md#image). |
 | **Button** | A control to press, which calls its node's `onPress`. See [Button](ui.md#button). |
+| **Video** | A video playing in a `320 × 180` box: a menu's moving background, a clip in a tutorial. See [Video](ui.md#video). |
 
 ### UI — Widgets
 
@@ -374,7 +404,7 @@ Small trees of the pieces above, laid out and named, to start a screen from.
 
 | Entry | What you get |
 |---|---|
-| **Menu Screen** | A Canvas set up as a [screen](ui.md#screen-stack) that pauses the game and closes on Cancel, hidden until a script opens it with `UI.screens.push`: a dimmed backdrop and a centred panel with a title and Resume, Options and Quit buttons in a Column. |
+| **Menu Screen** | A Canvas set up as a [screen](ui.md#screen-stack) that pauses the application and closes on Cancel, hidden until a script opens it with `UI.screens.push`: a dimmed backdrop and a centred panel with a title and Resume, Options and Quit buttons in a Column. |
 | **Dialog** | A centred panel with a message and Cancel and OK buttons in a Row. |
 | **Labelled Slider** | A Row with a label and a slider filling the rest: a settings line. |
 | **Labelled Toggle** | A Row with a label and a toggle. |
@@ -400,9 +430,27 @@ scale shows itself even with the grid hidden. In a split view it sits in the pan
 
 **Selection:** click to select, click empty space (the sky included) to deselect. Template instances
 select as one object (unless their [Editable children](#editable-children) is on), and the outline goes round all of it: every model and sprite in the instance, so
-a template made of two models is outlined as one shape. Terrain and tilemaps use analytic pickers — a
+a template made of two models is outlined as one shape. Click a selected instance again to select the part under the
+pointer, and then any other part of it with one click; the hover card names the parts too while the instance or one
+of its parts is selected. A part selected this way can be looked at, not changed: its properties are read-only, it
+gets no move gizmo, and the Scene panel opens the instance down to it, its insides greyed (they cannot be renamed,
+dragged or dropped onto). A click outside the instance selects instances whole again. Terrain and tilemaps use analytic pickers — a
 tilemap only registers a hit where a tile is actually painted — and a sprite is picked only where its image
 is drawn, so a click on its empty corners goes through to what is behind it.
+
+**Hover cards:** rest the pointer still on something in the scene or a template for 1 s, and what a click there would
+select is outlined thin, with a card beside the cursor. The card shows:
+
+- its name, with its type in the colour of its icon;
+- for a placed template copy, the template it is a copy of (and the template that one is a variant of), how many of
+  its nodes the copy changed, whether its Editable children is on, and the values of the properties its template
+  exposes;
+- for a node inside a copy, which copy it is in;
+- its script, when it has one;
+- its parent (unless it hangs from the top of the tree) and how many children it has.
+
+Moving the pointer, a click, the wheel or a key closes it. Options ▸ Studio ▸ Viewport ▸ Hover cards turns the cards
+off or changes how long the pointer rests first.
 
 **Several nodes:** **Ctrl+click** (⌘ on a Mac) adds a node to the selection or takes it out, and **Shift+click**
 adds it, in the viewport as in the Scene tree and graph; with either held, a click on empty space leaves the
@@ -454,7 +502,8 @@ volume picks what you clicked, never the volume around it. Each icon is that nod
 picture on a round badge, coloured by kind: a light's badge in the light's colour; probes and GI in
 cyans; water blue; the sky and weather pale blue; sounds green; effects orange; navmeshes and
 triggers lime. Icons draw over the scene, between 28 and 64 pixels tall, so a probe inside a house or
-the sky at the origin can be seen and clicked from anywhere. Two icons on the same spot sit side by
+the sky at the origin can be seen and clicked from anywhere. A badge stays round however its node is scaled:
+a volume stretched long and flat, or mirrored, keeps the same badge. Two icons on the same spot sit side by
 side. Three or more (the environment nodes usually all sit at the origin, and a village's lamps seen
 from across the map land on one spot) fold into one dark **+n** badge that counts them, up to 99+.
 Point at the badge and its icons glide out of it into a row, or a small block for a big crowd, where
@@ -545,6 +594,11 @@ the same size. The split viewport's buttons are icons: hover one for its name.
   an orthographic **Top**, **Bottom**, **Front**, **Back**, **Left** or **Right** view, drawn as a cube with
   the face it looks at filled. In an orthographic pane, drag with either button to pan (the scene stays
   under the cursor) and scroll to zoom.
+- **A scene camera:** the same menu lists the cameras authored into the scene. A pane set to one looks through
+  it with everything that camera says: what it [renders and is lit by](#render-layers), its sun and shadows, its
+  Baked and Sky Lighting and its post chain, so two panes show what two cameras of the application will. Such a pane
+  is a preview only: clicking it leaves the editing pane where it was, since editing through it would move the
+  application's camera. It shows its own camera while the scene camera is missing (another scene is open).
 - **Realtime:** a preview redraws when the scene, the selection or its camera changes, and once a second
   regardless. The pulse button turns on **Realtime**, which redraws it every frame (animation, particles and
   wind keep moving there), at the cost of a full extra scene pass each frame.
@@ -582,6 +636,42 @@ outlined by its own wireframe; a landscape chunk, a skinned model or a very dens
 hits — terrain, then the tilemap plane, then geometry, then the ground plane, and failing all of
 that, ten units in front of the camera. A model dropped with **Alt** held goes down as an
 [instance](#instanced-models) instead.
+
+## Render layers
+
+A camera can choose what it draws and which lights light what it sees. The project names up to 32 **render layers**
+(Options ▸ Project ▸ Layers ▸ Render layers), apart from its collision layers: a collision layer says what a body
+touches, a render layer what a camera shows. The first is **Default**, which every node is on unless it says
+otherwise.
+
+- **A node is on render layers:** Node Information ▸ **Render layers**. A node is on its parent's layers unless it
+  sets its own, so putting a model's holder on a layer puts all its meshes there. A child that sets its own keeps it.
+- **A camera renders some layers:** the Camera card's **Layers** ▸ **Renders**. A node is in the camera's view when
+  it is on one of them; its shadow is too. A Shadow only node casts in every view.
+- **A camera is lit by some layers:** **Lit by**. A light lights the camera's view when the light is on one of
+  them. A point, spot or area light it is not lit by lights nothing in it, and casts no shadow there.
+- **One sun per camera.** A camera shades with one directional light, its sun: of the directional lights it is lit
+  by, the first in the scene tree with Cast Shadows on, else the first. Shading and shadows always follow the same
+  light. The Light card says when a directional light is no camera's sun.
+- **The sky is everyone's.** The sky atmosphere, the sky light, the clouds and their shadows, the night and the moon
+  follow one light in every camera: the directional light with **Drives the Sky** on, else the Default layer's sun.
+  God rays show only in a camera whose sun is that light.
+- **Only Default bakes.** Light probes and GI Volumes are shared by every camera, so only lights on the Default layer
+  go into them. A camera lit by other layers turns **Baked Lighting** down to see less of the visible light the bakes
+  hold, and **Sky Lighting** for the sky light and the ambient fill.
+
+Everything is on Default and every camera renders and is lit by every layer until you say otherwise, so a project that
+never names a layer draws as it always has. Studio's own view renders and is lit by every layer: a pane set to a scene
+camera ([split viewport](#split-viewport)) shows what that camera sees.
+
+**Night vision.** Name a render layer *IR*. Put the visible lights (a moon with Drives the Sky) on Default, and an IR
+flood light, a directional light with Cast Shadows, on IR alone: it does not bake. Split the illuminator: its housing
+on Default, a glowing beam or lens mesh on IR. The player's camera renders Default and is lit by Default. The
+night-vision camera renders Default and IR, is lit by IR, and turns Baked Lighting and Sky Lighting down (0.1 and 0.2,
+starlight through the tube); a green-phosphor screen material, bloom, film grain and a vignette in its post chain give
+the look. The crate is lit by the moon in one camera and by the IR flood, with the flood's shadows, in the other; only
+the night-vision camera sees the beam. As goggles, a script switches the player's camera between the two settings:
+the picture's history is reset when it does, so nothing ghosts.
 
 ## Instanced Models
 
@@ -654,7 +744,8 @@ A template is a saved node subtree — a prefab.
 
 **Creating one:** drag a node from the hierarchy onto the Assets panel and confirm.
 
-**Placing one:** drag it from Assets into the viewport or the tree.
+**Placing one:** drag it from Assets into the viewport or the tree. A tilemap inside a template lays its tiles onto
+the scene's own tilemap where the copy is placed: see [Tilemaps in templates](tilemap-2d.md#tilemaps-in-templates).
 
 **In the tree** a placed instance is one row, drawn with the template icon rather than its root's type; hover
 the icon for the template's name and what its root is. The row's ✎ opens the template. With
@@ -821,15 +912,19 @@ The animator tab records its own edits, its graph's included: see [Animation ▸
 
 The eye menu in the viewport toggles helpers, each with **two independent switches: Studio and
 Runtime**. That separation is the point — you can leave collision wireframes on while authoring and
-off in Play, or turn navmesh display on *during* Play to see what an agent is walking on.
+off in Play, or turn the animation cards on *during* Play to see what each character is playing.
 
 - **Overlay** — the helper the row switches.
 - **Studio** — whether it draws while you author, and while you Simulate (Simulate is watched through
   Studio's eyes).
-- **Runtime** — whether it draws in Play. Greyed out for the rows that mean nothing in a running game.
+- **Runtime** — whether it draws in Play. Greyed out for the rows that mean nothing in a running application.
+
+A selected Nav Mesh or GI Volume shows its own overlays whatever the menu says, and only then: its bake and
+what a bake would keep now ([Navigation meshes](ai-agents.md#the-preview)), or its probes. Selecting the node
+is how you see them.
 
 The menu lists only the rows that mean something for the scene on screen. A 2D scene has no skeletons,
-animation blends, navigation meshes, foliage, GI probes or wind, so it shows none of those rows, and they
+animation cards, foliage or wind, so it shows none of those rows, and they
 draw nothing there whatever they were set to in a 3D scene (which gets its settings back). **Tile collision**
 and **Light occluders** are the other way round: a 2D scene's rows only. A 2D scene on the
 **Full 3D** pipeline (**Renderer › 2D Scenes**) draws 3D content, so it shows every row, as do the model,
@@ -842,26 +937,39 @@ animation and template tabs.
 | Studio icons | on — the markers of nodes that draw nothing of their own, and what those nodes are picked by: lights, sounds, the volumes (light probes, GI, exposure, occlusion and fog volumes, water, fluids, navmeshes, decals, 3D triggers), the environment (sky atmosphere, skybox, sky light, clouds, wind, weather), particle systems, force fields and cameras, and a 2D world's rooms and Camera 2D frames |
 | Bounding boxes | off |
 | Skeletons | off |
-| Animation blend | off |
-| Navigation mesh | off |
+| Animation cards | off — Runtime only: animations play only while the application runs |
+| Camera preview | on — a card beside the selected camera showing what it sees, as the application will draw it (see [Camera preview](node-inspector.md#camera)); its Runtime switch shows it in Simulate |
 | Foliage colliders | on |
-| GI probes | off — every GI Volume's probes; a selected GI Volume shows its own with this off |
-| Wind field | off — the scene's wind: arrows of the air round the camera, streaks it carries and the Force Fields that move it; shown anyway while the Wind node or such a field is selected |
+| Wind field | off — listed only in a scene with a Wind node: the scene's wind: arrows of the air round the camera, streaks it carries and the Force Fields that move it; shown anyway while the Wind node or such a field is selected |
 | Tile collision | off — 2D only: each tilemap as the 2D physics reads it, the outline of its solid regions in red, one-way platforms' tops in amber and slopes' floor lines in cyan; it follows the brush as you paint |
-| Light occluders | on — 2D only: the outline of each [Light Occluder 2D](tilemap-2d.md#light-occluder-2d), in lilac; they draw nothing in the game, so this is how they are seen and picked |
-| Preview particles | on — whether particle effects simulate while you author; editor only, since a running game always simulates them |
-| Game UI | off — always shown in UI mode and in Play |
+| Light occluders | on — 2D only: the outline of each [Light Occluder 2D](tilemap-2d.md#light-occluder-2d), in lilac; they draw nothing in the application, so this is how they are seen and picked |
+| Preview particles | on — whether particle effects simulate while you author; editor only, since a running application always simulates them |
+| UI | off — always shown in UI mode and in Play |
 | Reference grid | on |
 
 An icon grows as the camera nears it until it is 64 pixels tall, then stays that size, so it is never
 a blurred close-up of its picture, and it never shrinks below 28 pixels, so it can be found across the
 whole scene; the same holds when zooming in 2D.
 
-**Animation blend** shows, in a corner of the viewport, every link from an animated model's
-parameters to its pose, sampled live, with how much each value moved over the last second (a settled
-value reads 0, a buzzing one its amplitude) and the last few state changes — so a state machine
-ping-ponging between two states names the pair. Turn its **Runtime** switch on to read it in Play: a
-blend driven by measured motion reads 0 in Studio, which has no physics.
+**Animation cards** puts a small card over each model that plays an animation, the six nearest on screen,
+following it as it moves, in Play and Simulate. Animations play only while the application runs, so the row has no
+Studio switch; turn its **Runtime** switch on before Play or during it. A card says only what applies to the
+model now:
+
+- the state it is in and the seconds in it (or, with no state machine, the clip and how far through it is),
+  the clip the state plays when it is named otherwise, and **blending** while it cross-fades;
+- while a blend space plays, the parameters on its axes with their values, and the clips that weigh something,
+  heaviest first, each with a bar;
+- the layers over the base that play something, with their state, and the actions playing in their slots;
+- **Ragdoll** or **Getting up** during a physical reaction;
+- a warning, only while it is true: a state machine switching back and forth between two states (more than one
+  change in the last second, naming the pair), or a state whose blend space is missing.
+
+A character playing a motion-matching state also draws its trails on the ground: where it has been, the path it
+wants with its predicted position a second on, and where the frames playing would take it (see
+[Seeing what it picks](motion-matching.md#seeing-what-it-picks)).
+
+Every parameter and how much each value moved is the State Machine inspector's readout, in the animation tab.
 
 **Wind field** samples the wind itself every frame, on the clock the foliage sways by, so it shows the
 air the grass is in. The arrows sit on a grid round the camera, spaced to its height and fixed in the
@@ -880,14 +988,14 @@ sections.
 
 ### Scene
 
-The scene asset: its name, what kind of scene it is, and whether a published game starts in it.
+The scene asset: its name, what kind of scene it is, and whether a published application starts in it.
 
 | Setting | Meaning |
 |---|---|
 | **Name** | The scene's name in the project. |
 | **ID**, **Saved** | Read-only: the scene's id, and when it was last saved. |
 | **Type** | **2D** or **3D**. Decides Landscape versus Tilemap mode, and what a build keeps. |
-| **Set as main scene** | The scene a published game starts in. |
+| **Set as main scene** | The scene a published application starts in. |
 
 > Switching a scene's 2D/3D type warns first when it would strand authoring work — a landscape in a
 > scene about to become 2D, or a tilemap in one about to become 3D. A published build **discards**
@@ -902,7 +1010,7 @@ its reflections.
 |---|---|
 | **Clear color** | Background where nothing is drawn. |
 | **Ambient** and **Ambient (lx)** | Scene-wide ambient fill: its colour, and its strength in lux. It lights every shadow evenly and does not darken with the sky; a [Sky Light](node-inspector.md#sky-light) scales it. A scene with a sky light or a light probe wants it near zero; one with neither needs it, or unlit surfaces go black. |
-| **Reflections** | The environment map PBR and Blinn-Phong materials reflect. **Use skybox** takes it from the scene's Skybox node, **Clear** removes it. It is saved inside the scene, so a scene with one is much bigger. |
+| **Reflections** | The environment map PBR and Blinn-Phong materials reflect. **Use skybox** takes it from the scene's Skybox node's six faces, **Clear** removes it. It is saved inside the scene, so a scene with one is much bigger. A Skybox showing a panorama has no faces to take: a Sky Light lights the scene from it and reflects it instead. |
 
 ## See also
 

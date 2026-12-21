@@ -42,13 +42,13 @@ export default function CharacterEditor(props: { node: CharacterNode }) {
  * looks almost right until you watch the number.
  */
 function AnimatorOutputs({ node, live }: { node: CharacterNode; live: boolean }) {
-  const [values, setValues] = useState({ moveDir: 0, isJumping: false, turnRequest: 0, crouched: false })
+  const [values, setValues] = useState({ moveDir: 0, isJumping: false, turnRequest: 0, crouched: false, groundSlope: 0 })
   const frame = useRef(0)
 
   useEffect(() => {
     if (!live) return
     const tick = () => {
-      setValues({ moveDir: node.moveDir, isJumping: node.isJumping, turnRequest: node.turnRequest, crouched: node.crouched })
+      setValues({ moveDir: node.moveDir, isJumping: node.isJumping, turnRequest: node.turnRequest, crouched: node.crouched, groundSlope: node.groundSlope })
       frame.current = requestAnimationFrame(tick)
     }
     frame.current = requestAnimationFrame(tick)
@@ -69,6 +69,7 @@ function AnimatorOutputs({ node, live }: { node: CharacterNode; live: boolean })
       {row('turnRequest', live ? String(values.turnRequest) : '—', '±1 / ±2, + is right')}
       {row('isJumping', live ? String(values.isJumping) : '—', 'take-off until landed')}
       {row('crouched', live ? String(values.crouched) : '—', 'the short capsule')}
+      {row('groundSlope', live ? values.groundSlope.toFixed(1) : '—', 'degrees, + uphill the way it goes')}
       {!live && <p className='text-ui-sm text-muted mt-1'>Press Play to watch these update.</p>}
     </div>
   )

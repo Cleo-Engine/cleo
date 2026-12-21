@@ -33,7 +33,7 @@ Consequences worth knowing:
 
 - Unlinking a brain changes no behaviour.
 - Deleting the asset does not lobotomise agents.
-- A published game ships **no brain library** at all.
+- A published application ships **no brain library** at all.
 - A script may read and write `controller.behavior` / `.goals` / `.fuzzy` directly.
 
 `brain` selects which of them decides: `'machine'` (default), `'goal'`, or `'none'` for an agent
@@ -242,7 +242,7 @@ tiles and the 2D colliders inside its box:
 
 - for a **walker**, a platform graph: every surface the agent fits on, the walks between neighbours, and
   the **jumps** between platforms, **drops** off ledges and **drop-throughs** of one-way platforms it can
-  make. Every jump and drop is flown before it is kept, with the same follower and body step the game
+  make. Every jump and drop is flown before it is kept, with the same follower and body step the application
   uses, from rest and at a run, so an edge the bake keeps is one the agent can take;
 - for a **flier**, a grid of the open air its box fits in, searched with no corner cutting and
   string-pulled into straight legs.
@@ -381,4 +381,4 @@ them once per frame rather than per use.
 
 ## See also
 
-[AI brains (editor)](../studio/ai-brains.md) · [AI agents (editor)](../studio/ai-agents.md) · [Characters and controllers](characters-and-controllers.md) · [Dungeon example](../../examples/dungeon/docs/SOULS_DEMO.md)
+[AI brains (editor)](../studio/ai-brains.md) · [AI agents (editor)](../studio/ai-agents.md) · [Characters and controllers](characters-and-controllers.md)

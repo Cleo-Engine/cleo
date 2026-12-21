@@ -3,16 +3,16 @@ import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import { DocScope } from '@cleo/app-kit/docs/DocScope';
 import { PropertyTable, PropertyRow, Select, TextInput, Toggle, VectorInput } from '@cleo/app-kit/ui';
 import { InfoIcon, ScriptIcon, TransformIcon } from './sectionIcons';
-import { liveGame, useLiveGame } from '../playWindow/liveGame';
+import { liveApp, useLiveApp } from '../playWindow/liveApp';
 import type { LiveNodeDetail, LiveValue } from '../playWindow/protocol';
 import { nodeTypeLabel } from '../sceneInspector/nodeTypeCatalog';
 import { PROCESS_MODE_OPTIONS } from './propertyEditors/NodeInfo';
 
-// The Properties panel for a node picked in the Scene panel's Game tree (playWindow/liveGame.ts): that node as it is in
-// the game running in its window, a few times a second, and changed there as it is edited here. Nothing is kept: the
-// game forgets it on Restart, and the scene being edited never sees it.
+// The Properties panel for a node picked in the Scene panel's Application tree (playWindow/liveApp.ts): that node as
+// it is in the application running in its window, a few times a second, and changed there as it is edited here. Nothing
+// is kept: the application forgets it on Restart, and the scene being edited never sees it.
 
-/** A text the running game takes when it is committed (Enter, or leaving the box), not on every key. */
+/** A text the running application takes when it is committed (Enter, or leaving the box), not on every key. */
 function CommitText({ value, onCommit }: { value: string; onCommit: (value: string) => void }) {
   const [draft, setDraft] = useState(value);
   const [editing, setEditing] = useState(false);
@@ -28,7 +28,7 @@ function CommitText({ value, onCommit }: { value: string; onCommit: (value: stri
 
 /** One script field: edited as what it holds, or shown as a preview when Studio cannot edit it. */
 function FieldValue({ name, value }: { name: string; value: LiveValue }) {
-  const set = (next: number | boolean | string | number[]) => liveGame.edit({ key: 'field', field: name, value: next });
+  const set = (next: number | boolean | string | number[]) => liveApp.edit({ key: 'field', field: name, value: next });
   switch (value.kind) {
     case 'number': return <VectorInput value={[value.value]} labels={[]} precision={3} onChange={v => set(v[0])} />;
     case 'boolean': return <Toggle checked={value.value} onChange={set} />;
@@ -40,7 +40,7 @@ function FieldValue({ name, value }: { name: string; value: LiveValue }) {
 }
 
 function LiveNodeCards({ detail }: { detail: LiveNodeDetail }) {
-  const edit = liveGame.edit;
+  const edit = liveApp.edit;
   const root = detail.type === 'node' && detail.name === 'root';
   return (
     <>
@@ -111,16 +111,16 @@ function LiveNodeCards({ detail }: { detail: LiveNodeDetail }) {
   );
 }
 
-/** The Properties panel while a node of the Game tree is picked. */
+/** The Properties panel while a node of the Application tree is picked. */
 export default function LiveNodeInspector() {
-  const { detail, gone } = useLiveGame();
+  const { detail, gone } = useLiveApp();
   return (
-    <DocScope page='studio/debugging' section='game-tree'>
+    <DocScope page='studio/debugging' section='application-tree'>
       <div className='shrink-0 bg-primary/15 px-2 py-1 text-ui-sm text-fg'
-           title='Changes here go to the game running in its window, and are gone on Restart. The scene is not changed.'>
-        In the running game
+           title='Changes here go to the application running in its window, and are gone on Restart. The scene is not changed.'>
+        In the running application
       </div>
-      {gone ? <div className='px-3 py-2 text-ui-sm text-muted'>This node is gone from the game.</div>
+      {gone ? <div className='px-3 py-2 text-ui-sm text-muted'>This node is gone from the application.</div>
         : detail ? <LiveNodeCards detail={detail} />
         : <div className='px-3 py-2 text-ui-sm text-muted'>Reading the node…</div>}
     </DocScope>

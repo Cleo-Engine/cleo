@@ -20,6 +20,8 @@ describe('the id lists', () => {
   it('reads a stored list, and anything else as none', () => {
     expect(parseIdList('["cube","sound","cube"]')).toEqual(['cube', 'sound'])
     expect(parseIdList('[1,"cube",null,""]')).toEqual(['cube'])
+    // A Start Point pinned when it was the Player Spawn.
+    expect(parseIdList('["playerSpawn","cube","startPoint"]')).toEqual(['startPoint', 'cube'])
     expect(parseIdList('{"cube":1}')).toEqual([])
     expect(parseIdList('not json')).toEqual([])
     expect(parseIdList(null)).toEqual([])

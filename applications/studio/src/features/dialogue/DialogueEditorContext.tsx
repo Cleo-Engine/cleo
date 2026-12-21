@@ -5,6 +5,7 @@ import { useCleoEngine } from '../EngineContext'
 import { useDocument } from '../DocumentContext'
 import { useHistory } from '../HistoryContext'
 import type { DialogueAsset } from '../../utils/dialogueAssets'
+import { adoptDraft, useSessionDraft } from '../recovery/useSessionDraft'
 
 // The dialogue tab's working copy: edited here (every change an undo step), saved back into the library by Ctrl+S,
 // which re-embeds it into the Dialogue nodes that link it. A preview node plays the working copy (voices unplaced,
@@ -55,10 +56,11 @@ export function DialogueEditorProvider({ children }: { children: React.ReactNode
     const found = dialogueAssets.find(d => d.id === editingDialogueId)
     if (!found) return
     loadedIdRef.current = editingDialogueId
-    const copy = { ...structuredClone(found), dialogue: parseDialogue(found.dialogue) }
+    const copy = adoptDraft('dialogue', editingDialogueId, () => ({ ...structuredClone(found), dialogue: parseDialogue(found.dialogue) }))
     setAsset(copy)
     selectLine(copy.dialogue.lines[0]?.id ?? null)
   }, [editingDialogueId, dialogueAssets])
+  useSessionDraft('dialogue', asset?.id, asset)
 
   const tabId = activeTab.kind === 'dialogue' ? activeTab.id : null
   const dirty = useCallback(() => { if (tabId) markTabDirty(tabId, 'dialogue-edit') }, [tabId, markTabDirty])

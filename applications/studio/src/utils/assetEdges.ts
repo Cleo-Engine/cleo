@@ -1,4 +1,4 @@
-import { isBuiltinTextureId, isDerivedTextureId, isInlineTilesetId, isAssetRef, particleSystemReferences, STANDARD_FACE_ID } from 'cleo'
+import { isBuiltinTextureId, isDerivedTextureId, isInlineTilesetId, isAssetRef, particleSystemReferences, STANDARD_FACE_ID, parseSpriteEffect, spriteEffectTextureIds, videoIdOfTexture } from 'cleo'
 import type { AssetRef } from 'cleo'
 import { isBinaryPayload } from './binaryPayload'
 import type { AssetKind } from './vfs'
@@ -40,6 +40,10 @@ function push(out: EdgeSpec[], kind: AssetKind, id: any, field: string): void {
   // The engine's own sprites (rain, snow) are generated, not assets.
   if (kind === 'texture' && isBuiltinTextureId(id)) return
   if (kind === 'tileset' && isInlineTilesetId(id)) return
+  // A slot that shows a video names its picture, `video:<id>`: a texture with no bytes of its own, written by the
+  // Video node playing it. What it depends on is the video asset.
+  const video = kind === 'texture' ? videoIdOfTexture(id) : null
+  if (video !== null) { if (video) out.push({ to: ref('video', video), field }); return }
   out.push({ to: ref(kind, id), field })
 }
 
@@ -78,7 +82,9 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // Lit sprites and particle emitters keep their lighting maps beside `textureId` (a tileset's six-way,
     // normal and ORM maps, embedded in every sprite and tilemap that draws from it).
     if (key === 'textureId' || key === 'displacementMap' || key === 'normalTextureId' || key === 'ormTextureId'
-        || key === 'sixWayPositiveTextureId' || key === 'sixWayNegativeTextureId') { push(out, 'texture', val, key); continue }
+        || key === 'sixWayPositiveTextureId' || key === 'sixWayNegativeTextureId'
+        // A sprite effect's surface base colour, and its stain's colour atlas.
+        || key === 'albedoTextureId' || key === 'colorTextureId') { push(out, 'texture', val, key); continue }
     // A terrain paint layer's `materialId` names a TERRAIN material, not a material. The two libraries are
     // separate and the ids are not interchangeable.
     if (key === 'materialId') { push(out, 'terrainMaterial', val, key); continue }
@@ -88,6 +94,10 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // walked on for its textures.
     if (key === 'snowMaterialId') { push(out, 'material', val, key); continue }
     if (key === 'waterMaterialId') { push(out, 'material', val, key); continue }
+    // A Skybox's panorama, a 2:1 texture it shows as its sky.
+    if (key === 'panoramaId') { push(out, 'texture', val, key); continue }
+    // An Element Model's material for an element type, linked to the Material asset it is a copy of.
+    if (key === 'elementMaterialId') { push(out, 'material', val, key); continue }
     // A material instance's parent, and the textures its overrides name (a dormant, locked one too: it comes back
     // when the lock is lifted). utils/materialInstances.ts.
     if (key === 'instance' && val && typeof val === 'object' && typeof val.parentMaterialId === 'string') {
@@ -105,12 +115,21 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // An animation state's link to its blend space. Its EMBEDDED copy of the field beside it is inline
     // data, not a reference.
     if (key === 'fieldId') { push(out, 'animationField', val, key); continue }
+    // A motion state's link to its motion database; the embedded `database` beside it is inline data.
+    if (key === 'databaseId') { push(out, 'motionDatabase', val, key); continue }
+    // A motion state's set of databases searched as one (its embedded `database` is them merged).
+    if (key === 'databaseIds' && Array.isArray(val)) {
+      val.forEach((x, i) => push(out, 'motionDatabase', x, `databaseIds[${i}]`))
+      continue
+    }
     // A controller's link to the brain asset it copied. Only the link: the machine/goals/fuzzy beside it
     // are the embedded copy.
     if (key === 'brainId') { push(out, 'aiBrain', val, key); continue }
     // A particle node's link to the `.vfx` asset it copied. Same shape as `brainId`: the `system` beside
     // it is the embedded copy, walked on for the sprite textures and mesh models its emitters draw.
     if (key === 'particleSystemId') { push(out, 'particleSystem', val, key); continue }
+    // A Sprite Effect node's link to the `.spritefx` it copied; the `effect` beside it is the embedded copy.
+    if (key === 'spriteEffectId') { push(out, 'spriteEffect', val, key); continue }
     // A Sequence node's link to the `.sequence` asset it copied. The `sequence` beside it is the embedded
     // copy; its slots name scene NODES (`nodeId`), never assets.
     if (key === 'sequenceId') { push(out, 'sequence', val, key); continue }
@@ -124,6 +143,14 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // A landscape's link to the Landscape Geometry it follows (terrain.link), and a geometry's default landscape material.
     if (key === 'landscapeGeometryId') { push(out, 'landscapeGeometry', val, key); continue }
     if (key === 'defaultMaterialId') { push(out, 'terrainMaterial', val, key); continue }
+    // A Point Cloud's and a Gaussian Splats node's scan, by id: nothing of it is copied onto the node.
+    if (key === 'pointCloudId') { push(out, 'pointCloud', val, key); continue }
+    if (key === 'splatsId') { push(out, 'splats', val, key); continue }
+    if (key === 'volumeId') { push(out, 'volumeScan', val, key); continue }
+    // The scans a Volume Scan animates through.
+    if (key === 'volumeSequence' && Array.isArray(val)) { val.forEach((x, i) => push(out, 'volumeScan', x, `volumeSequence[${i}]`)); continue }
+    // A Video's and a UI Video's video, by id (the texture slots showing one go through `push` above).
+    if (key === 'videoId') { push(out, 'video', val, key); continue }
     // What a collider, water, a landscape surface or a Footsteps node is made of: a sound surface, by id. Only a
     // string: a water column's `surface` is its height.
     if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {
@@ -158,8 +185,8 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     if (key === 'rigId') { push(out, 'rig', val, key); continue }
     // A template variant's link to the template it is based on.
     if (key === 'baseTemplateId') { push(out, 'template', val, key); continue }
-    // A Player Spawn's link to the template its player is made from.
-    if (key === 'playerSpawn' && val && typeof val === 'object') { push(out, 'template', (val as any).templateId, 'playerSpawn.templateId'); continue }
+    // A Start Point's link to the template its player is made from (`playerSpawn` in a scene saved before the rename).
+    if ((key === 'startPoint' || key === 'playerSpawn') && val && typeof val === 'object') { push(out, 'template', (val as any).templateId, `${key}.templateId`); continue }
     if (key === 'sampleId') { push(out, 'soundSample', val, key); continue }
     if (key === 'audioId') { push(out, 'audioSource', val, key); continue }
     // A model's links to the shared `.anim` assets it plays. Lives here rather than in the `model` arm so
@@ -297,6 +324,10 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
       for (const id of refs.models) push(out, 'model', id, 'render.modelId')
       break
     }
+    // Its atlas, lighting maps and a liquid's stain.
+    case 'spriteEffect':
+      for (const id of spriteEffectTextureIds(parseSpriteEffect(asset.effect))) push(out, 'texture', id, 'effect.textureId')
+      break
     // A controller's skeleton, plus what its machine names: blend spaces and poses on any state (base and
     // layers alike) and masks on layers and slots. walkRefs reaches all of it — a machine carries no
     // keyframe payload, so the generic walk is cheap here.
@@ -327,6 +358,9 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
       // The face a model on the skeleton follows when it names none of its own. Only an id: a project from before
       // faces were assets may hold an embedded face here, which names nothing.
       push(out, 'face', asset.face, 'face')
+      // The pose asset each posture for another skeleton's clips adds (RigAsset.retargetPostures).
+      for (const [source, posture] of Object.entries(asset.retargetPostures ?? {}))
+        push(out, 'pose', (posture as { assetId?: string } | null)?.assetId, `retargetPostures.${source}.assetId`)
       break
 
     // --- the two byte splits -------------------------------------------------------------------------
@@ -364,6 +398,12 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
     case 'landscapeGeometry':
       push(out, 'terrainMaterial', asset.defaultMaterialId, 'defaultMaterialId')
       break
+    // A scan is its own points or splats: it names no other asset. Nor does a video: its captions are its own text.
+    case 'pointCloud':
+    case 'splats':
+    case 'volumeScan':
+    case 'video':
+      break
     case 'terrainMaterial':
       walkRefs(asset.material, out)
       for (const t of asset.textures ?? []) push(out, 'texture', t?.id, 'textures[].id')
@@ -389,6 +429,10 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
       // unreferenced, safe to delete.
       for (const key of ['sixWayPositiveTextureId', 'sixWayNegativeTextureId', 'normalTextureId', 'ormTextureId'] as const)
         push(out, 'texture', asset[key], key)
+      break
+    case 'motionDatabase':
+      // Written against a skeleton and its clip names, like a blend space: it points at the RIG.
+      push(out, 'rig', asset.rigId, 'rigId')
       break
     case 'animationField':
       // A blend space is defined by a skeleton and clip names, so it points at the RIG, not at one of the
@@ -452,11 +496,12 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.meshIds, 'model', '__meshId')
   each(refs.foliageModelIds, 'model', 'foliageInclude[].modelId')
   each(refs.templateIds, 'template', SCENE_LINK_FIELD.template)
-  each(refs.playerSpawnTemplateIds, 'template', 'playerSpawn.templateId')
+  each(refs.playerSpawnTemplateIds, 'template', 'startPoint.templateId')
   each(refs.terrainMaterialIds, 'terrainMaterial', SCENE_LINK_FIELD.terrainMaterial)
   each(refs.tilesetIds, 'tileset', SCENE_LINK_FIELD.tileset)
   each(refs.aiBrainIds, 'aiBrain', SCENE_LINK_FIELD.aiBrain)
   each(refs.particleSystemIds, 'particleSystem', SCENE_LINK_FIELD.particleSystem)
+  each(refs.spriteEffectIds, 'spriteEffect', SCENE_LINK_FIELD.spriteEffect)
   each(refs.sequenceIds, 'sequence', SCENE_LINK_FIELD.sequence)
   each(refs.surfaceIds, 'surface', SCENE_LINK_FIELD.surface)
   each(refs.faceIds, 'face', SCENE_LINK_FIELD.face)
@@ -464,6 +509,10 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.dialogueIds, 'dialogue', SCENE_LINK_FIELD.dialogue)
   each(refs.spriteAnimIds, 'spriteAnim', SCENE_LINK_FIELD.spriteAnim)
   each(refs.landscapeGeometryIds, 'landscapeGeometry', SCENE_LINK_FIELD.landscapeGeometry)
+  each(refs.pointCloudIds, 'pointCloud', SCENE_LINK_FIELD.pointCloud)
+  each(refs.splatIds, 'splats', SCENE_LINK_FIELD.splats)
+  each(refs.volumeScanIds, 'volumeScan', SCENE_LINK_FIELD.volumeScan)
+  each(refs.videoIds, 'video', SCENE_LINK_FIELD.video)
   each(refs.textureIds, 'texture', SCENE_LINK_FIELD.texture)
   each(refs.scriptIds, 'script', SCENE_LINK_FIELD.script)
   each(refs.animationFieldIds, 'animationField', SCENE_LINK_FIELD.animationField)
@@ -498,6 +547,7 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   tileset: 'tilesetId',
   aiBrain: 'brainId',
   particleSystem: 'particleSystemId',
+  spriteEffect: 'spriteEffectId',
   sequence: 'sequenceId',
   surface: 'collider.surface',
   face: 'faceAsset',
@@ -505,7 +555,12 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   dialogue: 'dialogueId',
   spriteAnim: 'animationSetId',
   landscapeGeometry: 'terrain.link.landscapeGeometryId',
+  pointCloud: 'pointCloudId',
+  splats: 'splatsId',
+  volumeScan: 'volumeId',
+  video: 'videoId',
   animationField: 'state.fieldId',
+  motionDatabase: 'state.motion.databaseId',
   animController: 'stateMachine.controllerId',
   boneMask: 'layer.maskId',
   pose: 'state.poseRef.assetId',

@@ -73,8 +73,12 @@ jobs:
   # worth saying out loud in the run summary instead of leaving as a grey skip.
   gate:
     name: Decide
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     outputs:
+      reuse: ${{ steps.verified.outputs.reuse }}
       release: ${{ steps.decide.outputs.release }}
       bump: ${{ steps.decide.outputs.bump }}
       engine: ${{ steps.affected.outputs.engine }}
@@ -152,20 +156,27 @@ jobs:
           node tools/release-pr.mjs --notes "$RUNNER_TEMP/notes-check.md"
           echo "### Releasing $(node tools/release-pr.mjs --level) from '$HEAD_REF'" >> "$GITHUB_STEP_SUMMARY"
 
-  # The same file ci.yml calls, for the same areas, so nothing can be released past a suite that a merge would have
-  # been blocked on. Typechecks are NOT re-run here: they are advisory in ci.yml, and a warning that does not block
-  # a merge has no business blocking a release either.
+      - name: Verify full PR checks
+        id: verified
+        if: steps.decide.outputs.release == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: node tools/ci/reuseTests.mjs
+
+  # Keep shipping decisions independent of which full jobs already passed.
   tests:
     name: Unit tests
     needs: gate
     if: needs.gate.outputs.release == 'true'
     uses: ./.github/workflows/tests.yml
     with:
-      engine: ${{ needs.gate.outputs.engine == 'true' }}
-      appkit: ${{ needs.gate.outputs.appkit == 'true' }}
-      studio: ${{ needs.gate.outputs.studio == 'true' }}
-      creator: ${{ needs.gate.outputs.creator == 'true' }}
-      companion: ${{ needs.gate.outputs.companion == 'true' }}
+      engine: ${{ needs.gate.outputs.engine == 'true' && !contains(needs.gate.outputs.reuse, 'engine') }}
+      appkit: ${{ needs.gate.outputs.appkit == 'true' && !contains(needs.gate.outputs.reuse, 'appkit') }}
+      studio: ${{ needs.gate.outputs.studio == 'true' && !contains(needs.gate.outputs.reuse, 'studio') }}
+      creator: ${{ needs.gate.outputs.creator == 'true' && !contains(needs.gate.outputs.reuse, 'creator') }}
+      companion: ${{ needs.gate.outputs.companion == 'true' && !contains(needs.gate.outputs.reuse, 'companion') }}
 
   # The version, the changelog, the tag and the GitHub Release (notes only: the jobs below attach what they build).
   release:
@@ -192,6 +203,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      - name: Ensure main still matches the tested tree
+        run: test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$GITHUB_SHA^{tree}")"
 
       # Before anything is written. A description that somehow survives the gate but not this would
       # otherwise fail with the version already rewritten in the working tree.

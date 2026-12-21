@@ -11,8 +11,8 @@ import { benchReactionSet } from '../src/features/rig/reactions/benchSet'
 import type { PoseAsset } from '../src/utils/poseAssets'
 
 // A rig's reaction sets are authored on the rig (the Reactions tab) and travel inside the model's skin, like the
-// ragdoll profile: the runtime and the published game never see a rig. A behaviour's pose slot names a pose ASSET
-// on the rig, and is embedded with that pose's bones resolved.
+// ragdoll profile: the runtime and the published application never see a rig. A behaviour's pose slot names a pose
+// ASSET on the rig, and is embedded with that pose's bones resolved.
 
 const poseAssets = (): PoseAsset[] => [{
   id: 'pa', name: 'Reaction poses', rigId: 'rig', poses: [

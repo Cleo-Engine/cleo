@@ -161,7 +161,7 @@ export function faceHolderFor(placed: Node, parent: Node, templateRoot: Node | n
 
 /**
  * A preview character's face (a clip, skeleton or blend space tab's): a Face node under the preview's holder, owned
- * by the editor with it, so face curves and the face's look show on the preview as they will in the game.
+ * by the editor with it, so face curves and the face's look show on the preview as they will in the application.
  */
 export function addPreviewFace(holder: Node, make: () => Node): void {
   if (!holder.children.some(c => c.nodeType === 'face')) holder.addChild(make())

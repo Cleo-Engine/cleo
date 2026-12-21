@@ -9,6 +9,7 @@
 
 import { parseAssimpFiles, parseResultTransferables, convertToGltf2FromFiles, readAssimpMaterials } from 'cleo/graphics/utils/assimpLoader'
 import { GLTFLoader } from 'cleo/graphics/utils/gltfLoader'
+import { parseBvh } from 'cleo/animation/bvh'
 import type { AssimpParseResult, AssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader'
 import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader'
 import type { Animation, Skin } from 'cleo/animation/animatedModel'
@@ -24,6 +25,25 @@ import { objPbrOf, objAsParseResult } from 'cleo/graphics/utils/objMaterials'
 import { decodeRadianceHdr } from '../utils/hdri/rgbe'
 import { decodeExr, isExr } from '../utils/hdri/exr'
 import { equirectToCubeFaces } from '../utils/hdri/equirectToCube'
+import { equirectToLdr } from '../utils/hdri/equirectToLdr'
+import { ifcResultTransferables, type IfcReader, type IfcReadResult } from '../utils/ifcRead'
+import { readerSlot } from '../utils/ifcReaders'
+import { ifcLiteBackend, readIfcWithFallback, webIfcBackend } from '../utils/ifcBackends'
+// The IFC reader (web-ifc) and its WebAssembly: loaded only by an IFC import.
+import { startWebIfc } from '../utils/startWebIfc'
+import { probeScan } from '../utils/scans/probe'
+import { buildPointCloud } from '../utils/scans/octreeBuild'
+import { buildSplats } from '../utils/scans/splatEncode'
+import type { LazPerfModule } from '../utils/scans/laz'
+import type { ScanBuildOptions, ScanProbe } from '../utils/scans/types'
+import type { PointCloudHeader } from 'cleo/pointClouds/container'
+import type { SplatsHeader } from 'cleo/splats/container'
+import type { VolumeHeader } from 'cleo/volumeScans/container'
+import { buildVolume, probeVolumes, releaseVolumes } from '../utils/scans/volume/volumeImport'
+import { addVolumeLabels } from '../utils/scans/volume/addLabels'
+import type { VolumeChoice, VolumeProbe } from '../utils/scans/volume/volumeTypes'
+// The LAZ decompressor's WebAssembly, by URL: like the IFC reader, it is started only by a LAZ import (lazModule below).
+import lazWasmUrl from 'laz-perf/lib/web/laz-perf.wasm?url'
 
 /** Non-glTF formats (.obj/.fbx/.glb) — assimp's WASM converter. */
 export interface ParseModelJob {
@@ -77,7 +97,81 @@ export interface HdriToCubeJob {
   exposureEv?: number
 }
 
-export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob | HdriToCubeJob
+/**
+ * An HDRI sky as an 8-bit 2:1 panorama (utils/hdri/equirectToLdr.ts): the texture a Skybox shows as its panorama, or
+ * a Data Binding names for one.
+ */
+export interface HdriToPanoramaJob {
+  kind: 'hdriToPanorama'
+  file: File
+  /** The panorama's width in pixels; default the HDRI's, at most 4096. */
+  width?: number
+  exposureEv?: number
+}
+
+/** .ifc — a building or plant model, read into an Element Model's batches and element table (utils/ifcRead.ts). */
+export interface ParseIfcJob {
+  kind: 'parseIfc'
+  file: File
+}
+
+/**
+ * A point cloud or splat capture (PLY, LAS, LAZ, .splat, SPZ) read once through: what it holds, its bounds and
+ * attributes, and three small views of it, for the review before it is built (utils/scans/probe.ts).
+ */
+export interface ProbeScanJob {
+  kind: 'probeScan'
+  file: File
+}
+
+/** A scan built into a point cloud asset's container, as the review decided (utils/scans/octreeBuild.ts). */
+export interface BuildPointCloudJob {
+  kind: 'buildPointCloud'
+  file: File
+  probe: ScanProbe
+  decision: ScanBuildOptions
+}
+
+/** A splat capture built into a splat asset's container (utils/scans/splatEncode.ts). */
+export interface BuildSplatsJob {
+  kind: 'buildSplats'
+  file: File
+  probe: ScanProbe
+  decision: ScanBuildOptions
+}
+
+/**
+ * Volume scan files (NIfTI, NRRD, DICOM series, their labels) read once through into the scans they hold, each held
+ * by the worker for its build (utils/scans/volume/volumeImport.ts).
+ */
+export interface ProbeVolumesJob {
+  kind: 'probeVolumes'
+  files: File[]
+}
+
+/** A held volume scan built into its asset's container. */
+export interface BuildVolumeJob {
+  kind: 'buildVolume'
+  token: string
+  choice: VolumeChoice
+}
+
+/** Held volume scans let go of (their import was cancelled). */
+export interface ReleaseVolumesJob {
+  kind: 'releaseVolumes'
+  tokens: string[]
+}
+
+/** A volume scan asset's stored payload given the labels in `files` (Add labels…, utils/scans/volume/addLabels.ts). */
+export interface AddVolumeLabelsJob {
+  kind: 'addVolumeLabels'
+  scan: Blob
+  files: File[]
+}
+
+export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob | HdriToCubeJob | HdriToPanoramaJob | ParseIfcJob
+  | ProbeScanJob | BuildPointCloudJob | BuildSplatsJob
+  | ProbeVolumesJob | BuildVolumeJob | ReleaseVolumesJob | AddVolumeLabelsJob
 
 export interface ParseModelResult {
   kind: 'parseModel'
@@ -110,7 +204,70 @@ export interface HdriToCubeResult {
   faces: Uint8ClampedArray[]
 }
 
-export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult | HdriToCubeResult
+export interface HdriToPanoramaResult {
+  kind: 'hdriToPanorama'
+  /** The panorama's RGBA8 pixels, row 0 at the top. */
+  width: number
+  height: number
+  pixels: Uint8ClampedArray
+}
+
+export interface ParseIfcResult {
+  kind: 'parseIfc'
+  read: IfcReadResult
+}
+
+export interface ProbeScanResult {
+  kind: 'probeScan'
+  probe: ScanProbe
+}
+
+/**
+ * A built container, as a Blob: it posts back by reference, and the browser keeps a large one on disk, so a
+ * cloud of hundreds of megabytes never has to be one buffer on either side.
+ */
+export interface BuildPointCloudResult {
+  kind: 'buildPointCloud'
+  blob: Blob
+  header: PointCloudHeader
+}
+
+export interface BuildSplatsResult {
+  kind: 'buildSplats'
+  blob: Blob
+  header: SplatsHeader
+}
+
+export interface ProbeVolumesResult {
+  kind: 'probeVolumes'
+  probes: VolumeProbe[]
+  /** Files that held no scan, and why. */
+  skipped: string[]
+}
+
+export interface BuildVolumeResult {
+  kind: 'buildVolume'
+  blob: Blob
+  header: VolumeHeader
+}
+
+export interface ReleaseVolumesResult {
+  kind: 'releaseVolumes'
+}
+
+export interface AddVolumeLabelsResult {
+  kind: 'addVolumeLabels'
+  blob: Blob
+  header: VolumeHeader
+  /** Where the labels came from (a file, or the masks merged). */
+  source: string
+  /** Files passed over, and why. */
+  skipped: string[]
+}
+
+export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult | HdriToCubeResult | HdriToPanoramaResult | ParseIfcResult
+  | ProbeScanResult | BuildPointCloudResult | BuildSplatsResult
+  | ProbeVolumesResult | BuildVolumeResult | ReleaseVolumesResult | AddVolumeLabelsResult
 
 export interface ImportJobOutcome {
   result: ImportJobResult
@@ -121,8 +278,69 @@ export interface ImportJobOutcome {
 /** Progress callback shape. The inline path supplies a no-op. */
 export type ProgressSink = (fraction: number, stage: string) => void
 
+/** The IFC reader (web-ifc, MPL-2.0), started on first use and started anew after a file it failed on. */
+const ifcReader = readerSlot<IfcReader>(startWebIfc)
+
+/**
+ * The LAZ decompressor (laz-perf, Apache-2.0), started once on first use. Its browser build serves a page and a
+ * worker alike; it is told where its WebAssembly is, as the bundler emitted it.
+ */
+let lazStarted: Promise<LazPerfModule> | null = null
+type LazFactory = (module: object) => Promise<LazPerfModule>
+function lazModule(): Promise<LazPerfModule> {
+  return lazStarted ??= (async () => {
+    // A CommonJS package: its factory is a named export, or one on the default export, by how it was bundled.
+    const lazPerf = await import('laz-perf') as unknown as { createLazPerf?: LazFactory; default?: { createLazPerf?: LazFactory } }
+    const create = lazPerf.createLazPerf ?? lazPerf.default?.createLazPerf
+    if (!create) throw new Error('The LAZ decompressor could not be loaded')
+    return create({ locateFile: (path: string) => (path.endsWith('.wasm') ? lazWasmUrl : path) })
+  })().catch(error => {
+    // A start that failed is not remembered, so the next LAZ import tries again.
+    lazStarted = null
+    throw error
+  })
+}
+
 export async function runImportJob(job: ImportJob, onProgress: ProgressSink = () => {}): Promise<ImportJobOutcome> {
   switch (job.kind) {
+    case 'probeScan': {
+      const probe = await probeScan(job.file, { laz: lazModule, onProgress })
+      const { x, y, z } = probe.previews
+      return { result: { kind: 'probeScan', probe }, transfer: [x.pixels.buffer, y.pixels.buffer, z.pixels.buffer] }
+    }
+    case 'buildPointCloud': {
+      const { blob, header } = await buildPointCloud(job.file, job.probe, job.decision, onProgress, { laz: lazModule })
+      return { result: { kind: 'buildPointCloud', blob, header }, transfer: [] }
+    }
+    case 'buildSplats': {
+      const { blob, header } = await buildSplats(job.file, job.probe, job.decision, onProgress)
+      return { result: { kind: 'buildSplats', blob, header }, transfer: [] }
+    }
+    case 'probeVolumes': {
+      const { probes, skipped } = await probeVolumes(job.files, onProgress)
+      const transfer = probes.flatMap(p => [p.previews.front.pixels.buffer, p.previews.side.pixels.buffer, p.previews.top.pixels.buffer])
+      return { result: { kind: 'probeVolumes', probes, skipped }, transfer }
+    }
+    case 'buildVolume': {
+      const { blob, header } = await buildVolume(job.token, job.choice, onProgress)
+      return { result: { kind: 'buildVolume', blob, header }, transfer: [] }
+    }
+    case 'releaseVolumes': {
+      releaseVolumes(job.tokens)
+      return { result: { kind: 'releaseVolumes' }, transfer: [] }
+    }
+    case 'addVolumeLabels': {
+      const { blob, header, source, skipped } = await addVolumeLabels(job.scan, job.files, onProgress)
+      return { result: { kind: 'addVolumeLabels', blob, header, source, skipped }, transfer: [] }
+    }
+    case 'parseIfc': {
+      onProgress(0.02, 'Starting the IFC reader')
+      const bytes = new Uint8Array(await job.file.arrayBuffer())
+      // web-ifc, and IFClite when web-ifc cannot read the file (utils/ifcBackends.ts).
+      const read = await readIfcWithFallback(bytes, onProgress, [webIfcBackend(ifcReader), ifcLiteBackend])
+      onProgress(1, 'Read')
+      return { result: { kind: 'parseIfc', read }, transfer: ifcResultTransferables(read) }
+    }
     case 'hdriToCube': {
       onProgress(0.05, 'Reading the HDRI')
       // A Radiance .hdr (Poly Haven) or an OpenEXR .exr (ambientCG), told apart by their first bytes, not the name.
@@ -136,6 +354,15 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
         result: { kind: 'hdriToCube', width: image.width, height: image.height, size, faces },
         transfer: faces.map(f => f.buffer),
       }
+    }
+    case 'hdriToPanorama': {
+      onProgress(0.05, 'Reading the HDRI')
+      const bytes = new Uint8Array(await job.file.arrayBuffer())
+      const image = isExr(bytes) ? await decodeExr(bytes) : decodeRadianceHdr(bytes)
+      onProgress(0.4, 'Building the panorama')
+      const { width, height, pixels } = equirectToLdr(image, { width: Math.min(4096, job.width ?? image.width), exposureEv: job.exposureEv })
+      onProgress(0.95, 'Built')
+      return { result: { kind: 'hdriToPanorama', width, height, pixels }, transfer: [pixels.buffer] }
     }
     case 'parseModel': {
       onProgress(0.05, 'Reading model')
@@ -218,6 +445,14 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
       return { result: { kind: 'parseGltf', parsed, recovered }, transfer: GLTFLoader.parseResultTransferables(parsed) }
     }
     case 'parseAnimations': {
+      // A motion-capture file is its own reader: a skeleton and one take, no conversion.
+      const motion = job.files.find(f => /\.bvh$/i.test(f.name))
+      if (motion) {
+        onProgress(0.1, 'Reading motion capture')
+        const parsed = parseBvh(await motion.text(), motion.name.replace(/\.[^.]+$/, ''))
+        onProgress(0.95, 'Parsed')
+        return { result: { kind: 'parseAnimations', parsed }, transfer: [] }
+      }
       // Mirrors Loader.loadAnimationsFromFile rather than calling it: importing `Loader` would drag in
       // the GL assembly half, which cannot exist in a worker.
       onProgress(0.05, 'Converting model')

@@ -16,7 +16,7 @@ export interface DocsViewerHostProps {
   home: string;
   /** localStorage key for the window's position, size and sidebar. */
   storageKey?: string;
-  /** False while the app's keys belong to something else (a game in Play owns the keyboard). */
+  /** False while the app's keys belong to something else (an application in Play owns the keyboard). */
   keysEnabled?: () => boolean;
 }
 

@@ -96,7 +96,7 @@ describe('prNotes', () => {
 describe('addRelease', () => {
     const FILE = [
         '# Changelog', '', 'Old header text.', '',
-        '## Unreleased', '', 'What gathered.', '', '### Features', '', '- **Player Spawn.** A node.', '',
+        '## Unreleased', '', 'What gathered.', '', '### Features', '', '- **Start Point.** A node.', '',
         '## v1.1.2.4 — 2026-09-01', '', 'Previous notes.', '',
         '## v1.1.0.0 — 2026-08-30', '', 'Older notes.', '',
     ].join('\n');
@@ -107,7 +107,7 @@ describe('addRelease', () => {
         const out = release(FILE);
         expect(out).not.toMatch(/^## Unreleased/m);
         const section = out.slice(out.indexOf('## v1.2.0.0'), out.indexOf('## v1.1.2.4'));
-        expect(section).toBe('## v1.2.0.0 — 2026-11-29\n\nFrom the PR.\n\nWhat gathered.\n\n### Features\n\n- **Player Spawn.** A node.\n\n');
+        expect(section).toBe('## v1.2.0.0 — 2026-11-29\n\nFrom the PR.\n\nWhat gathered.\n\n### Features\n\n- **Start Point.** A node.\n\n');
     });
 
     it('keeps every earlier release, in order, and writes its own header', () => {
@@ -137,7 +137,7 @@ describe('addRelease', () => {
 
     it('splits a file into the Unreleased body and the releases after it', () => {
         const { unreleased, releases } = splitChangelog(FILE);
-        expect(unreleased).toBe('What gathered.\n\n### Features\n\n- **Player Spawn.** A node.');
+        expect(unreleased).toBe('What gathered.\n\n### Features\n\n- **Start Point.** A node.');
         expect(releases.startsWith('## v1.1.2.4')).toBe(true);
         expect(splitChangelog('# Changelog\n\nNothing yet.\n')).toEqual({ unreleased: '', releases: '' });
     });

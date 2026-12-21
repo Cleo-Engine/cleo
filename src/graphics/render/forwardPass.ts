@@ -4,7 +4,6 @@ import { Logger } from '../../core/logger';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import { LightNode } from '../../core/scene/nodes/lightNode';
 import { ModelNode } from '../../core/scene/nodes/modelNode';
-import { SpriteNode } from '../../core/scene/nodes/spriteNode';
 import { Scene } from '../../core/scene/scene';
 import { RenderPass } from '../gpuProfiler';
 import { CustomMaterial } from '../material';
@@ -37,8 +36,16 @@ import type { RenderSubsystems } from './subsystems';
 import type { FrameFog } from './transparentFog';
 import { MAX_SCENE_SNAPSHOTS, planTransparentSteps, type PlanFaces, type PlanItem, type PlanVolume } from './transparentPlan';
 import type { FluidVolumeNode } from '../../core/scene/nodes/fluidVolumeNode';
+import type { SplatNode } from '../../core/scene/nodes/splatNode';
+import type { VolumeScanNode } from '../../core/scene/nodes/volumeScanNode';
+import { ForwardOpaqueSort } from './forwardSort';
 import type { FrameFroxels } from './volumetricFog';
 import type { UnderwaterFog } from './water';
+
+/** Which kind of transparency extra an entry is (a smoke volume, a splat capture, a volume scan): a run draws one kind. */
+function extraKind(e: { volume?: unknown; splats?: unknown; volumeScan?: unknown }): number {
+    return e.volume ? 0 : e.splats ? 1 : 2;
+}
 
 /** The skinned twin of each forward program that has one. */
 const FORWARD_SKINNED: Readonly<Record<string, string>> = {
@@ -58,14 +65,43 @@ const FORWARD_EXTRAS: Readonly<Record<string, string>> = {
 const PROBE_LIT_FORWARD: ReadonlySet<string> = new Set([
     'pbr', 'pbrSkinned', 'pbrPom', 'pbrSkinnedPom', 'blinn_phong', 'blinn_phongSkinned', 'cel', 'celSkinned',
     ...Object.values(FORWARD_EXTRAS).filter(n => !n.startsWith('basic')),
+    'pbrElement', 'pbrElementGhost',
 ]);
 /** The forward programs that take a reflection cube from the probe holding them, extras variants included. */
 const ENV_REFLECTING: ReadonlySet<string> = new Set([
     'blinn_phong', 'blinn_phongSkinned', 'pbr', 'pbrSkinned',
     'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'pbrExtras', 'pbrSkinnedExtras',
+    'pbrElement', 'pbrElementGhost',
 ]);
 
 /** What ForwardPass reads from the renderer that owns it: its own state, not another subsystem's. */
+/**
+ * The program a forward draw of `node` binds: the material's, swapped for its skinned, parallax and material-extras
+ * variants as the model needs. The draw (`ForwardPass.renderModel`) and the opaque sort both call this, so a model
+ * is sorted by the program it is actually drawn with.
+ */
+export function forwardShaderType(node: ModelNode): string {
+    // An Element Model batch: its glass, or its ghosts (graphics/elementStates.ts).
+    const element = node.model.elementDraw;
+    if (element && node.model.material.type === 'pbr') return element.pass === 'ghost' ? 'pbrElementGhost' : 'pbrElement';
+    let shaderType: string = node.model.material.type === 'terrain' ? 'terrainForward' : node.model.material.type;
+    if (node.model instanceof AnimatedModel) shaderType = FORWARD_SKINNED[shaderType] ?? shaderType;
+    // A constant, not `shaderType + 'Pom'`: a string built per draw is hashed afresh by every
+    // name-keyed lookup after it.
+    const pom = FORWARD_POM[shaderType];
+    if (pom && usesParallax(node.model.materials)) shaderType = pom;
+    // A material EXTRA on any submesh: the variant with them compiled in (chunks/materialExtras.wgsl).
+    const extras = FORWARD_EXTRAS[shaderType];
+    if (extras && usesExtras(node.model.materials)) shaderType = extras;
+    return shaderType;
+}
+
+/** The sort's view of a model: initialized first, as the draw would, then keyed by its program. */
+const sortShader = (node: ModelNode): string => {
+    if (!node.initialized) node.initializeModel();
+    return forwardShaderType(node);
+};
+
 export interface ForwardPassHost {
     readonly passEnabled: Record<RenderPass, boolean>;
     readonly renderHeight: number;
@@ -74,6 +110,8 @@ export interface ForwardPassHost {
     /** Every selected node, the primary among them (Renderer.setSelectedNodes). */
     readonly selectedNodeIds: ReadonlySet<string>;
     readonly thumbnailMode: boolean;
+    /** Sort the regular opaque forward draws by program, material and depth (Renderer.forwardOpaqueSort). */
+    readonly sortOpaque: boolean;
     /**
      * Meter the resolved opaque scene for auto exposure, if metering is live this frame. Called at the
      * temporal boundary, before any transparent, particle or sprite is drawn — see `AutoExposure.meterPass`.
@@ -97,9 +135,9 @@ export class ForwardPass {
                 private readonly _view: FrameView,
                 private readonly _targets: FrameTargets,
                 private readonly _passes: PassEncoder,
-                private readonly _pipelines: PipelineCache,
-                private readonly _bindGroups: BindGroupCache,
-                private readonly _materials: MaterialBinder,
+                _pipelines: PipelineCache,
+                _bindGroups: BindGroupCache,
+                _materials: MaterialBinder,
                 private readonly _projection: ViewProjection,
                 private readonly _temporal: TemporalPasses,
                 private readonly _clouds: CloudSubsystem,
@@ -117,6 +155,8 @@ export class ForwardPass {
     /** True while the transparent queue runs after this frame's depth/colour snapshots. */
     public sceneBuffersLive = false;
 
+    /** The opaque queues' order when `sortOpaque` is on; its records are reused frame to frame. */
+    private readonly _opaqueSort = new ForwardOpaqueSort<ModelNode>();
     /** Scratch for the per-draw probe lighting (`_renderModel`). */
     private readonly _probeSH = new Float32Array(36);
     private readonly _probeCentre = vec3.create();
@@ -159,6 +199,8 @@ export class ForwardPass {
                 ((node as any).isGizmo ? gizmoNodes : helperNodes).push(node);
                 continue;
             }
+            // On render layers this view does not draw: not in it, selected or not (Visibility.layerHidden).
+            if (this._visibility.layerHidden(node)) continue;
             // A selected node bypasses the frustum test below, as `_forwardPass` also does: the
             // outline mask re-draws it, and its silhouette must not vanish off-screen.
             const selected = this._host.selectedNodeIds.has(node.id);
@@ -186,7 +228,7 @@ export class ForwardPass {
                             || gizmoNodes.length > 0 || helperNodes.length > 0 || forwardFoliage;
         if (needForward) {
             this._lighting.resetForwardLighting(scene);
-            for (const light of scene.lights) this._lighting.setDirectionalOnForward(light);
+            this._lighting.setSunOnForward(this._view.sun);
             this._lighting.bindShadowsToForwardShaders();
             this._lighting.bindEnvToForwardShaders(scene);
         }
@@ -194,7 +236,6 @@ export class ForwardPass {
         // Sky fills the background; a baked atmosphere cubemap takes precedence over a static skybox.
         // Thumbnails skip every background draw — they want a transparent one. The sky pipelines write
         // no depth: the sky must stay at the clear depth for the depth-reading passes.
-        const skyAtmo = scene.skyAtmosphere;
         this._passes.scope('sky');
         if (!this._host.thumbnailMode && this._host.passEnabled['sky']) {
             const skyPass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'sky', false,
@@ -215,6 +256,8 @@ export class ForwardPass {
         // against the deferred opaque geometry (whose depth was blitted into the scene FBO).
         this._passes.scope('forwardOpaque');
         this.forwardDepthWrite = true;
+        // Every entry is a regular opaque: a selected transparent model went to the transparent queue.
+        this._sortOpaque(opaqueForwardQueue, opaqueForwardQueue.length);
         this._runForwardQueue('forwardOpaque', opaqueForwardQueue);
         if (forwardFoliage) {
             const foliagePass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'foliage.forward', false,
@@ -282,9 +325,17 @@ export class ForwardPass {
         // Transparent models: back-to-front, depth-tested against opaque, no depth writes. Thumbnails
         // are the exception — their coverage alpha comes from the scene depth, so they must write it.
         this.forwardDepthWrite = this._host.thumbnailMode;
-        this._runTransparents(scene, this._host.passEnabled['transparent'] !== false ? transparentQueue : [], fluidVolumes);
+        // Gaussian Splats among them, far to near with the glass and the smoke (render/splats.ts).
+        const splats = this._host.passEnabled['splats'] !== false ? this._sys.splats.visibleNodes(scene) : [];
+        // Volume Scans among them too (render/volumeScans.ts).
+        const volumeScans = this._host.passEnabled['volumeScans'] !== false ? this._sys.volumeScans.visibleNodes(scene) : [];
+        this._runTransparents(scene, this._host.passEnabled['transparent'] !== false ? transparentQueue : [], fluidVolumes, splats, volumeScans);
         this.forwardDepthWrite = true;
         this.sceneBuffersLive = false;
+
+        // Element Models' edges: their ghosts' outlines and the Shaded with edges look, one pixel wide, over the
+        // transparents (a ghost's faint fill is among them) and under the particles (render/elementEdges.ts).
+        if (this._passes.beginPass('elementEdges')) this._sys.elementEdges.render(scene);
 
         // GPU particles: after the transparents (and so after TAA — they never enter history), depth
         // tested against the opaque scene, soft-faded against its depth snapshot. Alpha and cut-out
@@ -304,7 +355,9 @@ export class ForwardPass {
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
         // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree,
-        // or the parts Studio selected, and the part under its pointer.
+        // or the parts Studio selected, and the part under its pointer. Not in the camera preview card, which shows
+        // the application's picture (FrameView.feed).
+        if (this._view.feed) return;
         const selection = this._sys.overlays.selectionToDraw(scene);
         this._passes.scope('outlineMask');
         this._sys.overlays.renderSelectionMask(selection.primary, selection.others, selection.hover);
@@ -358,7 +411,6 @@ export class ForwardPass {
         // Sky background, written with no depth: the sky renders at NDC z = w and interpolation error
         // would write some pixels a hair below 1.0, breaking the "depth == 1.0 means sky" contract
         // of the depth-reading passes (god rays, screen materials).
-        const fwdAtmo = scene.skyAtmosphere;
         if (!this._host.thumbnailMode) {
             const skyPass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'sky', false,
                                                       undefined, false);
@@ -384,6 +436,8 @@ export class ForwardPass {
             if (isEditorOnlyNode(node)) {
                 ((node as any).isGizmo ? gizmoNodes : helperNodes).push(node);
             }
+            // On render layers this view does not draw: not in it, selected or not (Visibility.layerHidden).
+            else if (this._visibility.layerHidden(node)) continue;
             // Check if this node is selected
             else if (this._host.selectedNodeIds.has(node.id)) {
                 selectedNodes.push(node);
@@ -399,10 +453,14 @@ export class ForwardPass {
         // The selected objects draw normally, right after the opaque ones and regardless of culling or
         // transparency (the outline itself is drawn by the mask pass below). Appended to the same queue
         // rather than run as a second pass, which is what they were: same order, one pass.
+        // Only the regular opaques are sorted: the selected tail keeps its place after them.
+        this._sortOpaque(opaqueDrawQueue, opaqueDrawQueue.length);
         for (const node of selectedNodes) if (node.visible && !node.shadowOnly) opaqueDrawQueue.push(node);
 
         this.forwardDepthWrite = true;
         this._runForwardQueue('forwardOpaque', opaqueDrawQueue);
+        // Point clouds, unlit and depth-written like the opaques (no G-buffer here, so no eye-dome lighting).
+        if (this._sys.pointClouds.hasPoints && this._passes.beginPass('pointClouds')) this._sys.pointClouds.forwardPass();
 
         // Snapshot the opaque depth for the post-processing passes (god rays, screen materials)
         // that sample it after this pipeline finishes.
@@ -427,7 +485,8 @@ export class ForwardPass {
         // `forwardDepthWrite` alone is deliberate, not an omission. This pipeline has no height fog, water or
         // smoke volumes.
         this._buildTransparentFog({ sky: null, froxels, underwater: null });
-        this._runTransparents(scene, transparentDrawQueue, []);
+        this._runTransparents(scene, transparentDrawQueue, [], this._host.passEnabled['splats'] !== false ? this._sys.splats.visibleNodes(scene) : [],
+                              this._host.passEnabled['volumeScans'] !== false ? this._sys.volumeScans.visibleNodes(scene) : []);
         this.sceneBuffersLive = false;
 
         // GPU particles, as in the deferred overlay.
@@ -442,7 +501,8 @@ export class ForwardPass {
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
         // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree,
-        // or the parts Studio selected, and the part under its pointer.
+        // or the parts Studio selected, and the part under its pointer. Not in the camera preview card (FrameView.feed).
+        if (this._view.feed) return;
         const selection = this._sys.overlays.selectionToDraw(scene);
         this._sys.overlays.renderSelectionMask(selection.primary, selection.others, selection.hover);
     }
@@ -462,7 +522,8 @@ export class ForwardPass {
      * refracting ones read (render/transparentPlan.ts). Each model fogs itself with this frame's fog
      * (render/transparentFog.ts). `queue` is sorted here; `volumes` come far to near (FluidVolumePasses.visibleVolumes).
      */
-    private _runTransparents(scene: Scene, queue: ModelNode[], volumes: readonly FluidVolumeNode[]): void {
+    private _runTransparents(scene: Scene, queue: ModelNode[], volumes: readonly FluidVolumeNode[],
+                             splats: readonly SplatNode[] = [], volumeScans: readonly VolumeScanNode[] = []): void {
         const camPos = this._view.camera.position;
         const depthKey = new Map<ModelNode, number>();
         // By the centre of what each one draws, as the opaque G-buffer sorts (GeometryPass), not by its origin: an
@@ -479,7 +540,16 @@ export class ForwardPass {
                 backFacesFirst: materials.some(drawsBackFacesFirst),
             };
         });
-        const volumeItems: PlanVolume[] = volumes.map(v => ({ distance: vec3.squaredDistance(camPos, v.worldPosition) }));
+        // The smoke volumes and the splat captures are one list for the plan, far to near: each is drawn whole, between
+        // the transparent models in front of it and behind it.
+        const extras: { distance: number; volume?: FluidVolumeNode; splats?: SplatNode; volumeScan?: VolumeScanNode }[] = [
+            ...volumes.map(v => ({ distance: vec3.squaredDistance(camPos, v.worldPosition), volume: v })),
+            ...splats.map(s => ({ distance: vec3.squaredDistance(camPos, s.getBoundingSphere().center), splats: s })),
+            ...volumeScans.map(s => ({ distance: vec3.squaredDistance(camPos, s.getBoundingSphere().center), volumeScan: s })),
+        ];
+        // Stable: two volumes at one distance keep the order FluidVolumePasses gave them.
+        if (splats.length > 0 || volumeScans.length > 0) extras.sort((a, b) => b.distance - a.distance);
+        const volumeItems: PlanVolume[] = extras.map(e => ({ distance: e.distance }));
         const steps = planTransparentSteps(items, volumeItems, this._host.thumbnailMode ? 0 : MAX_SCENE_SNAPSHOTS);
 
         this.sceneBuffersLive = !this._host.thumbnailMode;
@@ -492,8 +562,27 @@ export class ForwardPass {
                 this._passes.scope('transparent');
                 this._runForwardQueue('transparent', step.from === 0 && step.to === queue.length ? queue : queue.slice(step.from, step.to), step.faces);
             } else if (step.kind === 'fluids') {
-                this._passes.scope('fluidVolumes');
-                this._fluids.renderFluidVolumes(scene, step.volumes.map(i => volumes[i]));
+                // Runs of one kind: smoke volumes batch together, splat captures draw in one pass.
+                let run: number[] = [];
+                const flush = () => {
+                    if (run.length === 0) return;
+                    if (extras[run[0]].volume) {
+                        this._passes.scope('fluidVolumes');
+                        this._fluids.renderFluidVolumes(scene, run.map(i => extras[i].volume!));
+                    } else if (extras[run[0]].volumeScan) {
+                        this._passes.scope('volumeScans');
+                        this._sys.volumeScans.drawNodes(run.map(i => extras[i].volumeScan!));
+                    } else {
+                        this._passes.scope('splats');
+                        this._sys.splats.drawNodes(run.map(i => extras[i].splats!));
+                    }
+                    run = [];
+                };
+                for (const i of step.volumes) {
+                    if (run.length > 0 && extraKind(extras[run[0]]) !== extraKind(extras[i])) flush();
+                    run.push(i);
+                }
+                flush();
             } else {
                 this._snapshotSceneColor(step.mips);
             }
@@ -507,6 +596,13 @@ export class ForwardPass {
      * INTO the scene buffer deferred lighting already filled, so a clear here erases the frame. Empty
      * queues open nothing. Terrain and custom materials still draw immediately inside this pass.
      */
+    /** Order `queue[0 .. count)` by program, material and depth, when the host asks for it. */
+    private _sortOpaque(queue: ModelNode[], count: number): void {
+        if (!this._host.sortOpaque) return;
+        const camera = this._view.camera;
+        this._opaqueSort.sort(queue, count, camera.position, camera.far, sortShader);
+    }
+
     private _runForwardQueue(label: string, queue: ModelNode[], faces: PlanFaces = 'both'): void {
         if (queue.length === 0) return;
         const pass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, label, false, undefined, false);
@@ -554,15 +650,7 @@ export class ForwardPass {
         
         // Use appropriate shader based on model type and material. Terrain is deferred-only in the main
         // pipeline; in this forward path (light-probe capture) it uses the forward-lit terrain variant.
-        let shaderType: string = node.model.material.type === 'terrain' ? 'terrainForward' : node.model.material.type;
-        if (isAnimatedModel) shaderType = FORWARD_SKINNED[shaderType] ?? shaderType;
-        // A constant, not `shaderType + 'Pom'`: a string built per draw is hashed afresh by every
-        // name-keyed lookup after it.
-        const pom = FORWARD_POM[shaderType];
-        if (pom && usesParallax(node.model.materials)) shaderType = pom;
-        // A material EXTRA on any submesh: the variant with them compiled in (chunks/materialExtras.wgsl).
-        const extras = FORWARD_EXTRAS[shaderType];
-        if (extras && usesExtras(node.model.materials)) shaderType = extras;
+        const shaderType = forwardShaderType(node);
 
         // Decided BEFORE the program is bound, because the pipeline binds it: on the RHI path
         // `pipeline.apply()` is what calls into ShaderManager, and binding here as well would just be

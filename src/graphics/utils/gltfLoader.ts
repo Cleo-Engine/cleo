@@ -177,8 +177,12 @@ function windOf(m: GLTFMaterial): WindConfig | undefined {
 interface GLTFTexture {
     sampler?: number;
     source?: number;
-    /** Image formats a browser decodes natively; the core `source` is then an optional fallback. */
-    extensions?: { EXT_texture_webp?: { source: number }; EXT_texture_avif?: { source: number } };
+    /**
+     * Alternative images. WebP and AVIF a browser decodes natively, so they win over the core `source`, which is then
+     * an optional fallback. A KTX2 (KHR_texture_basisu) is taken only when there is nothing else: the texture manager
+     * has to transcode it to a PNG first, and a PNG or JPEG fallback is the image as authored.
+     */
+    extensions?: { EXT_texture_webp?: { source: number }; EXT_texture_avif?: { source: number }; KHR_texture_basisu?: { source: number } };
 }
 
 interface GLTFImage {
@@ -384,6 +388,8 @@ interface MeshInstance {
     bone?: { node: number; name?: string; offset: number[] };
     /** The node's own morph weights, which override the mesh's. */
     weights?: number[];
+    /** The node's `extras`: what the file says of it besides its mesh (an asset id, a tag). */
+    extras?: Record<string, unknown>;
 }
 
 export interface GltfGeometryDescriptor {
@@ -415,6 +421,11 @@ export interface GltfMeshDescriptor {
     skinIndex?: number;
     /** The primitive's morphs and their default weights by name; animated mode only. */
     morph?: { targets: MorphTargets; defaults: Record<string, number> };
+    /**
+     * The `extras` of the node drawing it: what a file says of a part besides its mesh (an asset id, a tag, a sensor's
+     * name). Studio keeps its plain values as the part's variables, so a Data Binding can match on them.
+     */
+    extras?: Record<string, unknown>;
 }
 
 /** Everything a glTF yields that needs no GL context. See `GLTFLoader.parseDescriptorsFromFiles`. */
@@ -560,9 +571,10 @@ export class GLTFLoader {
         }
     }
 
-    // The image a texture samples: a browser-decodable extension source first, else the core one.
-    private static textureSource(texture: GLTFTexture): number | undefined {
-        return texture.extensions?.EXT_texture_webp?.source ?? texture.extensions?.EXT_texture_avif?.source ?? texture.source;
+    // The image a texture samples: a browser-decodable extension source first, else the core one, else a KTX2.
+    static textureSource(texture: GLTFTexture): number | undefined {
+        const ext = texture.extensions;
+        return ext?.EXT_texture_webp?.source ?? ext?.EXT_texture_avif?.source ?? texture.source ?? ext?.KHR_texture_basisu?.source;
     }
 
     // Split a binary glTF into its JSON (→ this.gltf) and BIN chunk (→ this.glbBin).
@@ -1160,6 +1172,7 @@ export class GLTFLoader {
                         materialIndex: materialSlot(primitive.material),
                         transform: instance.transform,
                         ...(instance.bone ? { bone: instance.bone } : {}),
+                        ...(instance.extras ? { extras: instance.extras } : {}),
                     };
 
                     if (animated && primitive.attributes.JOINTS_0 !== undefined && primitive.attributes.WEIGHTS_0 !== undefined) {
@@ -1268,24 +1281,6 @@ export class GLTFLoader {
         return [...out];
     }
 
-    // Resolve a glTF texture reference to a TextureManager id: bufferView images, data URIs, uploaded
-    // files and external paths.
-    private loadTexture(textureIndex: number): string | undefined {
-        if (!this.gltf.textures || !this.gltf.images) return undefined;
-
-        const texture = this.gltf.textures[textureIndex];
-        const source = texture && GLTFLoader.textureSource(texture);
-        if (source === undefined) return undefined;
-
-        const image = this.gltf.images[source];
-        // Key on the image's SOURCE, so each underlying image is decoded and uploaded exactly once.
-        const cacheKey = image.uri !== undefined ? `uri:${image.uri}` : `bv:${image.bufferView}`;
-        if (this.textureIdCache.has(cacheKey)) return this.textureIdCache.get(cacheKey);
-        const id = this.resolveTexture(image);
-        this.textureIdCache.set(cacheKey, id);
-        return id;
-    }
-
     private resolveTexture(image: GLTFImage): string | undefined {
         const cfg = { wrapping: 'repeat' as const };
 
@@ -1373,6 +1368,7 @@ export class GLTFLoader {
                         } : undefined,
                         ...(mirror ? { mirror: true } : {}),
                         ...(Array.isArray(node.weights) ? { weights: node.weights } : {}),
+                        ...(node.extras && typeof node.extras === 'object' && !Array.isArray(node.extras) ? { extras: node.extras } : {}),
                         skinIndex: node.skin,
                         ...(node.skin === undefined && bone ? {
                             bone: { node: bone.node, name: nodes[bone.node]?.name, offset: Array.from(mat4.multiply(mat4.create(), mat4.invert(mat4.create(), bone.world) ?? mat4.create(), placed)) },
@@ -1442,7 +1438,7 @@ export class GLTFLoader {
         return material;
     }
 
-    /** The texture id of `imageSources[index]`, loaded once per underlying image (as `loadTexture`). */
+    /** The texture id of `imageSources[index]`, loaded once per underlying image. */
     private textureForImage(index: number): string | undefined {
         const image = this.imageRefs[index];
         if (!image) return undefined;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MathUtils } from 'cleo'
+import * as MathUtils from 'cleo/core/math'
 import {
   ALPHA_OUTLINE_MAX_POINTS, TILE_SHAPE_PRESETS, alphaHull, insertShapePoint, orientTileShape, removeShapePoint,
   snapTileShape, tileShapeFromAlpha, tileShapeHull, tileShapeIssue,

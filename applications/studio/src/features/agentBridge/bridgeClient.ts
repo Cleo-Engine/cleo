@@ -12,7 +12,7 @@
 //   - web: a hosted page reads no file. It knocks on the companion's port with no token, and the companion asks
 //     the user whether to let it in (the first time per site). The browser itself asks too (Chrome's local
 //     network permission), so the web link knocks only once the user asked for it: a click on Connect or the
-//     Claude panel, or a site the browser already lets through.
+//     Agent window, or a site the browser already lets through.
 
 import { bridgeMode, COMPANION_PORT, loopbackPermission, type BridgeMode } from './companion'
 
@@ -23,8 +23,41 @@ export interface CommandResult {
   images?: { data: string; mimeType: string }[]
   isError?: boolean
 }
-/** `signal` aborts when the agent cancels the call (the server sends a `cancel` frame for it). */
-export type CommandHandler = (method: string, params: any, signal: AbortSignal) => Promise<CommandResult>
+/**
+ * A long call's sign of life (a download moving, an import's next step): sent to the server as a `progress` frame,
+ * which starts its wait for the answer again, so a call that keeps moving is never given up on as unanswered.
+ */
+export interface CallProgress { message?: string; progress?: number; total?: number }
+export type ProgressReporter = (update: CallProgress) => void
+
+/**
+ * `signal` aborts when the agent cancels the call (the server sends a `cancel` frame for it). `progress` reports the
+ * call is still moving (throttled here: report as often as there is news).
+ */
+export type CommandHandler = (method: string, params: any, signal: AbortSignal, progress: ProgressReporter) => Promise<CommandResult>
+
+/** The most often a call's progress goes to the server. */
+export const PROGRESS_EVERY_MS = 1000
+
+/**
+ * A reporter that sends at most one frame every `everyMs` (`send` given the newest update; the first at once), and
+ * none once `done()` says the call answered. Pure, for the tests.
+ */
+export function throttledProgress(send: (update: CallProgress) => void, everyMs: number = PROGRESS_EVERY_MS,
+                                  now: () => number = () => Date.now()): { report: ProgressReporter; done: () => void } {
+  let last = -Infinity
+  let finished = false
+  return {
+    report: update => {
+      if (finished) return
+      const t = now()
+      if (t - last < everyMs) return
+      last = t
+      send(update)
+    },
+    done: () => { finished = true },
+  }
+}
 
 export type BridgeState =
   /** Turned off by the user (or a build that cannot link). */
@@ -55,7 +88,7 @@ export interface BridgeStatus {
   state: BridgeState
   /** Bumped on every new connection, so a listener can tell a reconnect from a re-render. */
   link: number
-  /** What the server offers beyond tool calls: 'terminal' when it is the agent host (the Claude panel's backend). */
+  /** What the server offers beyond tool calls: 'terminal' when it is the agent host (the Agent window's backend); 'agents' when it hosts more than Claude Code. */
   capabilities: string[]
   /** What this link was allowed (protocol 2); null from an older host, which allows a token link everything. */
   grant: BridgeGrant | null
@@ -101,7 +134,7 @@ export interface HelloClient {
   origin: string
   desktop: boolean
   project: { id: string | null; name: string | null }
-  /** What this Studio would like beyond tool calls: 'terminal' while the Claude Code addon is on. */
+  /** What this Studio would like beyond tool calls: 'terminal' while an agent addon (Claude Code, Codex) is on. */
   want?: string[]
 }
 
@@ -174,7 +207,7 @@ class AgentBridgeClient {
 
   // --- terminal channel ----------------------------------------------------------------------------------
 
-  /** Events from the Claude Code the agent host runs for Studio (applications/mcp/src/terminal.mjs). */
+  /** Events from the agents the agent host runs for Studio (applications/mcp/src/terminal.mjs), each naming its agent. */
   onTermEvent(cb: (event: any) => void): () => void {
     this.termListeners.add(cb)
     return () => { this.termListeners.delete(cb) }
@@ -189,7 +222,7 @@ class AgentBridgeClient {
   }
 
   /**
-   * Ask the companion for the terminal on a link the user allowed without it (the Claude panel opened): it puts
+   * Ask the companion for the terminal on a link the user allowed without it (the Agent window opened): it puts
    * the question to the user, and the answer comes back as a new grant. False when there is nothing to ask.
    */
   askTerminal(): boolean {
@@ -221,7 +254,7 @@ class AgentBridgeClient {
     this.schedule(0)
   }
 
-  /** Close the link and stop looking for a host: the Claude panel closed (AgentBridgeHost), or Studio did. */
+  /** Close the link and stop looking for a host: the MCP server addon went off (AgentBridgeHost), or Studio did. */
   stop() {
     this.running = false
     if (this.timer !== null) { window.clearTimeout(this.timer); this.timer = null }
@@ -302,7 +335,7 @@ class AgentBridgeClient {
     }
     if (!this.armed && !(await this.mayKnockUnasked())) {
       if (this.status.state !== 'idle') this.set({ state: 'idle', server: null })
-      return  // Connect (or the Claude panel) arms it and polls again
+      return  // Connect (or the Agent window) arms it and polls again
     }
     if (!this.running || this.socket) return
     const found: Discovery = { port: COMPANION_PORT, token: null }
@@ -433,16 +466,27 @@ class AgentBridgeClient {
     const activity = { method, startedAt: Date.now() }
     this.inflight.push(activity)
     this.set({ activity })
+    // A sign of life for the server's wait (a download that keeps moving is never given up on); a server older than
+    // the frame ignores it.
+    const progress = throttledProgress(update => {
+      if (socket.readyState !== WebSocket.OPEN) return
+      const frame: Record<string, unknown> = { type: 'progress', id }
+      if (update.message) frame.message = update.message
+      if (typeof update.progress === 'number' && Number.isFinite(update.progress)) frame.progress = update.progress
+      if (typeof update.total === 'number' && Number.isFinite(update.total) && update.total > 0) frame.total = update.total
+      socket.send(JSON.stringify(frame))
+    })
     let reply: object
     try {
       if (!this.handler) throw new Error('Studio is still starting up; try again in a moment.')
-      reply = { type: 'result', id, ok: true, result: await this.handler(method, params, signal) }
+      reply = { type: 'result', id, ok: true, result: await this.handler(method, params, signal, progress.report) }
       this.set({ lastError: null })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       reply = { type: 'result', id, ok: false, error: { message } }
       this.set({ lastError: message })
     }
+    progress.done()
     this.controllers.delete(id)
     this.inflight.splice(this.inflight.indexOf(activity), 1)
     this.set({ activity: this.inflight.at(-1) ?? null, calls: this.status.calls + 1, lastMethod: method })

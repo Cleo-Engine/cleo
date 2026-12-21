@@ -43,8 +43,33 @@ function schedule() {
   if (!frame) frame = requestAnimationFrame(publish);
 }
 
+/** `entry` as the console shows it: an error argument as its message and where it was thrown from. */
+function consoleEntry(entry: LogEntry): ConsoleEntry {
+  const data = entry.data.some(d => d instanceof Error) ? entry.data.map(d => (d instanceof Error ? errorText(d) : d)) : entry.data;
+  return { ...entry, data, search: searchText(data) };
+}
+
+/** The first frames of a stack shown: where it was thrown from, without the page's address before each file. */
+const STACK_FRAMES = 8;
+
+/**
+ * An error as text: `TypeError: message`, then the first frames of its stack, each file named from its package or
+ * source folder (`src/graphics/render/passEncoder.ts:348:14`). An error's message alone says what went wrong but not
+ * where, and a copied row is often all there is to go on.
+ */
+export function errorText(error: Error): string {
+  const head = `${error.name}: ${error.message}`;
+  const lines = (error.stack ?? '').split('\n').map(l => l.trim()).filter(Boolean);
+  if (lines[0]?.startsWith(error.name)) lines.shift();
+  const frames = lines.slice(0, STACK_FRAMES).map(l => '  ' + l
+    .replace(/[a-z]+:\/\/[^/\s)]+\/(?:@fs\/)?/gi, '')
+    .replace(/\?[a-z]=[\w.-]+(?=:\d)/gi, '')
+    .replace(/[^\s(@]*?\/((?:src|applications|node_modules)\/)/g, '$1'));
+  return frames.length ? `${head}\n${frames.join('\n')}` : head;
+}
+
 function ingest(entry: LogEntry) {
-  buffer.push({ ...entry, search: searchText(entry.data) });
+  buffer.push(consoleEntry(entry));
   if (buffer.length > MAX_LOGS) buffer.splice(0, buffer.length - MAX_LOGS);
   schedule();
 }
@@ -54,7 +79,7 @@ function ingest(entry: LogEntry) {
 function update(entry: LogEntry) {
   for (let i = buffer.length - 1; i >= 0; i--) {
     if (buffer[i].flushKey === entry.flushKey) {
-      buffer[i] = { ...entry, search: searchText(entry.data) };
+      buffer[i] = consoleEntry(entry);
       schedule();
       return;
     }
@@ -96,7 +121,7 @@ export function attachLogStore() {
   attached = true;
 
   // Seed the backlog: the engine logs "Engine Ready" & friends long before the panel mounts.
-  buffer = Logger.logs.map((entry) => ({ ...entry, search: searchText(entry.data) }));
+  buffer = Logger.logs.map(consoleEntry);
 
   CleoEngine.eventEmitter.on('LOG', ingest);
   CleoEngine.eventEmitter.on('LOG_UPDATE', update);

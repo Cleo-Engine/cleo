@@ -172,13 +172,15 @@ struct PBRMaterial {
     specularAA: i32,
     /**
      * Texture mapping — chunks/uvProjection.wgsl. Tiling u/v and offset u/v (every mode); projection
-     * 0 mesh uv / 1 box / 2 triplanar; space 0 object / 1 world; metres per repeat; triplanar sharpness.
+     * 0 mesh uv / 1 box / 2 triplanar; space 0 object / 1 world; metres per repeat; triplanar sharpness;
+     * anti-tiling strength (0 off .. 1, projections only).
      */
     uvTransform: vec4<f32>,
     uvProjection: i32,
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+    uvAntiTiling: f32,
     /**
      * glTF's rule for the scalars and their maps: 1, a bound map is MULTIPLIED by its scalar (metallic x B,
      * roughness x G); 0, it replaces it, the rule older materials were made under (Material.PBR `factorsScaleMaps`).
@@ -197,7 +199,7 @@ struct PBRMaterial {
 /** This material's mapping settings, for chunks/uvProjection.wgsl. */
 fn materialUv() -> UvParams {
     return UvParams(u_material.uvTransform, u_material.uvProjection, u_material.uvSpace,
-                    u_material.uvWorldSize, u_material.uvBlend);
+                    u_material.uvWorldSize, u_material.uvBlend, u_material.uvAntiTiling);
 }
 
 struct ForwardLighting {
@@ -325,13 +327,14 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     // The hit's window depth: the rasterised one unless the march moves it (the `pom` variant only).
     var pomDepth = in.position.z;
     // A height map IS the request — there is no separate switch. Not on triplanar: three blended
-    // charts have no single surface for a ray to march.
+    // charts have no single surface for a ray to march. Nor anti-tiled: the colour blends two offset
+    // reads, which one marched height field cannot follow (programVariants.ts usesParallax).
     //
     // Compiled into the `pom` variants ONLY (programVariants.ts), Studio included: those are the
     // programs that write frag_depth, and writing it costs early-Z for the whole draw, so a material
     // that does not march must never pay for it. The base and `flat` programs take the #else.
 #if CLEO_POM
-    if (u_material.hasDisplacementMap != 0 && su.mode != UV_TRIPLANAR) {
+    if (u_material.hasDisplacementMap != 0 && su.mode != UV_TRIPLANAR && !su.antiTiled) {
         let invert = u_material.invertHeight != 0;
         let dims = vec2<f32>(textureDimensions(u_material_displacementMap_texture, 0));
         // One LOD, hoisted: the fade, the step count and every fetch in both marches read it, so they
@@ -409,6 +412,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
 #endif
 
     var albedo = u_material.baseColor;
+#if CLEO_ELEMENT == 1
+    // An Element Model batch's glass: each element in its own colour (chunks/elementState.wgsl).
+    albedo = in.elementLook.rgb;
+#endif
     var baseAlpha = 1.0;
     if (u_material.hasBaseColorTexture != 0) {
         let texel = sampleSurface(u_material_baseColorTexture_texture, u_material_baseColorTexture_sampler, su, uv);
@@ -659,6 +666,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
 
     // Emission (sRGB-decoded map). Output stays LINEAR HDR — tonemap and gamma happen at the present.
     var emission = u_material.emissiveFactor * u_material.emissiveIntensity;
+#if CLEO_ELEMENT == 1
+    emission += ELEMENT_HIGHLIGHT_EMISSIVE * in.elementLook.a;
+#endif
     if (u_material.hasEmissiveMap != 0) {
         emission *= toLinear(sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, uv).rgb);
     }

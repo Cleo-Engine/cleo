@@ -6,7 +6,7 @@ import type { BundleData } from '../src/utils/bundle';
 import type { LocalState } from '../src/utils/bundleMerge';
 import { buildSoundSampleAsset } from '../src/utils/soundSamples';
 import { buildAudioSourceAsset } from '../src/utils/audioSources';
-import { defaultEffect } from 'cleo';
+import { defaultEffect } from 'cleo/audio/soundSettings';
 
 /**
  * The audio half of the bundle contract, and the one place the audio split DIVERGES from images/textures.

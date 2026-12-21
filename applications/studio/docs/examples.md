@@ -47,9 +47,9 @@ latest one: the desktop updater reads the latest release.
 By hand (`gh auth login`, or a `GITHUB_TOKEN` with contents: write):
 
 ```
-npm run examples:fetch valley              # its data, from the example-data release
-npm run examples:release -- valley         # build its zip into build/examples-release, merged into the live index
-npm run examples:release -- valley --publish
+npm run examples:fetch sciviz              # its data, from the example-data release
+npm run examples:release -- sciviz         # build its zip into build/examples-release, merged into the live index
+npm run examples:release -- sciviz --publish
 ```
 
 ## The local gallery (dev)

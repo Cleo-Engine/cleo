@@ -1,4 +1,4 @@
-import { Logger, SaveGame, UI, UIRootNode } from 'cleo'
+import { Logger, Saves, UI, UIRootNode } from 'cleo'
 import type { UINode } from 'cleo'
 import { attribute, child, eventListener, onAction } from 'cleo/decorators'
 
@@ -36,17 +36,17 @@ export default class DuskTitle extends UIRootNode {
 
   async onStart() {
     // Loaded (Continue, or the editor's Play from save), already past this screen, or nowhere to save to.
-    if (!SaveGame.available || SaveGame.loadedFrom || SaveGame.has('started')) return
+    if (!Saves.available || Saves.loadedFrom || Saves.has('started')) return
     let saved = false
-    try { saved = await SaveGame.exists(this.slot) } catch { saved = false }
-    if (!saved) { SaveGame.set('started', true); return }
+    try { saved = await Saves.exists(this.slot) } catch { saved = false }
+    if (!saved) { Saves.set('started', true); return }
     this.open()
   }
 
   public open(): void {
     // Jump and Dash are the Gameplay map's, and the on-screen buttons that press them sit under the title:
     // both stay on. A screen's script runs while the game is paused, so the shortcuts below are heard.
-    UI.screens.push(this, { pausesGame: true, freesCursor: true, blocksGameInput: false, blocksBelow: false })
+    UI.screens.push(this, { pausesApp: true, freesCursor: true, blocksAppInput: false, blocksBelow: false })
     // The card rises into place as it fades in.
     const card = this._card
     if (card) {
@@ -69,7 +69,7 @@ export default class DuskTitle extends UIRootNode {
   private _continue(): void {
     if (!this.isOpen) return
     this.close()
-    SaveGame.load(this.slot, { loadingScreen: { title: 'Duskwell' } })
+    Saves.load(this.slot, { loadingScreen: { title: 'Duskwell' } })
       .catch(e => Logger.warn(`Continue: ${e?.message ?? e}`, 'Script'))
   }
 
@@ -78,8 +78,8 @@ export default class DuskTitle extends UIRootNode {
   private _newGame(): void {
     if (!this.isOpen) return
     // The lamps, pickups and moves of the last game stay in its save (slot `auto`) until a lamp saves over it.
-    SaveGame.newGame()
-    SaveGame.set('started', true)
+    Saves.startOver()
+    Saves.set('started', true)
     this.close()
   }
 }

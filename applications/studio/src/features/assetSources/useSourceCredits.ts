@@ -8,9 +8,9 @@ import { publishedStartScene, shipsScene } from '../publish/publishChoices'
 import { shippedIdsFromGraph, sourceCredits, type SourceCredit } from './credits'
 
 // The project's credits as Studio shows them before a publish (the Publish window's checks, Project ▸ Credits):
-// every downloaded asset, marked by whether the game would ship it, read from the asset graph over the scenes
-// that ship (Options ▸ Project ▸ Published game) and every template (a publish bakes them all). The publish itself
-// writes CREDITS.txt from the built game's data (credits.ts collectPublishedAssetIds), which is exact.
+// every downloaded asset, marked by whether the application would ship it, read from the asset graph over the scenes
+// that ship (Options ▸ Project ▸ Publishing) and every template (a publish bakes them all). The publish
+// itself writes CREDITS.txt from the built application's data (credits.ts collectPublishedAssetIds), which is exact.
 
 export function useSourceCredits(): SourceCredit[] {
   const { models, materials, textures, sceneList, mainSceneId, projectSettings } = useCleoEngine()

@@ -59,6 +59,8 @@ export interface ClusterView {
     fovY: number;
     /** Width / height. */
     aspect: number;
+    /** A lens shift's offset of the frustum in NDC (Camera.projectionShift), x and y. Absent = centred. */
+    shift?: [number, number];
 }
 
 /**
@@ -270,6 +272,8 @@ export function buildClusters(lights: readonly ClusterLight[], camera: ClusterVi
     const [zScale, zBias] = clusterDepthScaleBias(camera.near, camera.far, grid.z);
     const tanY = Math.tan(camera.fovY * 0.5);
     const tanX = tanY * camera.aspect;
+    // A shifted frustum draws view direction d at NDC d / tan - shift.
+    const shiftX = camera.shift?.[0] ?? 0, shiftY = camera.shift?.[1] ?? 0;
     const v = camera.view;
 
     // --- pass 1: project each light, and count what each cluster owes ----------------------------
@@ -298,15 +302,15 @@ export function buildClusters(lights: readonly ClusterLight[], camera: ClusterVi
         _ranges[base + 5] = clusterSliceOf(Math.min(camera.far, depth + radius), zScale, zBias, grid.z);
 
         if (sphereAxisExtent(vx, depth, radius, tanX, _extent)) {
-            _ranges[base] = tileOf(_extent[0], grid.x);
-            _ranges[base + 1] = tileOf(_extent[1], grid.x);
+            _ranges[base] = tileOf(_extent[0] - shiftX, grid.x);
+            _ranges[base + 1] = tileOf(_extent[1] - shiftX, grid.x);
         } else {
             _ranges[base] = 0;
             _ranges[base + 1] = grid.x - 1;
         }
         if (sphereAxisExtent(vy, depth, radius, tanY, _extent)) {
-            _ranges[base + 2] = tileOf(_extent[0], grid.y);
-            _ranges[base + 3] = tileOf(_extent[1], grid.y);
+            _ranges[base + 2] = tileOf(_extent[0] - shiftY, grid.y);
+            _ranges[base + 3] = tileOf(_extent[1] - shiftY, grid.y);
         } else {
             _ranges[base + 2] = 0;
             _ranges[base + 3] = grid.y - 1;

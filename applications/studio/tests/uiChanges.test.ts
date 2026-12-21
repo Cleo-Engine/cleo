@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { Node, Scene, UIRootNode, UIPanelNode, UITextNode } from 'cleo'
 import type { SceneChange } from 'cleo'
-import { changeTouchesUI, subtreeHasUI } from '../src/features/gameUi/uiChanges'
-import { needsMeasure } from '../src/features/gameUi/uiSync'
+import { changeTouchesUI, subtreeHasUI } from '../src/features/ui/uiChanges'
+import { needsMeasure } from '../src/features/ui/uiSync'
 
 // The UI layer re-renders its whole element tree, then rewrites every element, on a scene change it cannot tell
 // apart from any other. Every projectile spawned in Play used to do that. Only changes that reach the UI count now.

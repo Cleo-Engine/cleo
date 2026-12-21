@@ -7,7 +7,7 @@ import { hashAsset } from '../src/utils/assetHash';
 import { toJsonText, parseJsonText, isLfsPointerBytes } from '../src/utils/folder/jsonText';
 import {
   encodeSegment, decodeSegment, relOfVfsPath, vfsPathOfRel, kindOfFileName, blobRel, hashOfBlobRel, roleOfRel,
-  bakeRel, bakeIdOfRel, isSafeScriptSegment,
+  bakeRel, bakeIdOfRel, isSafeScriptSegment, scanRel, scanOfRel,
 } from '../src/utils/folder/layout';
 import { parseMeta, metaText, recordWithFileSlot, recordWithFile } from '../src/utils/folder/meta';
 import { encodeAsset, decodeAsset, readAssetJson, BLOB_MIN_BYTES } from '../src/utils/folder/codec';
@@ -112,13 +112,18 @@ describe('layout', () => {
     expect(kindOfFileName('README.md')).toBe(null);
     expect(kindOfFileName('bg_01_background_png')).toBe(null);
   });
-  it('names blobs and bakes, and recognises them', () => {
+  it('names blobs, bakes and scans, and recognises them', () => {
     const h = 'ab' + '0'.repeat(62);
     expect(blobRel(h)).toBe(`Blobs/ab/${h}.bin`);
     expect(hashOfBlobRel(blobRel(h))).toBe(h);
     expect(hashOfBlobRel(`Blobs/cd/${h}.bin`)).toBe(null);
     expect(roleOfRel(blobRel(h))).toBe('blob');
     expect(bakeIdOfRel(bakeRel('gi:1'))).toBe('gi:1');
+    // A scan's payload beside them, named by its asset and kind (its record is an asset file in Assets/).
+    expect(scanRel('p1', 'pointCloud')).toBe('Scans/p1.cgpts');
+    expect(scanOfRel(scanRel('s:1', 'splats'))).toEqual({ id: 's:1', kind: 'splats' });
+    expect(roleOfRel('Scans/p1.cgpts')).toBe('scan');
+    expect(kindOfFileName('Quarry.pointcloud')).toBe('pointCloud');
     expect(roleOfRel('Assets/a.mat.meta')).toBe('meta');
     expect(roleOfRel('package.json')).toBe('other');
   });
@@ -167,6 +172,48 @@ describe('codec', () => {
     expect(hashAsset(out)).toBe(hashAsset(record));
     // The live record was not touched by the packing.
     expect(record.nodeJson.model.geometry.positions).toBe(positions);
+  });
+
+  // Studio holds a library's long keyframe runs in typed arrays (animationStore.ts typedAnimationKeys), only to keep them
+  // off the JavaScript heap. A clip's keys are plain numbers in every file, so the typed form must write the very same
+  // file, blobs and all, whether a run is past the blob threshold or rides inline, and in a bundle (no threshold).
+  it('writes an animation held in typed arrays exactly as the plain one', async () => {
+    const times = Array.from({ length: 2000 }, (_, i) => Math.fround(i / 30));
+    const rot = Array.from({ length: 8000 }, (_, i) => Math.fround(Math.sin(i)));
+    const doubles = Array.from({ length: 900 }, (_, i) => Math.sin(i) / 3);   // not single precision
+    const short = Array.from({ length: 80 }, (_, i) => Math.fround(i / 7));   // under the blob threshold
+    const plain = {
+      id: 'a1', name: 'Take', sourceSkin: null,
+      clips: [{ name: 'Take', channels: [], samplers: [
+        { input: times, output: rot, interpolation: 'LINEAR' },
+        { input: short, output: doubles, interpolation: 'LINEAR' },
+      ] }],
+    };
+    const typed = structuredClone(plain) as any;
+    const [s0, s1] = typed.clips[0].samplers;
+    s0.input = new Float32Array(times); s0.output = new Float32Array(rot);
+    s1.input = new Float32Array(short); s1.output = new Float64Array(doubles);
+    for (const min of [BLOB_MIN_BYTES, 0]) {
+      const a = await encodeAsset({ kind: 'animation', guid: 'a1', record: plain }, min);
+      const b = await encodeAsset({ kind: 'animation', guid: 'a1', record: typed }, min);
+      expect(b.content).toBe(a.content);
+      expect([...b.blobs.keys()]).toEqual([...a.blobs.keys()]);
+      expect(b.content as string).not.toContain('"t": 1');
+    }
+    expect(hashAsset(typed)).toBe(hashAsset(plain));
+    // And it reads back as the library holds it: long runs typed, the same numbers, writing the same file again.
+    const encoded = await encodeAsset({ kind: 'animation', guid: 'a1', record: plain });
+    const meta = parseMeta(encoded.meta);
+    if (!meta.ok) throw new Error('meta');
+    const decoded = await decodeAsset(meta.meta, encoded.content as string, h => encoded.blobs.get(h));
+    if (!decoded.ok) throw new Error(decoded.message);
+    const [d0, d1] = decoded.record.clips[0].samplers;
+    expect(d0.input).toBeInstanceOf(Float32Array);
+    expect(d1.output).toBeInstanceOf(Float64Array);
+    expect(Array.from(d1.output)).toEqual(doubles);
+    expect(Array.from(d1.input)).toEqual(short);
+    expect(hashAsset(decoded.record)).toBe(hashAsset(plain));
+    expect((await encodeAsset({ kind: 'animation', guid: 'a1', record: decoded.record })).content).toBe(encoded.content);
   });
 
   it('a blob is named by its content, so an unchanged mesh writes nothing new', async () => {

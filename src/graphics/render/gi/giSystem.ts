@@ -42,14 +42,17 @@ import { ModelDraw } from '../modelDraw';
 import {
     GI_AMBIENT_CUBE_FLOATS, MAX_GI_VOLUMES, giAmbientAt, giLightingAt, orderGiVolumes, type GiVolumeCpu,
 } from './giLighting';
-import { GI_TIERS, giProbesPerFrame, giShadowMapSize } from './giSettings';
+import { GI_TIERS, giShadowMapSize } from './giSettings';
 import {
     GiBakeFormatError, GiSignature, decodeGiBake, encodeGiBake, packGiBake, readGiBakeHeader, sameGiSignature,
     unpackGiBake, type GiBake, GI_BAKE_VERSION,
 } from './giBakeFormat';
 import { GiBakeRegistry } from './giBakeRegistry';
+import { GiCaptureMemory, type RememberedCapture } from './giCaptureMemory';
+import { foliageInReach, instancesInReach, reachBox } from './giSignatureScope';
 import { OcclusionMaps, type OcclusionStatus } from './occlusionMaps';
 import { renderNow } from '../renderClock';
+import { lightBakes, resolveBakeSun } from '../viewSun';
 import { decodeRGBE } from '../../shProject';
 import {
     GiSweepState, hashNumbers, isLightJump, nearestUncaptured, needsRelight, needsShadowRender,
@@ -183,9 +186,23 @@ interface VolumeGpu {
      * changes: a sweep ended, a bake landed. What a light probe lit by the volumes (`lightSignature`) watches.
      */
     lightVersion: number;
-    /** A saved bake whose signature has not matched the scene yet (see `_recheckBakes`). */
-    bakeCheck: { bytes: Uint8Array; signature: [number, number]; packed: boolean; version: number; until: number; next: number; late: boolean } | null;
+    /**
+     * What stands in for a capture whose signature has not matched the scene yet (see `_recheckBakes`): the saved bake,
+     * and whether a capture kept from earlier (`GiSystem._memory`) is waiting to be checked too.
+     */
+    bakeCheck: { saved: SavedBake | null; memory: boolean; until: number; next: number; late: boolean } | null;
+    /**
+     * A capture taken HERE, on its way into the memory: 'capturing' from its first batch (`captureSig` is the scene's
+     * signature then), 'due' once every probe is classified, 'reading' while its hit caches are read back.
+     */
+    remember: 'none' | 'capturing' | 'due' | 'reading';
+    captureSig: [number, number] | null;
+    /** What the volume is lit from: its own capture, its saved bake, or a capture kept from earlier this session. */
+    lightFrom: 'capture' | 'bake' | 'memory';
 }
+
+/** A saved bake as a load checks it: its bytes and what its header says. */
+interface SavedBake { bytes: Uint8Array; signature: [number, number]; scoped: boolean; packed: boolean; version: number }
 
 interface CaptureBatch {
     volume: VolumeGpu;
@@ -260,7 +277,14 @@ export class GiSystem {
      */
     public readonly debug = { ignoreBakes: false, reduceSubSamples: 0 };
     /** Counters for tests and the harness. */
-    public readonly stats = { capturedProbes: 0, captureDraws: 0, relitProbes: 0, sweeps: 0, shadowDraws: 0, resolves: 0, probeResolves: 0, loadedBakes: 0, rescales: 0 };
+    public readonly stats = { capturedProbes: 0, captureDraws: 0, relitProbes: 0, sweeps: 0, shadowDraws: 0, resolves: 0, probeResolves: 0, loadedBakes: 0, rescales: 0,
+                              reusedCaptures: 0, rememberedCaptures: 0 };
+
+    /**
+     * Finished captures, kept by volume until the project is released (giCaptureMemory.ts): a volume whose saved bake no
+     * longer matches the scene is captured once for its new geometry, not again at every rebuild (Play, Stop, a tab).
+     */
+    private readonly _memory = new GiCaptureMemory();
 
     constructor(private readonly _host: GiSystemHost,
                 private readonly _view: FrameView,
@@ -323,7 +347,7 @@ export class GiSystem {
         if (this._volumes.size === 0) return;
         this._recheckBakes(scene);
         for (const v of this._volumes.values()) {
-            if (v.pendingBake) { this._applyBake(v, v.pendingBake); v.pendingBake = null; }
+            if (v.pendingBake) { this._applyBake(v, v.pendingBake); v.pendingBake = null; this.stats.loadedBakes++; }
         }
         this._watchLight(scene);
         try {
@@ -333,6 +357,7 @@ export class GiSystem {
             this._relightStep(scene);
             this._lightmapStep(scene);
             this._readbackStep();
+            this._rememberStep(scene);
         } catch (e) {
             Logger.warn(`GI update failed: ${(e as Error)?.message ?? e}`, 'Renderer');
             this._batch = null;
@@ -492,6 +517,8 @@ export class GiSystem {
         this._batch = null;
         this.staleBakes.clear();
         this.outdatedBakes.clear();
+        // The next project's volumes are not these, whatever their ids.
+        this._memory?.clear();
     }
 
     private _sync(scene: Scene): void {
@@ -505,6 +532,8 @@ export class GiSystem {
             const key = this._volumeKey(node);
             const v = this._volumes.get(node);
             if (v && v.key === key && !node.captureRequested) continue;
+            // Capture again: what was kept of this volume may not stand in for the capture asked for.
+            if (node.freshCaptureRequested) this._memory.delete(node.id);
             if (v) this._release(v);
             const fresh = this._build(node, key);
             this._volumes.set(node, fresh);
@@ -513,62 +542,85 @@ export class GiSystem {
             changed = true;
         }
         if (changed) this._layoutAtlases();
-        // A volume with a saved capture loads it instead of capturing; one whose bake no longer matches
-        // it, or the geometry round it, captures again (and the host is told).
+        // A volume with a saved capture (or one kept from earlier this session) loads it instead of capturing; one
+        // whose bake no longer matches it, or the geometry round it, captures again (and the host is told).
         for (const v of built) this._loadBake(scene, v);
     }
 
     // --- Saved captures ------------------------------------------------------------------------------
 
     /**
-     * What a capture of `v` depends on, as a signature: every static node it could draw within its rays'
+     * What a capture of `node` depends on, as a signature: every static node it could draw within its rays'
      * reach — its id, its transform, its mesh and material — so a load can tell the scene moved on.
+     * `scoped` (giBakeFormat.ts SCOPED SIGNATURE, every bake taken now): the Instanced Models' instances and the
+     * landscape's plants count only within that reach, and an Instanced Model by what it is, not its node id. Not
+     * scoped: the older signature, byte for byte, which a bake saved before is still checked against.
      */
-    private _signature(scene: Scene, v: VolumeGpu): [number, number] {
-        const box = v.node.getBoundingBox();
-        const r = v.node.maxRayDistance;
+    private _signature(scene: Scene, node: GIVolumeNode, scoped: boolean): [number, number] {
+        const box = node.getBoundingBox();
+        const r = node.maxRayDistance;
+        const reach = reachBox(box, r);
         const sig = new GiSignature();
         // Where the probes stand: only an inset moves them off the grid a bake without one was taken on
         // (left out at 0, so every bake taken before insets existed still matches).
-        if (v.node.probeInset !== 0) sig.addString('inset:' + v.node.probeInset);
+        if (node.probeInset !== 0) sig.addString('inset:' + node.probeInset);
         const nodes: ModelNode[] = [];
         this._linked.clear();
-        for (const node of scene.models) {
+        for (const model of scene.models) {
             // Authored visibility: which LOD level or draw-distance cull the camera has in force must not
             // make a bake taken from one place stale at another. The landscape's chunks are generated
             // nodes with ids of their own each load; its heights stand for them below.
-            if (node.isTerrainChunk || !inCapture(node, true) || this._moves(node, true)) continue;
-            const b = node.getBoundingBox();
+            if (model.isTerrainChunk || !inCapture(model, true) || this._moves(model, true)) continue;
+            const b = model.getBoundingBox();
             if (b.max[0] < box.min[0] - r || b.min[0] > box.max[0] + r || b.max[1] < box.min[1] - r
                 || b.min[1] > box.max[1] + r || b.max[2] < box.min[2] - r || b.min[2] > box.max[2] + r) continue;
-            nodes.push(node);
+            nodes.push(model);
         }
         // Each by what it IS, not by its id: the copies a linked asset or a template expands into are given
         // new ids every time a project is opened or imported. Its world transform (to 1e-4), its material's
         // type and its CPU geometry's sizes (not the GPU mesh's: a model not drawn yet has none), sorted so
         // the order the scene lists them in does not matter either.
         const keys: string[] = [];
-        for (const node of nodes) {
-            const geometry = node.model.geometry;
+        for (const model of nodes) {
+            const geometry = model.model.geometry;
             let key = '';
-            const m = node.worldTransform;
+            const m = model.worldTransform;
             for (let i = 0; i < 16; i++) key += Math.round(m[i] * 1e4) + ',';
-            keys.push(key + node.model.material.type + ',' + (geometry?.indices.length ?? 0) + ',' + (geometry?.positions.length ?? 0));
+            keys.push(key + model.model.material.type + ',' + (geometry?.indices.length ?? 0) + ',' + (geometry?.positions.length ?? 0));
         }
         keys.sort();
         for (const key of keys) sig.addString(key);
         // The ground within reach, by its heights on a 2 m grid (to the millimetre): a sculpt anywhere the
         // rays could land makes the bake stale, and nothing else about the landscape does.
         // Hand-placed props (Instanced Models), by where each one stands: moving one is a change the capture saw.
-        for (const node of scene.instancedModels ?? []) {
-            if (!node.authoredVisible) continue;
-            sig.addString(node.id).addNumbers(node.worldTransform).addNumber(node.placementChecksum());
+        if (!scoped) {
+            for (const im of scene.instancedModels ?? []) {
+                if (!im.authoredVisible) continue;
+                sig.addString(im.id).addNumbers(im.worldTransform).addNumber(im.placementChecksum());
+            }
+        } else {
+            // Only the instances in reach, each by where it stands (in any order), the node by its model: a prop placed
+            // across the map, or a template copy's new id, changes nothing a capture here could see.
+            const props: string[] = [];
+            for (const im of scene.instancedModels ?? []) {
+                if (!im.authoredVisible || im.instanceCount === 0) continue;
+                const records = im.getRecords();
+                const set = instancesInReach(records, im.instanceCount, records.length / im.instanceCount, im.worldTransform, reach);
+                if (set.count > 0) props.push(`${im.modelId}:${set.value.join(',')}`);
+            }
+            props.sort();
+            for (const key of props) sig.addString(key);
         }
         for (const land of scene.landscapes) {
             if (!land.authoredVisible) continue;
             sig.addNumbers(land.worldTransform);
-            // Its plants, by layer and count: a repaint is a change the capture saw.
-            for (const layer of land.terrain.foliage) sig.addString(layer.name).addNumber(layer.count);
+            // Its plants: by layer and count (scoped: those in reach, by where each stands). A repaint is a change the
+            // capture saw.
+            for (const layer of land.terrain.foliage) {
+                if (!scoped) { sig.addString(layer.name).addNumber(layer.count); continue; }
+                const set = foliageInReach(layer, reach);
+                if (set.count > 0) sig.addString(layer.name).addNumbers(set.value);
+            }
             const inv = mat4.invert(this._invScratch, land.worldTransform);
             if (!inv) continue;
             const terrain = land.terrain, half = terrain.size / 2;
@@ -607,41 +659,61 @@ export class GiSystem {
     private readonly _moving = new Map<ModelNode, boolean>();
     private readonly _linked = new Map<ModelNode, boolean>();
 
+    /** The saved bake of `node` as a load checks it, or null: none, unreadable, or taken for another grid (warned). */
+    private _savedBake(node: GIVolumeNode, warn: boolean): SavedBake | null {
+        const bytes = this.debug.ignoreBakes ? undefined : GiBakeRegistry.get(node.bakeId);
+        if (!bytes) return null;
+        let header;
+        try {
+            header = readGiBakeHeader(bytes);
+        } catch (e) {
+            if (warn) Logger.warn(`GI bake ${node.bakeId} (${node.name}) cannot be read: ${(e as GiBakeFormatError)?.message ?? e}; capturing again.`, 'Renderer');
+            return null;
+        }
+        const sameShape = header.counts[0] === node.probeCounts[0] && header.counts[1] === node.probeCounts[1] && header.counts[2] === node.probeCounts[2]
+            && header.rays === node.rays && header.captureResolution === node.captureResolution
+            && Math.abs(header.maxRayDistance - node.maxRayDistance) < 1e-3
+            && header.size.every((s, i) => Math.abs(s - node.size[i]) < 1e-3);
+        if (!sameShape) {
+            if (warn) {
+                Logger.warn(`GI bake of ${node.name} was taken for a different grid; capturing again.`, 'Renderer');
+                this.staleBakes.add(node.id);
+            }
+            return null;
+        }
+        return { bytes, signature: header.signature, scoped: header.scoped, packed: header.packed, version: header.version };
+    }
+
+    /** The capture of `v`'s volume kept from earlier this session for its grid and placement, or null. */
+    private _remembered(v: VolumeGpu): RememberedCapture | null {
+        return this.debug.ignoreBakes ? null : this._memory.get(v.node.id, v.key);
+    }
+
     /**
-     * Load `v`'s saved capture from the registry: at once when it is plain, a frame or so later when it is
-     * packed (it inflates meanwhile, and the volume waits rather than capturing). False when it has none,
-     * or none that fits.
+     * Light `v` from its saved capture, or from one kept from earlier this session (`_memory`) when that is the one
+     * that fits the scene now: a saved bake at once when it is plain, a frame or so later when it is packed (it
+     * inflates meanwhile, and the volume waits rather than capturing). When neither matches yet, the volume waits for
+     * the scene to settle (`_recheckBakes`). False when it has neither, or none that fits.
      */
     private _loadBake(scene: Scene, v: VolumeGpu): boolean {
         const node = v.node;
-        const bytes = this.debug.ignoreBakes ? undefined : GiBakeRegistry.get(node.bakeId);
-        if (!bytes) return false;
-        let bake;
-        try {
-            bake = readGiBakeHeader(bytes);
-        } catch (e) {
-            Logger.warn(`GI bake ${node.bakeId} (${node.name}) cannot be read: ${(e as GiBakeFormatError)?.message ?? e}; capturing again.`, 'Renderer');
-            return false;
-        }
-        const sameShape = bake.counts[0] === v.counts[0] && bake.counts[1] === v.counts[1] && bake.counts[2] === v.counts[2]
-            && bake.rays === v.rays && bake.captureResolution === node.captureResolution
-            && Math.abs(bake.maxRayDistance - node.maxRayDistance) < 1e-3
-            && bake.size.every((s, i) => Math.abs(s - node.size[i]) < 1e-3);
-        if (!sameShape) {
-            Logger.warn(`GI bake of ${node.name} was taken for a different grid; capturing again.`, 'Renderer');
-            this.staleBakes.add(node.id);
-            return false;
-        }
-        if (!sameGiSignature(bake.signature, this._signature(scene, v))) {
-            // Not yet a verdict: a scene's linked copies and streamed models are still arriving in its first
-            // frames, and the scene round the volume only matches its bake once they have. The volume waits
-            // (neither captures nor relights) and is checked again until GI_BAKE_SETTLE_MS have passed.
-            v.loading = true;
-            v.bakeCheck = { bytes, signature: bake.signature, packed: bake.packed, version: bake.version, until: performance.now() + GI_BAKE_SETTLE_MS, next: 0, late: false }; // wall-clock: a load, not a look
+        const saved = this._savedBake(node, true);
+        const memory = this._remembered(v);
+        if (!saved && !memory) return false;
+        if (saved && sameGiSignature(saved.signature, this._signature(scene, node, saved.scoped))) {
+            this._acceptBake(v, saved.bytes, saved.packed);
+            this._noteOutdated(node, saved.version);
             return true;
         }
-        this._acceptBake(v, bytes, bake.packed);
-        this._noteOutdated(node, bake.version);
+        if (memory && sameGiSignature(memory.signature, this._signature(scene, node, true))) {
+            this._acceptMemory(v, memory);
+            return true;
+        }
+        // Not yet a verdict: a scene's linked copies and streamed models are still arriving in its first
+        // frames, and the scene round the volume only matches its bake once they have. The volume waits
+        // (neither captures nor relights) and is checked again until GI_BAKE_SETTLE_MS have passed.
+        v.loading = true;
+        v.bakeCheck = { saved, memory: !!memory, until: performance.now() + GI_BAKE_SETTLE_MS, next: 0, late: false }; // wall-clock: a load, not a look
         return true;
     }
 
@@ -653,9 +725,9 @@ export class GiSystem {
     }
 
     /**
-     * A bake whose signature did not match yet, checked again every half second until it does or the scene
-     * has had GI_BAKE_SETTLE_MS to settle; then the volume captures, and is checked every second for
-     * GI_BAKE_LATE_MS more, a late match dropping the capture for the bake.
+     * A bake (or kept capture) whose signature did not match yet, checked again every half second until one does or
+     * the scene has had GI_BAKE_SETTLE_MS to settle; then the volume captures, and is checked every second for
+     * GI_BAKE_LATE_MS more, a late match dropping the capture for it.
      */
     private _recheckBakes(scene: Scene): void {
         const now = performance.now(); // wall-clock: streamed geometry arrives in real time, a movie's clock or not
@@ -663,22 +735,33 @@ export class GiSystem {
             const check = v.bakeCheck;
             if (!check || now < check.next) continue;
             check.next = now + (check.late ? 1000 : 500);
-            if (sameGiSignature(check.signature, this._signature(scene, v))) {
+            const saved = check.saved;
+            const memory = check.memory ? this._remembered(v) : null;
+            const savedFits = !!saved && sameGiSignature(saved.signature, this._signature(scene, v.node, saved.scoped));
+            const memoryFits = !savedFits && !!memory && sameGiSignature(memory.signature, this._signature(scene, v.node, true));
+            if (savedFits || memoryFits) {
                 v.bakeCheck = null;
                 v.loading = false;
                 if (check.late) {
                     if (this._batch?.volume === v) this._batch = null;
-                    Logger.info(`The geometry round ${v.node.name} settled and fits its GI bake after all; loading it.`, 'Renderer');
+                    v.remember = 'none';
+                    Logger.info(`The geometry round ${v.node.name} settled and fits its ${savedFits ? 'GI bake' : 'capture from earlier'} after all; loading it.`, 'Renderer');
                 }
-                this._acceptBake(v, check.bytes, check.packed);
-                this._noteOutdated(v.node, check.version);
+                if (savedFits) {
+                    this._acceptBake(v, saved!.bytes, saved!.packed);
+                    this._noteOutdated(v.node, saved!.version);
+                } else {
+                    this._acceptMemory(v, memory!);
+                }
             } else if (now >= check.until) {
                 v.loading = false;
                 if (check.late) { v.bakeCheck = null; continue; }
                 check.late = true;
                 check.until = now + GI_BAKE_LATE_MS;
-                Logger.warn(`The geometry round ${v.node.name} changed since its GI bake; capturing again.`, 'Renderer');
-                this.staleBakes.add(v.node.id);
+                if (saved) {
+                    Logger.warn(`The geometry round ${v.node.name} changed since its GI bake; capturing again.`, 'Renderer');
+                    this.staleBakes.add(v.node.id);
+                }
             }
         }
     }
@@ -688,8 +771,10 @@ export class GiSystem {
         const node = v.node;
         this.staleBakes.delete(node.id);
         this.outdatedBakes.delete(node.id);
+        v.lightFrom = 'bake';
         if (!packed) {
             this._applyBake(v, decodeGiBake(bytes));
+            this.stats.loadedBakes++;
             return;
         }
         v.loading = true;
@@ -697,7 +782,21 @@ export class GiSystem {
             if (this._volumes.get(node) === v) v.pendingBake = decodeGiBake(raw);
         }).catch((e) => {
             Logger.warn(`GI bake ${node.bakeId} (${node.name}) cannot be read: ${(e as Error)?.message ?? e}; capturing again.`, 'Renderer');
+            v.lightFrom = 'capture';
         }).finally(() => { v.loading = false; });
+    }
+
+    /**
+     * Light `v` from the capture kept of it earlier this session, which fits the scene now. A saved bake it has does
+     * not (it would have been taken first), so Studio still offers to save a new one (Save bake keeps this capture).
+     */
+    private _acceptMemory(v: VolumeGpu, memory: RememberedCapture): void {
+        if (GiBakeRegistry.has(v.node.bakeId)) this.staleBakes.add(v.node.id);
+        else this.staleBakes.delete(v.node.id);
+        this.outdatedBakes.delete(v.node.id);
+        v.lightFrom = 'memory';
+        this._applyBake(v, memory.bake);
+        this.stats.reusedCaptures++;
     }
 
     /** Upload a decoded bake into `v`: its hit caches and probe states, then its visibility and a relight. */
@@ -716,7 +815,6 @@ export class GiSystem {
         this._updateVisibility(v);
         v.sweep.request('reset');
         v.lightVersion = ++this._lightEpoch;
-        this.stats.loadedBakes++;
     }
 
     /** Volumes whose saved capture no longer fits them (by node id): Studio offers to save a new one. */
@@ -730,7 +828,46 @@ export class GiSystem {
     /** Whether every probe of `node`'s volume is captured and classified: a bake can be saved. */
     public isCaptured(node: GIVolumeNode): boolean {
         const v = this._volumes.get(node);
-        return !!v && v.states.every(s => s !== GI_PROBE_UNCAPTURED && s !== GI_PROBE_PENDING);
+        return !!v && this._complete(v);
+    }
+
+    private _complete(v: VolumeGpu): boolean {
+        return v.states.every(s => s !== GI_PROBE_UNCAPTURED && s !== GI_PROBE_PENDING);
+    }
+
+    /**
+     * Whether `node`'s saved bake fits the scene's static geometry as it is now: 'none' without one (or one this build
+     * cannot read), 'stale' when it was taken for another grid or the geometry round the volume has changed since. What
+     * tells an agent its edit will have the volume captured again (Studio's agent bridge, effects/sceneEffects.ts).
+     * World transforms are read as they are: bring them up to date first.
+     */
+    public bakeStatus(node: GIVolumeNode, scene: Scene): 'none' | 'matches' | 'stale' {
+        if (!GiBakeRegistry.has(node.bakeId)) return 'none';
+        let header;
+        try { header = readGiBakeHeader(GiBakeRegistry.get(node.bakeId)!); } catch { return 'none'; }
+        const saved = this._savedBake(node, false);
+        if (!saved) return 'stale';
+        return sameGiSignature(header.signature, this._signature(scene, node, header.scoped)) ? 'matches' : 'stale';
+    }
+
+    /** `v`'s hit caches and probe states as a bake (signature left for the caller); null when `live` and it went away. */
+    private async _readCapture(v: VolumeGpu, live: boolean): Promise<GiBake | null> {
+        const node = v.node;
+        const [w, h] = hitCacheSize(v.probes, v.rays);
+        // The states as they are now, before the readback's wait.
+        const probeData = new Float32Array(v.probes * 4);
+        for (let p = 0; p < v.probes; p++) probeData[p * 4 + 3] = v.states[p];
+        this._passes.flushFrameEncoder(true);
+        const [hitA, hitB, hitC] = await Promise.all(v.hit.colors.map(c => device.readPixels(c.attachmentView, 0, 0, w, h)));
+        if (live && this._volumes.get(node) !== v) return null;
+        return {
+            counts: [v.counts[0], v.counts[1], v.counts[2]], rays: v.rays, captureResolution: node.captureResolution,
+            maxRayDistance: node.maxRayDistance, size: [node.size[0], node.size[1], node.size[2]],
+            signature: [0, 0], scoped: true, probeData,
+            hitA: new Uint8Array(hitA.buffer, hitA.byteOffset, w * h * 4),
+            hitB: new Uint8Array(hitB.buffer, hitB.byteOffset, w * h * 4),
+            hitC: new Uint8Array(hitC.buffer, hitC.byteOffset, w * h * 4),
+        };
     }
 
     /**
@@ -740,22 +877,37 @@ export class GiSystem {
     public async exportBake(node: GIVolumeNode, scene: Scene): Promise<Uint8Array | null> {
         const v = this._volumes.get(node);
         if (!v || !this.isCaptured(node)) return null;
-        const [w, h] = hitCacheSize(v.probes, v.rays);
-        this._passes.flushFrameEncoder(true);
-        const [hitA, hitB, hitC] = await Promise.all(v.hit.colors.map(c => device.readPixels(c.attachmentView, 0, 0, w, h)));
-        if (this._volumes.get(node) !== v) return null;
+        const bake = await this._readCapture(v, true);
+        if (!bake) return null;
         // What is exported is this build's format: once saved, the volume's bake is current.
         this.outdatedBakes.delete(node.id);
-        const probeData = new Float32Array(v.probes * 4);
-        for (let p = 0; p < v.probes; p++) probeData[p * 4 + 3] = v.states[p];
-        return packGiBake(encodeGiBake({
-            counts: [v.counts[0], v.counts[1], v.counts[2]], rays: v.rays, captureResolution: node.captureResolution,
-            maxRayDistance: node.maxRayDistance, size: [node.size[0], node.size[1], node.size[2]],
-            signature: this._signature(scene, v), probeData,
-            hitA: new Uint8Array(hitA.buffer, hitA.byteOffset, w * h * 4),
-            hitB: new Uint8Array(hitB.buffer, hitB.byteOffset, w * h * 4),
-            hitC: new Uint8Array(hitC.buffer, hitC.byteOffset, w * h * 4),
-        }));
+        bake.signature = this._signature(scene, node, true);
+        return packGiBake(encodeGiBake(bake));
+    }
+
+    /**
+     * Keep a capture taken here once it is complete (`v.remember` 'due'), read back into the memory, so the volume's
+     * next rebuild (Play, Stop, a tab switch) is lit from it instead of capturing again. Not one whose geometry changed
+     * while it was taken: it saw some of each. One volume a frame.
+     */
+    private _rememberStep(scene: Scene): void {
+        for (const v of this._volumes.values()) {
+            if (v.remember !== 'due') continue;
+            const signature = this._signature(scene, v.node, true);
+            if (this.debug.ignoreBakes || !v.captureSig || !sameGiSignature(signature, v.captureSig)) { v.remember = 'none'; continue; }
+            v.remember = 'reading';
+            const id = v.node.id, key = v.key;
+            // Kept even when the volume is rebuilt before the readback lands (Play pressed at once): that is when it is needed.
+            void this._readCapture(v, false).then((bake) => {
+                if (!bake) return;
+                bake.signature = signature;
+                this._memory.set(id, key, signature, bake);
+                this.stats.rememberedCaptures++;
+            }).catch((e) => {
+                Logger.warn(`GI: the capture of ${v.node.name} could not be kept (${(e as Error)?.message ?? e}); its next rebuild captures again.`, 'Renderer');
+            }).finally(() => { if (v.remember === 'reading') v.remember = 'none'; });
+            return;
+        }
     }
 
     // --- Baked lighting maps (Studio's bake) ------------------------------------------------------------
@@ -959,6 +1111,7 @@ export class GiSystem {
             states, positions, sweep, shadow: new ProbeShadowMap(), lit: null,
             visibilityDirty: null, gridToWorld, worldToGrid, ambient, ambientDirty: false, ambientValid: false, cubes, cpu,
             loading: false, pendingBake: null, bakeCheck: null, lightVersion: ++this._lightEpoch,
+            remember: 'none', captureSig: null, lightFrom: 'capture',
         };
     }
 
@@ -1135,6 +1288,8 @@ export class GiSystem {
                 }
                 this._probeDataDirty = true;
                 v.sweep.request(v.lit ? 'relight' : 'reset');
+                // Every probe captured and classified: the capture is complete, and kept (_rememberStep).
+                if (v.remember === 'capturing' && this._complete(v)) v.remember = 'due';
             })
             .catch((e) => {
                 Logger.warn(`GI classification failed: ${(e as Error)?.message ?? e}`, 'Renderer');
@@ -1199,6 +1354,12 @@ export class GiSystem {
         const nearest = nearestUncaptured(vols, cam, 1);
         if (nearest.length === 0) return null;
         const v = vols[nearest[0].volume];
+        // The first batch of a capture taken here: the scene it starts in, which the memory keeps it for (_rememberStep).
+        if (v.remember === 'none' && !v.captureSig) {
+            v.captureSig = this._signature(scene, v.node, true);
+            v.remember = 'capturing';
+            v.lightFrom = 'capture';
+        }
         const picks = nearestUncaptured([v], cam, GI_CAPTURE_SLOTS * 2);
         const probes: number[] = [];
         for (const c of picks) {
@@ -1424,8 +1585,8 @@ export class GiSystem {
     }
 
     private _lightInputs(scene: Scene): GiLightInputs {
-        let sun: LightNode | null = null;
-        for (const node of scene.lights) if (node.type === 'directional' && node.bake) { sun = node; break; }
+        // The bake's sun (render/viewSun.ts): of the lights that bake (on the Default layer), the one a view would shade with.
+        const sun: LightNode | null = resolveBakeSun(scene.lights);
         const sunDir = sun ? this._lighting.dirOf(sun) as unknown as number[] : null;
         const sunIntensity = sun ? (this._lighting.keyLight && sun === this._lighting.keyLightNode
             ? this._lighting.keyLight.intensity : (sun.light as any).internalIntensity ?? 0) : 0;
@@ -1433,7 +1594,7 @@ export class GiSystem {
         const skyL0 = scene.skyLight && sh ? (sh[0] + sh[1] + sh[2]) * scene.skyLight.intensity : 0;
         const values: number[] = [];
         for (const node of scene.lights) {
-            if (node.type === 'directional' || !node.bake) continue;
+            if (node.type === 'directional' || !lightBakes(node)) continue;
             const p = node.worldPosition;
             const l = node.light as any;
             values.push(p[0], p[1], p[2], l.internalIntensity ?? 0, l.color?.[0] ?? 0, l.color?.[1] ?? 0, l.color?.[2] ?? 0, l.range ?? 0);
@@ -1566,7 +1727,7 @@ export class GiSystem {
         for (const node of scene.lights) {
             if (node.type === 'directional' || node.index < 0) continue;
             const i = index++;
-            if (!node.bake || n >= 32 || (areaOnly && node.type !== 'area')) continue;
+            if (!lightBakes(node) || n >= 32 || (areaOnly && node.type !== 'area')) continue;
             const p = node.worldPosition;
             const range = (node.light as any).range ?? 0;
             if (p[0] + range < box.min[0] || p[0] - range > box.max[0] || p[1] + range < box.min[1] || p[1] - range > box.max[1]
@@ -1736,19 +1897,26 @@ export class GiSystem {
      * Each volume's probes: how many are captured and lit. `loading` while its saved capture is still being read
      * (or the scene round it settling before the bake is judged): none is captured yet, but none is being drawn either.
      */
-    public describe(): { id: string; name: string; probes: number; base: number; captured: number; active: number; idle: boolean; loading: boolean }[] {
+    /**
+     * Each volume's state, for Studio: its probes, how many are captured and lighting, and `lightFrom` -- its own
+     * capture, its saved bake, or a capture kept from earlier this session (the saved one no longer fitting).
+     */
+    public describe(): { id: string; name: string; probes: number; base: number; captured: number; active: number; idle: boolean; loading: boolean;
+                         lightFrom: 'capture' | 'bake' | 'memory' }[] {
         return [...this._volumes.values()].map(v => ({
             id: v.node.id, name: v.node.name, probes: v.probes, base: v.base,
             captured: v.states.filter(s => s !== GI_PROBE_UNCAPTURED).length,
             active: v.states.filter(s => s === GI_PROBE_ACTIVE).length,
             idle: v.sweep.idle,
             loading: v.loading || !!v.pendingBake || !!v.bakeCheck,
+            lightFrom: v.lightFrom,
         }));
     }
 
     public dispose(): void {
         for (const v of this._volumes.values()) this._release(v);
         this._volumes.clear();
+        this._memory.clear();
         this._irradiance?.destroy(); this._irradiance = null;
         this._visibility?.destroy(); this._visibility = null;
         this._probeData?.delete(); this._probeData = null;

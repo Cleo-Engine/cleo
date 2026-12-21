@@ -32,6 +32,8 @@ export { LogoButton } from './LogoButton';
 export { AboutDialog, ShortcutsDialog } from './HelpDialogs';
 export type { ShortcutSection } from './HelpDialogs';
 export { UpdateButton, UpdateStatusLine } from './UpdateButton';
+export { StatusBar, StatusItem, StatusSpinner, STATUS_BAR_HEIGHT, STATUS_ITEM_CLASS, STATUS_BUTTON_CLASS } from './StatusBar';
+export type { StatusBarProps, StatusItemProps } from './StatusBar';
 export type { MenuItemProps } from './MenuItem';
 export { ContextMenu, useContextMenu } from './ContextMenu';
 export type { ContextMenuProps } from './ContextMenu';
@@ -53,6 +55,7 @@ export {
   SpeakerIcon, MuteIcon, SoloIcon, BusIcon, SendIcon, DuckIcon, SnapshotIcon, MarkerIcon, StingerIcon, WaveformIcon,
   MeterIcon, MetronomeIcon, CaptionIcon, OnsetIcon, AccountIcon, SignOutIcon, WarningIcon, KeyboardIcon, FollowIcon, FitWidthIcon,
   UnlinkIcon, TrackPointsIcon, TargetIcon, CameraIcon, FigureIcon, KeysIcon, ClockIcon, FavouriteIcon, BoneIcon, SettingsIcon,
+  ErrorIcon, MinimizeIcon, BellIcon, InfoIcon,
 } from './icons';
 export type { SliderProps } from './Slider';
 export { sliderScale, quantize } from './sliderScale';
@@ -78,8 +81,8 @@ export { VisibilityMenu, EyeIcon, EYE_TRIGGER_CLASS } from './VisibilityMenu';
 export type { VisibilityMenuProps, VisibilityItem } from './VisibilityMenu';
 export type { PresetMenuProps, PresetMenuEntry } from './PresetMenu';
 
-export { ComboSelect } from './ComboSelect';
-export type { ComboSelectProps, ComboChoice } from './ComboSelect';
+export { ComboSelect, ComboPanel } from './ComboSelect';
+export type { ComboSelectProps, ComboChoice, ComboPanelProps } from './ComboSelect';
 
 export { TypeSelect } from './TypeSelect';
 export type { TypeSelectProps } from './TypeSelect';
@@ -99,7 +102,7 @@ export { CurveInput, CurveGraph, graphRange, snapGraphValue } from './CurveInput
 export type { CurveInputProps, CurveGraphProps } from './CurveInput';
 
 export { GradientInput } from './GradientInput';
-export type { GradientInputProps } from './GradientInput';
+export type { GradientInputProps, GradientPreset } from './GradientInput';
 
 export { RangeInput } from './RangeInput';
 export type { RangeInputProps } from './RangeInput';

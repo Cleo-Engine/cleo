@@ -219,7 +219,7 @@ describe('Animator — leaving a field', () => {
 // ---- Temporal stability -------------------------------------------------------------------------------
 //
 // Everything above drives the probe DIRECTLY, the way the field editor does — deliberately unfiltered, so the
-// preview shows exactly what a probe position produces. A running game instead drives the axes from machine
+// preview shows exactly what a probe position produces. A running application instead drives the axes from machine
 // parameters, and those come from measurement: noisy. This block covers the filtering that only exists on
 // that path, which is the difference between a steady blend and the vibration this was written to fix.
 
@@ -248,6 +248,17 @@ const weightOf = (a: Animator, clip: string) =>
     a.activeFieldWeights.find(w => w.clipName === clip)?.weight ?? 0;
 
 describe('Animator — field probe filtering', () => {
+    it('names the parameters bound to its axes in the debug snapshot, with their values', () => {
+        const a = makeAnimator([walk(), run()]);
+        a.setStateMachine(speedMachine(field1D()));
+        a.setFloat('Speed', 42);
+        step(a, 1 / 60);
+        const d = a.fieldDebug;
+        expect(d.inputs).toEqual({ x: 'Speed', y: null });
+        expect(d.rawX).toBe(42);
+        expect(d.rawY).toBeNull();
+    });
+
     it('eases the probe towards a stepped parameter instead of jumping to it', () => {
         const a = makeAnimator([walk(), run()]);
         a.setStateMachine(speedMachine({ ...field1D(), xAxis: { name: 'Speed', min: 0, max: 100, smoothing: 0.2 } }));

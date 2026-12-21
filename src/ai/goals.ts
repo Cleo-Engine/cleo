@@ -34,10 +34,8 @@
  *     unwanted" and why an idle fallback is worth authoring rather than relying on nothing winning.
  */
 
-import { clamp, finiteOr } from "../core/math";
+import { clamp } from "../core/math";
 import { Goal, CompositeGoal, GoalEvaluator, Think } from "./yuka";
-import type { AiGoal, BehaviorParameterSource } from "../core/control/behavior";
-import type { ConditionGroup } from "../core/conditions";
 import { type GoalDefinition, type DesirabilityDefinition, type GoalGraph, type GoalContext } from './goalGraph';
 // The data half (parsing, defaults) lives in ./goalGraph, which the engine's core reads without this module.
 export * from './goalGraph';

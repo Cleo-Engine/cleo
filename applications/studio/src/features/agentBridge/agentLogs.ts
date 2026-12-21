@@ -50,12 +50,12 @@ export function logCursor(): number { return seq }
 const RANK: Record<string, number> = { debug: 0, log: 1, info: 1, warn: 2, error: 3 }
 
 /**
- * Whether an entry's scope is the one asked for. A game playing in its own window logs here too, re-scoped
- * `Game/<scope>` (playWindowController), so "Script" also finds that game's script errors.
+ * Whether an entry's scope is the one asked for. An application playing in its own window logs here too, re-scoped
+ * `App/<scope>` (playWindowController), so "Script" also finds that application's script errors.
  */
 export function scopeMatches(entryScope: string, wanted: string): boolean {
   const s = entryScope.toLowerCase(), w = wanted.toLowerCase()
-  return s === w || s === `game/${w}`
+  return s === w || s === `app/${w}`
 }
 
 export function readLogs(opts: { since?: number; level?: 'all' | 'warn' | 'error'; scope?: string; limit?: number }): AgentLogEntry[] {

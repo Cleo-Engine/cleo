@@ -1,7 +1,7 @@
 /**
  * The input facade a user script reaches for: `import { Input } from 'cleo'`.
  *
- * Same shape and same reason as `Game` in core/game.ts — a script author should write `Input.pressed(...)`,
+ * Same shape and same reason as `App` in core/app.ts — a script author should write `Input.pressed(...)`,
  * not `InputSystem.instance.pressed(...)`, and should never have to think about a singleton.
  *
  * Everything here is addressed by ACTION NAME rather than by key code, which is the point of the whole
@@ -100,7 +100,7 @@ export const Input = {
         return InputSystem.instance.onAction(action, listener);
     },
 
-    /** Turn an action map on. Maps are the contexts a game switches between (Gameplay, UI, ...). */
+    /** Turn an action map on. Maps are the contexts an application switches between (Gameplay, UI, ...). */
     enableMap(name: string): void {
         InputSystem.instance.enableMap(name);
     },
@@ -131,8 +131,8 @@ export const Input = {
     },
 
     /**
-     * Give the cursor back, and keep it: until the game calls {@link captureMouse}, resumes from a pause or
-     * enables a map again, a click on the game does not take it back. That is what a menu wants — a click on
+     * Give the cursor back, and keep it: until the application calls {@link captureMouse}, resumes from a pause or
+     * enables a map again, a click on the application does not take it back. That is what a menu wants — a click on
      * its backdrop must not hide the cursor under it.
      */
     releaseMouse(): void {
@@ -145,7 +145,7 @@ export const Input = {
 
     /**
      * Whether this device is played by touch: a phone or tablet, the only devices the on-screen controls are drawn
-     * on (once the game reads an action one of them drives). A laptop with a touch screen answers false. For a
+     * on (once the application reads an action one of them drives). A laptop with a touch screen answers false. For a
      * prompt shown before the player has touched anything (a title screen's); after that, `device(action)` says
      * what they are actually using (`'virtual'` for an on-screen control).
      */
@@ -173,13 +173,13 @@ export const Input = {
     },
 
     /**
-     * How the binding `binding()` finds reads, `Space` or `A`, in the player's language when the game's strings name
-     * it (`input.key.Space`); empty when nothing is bound there.
+     * How the binding `binding()` finds reads, `Space` or `A`, in the player's language when the application's strings
+     * name it (`input.key.Space`); empty when nothing is bound there.
      */
     bindingLabel(action: string, which?: BindingSlot): string {
         const source = InputSystem.instance.bindingFor(action, which);
         if (!source) return '';
-        // The game's strings are the Game UI feature's: asked of it, so the runtime engine does not carry it.
+        // The application's strings are the UI feature's: asked of it, so the runtime engine does not carry it.
         const named = featureFactory<(source: BindingSource) => string>('inputLabel');
         return named ? named(source) : sourceLabel(source);
     },

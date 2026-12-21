@@ -1,9 +1,9 @@
-// Attaching a published game's SHARED animation clips to the characters that use them.
+// Attaching a published application's SHARED animation clips to the characters that use them.
 // Clips ship once in their source rig's space (`data.animations`) plus which model asset uses which
 // (`data.modelAnimations`), and are retargeted onto each character at scene load, memoised per model.
 
 import {
-  AnimatedModel, ModelNode, buildBoneMapping, applyManualMapping, retargetAnimation, applyClipEdits, Logger,
+  AnimatedModel, ModelNode, buildBoneMapping, applyManualMapping, retargetAnimation, applyClipEdits, applyPoseOffset, Logger,
   type Animation, type ClipEdit, type Node, type PoseBone, type Scene, type Skin,
 } from 'cleo';
 import { mat4 } from 'gl-matrix';
@@ -18,10 +18,13 @@ export type PublishedAnimations = {
    *
    * `poses` are the source rig's named poses, flattened in at pack time the same way `sourceSkin` is: a
    * clip's `poseOffset` edit names one by id, the rig itself is not shipped, and a missing pose means the
-   * published game plays the clip with the offset silently absent. Optional and additive — an older bundle
+   * published application plays the clip with the offset silently absent. Optional and additive — an older bundle
    * simply has no posed clips.
+   *
+   * A version 3 pack keeps each asset's clips in a record read when a scene needs it (unpack.ts loadAnimationAssets):
+   * an asset whose clips are not loaded has no `clips`, and plays nothing until they are.
    */
-  animations?: { id: string; name: string; clips: Animation[]; sourceSkin: any; poses?: { id: string; bones: PoseBone[] }[] }[];
+  animations?: { id: string; name: string; clips?: Animation[]; sourceSkin?: any; poses?: { id: string; bones: PoseBone[] }[] }[];
   /** model asset id -> the animation asset ids it plays. */
   modelAnimations?: Record<string, string[]>;
   /**
@@ -34,6 +37,12 @@ export type PublishedAnimations = {
    * which is what it did before corrections could be saved at all.
    */
   retargets?: Record<string, Record<string, { sourceName: string; targetName: string | null }[]>>;
+  /**
+   * Postures, resolved at pack time like `retargets`: model asset id -> animation asset id -> the pose (bones as
+   * deltas from rest, in the TARGET skeleton's bones) added to each clip after the retarget, and how much of it.
+   * Studio stores them on the target rig keyed by source rig (`RigAsset.retargetPostures`).
+   */
+  postures?: Record<string, Record<string, { bones: PoseBone[]; weight?: number }>>;
 };
 
 /** A skin's node index for a bone name. Overrides are stored by NAME — see RigAsset.retargets. */
@@ -88,20 +97,20 @@ function resolveFor(
   const clips: Animation[] = [];
   for (const id of data.modelAnimations?.[modelId] ?? []) {
     const asset = assetById.get(id);
-    if (!asset) continue;
+    if (!asset?.clips) continue;
     const sourceSkin = loadSkin(asset.sourceSkin);
     // The clip edit stack, in source-rig space, BEFORE anything reads the clips. Mirrors
     // `animationResolve.ts` exactly — see there for why it cannot run after `buildBoneMapping`, which
     // collects its source bones by scanning the clips. The two must agree: this is the same asset the
-    // artist previewed, and a difference here is only ever discovered by playing the exported game.
+    // artist previewed, and a difference here is only ever discovered by playing the exported application.
     const poses = asset.poses?.length ? new Map(asset.poses.map(p => [p.id, p.bones])) : undefined;
     const editCtx = { skin: sourceSkin ?? ({ joints: [] } as Skin), poses };
-    const edited = asset.clips.map(c => applyClipEdits(c, (c as { edits?: ClipEdit[] }).edits, editCtx));
+    const edited = asset.clips!.map(c => applyClipEdits(c, (c as { edits?: ClipEdit[] }).edits, editCtx));
     if (!sourceSkin) { clips.push(...edited.map(c => ({ ...c }))); continue; }
     try {
       // One mapping per asset — every clip in it shares the source skeleton.
       let mapping = buildBoneMapping(edited, sourceSkin, targetSkin);
-      // ...then the corrections the author made in the rig editor. Without this a published game
+      // ...then the corrections the author made in the rig editor. Without this a published application
       // animates with the automatic match the user explicitly fixed — visibly different from
       // Studio, with nothing logged.
       for (const o of data.retargets?.[modelId]?.[id] ?? []) {
@@ -111,7 +120,12 @@ function resolveFor(
         if (tn === undefined) continue;
         mapping = applyManualMapping(mapping, sn, tn);
       }
-      for (const c of edited) clips.push(retargetAnimation(c, sourceSkin, targetSkin, mapping));
+      // ...and the posture the author set for this source, in the target's own bones (animationResolve.ts).
+      const posture = data.postures?.[modelId]?.[id];
+      for (const c of edited) {
+        const clip = retargetAnimation(c, sourceSkin, targetSkin, mapping);
+        clips.push(posture?.bones.length ? applyPoseOffset(clip, targetSkin, posture.bones, { weight: posture.weight ?? 1 }) : clip);
+      }
     } catch (e) {
       Logger.warn(`Could not retarget "${asset.name}" onto model ${modelId}: ${e}`, 'Player');
     }
@@ -120,11 +134,19 @@ function resolveFor(
 }
 
 /**
- * Resolve a game's shared animations onto every placed character in `scene`.
+ * Resolve an application's shared animations onto every placed character in `scene`.
  *
  * Returns immediately when the data carries no shared animations.
  */
 export function attachSharedAnimations(scene: Scene, data: PublishedAnimations): void {
+  for (const _ of attachSharedAnimationSteps(scene, data)) { /* all at once */ }
+}
+
+/**
+ * {@link attachSharedAnimations}, one step per model whose clips it retargets: what a scene built while another plays
+ * (App.preloadScene) runs between frames.
+ */
+export function* attachSharedAnimationSteps(scene: Scene, data: PublishedAnimations): Generator<void, void, void> {
   const assets = data.animations;
   const byModel = data.modelAnimations;
   if (!assets?.length || !byModel) return;
@@ -147,6 +169,7 @@ export function attachSharedAnimations(scene: Scene, data: PublishedAnimations):
     if (!clips) {
       clips = resolveFor(modelId, model.skin as Skin, data, assetById);
       perModel.set(modelId, clips);
+      yield;
     }
     for (const clip of clips) model.addAnimation({ ...clip });
     attached++;
@@ -172,7 +195,7 @@ function modelIdOfJson(json: any, inherited?: string): string | undefined {
  * worked before only because clips were still embedded in the template subtree.
  *
  * Patching the JSON once at boot rather than after each spawn keeps the retarget off the spawn path,
- * which is the one place in a horde game that must not do work per instance.
+ * which is the one place in a horde application that must not do work per instance.
  *
  * Must run BEFORE `registerTemplates`, or the registry holds the un-patched copies.
  */

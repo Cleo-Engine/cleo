@@ -84,3 +84,21 @@ describe('ensurePrograms', () => {
         expect(await reg.ensurePrograms(['cel', 'celSkinned'], undefined, abort.signal)).toBe(0);
     });
 });
+
+describe('a variant built on demand', () => {
+    it('draws through its base while it compiles, unless it reads a vertex input its base does not', async () => {
+        const manager = ShaderManager.Instance;
+        const { reg, created } = registry(true);
+        await reg.ensurePrograms(['pbrGeometry']);
+        const base = manager.find('pbrGeometry');
+        expect(base).toBeDefined();
+        // The extras variant: its base stands in while it compiles in the background.
+        expect(reg.buildOnDemand('pbrGeometryExtras')).toBe(base);
+        // An Element Model batch's variant reads its element states (graphics/elementStates.ts): a pipeline laid out
+        // for the base would never bind them, so it is compiled at once and served from the first draw.
+        const element = reg.buildOnDemand('pbrGeometryElement');
+        expect(element).toBeDefined();
+        expect(element).not.toBe(base);
+        expect(created).toContain('pbrGeometry~element');
+    });
+});

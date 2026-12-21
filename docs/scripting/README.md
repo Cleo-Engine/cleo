@@ -1,6 +1,6 @@
 # Scripting guide
 
-How to write game code for Cleo. Scripts are TypeScript classes that extend a node type and are
+How to write application code for Cleo. Scripts are TypeScript classes that extend a node type and are
 attached to nodes in Studio; public fields become values you can tune per node without touching
 code.
 
@@ -19,15 +19,18 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [Motion and physics](motion-and-physics.md) | Bodies, velocity, measured motion, grounding, raycasts, collisions, ragdolls |
 | [Reactions](reactions.md) | Hitting, shoving, tripping and bailing a character; its states, sensors and `reaction:*` events |
 | [Input](input.md) | Reading actions |
-| [Characters and controllers](characters-and-controllers.md) | The character/controller split, locomotion, camera rigs, the Player Spawn |
+| [Characters and controllers](characters-and-controllers.md) | The character/controller split, locomotion, camera rigs, the Start Point |
 | [AI](ai.md) | Goals, behaviour machines, fuzzy logic, perception, pathfinding |
 | [Animation](animation.md) | Driving the animator, parameters, layers, actions, events, sockets, blend spaces, IK |
 | [UI](ui.md) | Building and updating interfaces from code |
-| [Scene and game](scene-and-game.md) | Spawning, templates, switching scenes, the event bus |
+| [Scene and app](scene-and-app.md) | Spawning, templates, switching scenes, the event bus |
 | [Loading screens](loading-screens.md) | The start-up splash and scene loading screens, restyled or your own; intro cards; the startup script |
-| [Saving and loading](save-game.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
-| [Multiplayer](multiplayer.md) | `this.net`, `@synced` fields, `@netcall` methods, `Net.emit`, `Game.random`: scripts in an online game |
+| [Saving and loading](saves.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
+| [Multiplayer](multiplayer.md) | `this.net`, `@synced` fields, `@netcall` methods, `Net.emit`, `App.random`: scripts in a multiplayer application |
+| [Live data](data.md) | `Data`: the application's data sources, their latest readings, each new one as it arrives |
+| [Embedding](embedding.md) | A web page that embeds the application and drives it: `cleo-embed.js`, the `page` event channel |
 | [Audio](audio.md) | Playing sound |
+| [Video](video.md) | Playing videos on screens and in the UI, and cutscenes |
 | [Rendering](rendering.md) | Materials, lights, cameras, post-processing |
 | [Terrain and tilemaps](terrain-tilemap.md) | Querying and editing at runtime |
 | [Math and utilities](math-and-utils.md) | Vectors, easing, raycasting, logging |

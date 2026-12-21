@@ -1,13 +1,13 @@
-// Play › Multiplayer (docs/design/netsync.md §8): the game played online on this machine — a local NetSync host
-// (`npm run host -- --dev`, applications/host/src/devHost.ts) and a game window per player, each joined to it as
-// a published game's page would be. Each player can be forced onto the WebSocket fallback and given a worse
+// Play › Multiplayer (docs/design/netsync.md §8): the application played online on this machine — a local NetSync host
+// (`npm run host -- --dev`, applications/host/src/devHost.ts) and an application window per player, each joined to it
+// as a published application's page would be. Each player can be forced onto the WebSocket fallback and given a worse
 // network (lag, jitter, loss), so the fallback and bad connections get played as much as the good path.
 //
 // On Start the windows open at once, inside the click (a web popup needs its user activation), joined to the dev
-// host's address — known before any game is, as the dev host keeps fixed ports and one certificate. Then the game
-// is built and packed as Play in window packs it, handed to the dev host and to every window's session store,
-// and the windows are told it is ready. Each reports its link and prediction to Studio every second; the dev
-// host its own status. Stop closes the windows and the host's game.
+// host's address — known before any application is, as the dev host keeps fixed ports and one certificate. Then the
+// application is built and packed as Play in window packs it, handed to the dev host and to every window's session
+// store, and the windows are told it is ready. Each reports its link and prediction to Studio every second; the dev
+// host its own status. Stop closes the windows and the host's application.
 //
 // A browser lets one click open ONE pop-up (window.open uses the click's activation up), unless the site has been
 // allowed pop-ups: the other players' windows are then blocked, and nothing says so (noopener: window.open
@@ -38,7 +38,7 @@ export interface MultiplayerPlayer {
   loss: number;
 }
 
-/** What a game window says of its link and its prediction (the play page's `netsync` event). */
+/** What an application window says of its link and its prediction (the play page's `netsync` event). */
 export interface PeerReport {
   peerId: number;
   link: string;
@@ -94,7 +94,7 @@ function readPrefs(): { devHost: string; players: MultiplayerPlayer[] } {
   return { devHost: DEFAULT_DEV_HOST, players: defaultPlayers() };
 }
 
-/** The game page's address for a player (web): the play page, its session, and the join parameters. */
+/** The application page's address for a player (web): the play page, its session, and the join parameters. */
 export function multiplayerPageUrl(sessionId: string, base: string, join: PlayWindowJoin): string {
   const q = new URLSearchParams({ [SESSION_PARAM]: sessionId });
   for (const [k, v] of Object.entries(join)) if (v !== undefined && v !== '' && v !== 0) q.set(k, String(v));
@@ -160,7 +160,7 @@ export class MultiplayerPlay {
   private readonly _helloTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** The running session's window size and title, for a window opened again. */
   private _size: { width: number; height: number; title: string } | null = null;
-  /** The packed game, once built: a window opened again gets its own copy. */
+  /** The packed application, once built: a window opened again gets its own copy. */
   private _bytes: Blob | null = null;
   /** The desktop shell starting the dev host: one ask at a time. */
   private _hostStart: Promise<boolean> | null = null;
@@ -235,7 +235,7 @@ export class MultiplayerPlay {
   }
 
   /**
-   * Start: open a window per player NOW (synchronously, inside the click), then build, pack and hand the game to
+   * Start: open a window per player NOW (synchronously, inside the click), then build, pack and hand the application to
    * the dev host and the windows. `build` is EngineContext.buildWindowPlayData.
    */
   public start(build: () => Promise<any>, size: { width: number; height: number; title: string }): void {
@@ -271,8 +271,8 @@ export class MultiplayerPlay {
     const bytes = this._bytes;
     if (bytes) {
       void putPlaySession(next.sessionId, bytes).then(() => {
-        if (this._snap.status === 'running') this._post({ to: 'game', session: next.sessionId, type: 'data-ready' });
-      }).catch((e) => this._update(next.sessionId, { failed: `Could not hand the game to the window: ${(e as Error)?.message ?? e}` }));
+        if (this._snap.status === 'running') this._post({ to: 'app', session: next.sessionId, type: 'data-ready' });
+      }).catch((e) => this._update(next.sessionId, { failed: `Could not hand the application to the window: ${(e as Error)?.message ?? e}` }));
     }
   }
 
@@ -307,7 +307,7 @@ export class MultiplayerPlay {
 
   /** Let a window's session go: its page (if any) closes itself, and its bytes are dropped. */
   private _forget(sessionId: string): void {
-    this._post({ to: 'game', session: sessionId, type: 'stop' });
+    this._post({ to: 'app', session: sessionId, type: 'stop' });
     void desktopPlay()?.close(sessionId).catch(() => {});
     void deletePlaySession(sessionId).catch(() => {});
     this._locks.get(sessionId)?.();
@@ -326,17 +326,17 @@ export class MultiplayerPlay {
       await playPackJob(data, packId);
       const blob = await getPlaySession(packId);
       void deletePlaySession(packId).catch(() => {});
-      if (!blob) throw new Error('The packed game went missing from the play-session store.');
+      if (!blob) throw new Error('The packed application went missing from the play-session store.');
       if (this._snap.status !== 'starting') return; // stopped meanwhile
       const bytes = blob instanceof Blob ? blob : new Blob([blob]);
       this._bytes = bytes;
       await Promise.all(this._snap.windows.map((w) => putPlaySession(w.sessionId, bytes)));
       const res = await fetch(`${this._snap.devHost}/dev/play`, { method: 'POST', body: bytes });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(`The dev host could not run the game: ${body?.error ?? `HTTP ${res.status}`}`);
+      if (!res.ok) throw new Error(`The dev host could not run the application: ${body?.error ?? `HTTP ${res.status}`}`);
       if (this._snap.status !== 'starting') return; // stopped meanwhile
       this._set({ status: 'running', host: body.status });
-      for (const w of this._snap.windows) this._post({ to: 'game', session: w.sessionId, type: 'data-ready' });
+      for (const w of this._snap.windows) this._post({ to: 'app', session: w.sessionId, type: 'data-ready' });
       this._poll = setInterval(() => void this._pollHost(), 1000);
     } catch (e) {
       this._set({ status: 'failed', error: (e as Error)?.message ?? String(e) });
@@ -383,7 +383,7 @@ export class MultiplayerPlay {
           this._helloTimers.delete(w.sessionId);
           this._update(w.sessionId, { open: true, missing: undefined });
           // The page finds bytes already stored by itself; this is for one that came up before they were.
-          if (this._snap.status === 'running') this._post({ to: 'game', session: w.sessionId, type: 'data-ready' });
+          if (this._snap.status === 'running') this._post({ to: 'app', session: w.sessionId, type: 'data-ready' });
         } else if (m.type === 'bye' && !m.reloading) {
           this._update(w.sessionId, { open: false, missing: 'closed', report: undefined });
         }
@@ -395,7 +395,7 @@ export class MultiplayerPlay {
     this._set({ windows: this._snap.windows.map((w) => (w.sessionId === sessionId ? { ...w, ...patch } : w)) });
   }
 
-  /** The game page closes itself once nobody holds its owner lock: held for as long as the session runs. */
+  /** The application page closes itself once nobody holds its owner lock: held for as long as the session runs. */
   private _holdOwnerLock(sessionId: string): void {
     const locks: LockManager | undefined = typeof navigator !== 'undefined' ? navigator.locks : undefined;
     if (!locks) return;

@@ -3,7 +3,7 @@ import { setWgslTranslator, hasWgslTranslator, setParticleGlslTranslator, hasPar
 /**
  * Loads the vendored naga WASM and installs it as the engine's GLSL -> WGSL translator. Custom materials
  * are user GLSL, so the WebGPU check happens in the app; the engine keeps only a slot
- * (`setWgslTranslator`) and a published game never fills it.
+ * (`setWgslTranslator`) and a published application never fills it.
  *
  * Two rules keep 1.3 MB of shader compiler out of the bundle: the import must keep `@vite-ignore` so the
  * browser resolves it at runtime rather than the bundler pulling it into the graph, and it must be

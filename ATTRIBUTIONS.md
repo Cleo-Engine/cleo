@@ -16,7 +16,7 @@ everything this file lists keeps the terms it names.
 
 Contents:
 
-1. [Engine runtime](#1-engine-runtime): ships inside every published game, Studio and the desktop app.
+1. [Engine runtime](#1-engine-runtime): ships inside every published application, Studio and the desktop app.
 2. [Studio and Creator](#2-studio-and-creator): the editors, in the browser and in the desktop app.
 3. [Desktop app, Companion, host and MCP server](#3-desktop-app-companion-host-and-mcp-server)
 4. [Every package, by licence](#4-every-package-by-licence)
@@ -31,7 +31,7 @@ Contents:
 
 ## 1. Engine runtime
 
-The engine (`src/`) ships inside every published game, Studio, Creator and the desktop app.
+The engine (`src/`) ships inside every published application, Studio, Creator and the desktop app.
 
 ### Packages
 
@@ -42,7 +42,7 @@ The engine (`src/`) ships inside every published game, Studio, Creator and the d
 | [gl-matrix](https://glmatrix.net) | 3.4.4 | MIT | © 2015-2025 Brandon Jones, Colin MacKenzie IV | Vector, matrix and quaternion math |
 | [howler](https://howlerjs.com) | 2.2.4 | MIT | © 2013-2020 James Simpson and GoldFire Studios, Inc. | Audio playback |
 | [jolt-physics](https://github.com/jrouwe/JoltPhysics.js) | 1.1.1 | MIT | © 2022-2024 Jorrit Rouwe | The Jolt physics backend (WebAssembly build of Jolt Physics) |
-| [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.3.0 | MIT | © 2016-2026 Arseny Kapoulkine | Decoding meshopt-compressed glTF (`EXT_meshopt_compression`); compressing a published game's meshes (index-sequence and vertex codecs) and decoding them in the player |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.3.0 | MIT | © 2016-2026 Arseny Kapoulkine | Decoding meshopt-compressed glTF (`EXT_meshopt_compression`); compressing a published application's meshes (index-sequence and vertex codecs) and decoding them in the player |
 | [sucrase](https://github.com/alangpierce/sucrase) | 3.35.1 | MIT | © 2012-2018 various contributors | Compiling game scripts from TypeScript |
 | [uuid](https://github.com/uuidjs/uuid) | 14.0.2 | MIT | © 2010-2020 Robert Kieffer and other contributors | Node and asset ids |
 | [yuka](https://mugen87.github.io/yuka/) | 0.7.8 | MIT | © 2022 Yuka authors | AI: navigation meshes, fuzzy logic, goals, perception |
@@ -54,6 +54,7 @@ Their own dependencies are listed in [section 4](#4-every-package-by-licence).
 | What | Where | Licence | Copyright | Notes |
 |---|---|---|---|---|
 | [naga](https://github.com/gfx-rs/wgpu) 29.0.4, the shader translator of the wgpu project | `src/graphics/rhi/webgpu/naga/` (WebAssembly) | MIT OR Apache-2.0 | © 2025 The gfx-rs developers | Translates GLSL to WGSL for WebGPU. Built from `tools/naga-wasm` with [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen) 0.2.127 (MIT OR Apache-2.0, © 2014 Alex Crichton). The Rust crates compiled in are listed below. |
+| [Basis Universal](https://github.com/BinomialLLC/basis_universal) 2.50, its WebAssembly transcoder | `src/graphics/ktx2/basis/` (WebAssembly) | Apache-2.0 | © 2016-2026 Binomial LLC | Transcodes KTX2 textures (ETC1S, UASTC) into the GPU's block format, in workers. Copied unmodified from the v2_50 tag; its LICENSE and NOTICE ship beside it, and its README gives the files' SHA-256. "Basis Universal" is a trademark of Binomial LLC. |
 | [assimpjs](https://github.com/kovacsv/assimpjs), the WebAssembly build of the [Open Asset Import Library](https://github.com/assimp/assimp) | `src/graphics/utils/assimpjs.js` | MIT (assimpjs); BSD-3-Clause (assimp) | © 2021 Viktor Kovacs; © 2006-2026 assimp team | Imports FBX, OBJ and the other formats assimp reads. assimp includes Poly2Tri (BSD-3-Clause, © 2009-2010 Poly2Tri Contributors). |
 
 The Rust crates in the naga build, all MIT OR Apache-2.0 unless named: `arrayvec`, `autocfg`, `bit-set`, `bit-vec`,
@@ -103,7 +104,7 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 | [dockview-react](https://github.com/mathuo/dockview) (with dockview-core) | 7.0.4 | MIT | © mathuo | app-kit, Studio, Creator | The docking layout |
 | [javascript-obfuscator](https://github.com/javascript-obfuscator/javascript-obfuscator) | 4.2.2 | BSD-2-Clause | © Timofey Kachalov | Studio | Obfuscating scripts when publishing |
 | [lip-sync-engine](https://github.com/biolimbo/lip-sync-engine), a WebAssembly build of [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) with [PocketSphinx](https://github.com/cmusphinx/pocketsphinx) and its English models | 2.0.1 | MIT (the build and Rhubarb Lip Sync); BSD-style (PocketSphinx and its models) | © 2025 lip-sync-engine contributors; © Daniel S. Wolf (Rhubarb Lip Sync); © Carnegie Mellon University (PocketSphinx) | Studio | Lip sync: baking a dialogue line's mouth shapes from its voice |
-| [jszip](https://github.com/Stuk/jszip) | 3.10.1 | MIT (chosen from MIT OR GPL-3.0-or-later) | © 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso | Studio | Project archives |
+| [jszip](https://github.com/Stuk/jszip) | 3.10.2 | MIT (chosen from MIT OR GPL-3.0-or-later) | © 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso | Studio | Project archives, and .ifczip files |
 | [marked](https://github.com/markedjs/marked) | 18.2.0 | MIT, plus the Markdown licence | © 2018+ MarkedJS; © 2011-2018 Christopher Jeffrey; Markdown © 2004 John Gruber | app-kit | The docs viewer (Help ▸ Documentation) |
 | [mediabunny](https://github.com/Vanilagy/mediabunny) | 1.65.2 | MPL-2.0 | © Vanilagy | Studio, Creator | Writing MP4 and WAV (Movie render) and reading video (Motion Creator) |
 | [monaco-editor](https://github.com/microsoft/monaco-editor) | 0.52.2 | MIT | © 2016-present Microsoft Corporation | app-kit, Studio | The script editor |
@@ -111,8 +112,19 @@ The editors, built with Vite and React. They include the engine of [section 1](#
 | [react-arborist](https://github.com/jameskerr/react-arborist) | 3.16.0 | MIT | © James Kerr | Studio | The Scene tree |
 | [tailwind-merge](https://github.com/dcastil/tailwind-merge) | 3.6.0 | MIT | © 2021 Dany Castillo | app-kit, Studio | Class names |
 | [xatlasjs](https://github.com/repalash/xatlas.js), the WebAssembly build of [xatlas](https://github.com/jpcy/xatlas) | 0.2.0 | MIT | © 2018-2020 Jonathan Young (xatlas); by Palash Bansal (the build) | Studio | Lightmap uvs for baked occlusion maps |
+| [web-ifc](https://github.com/ThatOpen/engine_web-ifc) | 0.0.81 | MPL-2.0 | © That Open Company and contributors | Studio | Reading IFC files (building and plant models) into Element Models, in the import worker |
+| [IFClite](https://github.com/LTplus-AG/ifc-lite) (`@ifc-lite/geometry`, `@ifc-lite/parser`) | 10.1.0, 11.4.3 | MPL-2.0 (its WebAssembly also carries the third-party code its `THIRD_PARTY_NOTICES.txt` lists) | © Louis True and contributors | Studio | Reading IFC files web-ifc cannot read, in the import worker (never shipped with an application) |
+| [laz-perf](https://github.com/hobuinc/laz-perf) | 0.0.7 | Apache-2.0 | © Hobu, Inc. and contributors | Studio | Reading LAZ files (compressed point clouds) into Point Cloud assets, in the import worker |
+| [@cornerstonejs/codec-openjpeg](https://github.com/cornerstonejs/codecs), the WebAssembly build of [OpenJPEG](https://github.com/uclouvain/openjpeg) | 1.3.6 | MIT (the build); BSD-2-Clause (OpenJPEG) | © Chris Hafey and the Cornerstone contributors (the build); © 2002-2014 Université catholique de Louvain and the OpenJPEG authors | Studio | Decoding JPEG 2000 DICOM images into volume scans, in the import worker |
+| [@cornerstonejs/codec-charls](https://github.com/cornerstonejs/codecs), the WebAssembly build of [CharLS](https://github.com/team-charls/charls) | 1.2.7 | MIT (the build); BSD-3-Clause (CharLS) | © 2020 Chris Hafey (the build); © 2007 Jan de Vaan and Victor Derks (CharLS) | Studio | Decoding JPEG-LS DICOM images into volume scans, in the import worker |
 
-mediabunny is used unmodified, as an npm package; its source is available at the link above, as MPL-2.0 asks.
+mediabunny, web-ifc and IFClite are used unmodified, as npm packages; their sources are available at the links above, as MPL-2.0 asks.
+
+### Vendored code
+
+| What | Where | Licence | Copyright | Notes |
+|---|---|---|---|---|
+| [Basis Universal](https://github.com/BinomialLLC/basis_universal) 2.50, its WebAssembly encoder | `applications/studio/src/features/publish/basis/` (WebAssembly) | Apache-2.0 | © 2016-2026 Binomial LLC | Encodes a published application's textures as KTX2 (ETC1S, UASTC), in the project worker. Never shipped: the player carries only the transcoder (section 1). Copied unmodified from the v2_50 tag, with its LICENSE and NOTICE. |
 
 ### Adapted code
 
@@ -176,20 +188,23 @@ each package counted once.
 | MIT | 23 packages, among them the direct dependencies listed above |
 | Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `ts-interface-checker@0.1.13` |
 
-**Studio, Creator and app-kit**: 302 packages in all.
+**Studio, Creator and app-kit**: 332 packages in all.
 
 | Licence | Packages |
 |---|---|
-| MIT | 260 packages, among them the direct dependencies listed above |
+| MIT | 272 packages, among them the direct dependencies listed above |
 | ISC | `d3-color@3.1.0`, `d3-dispatch@3.0.1`, `d3-drag@3.0.0`, `d3-interpolate@3.0.1`, `d3-selection@3.0.0`, `d3-timer@3.0.1`, `d3-transition@3.0.1`, `d3-zoom@3.0.0`, `inherits@2.0.4`, `minimatch@3.1.5`, `picocolors@1.1.1`, `semver@7.8.5`, `yaml@1.10.3` |
 | BSD-2-Clause | `@javascript-obfuscator/escodegen@2.3.1`, `@javascript-obfuscator/estraverse@5.4.0`, `eslint-scope@8.4.0`, `esprima@4.0.1`, `esrecurse@4.3.0`, `estraverse@5.3.0`, `esutils@2.0.3`, `javascript-obfuscator@4.2.2`, `json-schema-typed@8.0.2` |
 | BSD-3-Clause | `charenc@0.0.2`, `crypt@0.0.2`, `d3-ease@3.0.1`, `fast-uri@3.1.5`, `hoist-non-react-statics@3.3.2`, `md5@2.3.0`, `source-map@0.5.7`, `source-map@0.6.1` |
-| Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `@mediapipe/tasks-vision@0.10.35`, `class-variance-authority@0.7.1`, `comlink@4.4.2`, `eslint-visitor-keys@4.2.1`, `reflect-metadata@0.2.2`, `ts-interface-checker@0.1.13` |
-| (MIT AND Zlib) | `pako@1.0.11` |
+| Apache-2.0 | `@dimforge/rapier3d-compat@0.21.0`, `@mediapipe/tasks-vision@0.10.35`, `class-variance-authority@0.7.1`, `comlink@4.4.2`, `eslint-visitor-keys@4.2.1`, `lerc@3.0.0`, `reflect-metadata@0.2.2`, `ts-interface-checker@0.1.13`, `web-worker@1.5.0` |
+| (Apache-2.0 OR MIT) | `@tauri-apps/api@2.13.0` |
+| (MIT AND Zlib) | `pako@1.0.11`, `pako@2.2.0` |
+| (MIT AND BSD-3-Clause) | `zstddec@0.2.0` |
 | (MIT OR CC0-1.0) | `type-fest@5.8.0` |
-| (MIT OR GPL-3.0-or-later) | `jszip@3.10.1` |
+| CC0-1.0 | `xml-utils@1.10.2` |
+| (MIT OR GPL-3.0-or-later) | `jszip@3.10.2` |
 | 0BSD | `tslib@2.8.1` |
-| MPL-2.0 | `mediabunny@1.65.2` |
+| MPL-2.0 | `@ifc-lite/data@7.2.1`, `@ifc-lite/encoding@2.5.1`, `@ifc-lite/geo@0.2.1`, `@ifc-lite/geometry@10.1.0`, `@ifc-lite/ifcx@4.8.1`, `@ifc-lite/load-trace@0.4.1`, `@ifc-lite/mutations@4.2.3`, `@ifc-lite/parser@11.4.3`, `@ifc-lite/pointcloud@0.16.0`, `@ifc-lite/regex-guard@0.3.1`, `@ifc-lite/wasm@16.0.0`, `@ifc-lite/wasm-lifecycle@0.3.0`, `mediabunny@1.65.2`, `web-ifc@0.0.81` |
 
 **Desktop app (packaging and updates)**: 182 packages in all.
 
@@ -290,6 +305,7 @@ Used to build, test and release Cleo; none of them ships, except the CSS Tailwin
 | [cross-env](https://github.com/kentcdodds/cross-env) | 7.0.3 | MIT | © 2017 Kent C. Dodds |
 | [jszip](https://github.com/Stuk/jszip) | 3.10.2 | MIT (chosen from MIT OR GPL-3.0-or-later) | © 2009-2016 Stuart Knightley and others |
 | [@webgpu/types](https://github.com/gpuweb/types) | 0.1.72, 0.1.74 | BSD-3-Clause | © 2022 WebGPU Developers |
+| [ktx-parse](https://github.com/donmccurdy/KTX-Parse) (tests: checks the engine's KTX2 reader) | 2.0.0 | MIT | © 2020 Don McCurdy |
 | [@types/howler, @types/uuid, @types/webgl2, @types/yuka, @types/react, @types/react-dom, @types/node, @types/ws](https://github.com/DefinitelyTyped/DefinitelyTyped) | | MIT | © Microsoft Corporation |
 | [@modelcontextprotocol/client](https://github.com/modelcontextprotocol/typescript-sdk) | 2.4.0 | Apache-2.0 | © 2024-2025 Model Context Protocol a Series of LF Projects, LLC |
 | [Rust](https://www.rust-lang.org) and [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen) (to build naga) | | MIT OR Apache-2.0 | © The Rust Project Developers; © 2014 Alex Crichton |
@@ -303,32 +319,66 @@ Used to build, test and release Cleo; none of them ships, except the CSS Tailwin
 
 ## 6. Example projects and prefabs
 
-### Valley: Poly Haven models
+### BIM Viewer: the IFC models
 
-Downloaded through Studio's Poly Haven source, each with its provenance saved beside it. All are
-[CC0 1.0](https://polyhaven.com/license) (no attribution required; credited here gladly).
+The six models of the BIM Viewer example (`examples/bim`, five buildings and a bridge) were imported in Studio from public IFC sample files,
+taken from the public test set of ThatOpen's web-ifc (`tests/ifcfiles/public` in
+[ThatOpen/engine_web-ifc](https://github.com/ThatOpen/engine_web-ifc)). Each file keeps the authors and licence of its
+original publication, and the project confirmed that each may be redistributed in the example.
 
-| Model | Authors | Page |
+| Model | File | Made with | Original source | Terms |
+|---|---|---|---|---|
+| Duplex | `duplex.ifc` (IFC2X3, 2011) | Autodesk Revit Architecture 2011 | NIBS buildingSMART alliance, Common Building Information Model Files (Duplex Apartment) | as published by its source; redistribution confirmed |
+| Office | `Office_A_20110811.ifc` (IFC2X3, 2011) | Autodesk Revit Architecture 2011 | NIBS buildingSMART alliance, Common Building Information Model Files (Office Building) | as published by its source; redistribution confirmed |
+| Dental Clinic | `dental_clinic.ifc` (IFC2X3, 2011) | Autodesk Revit Architecture 2011 | NIBS buildingSMART alliance, Common Building Information Model Files (Medical-Dental Clinic) | as published by its source; redistribution confirmed |
+| Institute | `C20-Institute-Var-2.ifc` (IFC4) | Graphisoft ArchiCAD 20 | Karlsruhe Institute of Technology (KIT), Institute for Automation and Applied Informatics, IFC examples (AC20-Institute-Var-2) | as published by its source; redistribution confirmed |
+| Digital Hub | `FM_ARC_DigitalHub.ifc` (IFC4, 2020) | Autodesk Revit 2019 | web-ifc's public test set | as published by its source; redistribution confirmed |
+| Bridge | `ifcbridge-model01.ifc` (IFC4X2, 2019) | IFC Tools Project's IFC Java Toolbox | IFC Tools Project (ifctoolsproject.com), IFC Bridge example model | as published by its source; redistribution confirmed |
+
+### BIM Viewer: the skies and materials
+
+The BIM Viewer's four skies and five of its materials come from [Poly Haven](https://polyhaven.com), CC0 1.0
+(https://polyhaven.com/license): no attribution required, credited all the same, in the example's browser ("Skies and
+materials: Poly Haven (CC0)") and in each texture's provenance. The skies are the HDRIs at 2K, made 2:1 panorama
+textures as Studio's Poly Haven addon makes them; the materials are 1K texture sets (colour, OpenGL normal, packed
+ambient occlusion, roughness and metalness).
+
+| In the example | Poly Haven asset | Authors (as Poly Haven credits them) |
 |---|---|---|
-| Brass Pot 02 | Rico Cilliers | https://polyhaven.com/a/brass_pot_02 |
-| Brass Vase 03 | Rico Cilliers | https://polyhaven.com/a/brass_vase_03 |
-| Ceramic Pot | Aron Łyczek | https://polyhaven.com/a/ceramic_pot |
-| Coast Rocks 05 | Rob Tuytel | https://polyhaven.com/a/coast_rocks_05 |
-| Dead Tree Trunk 02 | Jenelle van Heerden, Rico Cilliers | https://polyhaven.com/a/dead_tree_trunk_02 |
-| Fancy Picture Frame 01 | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/fancy_picture_frame_01 |
-| Ornate Mirror 01 | James Ray Cock | https://polyhaven.com/a/ornate_mirror_01 |
-| Potted Plant 01 | Rico Cilliers | https://polyhaven.com/a/potted_plant_01 |
-| Rock 09 | Jenelle van Heerden | https://polyhaven.com/a/rock_09 |
-| Sand Rocks Small 01 | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/sand_rocks_small_01 |
-| Tree Stump 01 | Rob Tuytel | https://polyhaven.com/a/tree_stump_01 |
-| Wicker Basket 02 | Kuutti Siitonen | https://polyhaven.com/a/wicker_basket_02 |
-| Wooden Bowl 02 | Kuutti Siitonen | https://polyhaven.com/a/wooden_bowl_02 |
-| Wooden Candlestick | Josh Dean | https://polyhaven.com/a/wooden_candlestick |
+| Sky: Clear | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest |
+| Sky: Overcast | [Overcast Soil (Pure Sky)](https://polyhaven.com/a/overcast_soil_puresky) | Jarod Guest, Sergej Majboroda |
+| Sky: Sunset | [Belfast Sunset (Pure Sky)](https://polyhaven.com/a/belfast_sunset_puresky) | Greg Zaal, Dimitrios Savva, Jarod Guest |
+| Sky: Studio | [Studio Small 08](https://polyhaven.com/a/studio_small_08) | Sergej Majboroda |
+| Slabs, footings, columns, beams, stairs | [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) | Rob Tuytel |
+| Walls | [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) | Amal Kumar |
+| Ceilings and coverings | [White Plaster 02](https://polyhaven.com/a/white_plaster_02) | Rob Tuytel |
+| Doors | [Wood Table 001](https://polyhaven.com/a/wood_table_001) | Dimitrios Savva, Rico Cilliers |
+| Railings, bearings | [Metal Plate](https://polyhaven.com/a/metal_plate) | Rob Tuytel |
 
-### Sandbox: the car
+### Scientific Visualization: the heart scans
 
-"Dirty car" by 3D Error 404, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from
-Sketchfab. Scaled to 0.83 of its size and mirrored to left-hand drive for the Sandbox.
+The twenty heart MRI scans and their left atrium labels in the Scientific Visualization example (`examples/sciviz`,
+`la_003` to `la_030`) are the training cases of Task 02 (Heart) of the Medical Segmentation Decathlon, from King's
+College London, imported in Studio from their NIfTI files. Licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): the converted scans the example carries are under the
+same licence.
+
+Antonelli, M., Reinke, A., Bakas, S., Farahani, K., Kopp-Schneider, A., Landman, B. A., … Cardoso, M. J. (2022). The
+Medical Segmentation Decathlon. *Nature Communications, 13*, 4128. https://doi.org/10.1038/s41467-022-30695-9
+
+Simpson, A. L., Antonelli, M., Bakas, S., Bilello, M., Farahani, K., van Ginneken, B., … Cardoso, M. J. (2019). A large
+annotated medical image dataset for the development and evaluation of segmentation algorithms. *arXiv:1902.09063*.
+http://medicaldecathlon.com
+
+### Scientific Visualization: the point cloud and the captures
+
+The example does not carry these: its Point Cloud and Gaussian Splats scenes read them from where they are published
+as the scenes open (`examples/sciviz/Assets/Viewer/Scripts/Datasets.ts` lists the addresses).
+
+| Dataset | File | Source | Licence |
+|---|---|---|---|
+| Autzen Stadium, Eugene, Oregon (airborne lidar, classified) | `autzen-classified.copc.laz`, and `autzen-classified-no-ground.copc.laz` without its ground points | PDAL sample data, hosted by Hobu, Inc. (`s3.amazonaws.com/hobu-lidar`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Raccoon family, Horned lizard (Gaussian splat captures) | `racoonfamily.spz`, `hornedlizard.spz` | Niantic, [nianticlabs/spz](https://github.com/nianticlabs/spz) samples, commit `bf305418722bb0663a3074f3828699df44b8c1d2` | MIT |
 
 ### Prefabs: Shooter Core's guns and target
 
@@ -342,8 +392,21 @@ prefab also credits them in its `prefab.json`, and a project that installs the p
 The mannequin and its animations in the Third Person prefab (`prefabs/third-person`), which Third Person Shooter
 uses too, are from Quaternius's [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)
 (Standard edition), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution required; credited
-here gladly). Eighteen of its clips are kept: idle, walk, jog, sprint, the jump, crouching, interact, a hit, a death and
-the pistol set.
+here gladly). Fifteen of its clips are kept: sprint, the jump, crouching, interact, a hit, a death and the pistol set.
+
+### Prefabs: Third Person's walking, jogging and idle clips
+
+The idle, walk and jog clips in the Third Person prefab (`prefabs/third-person`, `/Prefabs/Third Person/Motion Capture`),
+forward, backward and to either side, are loops cut from the Neutral takes of the 100STYLE dataset and retargeted onto
+the mannequin, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each prefab that carries them
+credits the dataset in its `prefab.json`, and a game that ships them lists it in its `CREDITS.txt`.
+
+Mason, I., Starke, S., & Komura, T. (2022). *100STYLE dataset* [Data set]. Zenodo.
+https://doi.org/10.5281/zenodo.8127870
+
+The dataset accompanies Mason, I., Starke, S., & Komura, T. (2022). Real-time style modelling of human locomotion via
+feature-wise transformations and local motion phases. *Proceedings of the ACM on Computer Graphics and Interactive
+Techniques, 5*(1). Project page: https://www.ianxmason.com/100style/
 
 ---
 
@@ -1284,6 +1347,70 @@ Redistribution and use in source and binary forms, with or without modification,
 This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
 ```
 
+### OpenJPEG (inside `@cornerstonejs/codec-openjpeg`'s WebAssembly)
+
+The copyright in this software is being made available under the 2-clauses BSD License, included below. This software
+may be subject to other third party and contributor rights, including patent rights, and no such rights are granted
+under this license.
+
+```
+Copyright (c) 2002-2014, Universite catholique de Louvain (UCL), Belgium
+Copyright (c) 2002-2014, Professor Benoit Macq
+Copyright (c) 2003-2014, Antonin Descampe
+Copyright (c) 2003-2009, Francois-Olivier Devaux
+Copyright (c) 2005, Herve Drolon, FreeImage Team
+Copyright (c) 2002-2003, Yannick Verschueren
+Copyright (c) 2001-2003, David Janssens
+Copyright (c) 2011-2012, Centre National d'Etudes Spatiales (CNES), France
+Copyright (c) 2012, CS Systemes d'Information, France
+
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS `AS IS' AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+### CharLS (inside `@cornerstonejs/codec-charls`'s WebAssembly)
+
+```
+BSD 3-Clause License
+
+Copyright (c) 2007, Jan de Vaan and Victor Derks
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+   products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 ### Mozilla Public License 2.0: the erosion filter (`applications/creator/src/world/erosionFilter.ts`, `applications/creator/src/world/shaders/erosionFilterCommon.wgsl`)
 
 Advanced Terrain Erosion Filter and Phacelle Noise, copyright (c) 2025 Rune Skovbo Johansen
@@ -1296,7 +1423,7 @@ This Source Code Form is subject to the terms of the Mozilla Public License, v. 
 MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 ```
 
-mediabunny (Studio and Creator) is MPL-2.0 too, used unmodified; its licence travels with the package.
+mediabunny (Studio and Creator) and web-ifc (Studio) are MPL-2.0 too, used unmodified; their licences travel with the packages.
 
 ### Apache License 2.0: Filament and Khronos PBR Neutral (`chunks/grade.wgsl`, `chunks/pbrLighting.wgsl`, `chunks/octNormal.wgsl`, `chunks/modelVarying.wgsl`)
 

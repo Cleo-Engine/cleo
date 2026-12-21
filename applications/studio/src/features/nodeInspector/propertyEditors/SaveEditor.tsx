@@ -6,7 +6,7 @@ import { useCleoEngine } from '../../EngineContext'
 import { SaveIcon } from '../sectionIcons'
 import { parseScriptVariables, saveFieldNames } from '../../../utils/scripts'
 
-// The node's part in the game's saves (SaveGame, src/core/save in the engine): the Saved flag, and what its
+// The node's part in the application's saves (Saves, src/core/save in the engine): the Saved flag, and what its
 // script keeps of its own (`@save` fields, an onSave). The explanations are in docs/studio/node-inspector.md.
 
 /** Whether a script's source implements onSave (as a method or an old-style handler). */

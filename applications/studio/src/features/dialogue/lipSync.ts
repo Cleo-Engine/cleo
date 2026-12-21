@@ -2,8 +2,9 @@ import { AudioManager, mouthFromCues, voiceKey } from 'cleo'
 import type { DialogueLine, LineMouth } from 'cleo'
 
 // Lip sync in Studio: a dialogue line's voice turned into the mouth shapes it says, timed, and kept on the line
-// (DialogueLine.mouth), which the speaker's face says it with in the game (engine animation/face/mouthShapes.ts). Baked
-// here, once per line, from the voice and the line's words; what speaks it needs nothing but the shapes.
+// (DialogueLine.mouth), which the speaker's face says it with in the application (engine
+// animation/face/mouthShapes.ts). Baked here, once per line, from the voice and the line's words; what speaks it needs
+// nothing but the shapes.
 
 /** Where a line's mouth stands: no voice to bake from, not baked, baked, or baked from another voice or other words. */
 export type MouthState = 'silent' | 'none' | 'baked' | 'stale'

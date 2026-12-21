@@ -37,6 +37,7 @@ import type { RenderSubsystems } from './subsystems';
 import { skyAmbient, skyIrradianceAt } from '../particles/particleLighting';
 import type { ParticleLocalLight } from '../particles/particleLighting';
 import { CULL_OCCLUDED, CULL_OUTSIDE, type CullVerdict } from './cullGhosts';
+import { lightBakes, lightInView, resolveBakeSun, resolveSkySun, resolveViewSun } from './viewSun';
 
 /** The material shader keys that receive per-frame forward lighting/shadow/env uploads. Custom
  *  forward materials are appended at runtime via `customForwardTypes()`. */
@@ -47,7 +48,9 @@ const FORWARD_SHADERS = ['blinn_phong', 'blinn_phongSkinned', 'pbr', 'pbrSkinned
                          'pbrExtras', 'pbrPomExtras', 'pbrSkinnedExtras', 'pbrSkinnedPomExtras',
                          'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras',
                          // A landscape's Cel foliage (render/foliage.ts forwardFoliagePass).
-                         'celInstanced', 'celInstancedFoliage'];
+                         'celInstanced', 'celInstancedFoliage',
+                         // An Element Model batch's glass and ghosts (graphics/elementStates.ts).
+                         'pbrElement', 'pbrElementGhost'];
 
 let _forwardShaderCache: string[] = [...FORWARD_SHADERS];
 let _forwardShaderCustomKey: string | null = null;
@@ -212,7 +215,7 @@ export class LightingPasses {
     public horizonOcclusionEnabled: boolean = true;
 
     /**
-     * The forward programs that exist: a published game builds only the ones it uses, and the per-frame
+     * The forward programs that exist: a published application builds only the ones it uses, and the per-frame
      * uploads must not build the rest by binding them. One built later is caught up by the next frame's
      * uploads, which run before any draw.
      */
@@ -234,7 +237,7 @@ export class LightingPasses {
             } else if (this._sys.programs.buildsAll) {
                 // A renderer that builds everything at boot: a name not registered yet is one the bind below
                 // should build (or report), as it always did. A lazy one (Studio) leaves it to the draw that
-                // first wants it, like a published game.
+                // first wants it, like a published application.
                 out.push(name);
             }
         }
@@ -505,9 +508,13 @@ export class LightingPasses {
         // prefiltered (SkyPasses.updateSkyReflection). EVERY sampler unit is assigned every frame, used or
         // not — an unassigned cube sampler aliases the 2D G-buffer sampler on unit 0, which is a draw-time
         // type collision.
+        // The view's share of baked light (Camera.bakedLighting) and of the sky's (skyLighting): a bake sees all of both.
+        const baked = o.bakeOnly ? 1 : this._bakedShare;
+        const skyShare = o.bakeOnly ? 1 : this._skyShare;
+        this._shaderManager.setUniform('u_bakedLighting', baked);
         const lightingProbes = this.lightingProbes(scene);
         const arrays = this._lightingProbeArrays;
-        const lightingCount = packLightingProbes(lightingProbes, this._view.preExposure, arrays);
+        const lightingCount = packLightingProbes(lightingProbes, this._view.preExposure * baked, arrays);
         this._shaderManager.setUniform('u_lightProbeCount', lightingCount);
         if (lightingCount > 0) {
             // Only the probes in use: a short write leaves the tail, which the loop never reaches.
@@ -518,7 +525,7 @@ export class LightingPasses {
         const atlas = this._sys.capture.probes.atlas;
         const reflections = atlas.texture ? this.reflectionProbes(scene) : LightingPasses._NO_PROBES;
         const refl = this._reflectionProbeArrays;
-        const reflectionCount = packReflectionProbes(reflections, this._view.preExposure, refl);
+        const reflectionCount = packReflectionProbes(reflections, this._view.preExposure * baked, refl);
         this._shaderManager.setUniform('u_reflProbeCount', reflectionCount);
         if (reflectionCount > 0) {
             this._shaderManager.setUniform('u_reflProbeInvVolume', refl.invVolume.subarray(0, reflectionCount * 16));
@@ -531,7 +538,7 @@ export class LightingPasses {
         const skyLight = scene.skyLight;
         this._shaderManager.setUniform('u_envMapMode', scene.environmentMap ? 1 : skyReflection ? 2 : 0);
         if (skyReflection && skyLight) {
-            const k = skyLight.intensity * this._view.preExposure, tint = skyLight.tint;
+            const k = skyLight.intensity * this._view.preExposure * skyShare, tint = skyLight.tint;
             this._skyReflectionScale[0] = k * tint[0];
             this._skyReflectionScale[1] = k * tint[1];
             this._skyReflectionScale[2] = k * tint[2];
@@ -579,19 +586,13 @@ export class LightingPasses {
         // The G-buffer's emissive and the scene environment map are absolute; the lighting pass
         // pre-exposes them itself. Everything else it reads arrives pre-exposed through these uploads.
         this._shaderManager.setUniform('u_preExposure', this._view.preExposure);
-        // Punctual lights are in the grid; only the sun still travels as uniforms.
-        let hasDirectional = false;
-        for (const node of scene.lights) {
-            if (node.type !== 'directional') continue;
-            // A probe is lit by the lights set to bake alone (LightNode.bake).
-            if (bakeOnly && !node.bake) continue;
-            hasDirectional = true;
-            this._uploadDirectional(node, grade);
-        }
-
+        // Punctual lights are in the grid; only the sun still travels as uniforms: the view's (render/viewSun.ts),
+        // or for a probe or GI relight the sun of the lights that bake.
+        const sun = bakeOnly ? resolveBakeSun(scene.lights) : this._view.sun;
         // The shader applies the directional light whenever its direction is non-zero — there is no
-        // count to gate it — so deleting the light means zeroing the direction here.
-        if (!hasDirectional) this._clearDirectional();
+        // count to gate it — so no sun means zeroing the direction here.
+        if (sun) this._uploadDirectional(sun, grade);
+        else this._clearDirectional();
     }
 
     // How overcast the sky is, 0..1, from the scene's cloud node. CPU-side and analytic because clouds
@@ -671,8 +672,8 @@ export class LightingPasses {
         this.keyLightNode = null;
         const atmo = scene.skyAtmosphere;
         if (!atmo || !atmo.useSceneSun) return;
-        let node: LightNode | null = null;
-        for (const l of scene.lights) if (l.type === 'directional') { node = l; break; }
+        // The sky's sun (render/viewSun.ts): the one the atmosphere draws, so the one that becomes the moon.
+        const node = this.skySunOf(scene);
         if (!node) return;
         const f = node.worldForward;
         const len = Math.hypot(f[0], f[1], f[2]) || 1;
@@ -709,8 +710,9 @@ export class LightingPasses {
      * Assign every punctual light in the scene to the clusters it can reach, pack the records, and
      * upload the frame's light data texture.
      *
-     * Runs once per frame, after the shadow passes (which are what hand out the atlas slots each
-     * record carries) and before anything shades. What it replaced was a `setUniform` per FIELD per
+     * Runs once per VIEW (the frame's, each preview's, the 2D frame's), after the shadow passes (which are what hand
+     * out the atlas slots each record carries) and before anything shades. A light the view is not lit by
+     * (Camera.lightMask against its render layers) reaches no cluster and packs at no intensity. What it replaced was a `setUniform` per FIELD per
      * light per forward shader, capped at 16 point and 8 spot lights because that was the size of a
      * std140 array.
      *
@@ -721,6 +723,8 @@ export class LightingPasses {
     public buildLightGrid(scene: Scene): void {
         const camera = this._view.camera;
         const lights = scene.lights;
+        // The render layers whose lights light this view (Camera.lightMask): the rest reach nothing here.
+        const lightMask = this._view.lightMask;
         // The editing view's own build records what it leaves out; a preview showing its light culling
         // drops the same lights (the split viewport's culling view). Never a capture's or a cube face's.
         this._recordsEditing = !this._view.preview && !this._view.capturing && !this._view.cubeFace;
@@ -739,6 +743,9 @@ export class LightingPasses {
         for (const node of lights) {
             if (node.type === 'directional' || node.index < 0) continue;
             if (count >= MAX_LIGHTS) break;
+            // A light this view is not lit by keeps its record (its index is fixed) and reaches no cluster. Not a
+            // culling verdict: the editing view's culling view never shows it as one.
+            const unlit = !lightInView(node, lightMask);
 
             let center = this._clusterCenters[count];
             if (!center) { center = new Float32Array(3); this._clusterCenters[count] = center; }
@@ -752,7 +759,7 @@ export class LightingPasses {
                 // sphere anyway (the smallest sphere round a hemisphere is the sphere).
                 const r = area.range + 0.5 * Math.hypot(area.width, area.height);
                 const hidden = this._visibility.volumeCulled(node) || this._visibility.lightOccluded(node, center, r);
-                this._setClusterLight(count, center, this._lightReach(node, center, r, hidden));
+                this._setClusterLight(count, center, unlit ? 0 : this._lightReach(node, center, r, hidden));
             } else if (node.type === 'spotlight') {
                 const spot = node.light as Spotlight;
                 // The CONE's bounding sphere, not the range sphere. A narrow spot fills a fiftieth of
@@ -766,7 +773,7 @@ export class LightingPasses {
                 const r = this.coneSphere.radius;
                 // So is a light inside an occlusion volume the camera cannot see.
                 const hidden = this._visibility.volumeCulled(node) || this._visibility.lightOccluded(node, center, r);
-                this._setClusterLight(count, center, this._lightReach(node, center, r, hidden));
+                this._setClusterLight(count, center, unlit ? 0 : this._lightReach(node, center, r, hidden));
             } else {
                 const point = node.light as PointLight;
                 const p = node.worldPosition;
@@ -774,7 +781,7 @@ export class LightingPasses {
                 // The windowed falloff reaches EXACTLY zero at `range`, which is what makes this a
                 // cull rather than an approximation. See `distanceAttenuation`.
                 const hidden = this._visibility.volumeCulled(node) || this._visibility.lightOccluded(node, center, point.range);
-                this._setClusterLight(count, center, this._lightReach(node, center, point.range, hidden));
+                this._setClusterLight(count, center, unlit ? 0 : this._lightReach(node, center, point.range, hidden));
             }
             count++;
         }
@@ -800,6 +807,7 @@ export class LightingPasses {
                 far: Math.min(camera.far, this.clusterDistance),
                 fovY: camera.fov * Math.PI / 180,
                 aspect: camera.ratio,
+                shift: camera.projectionShift,
             }, this._targets.scene.width, this._targets.scene.height, device.capabilities.conventions.originTopLeft, areas);
         }
 
@@ -870,8 +878,10 @@ export class LightingPasses {
             // to bake is out the same way, and the rest are taken steady: the flicker is live, the bake not.
             // A preview showing the editing view's light culling puts out what that view left out, so its
             // orthographic grid (one cluster, every record) drops them too.
-            const off = bakeOnly ? !node.bake
-                : this._visibility.volumeCulled(node) || (dropsEditing && this.editingLightCull.has(node));
+            // A bake takes only the lights that bake (on the Default layer, render/viewSun.ts); a view leaves out the
+            // lights it is not lit by (Camera.lightMask) the same way.
+            const off = bakeOnly ? !lightBakes(node)
+                : !lightInView(node, this._view.lightMask) || this._visibility.volumeCulled(node) || (dropsEditing && this.editingLightCull.has(node));
 
             if (node.type === 'area') {
                 const area = node.light as AreaLight;
@@ -914,9 +924,17 @@ export class LightingPasses {
         this._shaderManager.setUniform('u_dirLight.angularRadius', 0);
     }
 
+    /**
+     * The view's share of the sky's light (Camera.skyLighting) and of baked light (bakedLighting). All of each while a
+     * probe or GI capture renders (FrameView.capturing): a bake is every view's, whichever camera is drawing.
+     */
+    private get _skyShare(): number { return this._view.capturing ? 1 : this._view.skyLighting; }
+    private get _bakedShare(): number { return this._view.capturing ? 1 : this._view.bakedLighting; }
+
     /** `internalAmbient`, pre-exposed: what the lighting programs are handed as `u_sceneAmbient`. */
     private _preExposedAmbient(scene: Scene): number[] {
-        const a = this.internalAmbient(scene), k = this._view.preExposure;
+        // Times the view's share of the sky's light (Camera.skyLighting): the fill is the sky's.
+        const a = this.internalAmbient(scene), k = this._view.preExposure * this._skyShare;
         return [a[0] * k, a[1] * k, a[2] * k];
     }
 
@@ -949,18 +967,29 @@ export class LightingPasses {
     /**
      * Sine of the sun's elevation as the sky shows it, or null when the scene has no sun. The
      * atmosphere's baked sun when it has one — that is the sky actually drawn, and a manual atmosphere
-     * sun need not match any light. Otherwise the first directional light, read off the node itself:
+     * sun need not match any light. Otherwise the sky sun (render/viewSun.ts), read off the node itself:
      * `dirOf` hands back the moon at night.
      */
     private _sunElevation(scene: Scene): number | null {
         const atmo = scene.skyAtmosphere;
         if (atmo && atmo.cubemap) return atmo.lastSunDir[1];
-        for (const node of scene.lights) {
-            if (node.type !== 'directional') continue;
-            const f = node.worldForward;
-            return -f[1] / (Math.hypot(f[0], f[1], f[2]) || 1);
-        }
-        return null;
+        const node = this.skySunOf(scene);
+        if (!node) return null;
+        const f = node.worldForward;
+        return -f[1] / (Math.hypot(f[0], f[1], f[2]) || 1);
+    }
+
+    /**
+     * The sky sun (render/viewSun.ts): the frame's when `scene` is the frame's scene, else worked out for it. What
+     * the atmosphere, the sky light, the clouds, their shadows and the night follow, in every view.
+     */
+    public skySunOf(scene: Scene): LightNode | null {
+        return scene === this._view.scene ? this._view.skySun : resolveSkySun(scene.lights);
+    }
+
+    /** The sun of the view being drawn (render/viewSun.ts) when `scene` is the frame's, else that of a view lit by every layer. */
+    public viewSunOf(scene: Scene): LightNode | null {
+        return scene === this._view.scene ? this._view.sun : resolveViewSun(scene.lights, -1);
     }
 
     /** A directional light's colour after the cloud grade: whitened, but NOT dimmed — see _uploadDirectional. */
@@ -983,7 +1012,8 @@ export class LightingPasses {
         this._shaderManager.setUniform('u_skyLight.enabled', on ? 1 : 0);
         // The SH coefficients stay absolute (they are shared with the clouds and particles); the frame's
         // pre-exposure rides on the intensity the shader multiplies them by.
-        this._shaderManager.setUniform('u_skyLight.intensity', node ? node.intensity * grade.sky * this._view.preExposure : 0);
+        this._shaderManager.setUniform('u_skyLight.intensity',
+                                       node ? node.intensity * grade.sky * this._view.preExposure * this._skyShare : 0);
 
         let sh = LightingPasses._ZERO_SH;
         if (on) {
@@ -1006,15 +1036,16 @@ export class LightingPasses {
     private static readonly _ZERO_SH: Float32Array = new Float32Array(9 * 4);
 
     /**
-     * Push the sun to every forward program.
+     * Push the view's sun (render/viewSun.ts) to every forward program, after `resetForwardLighting`.
      *
      * This used to run once per LIGHT per forward shader, writing five to eight named uniforms each
      * time — the single largest source of `setUniform` traffic in a frame. Punctual lights now reach
      * the shader through one texture upload, so all that is left is the one light there can only be
      * one of.
      */
-    public setDirectionalOnForward(node: LightNode): void {
-        if (node.type !== 'directional') return;
+    public setSunOnForward(node: LightNode | null): void {
+        // `resetForwardLighting` zeroed the slot already: no sun is no light, not a black one.
+        if (!node || node.type !== 'directional') return;
         const grade = this._view.scene ? this.cloudGrade(this._view.scene)
                                          : { sun: 1, white: 0, sky: 1, flat: 0 };
         for (const shaderName of this._forwardShaders()) {
@@ -1036,9 +1067,12 @@ export class LightingPasses {
      */
     public frameLight(scene: Scene): FrameLight {
         const cached = this._frameLight;
-        if (cached && this._frameLightScene === scene && this._frameLightFrame === this._view.frameIndex) return cached;
-        let sun: LightNode | null = null;
-        for (const light of scene.lights) if (light.type === 'directional') { sun = light; break; }
+        // Per view as well as per frame: a preview lit by other layers has another sun and other lights.
+        const lightMask = this._view.lightMask;
+        if (cached && this._frameLightScene === scene && this._frameLightFrame === this._view.frameIndex
+            && this._frameLightMask === lightMask) return cached;
+        // The view's sun (render/viewSun.ts).
+        const sun = this.viewSunOf(scene);
         const sunColor = [0, 0, 0];
         const sunDirection = [0, 1, 0];
         if (sun) {
@@ -1067,13 +1101,16 @@ export class LightingPasses {
         } else {
             ambientUp[0] = ambient[0]; ambientUp[1] = ambient[1]; ambientUp[2] = ambient[2];
         }
+        // The view's share of the sky's light (Camera.skyLighting), as the surfaces take it.
+        const skyShare = this._skyShare;
+        if (skyShare !== 1) for (let i = 0; i < 3; i++) { ambient[i] *= skyShare; ambientUp[i] *= skyShare; }
 
         // The punctual lights as the light grid has them, less those whose whole reach was hidden this frame
         // and those inside an occlusion volume the camera cannot see.
         const localLights = this._frameLocalLights;
         localLights.length = 0;
         for (const node of scene.lights) {
-            if (node.type === 'directional' || node.index < 0) continue;
+            if (node.type === 'directional' || node.index < 0 || !lightInView(node, lightMask)) continue;
             if (this._sys.visibility.lightOccludedMemo.get(node) === true || this._sys.visibility.volumeCulled(node)) continue;
             const light = node.light as PointLight | Spotlight;
             const record: ParticleLocalLight = {
@@ -1096,6 +1133,7 @@ export class LightingPasses {
         this._frameLight = light;
         this._frameLightScene = scene;
         this._frameLightFrame = this._view.frameIndex;
+        this._frameLightMask = lightMask;
         return light;
     }
 
@@ -1103,6 +1141,7 @@ export class LightingPasses {
     private _frameLight: FrameLight | null = null;
     private _frameLightScene: Scene | null = null;
     private _frameLightFrame = -1;
+    private _frameLightMask = -1;
 }
 
 /** See {@link LightingPasses.frameLight}. */

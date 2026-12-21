@@ -19,6 +19,7 @@ import { dissolveOf, MAX_SKIN_JOINTS, PALETTE_BONES } from '../objectData';
 import { GBUFFER_SURFACE_TARGETS } from './gBufferLayout';
 import { drawsBackFacesFirst } from '../materialExtras';
 import { LIGHTMAP_UV_ATTRIBUTE } from '../rhi/vertexLayouts';
+import { bindElementStates } from './elementStateBinding';
 import { BakedOcclusion } from '../bake/occlusionAssignments';
 import { device } from '../rhi/deviceHandle';
 import { BufferUsage } from '../rhi/types';
@@ -170,6 +171,7 @@ export class ModelDraw {
      */
     private _bindObjectData(pass: RenderPassEncoder, pipeline: RenderPipeline, node: ModelNode): void {
         this._bindLightmapUvs(pass, pipeline, node);
+        if (node.model.elementDraw) bindElementStates(pass, pipeline, node.model);
         if (!this._bindGroups.declaresObjectData(pipeline)) return;
         this._firstInstance = this.rowForNode(node);
         pass.setBindGroup(2, this._bindGroups.objectDataGroup(pipeline, this._objects.texture));

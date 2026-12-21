@@ -48,7 +48,7 @@ export function CharacterBody2DEditor(props: { node: CharacterBody2DNode }) {
           </DeclaredSection>
           <DeclaredSection node={n} title='Advanced' />
           <Hint className='mt-1'>
-            A dash, a double jump or a wall jump is the game’s own: write it in the body’s script, in onMove2D.
+            A dash, a double jump or a wall jump is the application’s own: write it in the body’s script, in onMove2D.
           </Hint>
           <LiveReadout body={n} />
         </div>

@@ -4,7 +4,7 @@ Sound is split in two: a **sound sample** asset carries how something sounds, an
 carries where and when it plays.
 
 That split is deliberate — several nodes referencing one sample means retuning one footstep retunes
-every footstep in the game.
+every footstep in the application.
 
 ## Sound samples
 
@@ -43,19 +43,39 @@ as that node's sound, without the window.
 ### The timeline
 
 - **Overview** — the whole file, with a box over the part shown below: click or drag it to move there.
-- **Ruler** and **waveform** — zoom down to single samples (Ctrl + wheel, or the zoom icons; **F** fits the
-  file) and scroll with the wheel. Click to put the **cursor** (where play starts); drag to **select** a span
-  (Shift extends it), which then plays on its own, and becomes a slice (**S**) or the loop region (**L**).
+- **Ruler** and **waveform** — the wheel zooms about the pointer, down to single samples (or the zoom icons;
+  **F** fits the file); a right-drag, a sideways swipe or Shift + wheel scrolls. Click to put the **cursor** (where
+  play starts); drag to **select** a span (Shift extends it), which then plays on its own, and becomes a slice
+  (**S**) or the loop region (**L**).
 - **Fades** — the ramps at each end, with a handle each: drag to set the fade's length.
 - **Loop** lane — the loop region: drag across the lane to make one, drag it or its edges to move it. Outside
   it the waveform is dimmed.
 - **Slices** lane — the [slices](#slices): drag across to make one, drag one or its edges, double-click to
-  rename, right-click to play it, make it the loop region or delete it.
+  rename, right-click to play it, make it the loop region or delete it. Ctrl + click (Cmd on a Mac) adds a slice to
+  the chosen ones, or takes it out: dragging one of them moves them all, and **Delete** removes them all.
 - **Transport** — to the start, nudge the cursor, play or pause (Space), to the end, stop, loop.
 
 Snapping (the magnet) pulls edges, selections and the cursor to the other edges, the loop points and the
 cursor. **Enter** goes back to the start, **Home** and **End** move the cursor, **Delete** removes the chosen
-slice, **Esc** clears the selection.
+slices, **Esc** clears the selection.
+
+#### Timeline keys
+
+While the timeline has focus. **Help ▸ Keyboard Shortcuts** lists them while a Sound tab is open.
+
+| Key | Does |
+|---|---|
+| **Space** | Play, or pause |
+| **Enter** | Stop, and the cursor back to the start |
+| **Home** / **End** | The cursor to the start / the end |
+| **S** | A slice of the selection |
+| **L** | The selection as the loop region |
+| **Delete** | Delete the chosen slices |
+| **F** | Fit the whole file |
+| **Esc** | Clear the selection |
+| **Wheel** | Zoom about the pointer |
+| **Right-drag** | Scroll along the file (so do a sideways swipe and **Shift**+wheel) |
+| **Ctrl+click** | Add a slice to the chosen ones, or take it out |
 
 ### Sample
 
@@ -161,7 +181,7 @@ listener is, and the count how many of its voices are going.
 
 How a spatial sound's volume drops with distance — ambient sounds have none. The curve is drawn from the
 same formulae the audio engine uses, so what is plotted is what is heard: drag its two handles to move the
-**Reference** and **Max** distances, and while the game plays a line marks where the listener is. **Presets**
+**Reference** and **Max** distances, and while the application plays a line marks where the listener is. **Presets**
 cover the common cases, from a small prop to a distant event heard across the map.
 
 | Setting | Meaning |
@@ -188,7 +208,7 @@ scene's.
 | **Size** | The box's full extents, under the node's transform. Drag its faces in the viewport. |
 | **Blend distance** | Metres inside the faces over which it fades in. |
 
-While the game plays, the card's header shows how much of it the listener hears now.
+While the application plays, the card's header shows how much of it the listener hears now.
 
 ### Overlap
 
@@ -221,7 +241,7 @@ rays**); the nearest, longest-untested ones go first, and one out of earshot is 
 | **Muffled to** | Hz: how far the highs are cut when it is blocked (900 Hz by default). |
 | **Quieter by** | dB it drops when it is blocked (-10 dB by default). |
 
-While the game plays, the card's header says whether it is blocked now.
+While the application plays, the card's header says whether it is blocked now.
 
 A script plays it the same way (`sound.play()`); `sound.play({ restart: true })` stops every voice for the
 new one, and a sequence's audio track always plays its sound that way, without the random pitch and volume.
@@ -269,7 +289,7 @@ Play, how far inside the listener is.
 | **Priority** | Order among overlapping zones: a higher one applies later and wins. |
 
 Changing a decay a long way swaps the impulse over 0.4 s rather than at once, so walking from a room into a hall
-never clicks. A movie render rings as the game did.
+never clicks. A movie render rings as the application did.
 
 ## Buses
 
@@ -278,8 +298,8 @@ a new project also has **Voice** (what dialogue plays on), the **Environment** a
 until there is one) and a rule that turns music down while a voice speaks. The project's buses, their inserts,
 sends and ducking live in `ProjectSettings/audio.json` (see [File formats](../reference/file-formats.md#project-audio-settings--projectsettingsaudiojson)).
 
-Buses nest: each feeds another (its output), and every chain ends at **Master**, which feeds the game's output
-volume (**Options ▸ Engine ▸ Audio ▸ Output volume**). A game's options screen is a handful of sliders:
+Buses nest: each feeds another (its output), and every chain ends at **Master**, which feeds the application's output
+volume (**Options ▸ Engine ▸ Audio ▸ Output volume**). An application's options screen is a handful of sliders:
 
 ```ts
 Audio.mixer.setGain('music', value)
@@ -308,15 +328,15 @@ Each strip, top to bottom:
   until clicked.
 
 The strip's menu (right-click, or its dots) renames, recolours, adds a send to an aux, marks the bus to **pause
-with the game** (its sounds pause while `Game.pause()` holds; leave it off for a pause menu's music), or deletes a
+with the application** (its sounds pause while `App.pause()` holds; leave it off for a pause menu's music), or deletes a
 bus the project added (what fed it feeds Master; samples routed to it play on SFX until a bus of its id exists).
 
 The toolbar adds a **bus** or an **aux**, picks and edits **snapshots**, opens the **ducking** rules, turns the
-meters on or off, and locks the Mixer under the viewport in Play, where it shows the game's levels live.
+meters on or off, and locks the Mixer under the viewport in Play, where it shows the application's levels live.
 
 ### Snapshots
 
-A snapshot is a saved mix a game moves between: *Combat*, *Underwater*, *Pause menu*. It holds only the values it
+A snapshot is a saved mix an application moves between: *Combat*, *Underwater*, *Pause menu*. It holds only the values it
 changes (a fader, a mute, a send, an insert's parameter); everything else keeps the live mix.
 
 - Pick one in the toolbar to hear the mix crossfade to it. That is an audition: the project always starts on the
@@ -325,7 +345,7 @@ changes (a fader, a mute, a send, an insert's parameter); everything else keeps 
 - The sliders icon edits the picked one: its name, its **fade** (seconds a crossfade into it takes unless a script
   says otherwise) and its values, each removable. **Update from mix** recaptures it; **Delete** removes it.
 
-A game crossfades to one with `Audio.mixer.snapshot('Combat')` and lays another over the mix at an intensity with
+An application crossfades to one with `Audio.mixer.snapshot('Combat')` and lays another over the mix at an intensity with
 `Audio.mixer.overlay('Underwater', depth)` (see [Scripting ▸ Audio](../scripting/audio.md#snapshots)). Levels blend
 in dB, frequencies in octaves, and a mute switches half way.
 

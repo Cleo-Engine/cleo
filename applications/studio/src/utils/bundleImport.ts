@@ -1,6 +1,7 @@
 import { Logger, parseInputMap, parseAudioProjectSettings } from 'cleo'
 import { idbGet, idbSet, idbDelete, idbKeysByPrefix } from '@cleo/app-kit/utils/idb'
 import { readModelLibrary, replaceModelLibrary, appendModelLibrary } from './modelStore'
+import { readAnimationLibrary, replaceAnimationLibrary, appendAnimationLibrary } from './animationStore'
 import { VfsIndex, EMPTY_VFS, withAncestors, repairVfs } from './vfs'
 import { ProjectMeta } from './sceneStorage'
 import { audioSettingsKey, inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, scenePrefix, vfsKey } from './storageKeys'
@@ -8,11 +9,12 @@ import { parseProjectSettings } from '../features/options/projectSettings'
 import { getAllTextures, putTextures, deleteTextures, StoredTexture } from './textureStore'
 import { getAllAudio, putAudio, deleteAudio, StoredAudio } from './audioStore'
 import { deleteGiBakes, getAllGiBakes, putGiBake } from './giBakeStore'
+import { deleteScans, listScans, putScan } from './scanStore'
 import { planMerge, LocalState } from './bundleMerge'
 import { createProject } from './projects'
 import { activeProjectId } from './projectScope'
 import { confirmDiscard } from '../features/unloadGuard'
-import type { BundleData } from './bundle'
+import type { BundleData, BundleScan } from './bundle'
 import { currentOrNoop } from '../features/loading/bootLoad'
 import { reopenProject, switchProject } from '../features/projects/projectSwitch'
 
@@ -41,6 +43,17 @@ function audioToRecords(audio: BundleData['audio']): StoredAudio[] {
     mime: a.mime,
   }))
 }
+
+/**
+ * A scan's payload as the scan store keeps it: the Blob it came as, or one over the bytes read back. A video's is typed
+ * as its record says (`types`, by asset id): the bytes read back from a bundle have lost the type they were stored with.
+ */
+const scanBlob = (s: BundleScan, types?: ReadonlyMap<string, string>): Blob =>
+  (s.bytes instanceof Blob ? s.bytes : new Blob([s.bytes], s.kind === 'video' && types?.get(s.id) ? { type: types.get(s.id) } : undefined))
+
+/** Each video record's MIME type, by asset id. */
+const videoTypes = (videos: readonly { id: string; source?: { format?: string } }[] | undefined): Map<string, string> =>
+  new Map((videos ?? []).flatMap(v => (v.source?.format ? [[v.id, v.source.format] as [string, string]] : [])))
 
 function texturesToRecords(textures: BundleData['textures']): StoredTexture[] {
   return textures.map(t => ({
@@ -78,11 +91,14 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
   const libs = bundle.libraries
   const libraryWrites: [string, unknown][] = [
     ['materials', libs.materials], ['terrainMaterials', libs.terrainMaterials], ['templates', libs.templates],
-    ['scripts', libs.scripts ?? []], ['animationFields', libs.animationFields ?? []], ['animations', libs.animations ?? []],
+    ['scripts', libs.scripts ?? []], ['animationFields', libs.animationFields ?? []],
     ['rigs', libs.rigs ?? []], ['tilesets', libs.tilesets ?? []], ['aiBrains', libs.aiBrains ?? []],
-    ['particleSystems', libs.particleSystems ?? []], ['sequences', libs.sequences ?? []], ['surfaces', libs.surfaces ?? []], ['faces', libs.faces ?? []], ['musicAssets', libs.musicAssets ?? []], ['dialogueAssets', libs.dialogueAssets ?? []], ['spriteAnimAssets', libs.spriteAnimAssets ?? []], ['landscapeGeometries', libs.landscapeGeometries ?? []], ['animControllers', libs.animControllers ?? []],
+    ['particleSystems', libs.particleSystems ?? []], ['spriteEffects', libs.spriteEffects ?? []], ['motionDatabases', libs.motionDatabases ?? []], ['sequences', libs.sequences ?? []], ['surfaces', libs.surfaces ?? []], ['faces', libs.faces ?? []], ['musicAssets', libs.musicAssets ?? []], ['dialogueAssets', libs.dialogueAssets ?? []], ['spriteAnimAssets', libs.spriteAnimAssets ?? []], ['landscapeGeometries', libs.landscapeGeometries ?? []], ['animControllers', libs.animControllers ?? []],
     ['boneMasks', libs.boneMasks ?? []], ['poseAssets', libs.poseAssets ?? []],
     ['audioSources', libs.audioSources ?? []], ['soundSamples', libs.soundSamples ?? []],
+    ['pointClouds', libs.pointClouds ?? []], ['splatAssets', libs.splatAssets ?? []],
+    ['volumeScanAssets', libs.volumeScanAssets ?? []],
+    ['videoAssets', libs.videoAssets ?? []],
   ]
   const libStep = load.step('libraries').start()
   for (let i = 0; i < libraryWrites.length; i++) {
@@ -92,9 +108,10 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
   }
   libStep.done()
   const modelStep = load.step('models').start()
-  // One record per asset — see modelStore.
+  // One record per asset — see modelStore. Animations the same way (animationStore), under the libraries' step.
   await replaceModelLibrary(libs.models, pid, (done, total) => modelStep.progress(done, total))
   if (libs.models.length) modelStep.done(); else modelStep.skip('none')
+  await replaceAnimationLibrary(libs.animations ?? [], pid)
 
   if (isProject) {
     // Drop every existing scene blob, then write the bundle's. Must stay scoped: an unscoped scan wipes
@@ -163,6 +180,11 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
   await deleteGiBakes(existingBakes, pid)
   for (const g of bundle.giBakes ?? []) await putGiBake(g.id, new Uint8Array(g.bytes), pid)
 
+  // Scan payloads: the same wipe-and-rewrite, one at a time (each may be hundreds of megabytes).
+  await deleteScans((await listScans(pid)).map(s => s.id), pid)
+  const types = videoTypes(libs.videoAssets)
+  for (const s of bundle.scans ?? []) await putScan(s.id, s.kind, scanBlob(s, types), pid)
+
   Logger.info(`Imported ${isProject ? 'project' : 'asset pack'} (replace)`, 'Studio')
 }
 
@@ -188,14 +210,14 @@ export async function applyBundleAsNewProject(
 
 /** Read the local state a merge needs to detect id/path/name collisions. */
 async function readLocalState(): Promise<LocalState> {
-  const [materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, animControllers, boneMasks, poseAssets, vfs, meta, storedTex, audioSources, soundSamples, storedAudio, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, faces] = await Promise.all([
+  const [materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, animControllers, boneMasks, poseAssets, vfs, meta, storedTex, audioSources, soundSamples, storedAudio, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, faces, spriteEffects, motionDatabases, pointClouds, splatAssets, volumeScanAssets, videoAssets] = await Promise.all([
     idbGet<any[]>(libKey('materials')),
     idbGet<any[]>(libKey('terrainMaterials')),
     idbGet<any[]>(libKey('templates')),
     readModelLibrary(),
     idbGet<any[]>(libKey('scripts')),
     idbGet<any[]>(libKey('animationFields')),
-    idbGet<any[]>(libKey('animations')),
+    readAnimationLibrary(),
     idbGet<any[]>(libKey('rigs')),
     idbGet<any[]>(libKey('tilesets')),
     idbGet<any[]>(libKey('aiBrains')),
@@ -216,6 +238,12 @@ async function readLocalState(): Promise<LocalState> {
     idbGet<any[]>(libKey('spriteAnimAssets')),
     idbGet<any[]>(libKey('landscapeGeometries')),
     idbGet<any[]>(libKey('faces')),
+    idbGet<any[]>(libKey('spriteEffects')),
+    idbGet<any[]>(libKey('motionDatabases')),
+    idbGet<any[]>(libKey('pointClouds')),
+    idbGet<any[]>(libKey('splatAssets')),
+    idbGet<any[]>(libKey('volumeScanAssets')),
+    idbGet<any[]>(libKey('videoAssets')),
   ])
   const textures = new Map<string, { size: number; mime: string }>()
   for (const t of storedTex) textures.set(t.id, { size: t.blob.size, mime: t.mime })
@@ -233,6 +261,8 @@ async function readLocalState(): Promise<LocalState> {
     tilesetIds: new Set((tilesets ?? []).map(t => t.id)),
     aiBrainIds: new Set((aiBrains ?? []).map(b => b.id)),
     particleSystemIds: new Set((particleSystems ?? []).map(p => p.id)),
+    spriteEffectIds: new Set((spriteEffects ?? []).map(e => e.id)),
+    motionDatabaseIds: new Set((motionDatabases ?? []).map(d => d.id)),
     sequenceIds: new Set((sequences ?? []).map(q => q.id)),
     surfaceIds: new Set((surfaces ?? []).map(s => s.id)),
     faceIds: new Set((faces ?? []).map(f => f.id)),
@@ -240,6 +270,10 @@ async function readLocalState(): Promise<LocalState> {
     dialogueIds: new Set((dialogueAssets ?? []).map(d => d.id)),
     spriteAnimIds: new Set((spriteAnimAssets ?? []).map(a => a.id)),
     landscapeGeometryIds: new Set((landscapeGeometries ?? []).map(g => g.id)),
+    pointCloudIds: new Set((pointClouds ?? []).map(p => p.id)),
+    splatIds: new Set((splatAssets ?? []).map(s => s.id)),
+    volumeScanIds: new Set((volumeScanAssets ?? []).map(v => v.id)),
+    videoIds: new Set((videoAssets ?? []).map(v => v.id)),
     animControllerIds: new Set((animControllers ?? []).map(c => c.id)),
     boneMaskIds: new Set((boneMasks ?? []).map(m => m.id)),
     poseAssetIds: new Set((poseAssets ?? []).map(p => p.id)),
@@ -279,11 +313,14 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
   }
   const appends: [string, any[]][] = [
     ['materials', plan.materials], ['terrainMaterials', plan.terrainMaterials], ['templates', plan.templates],
-    ['scripts', plan.scripts], ['animationFields', plan.animationFields], ['animations', plan.animations],
+    ['scripts', plan.scripts], ['animationFields', plan.animationFields],
     ['rigs', plan.rigs], ['tilesets', plan.tilesets], ['aiBrains', plan.aiBrains],
-    ['particleSystems', plan.particleSystems], ['sequences', plan.sequences], ['surfaces', plan.surfaces], ['faces', plan.faces], ['musicAssets', plan.musicAssets], ['dialogueAssets', plan.dialogueAssets], ['spriteAnimAssets', plan.spriteAnimAssets], ['landscapeGeometries', plan.landscapeGeometries], ['animControllers', plan.animControllers],
+    ['particleSystems', plan.particleSystems], ['spriteEffects', plan.spriteEffects], ['motionDatabases', plan.motionDatabases], ['sequences', plan.sequences], ['surfaces', plan.surfaces], ['faces', plan.faces], ['musicAssets', plan.musicAssets], ['dialogueAssets', plan.dialogueAssets], ['spriteAnimAssets', plan.spriteAnimAssets], ['landscapeGeometries', plan.landscapeGeometries], ['animControllers', plan.animControllers],
     ['boneMasks', plan.boneMasks], ['poseAssets', plan.poseAssets],
     ['audioSources', plan.audioSources], ['soundSamples', plan.soundSamples],
+    ['pointClouds', plan.pointClouds], ['splatAssets', plan.splatAssets],
+    ['volumeScanAssets', plan.volumeScanAssets],
+    ['videoAssets', plan.videoAssets],
   ]
   const libStep = load.step('libraries').start()
   for (let i = 0; i < appends.length; i++) {
@@ -294,6 +331,7 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
   const modelStep = load.step('models').start()
   await appendModelLibrary(plan.models, undefined, (done, total) => modelStep.progress(done, total))
   if (plan.models.length) modelStep.done(); else modelStep.skip('none')
+  await appendAnimationLibrary(plan.animations)
 
   // Scenes (project bundles): write each blob, append its meta.
   const sceneStep = load.step('scenes').start()
@@ -319,6 +357,9 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
   const audioStep = load.step('audio').start()
   await putAudio(audioToRecords(plan.audio))
   audioStep.done(`${plan.audio.length} written`)
+  // Scan payloads, under their records' ids (re-minted where they collided).
+  const types = videoTypes(plan.videoAssets)
+  for (const s of plan.scans) await putScan(s.id, s.kind, scanBlob(s, types))
 
   // VFS: union folders, append remapped entries.
   const vfs = (await idbGet<VfsIndex>(vfsKey())) ?? EMPTY_VFS

@@ -103,7 +103,7 @@ export const LENS_LOOK_PRESETS: LensLookPreset[] = definePresets(LOOK_BASE, [
     ['cinematic', 'Cinematic', 'A soft vignette, faint grain, the barest colour fringe in the corners, slightly richer bloom.',
         { saturation: 0.95, chromaticAberrationStrength: 0.25, bloomThreshold: 1.8, bloomKnee: 0.5, bloomIntensity: 0.4,
           bloomMix: 0.05, vignetteStrength: 0.22, vignetteSmoothness: 0.5, filmGrainIntensity: 0.02, filmGrainSize: 2 }],
-    ['vivid', 'Vivid', 'Punchier colour and a touch more glow — stylised, sunny games.',
+    ['vivid', 'Vivid', 'Punchier colour and a touch more glow — stylised, sunny scenes.',
         { saturation: 1.15, bloomThreshold: 1.6, bloomIntensity: 0.45, bloomMix: 0.06, vignetteStrength: 0.12 }],
     ['vintage', 'Vintage Film', 'Faded colour, coloured grain, a dark rounded vignette and visible lens fringing.',
         { saturation: 0.8, chromaticAberrationStrength: 0.7, bloomThreshold: 1.2, bloomKnee: 0.5, bloomIntensity: 0.45,

@@ -1,13 +1,13 @@
 // Script obfuscation for publish. Free of any `cleo` import so it can run inside the project worker.
 
 // transformObjectKeys/renameGlobals must stay OFF: the returned { onStart, onUpdate, ... } keys are read
-// by the engine when it binds a factory, and `window.CLEO_GAME_SCRIPTS` / `window.CLEO_GAME_MODULES` must keep their names
+// by the engine when it binds a factory, and `window.CLEO_APP_SCRIPTS` / `window.CLEO_APP_MODULES` must keep their names
 // (player/index.tsx). No debugProtection/selfDefending — they reintroduce the Function constructor.
 //
 // Only the transforms that cost nothing per frame: renamed identifiers and strings moved into a shuffled
-// array. Game scripts run every frame, and the heavy set (control-flow flattening, dead-code injection,
+// array. Application scripts run every frame, and the heavy set (control-flow flattening, dead-code injection,
 // split strings, numbers as expressions, base64 string array) made Hollow Keep's script update ~20%
-// slower — its string decoder was the single hottest JS function in the published game, ~1.4 ms a frame.
+// slower — its string decoder was the single hottest JS function in the published application, ~1.4 ms a frame.
 // Measured against the same scripts unobfuscated, this set is indistinguishable.
 const OBFUSCATOR_OPTIONS = {
   compact: true,
@@ -29,7 +29,7 @@ const OBFUSCATOR_OPTIONS = {
 };
 
 /**
- * Heavily obfuscate the generated game.scripts.js source. The obfuscator is lazy-loaded so it code-splits
+ * Heavily obfuscate the generated app.scripts.js source. The obfuscator is lazy-loaded so it code-splits
  * out of the initial bundle. On failure returns the readable source and the reason as `warning` for the
  * caller to log — this module has no Logger, since it must stay engine-free to run in the worker.
  */

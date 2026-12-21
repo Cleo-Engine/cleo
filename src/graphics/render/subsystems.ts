@@ -14,6 +14,9 @@ import type { GiSubsystem } from './featureSubsystems';
 import type { WindClock } from './windClock';
 import type { WaterSubsystem } from './featureSubsystems';
 import type { FoliageSubsystem } from './featureSubsystems';
+import type { PointCloudSubsystem, SplatSubsystem } from './featureSubsystems';
+import type { VolumeScanSubsystem } from './featureSubsystems';
+import type { ElementEdgeSubsystem } from './featureSubsystems';
 import type { TransparentFogPasses } from './transparentFog';
 import type { SubsurfacePasses } from './subsurface';
 
@@ -51,4 +54,12 @@ export interface RenderSubsystems {
     readonly transparentFog: TransparentFogPasses;
     /** The Subsurface extra's screen-space scattering, whose source the lighting pass writes (render/subsurface.ts). */
     readonly subsurface: SubsurfacePasses;
+    /** Point Clouds' points (render/pointClouds.ts), or the stand-in. */
+    readonly pointClouds: PointCloudSubsystem;
+    /** Gaussian Splats nodes' splats (render/splats.ts), or the stand-in. */
+    readonly splats: SplatSubsystem;
+    /** Volume Scans' scans (render/volumeScans.ts), or the stand-in. */
+    readonly volumeScans: VolumeScanSubsystem;
+    /** Element Models' edges (render/elementEdges.ts), or the stand-in. */
+    readonly elementEdges: ElementEdgeSubsystem;
 }

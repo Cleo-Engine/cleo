@@ -5,7 +5,7 @@
 // the window for seconds doing it.
 
 import { TextureManager, type Scene } from 'cleo'
-import { bakeTemplates } from './buildGameData'
+import { bakeTemplates } from './buildAppData'
 import { collectReferencedTemplateIds } from '../../utils/references'
 import type { Template } from '../../utils/templates'
 import type { MaterialAsset } from '../../utils/materials'

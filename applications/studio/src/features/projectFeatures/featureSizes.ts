@@ -1,6 +1,6 @@
-// What each optional feature weighs in a published game, from the prebuilt player's build.json: the shader
-// modules only it draws with (each one's base program, its GLSL included unless the game is WebGPU-only) and
-// any player chunks of its own. Variants are left out: which ones a game ships depends on what it draws.
+// What each optional feature weighs in a published application, from the prebuilt player's build.json: the shader
+// modules only it draws with (each one's base program, its GLSL included unless the application is WebGPU-only) and
+// any player chunks of its own. Variants are left out: which ones an application ships depends on what it draws.
 import { useEffect, useState } from 'react'
 import { FEATURES } from 'cleo'
 import type { PlayerBuild } from '../publish/playerManifest'
@@ -8,7 +8,7 @@ import type { PlayerBuild } from '../publish/playerManifest'
 export interface FeatureSizes {
   /** What leaving each feature out saves, in bytes: WebGL 2 shaders included, and without them. */
   readonly byFeature: Readonly<Record<string, { all: number; webgpuOnly: number }>>;
-  /** The engine every game ships: the player's core files and the shaders no feature owns. */
+  /** The engine every application ships: the player's core files and the shaders no feature owns. */
   readonly core: { all: number; webgpuOnly: number };
   /** The GLSL of every module: what WebGPU-only drops, with nothing else off. */
   readonly glsl: number;
@@ -33,8 +33,8 @@ export function featureSizesFrom(build: PlayerBuild): FeatureSizes | null {
     }
     // Its code: the player part of its own (src/modules/<id>), whatever the graphics API. A chunk two parts share
     // counts in both.
-    // Game UI also brings the UI layer that draws it (React and src/player/uiHost.tsx).
-    const code = (build.features[f.id]?.bytes ?? 0) + (f.id === 'gameUi' ? build.features['ui-host']?.bytes ?? 0 : 0)
+    // UI also brings the UI layer that draws it (React and src/player/uiHost.tsx).
+    const code = (build.features[f.id]?.bytes ?? 0) + (f.id === 'ui' ? build.features['ui-host']?.bytes ?? 0 : 0)
     byFeature[f.id] = { all: all + code, webgpuOnly: all - glsl + code }
   }
   let coreAll = build.coreBytes, coreGlsl = 0, glsl = 0
@@ -54,8 +54,8 @@ export function featureSizesFrom(build: PlayerBuild): FeatureSizes | null {
 }
 
 /**
- * About how much engine a game with these features downloads: the core, each feature on, the physics backend.
- * Its own data (game.bin: scenes, meshes, textures) and the shader variants it draws with come on top.
+ * About how much engine an application with these features downloads: the core, each feature on, the physics backend.
+ * Its own data (data.bin: scenes, meshes, textures) and the shader variants it draws with come on top.
  */
 export function engineEstimate(sizes: FeatureSizes, enabled: ReadonlySet<string>, webgl2: boolean, backend: string): number {
   const pick = (s: { all: number; webgpuOnly: number }) => webgl2 ? s.all : s.webgpuOnly

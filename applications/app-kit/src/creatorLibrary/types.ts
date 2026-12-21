@@ -50,6 +50,12 @@ export interface CreatorAssetMeta {
    * File ▸ Save as Asset (`saveCreatorDraft`).
    */
   draft?: true;
+  /**
+   * The document as edited since its last bake, in a mode that bakes by hand (FX, Foliage, World): reopening the asset
+   * shows it, and its `doc` and files stay the last bake's until the next. Absent: nothing unbaked. Opaque to Studio,
+   * which builds from `doc` and the files; written without a new revision (`saveCreatorWorkingDoc`), cleared by a bake.
+   */
+  working?: unknown;
   deleted?: true;
 }
 

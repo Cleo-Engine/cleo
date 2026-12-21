@@ -5,7 +5,7 @@ import type { ShaderResource, BlendState, DepthStencilState, CullMode, Primitive
 import type { RenderPipeline, RenderTarget, ShaderModule } from '../rhi/resources';
 import type { RenderPipelineDescriptor } from '../rhi/device';
 import type { ShaderProgramDescriptor } from '../rhi/shaderProgram';
-import { modelVertexLayout, instanceMatrixLayout, boneLayouts, lightmapUvLayout, screenQuadLayout, TILE_VERTEX_LAYOUT, morphLayouts } from '../rhi/vertexLayouts';
+import { modelVertexLayout, instanceMatrixLayout, boneLayouts, lightmapUvLayout, elementStateLayout, screenQuadLayout, TILE_VERTEX_LAYOUT, morphLayouts } from '../rhi/vertexLayouts';
 import { ShaderManager } from '../systems/shaderManager';
 import { EXTRA_LOGICAL_NAMES, type ShadowFilter } from '../programVariants';
 import { serializeRecipe, recordStall, shaderOptimizerStats } from '../shaderOptimizer';
@@ -128,7 +128,7 @@ export class PipelineMemo {
 /**
  * Render pipelines and shader modules, built once per program + state and cached: two draws that want the
  * same program and state get the same pipeline object. Records every pipeline it builds as a recipe a
- * publish can ship, and warms a published game's recipes ahead of use. Split out of Renderer.
+ * publish can ship, and warms a published application's recipes ahead of use. Split out of Renderer.
  */
 export class PipelineCache {
     private readonly _shaderManager = ShaderManager.Instance;
@@ -342,7 +342,7 @@ export class PipelineCache {
 
     /**
      * Who warms a particle recipe ({@link warm}): the particle renderer, which builds its own pipelines. Null
-     * where the game has no particles; such recipes are then skipped.
+     * where the application has no particles; such recipes are then skipped.
      */
     public particleWarmer: ((recipe: ParticleRecipe) => Promise<boolean> | null) | null = null;
 
@@ -610,9 +610,14 @@ export class PipelineCache {
             return bones ? [model, bones[0], bones[1], ...morphLayouts(attributes)] : [model];
         }
         if (shape === 'model+instance') return [model, instanceMatrixLayout(5)];
-        // The static G-buffer's lightmap uvs ride in slot 1 (ModelDraw binds the mesh's, or zeros).
+        // The static G-buffer's lightmap uvs ride in slot 1 (ModelDraw binds the mesh's, or zeros); an element
+        // program's element states in the slot after (bindSeparateVertexBuffers binds the model's).
+        const out = [model];
         const lightmap = lightmapUvLayout(attributes);
-        return lightmap ? [model, lightmap] : [model];
+        if (lightmap) out.push(lightmap);
+        const element = elementStateLayout(attributes);
+        if (element) out.push(element);
+        return out;
     }
 
     /**
@@ -624,13 +629,14 @@ export class PipelineCache {
     }
 
     /**
-     * Build the config's recorded pipelines ahead of use (a published game's, or `recipes`), off the main thread (WebGPU's `createRenderPipelineAsync`), so the first frame that draws
-     * each one finds it ready instead of stalling to compile it. Resolves when all are done; a recipe whose
-     * program this build does not have is skipped. A draw that wants one still building waits for it
-     * ({@link getOrDefer}). A no-op on WebGL2, where a pipeline is a state bundle over an already-linked program.
+     * Build the config's recorded pipelines ahead of use (a published application's, or `recipes`), off the main thread
+     * (WebGPU's `createRenderPipelineAsync`), so the first frame that draws each one finds it ready instead of stalling
+     * to compile it. Resolves when all are done; a recipe whose program this build does not have is skipped. A draw
+     * that wants one still building waits for it ({@link getOrDefer}). A no-op on WebGL2, where a pipeline is a state
+     * bundle over an already-linked program.
      */
-    public async warm(onProgress?: (done: number, total: number) => void, recipes: PipelineRecipe[] = this._warmRecipes): Promise<number> {
-        if (!recipes.length || !device?.capabilities.conventions.pipelineCreationCompiles) return 0;
+    public async warm(onProgress?: (done: number, total: number) => void, recipes: PipelineRecipe[] = this._warmRecipes, signal?: AbortSignal): Promise<number> {
+        if (signal?.aborted || !recipes.length || !device?.capabilities.conventions.pipelineCreationCompiles) return 0;
         const create = device.createRenderPipelineAsync?.bind(device);
         if (!create) return 0;
         let done = 0, warmed = 0;
@@ -648,6 +654,7 @@ export class PipelineCache {
                 const built = this._recipePipeline(r, create);
                 if (built) {
                     const [key, pipeline] = await built;
+                    if (signal?.aborted) { pipeline.destroy(); return; }
                     if (!this._byKey.has(key)) {
                         this._byKey.set(key, pipeline);
                         warmed++;
@@ -659,8 +666,8 @@ export class PipelineCache {
                 // Counted apart from the call: `onProgress?.(++done)` skips its arguments when there is no
                 // `onProgress`, and the count never moved.
                 done++;
-                onProgress?.(done, recipes.length);
-                shaderActivity.setWarm(done, recipes.length);
+                if (!signal?.aborted) onProgress?.(done, recipes.length);
+                if (!signal?.aborted) shaderActivity.setWarm(done, recipes.length);
             }
         };
         try {
@@ -668,6 +675,7 @@ export class PipelineCache {
             // GPU process's main thread, and sixty started at once held a frame up for most of a second.
             const jobs: Promise<void>[] = [];
             for (let i = 0; i < recipes.length; i++) {
+                if (signal?.aborted) break;
                 jobs.push(job(recipes[i]));
                 if ((i + 1) % PipelineCache.WARM_BATCH === 0 && i + 1 < recipes.length)
                     await new Promise(resolve => setTimeout(resolve, PipelineCache.WARM_GAP_MS));
@@ -675,8 +683,9 @@ export class PipelineCache {
             await Promise.all(jobs);
         } finally {
             this._warmsRunning--;
-            shaderActivity.setWarm(null);
+            if (!signal?.aborted) shaderActivity.setWarm(null);
         }
+        if (signal?.aborted) return 0;
         shaderOptimizerStats.pipelinesWarmed += warmed;
         this.lastWarm = { recipes: recipes.length, warmed, ms: performance.now() - started };
         return warmed;
@@ -716,7 +725,7 @@ export class PipelineCache {
 
     /**
      * The cache key for a pipeline state: the ONE spelling `get` and the recipe warm-up both use, so a
-     * warmed pipeline is found by the draw that wants it. Published games ship recipes and are looked up
+     * warmed pipeline is found by the draw that wants it. Published applications ship recipes and are looked up
      * by this string, so its format is a contract: every field must appear, and none may be reworded.
      * Positional rather than an options object because `get` builds it on every draw.
      */

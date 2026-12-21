@@ -57,10 +57,12 @@ export const FalloffIcon = () => (<S><circle cx='12' cy='12' r='2.2' fill='curre
 // A walking figure: the character, as opposed to the brain driving it.
 export const CharacterIcon = () => (<S><circle cx='12' cy='4.5' r='2' /><path d='M12 6.5v6' /><path d='M12 8.5 8.5 11' /><path d='M12 8.5 15.5 11' /><path d='M12 12.5 9 20' /><path d='M12 12.5 15 20' /></S>);
 // An arrow coming down onto a ring on the ground: where the player starts.
-export const PlayerSpawnIcon = () => (<S><path d='M12 3v10.5M8.6 10.2 12 13.6l3.4-3.4' /><ellipse cx='12' cy='18.5' rx='7.5' ry='2.6' /></S>);
+export const StartPointIcon = () => (<S><path d='M12 3v10.5M8.6 10.2 12 13.6l3.4-3.4' /><ellipse cx='12' cy='18.5' rx='7.5' ry='2.6' /></S>);
 // A gamepad-ish rounded block with a link out of it: something that DRIVES something else.
 export const ControllerIcon = () => (<S><path d='M4 9.5h9a3.5 3.5 0 0 1 3.4 2.7l.6 3A2 2 0 0 1 15 17.6c-.7 0-1.3-.4-1.7-1L12.5 15h-5l-.8 1.6c-.4.6-1 1-1.7 1a2 2 0 0 1-2-2.4l.6-3A3.5 3.5 0 0 1 4 9.5Z' /><path d='M6 12v1.6M5.2 12.8h1.6' /><circle cx='19' cy='5.5' r='2' /><path d='M17.4 6.8 14 9.5' /></S>);
 export const RigIcon = () => (<S><circle cx='5.5' cy='18.5' r='2' /><path d='M7 17.2 13.5 9' /><path d='M11 6.2h3l1-1.7h3l1 1.7h1.5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H11a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z' /></S>);
+/** A sprite effect: a flame in a frame, one baked flipbook played in place. */
+export const SpriteEffectIcon = () => (<S><rect x='3.5' y='3.5' width='17' height='17' rx='2' strokeOpacity='.6' /><path d='M12 18.5c-2.8 0-4.5-1.9-4.5-4.3 0-2.6 2.3-3.9 2.6-6.7 1.6 1 2.2 2.6 2.1 3.9.9-.7 1.5-1.8 1.6-3 1.8 1.6 2.7 3.6 2.7 5.6 0 2.6-1.8 4.5-4.5 4.5z' /></S>);
 export const ParticlesIcon = () => (<S><circle cx='12' cy='19.5' r='1.6' fill='currentColor' stroke='none' /><circle cx='7' cy='11' r='1.5' /><circle cx='12' cy='7' r='1.9' /><circle cx='17' cy='10.5' r='1.4' /><path d='M12 17.5 7.8 12.6M12 17.5V9.2M12 17.5l4.3-5.5' strokeDasharray='1.6 1.6' /></S>);
 /** Water volume: a drop over two waves. */
 /** Occlusion volume: a dashed box around a solid block, struck through — what is inside goes unseen. */

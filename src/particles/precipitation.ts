@@ -7,7 +7,7 @@
 // where the volumes make its kind fall, as thinly as they do there, and kills it under shelter. So two
 // volumes never double it, a dry box nested in a wet one carves it out, and rain stops at a roof.
 //
-// THE FALL. Drops and flakes fall at their terminal velocity, not under gravity (a game's own physics
+// THE FALL. Drops and flakes fall at their terminal velocity, not under gravity (an application's own physics
 // gravity has nothing to do with rain), carried by the AIR they fall through: the `wind` module, reading
 // the scene's wind field (core/wind/windField.ts) where each one is, pulls it toward that air plus its fall
 // through still air (drag reaching terminal velocity in moving air). So the gusts and the veer the grass

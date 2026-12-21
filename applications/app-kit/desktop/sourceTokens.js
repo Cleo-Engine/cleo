@@ -95,7 +95,7 @@ function createSourceTokens(file, safeStorage) {
 }
 
 /**
- * Answer Studio's calls. Only a page of the app's own origin (Studio, not a game window or a site a window was
+ * Answer Studio's calls. Only a page of the app's own origin (Studio, not an application window or a site a window was
  * sent to) may read or change a token.
  */
 function registerIpc({ ipcMain, app, safeStorage, appOrigin }) {

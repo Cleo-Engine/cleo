@@ -3,7 +3,7 @@
 
 /**
  * Marks the element Play goes fullscreen with: the viewport panel, holding the engine's canvas AND what is drawn
- * over it as DOM (the game UI, the touch controls). Fullscreen shows only the fullscreen element's subtree, so
+ * over it as DOM (the UI, the touch controls). Fullscreen shows only the fullscreen element's subtree, so
  * the canvas's own wrapper alone would leave the HUD behind.
  */
 export const PLAY_SURFACE_ATTR = 'data-cleo-play-surface'

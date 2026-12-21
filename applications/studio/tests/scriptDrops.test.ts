@@ -179,8 +179,8 @@ describe('an asset dropped in', () => {
     expect(applyEdits(SOURCE, planAssetDrop(SOURCE, IN_METHOD, ctx('method'), { kind: 'template', name: 'Bullet' })!.edits)).toContain("this.scene?.instantiate('Bullet')")
     const scene = planAssetDrop(SOURCE, IN_METHOD, ctx('method'), { kind: 'scene', name: "Level's End" })!
     const out = applyEdits(SOURCE, scene.edits)
-    expect(out).toContain("import { Node, Game } from 'cleo'")
-    expect(out).toContain("Game.loadScene('Level\\'s End')")
+    expect(out).toContain("import { Node, App } from 'cleo'")
+    expect(out).toContain("App.loadScene('Level\\'s End')")
     expect(out.slice(0, scene.caret)).toMatch(/End'\)$/)
     expect(applyEdits(SOURCE, planAssetDrop(SOURCE, IN_METHOD, ctx('method'), { kind: 'other', name: 'Step' })!.edits)).toContain("    'Step'\n")
     expect(quote("a'b\\c")).toBe("'a\\'b\\\\c'")
@@ -228,7 +228,7 @@ describe('names inside a string argument', () => {
   it('reads the name kind from the parameter type, else from the call', () => {
     expect(kindOf(arg('play', { pick: 'clip' }))).toBe('clip')
     expect(kindOf(arg('pressed', { receiver: 'Input' }))).toBe('action')
-    expect(kindOf(arg('loadScene', { receiver: 'Game' }))).toBe('scene')
+    expect(kindOf(arg('loadScene', { receiver: 'App' }))).toBe('scene')
     expect(kindOf(arg('onAction', { decorator: true }))).toBe('action')
     expect(kindOf(arg('instantiate', { receiver: 'scene' }))).toBe('template')
     expect(kindOf(arg('pressed', { receiver: 'Input', argIndex: 1 }))).toBeNull()

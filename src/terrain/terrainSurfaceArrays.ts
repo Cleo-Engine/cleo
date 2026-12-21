@@ -7,7 +7,6 @@ import { MAX_TERRAIN_SURFACES } from './terrainLayers';
 import type { TerrainSurfaceData } from './terrainLayers';
 import { clamp01, finiteOr } from '../core/math';
 
-import { DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from './terrainLayerSizes';
 export { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from './terrainLayerSizes';
 
 /**

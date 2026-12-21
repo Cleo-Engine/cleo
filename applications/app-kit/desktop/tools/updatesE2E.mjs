@@ -5,13 +5,14 @@
 //   - an update served from a local feed (CLEO_UPDATE_FEED) is found, downloaded and reported ready; the menu bar's
 //     Update button shows it and its notes; this unpackaged build refuses to install it;
 //   - Help ▸ About shows the changelog;
-//   - Options ▸ Project ▸ Published game ▸ Cover's camera captures the editing view of a copy of the Sandbox example
-//     into the project folder (Assets/Publishing), points the settings at it, and gives the project card a cover.
+//   - Options ▸ Project ▸ Publishing ▸ Cover's camera captures the editing view of a copy of the Duskwell
+//     example (its own cover taken out first) into the project folder (Assets/Publishing), points the settings at it,
+//     and gives the project card a cover.
 //
 //   node applications/app-kit/desktop/tools/updatesE2E.mjs        (needs a built editor: npm run studio:build,
-//                                                                  and the Sandbox's data: npm run examples:fetch)
+//                                                                  and Duskwell's data: npm run examples:fetch duskwell)
 //
-// Everything lives in temp folders: the app's profile, CLEO_PROJECTS_DIR, the feed, the Sandbox copy. The capture is
+// Everything lives in temp folders: the app's profile, CLEO_PROJECTS_DIR, the feed, the Duskwell copy. The capture is
 // copied to $UPDATES_E2E_OUT (when set) to be looked at.
 
 import crypto from 'node:crypto'
@@ -69,15 +70,20 @@ async function main() {
   const server = await serve(feedDir, FEED_PORT)
   process.env.CLEO_UPDATE_FEED = `http://127.0.0.1:${FEED_PORT}/`
 
-  const source = path.join(REPO, 'examples', 'sandbox')
-  const root = path.join(PROJECTS, 'sandbox')
+  const source = path.join(REPO, 'examples', 'duskwell')
+  const root = path.join(PROJECTS, 'duskwell')
   copyProject(source, root)
+  // The copy starts with no cover, so the capture is the one that makes it: Duskwell's own goes (only its settings
+  // name it).
+  fs.rmSync(path.join(root, 'Assets', 'Publishing'), { recursive: true, force: true })
+  const settingsFile = path.join(root, 'ProjectSettings', 'settings.json')
+  fs.writeFileSync(settingsFile, fs.readFileSync(settingsFile, 'utf8').replace(/"cover":\s*"[^"]*"/, '"cover": ""'))
   const app = new App({ profile: path.join(temp, 'profile'), projects: PROJECTS, pick: root })
   try {
     await app.connect()
     check('the launcher offers Open Folder', await until(() => app.eval(`return !!byText('Open Folder')`), 60000))
     await app.eval(`click(byText('Open Folder')); return true`)
-    check('the Sandbox copy opens', await waitArmed(app, 240000), app.console.slice(-20).join('\n'))
+    check('the Duskwell copy opens', await waitArmed(app, 240000), app.console.slice(-20).join('\n'))
 
     // ---- the updater ------------------------------------------------------------------------------
     check('the preload offers the updater', await app.eval(`return !!window.cleoDesktop?.updater`))

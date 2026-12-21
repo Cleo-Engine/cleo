@@ -1,7 +1,7 @@
 # Cleo Desktop
 
 Electron shell that runs the Cleo engine + editor as a native desktop app, and adds a **Publish**
-feature for exporting optimized, standalone games.
+feature for exporting optimized, standalone applications.
 
 It lives in the app-kit (`applications/app-kit/desktop`) as a standalone npm project with its own
 lockfile, outside the `applications/` workspace: electron-builder needs electron in a local
@@ -40,7 +40,7 @@ window opens.
 No engine build is needed first. Studio compiles engine **source** directly through the `cleo` alias
 (vite.config.ts), so engine edits hot-reload like editor edits. `dist/` only carries declarations for the
 script editor's types; `watch:types` (tools/watchTypes.mjs) creates it when missing, prunes declarations
-whose source is gone, and keeps it current. The game player bundle that Publish uses is rebuilt at startup
+whose source is gone, and keeps it current. The player bundle that Publish uses is rebuilt at startup
 only when it is missing or older than the engine source (tools/ensurePlayer.mjs).
 
 To run against a prebuilt editor instead of the dev server:
@@ -56,25 +56,26 @@ npm --prefix desktop start
 
 In the Studio toolbar, use **Publish**:
 
-Each build is saved in a folder named after the game (Options ▸ Project ▸ Published game ▸ Title,
+Each build is saved in a folder named after the application (Options ▸ Project ▸ Publishing ▸ Title,
 else the project name) inside the location you pick.
 
-- **Web (HTML)** — writes `index.html` (CSS embedded), the player (`game.js`, `physics-worker.js` and a
-  `chunks/` folder: the engine and runtime as ES modules), `game.scripts.js` (your node scripts), and
-  `game.bin` (all game data — scenes, meshes and textures — packed into one binary). Serve the folder
+- **Web (HTML)** — writes `index.html` (CSS embedded), the player (`app.js`, `physics-worker.js` and a
+  `chunks/` folder: the engine and runtime as ES modules), `app.scripts.js` (your node scripts), and
+  `data.bin` and `packs/` (all application data — scenes, meshes and textures: data.bin is the index, the pack
+  files the data, each at most 24 MiB and named by its content). Serve the folder
   over HTTP to play; opened straight from disk, the page says so. In a plain browser (no desktop app)
   this downloads a `.zip` of the same files instead.
-- **Desktop (Electron)** — scaffolds a runnable Electron game folder (the web files plus `main.js`,
+- **Desktop (Electron)** — scaffolds a runnable Electron application folder (the web files plus `main.js`,
   `preload.js`, `package.json`). `cd` in, then `npm install && npm start`.
-- **Desktop installer** — saves the native installer (e.g. `<Game> Setup 1.0.0.exe`, its version from
-  Options ▸ Project ▸ Published game ▸ Version) and its update files (`latest.yml`, the `.blockmap`), built by
+- **Desktop installer** — saves the native installer (e.g. `<App> Setup 1.0.0.exe`, its version from
+  Options ▸ Project ▸ Publishing ▸ Version) and its update files (`latest.yml`, the `.blockmap`), built by
   electron-builder from a temporary copy of the runnable folder, under the project's app id and with its icon.
   On Windows it is a wizard: the player picks the install folder and whether to create desktop and
-  Start Menu shortcuts (`GAME_INSTALLER_NSH` in `gameTemplates.js`)
-  (needs network access to download Electron). The game runs on Studio's own Electron version. On Windows its
-  build checks that `dxcompiler.dll` is beside the game's exe and copies Studio's in if not (see below).
+  Start Menu shortcuts (`APP_INSTALLER_NSH` in `appTemplates.js`)
+  (needs network access to download Electron). The application runs on Studio's own Electron version. On Windows its
+  build checks that `dxcompiler.dll` is beside the application's exe and copies Studio's in if not (see below).
 
-The published game reuses the prebuilt player bundle in `applications/studio/public/player/`, so run
+The published application reuses the prebuilt player bundle in `applications/studio/public/player/`, so run
 `npm --prefix applications/studio run build:player` before publishing.
 
 ## Package the Studio app
@@ -86,13 +87,13 @@ npm run desktop:build
 Builds the engine, editor, and player, then runs electron-builder to produce an installer for
 Studio itself (`applications/app-kit/desktop/dist/`).
 
-`electron-builder` is a dependency of the shell, not only a build tool: Studio runs it to package a game's
+`electron-builder` is a dependency of the shell, not only a build tool: Studio runs it to package an application's
 installer. So `npm run dist` sets `ALLOW_ELECTRON_BUILDER_AS_PRODUCTION_DEPENDENCY`, and the packaged app keeps its
-`node_modules` unpacked beside `app.asar` (`asarUnpack`), because the game's build runs with `process.noAsar` set and
+`node_modules` unpacked beside `app.asar` (`asarUnpack`), because the application's build runs with `process.noAsar` set and
 can read nothing inside the archive. Each platform ships only its own `app-builder-bin` and `7zip-bin` binaries.
 
 On Windows, WebGPU compiles shaders with DXC, which needs `dxcompiler.dll` beside the exe: without it Chromium falls
-back to FXC, many times slower, and the Valley paid about 85 s of shader compiles on every launch. Electron 45's
+back to FXC, many times slower, and a 2 km landscape scene paid about 85 s of shader compiles on every launch. Electron 45's
 runtime ships the DLL (Electron 31's did not). `afterPack.js` checks it is in every Windows build of Studio, copies it
 in from `node_modules/electron/dist` if not, and fails the build when it can find none (`dxcompiler.js`).
 
@@ -128,4 +129,4 @@ with it set, reads `dev-app-update.yml`, and never installs. `CLEO_UPDATES=0` tu
 
 `npm run test:updates` (root; needs `npm run studio:build`) does the unpackaged half of that in the real app: a
 local feed's update found, downloaded, shown on the Update button and refused, Help ▸ About's changelog, and a
-project cover captured from a copy of the Sandbox (`tools/updatesE2E.mjs`).
+project cover captured from a copy of Duskwell (`tools/updatesE2E.mjs`).

@@ -41,7 +41,7 @@ describe('a template instance row shows the template', () => {
     expect(parts).toMatch(/export function NodeTypeGlyph[\s\S]{0,1200}if \(templateId\)[\s\S]{0,400}<TemplateIcon \/>/)
     expect(parts).toContain('title={`Template instance${name ? `: ${name}` : \'\'} (${nodeTypeLabel(type)} root)`}')
     expect(read('features', 'sceneInspector', 'nodeIcons.tsx')).toContain('export const TemplateIcon = () => (')
-    expect(read('features', 'sceneInspector', 'SceneInspector.tsx')).toContain('<NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} role={plainNodeRole(node.level === 0, data.children.length)} />')
+    expect(read('features', 'sceneInspector', 'SceneInspector.tsx')).toContain('<NodeTypeGlyph type={data.type} templateId={data.templateId} nodeId={data.id} role={plainNodeRole(level === 0, data.children.length)}')
     expect(read('features', 'sceneInspector', 'SceneGraphView.tsx')).toContain("<NodeTypeGlyph type={desc.type} templateId={desc.templateId} nodeId={desc.id} className='shrink-0' role={plainNodeRole(card.depth === 0, desc.children.length)} />")
   })
 

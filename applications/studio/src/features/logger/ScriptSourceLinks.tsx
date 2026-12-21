@@ -21,7 +21,7 @@ export function useScriptAtLocation(): (source: ScriptSourceLocation) => string 
 
 /**
  * Studio's answer to the Console's script links: `Hero.ts:42` on a row whose script is in this
- * project, opening it at that line. A row from a script the project no longer has (renamed since the game
+ * project, opening it at that line. A row from a script the project no longer has (renamed since the application
  * was built, an inline legacy script) shows no link.
  */
 export function ScriptSourceLinksProvider({ children }: { children: ReactNode }) {

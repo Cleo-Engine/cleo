@@ -1,6 +1,6 @@
 {
   "id": "cleo.third-person",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "name": "Third Person",
   "summary": "Explore a level in third person: an animated mannequin that walks, jogs, sprints, jumps and crouches, and a camera that orbits it.",
   "category": "player",
@@ -15,7 +15,7 @@
   "order": 3,
   "docsPage": "prefabs/third-person",
   "entries": [
-    { "template": "TP Player", "label": "Third Person Player", "summary": "Dropped as a Player Spawn: you start there.", "placement": "spawn", "primary": true }
+    { "template": "TP Player", "label": "Third Person Player", "summary": "Dropped as a Start Point: you start there.", "placement": "spawn", "primary": true }
   ],
   "companions": [
     { "template": "Note", "placement": "copy", "why": "Something to read: walk up to it and press Interact. Make your own from its Interactable script." }
@@ -38,6 +38,16 @@
       },
       "url": "https://quaternius.com/packs/universalanimationlibrary.html",
       "assets": ["/Prefabs/Third Person/Mannequin"]
+    },
+    {
+      "id": "100style", "title": "100STYLE locomotion dataset",
+      "authors": [{ "name": "Ian Mason" }, { "name": "Sebastian Starke" }, { "name": "Taku Komura" }],
+      "license": {
+        "id": "CC-BY-4.0", "name": "Creative Commons Attribution 4.0 International", "url": "https://creativecommons.org/licenses/by/4.0/",
+        "attributionRequired": true, "commercialUse": true
+      },
+      "url": "https://www.ianxmason.com/100style/",
+      "assets": ["/Prefabs/Third Person/Motion Capture"]
     }
   ]
 }

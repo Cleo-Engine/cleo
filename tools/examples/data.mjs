@@ -1,7 +1,7 @@
 // The shipped examples' binary data: kept out of git, in a GitHub release, listed per example in data.lock.json.
 //
 // An example folder (examples/<slug>/) commits its text: scenes, records, metas, scripts. Its binary data — the
-// Blobs/ store, Baked/ GI bakes, the image and audio files under Assets/ (`isDataRel`) — is gitignored, and the
+// Blobs/ store, Baked/ GI bakes, Scans/ payloads, the image and audio files under Assets/ (`isDataRel`) — is gitignored, and the
 // lock names each file by sha256. The files travel in PACKS, released as assets of the `example-data` release:
 //
 //   - a file goes into bucket (first hex digit of its sha) mod N, N a power of two <= 16 pinned in the lock, so a
@@ -49,7 +49,7 @@ const PREFAB_DATA = { dir: path.join(ROOT, 'prefabs'), release: 'prefab-data', t
   notes: "Binary data of Cleo's prefabs in prefabs/ (see prefabs/README.md). Fetched by `npm run prefabs:fetch`; never the latest release." }
 const PACK_TARGET = 32 * 1024 * 1024
 const CACHE = path.join(ROOT, 'build', 'example-packs')
-const OWNED = ['Assets', 'Derived', 'Baked', 'Blobs']
+const OWNED = ['Assets', 'Derived', 'Baked', 'Blobs', 'Scans']
 
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex')
 const log = (...a) => console.log(...a)
@@ -160,21 +160,31 @@ function textFiles(dir) {
   return out.sort()
 }
 
+/** The asset kinds whose payload is a Scans/ file named by the asset's id (layout.ts scanRel). */
+const SCAN_KINDS = new Set(['pointCloud', 'splats', 'volumeScan', 'video'])
+
 /**
  * The data the folder's text names: the blobs its records reference, the image, sound and LOD-image files a meta
- * stands beside, and of the bakes `bakes` (Baked/ rels), those whose id a scene or template names.
+ * stands beside, the Scans/ payload of each scan or video record (a payload no record names any more, left by a
+ * re-import, is not the example's), and of the bakes `bakes` (Baked/ rels), those whose id a scene or template names.
  */
 export function referencedData(dir, bakes = []) {
-  const { bakeIdOfRel } = folderModules()
-  const blobs = new Set(), files = new Set(), named = new Set()
+  const { bakeIdOfRel, kindOfFileName, scanRel } = folderModules()
+  const blobs = new Set(), files = new Set(), named = new Set(), scans = new Set()
   const ids = bakes.map(rel => [rel, bakeIdOfRel(rel)]).filter(([, id]) => id)
   for (const rel of textFiles(dir)) {
     const content = fs.readFileSync(fileOf(dir, rel), 'utf8')
     for (const m of content.matchAll(/"h":\s*"([0-9a-f]{64})"/g)) blobs.add(`Blobs/${m[1].slice(0, 2)}/${m[1]}.bin`)
     if (rel.endsWith('.meta') && isDataFile(dir, rel.slice(0, -5))) files.add(rel.slice(0, -5))
     for (const [bake, id] of ids) if (!named.has(bake) && content.includes(`"${id}"`)) named.add(bake)
+    const kind = rel.startsWith('Assets/') ? kindOfFileName(rel.slice(rel.lastIndexOf('/') + 1)) : null
+    if (kind && SCAN_KINDS.has(kind)) {
+      let id = null
+      try { id = JSON.parse(content).id } catch { /* a record that does not parse names nothing */ }
+      if (typeof id === 'string' && id) scans.add(scanRel(id, kind))
+    }
   }
-  return { blobs, files, bakes: named }
+  return { blobs, files, bakes: named, scans }
 }
 
 const LOCAL_FILE = ['.cleo', 'local', 'data.json']
@@ -244,7 +254,8 @@ export const pendingPacks = (lock) => (lock?.packs ?? []).filter(p => !p[2]).map
  *   D, no L               added here (locked) when the text references it; an unreferenced file is an orphan
  *                         (blobs an edit let go of, a bake of a volume since deleted) and stays out
  *
- * What the text references: a record's blob refs, a meta's data file, a bake whose id a scene or template names.
+ * What the text references: a record's blob refs, a meta's data file, a scan or video record's Scans/ payload, a bake
+ * whose id a scene or template names.
  * A derived file without a meta cannot be told either way: it is kept when this machine has not seen it go.
  *
  * Returns the lock, whether it changed (written unless `dryRun`), and what happened, file by file.
@@ -257,11 +268,12 @@ export function lock(slug, dir, { take = false, dryRun = false, repo } = {}) {
   const refs = referencedData(dir, bakes)
   // true / false: the text names it or not; null: cannot tell (a derived file without a meta).
   const referenced = (rel) => rel.startsWith('Blobs/') ? refs.blobs.has(rel) : rel.startsWith('Baked/') ? refs.bakes.has(rel)
+    : rel.startsWith('Scans/') ? refs.scans.has(rel)
     : rel.startsWith('Assets/') ? refs.files.has(rel) : (refs.files.has(rel) || null)
   const report = { added: [], removed: [], updated: [], elsewhere: [], conflicts: [], orphans: [], unknown: [] }
   const files = {}
   const disk = new Map()
-  const rels = new Set([...Object.keys(previous?.files ?? {}), ...onDisk, ...refs.blobs, ...refs.files])
+  const rels = new Set([...Object.keys(previous?.files ?? {}), ...onDisk, ...refs.blobs, ...refs.files, ...refs.scans])
   for (const rel of [...rels].sort()) {
     const L = previous?.files?.[rel]
     const D = onDisk.has(rel) ? hashOf(dir, rel, local) : null
@@ -483,6 +495,10 @@ export function check(slug, dir) {
       if (isDataRel(asset) && !locked[asset]) problems.push(`${slug}: ${asset} has a meta but is not in the lock (npm run ${DATA.top}:lock ${slug})`)
     }
   }
+  // Every scan or video record's payload (Scans/<id>.<ext>) is locked.
+  for (const scan of referencedData(dir).scans) {
+    if (!locked[scan]) problems.push(`${slug}: ${scan}, a scan record's payload, is not in the lock (npm run ${DATA.top}:lock ${slug})`)
+  }
   // Every locked file's bucket has a pack (uploaded or not: `check --remote` is what refuses one not uploaded).
   const buckets = new Set(theLock.packs.map(p => Number(p[0].split('.').at(-3))))
   for (const [rel, v] of Object.entries(locked)) if (!buckets.has(v[2])) problems.push(`${slug}: ${rel} is in bucket ${v[2]}, which no pack holds`)
@@ -590,10 +606,12 @@ function selected(args) {
   const all = listExamples(DATA.dir)
   const named = args.filter(a => !a.startsWith('--') && !args[args.indexOf(a) - 1]?.match(/^--(from|to)$/))
   if (!named.length) return all
-  return named.map(slug => {
+  // A slug with no folder is skipped, not an error: CI names the examples a merge changed, and a merge that deletes
+  // an example names it too (release.mjs drops it from the gallery's index the same way).
+  return named.flatMap(slug => {
     const ex = all.find(e => e.slug === slug)
-    if (!ex) throw new Error(`no folder ${DATA.top}/${slug}`)
-    return ex
+    if (!ex) log(`${slug}: no folder ${DATA.top}/${slug}, skipped`)
+    return ex ? [ex] : []
   })
 }
 const option = (args, name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }

@@ -48,7 +48,7 @@ between two frames reads as `started` (and `pressed`) on the next frame and `rel
 ## Exact press times
 
 `started` says which frame a press landed in, and a frame is 16 ms or more. A timed parry, a "hit it
-on the beat" mechanic or a game played to music needs the moment itself: `Input.presses` lists the
+on the beat" mechanic or an application played to music needs the moment itself: `Input.presses` lists the
 action's presses and releases this frame, each dated to when the device reported it.
 
 ```ts
@@ -111,7 +111,7 @@ interface ActionState {
 For a global listener that is not tied to a node:
 
 ```ts
-const stop = Input.onAction('Pause', state => { if (state.started) Game.togglePause() })
+const stop = Input.onAction('Pause', state => { if (state.started) App.togglePause() })
 // '*' matches every action
 stop()      // unsubscribe
 ```
@@ -136,16 +136,17 @@ Input.enabledMaps                 // readonly
 
 ## The mouse as a cursor
 
-Actions suit verbs (`Fire`, `Look`). A game that wants the **cursor** — point-and-click, click-to-move,
-a strategy or 2D game — reads `Input.mouse`, which is independent of the action map:
+Actions suit verbs (`Fire`, `Look`). An application that wants the **cursor** — point-and-click, click-to-move,
+a strategy game or 2D application — reads `Input.mouse`, which is independent of the action map:
 
 ```ts
-Input.mouse.x / .y / .position      // canvas CSS pixels, Y down
+Input.mouse.x / .y / .position      // canvas CSS pixels, Y down (a finger moves them too)
 Input.mouse.nx / .ny                // the same, 0..1
+Input.mouse.viewSize                // the view's [width, height] in CSS pixels: what the pixels are of
 Input.mouse.deltaX / .deltaY        // movement this frame (the only motion while captured)
 Input.mouse.wheelX / .wheelY        // scroll this frame
 Input.mouse.overCanvas              // the cursor is over the game
-Input.mouse.overUI                  // ...over an interactive Game UI node, or an open menu screen
+Input.mouse.overUI                  // ...over an interactive UI node, or an open menu screen
 
 Input.mouse.down(button?)           // held        — 'left' (default) | 'middle' | 'right' | 'back' | 'forward'
 Input.mouse.pressed(button?)        // went down this frame (a press + release in one frame still reports)
@@ -186,7 +187,7 @@ onUpdate() {
 on-screen control) and so on, or null while it is idle. Remember the last one a player pressed to word a prompt
 for what they hold: *Shift*, *RB* or *the Dash button*. Before they have pressed anything (a title screen),
 `Input.hasTouchScreen` says whether this is a phone or tablet, the devices the on-screen controls are drawn on. A
-laptop with a touch screen answers false: it has a keyboard. The controls themselves go up once the game reads an
+laptop with a touch screen answers false: it has a keyboard. The controls themselves go up once the application reads an
 action one of them drives, so a title screen naming the Jump button should read Jump, as Duskwell's does.
 
 ```ts
@@ -211,11 +212,11 @@ Input.isMouseCaptured
 Pointer lock has to be requested from a user gesture, so `captureMouse` is something you call from
 a click handler or a button press, not from `onStart`.
 
-`releaseMouse` keeps the cursor free. In Play and in a published game a click on the game normally takes
-the mouse, but after `releaseMouse` it does not, until the game calls `captureMouse`, resumes from
-`Game.pause()` or enables an input map again. That is what a menu needs: it opens with
+`releaseMouse` keeps the cursor free. In Play and in a published application a click on the application normally takes
+the mouse, but after `releaseMouse` it does not, until the application calls `captureMouse`, resumes from
+`App.pause()` or enables an input map again. That is what a menu needs: it opens with
 `releaseMouse()`, and a click on its backdrop cannot hide the cursor under it. Closing it the usual way
-(`Game.resume()`, or `Input.enableMap('Gameplay')`) lets the next click take the mouse again.
+(`App.resume()`, or `Input.enableMap('Gameplay')`) lets the next click take the mouse again.
 
 The default `Look` binding already handles both cases: mouse movement drives it when the pointer is
 locked **or** while the left button is held, and never when the cursor is merely passing over the
@@ -241,11 +242,11 @@ for Play in a window.
 
 ### Browser shortcuts
 
-`preventDefault` keeps most keys from the browser while the game owns the keyboard (Space does not
+`preventDefault` keeps most keys from the browser while the application owns the keyboard (Space does not
 scroll, Ctrl+S does not save the page). A few it cannot stop: in a normal tab Chrome keeps **Ctrl+W**,
-**Ctrl+T**, **Ctrl+N** and **Ctrl+Tab** from the page, so a game that walks on Ctrl and W closes the tab.
+**Ctrl+T**, **Ctrl+N** and **Ctrl+Tab** from the page, so an application that walks on Ctrl and W closes the tab.
 
-In fullscreen the engine can take those as well. While the game owns the keyboard, the pointer is
+In fullscreen the engine can take those as well. While the application owns the keyboard, the pointer is
 locked **and** the page is fullscreen, the input system holds the whole keyboard (the browser's
 Keyboard Lock, where the browser has it). It lets the keyboard go as soon as any of the three ends.
 Under the lock the browser no longer frees the mouse on Esc: the release key does that, and holding
@@ -255,9 +256,9 @@ Esc leaves fullscreen.
 InputSystem.isKeyboardLocked: boolean   // the whole keyboard is held right now
 ```
 
-A game's own fullscreen button (`element.requestFullscreen()` from a click) is all a published web
+An application's own fullscreen button (`element.requestFullscreen()` from a click) is all a published web
 build needs. In Studio, Play has a fullscreen icon in the viewport's top-right corner. Outside
-fullscreen Studio asks before the tab closes while a game plays. The desktop app binds none of
+fullscreen Studio asks before the tab closes while an application plays. The desktop app binds none of
 these keys, so none of this is needed there.
 
 ## The map in force
@@ -291,7 +292,7 @@ unless told otherwise, and adds one when there is none. While `captureNext` wait
 pressed to rebind Jump does not also jump.
 
 A rebind lasts until `resetBindings()` or the next play session. To keep a player's bindings, save `Input.map` and
-give it back to `InputSystem.setMap(saved)` as the game starts.
+give it back to `InputSystem.setMap(saved)` as the application starts.
 
 `InputSystem.beginRebind(filter?)` and `cancelRebind()` are what `captureNext` uses, for a filter of your own.
 
@@ -314,9 +315,9 @@ InputSystem.resetState(): void
 
 `isKeyDown` is an escape hatch for debug shortcuts. Anything a player will use should be an action.
 
-A key typed into a text field — an input in the game's own UI — is not game input: no action and no
+A key typed into a text field — an input in the application's own UI — is not application input: no action and no
 `isKeyDown` sees it, and `preventDefault` never swallows it, so the field keeps every letter. Clicking the
-game view takes the keyboard back from the field.
+application view takes the keyboard back from the field.
 
 ## See also
 

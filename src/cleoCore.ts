@@ -1,6 +1,6 @@
-// The engine API every Cleo program runs on: what a published game carries, and what its scripts reach as
+// The engine API every Cleo program runs on: what a published application carries, and what its scripts reach as
 // `import { ... } from 'cleo'`. The full engine (./cleo.ts) is this plus Studio's tools -- the model
-// importers (assimp, glTF, FBX), the script compiler and the movie renderer -- which a published game never
+// importers (assimp, glTF, FBX), the script compiler and the movie renderer -- which a published application never
 // runs and so does not ship. The published player imports this module (`cleo/cleoCore`); Studio, Play in
 // window and the tests import ./cleo.ts.
 
@@ -30,7 +30,10 @@ export type { MotionBlurMode, SocketAttachment, ProcessMode } from "./core/scene
 export { PROCESS_MODES } from "./core/scene/nodes/node";
 export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, isEditorOwnedName, EDITOR_NODE_MARKERS } from "./core/scene/editorNodes";
 export type { NodeType } from "./core/scene/nodes/nodeType";
-export { ModelNode, disposeModelSubtree, setMorphs } from "./core/scene/nodes/modelNode";
+export { ModelNode, disposeModelSubtree, setMorphs, URL_PART_PREFIX } from "./core/scene/nodes/modelNode";
+export { adoptResidentMeshes, uploadSceneMeshes } from "./core/scene/meshResidency";
+export { BoundAssetCancelled, isBoundAssetTarget, isAssetAddress, boundTextureSlot } from "./core/scene/boundAsset";
+export type { BoundAssetKind, BoundAssetRequest, BoundAssetState, BoundAssetTarget, BoundAssetAccess, BoundModelOptions, BoundScanOptions, BoundVolumeOptions, BoundSoundOptions, BoundTextureOptions } from "./core/scene/boundAsset";
 export { MorphState, MorphWeights, inBetweenGroups, isInBetweenName } from "./animation/morphState";
 export { MORPH_LOD } from "./graphics/render/morphs";
 export { parseCorrectives, turnAbout, correctiveWeight } from "./animation/correctives";
@@ -68,10 +71,11 @@ export { ColliderNode, ALL_LAYERS } from "./core/scene/nodes/colliderNode";
 export type { ColliderShape } from "./core/scene/nodes/colliderNode";
 export { TriggerNode } from "./core/scene/nodes/triggerNode";
 // Where the player starts: a copy of a template a player drives, made when the scene starts.
-export { PlayerSpawnNode, spawnScenePlayers } from "./core/scene/nodes/playerSpawnNode";
+export { StartPointNode, spawnScenePlayers } from "./core/scene/nodes/startPointNode";
 export { playerControlIn, isPlayerTemplate, playerTemplateProblem } from "./core/scene/playerTemplate";
 export type { PlayerControl, ControllableType } from "./core/scene/playerTemplate";
 export { readControlledId, upgradeControlJson } from "./core/scene/nodes/controlLegacy";
+export { readStartPointPayload, upgradeStartPointJson } from "./core/scene/nodes/startPointLegacy";
 export {
     templateFootprint, spawnClearance, placeFootprint, placeColliderShapes, colliderObstacle, solidHits, solidUnderGround, SPAWN_SKIN,
 } from "./physics/spawnClearance";
@@ -170,7 +174,7 @@ export {
     spotEquivalentLumens, newLightOptions,
     type LightPreset, type LightPresetOptions,
 } from "./graphics/lightPresets";
-export { kelvinToRgb } from "./graphics/colorTemperature";
+export { kelvinToRgb, whiteBalanceGains } from "./graphics/colorTemperature";
 export { PHYSICS_SURFACE_PRESETS, type PhysicsSurfacePreset } from "./physics/surfacePresets";
 export { SkyAtmosphereNode, DEFAULT_MOON_LUX } from "./core/scene/nodes/skyAtmosphereNode";
 export type { SkyAtmosphereOptions } from "./core/scene/nodes/skyAtmosphereNode";
@@ -188,6 +192,13 @@ export { OcclusionBuffer } from "./graphics/occlusion/occlusionBuffer";
 export { TerrainOccluder } from "./graphics/occlusion/terrainOccluder";
 export type { SkyLightOptions } from "./core/scene/nodes/skyLightNode";
 export { CameraNode } from "./core/scene/nodes/cameraNode";
+export { PhysicalCameraNode, PHYSICAL_CAMERA_DEFAULTS } from "./core/scene/nodes/physicalCameraNode";
+export {
+    SENSOR_FORMATS, GATE_FITS, NOISE_REDUCTIONS, sensorFormatOf, lensFrame, focalLengthForFov, filmHeightFor, ev100,
+    acceptableCoc, hyperfocalDistance, depthOfFieldLimits, apertureShape, apertureBoundary, shutterFraction,
+    sensorNoiseSigma,
+} from "./core/physicalCamera";
+export type { GateFit, NoiseReduction, SensorFormat, LensGeometry, LensFrame, ApertureShape } from "./core/physicalCamera";
 export { SoundNode, MIN_SOUND_AREA_SIZE, RANDOM_SLICE } from "./core/scene/nodes/soundNode";
 export type { SoundMode, SoundNodeOptions, SoundAreaOptions, LoopMode, WhenFull, SoundPlayOptions } from "./core/scene/nodes/soundNode";
 // The audio stack. `AudioManager` is the registry a SoundNode resolves its sample through, and the same
@@ -249,7 +260,7 @@ export { AnimatedSpriteNode } from "./core/scene/nodes/animatedSpriteNode";
 export type { SpriteFrameSource } from "./core/scene/nodes/animatedSpriteNode";
 export { getData, setData, bindDataAccessors, canAccessVariable } from "./core/scene/nodes/nodeVariables";
 export { attachScriptFactory, unwrapScriptNode } from "./core/scene/nodes/nodeScripting";
-export { isUINodeType } from "./core/scene/nodes/nodeType";
+export { isUINodeType, isCameraType, isPhysicalCamera } from "./core/scene/nodes/nodeType";
 export type { NodeVariable, NodeVariableType, NodeVariableAccess } from "./core/scene/nodes/nodeVariables";
 
 export { Logger } from "./core/logger";
@@ -327,9 +338,11 @@ export { customSeedTemplate, customSeedUniforms, tryCompileCustom, assembleCusto
          setWgslTranslator, hasWgslTranslator, vulkanUnsupportedReason, customWgslHash } from "./graphics/systems/customShaders";
 export type { ShaderDialect, WgslTranslator } from "./graphics/systems/customShaders";
 export { webgpuAvailableInBrowser, WEBGPU_IMPLEMENTED } from "./graphics/rhi/backendSelect";
-export type { BackendKind } from "./graphics/rhi/device";
+export type { BackendKind, DeviceCapabilities } from "./graphics/rhi/device";
+export { readHardwareInfo, type HardwareInfo } from "./graphics/rhi/hardwareInfo";
 export { Renderer, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "./graphics/renderer";
 export type { SkeletonOverlay, RenderSettings, QualityPreset, ToneMapper, Pipeline2D } from "./graphics/renderer";
+export type { CameraPreviewSpec, CameraPreviewView } from "./graphics/render/cameraPreview";
 export { Skybox } from "./graphics/skybox";
 export { Texture } from "./graphics/texture";
 // Studio authors these: a texture asset's settings compile down to a TextureConfig.
@@ -421,6 +434,7 @@ export type {
     RagdollProfile, RagdollPart, RagdollJoint, RagdollShape, RagdollJointType, RagdollLayout, RagdollLayoutPart,
 } from "./physics/ragdollProfile";
 export { Model, serializeGeometry, parseGeometry, submeshOfTriangle } from "./graphics/model";
+export { SharedGeometry, geometryContentKey, type SharedGeometryHold } from "./graphics/sharedGeometry";
 export type { Submesh } from "./graphics/model";
 export type { SelectedPart } from "./graphics/render/editorOverlays";
 export { AnimatedModel, morphOnlySkin, morphOnlyJoints, parseMorphDefaults, MORPH_ONLY_NODE } from "./animation/animatedModel";
@@ -434,16 +448,21 @@ export type { SkeletonTopology } from "./animation/skeletonTopology";
 export { solveTwoBone, applyTwoBone, ikTuning, validateIkRig, IK_DEFAULTS, DEFAULT_MAX_REACH } from "./animation/ik";
 export type { IkRig, IkFootChain, IkRigTuning, IkRigProblem, IkRigValidation, TwoBoneSolve, TwoBoneResult } from "./animation/ik";
 export type { AnimationCompatibility, HierarchyMismatch, BoneMapping, BoneMappingEntry, BoneMatchKind, RetargetPlan } from "./animation/animationRetarget";
-export { normalizeBoneName, humanoidSlotOf } from "./animation/boneNames";
+export { normalizeBoneName, humanoidSlotOf, humanoidSlotsOfSkeleton } from "./animation/boneNames";
 export { mirrorBoneName } from "./animation/boneNames";
+export { parseBvh, looksLikeBvh, BvhParseError } from "./animation/bvh";
+export type { BvhParseResult } from "./animation/bvh";
 // Non-destructive clip edits. Exported in full because three separate consumers need them: Studio's
 // resolve, the published player's resolve, and the clip editor's Bake command — and the individual ops
 // are what the unit tests pin.
 export {
     applyClipEdits, mirrorClip, bakeInPlace, applyPoseOffset, trimClip, timeScaleClip,
     mirrorPairs, mirrorAxisOf, rootMotionNodeOf, rootParentRotation, clipDuration, resetClipEditWarnings,
+    resampleClip, extractClip, reverseClip, faceClipForward,
 } from "./animation/clipEdit";
-export type { ClipEdit, ClipEditContext, PoseBone, MirrorAxis } from "./animation/clipEdit";
+export type { ClipEdit, ClipEditContext, PoseBone, MirrorAxis, InPlaceMode, ExtractClipOptions, FaceForwardAnchor } from "./animation/clipEdit";
+export { findLoop } from "./animation/loopFinder";
+export type { LoopFit, LoopSearchOptions } from "./animation/loopFinder";
 export { swingReleaseWeight, stepFootLock, footLockWeight, FOOT_LOCK_MAX_TWIST, FOOT_LOCK_CURVES } from "./animation/ik";
 export { footLockKey, footLockAt, normalizeFootLockSpans, shrinkFootLockSpans, detectFootLockWindows, humanoidFeet } from "./animation/footLockWindows";
 export type { FootLockWindows, FootLockDetectOptions } from "./animation/footLockWindows";
@@ -473,6 +492,7 @@ export type {
 export type {
     AnimationMapping,
     AnimationStateMachine,
+    AnimationStyle,
     AnimationState,
     AnimationStateTrigger,
     AnimationTriggerInfo,
@@ -504,7 +524,23 @@ export type {
     AnimatorReactionLink,
     GetUpClock,
     ReactionEffectsNow,
+    AnimationMotionState,
+    MotionTarget,
 } from "./animation/animator";
+// Motion matching: the database a motion state plays, its bake and search (Studio's database tab runs them too),
+// the path predictor, and the inertialization a switch eases by.
+export { findTraversal, type TraversalFound, type TraversalKind, type TraversalOptions, type TraversalFrom, type TraversalWorld } from "./core/control/traversal";
+export { MAX_MOTION_DATABASES, mergeMotionDatabases, motionDatabaseNames } from "./animation/motion/motionDatabase";
+export { MOTION_DATABASE_DEFAULTS, MAX_MOTION_TAGS, motionSettings, motionTags, mirroredTag, entryTags, entryTagsAt, entrySpans, entryBiasAt, entryValueAt, inSpans, motionDatabaseKey } from "./animation/motion/motionDatabase";
+export type { MotionDatabase, MotionDatabaseEntry, MotionFeatureBone, MotionTrajectory, MotionSettings, MotionTraverse, MotionJump, MotionAttribute } from "./animation/motion/motionDatabase";
+export { bakeMotionTable, frameAt, frameTime, rootAt, measureClipSlope, MIRROR_SUFFIX } from "./animation/motion/motionBake";
+export type { MotionTable, MotionRange, MotionGroup } from "./animation/motion/motionBake";
+export { searchMotion, searchMotionBrute, frameCost, frameCostByGroup, frameExtra, motionTagMask, setQueryTrajectory } from "./animation/motion/motionSearch";
+export { MotionPlayer, motionTableFor, seedQueryPose } from "./animation/motion/motionPlayer";
+export type { MotionPlayOptions, MotionSearchReport } from "./animation/motion/motionPlayer";
+export { predictLocomotionPath, extrapolatePath } from "./animation/motion/trajectory";
+export type { PredictedPath } from "./animation/motion/trajectory";
+export { Inertializer } from "./animation/motion/inertialize";
 export { Sprite, gridTileset, legacySheetTileset, remapLegacyFrame, isInlineTilesetId, INLINE_TILESET_PREFIX } from "./graphics/sprite";
 export type { SpriteOptions, SpriteSide, SpriteBlend } from "./graphics/sprite";
 export { DirectionalLight, PointLight, Spotlight, AreaLight, AREA_LIGHT_SHAPES, DEFAULT_AREA_LUMENS, DEFAULT_AREA_WIDTH,
@@ -525,6 +561,12 @@ export {
     layerBit, singleLayerOf, isAllLayers, storedMask, layerLabel, normalizeLayerNames, layerByName, layerLabelsOf,
     layersCollide,
 } from "./physics/collisionLayers";
+export {
+    RENDER_LAYER_COUNT, ALL_RENDER_LAYERS, DEFAULT_RENDER_LAYER, DEFAULT_RENDER_LAYER_NAMES, RENDER_LAYER_NAME_MAX,
+    renderLayerBit, isAllRenderLayers, renderLayersMeet, storedRenderMask, renderLayerLabel, normalizeRenderLayerNames,
+    renderLayerByName, renderLayerLabelsOf, setRenderLayerNames, renderLayerNames, renderLayer, renderLayerMask,
+} from "./core/renderLayers";
+export { lightInView, lightBakes, resolveViewSun, resolveBakeSun, resolveSkySun, ignoredSuns } from "./graphics/render/viewSun";
 export type { CameraProbeLayers } from "./physics/cameraRayFilter";
 export { migrateCameraLayersTree, legacyFoliageCollisionLayer } from "./core/scene/nodes/cameraLayersLegacy";
 export type { CameraLayersMigration } from "./core/scene/nodes/cameraLayersLegacy";
@@ -553,16 +595,16 @@ export type { ShaderOptimizerStats, PipelineRecipe } from "./graphics/shaderOpti
 // Background shader builds as they happen, for Studio's progress popup.
 export { shaderActivity } from "./graphics/shaderActivity";
 export type { ShaderActivity, ShaderBuild } from "./graphics/shaderActivity";
-// A published game's shader library: which program needs which module, and the library the player installs.
+// A published application's shader library: which program needs which module, and the library the player installs.
 export { programModules } from "./graphics/render/programs";
 export { installShaderLibrary, shadersAreLibraryHandles } from "./graphics/shaderLibrary";
-// The optional features' registry: a published game's player installs the ones it was built with.
+// The optional features' registry: a published application's player installs the ones it was built with.
 export {
     installFeature, installFeatures, restrictFeatures, setAbsentFeatureNames, isFeatureInstalled, featureApiNames, featureFactory,
     type FeatureModule, type FeatureRegistrar,
 } from "./core/features/registry";
 export type { ShaderLibrary, ShaderLibraryEntry, ShaderModuleData } from "./graphics/shaderLibrary";
-// The optional features a project can leave out of its games (Project ▸ Features), as data.
+// The optional features a project can leave out of its applications (Project ▸ Features), as data.
 export { FEATURES, FEATURE_GROUPS, FEATURE_PRESETS, featureById, enabledFeatures, dependentsOf, featureOfNodeType, presetMatching } from "./modules/catalog";
 export { EXPERIMENTAL_NOTE, isExperimentalFeature, experimentalFeatureOfNodeType, experimentalNoteOf } from "./modules/catalog";
 export type { FeatureDef, FeatureGroup, FeaturePreset } from "./modules/catalog";
@@ -588,6 +630,9 @@ export { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from 
 // Where a plant's collider sits on it: shared with the navmesh bake (AI), so it stays with the engine.
 export { foliageColliderPose } from "./terrain/foliageColliderPose";
 export { Tileset, MAX_TILESET_OVERDRIVE } from "./graphics/tilemap/tileset";
+// A sprite effect asset (`.spritefx`), as a script field names it; the Particles feature plays it (SpriteEffectNode).
+export { SpriteEffect, SPRITE_EFFECT_VERSION, SPRITE_EFFECT_VIEW_SIDES, defaultSpriteEffect, parseSpriteEffect, cloneSpriteEffect, serializeSpriteEffect, spriteEffectTextureIds, spriteEffectDuration, spriteEffectViewCount } from "./particles/spriteEffect";
+export type { SpriteEffectDef, SpriteEffectStain, SpriteEffectViews, SpriteEffectLighting, SpriteEffectFacing } from "./particles/spriteEffect";
 export { generateNormalMap, DEFAULT_NORMAL_MAP_OPTIONS } from "./graphics/tilemap/normalMapGen";
 export type { NormalMapOptions } from "./graphics/tilemap/normalMapGen";
 export type { TilesetConfig, TileMeta, TileAnimation, TerrainSet, VariantSet, WangKind } from "./graphics/tilemap/tileset";
@@ -615,9 +660,9 @@ export { logScriptError } from "./core/scripting/scriptErrors";
 // the engine classes themselves (Material, Texture, Sound, Tileset, every Node) -- assets and nodes.
 export {
     SOUNDS_GROUP, ownedSoundsGroup,
-    Color, ColorAlpha, Vec2, Vec3, Vec4, CollisionLayer, CollisionMask,
+    Color, ColorAlpha, Vec2, Vec3, Vec4, CollisionLayer, CollisionMask, RenderLayerMask,
     ClipName, SoundName, SocketName, TemplateName, NodeName, TriggerName, SpriteClipName, ActionName, SceneName, LayerName, ParamName, SliceName,
-    SurfaceName,
+    SurfaceName, DataSourceName, DataFieldName, PropertyPath, BusName, VideoName,
 } from "./core/scripting/fieldTypes";
 export type { ProjectTriggers, ProjectActions } from "./core/scripting/fieldTypes";
 export {
@@ -630,13 +675,57 @@ export {
     registerAssetTable, clearAssetTable, registerAssetParser, holdsFieldRef, storedValueFits,
 } from "./core/properties/fieldRefs";
 export type { AssetFieldRef, NodePathRef, AssetTable, AssetResolver } from "./core/properties/fieldRefs";
-export { relativeNodePath, nodeAtRelativePath } from "./core/save/nodePaths";
+export { relativeNodePath, nodeAtRelativePath, livePathOf, liveNodeAtPath } from "./core/save/nodePaths";
+// Live data's seams into the core (the feature itself is src/modules/data): the sources an application was published
+// with, and its hub.
+export { setDataSourceConfig, dataSourceConfig, onDataSourceConfig, setDataHubAccess, dataHubAccess, type DataHubAccess } from "./core/data/dataConfig";
+export {
+    compilePropertyPath, isTransformPath, captureVisibility, snapshotValue, type PropertyAccessor,
+} from "./core/properties/propertyPath";
+// Large payloads read a part at a time while a scene runs (a point cloud's nodes, a splat capture's parts): where
+// they come from (the host sets a resolver per kind), and the one-file container they are kept in.
+export {
+    setPayloadResolver, hasPayloadResolver, payloadSource, resetPayloadSources, resetPayloadSource, onPayloadSourcesChanged, payloadSourcesVersion,
+    memoryPayloadSource, type PayloadSource, type PayloadResolver,
+} from "./core/assets/payloadSources";
+export {
+    encodeContainer, containerHead, openContainer, containerPayloadSource, blobRangeReader, bytesRangeReader,
+    type PartTable, type RangeReader, type OpenedContainer,
+} from "./core/assets/payloadContainer";
+// Content read from an address while the application runs (a Point Cloud or Gaussian Splats node set to a URL): the
+// file reads, the address ids and their load state, and the fields and events of a node that loads content.
+export {
+    openUrl, fetchBytes, readBody, parseContentRange, fetchFailure, requestInit, CONTENT_AUTHS, PROBE_BYTES,
+    type ContentAuth, type ByteProgress, type OpenedUrl,
+} from "./core/assets/httpRanges";
+export {
+    urlContentKey, parseUrlKey, urlLoadState, registerUrlPayloadKind, setRawPayloadBuilder, URL_UPS,
+    type UrlLoadPhase, type UrlLoadState, type RawPayloadBuilder, type RawPayloadJob, type RawPayloadReport, type UrlUp,
+    type UrlContentOptions,
+} from "./core/assets/remotePayloads";
+export { setUrlPayloadOpener, URL_PAYLOAD_PREFIX } from "./core/assets/payloadSources";
+// Where a video asset plays from (the host resolves its URL and captions), and the texture id its picture shows under.
+export {
+    setVideoSourceResolver, resolveVideoSource, resetVideoSource, parseWebVtt, cueAt,
+    VIDEO_TEXTURE_PREFIX, videoTextureId, isVideoTextureId, videoIdOfTexture,
+    type VideoCue, type ResolvedVideo, type VideoSourceResolver,
+} from "./core/assets/videoSources";
+// A model a Data Binding reads from an address: its file parsed off the page's thread by the host's parser.
+export { setGltfFileParser, gltfFileParser, type GltfFileParser } from "./core/assets/gltfParser";
+export { setIfcFileParser, ifcFileParser, type IfcFileParser, type IfcParseResult } from "./core/assets/ifcParser";
+export { setElementModelAssetResolver, elementModelAssetResolver, type ElementModelAssetResolver } from "./core/assets/elementModelAssets";
+export {
+    CONTENT_CHANNEL, ContentReveal, BoundScanContent, contentLoadState, streamKeyOf,
+    type ContentEventInfo, type ContentObserver,
+} from "./core/scene/nodes/contentSource";
+// How the host makes the engine's helper workers (the splat sort): set once at startup by Studio and the player.
+export { setWorkerFactory, createWorker } from "./core/workerFactories";
 import "./core/properties/assetKinds";
 // What the script compile calls for decorators, and what reads them back. The decorators themselves (@child,
 // @onAction, @attribute, @save, …) are 'cleo/decorators' (./decorators.ts), registered at the end of this file.
 export { applyScriptDecorators, scriptMembersOf, membersOfNode, SCRIPT_METADATA } from "./core/scripting/decorators";
 export type { ScriptMember, LoweredMember } from "./core/scripting/decorators";
-export { GameEvents } from "./core/scripting/scriptEvents";
+export { AppEvents } from "./core/scripting/scriptEvents";
 // The event system (src/core/events, docs/scripting/events.md): channels on a hub, sync / async / deferred, events at nodes.
 export {
     Events, EventChannel, CleoEvent, Emitter, Subject, ValueSubject, ChannelEmitter,
@@ -651,7 +740,7 @@ export type {
 export { observableOf } from "./core/scene/nodes/nodeScripting";
 export type { AnimationEventInfo, AnimationStateEventInfo } from "./animation/animator";
 export { lowerScriptDecorators, decoratorSiteAt, type DecoratorSite } from "./core/scripting/scriptDecoratorLowering";
-export { Game, Net, setGameHost, setMovieRender, type MovieRenderInfo } from "./core/game";
+export { App, Net, setAppHost, setMovieRender, type MovieRenderInfo } from "./core/app";
 export { NodeNet } from "./core/net/sceneNet";
 export type { NetCallOptions, NetCallTarget, NetEventTarget, SceneNet } from "./core/net/sceneNet";
 export { TimeDilation, type DilateOptions } from "./core/timeDilation";
@@ -659,7 +748,7 @@ export { showLoadingOverlay, nextFrame, whenFramesSmooth } from "./core/loadingO
 export type { LoadingOverlay, LoadingOverlayOptions } from "./core/loadingOverlay";
 // Loading screens and intro cards: LoadingScreen and Splash for scripts; the rest for the hosts (player, Studio).
 export {
-    LoadingScreen, openScreen, setGameIdentity, gameIdentity, setBaseScreenStyle, setScreenAssets, screenAssets,
+    LoadingScreen, openScreen, setAppIdentity, appIdentity, setBaseScreenStyle, setScreenAssets, screenAssets,
     setImageResolver, resetScreens, resolveImageRef, resolveLook, lookSignature, steadyView, ensureScreenStyles,
 } from "./core/screens/loadingScreen";
 export type {
@@ -668,12 +757,12 @@ export type {
 export { Splash, CardTimeline, setBaseStartCards, startCards, madeWithCleoCard, SPLASH_DEFAULT_SECONDS, SPLASH_DEFAULT_FADE } from "./core/screens/splash";
 export type { SplashCard, SplashPlayOptions, CardFrame } from "./core/screens/splash";
 export {
-    cleoScreenCss, cleoScreenMarkup, cleoScreenRootHtml, lookFromStyle, gameSubtitle, CLEO_LOOK_DEFAULTS, cleoFontFace,
+    cleoScreenCss, cleoScreenMarkup, cleoScreenRootHtml, lookFromStyle, appSubtitle, CLEO_LOOK_DEFAULTS, cleoFontFace,
     CLEO_BRAND_FONT_FAMILY,
 } from "./core/screens/cleoLook";
 export type { ResolvedScreenLook, LookStyle } from "./core/screens/cleoLook";
-export type { GameHost, LoadProgressListener, LoadSceneOptions } from "./core/game";
-// Saving and loading game state: `SaveGame` for scripts; the store and runtime-scene parse for hosts.
+export type { AppHost, LoadProgressListener, LoadSceneOptions, PreloadSceneOptions, PreparedScene } from "./core/app";
+// Saving and loading application state: `Saves` for scripts; the store and runtime-scene parse for hosts.
 export * from "./core/save";
 export type { NodeSaveInfo } from "./core/scene/nodes/node";
 export type { SceneSaveState } from "./core/scene/scene";
@@ -701,7 +790,7 @@ export {
     type AudioKey, type MixOptions,
 } from "./audio/movieAudio";
 
-// What a user script's `import { ... } from 'cleo'` resolves to in a published game: this module's own
+// What a user script's `import { ... } from 'cleo'` resolves to in a published application: this module's own
 // namespace. ./cleo.ts registers the full engine over it. Must stay the LAST statement: the self-import only
 // works once every re-export above has been evaluated.
 import * as CleoCoreAPI from "./cleoCore";

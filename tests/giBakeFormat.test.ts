@@ -62,6 +62,25 @@ describe('GI bake format', () => {
         await expect(unpackGiBake(broken)).rejects.toThrow(GiBakeFormatError);
     });
 
+    it('says whether the signature is scoped, through packing, and reads a bake without the flag as not', async () => {
+        const old = encodeGiBake(makeBake([2, 2, 2], 64));
+        expect(readGiBakeHeader(old).scoped).toBe(false);
+        expect(decodeGiBake(old).scoped).toBe(false);
+
+        const bake = { ...makeBake([4, 2, 4], 64), scoped: true };
+        for (const hit of [bake.hitA, bake.hitB, bake.hitC]) hit.fill(9);
+        const raw = encodeGiBake(bake);
+        expect(readGiBakeHeader(raw).scoped).toBe(true);
+        expect(decodeGiBake(raw).scoped).toBe(true);
+        const packed = await packGiBake(raw);
+        const header = readGiBakeHeader(packed);
+        expect(header.packed).toBe(true);
+        expect(header.scoped).toBe(true);
+        const back = await unpackGiBake(packed);
+        expect(readGiBakeHeader(back).packed).toBe(false);
+        expect(decodeGiBake(back).scoped).toBe(true);
+    });
+
     it('reads from an ArrayBuffer and from a misaligned chunk of a bigger file', () => {
         const bytes = encodeGiBake(makeBake([2, 2, 2], 64));
         expect(decodeGiBake(bytes.slice().buffer).counts).toEqual([2, 2, 2]);

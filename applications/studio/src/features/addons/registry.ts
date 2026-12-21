@@ -1,5 +1,5 @@
 import type { AddonCategory, AddonManifest } from './types'
-import { ClaudeIcon } from '../agentChat/chatIcons'
+import { ClaudeIcon, OpenAIIcon } from '../agentChat/chatIcons'
 import { DISCOVERED_ADDONS } from '../../addons'
 
 // The addons Studio ships with: its own (here) and every folder of src/addons (src/addons/index.ts). Each loads its
@@ -10,7 +10,7 @@ export const BUILT_IN_ADDONS: readonly AddonManifest[] = [
   {
     id: 'mcp-server',
     name: 'MCP server',
-    description: 'The Cleo MCP server and the agent link: an AI agent (Claude Code here, in a terminal or in an IDE) reads and edits the open project through it.',
+    description: 'The Cleo MCP server and the agent link: an AI agent (Claude Code or Codex here, in a terminal or in an IDE) reads and edits the open project through it.',
     version: '1.0.0',
     author: 'Cleo',
     category: 'ai',
@@ -22,8 +22,8 @@ export const BUILT_IN_ADDONS: readonly AddonManifest[] = [
   {
     id: 'claude-code',
     name: 'Claude Code',
-    description: 'A Claude Code terminal beside Studio, working on the open project through the MCP server.',
-    version: '1.0.0',
+    description: 'Claude Code in the Agent window beside Studio, signed in with your Claude account, working on the open project through the MCP server.',
+    version: '1.1.0',
     author: 'Cleo',
     category: 'ai',
     docPage: 'studio/ai-agent-link',
@@ -31,8 +31,25 @@ export const BUILT_IN_ADDONS: readonly AddonManifest[] = [
     experimental: true,
     confirmDisable: 'Turning Claude Code off ends its running session.',
     requires: ['mcp-server'],
+    agent: 'claude',
     logo: ClaudeIcon,
     load: () => import('../agentChat/addon').then(m => m.default),
+  },
+  {
+    id: 'codex',
+    name: 'Codex',
+    description: "OpenAI's Codex in the Agent window beside Studio, signed in with your ChatGPT account, working on the open project through the MCP server.",
+    version: '1.0.0',
+    author: 'Cleo',
+    category: 'ai',
+    docPage: 'studio/ai-agent-link',
+    defaultOn: false,
+    experimental: true,
+    confirmDisable: 'Turning Codex off ends its running session.',
+    requires: ['mcp-server'],
+    agent: 'codex',
+    logo: OpenAIIcon,
+    load: () => import('../agentChat/codexAddon').then(m => m.default),
   },
   // Then every addon folder of src/addons (src/addons/index.ts), by name.
   ...DISCOVERED_ADDONS,

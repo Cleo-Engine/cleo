@@ -6,9 +6,10 @@ import { Glyph } from '@cleo/app-kit/ui/icons'
 import { useCleoEngine } from '../EngineContext'
 import { DeleteIcon } from '../topbarIcons'
 
-// Options ▸ Project ▸ Text: the game's string tables (its languages, which run right to left, and every key's text in
-// each), kept in the project's settings and in a published game's config; the engine's uiStrings.ts reads them. A Text
-// with a Text key shows its key's text in the player's language; UI mode previews any language, or the pseudo one.
+// Options ▸ Project ▸ Text: the application's string tables (its languages, which run right to left, and every key's
+// text in each), kept in the project's settings and in a published application's config; the engine's uiStrings.ts
+// reads them. A Text with a Text key shows its key's text in the player's language; UI mode previews any language, or
+// the pseudo one.
 
 const PlusIcon = () => <Glyph><path d='M12 5v14M5 12h14' /></Glyph>
 const StarIcon = () => <Glyph><path d='M12 4l2.4 5 5.6.6-4.2 3.8 1.2 5.6L12 16.2 7 19l1.2-5.6L4 9.6 9.6 9z' /></Glyph>
@@ -100,7 +101,7 @@ export default function UIStringsOptions() {
   return (
     <OptionsPageBody>
       <Section title='Languages'>
-        <Hint>The languages the game has text in, written as tags (en, fr, pt-BR). The first is the default; a published game starts in the one closest to the player's own.</Hint>
+        <Hint>The languages the application has text in, written as tags (en, fr, pt-BR). The first is the default; a published application starts in the one closest to the player's own.</Hint>
         <div className='flex flex-col gap-1 py-1'>
           {locales.map((l, i) => (
             <div key={l} className='flex items-center gap-2'>

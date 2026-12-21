@@ -140,7 +140,7 @@ describe('where the chrome passes draw', () => {
     });
 
     it('is the last thing drawn with the scene depth, so a solid helper cannot occlude scene content', () => {
-        // `_overlayTarget` attaches `_targets.scene.depth`. Game sprites, particles and transparents are tested
+        // `_overlayTarget` attaches `_targets.scene.depth`. Scene sprites, particles and transparents are tested
         // against it, so they must all have drawn by the time the overlay writes it. A gizmo that wrote depth
         // before them used to occlude them.
         const frame2d = readFileSync(join(__dirname, '..', 'src', 'graphics', 'render', 'frame2d.ts'), 'utf-8')

@@ -9,18 +9,24 @@
  * what it is. That is what pushes a card's takeover out to ~8x the model's height. An octahedral impostor
  * stores N x N views over the upper hemisphere (hemi-octahedral mapping) and blends the three nearest to
  * the actual view direction, which holds up much closer — so the expensive mesh levels can hand over
- * earlier. It is a technique shipped game foliage uses (Brucks, 2018).
+ * earlier. It is a technique shipped application foliage uses (Brucks, 2018).
  *
- * ## The conventions, which the baker and chunks/octahedralImpostor.wgsl must share exactly
+ * ## The conventions, which the baker and geometryFoliageImpostor.wgsl / shadowMapImpostor.wgsl must share exactly
  *
  * - Frames sit on an N x N grid of hemi-octahedral coordinates `(i, j) / (N - 1)`, frame (i, j) at tile
  *   column i, row j of the atlas (row 0 at the TOP of the image, as the baker writes it).
  * - A frame's direction D points FROM the model's centre TOWARD the camera that captured it.
  * - Each frame is an orthographic capture of the sphere of `radius` around `center`, looking along -D,
  *   with image right = T and image up = B from {@link frameBasis}.
+ * - It is DRAWN as one card square to the camera: the three frames round the view are blended on it, each
+ *   sampled at the card's own uv turned to the frame's axes as they lie on the card ({@link frameCardUv}),
+ *   never re-projected onto each frame's plane, which made three frames read as three crossing cards. Below
+ *   the horizon the frames are picked as from the horizon ({@link pickDirection}).
  *
- * Pure and dependency-free so the conventions are unit-testable without a GPU.
+ * Pure (only core/math.ts) so the conventions are unit-testable without a GPU.
  */
+
+import { viewAxesOnCard } from '../core/math';
 
 export type V3 = [number, number, number];
 
@@ -76,13 +82,37 @@ export function frameUv(p: V3, center: V3, radius: number, d: V3): [number, numb
     return [(lx * t[0] + ly * t[1] + lz * t[2]) / r2 + 0.5, (lx * b[0] + ly * b[1] + lz * b[2]) / r2 + 0.5];
 }
 
+/** The direction frames are picked by: `view` brought up to the horizon (nothing is baked from underneath). */
+export function pickDirection(view: V3): V3 {
+    const x = view[0], y = Math.max(0, view[1]), z = view[2];
+    const l = Math.hypot(x, y, z);
+    return l > 1e-4 ? [x / l, y / l, z / l] : [0, 0, -1];
+}
+
+/** How much a plant's height outweighs its breadth when a frame is turned onto the card (core/math.ts `viewAxesOnCard`). */
+export const FRAME_UPRIGHT = 4;
+
+/**
+ * Where the card point `q` (model space, from the centre, square to the unit `view`) samples frame `d`: the card's
+ * own position turned by the frame's image axes as they best lie on the card (`viewAxesOnCard`: a plant's trunk stays
+ * in line from frame to frame), at one scale for every frame (uv in [0, 1]², v = 0 at the BOTTOM). The frame the
+ * camera looks along gives exactly {@link frameUv}. `cardRight` is the card's right.
+ */
+export function frameCardUv(q: V3, view: V3, cardRight: V3, radius: number, d: V3): [number, number] {
+    const { t, b } = frameBasis(d);
+    const [r, u] = viewAxesOnCard(t, b, view, cardRight, FRAME_UPRIGHT);
+    const r2 = 2 * Math.max(radius, 1e-6);
+    return [(q[0] * r[0] + q[1] * r[1] + q[2] * r[2]) / r2 + 0.5, (q[0] * u[0] + q[1] * u[1] + q[2] * u[2]) / r2 + 0.5];
+}
+
 /**
  * The three frames to blend for a view direction (model space, pointing from the centre to the eye), and
- * their weights: the corners of the grid triangle the direction falls in, barycentric. Sums to 1.
+ * their weights: the corners of the grid triangle the direction falls in, barycentric. Sums to 1. Below the
+ * horizon, as from the horizon.
  */
 export function frameBlend(view: V3, frames: number): { cells: [number, number][]; weights: [number, number, number] } {
     const n = Math.max(2, frames) - 1;
-    const [u, v] = hemiOctEncode(view);
+    const [u, v] = hemiOctEncode(pickDirection(view));
     const gx = Math.min(n - 1e-6, Math.max(0, u * n)), gy = Math.min(n - 1e-6, Math.max(0, v * n));
     const cx = Math.floor(gx), cy = Math.floor(gy);
     const fx = gx - cx, fy = gy - cy;

@@ -6,8 +6,8 @@
 //            to a peer that joins). A peer sets them and calls the field's `onChange` with the old value.
 //   calls    `@netcall`s: peer → host for `to: 'host'` (if the peer owns the node, or the call allows anyone);
 //            host → peers for `'all'` and `'owner'`. Reliable on the control lane, or not on the pulse lane.
-//   events   `this.net.emit` / `Net.emit`: a game event raised on other machines (`@onEvent`, GameEvents). A peer's
-//            event goes to the host, which raises it and passes it on as asked. The event system's own sends
+//   events   `this.net.emit` / `Net.emit`: an application event raised on other machines (`@onEvent`, AppEvents). A
+//            peer's event goes to the host, which raises it and passes it on as asked. The event system's own sends
 //            (`@eventDispatch({ to })`, `Events.send(name, args, { to })`) ride the same message as a hub envelope
 //            `{ $hub: args, $target: node }`, and arrive dispatched at the receiving machine's copy of that node.
 //
@@ -15,7 +15,7 @@
 
 import { ByteReader, ByteWriter } from '../bytes';
 import { FIRST_APP_TYPE } from '../session/messages';
-import { GameEvents } from '../../core/scripting/scriptEvents';
+import { AppEvents } from '../../core/scripting/scriptEvents';
 import { receiveRemoteEvent, splitEventName } from '../../core/events/hub';
 import type { RemoteEventTarget } from '../../core/events/broker';
 import { NETCALL_ORIGINAL, membersOfNode } from '../../core/scripting/decorators';
@@ -88,14 +88,14 @@ function hubMessage(channel: string, name: string, args: unknown[], to: RemoteEv
     return eventMessage(`${channel}:${name}`, envelope, to);
 }
 
-/** Raise an event that arrived on this machine: an event-system send at its node (or broadcast), else a game event. */
+/** Raise an event that arrived on this machine: an event-system send at its node (or broadcast), else an application event. */
 function deliverNetEvent(name: string, payload: unknown): void {
     if (isHubEnvelope(payload)) {
         const [channel, plain] = splitEventName(name);
         receiveRemoteEvent(channel, plain, payload.$hub, payload.$target ?? null, payload.$down === true);
         return;
     }
-    GameEvents.emit(name, payload);
+    AppEvents.emit(name, payload);
 }
 
 const warned = new Set<string>();

@@ -82,7 +82,7 @@ export default defineAddon({
 
 `addon.tsx` exports an `AddonModule`. Studio calls `activate(context)` when the addon is turned on and
 `deactivate(reason)` when it is turned off or the project closes. `activate` returns what the addon brings: its asset
-sources, the components of the panels its manifest declares, and components for Studio's slots (a top-bar chip, a
+sources, the components of the panels its manifest declares, and components for Studio's slots (an item in the status bar, a
 side panel, a background service).
 
 ```tsx
@@ -145,11 +145,22 @@ importer sees it, and report its bytes to `onProgress`. Hand the `signal` to eve
 cancel button works. A ZIP goes through `unzipArchive`, which refuses paths that climb out of the folder and archives
 that unpack too large, and keeps only the files its `keep` pattern names.
 
+### The AI agent
+
+A source is the agent's too, with nothing more to write: while its addon is on, the agent's `asset_search` searches it
+alongside the others and `asset_import` downloads from it through the same ingest as the browser, with no window and no
+sign-in prompt. Two things make that work well:
+
+- give each card its `license` in `search`, so the agent's list can leave out licences an application may not be sold with
+  (without it, the license in `details` is checked at download);
+- give each variant its `bytes` in `details`, so the agent's size limit can refuse an oversized download before it
+  starts.
+
 ### Licenses and credits
 
 `details` gives each asset's license: its name and text, whether it asks for credit and whether it allows commercial
 use, changed versions and other licenses. Studio copies it into the asset's provenance, and a publish writes the credit
-of each asset the game ships. The source's `credit` is the line the browser shows at its foot; some services' terms
+of each asset the application ships. The source's `credit` is the line the browser shows at its foot; some services' terms
 require one.
 
 ## Servers a page cannot read

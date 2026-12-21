@@ -1,18 +1,18 @@
 import { useState } from 'react'
-import { CLEO_LOOK_DEFAULTS, Splash, gameSubtitle, openScreen, startCards } from 'cleo'
+import { CLEO_LOOK_DEFAULTS, Splash, appSubtitle, openScreen, startCards } from 'cleo'
 import { Button, ColorInput, Field, Hint, NumberInput, Section, Select, TextInput, Toggle, colorToHex, cn } from '@cleo/app-kit/ui'
 import { OPTION_LABEL } from '@cleo/app-kit/ui/OptionsShell'
 import { CloseIcon, Glyph, PlayIcon } from '@cleo/app-kit/ui/icons'
 import { useCleoEngine } from '../EngineContext'
 import TextureSlotPicker from '../texture/TextureSlotPicker'
-import { installGameScreens } from '../loading/gameScreens'
+import { installAppScreens } from '../loading/appScreens'
 import {
-  resolveGameName, splashOf, type ProjectSplashSettings, type SplashCardSetting,
+  resolveAppName, splashOf, type ProjectSplashSettings, type SplashCardSetting,
 } from './projectSettings'
 
-// Options ▸ Project ▸ Published game ▸ Splash and loading: how the game's loading screens look (the start-up splash
-// and Game.loadScene's), the intro cards it plays as it starts, and its startup script. Empty is Cleo's own: Studio's
-// splash with the game's name and version. The explanations are docs/studio/options.md's rows.
+// Options ▸ Project ▸ Publishing ▸ Splash and loading: how the application's loading screens look (the
+// start-up splash and App.loadScene's), the intro cards it plays as it starts, and its startup script. Empty is Cleo's
+// own: Studio's splash with the application's name and version. The explanations are docs/studio/options.md's rows.
 
 const PlusIcon = () => <Glyph><path d='M12 5v14M5 12h14' /></Glyph>
 const MAX_CARDS = 16
@@ -26,7 +26,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
     const current = splashOf(prev)
     return { ...prev, splash: { ...current, cards: current.cards.map((c, k) => (k === i ? { ...c, ...patch } : c)) } }
   })
-  const game = { name: resolveGameName(projectSettings, projectName) || 'Cleo Game', version: projectSettings.identity.version }
+  const app = { name: resolveAppName(projectSettings, projectName) || 'Cleo App', version: projectSettings.identity.version }
 
   // The startup script: any script of the project's with a path (an import needs one), by that path.
   const scripts = scriptAssets
@@ -39,7 +39,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
     if (previewing) return
     setPreviewing(true)
     try {
-      installGameScreens(projectSettings, game, textures)
+      installAppScreens(projectSettings, app, textures)
       const view = openScreen('startup', {}, document.body)
       const stages = ['Loading the engine', 'Compiling shaders', 'Loading textures', 'Building the scene', 'Starting']
       const from = performance.now()
@@ -65,7 +65,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
         <TextInput value={sp.title} placeholder={CLEO_LOOK_DEFAULTS.title} maxLength={80} onChange={v => set({ title: v })} />
       </Field>
       <Field label='Subtitle' labelClassName={OPTION_LABEL}>
-        <TextInput value={sp.subtitle} placeholder={gameSubtitle(game)} maxLength={120} onChange={v => set({ subtitle: v })} />
+        <TextInput value={sp.subtitle} placeholder={appSubtitle(app)} maxLength={120} onChange={v => set({ subtitle: v })} />
       </Field>
       <Field label='Background' labelClassName={OPTION_LABEL} as='div'>
         <ColorSetting value={sp.background} fallback={CLEO_LOOK_DEFAULTS.background} onChange={v => set({ background: v })} />
@@ -95,7 +95,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
       </Field>
       <Field label='Intro cards' labelClassName={OPTION_LABEL} as='div'>
         <div className='flex flex-1 items-center gap-2'>
-          <span className='flex-1 text-ui-xs text-muted'>{sp.cards.length ? `${sp.cards.length} played as the game starts` : 'None'}</span>
+          <span className='flex-1 text-ui-xs text-muted'>{sp.cards.length ? `${sp.cards.length} played as the application starts` : 'None'}</span>
           <Button variant='ghost' size='icon' title='Add a card' disabled={sp.cards.length >= MAX_CARDS}
             onClick={() => set({ cards: [...sp.cards, { image: '', text: '', seconds: 2.5 }] })}>
             <span className='block w-4 h-4'><PlusIcon /></span>
@@ -132,7 +132,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
       </Field>
       <div className='flex items-center gap-2'>
         <Button size='sm' variant='subtle' disabled={previewing || isPlayMode}
-          title={isPlayMode ? 'Stop the game to preview its splash' : 'Show the start-up screen with made-up progress, then the intro cards'}
+          title={isPlayMode ? 'Stop the application to preview its splash' : 'Show the start-up screen with made-up progress, then the intro cards'}
           onClick={() => void preview()}>
           <span className='block w-3.5 h-3.5'><PlayIcon /></span>Preview
         </Button>
@@ -141,7 +141,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
           Reset splash
         </Button>
       </div>
-      {sp.startupScript && <Hint>The startup script runs before anything of the game has loaded: it can restyle or replace the loading screens (LoadingScreen) and choose the intro cards (Splash.atStart).</Hint>}
+      {sp.startupScript && <Hint>The startup script runs before anything of the application has loaded: it can restyle or replace the loading screens (LoadingScreen) and choose the intro cards (Splash.atStart).</Hint>}
     </Section>
   )
 }

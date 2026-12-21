@@ -27,7 +27,7 @@ import { inBetweenGroups, spreadInBetweens } from 'cleo/animation/morphState';
 import { faceLibrary } from 'cleo/animation/face/faceLibrary';
 import { STANDARD_FACE_ID } from 'cleo/animation/face/faceAuto';
 import { createFaceOutput } from 'cleo/animation/face/faceDef';
-import { GlbBuilder } from '../../core/glbContainer';
+import { GlbBuilder } from '@cleo/app-kit/gltf/glbBuilder';
 import { parseRiggedDescriptors, type RiggedParse } from '../../core/riggedImport';
 import { writeAttributes, writeMaterials } from '../rig/skinnedGlb';
 import type { BakedClip } from '../bakeMotion';

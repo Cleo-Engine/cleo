@@ -66,6 +66,20 @@ export function removeMeterChange(m: MusicData, bar: number): MusicData {
   return { ...m, meterChanges: (m.meterChanges ?? []).filter(c => c.bar !== bar) }
 }
 
+/**
+ * Several tempo and meter changes moved at once, each from its beat (or bar) to another, their tempos and meters kept.
+ * All are taken out before any is put back, so none gives way to another that is moving too.
+ */
+export function moveChanges(m: MusicData, tempo: readonly { from: number; to: number }[], meter: readonly { from: number; to: number }[]): MusicData {
+  const tempos = tempo.flatMap(x => { const c = (m.tempoChanges ?? []).find(c => c.beat === x.from); return c ? [{ to: x.to, bpm: c.bpm }] : [] })
+  const meters = meter.flatMap(x => { const c = (m.meterChanges ?? []).find(c => c.bar === x.from); return c ? [{ to: x.to, beatsPerBar: c.beatsPerBar }] : [] })
+  let out = tempo.reduce((acc, x) => removeTempoChange(acc, x.from), m)
+  out = meter.reduce((acc, x) => removeMeterChange(acc, x.from), out)
+  for (const x of tempos) out = addTempoChange(out, x.to, x.bpm)
+  for (const x of meters) out = addMeterChange(out, x.to, x.beatsPerBar)
+  return out
+}
+
 /** The bar (1-based) nearest music seconds `t` starts, on `map`. */
 export function nearestBar(map: TempoMap, t: number): number {
   const w = map.barAt(map.beatAtSeconds(Math.max(0, t)))

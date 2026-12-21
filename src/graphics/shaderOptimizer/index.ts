@@ -1,7 +1,7 @@
 /**
  * The shader optimizer: how shader programs, pipelines and material parameters reach the GPU.
  *
- * Built on the guidance in MJP's "The Shader Permutation Problem" (part 2): compile only what a game
+ * Built on the guidance in MJP's "The Shader Permutation Problem" (part 2): compile only what an application
  * uses (programUsage.ts already does), keep runtime branches where they are cheap (the `has*` material
  * flags), make PERMUTATIONS only of what a branch cannot express — `discard` and early-Z are the textbook
  * case, hence the `opaque` G-buffer variants — and treat pipeline creation as its own problem, solved by

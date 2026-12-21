@@ -1,0 +1,26 @@
+{
+  "cleo": 1,
+  "guid": "fea558b7e95df96c05ac6954da7b320c",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "fea558b7e95df96c05ac6954da7b320c",
+    "name": "Viewer Events",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "module",
+    "variables": [],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.common-controls",
+      "name": "Common Controls",
+      "version": "1.0.0",
+      "key": "fea558b7e95df96c05ac6954da7b320c",
+      "path": "/Prefabs/Common Controls/Core/Scripts/Viewer Events.script",
+      "hash": "0f847a59",
+      "installed": "0f847a59"
+    }
+  }
+}

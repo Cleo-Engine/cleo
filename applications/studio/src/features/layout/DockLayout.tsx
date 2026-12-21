@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   DockviewApi,
   DockviewReact,
@@ -14,6 +14,7 @@ import { LS_KEYS, lsKey } from '../../utils/lsScope';
 import { cleoDockTheme as cleoTheme, lockAnchorPanel } from '@cleo/app-kit/layout/DockShell';
 import { attachDockMotion } from '@cleo/app-kit/layout/dockMotion';
 import { DockGuides } from '@cleo/app-kit/layout/DockGuides';
+import { addPanelAtRootEdge } from '@cleo/app-kit/layout/dockGuidesModel';
 import { resetOptionsDocks } from '@cleo/app-kit/layout/OptionsDock';
 import { setOptionsPage } from '@cleo/app-kit/ui/OptionsShell';
 import { useEditorPrefs } from '../options/editorPrefs';
@@ -27,6 +28,7 @@ import {
   type WantedAddonPanel,
 } from './addonPanels';
 import { moveSavesInLayouts } from './layoutMigrations';
+import { agentDock } from '../agentChat/agentDock';
 
 // Per-project. Both live keys resolve through lsScope, so deleting a project takes them with it.
 const dockLayoutKey = () => lsKey(LS_KEYS.dockLayout);
@@ -105,10 +107,12 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // with the panel.
 // 40: the Shader Graph moved beside the preview (preview, graph and Material 1 : 3 : 1, the bottom strip under the
 // first two). A store at 32 to 39 is still read; only its Material tree is dropped again.
+// 41: the motion database tab shows the Timeline (clipTimeline: the entry it plays and its stretches) in the bottom
+// strip. A store at 32 to 40 is still read; only its Motion Database tree is dropped, rebuilding that mode with it.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 40;
+const LAYOUT_VERSION = 41;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -276,8 +280,8 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'uiAdd', component: 'uiAdd', title: PANEL_TITLES['uiAdd'],
     position: { referencePanel: 'sceneAdd', direction: 'within' },
   });
-  // The project's Play saves (what a game saved while it played, to inspect, export or play from), the tab after the
-  // palettes: up beside the tree in Scene mode, where a scene is played from.
+  // The project's Play saves (what an application saved while it played, to inspect, export or play from), the tab
+  // after the palettes: up beside the tree in Scene mode, where a scene is played from.
   api.addPanel({
     id: SAVES_PANEL, component: 'saves', title: PANEL_TITLES['saves'],
     position: { referencePanel: 'sceneAdd', direction: 'within' }, inactive: true,
@@ -366,7 +370,7 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'assets', component: 'assets', title: 'Assets', renderer: 'always',
     position: { referencePanel: 'logger', direction: 'within' },
   });
-  // The script debugger: where a game playing in a window is stopped, its stack and variables.
+  // The script debugger: where an application playing in a window is stopped, its stack and variables.
   const debuggerPanel = api.addPanel({
     id: 'debugger', component: 'debugger', title: PANEL_TITLES['debugger'],
     position: { referencePanel: 'logger', direction: 'within' },
@@ -443,6 +447,36 @@ function syncAddonPanels(api: DockviewApi, wanted: readonly WantedAddonPanel[] |
   }
 }
 
+/**
+ * The Agent window (agentChat/AgentPanel.tsx): the AI agents of the agent addons. Not a mode's panel: no mode and no
+ * Play hides it (hiddenPanelIds never names it), so it stays wherever the user docked or floated it in each mode's
+ * tree. It is there while it is open (the top bar's Agent button, agentDock) and an agent addon is on.
+ */
+const AGENT_PANEL = 'agent';
+
+/**
+ * Open or close the Agent window as `wanted` says (null while the project's settings are not read: a stored one stays
+ * as it is). A tree that has none gets it as a column of its own at the workspace's right edge, as wide as it was
+ * left.
+ */
+function syncAgentPanel(api: DockviewApi, wanted: boolean | null) {
+  if (wanted === null) return;
+  const panel = api.getPanel(AGENT_PANEL);
+  if (!wanted) { panel?.api.close(); return; }
+  if (panel) return;
+  addPanelAtRootEdge(api, { id: AGENT_PANEL, component: AGENT_PANEL, title: PANEL_TITLES[AGENT_PANEL] }, 'right', agentDock.getSnapshot().width);
+}
+
+/**
+ * The Agent window at the width it was left at. For Play, whose tree closes the panels around it: dockview shares the
+ * width they leave out among what stays, which would give the window half the screen beside the application.
+ */
+function sizeAgentPanel(api: DockviewApi) {
+  const group = api.getPanel(AGENT_PANEL)?.group;
+  if (!group || group.api.location.type !== 'grid') return;
+  group.api.setSize({ width: agentDock.getSnapshot().width });
+}
+
 /** How long a drag must hover a dock tab before that tab comes up (useDragHoverActivatesTabs). */
 const DRAG_HOVER_ACTIVATE_MS = 500;
 
@@ -516,8 +550,10 @@ function loadLayouts(): LayoutStore['layouts'] {
     // differs in the Tilemap and Landscape trees and where Saves is; one at 33 in the last two; each of them, and one
     // at 34, in the Script tree's width; all of them, and one at 35, in the Music tree's Transitions tab; all of them,
     // and one at 36, in the Model tree's Parts panel; all of them, and one at 37, in the animation trees; all of them,
-    // and one at 38 or 39, in the Material tree's Shader Graph.
+    // and one at 38 or 39, in the Material tree's Shader Graph; all of them, and one at 40, in the Motion Database
+    // tree's Timeline.
     const version = saved.version as number;
+    if (version >= 32 && version < 41) delete saved.layouts.motionDatabase;
     if (version >= 32 && version < 37) delete saved.layouts.model;
     if (version >= 32 && version < 38) {
       delete saved.layouts.stateMachine;
@@ -538,7 +574,7 @@ function loadLayouts(): LayoutStore['layouts'] {
       return rest;
     }
     if (version === 36 || version === 37) return saved.layouts;
-    if (version === 38 || version === 39) return saved.layouts;
+    if (version === 38 || version === 39 || version === 40) return saved.layouts;
     if (version !== LAYOUT_VERSION) return {};
     return saved.layouts;
   } catch {
@@ -653,8 +689,8 @@ export function hiddenPanelIds(
   // Play strips the chrome AND every mode-specific panel. Simulate does not: nobody is controlled, so
   // Studio stays the user's — the tree and Inspector show the running simulation, and the Engine options
   // panel (Performance, Renderer) can be docked beside it.
-  // The one exception: the Performance page's lock keeps the Engine options panel up beside the game.
-  // So does the Mixer's: it stays where it was docked (its bottom strip left to it), meters live over the game.
+  // The one exception: the Performance page's lock keeps the Engine options panel up beside the application.
+  // So does the Mixer's: it stays where it was docked (its bottom strip left to it), meters live over the application.
   if (playing && !simulating) {
     const hidden = [...CHROME_PANELS, ...OPTIONS_PANELS];
     return hidden.filter(id => !(pinPerformance && id === 'optionsEngine') && !(pinMixer && id === 'mixer'));
@@ -670,6 +706,8 @@ export function hiddenPanelIds(
   if (mode !== 'tilemap') for (const id of TILEMAP_PANELS) hidden.add(id);
   if (mode !== 'landscape') for (const id of LANDSCAPE_PANELS) hidden.add(id);
   if (mode !== 'animation') for (const id of CLIP_PANELS) hidden.add(id);
+  // The motion database tab's Timeline is the Clip Player's panel: the entry it plays, and its stretches.
+  if (mode === 'motionDatabase') hidden.delete('clipTimeline');
   if (mode !== 'particleSystem') for (const id of PARTICLE_PANELS) hidden.add(id);
   if (mode !== 'rig') for (const id of RIG_PANELS) hidden.add(id);
   if (mode !== 'music') for (const id of MUSIC_PANELS) hidden.add(id);
@@ -753,6 +791,9 @@ export function hiddenPanelIds(
     // A particle tab previews ONE editor-owned node: there is no tree worth browsing, and Properties hosts
     // the emitter/module stack (see PropertiesPanel) rather than a node inspector.
     case 'particleSystem':
+    case 'spriteEffect':
+    // A motion database tab drives an editor-owned character: no tree to browse, and Properties hosts the database.
+    case 'motionDatabase':
       hide(...ADD_PANELS, 'scene', 'scripts');
       break;
     // A script tab is a code editor rendered over the viewport. The Scene panel stays: a node dragged from it
@@ -765,7 +806,7 @@ export function hiddenPanelIds(
   // Saves goes where the Add palettes go (SAVES_PANEL). Decided before Simulate hides the palettes below: Simulate
   // keeps Saves, and the scene it plays is one that can be played from a save.
   if (ADD_PANELS.every(id => hidden.has(id))) hide(SAVES_PANEL);
-  // The Debugger is for scripts: it is up while a game plays in a window (where a breakpoint stops it) or a
+  // The Debugger is for scripts: it is up while an application plays in a window (where a breakpoint stops it) or a
   // script is open in a tab, and out of the way otherwise. See `syncDebugger`.
   if (!showDebugger) hide('debugger');
   // The Add palettes build into the AUTHORED scene, which is not the one on screen while Simulating.
@@ -814,6 +855,12 @@ export default function DockLayout() {
   const addonPanelsKey = projectSettingsReady ? enabledAddons.join('|') : null;
   const wantedAddonPanelsRef = useRef<readonly WantedAddonPanel[] | null>(null);
   wantedAddonPanelsRef.current = projectSettingsReady ? wantedAddonPanels(activeAddons(enabledAddons)) : null;
+  // The Agent window: open (the top bar's button) and an agent addon on; null until the project's settings are read.
+  // Through a ref as well, for the same reason as the addon tabs.
+  const agentOpen = useSyncExternalStore(agentDock.subscribe, () => agentDock.getSnapshot().open);
+  const agentWanted = projectSettingsReady ? agentOpen && activeAddons(enabledAddons).some(a => a.agent) : null;
+  const agentWantedRef = useRef(agentWanted);
+  agentWantedRef.current = agentWanted;
   const [api, setApi] = useState<DockviewApi | null>(null);
   // The controller's own memory of the last commit, not derived state: the effect needs the OUTGOING mode
   // to know which key to save the tree under before it swaps trees.
@@ -846,7 +893,7 @@ export default function DockLayout() {
    * as the Animator's graph is, not in the strip.)
    */
   const restoreBottomTab = useCallback((dock: DockviewApi) => {
-    const want = editorMode === 'animation' ? 'clipTimeline'
+    const want = editorMode === 'animation' || editorMode === 'motionDatabase' ? 'clipTimeline'
       : editorMode === 'particleSystem' ? 'particleTransport'
       // The timeline is Sequencer mode's work surface.
       : editorMode === 'sequence' ? 'sequencer'
@@ -875,6 +922,9 @@ export default function DockLayout() {
       const mode = keyRef.current;
       if (playingRef.current || !mode) return;
       saveLayoutFor(api, mode);
+      // The width the Agent window was left at: it opens at it the next time it gets a column of its own.
+      const agent = api.getPanel(AGENT_PANEL);
+      if (agent && agent.api.width > 0) agentDock.setWidth(agent.api.width);
     };
     // Through the project's writes, so switching to another project lands a drag still inside the debounce
     // window, in this project's layout (utils/projectLifecycle.ts).
@@ -906,6 +956,9 @@ export default function DockLayout() {
     for (const id of hidden) dock.getPanel(id)?.api.close();
     syncDebugger(dock, !hidden.includes('debugger'));
     syncAddonPanels(dock, wantedAddonPanelsRef.current, hidden);
+    // A tree saved while the Agent window was open, restored after it was closed. Adding it waits until the tree is
+    // sized (the mode controller and Reset Layout), so it takes its own width.
+    if (agentWantedRef.current === false) dock.getPanel(AGENT_PANEL)?.api.close();
   }, [editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, pinMixerInPlay]);
 
   // The Debugger comes and goes with window play and the script tabs, whatever the mode: add or close just that
@@ -934,6 +987,23 @@ export default function DockLayout() {
     // Only the addon set: a mode change runs applyRestriction, which reads the same list through the ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, addonPanelsKey]);
+
+  // The Agent window opened or closed, or an agent addon turned on or off: add or close that one panel. Not before
+  // the mode controller below has put a tree up (it syncs the window itself then).
+  const agentWasWantedRef = useRef(agentWanted);
+  useEffect(() => {
+    const was = agentWasWantedRef.current;
+    agentWasWantedRef.current = agentWanted;
+    if (!api || agentWanted === null || keyRef.current === null) return;
+    withProgrammaticLayout(() => {
+      syncAgentPanel(api, agentWanted);
+      // Opened just now (its button): show it, even where its tree keeps it as a tab behind another. Not when it
+      // comes back with the project's settings: setActive also takes the keyboard focus.
+      if (agentWanted && was === false) api.getPanel(AGENT_PANEL)?.api.setActive();
+    });
+    // Only the flip: a mode change syncs it too, reading the same value through the ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, agentWanted]);
 
   useDragHoverActivatesTabs(api);
 
@@ -1016,6 +1086,8 @@ export default function DockLayout() {
       const rigTab = pendingRigTabRef.current;
       pendingRigTabRef.current = null;
       if (editorMode === 'rig' && rigTab) api.getPanel(rigTab)?.api.setActive();
+      syncAgentPanel(api, agentWantedRef.current);
+      if (isPlayMode && !isSimulating) sizeAgentPanel(api);
       relayout(api); // opening/closing panels moves the always-rendered viewport and logger
     });
     keyRef.current = editorMode;
@@ -1077,7 +1149,7 @@ export default function DockLayout() {
     return () => { eventEmitter.off('FOCUS_BOTTOM_TAB', onFocus); eventEmitter.off('FOCUS_DOCK_PANEL', onFocusPanel); };
   }, [api, eventEmitter]);
 
-  // The game stopped (a breakpoint, an exception, Pause): bring up the Debugger tab with its stack and
+  // The application stopped (a breakpoint, an exception, Pause): bring up the Debugger tab with its stack and
   // variables. Not for a step — whatever tab the user moved to while stepping stays.
   useEffect(() => {
     if (!api) return;
@@ -1123,6 +1195,7 @@ export default function DockLayout() {
         if (editorMode === 'options') sizeOptionsRail(api);
         if (editorMode === 'script') sizeScriptScene(api);
         sizeWorkspace(api, editorMode);
+        syncAgentPanel(api, agentWantedRef.current);
         restoreBottomTab(api);
         relayout(api);
       });

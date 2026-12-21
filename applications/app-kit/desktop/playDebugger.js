@@ -1,12 +1,12 @@
-// The script debugger's half in the main process: a DevTools-protocol session on the game window
+// The script debugger's half in the main process: a DevTools-protocol session on the application window
 // (playWindow.js), driven by Studio (applications/studio/src/features/scriptDebugger/).
 //
-// The game runs in a renderer of its own, so a script stopped at a breakpoint stops only the game;
+// The application runs in a renderer of its own, so a script stopped at a breakpoint stops only the application;
 // Studio stays live and shows where it stopped. Studio cannot reach another renderer's debugger
 // itself — the main process can, through `webContents.debugger` — so this relays:
 //
-//   editor --play:debug (one allowlisted command)--> here --sendCommand--> game window
-//   game window --message (events)--> here --play:event {type:'debug'}--> editor
+//   editor --play:debug (one allowlisted command)--> here --sendCommand--> application window
+//   application window --message (events)--> here --play:event {type:'debug'}--> editor
 //
 // Only what the debugger uses passes, both ways: the commands below, and the Debugger events about USER
 // scripts (cleo-script:/// and cleo-inline:///, scriptUrls.ts). A page in dev parses hundreds of modules;
@@ -43,7 +43,7 @@ const ALLOWED = new Set([
 
 /**
  * Engine and app code is "ignored" (blackboxed): stepping never enters it, Pause lands on the next script
- * line, and an exception thrown and caught inside it never stops the game.
+ * line, and an exception thrown and caught inside it never stops the application.
  */
 const IGNORE_PATTERNS = ['^(?!cleo-(script|inline):)'];
 
@@ -83,7 +83,7 @@ function exceptionState(pauseOnExceptions) {
 }
 
 /**
- * Attach to a game window and set the session up: Debugger on, engine code ignored, exceptions per
+ * Attach to an application window and set the session up: Debugger on, engine code ignored, exceptions per
  * Studio's toggle. `emit(payload)` gets every forwarded event as `{ type: 'debug', method, params }`, then
  * `{ type: 'debug-attached' }` once the setup is in, or `{ type: 'debug-detached', reason }`.
  */

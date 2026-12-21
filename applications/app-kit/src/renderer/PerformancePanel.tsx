@@ -126,6 +126,8 @@ type Sample = {
   asyncCompiles: number; pendingCompiles: number; syncCompiles: number; worstStallMs: number; worstStallName: string;
   moduleReuses: number; pipelinesWarmed: number; pipelinesDeferred: number; recipesRecorded: number;
   textures: number; textureMB: number; gpuMB: number;
+  /** The texture streamer's state (a published application's KTX2 textures), or null when nothing streams. */
+  stream: { textures: number; residentMB: number; wantedMB: number; fullMB: number; budgetMB: number; inFlight: number; reads: number; evictions: number; bias: number } | null;
   heapUsedMB: number | null; heapLimitMB: number | null;
   lights: number; sprites: number; spritesDrawn: number; spriteDraws: number;
   width: number; height: number; renderWidth: number; renderHeight: number; renderScale: number;
@@ -153,7 +155,7 @@ const EMPTY: Sample = {
   matWrites: 0, matSkips: 0, fallbackDraws: 0, pipelinesBuilt: 0,
   asyncCompiles: 0, pendingCompiles: 0, syncCompiles: 0, worstStallMs: 0, worstStallName: '',
   moduleReuses: 0, pipelinesWarmed: 0, pipelinesDeferred: 0, recipesRecorded: 0,
-  textures: 0, textureMB: 0, gpuMB: 0, heapUsedMB: null, heapLimitMB: null,
+  textures: 0, textureMB: 0, gpuMB: 0, stream: null, heapUsedMB: null, heapLimitMB: null,
   lights: 0, sprites: 0, spritesDrawn: 0, spriteDraws: 0,
   width: 0, height: 0, renderWidth: 0, renderHeight: 0, renderScale: 1,
   pipeline: '—', backend: '—',
@@ -280,7 +282,7 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
       }
 
       // rAF fires once per display frame, so this interval is the real frame rate. The percentile
-      // history must be filled by the engine's game loop, not here: this component unmounts outside
+      // history must be filled by the engine's application loop, not here: this component unmounts outside
       // the Performance page, and a history with holes makes the percentiles lie.
       if (acc.current >= REFRESH_MS) {
         const stats: any = renderer?.stats ?? null;
@@ -419,6 +421,14 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
           recipesRecorded: shaderOptimizerStats.recipesRecorded,
           textures,
           textureMB: textureBytes / MB,
+          stream: (() => {
+            const streamer = TextureManager.Instance.streamer;
+            const st = streamer.size ? streamer.stats() : null;
+            return st && {
+              textures: st.textures, residentMB: st.residentBytes / MB, wantedMB: st.wantedBytes / MB, fullMB: st.fullBytes / MB, budgetMB: streamer.budget / MB,
+              inFlight: st.inFlight + st.ready, reads: st.reads, evictions: st.evictions, bias: st.bias + st.detailBias,
+            };
+          })(),
           gpuMB: (stats?.gpuBytes ?? 0) / MB,
           heapUsedMB: mem ? mem.usedJSHeapSize / MB : null,
           heapLimitMB: mem ? mem.jsHeapSizeLimit / MB : null,
@@ -546,11 +556,11 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
           <span>p95 {fmt(d.p95, 1)}</span>
           <span>worst {fmt(d.worst, 1)}</span>
         </div>
-        {/* Slow motion and hit-stops (Game.timeScale, Game.hitStop): the lowest scale since the last refresh,
+        {/* Slow motion and hit-stops (App.timeScale, App.hitStop): the lowest scale since the last refresh,
             so a hit-stop that lasts a few frames still shows. */}
         <Row label='Time scale' value={d.minTimeScale < d.timeScale - 1e-3 ? `×${fmt(d.timeScale)} · dipped to ×${fmt(d.minTimeScale)}` : `×${fmt(d.timeScale)}`}
              hl={d.minTimeScale < 0.999}
-             title='How fast game time runs: 1 is real time. A hit-stop or slow motion shows as a dip.' />
+             title='How fast application time runs: 1 is real time. A hit-stop or slow motion shows as a dip.' />
         <div className='mt-2' title={`Target line on the graph — ${fmt(budgetMs, 2)} ms per frame.`}>
           <SegmentedControl value={budgetHz} options={BUDGETS} onChange={v => setBudgetHz(v as number)} />
         </div>
@@ -614,12 +624,12 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
         <Row label='· rigs' value={`${fmt(d.rigMs)} ms`} />
         <Row label='· cloth' value={`${fmt(d.clothMs)} ms`} />
         <Row label='· UI' value={`${fmt(d.uiMs)} ms · ${d.uiNodes} nodes`}
-             title="Laying out the game UI's nodes this frame. Drawing them is the browser's, outside this panel." />
+             title="Laying out the UI's nodes this frame. Drawing them is the browser's, outside this panel." />
         {/* Path queries run inside the node loop (Scene), so these are a slice of it, not an addition. */}
         <Row label='· AI paths' value={`${fmt(d.aiPathMs)} ms · ${d.aiQueries} queries · ${d.aiAgents} agents`}
              title='Navmesh path queries this frame. Queries near the agent count per FRAME means a repath policy is not doing its job.' />
         {/* The one AI cost that lands in a single frame. A scene prewarms its meshes at start, so a build
-            mid-game (navBuilds climbing while playing) is the hitch this row exists to catch. */}
+            mid-application (navBuilds climbing while playing) is the hitch this row exists to catch. */}
         <Row label='· navmesh build' value={`${fmt(d.navBuildMs, 1)} ms last · ${d.navBuilds} built · ${d.navReused} reused`}
              hl={d.navBuildMs > 50}
              title='Time the last navmesh build took. Built when a running scene starts, and shared by content across Play sessions.' />
@@ -848,6 +858,16 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
       <Collapsable title='Memory' persistKey='performance.memory' defaultOpen={false}><div className='w-full p-2'>
         <Row label='Textures' value={`${d.textures.toLocaleString()} · ${fmt(d.textureMB, 1)} MB`} />
         <Row label='GPU est.' value={`${fmt(d.gpuMB, 1)} MB`} />
+        {d.stream && <>
+          <Row label='Streamed' value={`${d.stream.textures.toLocaleString()} · ${fmt(d.stream.residentMB, 1)} MB, want ${fmt(d.stream.wantedMB, 1)}`}
+               title='Textures read a level at a time (a published application encodes them for the GPU): the memory they hold now, and what they ask for at the size each is drawn on screen.' />
+          <Row label='· every level' value={`${fmt(d.stream.fullMB, 1)} MB`}
+               title='What they would hold with every level: the memory reading by size on screen saves.' />
+          <Row label='· budget' value={`${fmt(d.stream.budgetMB, 0)} MB${d.stream.bias ? ` · ${d.stream.bias > 0 ? '+' : ''}${d.stream.bias} level${Math.abs(d.stream.bias) === 1 ? '' : 's'}` : ''}`}
+               title='What streamed textures may hold (Rendering ▸ Texture budget), and the levels every texture is read softer (+) or sharper (-) by: the detail setting plus what the budget asks for.' />
+          <Row label='· reading' value={`${d.stream.inFlight} now · ${d.stream.reads.toLocaleString()} reads · ${d.stream.evictions.toLocaleString()} given back`}
+               title='Changes of levels being read or waiting to upload, range reads so far, and times a texture gave its fine levels back.' />
+        </>}
         <Row label='JS heap'
              value={d.heapUsedMB != null ? `${fmt(d.heapUsedMB, 0)} / ${fmt(d.heapLimitMB!, 0)} MB` : 'n/a'}
              title={d.heapUsedMB != null ? undefined : 'performance.memory is Chromium-only.'} />

@@ -3,9 +3,12 @@ import { PhysicsSystem } from '../src/physics/physicsSystem';
 import { TextureManager } from '../src/graphics/systems/textureManager';
 import { LoopbackPort } from '../src/physics/worker/ports';
 import { makeBody, sphere } from './helpers/physicsBodies';
+import { EngineContext } from '../src/core/engineContext';
+import { InputSystem } from '../src/input/inputSystem';
 import { CleoEngine } from '../src/core/engine';
 import { GiSystem } from '../src/graphics/render/gi/giSystem';
 import { ProbeBaker } from '../src/graphics/render/probeBaker';
+import { GiCaptureMemory } from '../src/graphics/render/gi/giCaptureMemory';
 
 // What Studio needs of the engine to open another project in the same window (applications/studio's
 // features/projects/projectSwitch.ts): a physics system it can let go of, a renderer that stops the old scene's GI and
@@ -29,6 +32,35 @@ describe('closing a project in a running engine', () => {
     expect(() => p.update(1 / 60)).not.toThrow();
   });
 
+  it('ignores delayed worker replies across switches, release and reattachment', () => {
+    const p = new PhysicsSystem({ gravity: [0, -9.81, 0], backend: 'cannon' });
+    const scene = () => ({ nodes: [], landscapes: [], tilemaps: [], activeCamera: null }) as any;
+    const a = scene(), b = scene();
+    p.initialize();
+    const port = new LoopbackPort({ delayFor: () => 4 });
+    p.scene = a;
+    p.setWorkerMode('on', () => port);
+    try {
+      for (let i = 0; i < 5; i++) port.poll();
+      p.update(1 / 60);
+      expect(p.executor).toBe('worker');
+      const executor = (p as any)._executor;
+      p.addBody(makeBody(sphere(0.5), { mass: 1, position: [0, 10, 0] }));
+      p.endFrame(1 / 60);
+      expect(executor.stepInFlight).toBe(true);
+      p.scene = b;
+      expect(a.physics).toBeUndefined();
+      p.releaseScene();
+      expect(b.physics).toBeUndefined();
+      p.scene = a;
+      for (let i = 0; i < 5; i++) port.poll();
+      expect(executor._latest).toBeNull();
+      expect(p.bodies).toHaveLength(0);
+      expect(a.physics).toBe(p);
+    } finally { p.dispose(); }
+    expect(a.physics).toBeUndefined();
+  });
+
   it('lets go of its scene, keeping its world, until another is bound', () => {
     const p = new PhysicsSystem({ gravity: [0, -9.81, 0], backend: 'cannon' });
     p.initialize();
@@ -45,6 +77,7 @@ describe('closing a project in a running engine', () => {
     // The engine hands the release to the renderer.
     const calls: string[] = [];
     const engine = {
+      context: new EngineContext(InputSystem.instance),
       _renderer: { releaseSceneWork: () => calls.push('renderer') },
       _dilation: { clear() {}, base: 1 }, _physicsSystem: { releaseScene: () => calls.push('physics') },
       _aiSystem: { clear() {} }, _scene: {},
@@ -59,14 +92,20 @@ describe('closing a project in a running engine', () => {
     const node = { id: 'hamlet', name: 'Hamlet GI' };
     const volume = { node, hit: store('hit'), radiance: store('radiance'), cubes: store('cubes'), shadow: store('shadow'),
       probes: 8, base: 0, states: [], sweep: { idle: false } };
+    // A capture kept in memory for a volume of the released project lights nothing in the next one.
+    const memory = new GiCaptureMemory();
+    memory.set('hamlet', 'key', [1, 2], { counts: [1, 1, 1], rays: 64, captureResolution: 32, maxRayDistance: 50, size: [1, 1, 1],
+      signature: [1, 2], probeData: new Float32Array(4), hitA: new Uint8Array(4), hitB: new Uint8Array(4), hitC: new Uint8Array(4) });
     const gi = Object.assign(Object.create(GiSystem.prototype), {
       _volumes: new Map([[node, volume]]), _batch: { volume }, staleBakes: new Set(['hamlet']), outdatedBakes: new Set(['hamlet']),
+      _memory: memory,
     });
     expect(gi.describe()).toHaveLength(1);
     gi.releaseAll();
     expect(gi.describe()).toEqual([]);
     expect(freed.sort()).toEqual(['cubes', 'hit', 'radiance', 'shadow']);
     expect(gi.staleBakes.size + gi.outdatedBakes.size).toBe(0);
+    expect(memory.size).toBe(0);
 
     // The probe job in flight is dropped, and every probe's reflection layer and faces given back.
     const released: number[] = [];

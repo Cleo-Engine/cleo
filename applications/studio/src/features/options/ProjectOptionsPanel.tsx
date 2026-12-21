@@ -10,18 +10,20 @@ import { OptionsDock } from '@cleo/app-kit/layout/OptionsDock'
 import UIThemeOptions from './UIThemeOptions'
 import UIStringsOptions from './UIStringsOptions'
 import {
-  BUILT_IN_COLLISION_LAYERS, COLLISION_LAYER_NAME_MAX, cleanSaveFolder, resolveSaveFolder,
+  BUILT_IN_COLLISION_LAYERS, COLLISION_LAYER_NAME_MAX, RENDER_LAYER_NAME_MAX, cleanSaveFolder,
+  renderLayersOf, renderLayersUnnamed, resolveSaveFolder,
   type ProjectNetSyncSettings, type ProjectSaveSettings, twoDOf, type ProjectTwoDSettings,
 } from './projectSettings'
 import { useAssetLibrary } from '../AssetLibraryContext'
-import PublishedGameOptions from './PublishedGameOptions'
+import PublishingOptions from './PublishingOptions'
 import AudioOptions from './AudioOptions'
 import CreditsOptions from './CreditsOptions'
+import DataSourcesOptions from './DataSourcesOptions'
 import { useCreatorProjectLink } from '../creator/useCreatorLink'
 
-// Options ▸ Project: what belongs to THIS game and travels with it — its name, its saves, its published game (the
-// scene it starts in and the scenes it carries, what it runs on, how it presents itself), online play, the input map
-// and the collision layers' names. Carried in project bundles.
+// Options ▸ Project: what belongs to THIS application and travels with it — its name, its saves, its publishing (the
+// scene it starts in and the scenes it carries, what it runs on, how it presents itself, embedding in a web page),
+// online play, the input map and the collision and render layers' names. Carried in project bundles.
 
 /** The id the viewport watches to preview on-screen touch controls while the input map is on screen. */
 export const INPUT_PAGE_ID = 'project.input'
@@ -31,11 +33,12 @@ export default function ProjectOptionsPanel({ active = true }: { active?: boolea
   return (
     <OptionsDock panel='project' visible={active} sections={[
       { value: 'general', label: 'General', doc: 'studio/options#general', render: () => <GeneralOptions /> },
-      { value: 'publish', label: 'Published game', doc: 'studio/options#published-game', render: () => <PublishedGameOptions /> },
+      { value: 'publish', label: 'Publishing', doc: 'studio/options#publishing', render: () => <PublishingOptions /> },
       { value: 'credits', label: 'Credits', doc: 'studio/options#credits', render: () => <CreditsOptions /> },
       { value: 'netsync', label: 'NetSync', doc: 'studio/options#netsync', render: () => <NetSyncOptions /> },
+      { value: 'data', label: 'Data', doc: 'studio/options#data', render: () => <DataSourcesOptions /> },
       { value: 'input', label: 'Input', doc: 'studio/options#input', render: () => <InputPage /> },
-      { value: 'layers', label: 'Layers', doc: 'studio/options#layers', render: () => <CollisionLayersPage /> },
+      { value: 'layers', label: 'Layers', doc: 'studio/options#layers', render: () => <LayersPage /> },
       { value: 'audio', label: 'Audio', doc: 'studio/options#audio', render: () => <AudioOptions /> },
       { value: 'uiTheme', label: 'UI theme', doc: 'studio/options#ui-theme', render: () => <UIThemeOptions /> },
       { value: 'text', label: 'Text', doc: 'studio/options#text', render: () => <UIStringsOptions /> },
@@ -53,13 +56,23 @@ function InputPage() {
 /**
  * The names of the project's 16 collision layers: one table for its 3D physics and its 2D physics alike, shown by
  * every layer picker (a Collider's or a 2D body's Layer, a camera rig's Blocked by, foot placement's Trace layers)
- * and what scripts find layers by. The engine's four are fixed.
+ * and what scripts find layers by. The engine's four are fixed. Then the 32 render layers': what a node is on and a
+ * camera draws and is lit by, shown by the render layer pickers. Default is fixed.
  */
-function CollisionLayersPage() {
+function LayersPage() {
   const { projectSettings, setProjectSettings } = useCleoEngine()
   const names = projectSettings.collisionLayers
   const rename = (i: number, name: string) =>
     setProjectSettings(prev => ({ ...prev, collisionLayers: prev.collisionLayers.map((n, k) => (k === i ? name : n)) }))
+  const renderNames = renderLayersOf(projectSettings)
+  // Kept absent while nothing but Default is named (ProjectSettings.renderLayers), so naming none writes nothing.
+  const renameRender = (i: number, name: string) =>
+    setProjectSettings(prev => {
+      // As typed (the collision table is kept the same way): the names are trimmed when the settings are read.
+      const next = renderLayersOf(prev).map((n, k) => (k === i ? name : n))
+      const { renderLayers: _old, ...rest } = prev
+      return renderLayersUnnamed(next) ? rest : { ...rest, renderLayers: next }
+    })
   return (
     <OptionsPageBody>
       <Section title='Collision layers'>
@@ -73,6 +86,16 @@ function CollisionLayersPage() {
             </Field>
           )
         })}
+      </Section>
+      <Section title='Render layers'>
+        <Hint>What a node is on, and what each camera draws (Renders) and is lit by (Lit by). Apart from the collision layers: one says what a camera shows, the other what a body touches. Only lights on Default bake.</Hint>
+        {renderNames.map((name, i) => (
+          <Field key={i} label={`${i + 1}`} labelClassName='w-[28px] text-right text-muted' doc={false}>
+            <TextInput value={name} disabled={i === 0} maxLength={RENDER_LAYER_NAME_MAX}
+              className={i === 0 ? 'opacity-60' : undefined} placeholder={`Layer ${i + 1}`}
+              onChange={v => renameRender(i, v)} />
+          </Field>
+        ))}
       </Section>
     </OptionsPageBody>
   )
@@ -165,7 +188,7 @@ function TwoDOptions() {
   )
 }
 
-/** Options ▸ Project ▸ NetSync: online play (docs/design/netsync.md). The host reads these from the published game. */
+/** Options ▸ Project ▸ NetSync: online play (docs/design/netsync.md). The host reads these from the published application. */
 function NetSyncOptions() {
   const { projectSettings, setProjectSettings } = useCleoEngine()
   const { templates } = useAssetLibrary()
@@ -210,7 +233,7 @@ function NetSyncOptions() {
           </Field>
         </div>
       </Section>
-      <Section title='Published game'>
+      <Section title='Finding a host'>
         <div className={cn('flex flex-col gap-1', off && 'pointer-events-none opacity-60')}>
           <Field label='Allocator' labelClassName={OPTION_LABEL}>
             <TextInput value={n.allocator} placeholder='https://play.example.com' maxLength={500} onChange={v => set({ allocator: v })} />

@@ -7,7 +7,7 @@
  * ## Every jump is flown before it is kept
  *
  * A jump edge is not an arc a formula says should work: the bake FLIES it, with the follower the
- * controller uses (navFollow2D.followPath2D) and the body step the game uses (physics2d/body2d), from
+ * controller uses (navFollow2D.followPath2D) and the body step the application uses (physics2d/body2d), from
  * rest and at a run, from a little either side of the take-off, and keeps it only if every flight lands
  * where it should. A ceiling, a lip, a slope at the landing -- whatever the formula would miss, the
  * flight meets. Drops are found the same way: the bake walks off each ledge and sees where it lands.

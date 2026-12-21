@@ -114,6 +114,8 @@ export class DecalPasses {
         this._decalExclusionReady = false;
         for (const decal of scene.decals) {
             if (!decal.visible || this._sys.visibility.volumeCulled(decal)) continue;
+            // On render layers the view does not draw (Visibility.layerHidden): editor decals are chrome, always shown.
+            if (!isEditorOnlyNode(decal) && this._sys.visibility.layerHidden(decal)) continue;
             if (this._sys.visibility.frustumCulling) {
                 const s = decal.getBoundingSphere();
                 if (!this._sys.visibility.frustum.intersectsSphere(s.center[0], s.center[1], s.center[2], s.radius)) continue;

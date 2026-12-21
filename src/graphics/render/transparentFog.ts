@@ -62,6 +62,7 @@ export const TRANSPARENT_FOG_PROGRAMS: readonly string[] = [
     'blinn_phong', 'blinn_phongSkinned', 'blinn_phongExtras', 'blinn_phongSkinnedExtras',
     'cel', 'celSkinned', 'celExtras', 'celSkinnedExtras',
     'basic', 'basicSkinned', 'basicExtras', 'basicSkinnedExtras',
+    'pbrElement', 'pbrElementGhost',
 ];
 
 /**

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { vec3, mat4, quat } from 'gl-matrix';
 import { Raycaster, type CleoEngine, type Node, type Scene } from 'cleo';
 import { captureViewport, releaseViewport, isViewportCaptured } from '../utils/pointerCapture';
-import { gizmoWorldScale, effectiveGizmoSpace } from './gizmoMath';
+import { gizmoWorldScale, effectiveGizmoSpace, GIZMO_SCREEN_SIZE } from './gizmoMath';
 import { buildPickShapes, pickHandle, type GizmoFrame, type HandleId } from './gizmoPick';
 import { buildHandles, placeHandles, tintHandles, thickenHandles, type GizmoHandle } from './gizmoHandles';
 import type { GizmoMode, GizmoSpace } from './types';
@@ -20,6 +20,7 @@ import {
 import GizmoDragOverlay, { type GizmoOverlayHandle } from './GizmoDragOverlay';
 import { FineCursor, FineGate, beginAltGuard, endAltGuard, isDuplicate, isSnap } from './gizmoKeys';
 import { viewRectOf } from '../engine/viewRect';
+import { setGizmoHandleHovered } from './gizmoHover';
 
 /** What the gizmo announces drags on: `GIZMO_DRAG_START` / `GIZMO_DRAG_END`. */
 export interface GizmoBus { emit(event: string, ...args: any[]): unknown }
@@ -77,9 +78,6 @@ export interface TransformGizmoViewProps {
 }
 
 const plainCall = <T,>(fn: () => T): T => fn();
-
-/** Fraction of the viewport's height the gizmo spans, whatever the camera or the distance. */
-const GIZMO_SCREEN_SIZE = 0.18;
 
 export default function TransformGizmoView({
     instance, scene: editorScene, bus: eventEmitter, selectedNodeId, mode: gizmoMode, space: gizmoSpace,
@@ -376,17 +374,22 @@ export default function TransformGizmoView({
             solveAt(cursor, delta, isSnap(event));
         };
 
+        // The handle under the pointer, told to gizmoHover.ts too (Studio's hover card stays off a handle).
+        const setHover = (id: HandleId | null) => {
+            hoverRef.current = id;
+            setGizmoHandleHovered(id !== null);
+        };
         const onHoverMove = (event: MouseEvent) => {
             if (dragRef.current || playRef.current) return;
-            if (inOverlay(event.target)) { hoverRef.current = null; return; }
+            if (inOverlay(event.target)) { setHover(null); return; }
 
             const node = selectedNode();
             const frame = node ? computeFrame(node) : null;
-            if (!frame) { hoverRef.current = null; return; }
+            if (!frame) { setHover(null); return; }
 
             const ray = rayAt(cursorFromEvent(event));
             const hit = ray ? pickHandle(ray.origin, ray.direction, buildPickShapes(modeRef.current, frame, planarRef.current)) : null;
-            hoverRef.current = hit?.id ?? null;
+            setHover(hit?.id ?? null);
             viewport.style.cursor = hit ? 'pointer' : '';
         };
 
@@ -454,6 +457,7 @@ export default function TransformGizmoView({
             document.removeEventListener('keyup', onSnapKey);
             window.removeEventListener('blur', onBlur);
             viewport.style.cursor = '';
+            setGizmoHandleHovered(false);
             // Unmounting mid-drag must still release the pointer and re-enable the Studio camera.
             endDrag();
         };

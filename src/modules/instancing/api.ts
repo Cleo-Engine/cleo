@@ -1,7 +1,7 @@
 // What the Foliage & instancing feature adds to the engine API (scripts' `import { ... } from 'cleo'`, and the full
 // barrel src/cleo.ts): the Instanced Model node, and the foliage layers, impostors, interaction and colliders that
 // both it and a landscape's plants draw and collide through. The runtime barrel src/cleoCore.ts leaves these out: a
-// published game loads the feature as a chunk.
+// published application loads the feature as a chunk.
 export { InstancedModelNode, INSTANCE_STRIDE, MAX_MODEL_INSTANCES, ALWAYS_COLLIDE_INSTANCES } from "../../core/scene/nodes/instancedModelNode";
 export type { InstancedModelPrototype, ModelInstance } from "../../core/scene/nodes/instancedModelNode";
 export { FoliageLayer, crossQuadGeometry, MAX_INSTANCES, FOLIAGE_DRAW_TRIANGLE_BUDGET, foliageEffectiveCull, foliageLodBands, foliageDensityScale, FOLIAGE_DENSITY_STEPS } from "../../terrain/foliage";

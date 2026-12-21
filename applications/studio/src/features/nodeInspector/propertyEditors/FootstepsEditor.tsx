@@ -10,7 +10,7 @@ import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections
 
 // The Footsteps inspector: its rows are its declared properties (src/properties/effects.ts, documented in
 // surfaces.md › Footsteps); this adds the pace's level drawn (draggable at its full pace), the surface under it, and a
-// step to hear it with. While the game plays the header shows the surface the last step was on.
+// step to hear it with. While the application plays the header shows the surface the last step was on.
 
 /** The surface under a node now, as a step would find it: a ray down through the scene, else the landscape and default. */
 function surfaceUnder(node: FootstepsNode): SurfaceData | null {

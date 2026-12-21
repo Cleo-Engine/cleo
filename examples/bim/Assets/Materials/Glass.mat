@@ -1,0 +1,29 @@
+{
+  "id": "9dc89db931b122a721315d241785aee1",
+  "name": "Glass",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.72, 0.84, 0.9],
+    "metallic": 0,
+    "roughness": 0.05,
+    "reflectance": 0.5,
+    "opacity": 0.3,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": true,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": ""
+}

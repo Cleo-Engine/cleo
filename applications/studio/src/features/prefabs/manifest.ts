@@ -22,11 +22,16 @@ export const PREFAB_FILES = { manifest: 'prefab.json', readme: 'README.md', thum
 export const PREFABS_ROOT = '/Prefabs'
 export const PREFAB_FORMAT = 1
 
-export type PrefabCategory = 'player' | 'gameplay' | 'ui' | 'ai' | 'fx' | 'kit'
+export type PrefabCategory = 'player' | 'camera' | 'tool' | 'gameplay' | 'ui' | 'ai' | 'fx' | 'kit'
 
 export const PREFAB_CATEGORIES: readonly { id: PrefabCategory; label: string }[] = [
   { id: 'player', label: 'Players' },
-  { id: 'gameplay', label: 'Gameplay' },
+  // How a view is moved (orbit, fly, map, walk) and what is done in it (inspect, measure, viewpoints, hotspots).
+  // An older Studio lists neither: its catalogue skips a category it does not know.
+  { id: 'camera', label: 'Cameras' },
+  { id: 'tool', label: 'Tools' },
+  // Logic: the id stays 'gameplay', since published prefab manifests carry it.
+  { id: 'gameplay', label: 'Logic' },
   { id: 'ai', label: 'AI' },
   { id: 'ui', label: 'UI' },
   { id: 'fx', label: 'Effects' },
@@ -34,11 +39,12 @@ export const PREFAB_CATEGORIES: readonly { id: PrefabCategory; label: string }[]
 ]
 
 /**
- * How a dropped entry enters the game:
- * - `spawn`: a player. A Player Spawn naming the template is placed where it is dropped (or the scene's Player
+ * How a dropped entry enters the application:
+ * - `spawn`: a player. A Start Point naming the template is placed where it is dropped (or the scene's Player
  *   Spawn is re-pointed at it), so the player is made there when the scene starts.
  * - `copy`: a copy of the template, placed where it is dropped, as a template dragged from the Assets explorer.
- * - `autoload`: the template joins the game's autoloads (made once when the game starts, kept across scenes).
+ * - `autoload`: the template joins the application's autoloads (made once when the application starts, kept across
+ *   scenes).
  */
 export type PrefabPlacement = 'spawn' | 'copy' | 'autoload'
 export const PREFAB_PLACEMENTS: readonly PrefabPlacement[] = ['spawn', 'copy', 'autoload']
@@ -86,7 +92,7 @@ export interface PrefabInputMap {
   readonly actions: readonly InputAction[]
 }
 
-/** The art a prefab carries that was made by someone else: shown with the prefab, written into a game's credits. */
+/** The art a prefab carries that was made by someone else: shown with the prefab, written into an application's credits. */
 export interface PrefabCredit {
   readonly id: string
   /** What it is ('Universal Animation Library'). */
@@ -107,6 +113,31 @@ export interface PrefabContent {
   readonly path: string
   /** Its content hash (installPlan.ts contentHash), so an update can tell an untouched copy from an edited one. */
   readonly hash: string
+}
+
+/**
+ * Clips the prefab adds to a skeleton one of its kits installed: a prefab built on Third Person that plays more clips
+ * on its mannequin. The installer links them to that skeleton (rig `animationIds`), as the author's project had them.
+ */
+export interface PrefabRigLink {
+  /** The kit the skeleton is from (one of `requires`). */
+  readonly prefab: string
+  /** The skeleton's key in that kit. */
+  readonly rig: string
+  /** The prefab's own animations (their `contents` keys) the skeleton plays. */
+  readonly animations: readonly string[]
+  /**
+   * The postures the skeleton adds to clips from the prefab's own source skeletons (`RigAsset.retargetPostures`), by
+   * the source skeleton's `contents` key: a pose of the prefab's (`pose`, its key) and the pose in it.
+   */
+  readonly postures?: Readonly<Record<string, RigLinkPosture>>
+}
+
+/** One posture of a {@link PrefabRigLink}. */
+export interface RigLinkPosture {
+  readonly pose: string
+  readonly poseId: string
+  readonly weight?: number
 }
 
 export interface PrefabControl {
@@ -142,6 +173,7 @@ export interface PrefabManifest {
   /** The controls its docs list, for the browser's details. */
   readonly controls?: readonly PrefabControl[]
   readonly credits?: readonly PrefabCredit[]
+  readonly rigLinks?: readonly PrefabRigLink[]
   readonly contents: readonly PrefabContent[]
 }
 
@@ -292,6 +324,15 @@ export function validatePrefabManifest(raw: unknown): string[] {
   }
   for (const c of m.credits ?? []) {
     if (!str(c?.id) || !str(c?.title) || !isLicense(c?.license) || !Array.isArray(c?.assets)) errors.push(`The credit "${String(c?.title ?? c?.id)}" is incomplete.`)
+  }
+  for (const l of m.rigLinks ?? []) {
+    if (!str(l?.rig) || !Array.isArray(l?.animations)) { errors.push('A skeleton link of the prefab is incomplete.'); continue }
+    if (!(m.requires ?? []).some(r => r.id === l.prefab)) errors.push(`A skeleton link is to "${String(l.prefab)}", which the prefab does not build on.`)
+    for (const a of l.animations) if (!keys.has(`animation:${a}`)) errors.push(`A skeleton link names the animation "${String(a)}", which the prefab does not carry.`)
+    for (const [source, p] of Object.entries(l.postures ?? {})) {
+      if (!keys.has(`rig:${source}`)) errors.push(`A skeleton link gives a posture for the skeleton "${source}", which the prefab does not carry.`)
+      if (!str(p?.poseId) || !keys.has(`pose:${String(p?.pose)}`)) errors.push(`A skeleton link's posture names the pose "${String(p?.pose)}", which the prefab does not carry.`)
+    }
   }
   return errors
 

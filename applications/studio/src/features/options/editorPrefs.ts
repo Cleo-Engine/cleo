@@ -10,7 +10,7 @@ import { useSyncExternalStore } from 'react';
 /** Where a script opens when you double-click it, press ✎ on a script slot, or create one. */
 export type ScriptOpener = 'builtin' | 'vscode';
 
-/** Which debugger drives a game playing in a window (desktop): Cleo's own, or VS Code through the debug port. */
+/** Which debugger drives an application playing in a window (desktop): Cleo's own, or VS Code through the debug port. */
 export type ScriptDebugger = 'cleo' | 'vscode';
 
 /** The VS Code debug port's default; written into the workspace's launch.json. */
@@ -49,6 +49,13 @@ export interface EditorPrefs {
   /** 2D view: a moved node lands on whole art pixels (the scene's pixels per unit) when it is not snapping to cells. */
   pixelSnap2D: boolean;
   /**
+   * Options ▸ Studio ▸ Viewport ▸ Hover cards: the pointer resting on a node in the scene or template viewport outlines
+   * it and opens a card on it (viewport/NodeHoverCard.tsx). On by default.
+   */
+  hoverCards: boolean;
+  /** How long the pointer rests still before the hover card opens, in seconds. */
+  hoverCardDelay: number;
+  /**
    * Options ▸ Studio ▸ Keyboard: the user's own chords for Studio's shortcuts (keymap/studioKeymap.ts), by action id;
    * an empty string unbinds one. Only what differs from the defaults is kept.
    */
@@ -61,11 +68,11 @@ export interface EditorPrefs {
   mixerMeters: boolean;
   /** Options ▸ Studio ▸ Scripts ▸ Debug scripts with. VS Code turns Cleo's own debugger off. */
   scriptDebugWith: ScriptDebugger;
-  /** The local port VS Code attaches to (Attach to the Cleo game). */
+  /** The local port VS Code attaches to (Attach to the Cleo app). */
   vscodeDebugPort: number;
   /**
    * Options ▸ Studio ▸ Viewport ▸ Play ▸ Release mouse: the key (a `KeyboardEvent.code`) that lets the mouse go in
-   * Play. The browser also lets it go on Esc, except in fullscreen Play, where the game holds every key.
+   * Play. The browser also lets it go on Esc, except in fullscreen Play, where the application holds every key.
    */
   releaseMouseKey: string;
   /**
@@ -74,17 +81,22 @@ export interface EditorPrefs {
    */
   animateInterface: boolean;
   /**
-   * UI mode's device frame (gameUi/uiFrame.ts): the screen a game's UI is laid out for while it is authored, by preset
-   * id, or `'viewport'` for the viewport panel itself.
+   * UI mode's device frame (ui/uiFrame.ts): the screen an application's UI is laid out for while it is authored, by
+   * preset id, or `'viewport'` for the viewport panel itself.
    */
   uiFrame: string;
   /** UI mode draws the frame's safe area (a phone's notch and home bar, a TV's overscan) over it. */
   uiSafeArea: boolean;
   /**
-   * The language game UI is shown in while it is authored, and Play starts in (Options ▸ Project ▸ Text): one of the
+   * The language UI is shown in while it is authored, and Play starts in (Options ▸ Project ▸ Text): one of the
    * project's, `pseudo` to test a layout against longer text, or empty for the default.
    */
   uiLocale: string;
+  /**
+   * Options ▸ Studio ▸ General ▸ Recover unsaved work: open documents with unsaved edits are copied as they are
+   * edited, so a crash or a reload brings them back (features/recovery). On by default.
+   */
+  recoverUnsavedWork: boolean;
 }
 
 export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
@@ -102,6 +114,8 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   surfaceSnap: false,
   gridSnap2D: false,
   pixelSnap2D: true,
+  hoverCards: true,
+  hoverCardDelay: 1,
   keyBindings: {},
   pinPerformanceInPlay: false,
   pinMixerInPlay: false,
@@ -113,7 +127,12 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   uiFrame: 'viewport',
   uiSafeArea: true,
   uiLocale: '',
+  recoverUnsavedWork: true,
 };
+
+/** The hover card's delay, in seconds: from a quick look to a long rest. */
+export const HOVER_CARD_DELAY_MIN = 0.5;
+export const HOVER_CARD_DELAY_MAX = 5;
 
 const KEY = 'cleo_studio_prefs_v1';
 const COMMAND = /^[\w.+-]+$/;   // the desktop side's SAFE_COMMAND
@@ -153,6 +172,8 @@ export function parseEditorPrefs(raw: unknown): EditorPrefs {
     surfaceSnap: o.surfaceSnap === true,
     gridSnap2D: o.gridSnap2D === true,
     pixelSnap2D: o.pixelSnap2D !== false,
+    hoverCards: o.hoverCards !== false,
+    hoverCardDelay: pos(o.hoverCardDelay, d.hoverCardDelay, HOVER_CARD_DELAY_MIN, HOVER_CARD_DELAY_MAX),
     keyBindings: parseKeyBindings(o.keyBindings),
     pinPerformanceInPlay: o.pinPerformanceInPlay === true,
     pinMixerInPlay: o.pinMixerInPlay === true,
@@ -165,6 +186,7 @@ export function parseEditorPrefs(raw: unknown): EditorPrefs {
     uiFrame: typeof o.uiFrame === 'string' && /^[A-Za-z0-9]{1,32}$/.test(o.uiFrame) ? o.uiFrame : d.uiFrame,
     uiSafeArea: o.uiSafeArea !== false,
     uiLocale: typeof o.uiLocale === 'string' && /^[A-Za-z0-9_-]{0,35}$/.test(o.uiLocale) ? o.uiLocale : d.uiLocale,
+    recoverUnsavedWork: o.recoverUnsavedWork !== false,
   };
 }
 

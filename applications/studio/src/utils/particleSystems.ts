@@ -11,7 +11,7 @@ import { cryptoRandomId } from './ids'
  *
  * `ParticleSystemNode.system` stays the runtime source of truth — the node keeps a full copy and
  * `particleSystemId` records where it came from. Same model as AI brains and tilesets, for the same two
- * reasons: the renderer needs no registry lookup per node, and a published game ships nothing extra
+ * reasons: the renderer needs no registry lookup per node, and a published application ships nothing extra
  * because the copy rides inside the serialized scene. {@link reembedParticleSystems} is what carries an
  * edit back out to nodes that already hold a stale copy.
  */

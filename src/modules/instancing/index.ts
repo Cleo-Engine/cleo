@@ -1,7 +1,7 @@
 // The Foliage & instancing feature (catalog id `instancing`): the foliage renderer (its passes, GPU culling,
 // interaction and octahedral impostors) and the Instanced Model node that draws hand-placed props through it. A
 // landscape's plants draw through it too, so Landscape depends on it. Installed by the full engine
-// (src/modules/all.ts); a published game built with it loads it as a chunk of its own (src/modules/loaders.ts).
+// (src/modules/all.ts); a published application built with it loads it as a chunk of its own (src/modules/loaders.ts).
 import type { FeatureModule } from "../../core/features/registry";
 import { InstancedModelNode } from "../../core/scene/nodes/instancedModelNode";
 import { FoliagePasses } from "../../graphics/render/foliage";

@@ -1,5 +1,7 @@
 import { mat4, vec3 } from 'gl-matrix';
 import type { Camera } from '../../core/camera';
+import type { CameraNode } from '../../core/scene/nodes/cameraNode';
+import type { LightNode } from '../../core/scene/nodes/lightNode';
 import type { Scene } from '../../core/scene/scene';
 import type { PaneCulling } from './viewLayout';
 import type { WeatherPack } from './weatherPack';
@@ -38,6 +40,14 @@ export interface FrameView {
      * `PaneCulling`), or null. Visibility, foliage and the light grid read it; null outside a preview.
      */
     previewCulling: PaneCulling | null;
+    /**
+     * While Studio's camera preview card renders (Renderer.setCameraPreview), the camera node it shows: a preview
+     * (`preview` is set too) drawn as the application will draw it, not as an editing view. It takes that camera's
+     * post chain, screen materials, exposure (its own metering and adaptation), sun shadow (a map of its own) and
+     * detail eye, and draws nothing of Studio's: no editor-owned node, grid, icon, gizmo or selection outline. Null
+     * for every other view.
+     */
+    feed: CameraNode | null;
     /**
      * The point this frame measures detail from (LOD, draw distance, foliage admission and dissolve): the
      * camera, or for an orthographic one `Camera.detailDistance` ahead of it. Set by the frame for the
@@ -109,7 +119,7 @@ export interface FrameView {
     sunDirection: number[];
     /**
      * Seconds of the render clock, advanced by the frame delta (clamped, so a stall never makes plants
-     * jump), times the game's time scale when `effectsFollowTimeScale` is on. Wind, clouds, fog, flicker,
+     * jump), times the application's time scale when `effectsFollowTimeScale` is on. Wind, clouds, fog, flicker,
      * water ripples and custom materials' `u_time` all run on it.
      */
     windTime: number;
@@ -117,6 +127,12 @@ export interface FrameView {
     windTimePrev: number;
     /** `windTime - windTimePrev`: what this frame advanced the render clock by, seconds. */
     windDelta: number;
+    /**
+     * How long a frame takes, seconds: the render clock's wall step (not the time scale's), eased over a few frames
+     * so one slow frame does not lengthen a shutter, and exact under a movie's clock. What a physical camera's
+     * shutter is measured against (render/physicalView.ts).
+     */
+    frameSeconds: number;
     /** Last frame's unjittered view-projection, for motion blur, TAA and particle collision reprojection. */
     readonly prevViewProj: mat4;
     /** Last frame's view matrix, beside `prevViewProj`: SSIL compares depths in that camera's space. */
@@ -150,6 +166,28 @@ export interface FrameView {
     lit2D: boolean;
     /** The flat frame's ambient for lit 2D content, linear (RenderSettings.ambient2D): [1, 1, 1] is the art as drawn. */
     readonly ambient2D: Float32Array;
+    /**
+     * The render layers the view being drawn renders (its camera's `Camera.renderMask`, src/core/renderLayers.ts):
+     * a node is drawn when its `renderLayers` meet it. Set per view, the editing view's and each preview's; -1 (every
+     * layer) for a shader sweep, which must draw everything the scene can, and for probe and GI captures.
+     */
+    renderMask: number;
+    /** The render layers whose lights light the view being drawn (its camera's `Camera.lightMask`). Set per view. */
+    lightMask: number;
+    /**
+     * The view's sun (render/viewSun.ts resolveViewSun): the directional light the view shades with, and shadows
+     * with when it casts. Null when the view is lit by no directional light. Set per view.
+     */
+    sun: LightNode | null;
+    /**
+     * The scene's sky sun this frame (render/viewSun.ts resolveSkySun): what the atmosphere, the sky light, the
+     * clouds, their shadows and the night follow in every view.
+     */
+    skySun: LightNode | null;
+    /** 0..1 of the baked lighting the view sees (Camera.bakedLighting): probe light and reflections, GI Volumes, lightmaps. */
+    bakedLighting: number;
+    /** 0..1 of the sky's light the view sees (Camera.skyLighting): the sky light and the ambient fill. */
+    skyLighting: number;
 }
 
 /** A FrameView at its defaults. `camera` is assigned at the top of every frame, before any read. */
@@ -161,6 +199,7 @@ export function createFrameView(): FrameView {
         preview: false,
         mainPane: true,
         previewCulling: null,
+        feed: null,
         lodEye: vec3.create(),
         cubeFace: false,
         taaJitterActive: false,
@@ -176,6 +215,7 @@ export function createFrameView(): FrameView {
         windTime: 0,
         windTimePrev: 0,
         windDelta: 0,
+        frameSeconds: 1 / 60,
         prevViewProj: mat4.create(),
         prevView: mat4.create(),
         hasPrevViewProj: false,
@@ -185,6 +225,12 @@ export function createFrameView(): FrameView {
         extrasTable: new ExtrasTable(),
         lit2D: false,
         ambient2D: new Float32Array([1, 1, 1]),
+        renderMask: -1,
+        lightMask: -1,
+        sun: null,
+        skySun: null,
+        bakedLighting: 1,
+        skyLighting: 1,
     };
 }
 

@@ -1,4 +1,5 @@
 import { mat4 } from 'gl-matrix';
+import { physicalShutter, viewPhysicalCamera } from './physicalView';
 import { AnimatedModel } from '../../animation/animatedModel';
 import { Logger } from '../../core/logger';
 import { ModelNode } from '../../core/scene/nodes/modelNode';
@@ -233,7 +234,7 @@ export class TemporalPasses {
      * per-node history, so the condition is shared rather than duplicated at each site.
      */
     private _velocityWanted(): boolean {
-        return (this.motionBlurEnabled && this.motionBlurIntensity > 0)
+        return (this.motionBlurEnabled && this.shutterIntensity() > 0)
             || (this.taaEnabled && this.taaSupported);
     }
 
@@ -678,12 +679,22 @@ export class TemporalPasses {
         return ready;
     }
 
+    /**
+     * How much of a frame's motion the blur spreads over: a physical camera's shutter (its open time over the
+     * frame's, render/physicalView.ts), else the Motion Blur Intensity setting.
+     */
+    public shutterIntensity(): number {
+        const physical = viewPhysicalCamera(this._view);
+        return physical ? physicalShutter(physical, this._view.frameSeconds) : this.motionBlurIntensity;
+    }
+
     // Tile-based reconstruction motion blur (McGuire et al., 2012): velocity -> TileMax -> NeighborMax -> jittered
     // gather. Reads the lit scene (_targets.scene) and writes the blurred result into the head of the post
     // chain, replacing the plain scene->compose copy so the rest of the chain is unchanged.
     public motionBlurPass(target: Framebuffer): void {
         const w = this._host.renderWidth, h = this._host.renderHeight;
         const K = TemporalPasses.MOTION_BLUR_TILE;
+        const shutter = this.shutterIntensity();
 
         // 1) TileMax: dominant velocity per KxK tile. `_targets.velocity` was already filled during the
         // scene render — see `produceVelocity` — and it holds the RAW delta, so the shutter scale and
@@ -692,7 +703,7 @@ export class TemporalPasses {
         this._fullscreen.bind(tilePass, 'motionBlurTileMax', MotionBlurTileMaxProgram, [this._targets.velocity.colors[0]]);
         this._shaderManager.setUniform('u_texelSize', [1 / w, 1 / h]);
         this._shaderManager.setUniform('u_screenSize', [w, h]);
-        this._shaderManager.setUniform('u_intensity', this.motionBlurIntensity);
+        this._shaderManager.setUniform('u_intensity', shutter);
         this._shaderManager.setUniform('u_maxVelocityPx', this.motionBlurMaxLength);
         this._shaderManager.setUniform('u_tileSize', K);
         this._passes.drawFullscreenAndEnd(tilePass);
@@ -714,7 +725,7 @@ export class TemporalPasses {
         // Same shutter the TileMax pass applied, from the same two uniforms: the per-pixel and
         // per-tile velocities must agree about how long the shutter is or the gather reads a dominant
         // direction that does not match the taps it takes along it.
-        this._shaderManager.setUniform('u_intensity', this.motionBlurIntensity);
+        this._shaderManager.setUniform('u_intensity', shutter);
         this._shaderManager.setUniform('u_maxVelocityPx', this.motionBlurMaxLength);
         this._shaderManager.setUniform('u_samples', this.motionBlurSamples);
         this._shaderManager.setUniform('u_mbJitter', this.motionBlurJitter);

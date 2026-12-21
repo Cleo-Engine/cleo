@@ -2,7 +2,7 @@
 
 ## Where to start
 
-What your machine needs to run Studio, the Creator or a published game, on each platform, is in
+What your machine needs to run Studio, the Creator or a published application, on each platform, is in
 [System requirements](../REQUIREMENTS.md).
 
 If you have never opened Studio, read [Core concepts](concepts.md) first. It is short, and
@@ -14,7 +14,7 @@ After that the two halves are independent, and you can read either first:
 | | |
 |---|---|
 | **[Editor guide](studio/README.md)** | What every mode, panel and workflow does. Read this to author scenes, import models, paint terrain, rig animation, build UI and publish. |
-| **[Scripting guide](scripting/README.md)** | How to write game code. Read this to make things move, react, spawn, score and end. |
+| **[Scripting guide](scripting/README.md)** | How to write application code. Read this to make things move, react, spawn, score and end. |
 | **[Cleo Creator](creator/index.md)** | The procedural asset tool: World Creator heightmaps and FX Creator fire/smoke flipbooks, ready to import into Studio. |
 | **[Reference](reference/node-types.md)** | Exhaustive tables: every node type, every export, every render setting, every input binding. Look things up here rather than reading it through. |
 
@@ -39,19 +39,26 @@ After that the two halves are independent, and you can read either first:
 | [Terrain](studio/terrain.md) | Landscapes, sculpting, painting, foliage |
 | [Tilemaps and 2D](studio/tilemap-2d.md) | 2D scenes, tilesets, tile painting, sprites |
 | [Sprite animation](studio/sprite-animation.md) | A 2D character's clips and the state machine that picks them |
+| [Sprite effects](studio/sprite-effects.md) | Baked flipbooks played in place: a fire, a smoke plume, a blood spray and its stain |
 | [UI](studio/ui.md) | Screen and world canvases, anchors, widgets, touch controls |
 | [Input](studio/input.md) | Action maps, bindings, processors, rebinding |
 | [Audio](studio/audio.md) | Sound samples, emitters, buses, effects |
 | [Dialogue and captions](studio/dialogue.md) | Lines, voices and captions |
 | [Music](studio/music.md) | Adaptive music that moves with the play |
+| [Video](studio/video.md) | Video files on screens in the world, in the UI and as cutscenes, their sound through the mixer |
 | [Surfaces](studio/surfaces.md) | Footsteps and impacts by what things are made of |
 | [Rendering](studio/rendering.md) | Every render setting, debug channels, the performance HUD |
 | [Scripting workflow](studio/scripting-workflow.md) | Script assets, the code editor, editing in VS Code |
-| [Debugging scripts](studio/debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for a game playing in a window |
+| [Debugging scripts](studio/debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for an application playing in a window |
 | [Multiplayer](studio/multiplayer.md) | Online play: what syncs, Play › Multiplayer with a local host and a window per player |
+| [Live data](studio/data.md) | Data Sources and Data Bindings: sensor feeds written into the scene with no script |
+| [CAD and BIM models](studio/elements.md) | IFC files as Element Models: thousands of parts, each coloured, hidden or picked on its own |
+| [Point clouds](studio/point-clouds.md) | PLY, LAS and LAZ scans as Point Clouds: millions of points streamed as the camera needs them |
+| [Gaussian splats](studio/splats.md) | PLY, .splat and .spz captures drawn as view-dependent splats |
+| [Volume scans](studio/volume-scans.md) | CT, MRI and other 3D scans (NIfTI, NRRD, DICOM) with their labels, drawn see-through, as their brightest values or as surfaces |
 | [Saves](studio/saves.md) | The Saves panel: a project's Play saves, to inspect, export, import and play from |
-| [Publishing](studio/publishing.md) | Exporting a playable game |
-| [Project features](studio/project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
+| [Publishing](studio/publishing.md) | Exporting a playable application |
+| [Project features](studio/project-features.md) | Which engine features a project's applications ship: presets for 2D, 3D and more |
 | [Addons](studio/addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
 | [Asset sources](studio/asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
 | [ambientCG](studio/ambientcg.md) | The ambientCG addon: free CC0 materials, HDRI skies and models, in the desktop app |
@@ -72,18 +79,20 @@ After that the two halves are independent, and you can read either first:
 | [Motion and physics](scripting/motion-and-physics.md) | Bodies, velocity, measured motion, raycasts, collisions |
 | [Reactions](scripting/reactions.md) | Hitting, shoving, tripping and bailing a character; its states and `reaction:*` events |
 | [Input](scripting/input.md) | Reading actions |
-| [Characters and controllers](scripting/characters-and-controllers.md) | The character/controller split, locomotion, camera rigs, the Player Spawn |
+| [Characters and controllers](scripting/characters-and-controllers.md) | The character/controller split, locomotion, camera rigs, the Start Point |
 | [AI](scripting/ai.md) | Goals, behaviour machines, fuzzy logic, perception, pathfinding |
 | [Animation](scripting/animation.md) | Driving the animator from code: parameters, layers, actions, sockets |
 | [UI](scripting/ui.md) | Building and updating interfaces |
-| [Scene and game](scripting/scene-and-game.md) | Spawning, templates, switching scenes, the event bus |
-| [Saving and loading](scripting/save-game.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
+| [Scene and app](scripting/scene-and-app.md) | Spawning, templates, switching scenes, the event bus |
+| [Saving and loading](scripting/saves.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
 | [Audio](scripting/audio.md) | Playing sound |
 | [Rendering](scripting/rendering.md) | Materials, lights, cameras, post-processing from code |
 | [Terrain and tilemaps](scripting/terrain-tilemap.md) | Querying and editing at runtime |
 | [Math and utilities](scripting/math-and-utils.md) | Vectors, easing, raycasting, logging |
 | [Patterns](scripting/patterns.md) | Common recipes, and a consolidated list of gotchas |
-| [Multiplayer](scripting/multiplayer.md) | `this.net`, `@synced`, `@netcall`, `Net.emit`, `Game.random` |
+| [Multiplayer](scripting/multiplayer.md) | `this.net`, `@synced`, `@netcall`, `Net.emit`, `App.random` |
+| [Live data](scripting/data.md) | `Data`: data sources, latest readings, new ones as they arrive |
+| [Embedding](scripting/embedding.md) | A web page that embeds the application and drives it: `cleo-embed.js`, the `page` event channel |
 
 ## Reference
 
@@ -98,7 +107,7 @@ After that the two halves are independent, and you can read either first:
 | [Physics threading](reference/physics-threading.md) | The physics step on the main thread or in a Web Worker, and measurements |
 | [Physics backends](reference/physics-backends.md) | The layer physics runs behind (Jolt by default, Rapier, cannon-es), and how a backend is added |
 | [Reactive ragdolls](reference/reactive-ragdolls.md) | How reactions work, the systems they are modelled on and where the code is |
-| [Hosting an online game](reference/netsync-hosting.md) | Dedicated hosts, the allocator and gateway, where to run them, every host setting |
+| [Hosting a multiplayer application](reference/netsync-hosting.md) | Dedicated hosts, the allocator and gateway, where to run them, every host setting |
 | [Glossary](reference/glossary.md) | Terms used throughout |
 
 ## Prefabs
@@ -113,20 +122,20 @@ Ready-made gameplay from Studio's [Prefabs](studio/prefabs.md) tab, each page pa
 | [Third Person Shooter](prefabs/third-person-shooter.md) | Third Person with a pistol and an over-the-shoulder aim |
 | [Gameplay Core](prefabs/gameplay-core.md) | The kit the players share: interactables, the interactor, health |
 | [Shooter Core](prefabs/shooter-core.md) | The kit the shooters share: weapons, targets, the HUD and a game manager |
+| [Common Controls](prefabs/common-controls.md) | The cameras and tools of a viewer: orbit, fly, map and walk through; inspect, measure, viewpoints and hotspots |
 
 ## Worked examples
 
-Two longer documents ship with the engine's example scripts and are worth reading once you have
+These longer documents go with the engine's example projects and are worth reading once you have
 something moving. They are written against real, working scenes:
 
 - [Third-person strafe character](scripting/third-person-character.md) — a complete character: camera-relative
   movement, a blend-space locomotion set, turn-in-place, and the physics setup that makes it feel
   right. Includes measured numbers for friction, collider shape and grounding.
-- [Dungeon](../examples/dungeon/docs/SOULS_DEMO.md) — the action RPG example game: stamina combat, rolls,
-  lock-on, bonfires, levers, breakables and ragdolls on a 2 km landscape with foliage, water and a
-  second scene behind a skull cave, plus a guide to swapping in final assets. Its
-  [feature matrix](../examples/dungeon/docs/SOULS_FEATURE_MATRIX.md) maps which engine and action RPG
-  features it uses and which are missing.
+- [BIM Viewer](studio/bim-example.md) — six IFC models in one scene, loaded by a Data Binding, with element picking
+  and property cards, levels, types, search, shading modes, Poly Haven skies and materials, and measuring.
+- [Scientific Visualization](studio/sciviz-example.md) — twenty heart MRI scans with their labels, a lidar
+  point cloud and Gaussian splat captures read from their addresses, with probing, measuring and labelling.
 
 ## A note on what these docs are
 

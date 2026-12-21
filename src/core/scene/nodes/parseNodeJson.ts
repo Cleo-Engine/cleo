@@ -13,6 +13,7 @@ import { SkyLightNode } from "./skyLightNode";
 import { WindNode } from "./windNode";
 import { OcclusionVolumeNode } from "./occlusionVolumeNode";
 import { CameraNode } from "./cameraNode";
+import { PhysicalCameraNode } from "./physicalCameraNode";
 import { SpriteNode } from "./spriteNode";
 import { AnimatedSpriteNode } from "./animatedSpriteNode";
 import { SoundNode } from "./soundNode";
@@ -24,9 +25,9 @@ import { MusicNode } from "./musicNode";
 import { DialogueNode } from "./dialogueNode";
 import { ColliderNode } from "./colliderNode";
 import { TriggerNode } from "./triggerNode";
-import { PlayerSpawnNode } from "./playerSpawnNode";
-import { migrateLegacyPhysicsJson } from "./physicsLegacy";
-import { featureNodeParser, isFeatureRestrictedOut } from "../../features/registry";
+import { StartPointNode } from "./startPointNode";
+import { normalizeNodeJson } from '../normalizeNodeJson';
+import { featureCache, featureNodeParser, isFeatureRestrictedOut } from "../../features/registry";
 import { featureOfNodeType } from "../../../modules/catalog";
 import { Logger } from "../../logger";
 
@@ -38,14 +39,14 @@ import { Logger } from "../../logger";
  * imports it back, which is why the `setChildParser` wiring below lives here.
  */
 export function parseNodeJson(parent: Node, json: any): void {
-  // Physics saved as node properties (a `body`, a `trigger`, an Area 2D) becomes Collider and Trigger nodes.
-  json = migrateLegacyPhysicsJson(json);
+  json = normalizeNodeJson(json);
   switch (json?.type) {
     case 'model': ModelNode.parse(parent, json); break;
     case 'light': LightNode.parse(parent, json); break;
     case 'lightProbe': LightProbeNode.parse(parent, json); break;
     case 'skybox': SkyboxNode.parse(parent, json); break;
     case 'camera': CameraNode.parse(parent, json); break;
+    case 'physicalCamera': PhysicalCameraNode.parse(parent, json); break;
     case 'sprite': SpriteNode.parse(parent, json); break;
     case 'animatedSprite': AnimatedSpriteNode.parse(parent, json); break;
     case 'sound': SoundNode.parse(parent, json); break;
@@ -53,8 +54,6 @@ export function parseNodeJson(parent: Node, json: any): void {
     case 'skyLight': SkyLightNode.parse(parent, json); break;
     case 'wind': WindNode.parse(parent, json); break;
     case 'occlusionVolume': OcclusionVolumeNode.parse(parent, json); break;
-    // Saved before occluders became occlusion volumes (see OcclusionVolumeNode.parseLegacyOccluder).
-    case 'occluder': OcclusionVolumeNode.parseLegacyOccluder(parent, json); break;
     case 'lodGroup': LodGroupNode.parse(parent, json); break;
     case 'cameraRig': CameraRigNode.parse(parent, json); break;
     case 'character': CharacterNode.parse(parent, json); break;
@@ -67,24 +66,25 @@ export function parseNodeJson(parent: Node, json: any): void {
     case 'dialogue': DialogueNode.parse(parent, json); break;
     case 'collider': ColliderNode.parse(parent, json); break;
     case 'trigger': TriggerNode.parse(parent, json); break;
-    case 'playerSpawn': PlayerSpawnNode.parse(parent, json); break;
+    case 'startPoint': StartPointNode.parse(parent, json); break;
     default: parseOptionalNode(parent, json);
   }
 }
 
 /** Types already reported as belonging to a feature that is not installed (once each). */
-const reportedMissing = new Set<string>();
+const missingKey = Symbol('missing node types');
 
 /**
  * A type no core case knows: an optional feature's (src/core/features/registry.ts), when that feature is
- * installed; else a plain node, which keeps its children and transform. A published game built without the
+ * installed; else a plain node, which keeps its children and transform. A published application built without the
  * feature never meets one (publish strips them); anywhere else a feature's type with no feature installed is a
  * build that forgot to install it, and says so.
  */
 function parseOptionalNode(parent: Node, json: any): void {
   const parser = featureNodeParser(json?.type);
-  if (parser) { parser.parse(parent, parser.migrate ? parser.migrate(json) : json); return; }
+  if (parser) { parser.parse(parent, json); return; }
   const feature = typeof json?.type === 'string' ? featureOfNodeType(json.type) : undefined;
+  const reportedMissing = featureCache(missingKey, () => new Set<string>());
   if (feature && !isFeatureRestrictedOut(feature.id) && !reportedMissing.has(json.type)) {
     reportedMissing.add(json.type);
     Logger.error(`A '${json.type}' node needs the ${feature.label} feature, which is not installed: import src/modules/all (or the feature's module) before parsing.`, 'Scene');

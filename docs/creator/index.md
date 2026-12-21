@@ -1,7 +1,7 @@
 # Cleo Creator
 
 Cleo Creator is the procedural asset tool that ships beside the Editor. It runs the same engine as the
-Editor and a published game, so a preview looks the way the asset will in play, and it is built from the
+Editor and a published application, so a preview looks the way the asset will in play, and it is built from the
 same app-kit (`applications/app-kit`): the same panels, docking, console, tooltips and renderer
 settings.
 
@@ -52,6 +52,8 @@ in the [Studio](../studio/interface.md#menu-bar).
 | **F** | Frame the asset, in every tool |
 | **Space** | FX: play or pause the simulation. Motion: play or pause the clip |
 | **,** / **.** or **←** / **→** | Motion: a frame back or on |
+| **Wheel** over a timeline | Motion: zoom it about the pointer; a right-drag (or **Shift** + wheel) pans it |
+| **Ctrl**+click a key | Motion: add it to the picked keys, or take it out; dragging one moves them all, **Delete** deletes them all |
 | **P** | Motion: pin the picked hand or foot, or let it go |
 | **Alt** + drag | Motion: turn only the bone above the joint dragged (with **Rotate** on, pull the joint instead) |
 | **Ctrl+Z** / **Ctrl+Shift+Z** or **Ctrl+Y** | World and Motion: undo / redo |
@@ -98,7 +100,12 @@ Every tool is laid out the same way, so what you learn in one carries to the oth
 - **Progress** — a job that takes more than a moment (a bake, an export, the World's preview or its save to the
   library, reading a clip in the Motion Creator) gets a card in the [progress window](../studio/interface.md#progress-and-notifications)
   at the bottom right, as in Studio: its bar, what it is doing and **Cancel**. A finished card goes on its own; a
-  failed or cancelled one stays until you close it.
+  failed or cancelled one stays until you close it. **Minimize** puts a card away into the status bar, whose
+  **Tasks** item shows how far it is and brings it back.
+- **Status bar** — along the bottom, as in the [Studio](../studio/interface.md#status-bar): the console's errors and
+  warnings (a click shows the Console), the open asset's state (*Draft*: no Studio project has it until
+  **Save as Asset…**; *Unbaked*: edits its last bake does not have; *Saved*), the progress cards' **Tasks** and the
+  notices raised lately under the bell.
 
 Panels dock as in the Editor: drag a tab to move it, and the [docking guides](../studio/interface.md#the-dockable-workspace)
 show where it can land, a floating window's included.
@@ -119,27 +126,47 @@ does reaches another.
 | In the tab strip | What it does |
 |---|---|
 | **+** | A new project in a new tab, from a start: Foliage's presets for each kind (Grass, Tree, Bush, Rock), the FX presets, the World presets, a new motion; or **Copy of** the project shown. **File ▸ New…** opens the same menu. |
-| A tab | Shows the project. Its dot is green once its last change is saved, amber while saving; a hollow dot and an italic name mark a **draft**. Double-click renames it. |
+| A tab | Shows the project. Its dot is green once its last change is saved, amber while saving; in Foliage, FX and World it is amber while the asset has **unbaked changes** (see [Bake](#bake)). A hollow dot and an italic name mark a **draft**. Double-click renames it. |
 | **×** (or middle-click) | Closes the tab. A saved asset stays in the library (the **Assets** tab opens it again); an edited draft asks first: **Save as Asset…** or **Discard**. Closing the last tab opens a fresh one. |
 
 A new project is a **draft**: kept here, reopened as it was after a reload, but not in the Editor and not in
 the Assets tab. **File ▸ Save as Asset…** names it and shares it.
 
+**Recovering unsaved work** — every edit is also written down as you make it, before it is saved to the
+library. If the Creator closes without warning (a crash, a reload, a closed window), the project opens again
+with that edit, and a notice says so; **Discard** puts it back as the library had it. A world's painted strokes
+come back too. Undo starts over, and a bake that was running has to be started again. Switching the graphics
+backend reloads the Creator the same way, without the notice. In the desktop app a crashed Creator window loads
+again by itself.
+
 ## Saved assets
 
 A saved asset is shared with the Editor: it appears in each **linked** project
 (see [Settings ▸ Studio projects](#studio-projects)) under `/Creator/<Foliage|FX|World|Motion|Poses>/<name>`,
-and from then on every change you make in its tab reaches the Editor by itself, within a second or two. Nothing to export or import. The asset's name is the one name
+and from then on it follows the Creator: a Motion reaches the Editor by itself within a second or two of an edit,
+and a Foliage, FX or World asset each time you [Bake](#bake) it. Nothing to export or import. The asset's name is the one name
 there is: it is what the Editor calls the asset, and it names the files a Foliage or Motion download
 writes (a draft's name until it is saved).
 
 | Tool | Published when | Becomes, in the Editor |
 |---|---|---|
-| **Foliage** | Each rebuild (about a second after an edit). A tree's impostor is re-baked once edits pause for 3 s, and the previous one is kept until then (not for a draft). | A model with its LOD levels and cull distance, a material per part (Bark, Leaves…), and for a tree the octahedral impostor, which a foliage rule made from the model starts with. |
-| **FX** | Each finished bake. With **Auto-bake** on, a saved asset re-bakes 1.5 s after an edit (a draft is baked by hand). | The flipbook (and six-way and motion maps) as textures, and a particle system drawing it. A liquid's floor decal comes as two decal materials: the settled pool, and its animated atlases; a decal using them stands at the sidecar's `outputs.decal.offset` from the effect's floor centre, `size` across. |
-| **World** | Once edits pause for 2 s, at full resolution (an edit to how the preview looks only re-saves the document). A draft keeps only its document and masks until it is saved. | The data masks as textures. A landscape imports the world, heights and surfaces, with **Import world ▸ From Creator**: each surface maps onto a slot of the landscape's material. It offers **Re-apply** when the world's files change. |
+| **Foliage** | Each **Bake**: the model built from the plant as it is, and a tree's impostor baked with it. | A model with its LOD levels and cull distance, a material per part (Bark, Leaves…), and for a tree the octahedral impostor, which a foliage rule made from the model starts with. |
+| **FX** | Each **Bake** (the toolbar's, or **Bake flipbook** in the Bake tab). | The flipbook (and six-way, surface and motion maps) as textures, and a [Sprite Effect](../studio/sprite-effects.md) playing it, set up from the bake: its size and foot, its views, its lighting, its shadow, and a liquid's floor decal as its stain. A liquid's floor decal also comes as two decal materials: the settled pool, and its animated atlases; a decal using them stands at the sidecar's `outputs.decal.offset` from the effect's floor centre, `size` across. A particle system an earlier sync made keeps following the bake. |
+| **World** | Each **Bake**, at full resolution. A bake after an edit to the looks only (a surface's material) reuses the terrain this session already generated. | The data masks as textures. A landscape imports the world, heights and surfaces, with **Import world ▸ From Creator**: each surface maps onto a slot of the landscape's material. It offers **Re-apply** when the world's files change. |
 | **Motion** | Each re-bake (about a second after an edit), and when a library pose it uses changes. | An animation asset on its subject's rig. See [the Motion Creator](motion.md#in-the-editor). |
 | **Pose** | As it is saved or updated from the Motion Creator's Library tab. | A Pose asset on its subject's rig. |
+
+### Bake
+
+A plant, an effect or a world takes seconds, sometimes minutes, to bake, so Foliage, FX and World never bake
+on their own. An edit is kept with the asset (reopening it, after a reload or in another window, shows it as
+you left it) and marks it **unbaked**: an amber dot on its tab, and the toolbar's **Bake** button lit. The
+Editor keeps the last bake until you press **Bake**, which builds the files and sends them. A draft bakes the
+same way; saving it keeps its last bake, and its unbaked changes stay unbaked until the next.
+
+| Control | What it does |
+|---|---|
+| **Bake** | Builds the project shown and writes it to the library, where every linked project picks it up. Lit while the project has unbaked changes. |
 
 **File ▸ Rename Asset…** renames the asset shown, and **File ▸ Close Tab** closes its tab (it stays in the
 library). Everything else is the **Assets** tab's: open an asset there to edit it (in its tab, or a new one),
@@ -213,7 +240,8 @@ CPU to float rounding.
 The heavy passes (virtual-pipe erosion, the fluid solver) run as WebGPU compute on the engine's own
 device when the renderer runs on WebGPU. On WebGL 2, which has no compute, the CPU reference
 implementation runs instead: same method, same results within rounding, slower. Pick the graphics API
-in **View** (WebGL 2 until you pick otherwise); FX's **GPU solver** switch also turns WebGPU on.
+in **View** (WebGPU until you pick otherwise; Studio shares the choice); FX's **GPU solver** switch also turns
+WebGPU on.
 
 ## Using the outputs in the Editor
 

@@ -143,11 +143,11 @@ export interface PublishJobInput {
   scriptsSource: string;
   templates: PlayerTemplates;
   zip: boolean;
-  /** The game's icon files (features/publish/gameIcons.ts), shipped beside index.html. */
+  /** The application's icon files (features/publish/appIcons.ts), shipped beside index.html. */
   icons?: { png: ArrayBuffer; ico: ArrayBuffer };
   /** The splash's image files (features/publish/splashFiles.ts), by their path beside index.html. */
   images?: Record<string, ArrayBuffer>;
-  /** CREDITS.txt (features/assetSources/credits.ts), when the game ships downloaded assets. */
+  /** CREDITS.txt (features/assetSources/credits.ts), when the application ships downloaded assets. */
   credits?: string;
 }
 
@@ -160,7 +160,7 @@ export interface PublishJobOutput {
 }
 
 /**
- * Run the publish assembly (geometry packing into game.bin, script obfuscation and — optionally —
+ * Run the publish assembly (geometry packing into data.bin, script obfuscation and — optionally —
  * zipping) off the main thread.
  */
 export async function runPublishJob(input: PublishJobInput, progress?: JobProgress): Promise<PublishJobOutput> {
@@ -170,7 +170,7 @@ export async function runPublishJob(input: PublishJobInput, progress?: JobProgre
 }
 
 /**
- * Play in window: pack a built game and store it under `sessionId` for the game window, off the main
+ * Play in window: pack a built application and store it under `sessionId` for the application window, off the main
  * thread. Resolves with the packed size. `data` is cloned into the worker, so the caller's copy is intact.
  */
 export async function playPackJob(data: any, sessionId: string): Promise<number> {

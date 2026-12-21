@@ -22,11 +22,17 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   cloth: ['cloth'],
   vehicles: ['vehicle'],
   joints: ['joint'],
+  data: ['dataBinding', 'boundSkybox'],
+  pointClouds: ['pointCloud'],
+  splats: ['splats'],
+  volumeScans: ['volumeScan'],
+  elements: ['boundElementModel'],
   ai: ['navMesh'],
-  gameUi: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton',
+  ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton',
            'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
            'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
   sequencer: ['sequence'],
+  video: ['videoScreen', 'video', 'uiVideo'],
 }
 
 /** New asset menu entries (assets/AssetsExplorer.tsx labels) by the feature that owns them. */
@@ -41,7 +47,7 @@ export const FEATURE_NEW_ASSETS: Readonly<Record<string, readonly string[]>> = {
 export const FEATURE_MODES: Readonly<Record<string, readonly string[]>> = {
   landscape: ['landscape'],
   world2d: ['tilemap'],
-  gameUi: ['ui'],
+  ui: ['ui'],
 }
 
 const owner = (table: Readonly<Record<string, readonly string[]>>, key: string): string | undefined =>
@@ -63,7 +69,7 @@ export const featureOfNewAsset = (label: string) => owner(FEATURE_NEW_ASSETS, la
 export const featureOfMode = (mode: string) => owner(FEATURE_MODES, mode)
 
 export interface ProjectFeatures {
-  /** The features the project's games carry. */
+  /** The features the project's applications carry. */
   readonly enabled: ReadonlySet<string>;
   /** Whether a feature is on; no feature (core) always is. */
   isOn(id: string | undefined): boolean;

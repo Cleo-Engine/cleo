@@ -19,7 +19,7 @@ import { mirrorQuat, quatAngle, reflectVec3 } from '../core/math';
 // has to be redone from a backup the moment the artist wants the arm two degrees higher.
 //
 // So this module is PURE: clip in, clip out, no GL, no Scene, no editor imports. It runs in three places
-// that must agree exactly — Studio's resolve (`animationResolve.ts`), the published game's resolve
+// that must agree exactly — Studio's resolve (`animationResolve.ts`), the published application's resolve
 // (`player/animations.ts`), and the Bake command that collapses a stack into keyframes.
 //
 // It runs BEFORE `buildBoneMapping`/`retargetAnimation`, in source-rig space. That ordering is load-bearing
@@ -46,6 +46,14 @@ import { mirrorQuat, quatAngle, reflectVec3 } from '../core/math';
 export type MirrorAxis = 'x' | 'y' | 'z';
 
 /**
+ * How {@link bakeInPlace} takes the travel away. 'pin' holds the root over where it starts. 'average' takes away
+ * only the steady travel, the straight line from the first frame to the last (and the steady turn, when yaw is not
+ * kept), so the surge and sway within each stride stay: pinned, a walk's hips stop dead while its feet keep
+ * pushing, and the feet slide by however far the hips should have moved.
+ */
+export type InPlaceMode = 'pin' | 'average';
+
+/**
  * One bone's contribution to a pose, as a DELTA FROM ITS REST, not an absolute local transform.
  * Absolute values would pin the bone and be useless across clips; a delta rides on top of whatever the
  * clip is already doing, which is what "raise the right arm to hold a torch, while still walking" needs.
@@ -66,8 +74,11 @@ export type ClipEdit =
     | { kind: 'mirror'; axis?: MirrorAxis; enabled?: boolean }
     /** Add a pose on top: a shared one by `poseId`, inline `bones`, or both (inline wins per bone). */
     | { kind: 'poseOffset'; poseId?: string; bones?: PoseBone[]; mask?: string[]; weight?: number; enabled?: boolean }
-    /** Strip the root bone's travel so the character animates on the spot. */
-    | { kind: 'inPlace'; strip?: 'xz' | 'all' | 'y'; keepYaw?: boolean; upAxis?: MirrorAxis; enabled?: boolean }
+    /**
+     * Strip the root bone's travel so the character animates on the spot. `mode` 'pin' (default) holds the root over
+     * its first frame; 'average' takes away only its steady travel (see {@link bakeInPlace}).
+     */
+    | { kind: 'inPlace'; strip?: 'xz' | 'all' | 'y'; keepYaw?: boolean; upAxis?: MirrorAxis; mode?: InPlaceMode; enabled?: boolean }
     /** Retime. `duration` (seconds) wins over `scale` when both are given. */
     | { kind: 'timeScale'; scale?: number; duration?: number; enabled?: boolean };
 
@@ -419,7 +430,16 @@ export function mirrorClip(clip: Animation, skin: Skin, axis?: MirrorAxis, topo?
             'own rest, which is correct, but a pose authored against one side will not match the other exactly.');
     }
 
-    return withChannels(clip, samplers, channels);
+    const out = withChannels(clip, samplers, channels);
+    // The left foot's planted spans are the right foot's in the mirror (footLockWindows.ts keys them by side).
+    return clip.footLocks ? { ...out, footLocks: mirrorFootLocks(clip.footLocks) } : out;
+}
+
+/** Foot-lock windows with left and right swapped, as the mirrored clip plants them. */
+function mirrorFootLocks(windows: NonNullable<Animation['footLocks']>): NonNullable<Animation['footLocks']> {
+    const out: NonNullable<Animation['footLocks']> = {};
+    for (const [key, spans] of Object.entries(windows)) out[mirrorBoneName(key) ?? key] = spans.map(([a, b]) => [a, b] as [number, number]);
+    return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -432,7 +452,7 @@ export function mirrorClip(clip: Animation, skin: Skin, axis?: MirrorAxis, topo?
  * This is the same rule `Animator._findRootMotionBone` applies at runtime, and it lives here so there is
  * exactly ONE of it. If Studio's bake and the runtime's strip ever disagreed about which bone carries
  * the motion, the bake would leave residual travel that Studio cannot show — the preview drives the
- * animator directly, so it would look right there and only be wrong in the published game.
+ * animator directly, so it would look right there and only be wrong in the published application.
  */
 export function rootMotionNodeOf(clip: Animation, skin: Skin, topo?: SkeletonTopology): number | null {
     const t = topoOf(skin, topo);
@@ -529,12 +549,19 @@ function twistAbout(q: quat, axis: vec3): quat {
  * looping clip still loops. Rotation can leave a residual, and that is REPORTED rather than forced: a
  * residual means the source clip does not loop, which is an asset problem, and snapping the last key onto
  * the first would trade a diagnosable warning for a visible pop.
+ *
+ * `mode: 'average'` subtracts a straight line instead: the root's travel from its first frame to its last, a
+ * share of it per key by time, on the stripped axes only. A cycle cut from a long capture keeps its stride's
+ * surge and sway, and still ends where it starts. Without `keepYaw` it takes away the steady turn the same way
+ * (the root's turn about up from first to last frame, shared out by time), so a cycle cut from a gently curving
+ * path loops facing the way it began, while its hips keep their sway.
  */
 export function bakeInPlace(
     clip: Animation, skin: Skin,
-    opts: { strip?: 'xz' | 'all' | 'y'; keepYaw?: boolean; upAxis?: MirrorAxis } = {},
+    opts: { strip?: 'xz' | 'all' | 'y'; keepYaw?: boolean; upAxis?: MirrorAxis; mode?: InPlaceMode } = {},
     topo?: SkeletonTopology,
 ): Animation {
+    if (opts.mode === 'average') return bakeInPlaceAverage(clip, skin, opts, topo);
     const t = topoOf(skin, topo);
     const root = rootMotionNodeOf(clip, skin, t);
     if (root === null) {
@@ -614,6 +641,281 @@ export function bakeInPlace(
     // `rootMotion` and `inPlace` are the two halves of one decision, so applying this settles it.
     const { rootMotion: _dropped, ...rest } = clip;
     return { ...rest, samplers, channels };
+}
+
+/** The signed angle (radians) `q` turns about the unit `axis`. */
+function twistAngle(q: quat, axis: vec3): number {
+    const d = q[0] * axis[0] + q[1] * axis[1] + q[2] * axis[2];
+    let a = 2 * Math.atan2(d, q[3]);
+    if (a > Math.PI) a -= 2 * Math.PI;
+    else if (a < -Math.PI) a += 2 * Math.PI;
+    return a;
+}
+
+// bakeInPlace's 'average' mode: subtract the steady travel (and turn), a share per key by time.
+function bakeInPlaceAverage(
+    clip: Animation, skin: Skin,
+    opts: { strip?: 'xz' | 'all' | 'y'; keepYaw?: boolean; upAxis?: MirrorAxis },
+    topo?: SkeletonTopology,
+): Animation {
+    const t = topoOf(skin, topo);
+    const root = rootMotionNodeOf(clip, skin, t);
+    if (root === null) {
+        warnOnce(clip, 'inplace-no-root', `Cannot bake "${clip.name}" in place: it animates no joint of this rig.`);
+        return clip;
+    }
+    const strip = opts.strip ?? 'xz';
+    const up = vec3.create();
+    up[AXIS_INDEX[opts.upAxis ?? 'y']] = 1;
+    const parent = rootParentRotation(skin, root, t);
+    const parentInv = quat.invert(quat.create(), parent);
+    const duration = clipDuration(clip);
+    const share = (time: number) => (duration > EPS ? Math.max(0, Math.min(1, time / duration)) : 0);
+
+    const samplers = clip.samplers.map(s => ({ input: s.input.slice(), output: s.output.slice(), interpolation: s.interpolation }));
+    const channels = clip.channels.map(c => ({ ...c }));
+
+    for (const ch of channels) {
+        if (ch.targetNodeIndex !== root) continue;
+        const s = samplers[ch.samplerIndex];
+        if (!s || !s.input.length) continue;
+
+        if (ch.targetPath === 'translation') {
+            // The whole travel, in model space, then only the stripped axes of it.
+            const travel = vec3.transformQuat(vec3.create(), vec3.sub(vec3.create(), sampleVec3(s, duration), sampleVec3(s, 0)), parent);
+            const vertical = vec3.scale(vec3.create(), up, vec3.dot(travel, up));
+            if (strip === 'xz') vec3.sub(travel, travel, vertical);
+            else if (strip === 'y') vec3.copy(travel, vertical);
+            const local = vec3.transformQuat(vec3.create(), travel, parentInv);
+            for (let k = 0; k * 3 < s.output.length; k++) {
+                const f = share(s.input[k]);
+                s.output[k * 3] -= local[0] * f;
+                s.output[k * 3 + 1] -= local[1] * f;
+                s.output[k * 3 + 2] -= local[2] * f;
+            }
+        } else if (ch.targetPath === 'rotation' && !opts.keepYaw) {
+            // The root's turn about up from its first frame to its last, in model space.
+            const first = sampleQuat(s, 0), last = sampleQuat(s, duration);
+            const turn = quat.multiply(quat.create(), last, quat.invert(quat.create(), first));
+            quat.multiply(turn, quat.multiply(quat.create(), parent, turn), parentInv);
+            const angle = twistAngle(quat.normalize(turn, turn), up);
+            const q = quat.create(), r = quat.create();
+            for (let k = 0; k * 4 < s.output.length; k++) {
+                // q' = P⁻¹ · R · P · q: the model-space turn R undone by its share at this key.
+                quat.setAxisAngle(r, up, -angle * share(s.input[k]));
+                quat.set(q, s.output[k * 4], s.output[k * 4 + 1], s.output[k * 4 + 2], s.output[k * 4 + 3]);
+                quat.multiply(q, quat.multiply(r, parentInv, quat.multiply(r, r, parent)), q);
+                quat.normalize(q, q);
+                s.output[k * 4] = q[0]; s.output[k * 4 + 1] = q[1]; s.output[k * 4 + 2] = q[2]; s.output[k * 4 + 3] = q[3];
+            }
+        }
+    }
+    const { rootMotion: _dropped, ...rest } = clip;
+    return { ...rest, samplers, channels };
+}
+
+/** Which moment of a clip {@link faceClipForward} lines up: its first key, or its average over the whole clip. */
+export type FaceForwardAnchor = 'start' | 'mean';
+
+/**
+ * The clip turned about up and slid along the ground so the character stands where its rest pose stands, facing
+ * the way its rest pose faces. A loop cut out of a long capture starts wherever the take was in the capture
+ * volume, facing anywhere: played as it is, the body stands metres off its capsule and walks sideways.
+ *
+ * Only the root-motion bone changes. Its facing is its model-space turn about up away from its rest rotation;
+ * `facing` lines up that turn at the first key or its average, `position` the root's ground position likewise
+ * (the average suits a clip already in place: its sway centres on the spot). Height is untouched.
+ */
+export function faceClipForward(
+    clip: Animation, skin: Skin,
+    opts: { facing?: FaceForwardAnchor; position?: FaceForwardAnchor; upAxis?: MirrorAxis } = {},
+    topo?: SkeletonTopology,
+): Animation {
+    const t = topoOf(skin, topo);
+    const root = rootMotionNodeOf(clip, skin, t);
+    if (root === null) return clip;
+    const up = vec3.create();
+    up[AXIS_INDEX[opts.upAxis ?? 'y']] = 1;
+    const parent = rootParentRotation(skin, root, t);
+    const parentInv = quat.invert(quat.create(), parent);
+    const duration = clipDuration(clip);
+    const rotCh = clip.channels.find(c => c.targetNodeIndex === root && c.targetPath === 'rotation');
+    const posCh = clip.channels.find(c => c.targetNodeIndex === root && c.targetPath === 'translation');
+    const rotS = rotCh ? clip.samplers[rotCh.samplerIndex] : undefined;
+    const posS = posCh ? clip.samplers[posCh.samplerIndex] : undefined;
+    if (!rotS?.input.length && !posS?.input.length) return clip;
+
+    // Times the averages are read at: evenly spread, so a clip keyed unevenly is not weighted by its keys.
+    const STEPS = 64;
+    const times = (anchor: FaceForwardAnchor) => anchor === 'start' || duration <= EPS
+        ? [0] : Array.from({ length: STEPS }, (_, k) => (k + 0.5) * duration / STEPS);
+
+    // Facing: the yaw of P·q(t)·(P·q_rest)⁻¹, averaged as directions (a circular mean, so ±180° does not cancel).
+    let yaw = 0;
+    if (rotS?.input.length) {
+        const restModel = quat.multiply(quat.create(), parent, localBindRotation(skin, root));
+        const restInv = quat.invert(quat.create(), restModel);
+        const d = quat.create();
+        let sx = 0, sy = 0;
+        for (const time of times(opts.facing ?? 'mean')) {
+            quat.multiply(d, parent, sampleQuat(rotS, time));
+            quat.multiply(d, d, restInv);
+            const a = twistAngle(quat.normalize(d, d), up);
+            sx += Math.cos(a); sy += Math.sin(a);
+        }
+        yaw = Math.atan2(sy, sx);
+    }
+    const turn = quat.setAxisAngle(quat.create(), up, -yaw);
+    // The turn in the root's own (parent) frame: q' = P⁻¹·R·P·q, t' = P⁻¹·R·P·t.
+    const turnLocal = quat.multiply(quat.create(), parentInv, quat.multiply(quat.create(), turn, parent));
+
+    // Ground position after the turn, against the rest pose's (usually the origin), in model space.
+    const shift = vec3.create();
+    if (posS?.input.length) {
+        const rest = vec3.transformQuat(vec3.create(), localRestTranslation(skin, root), parent);
+        const at = vec3.create(), sum = vec3.create();
+        const ts = times(opts.position ?? 'start');
+        for (const time of ts) {
+            vec3.transformQuat(at, sampleVec3(posS, time), parent);
+            vec3.add(sum, sum, vec3.transformQuat(at, at, turn));
+        }
+        vec3.scale(sum, sum, 1 / ts.length);
+        vec3.sub(shift, rest, sum);
+        vec3.scaleAndAdd(shift, shift, up, -vec3.dot(shift, up)); // along the ground only
+        vec3.transformQuat(shift, shift, parentInv);
+    }
+
+    const samplers = clip.samplers.map(s => ({ input: s.input.slice(), output: s.output.slice(), interpolation: s.interpolation }));
+    if (rotCh && rotS?.input.length) {
+        const s = samplers[rotCh.samplerIndex];
+        const q = quat.create();
+        for (let k = 0; k * 4 < s.output.length; k++) {
+            quat.set(q, s.output[k * 4], s.output[k * 4 + 1], s.output[k * 4 + 2], s.output[k * 4 + 3]);
+            quat.normalize(q, quat.multiply(q, turnLocal, q));
+            s.output[k * 4] = q[0]; s.output[k * 4 + 1] = q[1]; s.output[k * 4 + 2] = q[2]; s.output[k * 4 + 3] = q[3];
+        }
+    }
+    if (posCh && posS?.input.length) {
+        const s = samplers[posCh.samplerIndex];
+        const v = vec3.create();
+        for (let k = 0; k * 3 < s.output.length; k++) {
+            vec3.set(v, s.output[k * 3], s.output[k * 3 + 1], s.output[k * 3 + 2]);
+            vec3.add(v, vec3.transformQuat(v, v, turnLocal), shift);
+            s.output[k * 3] = v[0]; s.output[k * 3 + 1] = v[1]; s.output[k * 3 + 2] = v[2];
+        }
+    }
+    return { ...clip, samplers, channels: clip.channels.map(c => ({ ...c })) };
+}
+
+/**
+ * The clip keyed at a steady `fps`, from 0 to its length: every channel sampled as it plays (LINEAR), and a STEP
+ * channel keeps its keys' values at the new times. Long captures arrive at 60 or 120 keys a second; a loop cut out of
+ * one rarely needs more than 30, and half the keys is half the asset.
+ */
+export function resampleClip(clip: Animation, fps: number): Animation {
+    if (!(fps > 0)) return clip;
+    const src = bakeClipCubicSplines(clip);
+    const duration = clipDuration(src);
+    const count = Math.max(2, Math.round(duration * fps) + 1);
+    const times = Array.from({ length: count }, (_, k) => (k === count - 1 ? duration : k / fps));
+    const samplers: AnimationSampler[] = [];
+    const channels: AnimationChannel[] = [];
+    for (const ch of src.channels) {
+        const s = src.samplers[ch.samplerIndex];
+        if (!s?.input.length) continue;
+        const stride = STRIDE[ch.targetPath] ?? 1;
+        const output: number[] = [];
+        const prev = quat.create(), a = quat.create(), b = quat.create(), q = quat.create();
+        const step = s.interpolation === 'STEP';
+        // The new times only go forward, so the key before each is found by walking on from the last one: a
+        // fresh search per sample would make a minute-long capture quadratic.
+        let i = 0;
+        const last = s.input.length - 1;
+        for (let k = 0; k < times.length; k++) {
+            const time = times[k];
+            while (i < last - 1 && time >= s.input[i + 1]) i++;
+            const span = last > 0 ? s.input[i + 1] - s.input[i] : 0;
+            const f = last === 0 ? 0 : step ? (time >= s.input[i + 1] ? 1 : 0)
+                : span > EPS ? Math.min(1, Math.max(0, (time - s.input[i]) / span)) : 0;
+            const j = last === 0 ? 0 : i + 1;
+            if (ch.targetPath === 'rotation') {
+                quat.set(a, s.output[i * 4], s.output[i * 4 + 1], s.output[i * 4 + 2], s.output[i * 4 + 3]);
+                quat.set(b, s.output[j * 4], s.output[j * 4 + 1], s.output[j * 4 + 2], s.output[j * 4 + 3]);
+                quat.normalize(q, quat.slerp(q, quat.normalize(a, a), quat.normalize(b, b), f));
+                if (k > 0 && quat.dot(q, prev) < 0) quat.scale(q, q, -1);
+                quat.copy(prev, q);
+                output.push(q[0], q[1], q[2], q[3]);
+            } else if (step || stride !== 3) {
+                const at = f >= 1 ? j : i;
+                for (let c = 0; c < stride; c++) output.push(s.output[at * stride + c]);
+            } else {
+                for (let c = 0; c < 3; c++) output.push(s.output[i * 3 + c] + (s.output[j * 3 + c] - s.output[i * 3 + c]) * f);
+            }
+        }
+        channels.push({ samplerIndex: samplers.length, targetNodeIndex: ch.targetNodeIndex, targetPath: ch.targetPath });
+        samplers.push({ input: times.slice(), output, interpolation: s.interpolation === 'STEP' ? 'STEP' : 'LINEAR' });
+    }
+    return { ...src, samplers, channels };
+}
+
+/** What {@link extractClip} cuts out and how. */
+export interface ExtractClipOptions {
+    /** The range kept, in the clip's seconds. */
+    start: number;
+    end: number;
+    /** The new clip's name. */
+    name: string;
+    /** Keys a second of the result. Unset keeps the source's keys. */
+    fps?: number;
+    /** Take the travel away (see {@link bakeInPlace}): 'average' keeps the stride's surge. Unset or false keeps it. */
+    inPlace?: InPlaceMode | false;
+    /** For `inPlace`: keep the root's turn instead of taking its steady part away. */
+    keepYaw?: boolean;
+    /**
+     * Stand the cut where the rest pose stands, facing the way it faces (see {@link faceClipForward}): a range out of
+     * a long capture starts wherever the take was. Its average facing is lined up, or its first frame's when it
+     * travels or keeps turning; its average spot when in place, else its first.
+     */
+    faceForward?: boolean;
+    /** Play the cut backward (see {@link reverseClip}): a walk forward becomes a walk backward. */
+    reverse?: boolean;
+}
+
+/**
+ * A new clip cut out of a longer one: the range, optionally in place, optionally re-keyed, in the SAME rig space
+ * as the source (so it is stored and retargeted like any clip). Its events and foot-lock windows inside the range
+ * come with it, moved to its own time; a window crossing an end is cut there. The source's edits are not applied
+ * here: pass the clip as it plays.
+ */
+export function extractClip(clip: Animation, skin: Skin, opts: ExtractClipOptions, topo?: SkeletonTopology): Animation {
+    const duration = clipDuration(clip);
+    const a = Math.max(0, Math.min(opts.start, duration));
+    const b = Math.max(a, Math.min(opts.end, duration));
+    let out = trimClip(bakeClipCubicSplines(clip), a, b, true);
+    if (opts.reverse) out = reverseClip(out);
+    if (opts.inPlace) out = bakeInPlace(out, skin, { mode: opts.inPlace, keepYaw: opts.keepYaw }, topo);
+    if (opts.faceForward) {
+        const still = !!opts.inPlace;
+        out = faceClipForward(out, skin, { facing: still && !opts.keepYaw ? 'mean' : 'start', position: still ? 'mean' : 'start' }, topo);
+    }
+    if (opts.fps) out = resampleClip(out, opts.fps);
+    let events = (clip.events ?? []).filter(e => e.time >= a - EPS && e.time <= b + EPS).map(e => ({ ...e, time: Math.max(0, e.time - a) }));
+    let footLocks = clip.footLocks
+        ? Object.fromEntries(Object.entries(clip.footLocks).map(([foot, spans]) => [foot, spans
+            .filter(([s, e]) => e > a && s < b)
+            .map(([s, e]) => [Math.max(0, s - a), Math.min(b, e) - a] as [number, number])]))
+        : undefined;
+    if (opts.reverse) {
+        events = reverseEvents(events, b - a);
+        if (footLocks) footLocks = reverseFootLocks(footLocks, b - a);
+    }
+    const { events: _e, footLocks: _f, ...rest } = out;
+    return {
+        ...rest,
+        name: opts.name,
+        ...(events.length ? { events } : {}),
+        ...(footLocks ? { footLocks } : {}),
+    };
 }
 
 // ---------------------------------------------------------------------------
@@ -845,6 +1147,51 @@ export function trimClip(clip: Animation, start: number, end: number, rebase = t
  *
  * Duration is derived from the samplers (`Animator._getAnimationDuration`), so nothing else has to be told.
  */
+/**
+ * The clip played backward: every key at `duration - t`, in order, so a walk forward becomes a walk backward and a
+ * sit-down a stand-up. Splines are baked first (a cubic's tangents would have to swap and change sign); a STEP key
+ * then holds over the interval before it rather than after. Events, foot-lock windows and curves run backward too.
+ */
+export function reverseClip(clip: Animation): Animation {
+    const baked = bakeClipCubicSplines(clip);
+    const duration = clipDuration(baked);
+    if (!(duration > EPS)) return baked;
+    const reverseKeys = (input: ArrayLike<number>, output: ArrayLike<number>) => {
+        const n = input.length;
+        const stride = n > 0 ? Math.round(output.length / n) : 0;
+        const ins: number[] = new Array(n), outs: number[] = new Array(n * stride);
+        for (let k = 0; k < n; k++) {
+            const from = n - 1 - k;
+            ins[k] = duration - input[from];
+            for (let c = 0; c < stride; c++) outs[k * stride + c] = output[from * stride + c];
+        }
+        return { input: ins, output: outs };
+    };
+    const samplers = baked.samplers.map(s => ({ ...reverseKeys(s.input, s.output), interpolation: s.interpolation }));
+    const curves = baked.curves?.map(c => ({ name: c.name, ...reverseKeys(c.input, c.output), interpolation: c.interpolation }));
+    const { events, footLocks, curves: _c, ...rest } = baked;
+    return {
+        ...rest,
+        samplers,
+        channels: baked.channels.map(c => ({ ...c })),
+        ...(curves ? { curves } : {}),
+        ...(events?.length ? { events: reverseEvents(events, duration) } : {}),
+        ...(footLocks ? { footLocks: reverseFootLocks(footLocks, duration) } : {}),
+    };
+}
+
+function reverseEvents<E extends { time: number }>(events: E[], duration: number): E[] {
+    return events.map(e => ({ ...e, time: Math.max(0, duration - e.time) })).sort((x, y) => x.time - y.time);
+}
+
+function reverseFootLocks(windows: NonNullable<Animation['footLocks']>, duration: number): NonNullable<Animation['footLocks']> {
+    const out: NonNullable<Animation['footLocks']> = {};
+    for (const [key, spans] of Object.entries(windows)) {
+        out[key] = spans.map(([s, e]) => [Math.max(0, duration - e), Math.max(0, duration - s)] as [number, number]).sort((x, y) => x[0] - y[0]);
+    }
+    return out;
+}
+
 export function timeScaleClip(clip: Animation, scale: number): Animation {
     if (!(scale > EPS) || Math.abs(scale - 1) < EPS) return clip;
     const samplers = clip.samplers.map(s => ({ input: s.input.map(t => t * scale), output: s.output.slice(), interpolation: s.interpolation }));
@@ -917,7 +1264,7 @@ export function applyClipEdits(clip: Animation, edits: ClipEdit[] | undefined | 
                 break;
             }
             case 'inPlace':
-                out = bakeInPlace(out, ctx.skin, { strip: edit.strip, keepYaw: edit.keepYaw, upAxis: edit.upAxis }, topo);
+                out = bakeInPlace(out, ctx.skin, { strip: edit.strip, keepYaw: edit.keepYaw, upAxis: edit.upAxis, mode: edit.mode }, topo);
                 break;
             case 'timeScale': {
                 const scale = edit.duration && edit.duration > EPS

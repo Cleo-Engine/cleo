@@ -3,17 +3,19 @@ import { Popover } from '@cleo/app-kit/ui/Popover'
 import { controlClass } from '@cleo/app-kit/ui/inputs'
 import { cn } from '@cleo/app-kit/ui/cn'
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore'
-import { terminalActions, terminalStore, type Conversation } from './terminalStore'
+import { showsSignIn, terminalFor, type Conversation } from './terminalStore'
 import { conversationOrigin, filterConversations, ORIGIN_LABEL, whenLabel, type ConversationOrigin } from './conversations'
-import { ChatIcon, ChevronDownIcon, ClaudeIcon, CurrentIcon, IdeIcon, NewChatIcon, TerminalIcon } from './chatIcons'
+import { ChatIcon, ChevronDownIcon, CurrentIcon, IdeIcon, NewChatIcon, TerminalIcon } from './chatIcons'
+import { AGENT_PROVIDERS, type AgentProvider } from './providers'
+import type { AgentProviderId } from './agentDock'
 
-// The Claude panel's title, and the picker it opens: the conversations Claude Code saved for the folder it runs
-// in (the agent host reads them, applications/mcp/src/claudeSessions.mjs), the most recent first. Picking one
-// ends the running session and starts Claude Code on that conversation (`claude --resume`), as an IDE's chat
+// The Agent window's conversation: its title (SessionTitle), and the button beside New session and Stop that opens the
+// conversations the agent saved for the folder it runs in (the agent host reads them: applications/mcp/src/
+// claudeSessions.mjs for Claude Code, codexThreads.mjs for Codex), the most recent first, the window's own one
+// highlighted. Picking one ends the running session and starts the agent on that conversation, as an IDE's chat
 // history does. Its own conversation is saved as it goes, so it is in the list to come back to.
 
-const ORIGIN_ICON: Record<ConversationOrigin, () => React.ReactElement> = {
-  panel: () => <ClaudeIcon />,
+const ORIGIN_ICON: Record<Exclude<ConversationOrigin, 'panel'>, () => React.ReactElement> = {
   ide: () => <IdeIcon />,
   terminal: () => <TerminalIcon />,
   other: () => <ChatIcon />,
@@ -21,8 +23,28 @@ const ORIGIN_ICON: Record<ConversationOrigin, () => React.ReactElement> = {
 
 type Listing = { state: 'loading' } | { state: 'done'; conversations: Conversation[]; error: string | null }
 
-export default function ConversationPicker({ about }: { about: string }) {
-  const t = useSyncExternalStore(terminalStore.subscribe, terminalStore.getSnapshot)
+/** What the session is about (the title the agent gave it, or the conversation picked), else the agent's name. */
+export function SessionTitle({ provider, about }: { provider: AgentProviderId; about: string }) {
+  const { store } = terminalFor(provider)
+  const agent = AGENT_PROVIDERS[provider]
+  const t = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  const title = t.title ?? t.picked ?? agent.tool
+  return (
+    <span className='min-w-0 flex items-baseline gap-1.5 px-0.5' title={about}>
+      <span className='font-semibold text-fg truncate'>{title}</span>
+      {title !== agent.tool && <span className='text-ui-xs text-dim shrink-0'>{agent.tool}</span>}
+    </span>
+  )
+}
+
+/**
+ * The conversations button: a chevron, one segment of the header's joined strip (`className` gives it the strip's
+ * item look). Its list opens below it, to the left.
+ */
+export default function ConversationButton({ provider, className }: { provider: AgentProviderId; className: string }) {
+  const { store, actions: terminalActions } = terminalFor(provider)
+  const agent = AGENT_PROVIDERS[provider]
+  const t = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const [open, setOpen] = useState(false)
   const [listing, setListing] = useState<Listing>({ state: 'loading' })
   const asked = useRef(0)
@@ -39,15 +61,15 @@ export default function ConversationPicker({ about }: { about: string }) {
   }
 
   const term = t.term
-  const title = t.title ?? t.picked ?? 'Claude Code'
-  const usable = t.link === 'ready' && !!term?.available
+  // Signed out, nothing can be picked up: the window shows the agent's sign-in instead.
+  const usable = t.link === 'ready' && !!term?.available && !showsSignIn(term)
 
   const pick = async (c: Conversation | null) => {
     setOpen(false)
     if (c && term?.running && c.id === term.sessionId) return
     if (term?.running && term.busy && !await confirmDialog({
       title: 'Switch conversations?',
-      message: 'Claude Code is working on a turn. Switching ends it there; the conversation stays saved, so it can be picked up again here.',
+      message: `${agent.tool} is working on a turn. Switching ends it there; the conversation stays saved, so it can be picked up again here.`,
       confirmLabel: 'Switch', tone: 'warning',
     })) return
     terminalActions.open(c)
@@ -58,28 +80,24 @@ export default function ConversationPicker({ about }: { about: string }) {
       open={open}
       onOpenChange={onOpenChange}
       disabled={!usable}
-      title={`${about}\n\nClick for the saved conversations.`}
-      rootClassName='min-w-0 -ml-1'
-      triggerClassName='max-w-full min-w-0 flex items-center gap-1 h-[24px] px-1 rounded hover:bg-control disabled:hover:bg-transparent disabled:cursor-default'
+      align='right'
+      title={`Conversations: the ones ${agent.tool} saved for the folder it runs in, to pick one up`}
+      rootClassName='flex'
+      triggerClassName={cn(className, open && 'bg-primary/25 text-fg')}
       className='p-0'
-      trigger={
-        <>
-          <span className='min-w-0 flex items-baseline gap-1.5'>
-            <span className='font-semibold text-fg truncate'>{title}</span>
-            {title !== 'Claude Code' && <span className='text-ui-xs text-dim shrink-0'>Claude Code</span>}
-          </span>
-          <span className='w-3 h-3 shrink-0 text-muted'><ChevronDownIcon /></span>
-        </>
-      }
+      trigger={<span className='w-3.5 h-3.5'><ChevronDownIcon /></span>}
     >
-      <ConversationList listing={listing} current={term?.running ? term.sessionId ?? null : null} cwd={term?.cwd ?? ''} onPick={pick} />
+      <ConversationList agent={agent} listing={listing} current={term?.sessionId ?? null} running={!!term?.running} cwd={term?.cwd ?? ''} onPick={pick} />
     </Popover>
   )
 }
 
-function ConversationList({ listing, current, cwd, onPick }: {
+function ConversationList({ agent, listing, current, running, cwd, onPick }: {
+  agent: AgentProvider
   listing: Listing
+  /** The conversation the window is on (or was on, when the agent stopped). */
   current: string | null
+  running: boolean
   cwd: string
   onPick: (c: Conversation | null) => void
 }) {
@@ -97,6 +115,10 @@ function ConversationList({ listing, current, cwd, onPick }: {
   useEffect(() => {
     listRef.current?.querySelector(`[data-row="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
+  // The window's own conversation in view once the list is read, wherever it is in it.
+  useEffect(() => {
+    if (listing.state === 'done') listRef.current?.querySelector('[data-current]')?.scrollIntoView({ block: 'nearest' })
+  }, [listing])
 
   const step = (dir: 1 | -1) => setActive(a => {
     for (let i = a + dir; i >= 0 && i < rows.length; i += dir) if (pickable(i)) return i
@@ -116,7 +138,7 @@ function ConversationList({ listing, current, cwd, onPick }: {
       <div ref={listRef} className='max-h-[min(420px,60vh)] overflow-y-auto px-1 pb-1'>
         <button type='button' data-row={0} onMouseEnter={() => setActive(0)} onClick={() => onPick(null)}
           className={cn('w-full flex items-center gap-2 px-2 py-1.5 rounded text-left text-ui', active === 0 && 'bg-control')}
-          title='End the running session and start Claude Code on a fresh conversation'>
+          title={`End the running session and start ${agent.tool} on a fresh conversation`}>
           <span className='w-3.5 h-3.5 shrink-0 text-muted'><NewChatIcon /></span>
           <span className='text-fg'>New conversation</span>
         </button>
@@ -129,20 +151,20 @@ function ConversationList({ listing, current, cwd, onPick }: {
         {shown.map((c, k) => {
           const i = k + 1
           const origin = conversationOrigin(c)
-          const Icon = ORIGIN_ICON[origin]
+          const Icon = origin === 'panel' ? agent.Icon : ORIGIN_ICON[origin]
           const elsewhere = c.livePid !== null
           const tip = [
             c.title,
             c.prompt && c.prompt !== c.title ? `“${c.prompt}”` : null,
             `${ORIGIN_LABEL[origin]}${c.branch ? ` on ${c.branch}` : ''}. Last used ${new Date(c.modifiedAt).toLocaleString()}.`,
-            c.id === current ? 'The conversation Claude Code is on now.' : null,
-            elsewhere ? `Open in another Claude Code (process ${c.livePid}): close it there to pick it up here.` : null,
+            c.id === current ? (running ? `The conversation ${agent.tool} is on now.` : `The conversation this window was on: pick it to carry on.`) : null,
+            elsewhere ? `Open in another ${agent.tool} (process ${c.livePid}): close it there to pick it up here.` : null,
           ].filter(Boolean).join('\n')
           return (
-            <button key={c.id} type='button' data-row={i} disabled={elsewhere} title={tip}
+            <button key={c.id} type='button' data-row={i} data-current={c.id === current ? '' : undefined} disabled={elsewhere} title={tip}
               onMouseEnter={() => { if (!elsewhere) setActive(i) }} onClick={() => onPick(c)}
               className={cn('w-full flex items-center gap-2 px-2 py-1 rounded text-left disabled:cursor-default',
-                i === active && 'bg-control', elsewhere && 'opacity-50')}>
+                c.id === current ? (i === active ? 'bg-primary/25' : 'bg-primary/15') : i === active && 'bg-control', elsewhere && 'opacity-50')}>
               <span className={cn('w-3.5 h-3.5 shrink-0', origin === 'panel' ? '' : 'text-muted')}><Icon /></span>
               <span className='min-w-0 flex-1 flex flex-col'>
                 <span className={cn('text-ui truncate', c.id === current ? 'text-primary' : 'text-fg')}>{c.title}</span>
@@ -154,8 +176,8 @@ function ConversationList({ listing, current, cwd, onPick }: {
         })}
       </div>
       {cwd && (
-        <div className='px-2.5 py-1.5 border-t border-border-subtle text-ui-2xs text-dim truncate' title={`Claude Code saves the conversations of each folder it runs in. This panel runs in ${cwd}.`}>
-          Saved by Claude Code for {cwd}
+        <div className='px-2.5 py-1.5 border-t border-border-subtle text-ui-2xs text-dim truncate' title={`${agent.tool} saves the conversations of each folder it runs in. This window runs it in ${cwd}.`}>
+          Saved by {agent.tool} for {cwd}
         </div>
       )}
     </div>

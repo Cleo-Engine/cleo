@@ -10,7 +10,7 @@ import type { LiveBus } from './useMixer'
 
 // One channel strip of the Mixer: the bus's name and colour, its inserts, its sends, where it outputs, mute and solo,
 // how far it is ducked now, and its fader beside its meter. Its menu (right-click, or the dots) renames, recolours,
-// adds a send, marks it to pause with the game, or deletes it.
+// adds a send, marks it to pause with the application, or deletes it.
 
 /** Strip colours a bus may take (stored as `#rrggbb`). */
 export const BUS_COLORS = ['#7c6cff', '#4fa3e0', '#4fc3a1', '#9ccc65', '#ffd27a', '#ff9f68', '#ef6f8a', '#c98bdb']
@@ -61,9 +61,9 @@ export function BusStrip({ bus, config, live, metering, editBus, removeBus, onLi
     ...(auxes.length ? [{ kind: 'submenu' as const, label: 'Add send', items: auxes.map(a => ({
       kind: 'item' as const, label: a.name, onSelect: () => editBus(bus.id, 'Add send', b => { b.sends.push({ to: a.id, level: 0, pre: false }) }),
     })) }] : []),
-    { kind: 'item', label: 'Pauses with game', checked: bus.pausesWithGame,
-      title: 'Its sounds pause while the game is paused (a pause menu\'s music keeps going on a bus without it).',
-      onSelect: () => editBus(bus.id, 'Pauses with game', b => { b.pausesWithGame = !b.pausesWithGame }) },
+    { kind: 'item', label: 'Pauses with application', checked: bus.pausesWithApp,
+      title: 'Its sounds pause while the application is paused (a pause menu\'s music keeps going on a bus without it).',
+      onSelect: () => editBus(bus.id, 'Pauses with application', b => { b.pausesWithApp = !b.pausesWithApp }) },
     ...(!isBuiltinBus(bus.id) ? [
       { kind: 'separator' as const },
       { kind: 'item' as const, label: 'Delete', danger: true, onSelect: () => removeBus(bus.id),

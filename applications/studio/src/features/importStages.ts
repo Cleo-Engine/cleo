@@ -51,3 +51,15 @@ export const AUDIO_IMPORT_STAGES: Record<AudioImportStage, { label: string; prog
   failed:  { label: 'Failed',             progress: 1,    status: 'failed'  },
   skipped: { label: 'Skipped',            progress: 1,    status: 'skipped' },
 };
+
+/** Stages a scan import walks each file through (scans/useScanImport.ts): read, reviewed, built, stored. */
+export type ScanImportStage = 'reading' | 'review' | 'building' | 'saving' | 'done' | 'failed' | 'skipped';
+export const SCAN_IMPORT_STAGES: Record<ScanImportStage, { label: string; progress: number; status: StepStatus }> = {
+  reading:  { label: 'Reading the file',   progress: 0.05, status: 'running' },
+  review:   { label: 'Waiting for you',    progress: 0.3,  status: 'paused'  },
+  building: { label: 'Building',           progress: 0.35, status: 'running' },
+  saving:   { label: 'Saving to library',  progress: 0.95, status: 'running' },
+  done:     { label: 'Imported',           progress: 1,    status: 'done'    },
+  failed:   { label: 'Failed',             progress: 1,    status: 'failed'  },
+  skipped:  { label: 'Skipped',            progress: 1,    status: 'skipped' },
+};

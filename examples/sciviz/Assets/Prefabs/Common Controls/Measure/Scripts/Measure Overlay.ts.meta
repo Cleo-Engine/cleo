@@ -1,0 +1,26 @@
+{
+  "cleo": 1,
+  "guid": "a78aa772a7732eb5a4eec8a7c3c776d3",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "a78aa772a7732eb5a4eec8a7c3c776d3",
+    "name": "Measure Overlay",
+    "baseType": "node",
+    "source": {
+      "$file": 1
+    },
+    "kind": "module",
+    "variables": [],
+    "reflect": 3,
+    "prefab": {
+      "id": "cleo.common-controls",
+      "name": "Common Controls",
+      "version": "1.0.0",
+      "key": "a78aa772a7732eb5a4eec8a7c3c776d3",
+      "path": "/Prefabs/Common Controls/Measure/Scripts/Measure Overlay.script",
+      "hash": "113275b9",
+      "installed": "113275b9"
+    }
+  }
+}

@@ -4,7 +4,7 @@ import { assignCopyIds } from './copyIds'
 import { resolveMaterialRefs } from './materials'
 import { resyncScene, type ResyncMaps } from './sceneResync'
 import { extractNodeState } from './projectStorage'
-import { buildGameData } from '../features/publish/buildGameData'
+import { buildAppData } from '../features/publish/buildAppData'
 import { cloneJson } from './templateVariants'
 import { copyBaseJson, isCopyStub } from './templateInstances'
 import type { AssetLibs } from './assetHash'
@@ -47,7 +47,7 @@ export async function normalizeCopy(json: any, ctx: CopyBaseContext): Promise<an
     parseByType(scene.root, copy)
     // Hashes that cannot be compared: nothing hash-gated is rebuilt, everything that always runs does.
     resyncScene(scene, maps, ctx.libs, {}, -1)
-    const data = await buildGameData({ scene, scripts: maps.scripts, scriptAssets: ctx.scriptAssets, useCache: true })
+    const data = await buildAppData({ scene, scripts: maps.scripts, scriptAssets: ctx.scriptAssets, useCache: true })
     return (data.scene?.children ?? []).find((c: any) => c?.id === json.id) ?? null
   } finally {
     scene.dispose()

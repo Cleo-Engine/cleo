@@ -228,8 +228,8 @@ export function planAssetDrop(source: string, offset: number, ctx: CursorContext
     return { edits: [placed.edit], caret: placed.edit.start + placed.caretIn, label: 'Drop template' }
   }
   if (inMethod && asset.kind === 'scene') {
-    const placed = placeExpression(source, offset, `Game.loadScene(${name})`, unit)
-    const edits = withImports(source, { cleo: ['Game'] }, [placed.edit])
+    const placed = placeExpression(source, offset, `App.loadScene(${name})`, unit)
+    const edits = withImports(source, { cleo: ['App'] }, [placed.edit])
     return { edits, caret: shifted(edits, placed.edit.start) + placed.caretIn, label: 'Drop scene' }
   }
   if (inMethod) {

@@ -89,7 +89,7 @@ export default function TilemapLayersPanel() {
                     <span className='text-ui-xs text-muted tabular-nums' title='Tiles painted on this layer'>{l.tileCount}</span>
                     <RowIcon active={!hidden} disabled={!!brush.soloLayerId}
                       title={brush.soloLayerId ? 'Another layer is soloed: end solo to show or hide layers'
-                        : hidden ? 'Hidden in Studio: show it (the game draws it either way)' : 'Hide it in Studio (the game still draws it)'}
+                        : hidden ? 'Hidden in Studio: show it (the application draws it either way)' : 'Hide it in Studio (the application still draws it)'}
                       onClick={() => setLayerHidden(id, !hidden)}>{hidden ? <HiddenIcon /> : <VisibleIcon />}</RowIcon>
                     <RowIcon active={solo} title={solo ? 'End solo' : 'Solo: show only this layer in Studio'}
                       onClick={() => setTilemapBrush({ soloLayerId: solo ? null : id })}><SoloIcon /></RowIcon>
@@ -139,7 +139,7 @@ function LayerSettings({ layer, map, edit }: { layer: TilemapLayer; map: Tilemap
       <PropertyRow label='Name'>
         <NameInput value={layer.cfg.name} onCommit={name => edit('Rename layer', id, l => { l.cfg.name = name })} />
       </PropertyRow>
-      <PropertyRow label='Visible in game'>
+      <PropertyRow label='Visible in application'>
         <Toggle checked={layer.cfg.visible} onChange={v => edit(v ? 'Show layer' : 'Hide layer', id, l => { l.cfg.visible = v })} />
       </PropertyRow>
       <PropertyRow label='Opacity'>

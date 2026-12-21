@@ -172,7 +172,7 @@ Logger.error(message: string, category?: string): void
 Logger.debug(message: string, category?: string): void
 ```
 
-The category is the second argument, and the convention in game code is `'Script'`:
+The category is the second argument, and the convention in application code is `'Script'`:
 
 ```ts
 Logger.log(this.name + ' ready', 'Script')
@@ -205,7 +205,7 @@ Mostly used for save data and embedded assets.
 import { frameStats, sceneStats, physicsStats, aiStats } from 'cleo'
 ```
 
-Read the same numbers Studio's performance HUD shows — handy for an in-game debug overlay. See
+Read the same numbers Studio's performance HUD shows — handy for an in-application debug overlay. See
 [Rendering (editor)](../studio/rendering.md#performance-hud).
 
 ## See also

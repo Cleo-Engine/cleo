@@ -22,7 +22,7 @@ onAnimationFinished(clip: string): void           // a once-clip ended (sprite a
 onDespawn(): void
 onSave(): unknown                                 // what a save keeps of this node (see Saving and loading)
 onRestore(data: unknown): void                    // a save or the scene's memory restored this node
-onReload(): void                                  // its script was saved while the game runs (hot reload)
+onReload(): void                                  // its script was saved while the application runs (hot reload)
 ```
 
 `onRoomEnter` / `onRoomExit` come from a [Camera 2D](../studio/tilemap-2d.md#2d-cameras-and-rooms): when the
@@ -43,7 +43,7 @@ and the frame continues. An `async` hook's rejection is caught too.
 4. `onStart` on every awake node.
 
 A restored node's saved fields and transform are already back before step 1, and `wasRestored` is true on
-it: guard first-time setup in `onStart` with it. See [Saving and loading](save-game.md).
+it: guard first-time setup in `onStart` with it. See [Saving and loading](saves.md).
 
 `onConstruct` replaces a constructor. Use it for anything that must exist before other nodes look
 at this one, including on nodes that have not spawned yet.
@@ -164,7 +164,7 @@ onTrigger(other: Node) {
 
 ## Timers
 
-Game-time, pause-aware, and cancelled when their node despawns.
+Application-time, pause-aware, and cancelled when their node despawns.
 
 ```ts
 wait(seconds: number): Promise<void>
@@ -186,7 +186,7 @@ async onStart() {
 
 ### `every` versus a self-rescheduling `after`
 
-`every` fixes its period when it is scheduled. If the interval is itself a function of game state —
+`every` fixes its period when it is scheduled. If the interval is itself a function of application state —
 a difficulty curve, say — you want `after` that reschedules itself, because that re-reads the curve
 on every tick:
 
@@ -214,8 +214,8 @@ scheduling the moment that thing died. Give it its own node at the scene root.
 
 ## Pausing
 
-`Game.pause()` / `Game.resume()` / `Game.togglePause()` stop `onUpdate`, physics and timers.
-`Game.time` counts **unpaused** milliseconds.
+`App.pause()` / `App.resume()` / `App.togglePause()` stop `onUpdate`, physics and timers.
+`App.time` counts **unpaused** milliseconds.
 
 Some things deliberately keep working while paused so a pause menu can function: UI layout still
 solves, and a UI button still responds. A progress bar's smoothing freezes, because it advances in
@@ -225,12 +225,12 @@ solves, and a UI button still responds. A progress bar's smoothing freezes, beca
 
 Each node has a **process mode** (`node.processMode`, the **While paused** row in Studio's Node Information) that
 decides whether it runs (its `onUpdate`, its actions and `@onHold`/`@onTap`, its `after`/`every` timers and
-`@every`, a controller's brain) while the game plays and while it is paused:
+`@every`, a controller's brain) while the application plays and while it is paused:
 
 | Mode | Studio says | Runs |
 |---|---|---|
 | `'inherit'` | As its parent | as the node above it does (the default; a scene's root runs as `'pausable'`) |
-| `'pausable'` | Stops | while the game plays, not while paused |
+| `'pausable'` | Stops | while the application plays, not while paused |
 | `'whenPaused'` | Only runs while paused | only while paused: a pause menu |
 | `'always'` | Keeps running | either way: a menu that also opens the pause, a clock, a music director |
 | `'disabled'` | Never runs | never |
@@ -241,7 +241,7 @@ while paused whatever a node's mode. `node.effectiveProcessMode` is the mode it 
 ```ts
 export default class PauseMenuNode extends UIPanelNode {
   onStart() { this.processMode = 'always' }        // or set it in Studio
-  @onAction('Pause') toggle() { Game.togglePause(); this.visible = Game.isPaused }
+  @onAction('Pause') toggle() { App.togglePause(); this.visible = App.isPaused }
 }
 ```
 
@@ -249,25 +249,25 @@ A late update (`this.scene.addLateUpdate`) also runs every frame, paused or not.
 
 ## Time scale and hit-stop
 
-`Game.timeScale` sets how fast game time runs: 1 is real time, 0.5 half speed, 0 stops the
+`App.timeScale` sets how fast application time runs: 1 is real time, 0.5 half speed, 0 stops the
 simulation while scripts keep getting `onUpdate` with a delta of 0. It scales everything that
-simulates: physics, timers, `onUpdate`'s delta, `Game.time`, animators, particles, cloth and AI. It
+simulates: physics, timers, `onUpdate`'s delta, `App.time`, animators, particles, cloth and AI. It
 resets to 1 when a scene loads.
 
-`Game.slowMotion(scale, seconds)` runs at `scale` for `seconds` of **real** time and then eases back.
-`Game.hitStop(seconds = 0.08, scale = 0.2)` is the short version for impacts: when a blow lands, game
+`App.slowMotion(scale, seconds)` runs at `scale` for `seconds` of **real** time and then eases back.
+`App.hitStop(seconds = 0.08, scale = 0.2)` is the short version for impacts: when a blow lands, application
 time drops to a fifth for a moment, so the hit reads as heavy without the stutter of a full freeze.
 A hit-stop always holds at least two frames, so it still shows on a slow machine where 0.08 s is a
-single frame. Overlapping calls keep the slower scale and the later end. `Game.clearSlowMotion()` ends
+single frame. Overlapping calls keep the slower scale and the later end. `App.clearSlowMotion()` ends
 one early.
 
 ```ts
 onHitLanded(heavy: boolean) {
-  Game.hitStop(heavy ? 0.12 : 0.07)
+  App.hitStop(heavy ? 0.12 : 0.07)
 }
 ```
 
-Some things keep real time on purpose, so the game stays responsive through a hit-stop:
+Some things keep real time on purpose, so the application stays responsive through a hit-stop:
 
 | Real time | Why |
 |---|---|
@@ -277,12 +277,12 @@ Some things keep real time on purpose, so the game stays responsive through a hi
 | Render effects | Foliage wind, clouds, water ripples and shader `u_time` run on the wall clock. |
 | Audio | Sounds play at normal pitch and speed. |
 
-`Game.effectiveTimeScale` is the scale the last frame ran at (the time scale times any slow motion),
-and `Game.unscaledDelta` its real delta. A late update gets both deltas: `(delta, unscaledDelta)`.
+`App.effectiveTimeScale` is the scale the last frame ran at (the time scale times any slow motion),
+and `App.unscaledDelta` its real delta. A late update gets both deltas: `(delta, unscaledDelta)`.
 
 ## Hot reload
 
-Saving a script while the game runs puts the new version on every node running it, at once and without a
+Saving a script while the application runs puts the new version on every node running it, at once and without a
 restart. This works in Play, in a window started with **Play in window**, and when the script is saved from
 VS Code. Each node keeps what it has:
 
@@ -292,7 +292,7 @@ VS Code. Each node keeps what it has:
 - **Methods and hooks** are the new version's from the next call. A method the new version dropped is gone.
 - **Decorators** (`@onEvent`, `@every`, `@onAction`, `@onHold`...) are bound again from the new version, and an
   `@every` timer starts its count over.
-- **Copies spawned later** from a template run the new version, and so do the scenes the game loads after.
+- **Copies spawned later** from a template run the new version, and so do the scenes the application loads after.
 
 `onReload()` runs on each node once its new version is on it. Use it to redo what `onStart` set up from
 fields the new version reads differently:
@@ -310,4 +310,4 @@ reported in the Console, and its nodes keep running the version they had. A scri
 
 ## See also
 
-[Node API](node-api.md) · [Scene and game](scene-and-game.md) · [Core concepts](../concepts.md#the-frame)
+[Node API](node-api.md) · [Scene and app](scene-and-app.md) · [Core concepts](../concepts.md#the-frame)

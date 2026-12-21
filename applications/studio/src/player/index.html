@@ -4,23 +4,23 @@
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cleo Game</title>
+    <title>Cleo App</title>
     <style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
-        #game-viewport { position: absolute; inset: 0; width: 100%; height: 100%; }
+        #app-viewport { position: absolute; inset: 0; width: 100%; height: 100%; }
         #ui-root { position: absolute; inset: 0; pointer-events: none; }
         #cleo-error { position: absolute; inset: 0; margin: 0; color: #ff6b6b; background: #111; font-family: monospace; font-size: 13px; padding: 16px; white-space: pre-wrap; overflow: auto; z-index: 9999; }
     </style>
-    <!-- The start-up screen's styles and window.CLEO_GAME_INFO (the game's name, version and splash settings):
+    <!-- The start-up screen's styles and window.CLEO_APP_INFO (the game's name, version and splash settings):
          written by the player's build with Cleo's defaults (vite.player.config.ts) and again by Publish for each
          game (src/core/screens/cleoPage.ts). The screen itself is #cleo-loading below. -->
     <!--CLEO_SPLASH_HEAD--><!--/CLEO_SPLASH_HEAD-->
-    <!-- Per-game scripts (real functions, populated at publish). Deferred so it runs before game.js
+    <!-- Per-game scripts (real functions, populated at publish). Deferred so it runs before app.js
          but after the DOM parses: a deferred classic script and a module script run in document order. -->
-    <script defer src="game.scripts.js"></script>
+    <script defer src="app.scripts.js"></script>
 </head>
 <body>
-    <div id="game-viewport"></div>
+    <div id="app-viewport"></div>
     <div id="ui-root"></div>
     <!-- Up until the first frames run smoothly. The first launch on a machine compiles every shader with an empty GPU
          cache, which can hold the main thread for tens of seconds: without this the window is just black. The logo's
@@ -29,24 +29,24 @@
     <!--CLEO_SPLASH--><div id="cleo-loading" class="cleo-screen">Loading…</div><!--/CLEO_SPLASH-->
     <!-- Written here rather than injected: this file is copied verbatim by vite.player.config.ts, and
          publishing adds a <link rel="modulepreload"> per chunk the game ships (CLEO_PRELOADS).
-         game.js is an ES module that loads the rest of the engine in chunks. A page opened from file://
+         app.js is an ES module that loads the rest of the engine in chunks. A page opened from file://
          cannot load modules (the opaque origin blocks them, with nothing on screen), so this classic
-         script says so first; a web build is served over HTTP, a desktop build over game://. -->
+         script says so first; a web build is served over HTTP, a desktop build over app://. -->
     <script>
         if (location.protocol === 'file:') {
             var pre = document.createElement('pre');
             pre.id = 'cleo-error';
             pre.textContent = 'This web build must be served over HTTP.\n' +
-                'Browsers do not run a game opened directly from its folder (file://).\n\n' +
+                'Browsers do not run an application opened directly from its folder (file://).\n\n' +
                 'Run one of these inside this folder, then open the URL it prints:\n' +
                 '    npx http-server .\n' +
                 '    python -m http.server\n\n' +
-                'Tip: to get a double-click game instead, use Publish → Desktop in Studio.';
+                'Tip: to get a double-click application instead, use Publish → Desktop in Studio.';
             document.body.appendChild(pre);
             document.getElementById('cleo-loading').remove();
         }
     </script>
     <!--CLEO_PRELOADS-->
-    <script type="module" src="game.js"></script>
+    <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -72,10 +72,10 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32,
         axisU = side;
         axisV = axis;
     } else if (alignment == 0 && u_draw.u_views.x > 0.5) {
-        // A multi-view flipbook (particles/particleViews.ts): the quad faces the eye, upright, in the EFFECT's frame
+        // A multi-view flipbook (particles/particleViews.ts): ONE card square to the eye, upright, in the EFFECT's frame
         // -- world +Y up, the emitter's +Z (level) as the front view's axis, turned by this particle's random yaw --
-        // and each corner is reprojected into the views round the camera. Its own rotation does not apply: the
-        // views are what turn.
+        // and the views round the camera blended on it, each at the card's own uv turned to its image axes. Its own
+        // rotation does not apply: the views are what turn.
         var front = vec3<f32>(u_draw.u_emitter[2].x, 0.0, u_draw.u_emitter[2].z);
         if (dot(front, front) < 1e-8) { front = vec3<f32>(0.0, 0.0, 1.0); }
         front = normalize(front);
@@ -99,8 +99,8 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32,
         axisV = ex * qu.x + ey * qu.y + ez * qu.z;
         normal = eyeDir;
         let pick = particleViewsPick(toEye);
-        out.viewUv01 = vec4<f32>(particleViewUv(pick.ids.x, q, toEye, half), particleViewUv(pick.ids.y, q, toEye, half));
-        out.viewUv23 = vec4<f32>(particleViewUv(pick.ids.z, q, toEye, half), particleViewUv(pick.ids.w, q, toEye, half));
+        out.viewUv01 = vec4<f32>(particleViewCardUv(pick.ids.x, q, toEye, qr, half), particleViewCardUv(pick.ids.y, q, toEye, qr, half));
+        out.viewUv23 = vec4<f32>(particleViewCardUv(pick.ids.z, q, toEye, qr, half), vec2<f32>(0.5));
         let frame = particleFrame(look);
         let frames = max(1.0, u_draw.u_flipbook.z);
         out.viewCells = pick.ids * frames + vec4<f32>(frame.x);
@@ -122,7 +122,9 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32,
         let s = sin(look.rotation);
         // Its tiles' shape (u_viewport.z, width over height): the longer side is the particle's size.
         let aspect = select(1.0, u_draw.u_viewport.z, u_draw.u_viewport.z > 0.0);
-        let shaped = vec2<f32>(corner.x * min(1.0, aspect), corner.y / max(1.0, aspect));
+        // Turned about its pivot: the tile point the particle stands for (u_pivot), the middle unless set.
+        let pivoted = corner + u_draw.u_pivot.xy;
+        let shaped = vec2<f32>(pivoted.x * min(1.0, aspect), pivoted.y / max(1.0, aspect));
         let rotated = vec2<f32>(shaped.x * c - shaped.y * s, shaped.x * s + shaped.y * c);
         offset = (right * rotated.x + up * rotated.y) * half;
         // u runs along (c, s) in the plane, v along (-s, c).

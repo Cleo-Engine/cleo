@@ -1,4 +1,5 @@
 import type { LightProbeNode } from '../../core/scene/nodes/lightProbeNode';
+import { sunDiscHorizonY } from '../sunDiscHorizon';
 import { mat4 } from 'gl-matrix';
 import { Camera } from '../../core/camera';
 import { authoring } from '../../core/eventBus';
@@ -207,6 +208,9 @@ export class SkyPasses {
         // would render every untextured object invisible rather than merely unmapped.
         this._bindGroups.fallbackTexture = new Texture({ mipMap: false });
         this._bindGroups.fallbackTexture.createFromData(new Uint8Array([255, 255, 255, 255]), 1, 1);
+        // Black: a slot naming a video's picture (`video:<id>`) that no Video node is playing is a screen that is off.
+        this._bindGroups.fallbackBlack = new Texture({ mipMap: false });
+        this._bindGroups.fallbackBlack.createFromData(new Uint8Array([0, 0, 0, 255]), 1, 1);
     }
 
     private _renderBRDFLUT(): void {
@@ -385,10 +389,23 @@ export class SkyPasses {
         const skybox = scene.skybox as SkyboxNode | null;
         if (skybox) {
             if (!skybox.initialized) skybox.initializeSkybox();
-            if (skybox.skybox.texture) return { cube: skybox.skybox.texture, linear: false };
+            const cube = this.skyboxCube(skybox);
+            if (cube) return { cube, linear: false };
         }
         if (scene.environmentMap) return { cube: scene.environmentMap, linear: false };
         return null;
+    }
+
+    /**
+     * The cube a Skybox node shows now: its panorama's, wrapped by {@link panoramas} (the renderer has it ready before
+     * any pass, Renderer._ensurePackedTextures), else its six faces; null when it has neither yet (a panorama still
+     * reading, and no faces). A panorama's cube holds what its image holds, sRGB as authored, as its faces do.
+     */
+    public skyboxCube(node: SkyboxNode): Texture | null {
+        const id = node.shownPanoramaId;
+        const wrapped = id ? this.panoramas.cube(id) : null;
+        if (wrapped) return wrapped;
+        return node.hasFaces ? node.skybox.texture : null;
     }
 
     // Re-derive the sky light's spherical harmonics when the sky changes. Rides the sky's own re-bake
@@ -468,7 +485,7 @@ export class SkyPasses {
         this._shaderManager.setUniform('u_level', 0);
         this._passes.drawFullscreenAndEnd(pass);
 
-        // Restored before the await, for the same reason `renderProbePreview` does it: a game-loop
+        // Restored before the await, for the same reason `renderProbePreview` does it: an application-loop
         // frame that lands while this is suspended must find the live viewport, not the 32x16 one.
         this._passes.setViewport(this._host.renderWidth, this._host.renderHeight);
 
@@ -564,12 +581,11 @@ export class SkyPasses {
     public atmosphereSunDir(scene: Scene, node: SkyAtmosphereNode): [number, number, number] {
         let s: [number, number, number] = [node.sunDirection[0], node.sunDirection[1], node.sunDirection[2]];
         if (node.useSceneSun) {
-            for (const light of scene.lights) {
-                if (light.type === 'directional') {
-                    const f = light.worldForward; // light travels along +forward, so the sun is at -forward
-                    s = [-f[0], -f[1], -f[2]];
-                    break;
-                }
+            // The sky's sun (render/viewSun.ts), whichever sun a view is lit by.
+            const light = this._lighting.skySunOf(scene);
+            if (light) {
+                const f = light.worldForward; // light travels along +forward, so the sun is at -forward
+                s = [-f[0], -f[1], -f[2]];
             }
         }
         const len = Math.hypot(s[0], s[1], s[2]) || 1;
@@ -577,19 +593,17 @@ export class SkyPasses {
     }
 
     /**
-     * Sun direction + screen-space UV + visibility fade for the scene's sun: the first directional
-     * light (negated travel direction), else the SkyAtmosphere sun. `visible` is 0 when there is no
+     * Sun direction + screen-space UV + visibility fade for the view's sun (render/viewSun.ts; negated travel
+     * direction), else the SkyAtmosphere sun. `visible` is 0 when there is no
      * sun or it is behind the camera, fading to 0 as it leaves the viewport. Shared by the god-rays
      * pass and the camera's screen-space material passes (u_sunDir/u_sunUV/u_sunVisible).
      */
     public sunScreenInfo(scene: Scene): { dir: [number, number, number], uv: [number, number], visible: number } {
         let dir: [number, number, number] | null = null;
-        for (const light of scene.lights) {
-            if (light.type === 'directional') {
-                const f = this._lighting.dirOf(light); // light travels along +forward, so the sun is at -forward
-                dir = [-f[0], -f[1], -f[2]];
-                break;
-            }
+        const sun = this._lighting.viewSunOf(scene);
+        if (sun) {
+            const f = this._lighting.dirOf(sun); // light travels along +forward, so the sun is at -forward
+            dir = [-f[0], -f[1], -f[2]];
         }
         if (!dir && scene.skyAtmosphere) dir = this.atmosphereSunDir(scene, scene.skyAtmosphere);
         if (!dir) return { dir: [0, 0, 0], uv: [0, 0], visible: 0 };
@@ -674,9 +688,8 @@ export class SkyPasses {
      */
     public sceneSunIlluminance(scene: Scene, node: SkyAtmosphereNode): number | null {
         if (!node.useSceneSun) return null;
-        for (const light of scene.lights)
-            if (light.type === 'directional') return (light.light as DirectionalLight).internalIntensity;
-        return null;
+        const light = this._lighting.skySunOf(scene);
+        return light ? (light.light as DirectionalLight).internalIntensity : null;
     }
 
     /** The moon-to-sun ratio the night sky is drawn at, as of the last `updateSkyAtmosphere`. */
@@ -691,11 +704,8 @@ export class SkyPasses {
         if (node.usesLegacyMoonRatio) return node.moonlightIntensity;
         let sunLux = REFERENCE_ILLUMINANCE;
         if (node.useSceneSun) {
-            for (const light of scene.lights) {
-                if (light.type !== 'directional') continue;
-                sunLux = (light.light as DirectionalLight).internalIntensity * REFERENCE_ILLUMINANCE;
-                break;
-            }
+            const light = this._lighting.skySunOf(scene);
+            if (light) sunLux = (light.light as DirectionalLight).internalIntensity * REFERENCE_ILLUMINANCE;
         }
         return sunLux > 0 ? node.moonLux(sunLux) / sunLux : 0;
     }
@@ -888,9 +898,8 @@ export class SkyPasses {
             this._shaderManager.setUniform('u_sunDiscCos', sunDisc.cosRadius);
             this._shaderManager.setUniform('u_sunDiscRadiance', sunDisc.radiance);
             // Where the bake's viewer, 1 m above the planet, starts seeing the ground: the disc stops there as
-            // the baked one did (`viewHitsGround` in skyAtmosphere.wgsl). Never below the horizon of a tiny planet.
-            const r = Math.max(planetRadius, 1);
-            this._shaderManager.setUniform('u_sunDiscHorizonY', -Math.sqrt(2 * r + 1) / (r + 1));
+            // the baked one did, and as the clouds stop theirs.
+            this._shaderManager.setUniform('u_sunDiscHorizonY', sunDiscHorizonY(planetRadius));
         }
         pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [cubemap]));
         this._passes.recordDraw(pass, mesh, 0, 0);
@@ -922,14 +931,16 @@ export class SkyPasses {
         if (scene.skybox) {
             const node = scene.skybox as SkyboxNode;
             if (!node.initialized) node.initializeSkybox();
-            this._drawSky(pass, node.skybox.texture, node.skybox.mesh, camera.viewMatrix, proj, false);
+            const cube = this.skyboxCube(node);
+            if (!cube) return false;
+            this._drawSky(pass, cube, node.skybox.mesh, camera.viewMatrix, proj, false);
             return true;
         }
         return false;
     }
 
     // ---- Cloud sky bake ----------------------------------------------------------------------------
-    // With `bakeIntoSky`, play mode (and a published game) does not raymarch the clouds every frame:
+    // With `bakeIntoSky`, play mode (and a published application) does not raymarch the clouds every frame:
     // they are painted once over a copy of the atmosphere, into a cubemap that is then drawn, fogged
     // with and projected into the sky light exactly like the atmosphere's own. The bake is redone at
     // load rather than saved, so it costs the project nothing; a moving sun re-bakes it a face a frame.

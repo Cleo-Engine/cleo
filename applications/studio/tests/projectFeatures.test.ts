@@ -72,8 +72,8 @@ describe('where a feature shows in Studio', () => {
 });
 
 describe('experimental features', () => {
-  it('flags only water and cloth, as a label: they stay on by default and keep their Add items', () => {
-    expect(FEATURES.filter(f => f.experimental).map(f => f.id)).toEqual(['water', 'cloth']);
+  it('flags only water, cloth and video, as a label: they stay on by default and keep their Add items', () => {
+    expect(FEATURES.filter(f => f.experimental).map(f => f.id)).toEqual(['water', 'cloth', 'video']);
     expect(enabledFeatures([]).has('water')).toBe(true);
     expect(experimentalFeatureOfAddItem('waterVolume')?.id).toBe('water');
     expect(experimentalFeatureOfAddItem('cube')).toBeUndefined();
@@ -119,7 +119,7 @@ describe('the feature checklist', () => {
 
   it('weighs each feature from the player build', () => {
     const build: PlayerBuild = {
-      contract: 0, builtAt: '', entry: 'game.js', worker: 'w.js', core: ['game.js'], coreBytes: 1000,
+      contract: 0, builtAt: '', entry: 'app.js', worker: 'w.js', core: ['app.js'], coreBytes: 1000,
       features: { 'physics-rapier': { files: ['r.js'], bytes: 400, deps: [] } },
       shaders: { file: 'shaders.json', bytes: 0, modules: {
         'wgsl/ssr.wgsl': { bytes: 300, glslBytes: 100 },
@@ -166,7 +166,7 @@ describe('the built-in addons', () => {
 
   it('shows the official mark of the service an addon is built on, and only then', () => {
     const withLogo = BUILT_IN_ADDONS.filter(a => a.logo).map(a => a.id).sort();
-    expect(withLogo).toEqual(['ambientcg', 'claude-code', 'poly-haven', 'sketchfab']);
+    expect(withLogo).toEqual(['ambientcg', 'claude-code', 'codex', 'poly-haven', 'sketchfab']);
     // The vendors' own files, unaltered: a symbol (no wordmark) in the vendor's colours, and nothing that runs or fetches.
     // Each lives in its addon's own folder (src/addons/<addon>/logo.*).
     for (const [file, colour] of [['polyHaven/logo.svg', '#3abbd9'], ['sketchfab/logo.svg', '#1faad8']]) {

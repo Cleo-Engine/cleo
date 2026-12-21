@@ -12,7 +12,8 @@ shows pool sizes rather than a live particle count.
 
 **+ Add ▸ Particle System** in the Assets panel creates a `.vfx` and opens it. You can also add a
 **Particle System** node from **Add ▸ Effects** in a scene, then use **Create asset from this effect**
-on its inspector slot.
+on its inspector slot. A [Sprite Effect](sprite-effects.md) (a baked flipbook played in place) makes one with
+**New particle system from it**: its flipbook emitted as many puffs, lit as the effect is.
 
 ## The particle editor
 
@@ -113,7 +114,7 @@ and writes the particle through `p`: `(*p).position`, `velocity`, `age`, `lifeti
 `(*p).lifetime = 0.0` to kill a particle.
 
 Press **Compile** (Ctrl+Enter). Code runs only after a successful compile of exactly that text; until
-then the emitter runs without it. Compile also produces the WebGL2 version, so a published game never
+then the emitter runs without it. Compile also produces the WebGL2 version, so a published application never
 needs the shader compiler.
 
 ## Rendering
@@ -133,7 +134,7 @@ so one effect can mix additive sparks with alpha-blended smoke.
 | **Translucency** | Lit only. Light passing through the particle, as a leaf's: it glows when the sun or the strongest local light is behind it, tinted by the particle's colour, and looks faint from the side. 0 off, 1 a leaf. |
 | **Near fade** | Fades particles out this many metres from the camera or nearer, so one passing the lens never fills the view (rain, snow, dust). 0 is off. |
 | **Brightness** | Multiplies the colour's luminance (and, on a lit emitter, the lit result). |
-| **Lit** | Shaded by the scene's light, as surfaces are: the sky and scene ambient, the sun (or the moon at night) with its shadows, and every point and spot light reaching each pixel, half-Lambert so thin smoke is never black on its far side. A big puff lit by a lamp inside it never shows an orb: the light is kept a puff's radius away. Off, the emitter is emissive: it glows at its colour's luminance. In a 2D scene, a thumbnail or a capture, the sun's shadow and the lights are not taken per pixel: the effect takes the strongest light at its centre. |
+| **Lit** | Shaded by the scene's light, as surfaces are: the sky and scene ambient, the sun (or the moon at night) with its shadows, and every point and spot light reaching each pixel (through its shadow map, when it casts shadows), half-Lambert so thin smoke is never black on its far side. A big puff lit by a lamp inside it never shows an orb: the light is kept a puff's radius away. Off, the emitter is emissive: it glows at its colour's luminance. In a 2D scene, a thumbnail or a capture, the sun's shadow and the lights are not taken per pixel: the effect takes the strongest light at its centre. |
 | **Shading** | Lit only. **Standard**: a card, with relief if it has a normal map. **Six-way lightmaps**: smoke, mist and dust baked lit from six sides, so the side facing a light glows and the side facing away takes the sky's fill, as a lit sprite's lightmaps do. **Raindrop**: a lens that glints against the light. |
 | **Six-way +** | Six-way shading. A texture cut into the same flipbook cells as the **Texture** (set the flipbook settings after picking it): RGB is the light the particle takes from the right, the top and the back, alpha its coverage. Back is away from the camera. |
 | **Six-way −** | Six-way shading. The other half: RGB is the light from the left, the bottom and the front, alpha what glows by itself. Until both maps are set the effect draws with Standard shading. |
@@ -142,7 +143,7 @@ so one effect can mix additive sparks with alpha-blended smoke.
 | **ORM map** | Lit only. Occlusion (R), roughness (G) and metallic (B), cut like the **Texture**, as a PBR material's ORM map; they multiply **Roughness** and **Metallic** (set those to 1 to take the map as it is). |
 | **Roughness** | Lit only. 0 is a mirror with a tight highlight, 1 matte. Below 1, or with an ORM map or any **Metallic**, the emitter shades as a PBR surface: GGX highlights from the sun and the lights, and the reflection of the light probe containing the effect, or the sky. At the defaults (roughness 1, metallic 0, no ORM map) it shades without a highlight. |
 | **Metallic** | Lit only. 0 for a dielectric, 1 for a metal: no diffuse, and its colour tints what it reflects -- mercury, molten metal, metal shavings. |
-| **Views · Random turn** | A flipbook baked from several views (Cleo Creator's FX bake, **Views around**, **Views from 45°**, **View from the top**). A Face camera billboard shows the views nearest the camera, blended, so a plume seen from above shows its top, not its side lying flat. Each particle turns the views by a random angle within this many degrees, so a cloud of plumes is not one plume repeated. Other alignments show the first view. |
+| **Views · Random turn** | A flipbook baked from every angle (Cleo Creator's FX bake, **Views**). A Face camera billboard is one card facing the camera, showing the three views nearest it blended, as an octahedral impostor does (from below, its side), so a plume seen from above shows its top, not its side lying flat. Each particle turns the views by a random angle within this many degrees, so a cloud of plumes is not one plume repeated. The views are lined up on the bake's `anchor` (where its body sits), when it has one. Other alignments show the first view. |
 | **Sort particles** | Back to front on the GPU every frame, which fixes dark fringes where alpha puffs overlap and costs a few passes. Alpha blending only; up to 65,536 particles. |
 | **Sorting order** | Draw order between emitters — higher draws later, on top — and the sorting band in 2D scenes. |
 
@@ -206,7 +207,7 @@ It takes the colour and the flicker of the light the effect follows. 0, the defa
 | **Tint** | Multiplies every particle's colour, alpha included. |
 
 **Effect** — the `.vfx` asset the node plays, with ✎ into the particle editor. Linking one copies it
-onto the node, so the effect still plays where the library is not around (a published game ships
+onto the node, so the effect still plays where the library is not around (a published application ships
 none); ✕ unlinks without changing what plays. A node always holds an effect — a new one starts with
 the default emitter — so with no asset linked it offers **Create asset from this effect**, which makes
 the copy a library asset, links it and opens it. Emitters are edited only on an asset. Drag a particle

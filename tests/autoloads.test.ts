@@ -3,13 +3,13 @@ import { Node } from '../src/core/scene/nodes/node';
 import { Scene } from '../src/core/scene/scene';
 import { registerTemplates } from '../src/core/scene/templates';
 import { bringAutoloads, clearAutoloads, hasAutoloads, autoloadNode, autoloadNodes } from '../src/core/scene/autoloads';
-import { Game } from '../src/core/game';
+import { App } from '../src/core/app';
 import { stableHexId } from '../src/core/math';
 import { Logger } from '../src/core/logger';
 import '../src/cleo';
 
-// Autoloads: templates a game makes once, when it starts, and carries alive into every scene after. The same nodes
-// move: their state, timers and input routing with them, and they neither start nor spawn again.
+// Autoloads: templates an application makes once, when it starts, and carries alive into every scene after. The same
+// nodes move: their state, timers and input routing with them, and they neither start nor spawn again.
 
 const music = { id: 'tpl-music', name: 'Music', node: { id: 'm-root', name: 'Music', type: 'node', children: [
     { id: 'm-deck', name: 'Deck', type: 'node', children: [] },
@@ -30,7 +30,7 @@ describe('autoloads', () => {
             expect(m.parent).toBe(scene.root);
             expect(m.id).toBe(stableHexId('autoload/tpl-music/m-root'));
             expect(m.children[0].id).toBe(stableHexId('autoload/tpl-music/m-deck'));
-            expect(Game.autoload('tpl-quests')).toBe(autoloadNode('Quest Log'));
+            expect(App.autoload('tpl-quests')).toBe(autoloadNode('Quest Log'));
         } finally { scene.dispose(); }
     });
 

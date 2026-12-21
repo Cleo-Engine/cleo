@@ -6,15 +6,15 @@ import { renderNow, renderClockOverridden } from './renderClock';
 /**
  * The renderer's effects clock and the frame's wind: `windTime`/`windDelta` on the FrameView, which the foliage, the
  * clouds, the fog, light flicker, water ripples, custom materials' `u_time`, the precipitation and the particles all
- * read, and the scene's wind field captured once per frame. Core: every game has it, whichever optional features it
- * was built with (the foliage that once owned it belongs to the landscape feature).
+ * read, and the scene's wind field captured once per frame. Core: every application has it, whichever optional features
+ * it was built with (the foliage that once owned it belongs to the landscape feature).
  */
 export class WindClock {
     private _windClock = -1;
 
     /** See RenderSettings.effectsFollowTimeScale. */
     public effectsFollowTimeScale = false;
-    /** The game's time scale this frame (Renderer.setEffectsTimeScale): the clock's rate while effects follow it. */
+    /** The application's time scale this frame (Renderer.setEffectsTimeScale): the clock's rate while effects follow it. */
     public effectsTimeScale = 1;
 
     /**
@@ -28,8 +28,8 @@ export class WindClock {
 
     /**
      * Advance the render clock (`windTime`) by the render clock's frame delta (renderClock.ts: the wall clock, or a
-     * movie's), clamped against a backgrounded tab, and scaled by the game's time scale when effects follow it: at
-     * time ×2 the grass sways, the clouds drift and the rain falls twice as fast, a time-lapse rather than only the
+     * movie's), clamped against a backgrounded tab, and scaled by the application's time scale when effects follow it:
+     * at time ×2 the grass sways, the clouds drift and the rain falls twice as fast, a time-lapse rather than only the
      * sun moving faster.
      */
     public advanceWindTime(): void {
@@ -43,6 +43,10 @@ export class WindClock {
         this._view.windTimePrev = this._view.windTime;
         this._view.windTime += dt;
         this._view.windDelta = dt;
+        if (wall > 0) {
+            const prev = this._view.frameSeconds;
+            this._view.frameSeconds = renderClockOverridden() || !(prev > 0) ? wall : prev + (wall - prev) * 0.2;
+        }
         windFieldClock.time = this._view.windTime;
     }
 

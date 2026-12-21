@@ -87,20 +87,44 @@ export type ModelImportDecision = {
 
 /** A bone the mapping table lists in a target-joint dropdown: its node index and display name. */
 export type RetargetBoneOption = { node: number; name: string };
-// Animation clips parsed from a file, each with a compatibility report vs the target skeleton, plus the
-// bone mapping (retarget) the user can inspect and correct — all awaiting review in the import modal.
-export type PendingAnimationImportView = {
-  fileName: string;
-  /** `animatedNodes` are the source bones THIS clip drives, so the modal can recount matched/missing
-   *  against the edited mapping. */
-  clips: { name: string; report: AnimationCompatibility; animatedNodes: number[] }[];
-  /** The source→target bone mapping the reports were computed from. Edited in the modal. */
+/**
+ * Where an import group's clips are stored (utils/animationImportBatch.ts): on a skeleton asset the project already has
+ * that holds their bones, on a new skeleton asset made from theirs, or retargeted now onto the character's skeleton.
+ */
+export type AnimationImportDestination =
+  | { kind: 'existing'; rigId: string; rigName: string }
+  | { kind: 'new'; name: string }
+  | { kind: 'bake' };
+
+/**
+ * The files of a batch that share one skeleton, awaiting review: their clips, already moved onto the group's skeleton,
+ * each with a compatibility report against the character's, and the one bone mapping they share.
+ */
+export type AnimationImportGroupView = {
+  /** The files in the group, by name. */
+  files: string[];
+  /** `file` is which of them the clip came from. `animatedNodes` are the group-skeleton bones THIS clip drives, so
+   *  the modal can recount matched/missing against the edited mapping. */
+  clips: { file: string; name: string; report: AnimationCompatibility; animatedNodes: number[] }[];
+  /** The group-skeleton→character bone mapping the reports were computed from. Edited in the modal. */
   mapping: BoneMapping;
-  /** Source bones the clips animate (the mapping's left column), and every target joint (the dropdowns). */
+  /** Group bones the clips animate (the mapping's left column). */
   sourceBones: RetargetBoneOption[];
-  targetBones: RetargetBoneOption[];
-  /** Both skeletons, for the bone mapper's side-by-side view. */
+  /** The group's skeleton, for the bone mapper's side-by-side view. */
   sourceSkin: Skin;
+  /** Where the clips can go, and where they go unless changed (one of `destinations`). */
+  destinations: AnimationImportDestination[];
+  destination: AnimationImportDestination;
+};
+
+// A batch of animation files awaiting one review: grouped by skeleton (see AnimationImportGroupView), against the
+// character they are being imported onto.
+export type PendingAnimationImportView = {
+  /** Every file of the batch that parsed, by name. */
+  files: string[];
+  groups: AnimationImportGroupView[];
+  /** Every joint of the character (the dropdowns), and its skeleton, for the bone mapper. */
+  targetBones: RetargetBoneOption[];
   targetSkin: Skin;
   /** The character the clips are being imported onto. */
   targetName: string;
@@ -108,7 +132,8 @@ export type PendingAnimationImportView = {
 /** The rig picker's data: which skinned models the animation could be retargeted onto. */
 export type PendingRigPickView = { fileName: string; models: { id: string; name: string }[] };
 
-export type AnimationImportDecision = {
+/** What the review decided for one group, parallel to {@link PendingAnimationImportView.groups}. */
+export type AnimationImportGroupDecision = {
   include: boolean[];
   mapping: BoneMapping;
   /**
@@ -116,7 +141,11 @@ export type AnimationImportDecision = {
    * Rename HERE: a later rename rewrites state-machine references but not Animation Field samples.
    */
   names?: string[];
+  /** Where the group's clips are stored; a new skeleton carries the name typed for it. */
+  destination: AnimationImportDestination;
 };
+
+export type AnimationImportDecision = { groups: AnimationImportGroupDecision[] };
 
 export type { ShapeDescription } from '@cleo/app-kit/gizmo/shapeDescription';
 
@@ -127,7 +156,7 @@ export type { ShapeDescription } from '@cleo/app-kit/gizmo/shapeDescription';
 export const EDITOR_CLEAR_COLOR: [number, number, number, number] = [0.68, 0.80, 0.90, 1.0];
 export const LEGACY_CLEAR_COLOR = [0.65, 0.65, 0.71];
 
-export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'animOverview' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face';
+export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'animOverview' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face' | 'spriteEffect' | 'motionDatabase';
 
 /**
  * Whether a mode paints the 3D viewport, or replaces it with a full-panel editor of its own; the
@@ -148,6 +177,7 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   stateMachine: true,    // the character, beside the graph's own dock panel (animGraph)
   animation: true,       // the clip player plays the clip on a character of its rig
   animationField: true,  // the blend-space plot is translucent over the 3D preview
+  motionDatabase: true,  // the character, driven over the ground
   model: true,
   script: false,         // ScriptTabView fills the panel
   tileset: false,        // TilesetTabView fills the panel
@@ -163,6 +193,7 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   dialogue: false,       // the lines and the selected one's voice fill the panel
   spriteAnim: false,     // the preview, frames and state graph fill the panel
   face: true,            // a character the face is tried on
+  spriteEffect: true,    // the effect plays in a staging scene over a ground plane
 };
 
 /**
@@ -185,6 +216,7 @@ export const MODE_SHOWS_SCENE_HELPERS: Record<EditorMode, boolean> = {
   stateMachine: false,
   animation: false,
   animationField: false,
+  motionDatabase: false,
   rig: false,
   animOverview: false,
   script: false,
@@ -199,6 +231,7 @@ export const MODE_SHOWS_SCENE_HELPERS: Record<EditorMode, boolean> = {
   dialogue: false,
   spriteAnim: false,
   face: false,
+  spriteEffect: false,
 };
 
 /**
@@ -221,6 +254,7 @@ export const MODE_SKELETON_OWNER: Record<EditorMode, boolean> = {
   stateMachine: true,
   animation: false,     // the Clips part shows the character; the Skeletons overlay decides its bones
   animationField: false, // likewise the blend space
+  motionDatabase: false,
   rig: true,
   animOverview: false,  // the Overview shows the character, not its bones: the Skeletons overlay decides
   model: false,
@@ -236,6 +270,7 @@ export const MODE_SKELETON_OWNER: Record<EditorMode, boolean> = {
   dialogue: false,
   spriteAnim: false,
   face: false,
+  spriteEffect: false,
 };
 // The gizmo types live with the gizmo math in the app-kit; re-exported so editor code keeps one import.
 export type { GizmoMode, GizmoSpace } from '@cleo/app-kit/gizmo/types';
@@ -244,7 +279,7 @@ export type SavingState = 'idle' | 'saving' | 'saved' | 'error';
 // Browser-style editor tabs. `editorMode` is derived from the active tab (see EngineProvider). The scene
 // tab hosts the open scene asset; the library tabs each own a live edit session (a throwaway Scene in
 // tabRuntimeRef), except 'script' and 'tileset', which own no 3D scene and get no tabRuntimeRef entry.
-export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face';
+export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim' | 'face' | 'spriteEffect' | 'motionDatabase';
 
 /**
  * The Studio mode a library tab puts Studio into. Exhaustive, like `MODE_RENDERS_VIEWPORT` above — a
@@ -261,6 +296,7 @@ export const TAB_EDITOR_MODE: Record<Exclude<TabKind, 'scene'>, EditorMode> = {
   stateMachine: 'stateMachine',
   animation: 'animation',
   animationField: 'animationField',
+  motionDatabase: 'motionDatabase',
   model: 'model',
   script: 'script',
   tileset: 'tileset',
@@ -275,6 +311,7 @@ export const TAB_EDITOR_MODE: Record<Exclude<TabKind, 'scene'>, EditorMode> = {
   dialogue: 'dialogue',
   spriteAnim: 'spriteAnim',
   face: 'face',
+  spriteEffect: 'spriteEffect',
 };
 
 /**
@@ -336,6 +373,7 @@ export const TAB_METERS_EXPOSURE: Record<TabKind, boolean> = {
   stateMachine: false,
   animation: false,
   animationField: false,
+  motionDatabase: false,
   model: false,
   script: false,         // no viewport at all
   tileset: false,        // no viewport at all
@@ -352,6 +390,7 @@ export const TAB_METERS_EXPOSURE: Record<TabKind, boolean> = {
   dialogue: false,       // no viewport at all
   spriteAnim: false,
   face: false,           // no viewport at all
+  spriteEffect: false,
 };
 
 /**
@@ -391,6 +430,7 @@ export const TAB_RUNS_POST_PROCESSING: Record<TabKind, boolean> = {
   stateMachine: false,
   animation: false,
   animationField: false,
+  motionDatabase: false,
   model: false,
   script: false,         // no viewport at all
   tileset: false,        // no viewport at all
@@ -408,6 +448,7 @@ export const TAB_RUNS_POST_PROCESSING: Record<TabKind, boolean> = {
   dialogue: false,
   spriteAnim: false,
   face: false,
+  spriteEffect: true,
 };
 
 /**
@@ -432,6 +473,7 @@ export const TAB_ASSET_KIND: Record<TabKind, AssetKind | null> = {
   stateMachine: null,    // a NODE's state machine, addressed by node id — not a library asset
   animation: 'animation',
   animationField: 'animationField',
+  motionDatabase: 'motionDatabase',
   model: 'model',
   script: 'script',
   tileset: 'tileset',
@@ -446,6 +488,7 @@ export const TAB_ASSET_KIND: Record<TabKind, AssetKind | null> = {
   dialogue: 'dialogue',
   spriteAnim: 'spriteAnim',
   face: 'face',
+  spriteEffect: 'spriteEffect',
 };
 
 /**
@@ -464,6 +507,7 @@ export const KIND_LABEL: Record<TabKind, string> = {
   stateMachine: 'Animator',
   animation: 'Clips',
   animationField: 'Blend space',
+  motionDatabase: 'Motion database',
   model: 'Model',
   script: 'Script',
   tileset: 'Tileset',
@@ -478,6 +522,7 @@ export const KIND_LABEL: Record<TabKind, string> = {
   dialogue: 'Dialogue',
   spriteAnim: 'Sprite animation',
   face: 'Face',
+  spriteEffect: 'Sprite Effect',
 };
 
 // Reactive per-mesh-tab edit state (the tab's Scene itself lives in tabRuntimeRef). levelIds[i] is the
@@ -535,6 +580,7 @@ export interface EditorTab {
    */
   scriptHostTabId?: string | null;
   animationFieldId?: string | null; // animation-field tabs: the edited field asset id
+  motionDatabaseId?: string | null; // motion-database tabs: the edited database asset id
   tilesetId?: string | null; // tileset tabs: the edited tileset asset id
   aiBrainId?: string | null; // aiBrain tabs: the edited AI brain asset id
   rigId?: string | null;     // rig tabs: the edited rig asset id
@@ -553,6 +599,8 @@ export interface EditorTab {
   musicId?: string | null;
   /** Dialogue tabs: the edited `.dialogue` asset id. */
   dialogueId?: string | null;
+  /** Sprite effect tabs: the edited `.spritefx` asset id. */
+  spriteEffectId?: string | null;
   /** Sprite animation tabs: the edited `.spriteanim` asset id. */
   spriteAnimId?: string | null;
   /** Face tabs: the edited `.face` asset id. */

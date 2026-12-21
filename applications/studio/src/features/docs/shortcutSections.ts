@@ -15,6 +15,10 @@ const TILEMAP: ShortcutSection = { title: 'Tilemap mode', page: 'studio/tilemap-
 const TILE_SELECTION: ShortcutSection = { title: 'Selected tiles', page: 'studio/tilemap-2d', anchor: 'selecting-tiles' }
 const SEQUENCER: ShortcutSection = { title: 'Sequencer timeline', page: 'studio/sequencer', anchor: 'timeline-keys' }
 const MUSIC: ShortcutSection = { title: 'Music tab', page: 'studio/music', anchor: 'keys' }
+// The other timelines: the wheel zooms, a right-drag pans and Ctrl + click picks several in every one of them.
+const SOUND: ShortcutSection = { title: 'Sound timeline', page: 'studio/audio', anchor: 'timeline-keys' }
+const DIALOGUE: ShortcutSection = { title: 'Dialogue voice lane', page: 'studio/dialogue', anchor: 'voice-lane-keys' }
+const SPRITE_STRIP: ShortcutSection = { title: 'Sprite animation strip', page: 'studio/sprite-animation', anchor: 'strip-keys' }
 const MODEL_PARTS: ShortcutSection = { title: 'Model parts', page: 'studio/models-and-materials', anchor: 'parts-keys' }
 const SHADER_GRAPH: ShortcutSection = { title: 'Shader Graph', page: 'studio/models-and-materials', anchor: 'shader-graph-keys' }
 const INSTANCES: ShortcutSection = { title: 'Instanced Models', page: 'studio/scene-authoring', anchor: 'instanced-model-keys' }
@@ -48,15 +52,17 @@ export const MODE_SHORTCUTS: Record<EditorMode, { context: string; sections: rea
   script: { context: 'Script tab', sections: [] },
   tileset: { context: 'Tileset tab', sections: [] },
   texture: { context: 'Texture tab', sections: [] },
-  soundSample: { context: 'Sound tab', sections: [] },
+  soundSample: { context: 'Sound tab', sections: [SOUND] },
   aiBrain: { context: 'AI brain tab', sections: [] },
   rig: { context: 'Skeleton', sections: [ANIMATION] },
   animOverview: { context: 'Character animation', sections: [ANIMATION] },
   particleSystem: { context: 'Particle system tab', sections: [] },
   surface: { context: 'Surface tab', sections: [] },
-  dialogue: { context: 'Dialogue tab', sections: [] },
-  spriteAnim: { context: 'Sprite animation tab', sections: [] },
+  dialogue: { context: 'Dialogue tab', sections: [DIALOGUE] },
+  spriteAnim: { context: 'Sprite animation tab', sections: [SPRITE_STRIP] },
   face: { context: 'Face tab', sections: [] },
+  spriteEffect: { context: 'Sprite effect tab', sections: [] },
+  motionDatabase: { context: 'Motion database tab', sections: [] },
 }
 
 /** The dialog's tables for `mode`, its own first, and what to call it. */

@@ -1,0 +1,124 @@
+{
+  "cleo": 1,
+  "guid": "128385a521d553f11fc8e3801fd44465",
+  "kind": "script",
+  "created": 1797600000000,
+  "record": {
+    "id": "128385a521d553f11fc8e3801fd44465",
+    "name": "Model Bar",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "modelNode",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "",
+        "hidden": false,
+        "attribute": {
+          "group": "Bar",
+          "tooltip": "The Element Model it describes and loads into. Empty: the scene's first."
+        }
+      },
+      {
+        "name": "startModel",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Duplex",
+        "hidden": false,
+        "attribute": {
+          "group": "Bar",
+          "tooltip": "The model shown first."
+        }
+      },
+      {
+        "name": "titleText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Title"
+        }
+      },
+      {
+        "name": "subtitleText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Subtitle"
+        }
+      },
+      {
+        "name": "statsText",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Stats"
+        }
+      },
+      {
+        "name": "_barModel",
+        "type": {
+          "kind": "node",
+          "className": "ElementModelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      },
+      {
+        "name": "_barAsked",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      },
+      {
+        "name": "_barVersion",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": -1,
+        "hidden": true
+      },
+      {
+        "name": "_barFitted",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

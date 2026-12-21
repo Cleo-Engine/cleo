@@ -10,7 +10,8 @@ import { isEditorOwnedName, type Node, type Scene } from 'cleo'
 
 /** Left out of every agent view, as the scene tree leaves it out. */
 export function isHiddenNode(node: Node): boolean {
-  return isEditorOwnedName(node.name) || node.name.startsWith('__terrain_chunk__')
+  return isEditorOwnedName(node.name) || node.name.startsWith('__terrain_chunk__') || node.name.startsWith('__element_chunk__')
+    || node.name.startsWith('__content_part__')
 }
 
 export function userChildren(node: Node): Node[] {
@@ -55,7 +56,7 @@ export function resolveNodeRef(scene: Scene, ref: string, aliases?: ReadonlyMap<
     if (!selectedId) throw new NodeRefError('Nothing is selected in Studio. Ask the user to select a node, or name one by path.')
     const node = scene.getNodeById(selectedId)
     if (!node || isHiddenNode(node))
-      throw new NodeRefError('The selected node is not in this scene. During Play the running game has its own nodes: stop first, or name one by path.')
+      throw new NodeRefError('The selected node is not in this scene. During Play the running application has its own nodes: stop first, or name one by path.')
     return node
   }
 

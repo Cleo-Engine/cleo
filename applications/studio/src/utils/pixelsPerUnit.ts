@@ -2,7 +2,7 @@
 // art pixel on one screen pixel), the grid's fine lines and the pixel snap step by it, and a new tileset or Camera 2D
 // starts from it.
 //
-// A scene with a Camera 2D says it itself (the game is drawn at that camera's pixels per unit); any other scene
+// A scene with a Camera 2D says it itself (the application is drawn at that camera's pixels per unit); any other scene
 // takes the project's (Options ▸ Project ▸ General ▸ 2D).
 
 import type { ProjectTwoDSettings } from '../features/options/projectSettings'

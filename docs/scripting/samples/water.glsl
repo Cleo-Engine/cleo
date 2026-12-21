@@ -1,4 +1,4 @@
-// Water — a FORWARD, TRANSPARENT custom material for flat, horizontal water surfaces (the Valley pond).
+// Water — a FORWARD, TRANSPARENT custom material for flat, horizontal water surfaces (a pond).
 //
 // What it does, per fragment:
 //   waves       three samples of a tiling normal map in WORLD xz: two crossing ripple layers scrolling

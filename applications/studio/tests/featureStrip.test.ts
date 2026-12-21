@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { featureStripRules, stripFeatureNodes, stripFeatureSettings } from '../src/features/publish/featureStrip';
 import { featureUsage, disabledFeatureUses } from '../src/features/publish/featureUsage';
 
-// What leaving features out (Project ▸ Features) does to a game's data at publish, and how the check before it
-// finds what a game uses. The catalog itself is the engine's src/modules/catalog.ts.
+// What leaving features out (Project ▸ Features) does to an application's data at publish, and how the check before it
+// finds what an application uses. The catalog itself is the engine's src/modules/catalog.ts.
 
 const node = (type: string, name: string, extra: any = {}) => ({ type, name, id: name, position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [], ...extra });
 
@@ -50,7 +50,7 @@ describe('stripping the features a game leaves out', () => {
 })
 
 describe('what a game uses of the features', () => {
-  const game = {
+  const app = {
     scenes: {
       main: {
         name: 'Main',
@@ -68,7 +68,7 @@ describe('what a game uses of the features', () => {
   }
 
   it('finds nodes, materials, render settings and the engine names scripts import', () => {
-    const usage = featureUsage(game)
+    const usage = featureUsage(app)
     expect(usage.get('landscape')).toEqual([{ where: 'Main ▸ World/Ground', what: 'Landscape node' }])
     expect(usage.get('celShading')?.[0]).toEqual({ where: 'Main ▸ Statue', what: 'cel material' })
     expect(usage.get('ssr')).toEqual([{ where: 'Main render settings', what: 'ssrEnabled' }])
@@ -127,12 +127,12 @@ describe('what a game uses of the features', () => {
   })
 
   it('does not take a name for the feature in a script that never imports the engine', () => {
-    const usage = featureUsage(game)
+    const usage = featureUsage(app)
     expect(usage.get('landscape')?.some(u => u.where.includes('Plain'))).toBe(false)
   })
 
   it('keeps only the uses of the features left out', () => {
-    const uses = disabledFeatureUses(featureUsage(game), featureStripRules(['landscape', 'gi']).enabled)
+    const uses = disabledFeatureUses(featureUsage(app), featureStripRules(['landscape', 'gi']).enabled)
     expect([...uses.keys()]).toEqual(['landscape'])
   })
 })

@@ -4,7 +4,7 @@
 //
 //   cleo play            Play in window (opens the project in Cleo first if it is not the open one,
 //                        and starts Cleo if it is not running)
-//   cleo play --debug    the same, with VS Code's debugger on for this session ("Debug Cleo game", F5)
+//   cleo play --debug    the same, with VS Code's debugger on for this session ("Debug Cleo app", F5)
 //   cleo open            open the project in Cleo
 //   cleo status          which project the running Cleo has open
 //

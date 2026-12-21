@@ -5,6 +5,7 @@ import { getUpdaterBridge } from '@cleo/app-kit/platform/desktopUpdater'
 import { confirmDiscard, standDownUnloadGuard, whenSaveSettled } from '../unloadGuard'
 import { drainProjectWrites, flushProjectWrites, runProjectUnloadHooks } from '../../utils/projectLifecycle'
 import { stopWindowPlay } from '../playWindow/windowPlay'
+import { flushRecovery } from '../recovery/recoveryJournal'
 import { reopenAtNextLaunch } from '../../utils/projects'
 import { activeProjectId } from '../../utils/projectScope'
 
@@ -14,14 +15,17 @@ import { activeProjectId } from '../../utils/projectScope'
  *
  * Everything happens BEFORE the shell is asked, because electron-updater starts the installer before it quits the
  * app: an unload guard holding the quit up would leave Studio to be closed by the installer instead, work and
- * all. So: unsaved edits are asked about first, a save under way is waited for, Play stops, the project's waiting
+ * all. So: unsaved edits are kept for the updated Studio to bring back (asked about instead when recovery is off), a
+save under way is waited for, Play stops, the project's waiting
  * writes run now and the running ones finish (a folder project's files among them), and only then do the guards
  * stand down. Nothing that fails along the way restarts anything.
  */
 export async function restartToUpdate(): Promise<void> {
   const bridge = getUpdaterBridge()
   if (!bridge) return
-  if (!(await confirmDiscard('Restarting to install the update'))) return
+  // The unsaved work is kept and comes back in the updated Studio (features/recovery); asked about only when it
+  // cannot be kept (recovery off).
+  if (!(await flushRecovery()) && !(await confirmDiscard('Restarting to install the update'))) return
 
   if (!(await whenSaveSettled())) {
     const go = await confirmDialog({

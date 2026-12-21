@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Camera, CameraNode, Scene, type Node } from 'cleo'
 import { vec3 } from 'gl-matrix'
-import { frameNode, frameOrtho } from '../src/features/agentBridge/capture'
+import { frameNode, frameOrtho } from '../src/features/viewport/frameNode'
 import { frameKeepingView } from '../src/features/viewport/frameNode'
 
 // Framing a node for the agent's captures (agentBridge/capture.ts) in an orthographic view: a split

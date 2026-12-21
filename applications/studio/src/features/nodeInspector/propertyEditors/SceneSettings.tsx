@@ -37,7 +37,7 @@ export default function SceneSettings() {
     renameScene(meta.id, next)
   }
 
-  // The clear color is the renderer's; applyGameData restores config.render on every scene open, so it is
+  // The clear color is the renderer's; applyAppData restores config.render on every scene open, so it is
   // already per-scene state.
   const clearColor = instance?.renderer.clearColor
   const setClearColor = (rgb: [number, number, number]) => {
@@ -91,9 +91,9 @@ export default function SceneSettings() {
 
           <div className='mt-2'>
             {isMain
-              ? <div className='text-ui text-muted px-1' title='The main scene is the one a published game starts in.'>This is the main scene.</div>
+              ? <div className='text-ui text-muted px-1' title='The main scene is the one a published application starts in.'>This is the main scene.</div>
               : <Button variant='subtle' size='sm' className='w-full'
-                  title='Make this the scene a published game starts in'
+                  title='Make this the scene a published application starts in'
                   onClick={() => setMainScene(meta.id)}>
                   Set as main scene
                 </Button>}
@@ -117,8 +117,10 @@ export default function SceneSettings() {
             </PropertyRow>
           </PropertyTable>
           <div className='mt-2 flex gap-1'>
-            <Button variant='subtle' size='sm' className='flex-1' disabled={!skybox}
-              title={skybox ? "Light this scene's materials with its skybox" : 'Add a Skybox node to the scene first'}
+            <Button variant='subtle' size='sm' className='flex-1' disabled={!skybox?.hasFaces}
+              title={!skybox ? 'Add a Skybox node to the scene first'
+                : !skybox.hasFaces ? "A Skybox showing a panorama lights the scene through a Sky Light, and reflects in it: add a Sky Light"
+                : "Light this scene's materials with its skybox"}
               onClick={setEnvFromSkybox}>
               Use skybox
             </Button>

@@ -56,7 +56,7 @@ function drawnSpeedError(r: Rig, dts: number[]): { rms: number; worst: number } 
     for (const dt of dts) frame(r, dt, () => { xs.push(r.hero.worldPosition[0]); r.hero.velocity = [SPEED, 0, 0]; });
     const errs: number[] = [];
     // From frame 80: the worker's drawing settles one frame behind the clock over its first second (at most
-    // 2% slow), which is what a game sees once, when the step moves to the worker.
+    // 2% slow), which is what an application sees once, when the step moves to the worker.
     for (let k = 80; k < dts.length; k++) errs.push(((xs[k] - xs[k - 1]) / dts[k] - SPEED) / SPEED);
     return { rms: Math.sqrt(errs.reduce((s, e) => s + e * e, 0) / errs.length), worst: Math.max(...errs.map(Math.abs)) };
 }

@@ -2,7 +2,7 @@
  * Turning a level into the triangle soup `navBake` wants.
  *
  * A LEAF: primitives and matrices in, flat typed arrays out. Nothing here knows what a `Node` is, so
- * Studio can feed it collider descriptions and a published game could feed it live bodies without
+ * Studio can feed it collider descriptions and a published application could feed it live bodies without
  * either of them teaching this module about the other.
  *
  * ## Why colliders and not render meshes

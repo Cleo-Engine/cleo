@@ -66,7 +66,7 @@ export function scriptStringChoices(arg: StringArgument, scriptId: string | null
 const CALL_KINDS: Readonly<Record<string, NameKind>> = {
   'Input.vector': 'action', 'Input.value': 'action', 'Input.pressed': 'action', 'Input.started': 'action',
   'Input.released': 'action', 'Input.heldSeconds': 'action', 'Input.phase': 'action', 'Input.state': 'action', 'Input.device': 'action',
-  'Game.loadScene': 'scene',
+  'App.loadScene': 'scene',
   instantiate: 'template',
   playAnimationByName: 'clip',
   '@onAction': 'action', '@onTap': 'action', '@onHold': 'action',
@@ -78,10 +78,10 @@ const CALL_KINDS: Readonly<Record<string, NameKind>> = {
  */
 const EVENT_CALLS: Readonly<Record<string, 'listen' | 'send'>> = {
   '@onEvent': 'listen', '@eventListener': 'listen', 'Events.on': 'listen', 'Events.once': 'listen', 'Events.off': 'listen',
-  'Events.next': 'listen', 'Events.hasListeners': 'listen', 'Events.route': 'listen', 'GameEvents.on': 'listen',
-  'GameEvents.off': 'listen', listen: 'listen', addEventListener: 'listen', removeEventListener: 'listen',
+  'Events.next': 'listen', 'Events.hasListeners': 'listen', 'Events.route': 'listen', 'AppEvents.on': 'listen',
+  'AppEvents.off': 'listen', listen: 'listen', addEventListener: 'listen', removeEventListener: 'listen',
   '@eventDispatch': 'send', 'Events.emit': 'send', 'Events.publish': 'send', 'Events.post': 'send', 'Events.send': 'send',
-  'Events.emitAsync': 'send', 'GameEvents.emit': 'send', dispatchEvent: 'send', sendEvent: 'send',
+  'Events.emitAsync': 'send', 'AppEvents.emit': 'send', dispatchEvent: 'send', sendEvent: 'send',
 }
 
 /** Whether `arg` is an event name a call listens to or sends, as {@link kindOf} reads its call. */
@@ -129,7 +129,7 @@ export function stringChoices(arg: StringArgument, anchor: Node | null, ctx: Pic
     const seen = new Set<string>()
     const out: StringChoice[] = []
     for (const n of nodesOf(root)) {
-      // A scene's root is no node of the game's own; a template's root is.
+      // A scene's root is no node of the application's own; a template's root is.
       if (!n.parent || seen.has(n.name)) continue
       seen.add(n.name)
       out.push({ value: n.name, detail: nodeClassName(n) })

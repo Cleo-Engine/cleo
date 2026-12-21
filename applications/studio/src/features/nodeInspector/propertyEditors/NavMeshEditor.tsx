@@ -259,10 +259,10 @@ function NavMesh3DEditor(props: { node: NavMeshNode }) {
   const status: { text: string; title: string; warn?: boolean } | null =
     skipped !== null
       ? { warn: true, text: `Preview off: ${skipped.toLocaleString()} walkable triangles.`,
-          title: 'Too many to paint, so the cyan preview is off for this volume. The box and the bake are unaffected; shrink the volume, or raise the terrain sample step, to get the preview back.' }
+          title: 'Too many to paint, so the light-blue preview is off for this volume. The box and the orange bake are unaffected; shrink the volume, or raise the terrain sample step, to get the preview back.' }
     : bounded && props.node.bakeIsStale
       ? { warn: true, text: 'The box moved since the last bake — re-bake.',
-          title: 'The wireframe no longer describes the box. Re-bake to make the two agree.' }
+          title: 'The orange baked mesh no longer describes the box. Re-bake to make the two agree.' }
     : !bounded
       ? { text: 'Unbounded: the whole scene is baked.',
           title: 'The dimmed box in the viewport is its extent. Give all three sizes a value to restrict it to a box you can place and drag.' }

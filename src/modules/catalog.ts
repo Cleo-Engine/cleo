@@ -1,4 +1,4 @@
-// The engine's optional features: what a project can leave out of the games it publishes (Project ▸ Features
+// The engine's optional features: what a project can leave out of the applications it publishes (Project ▸ Features
 // in Studio). Pure data, so Studio's panels and the publish pipeline read it without loading any of
 // the engine it describes.
 //
@@ -6,7 +6,7 @@
 //   - its node types are stripped from every scene and template (`strip`), before textures and sounds are
 //     collected, so their data does not ship either;
 //   - the render settings that would run it are turned off (`renderSettingsOff`);
-//   - its shader modules are left out of the game's shader library (`shaderModules`, see
+//   - its shader modules are left out of the application's shader library (`shaderModules`, see
 //     src/graphics/shaderLibrary.ts) -- for most features the bulk of what it weighs;
 //   - a feature with code of its own in the player (the physics backends, today) leaves that out too.
 // What uses a feature (Detect from Project, the pre-publish check): its node types, the material shading
@@ -16,7 +16,7 @@
 // A build profile, in effect (disabled classes and build options, detected from the project), with the compile
 // step replaced by choosing from what the player was built with.
 
-export type FeatureGroup = 'rendering' | 'world' | 'effects' | '2d' | 'simulation' | 'gameplay' | 'cinematic' | 'platform';
+export type FeatureGroup = 'rendering' | 'world' | 'effects' | '2d' | 'simulation' | 'gameplay' | 'cinematic' | 'data' | 'platform';
 
 export const FEATURE_GROUPS: readonly { id: FeatureGroup; label: string }[] = [
     { id: 'rendering', label: 'Rendering' },
@@ -24,8 +24,10 @@ export const FEATURE_GROUPS: readonly { id: FeatureGroup; label: string }[] = [
     { id: 'effects', label: 'Effects' },
     { id: '2d', label: '2D' },
     { id: 'simulation', label: 'Simulation' },
-    { id: 'gameplay', label: 'Gameplay' },
+    // Logic: the id stays 'gameplay', since FeatureGroup is part of the engine's API.
+    { id: 'gameplay', label: 'Logic' },
     { id: 'cinematic', label: 'Cinematic' },
+    { id: 'data', label: 'Data' },
     { id: 'platform', label: 'Platform' },
 ];
 
@@ -40,7 +42,7 @@ export interface FeatureDef {
     /** Node types only this feature has. */
     readonly nodeTypes?: readonly string[];
     /**
-     * How a game without the feature loses one of its nodes: the whole subtree (a landscape and its
+     * How an application without the feature loses one of its nodes: the whole subtree (a landscape and its
      * chunks), or the node alone, its children kept under a plain node in its place (a 2D body carries the
      * sprite it moves). Default: 'subtree'.
      */
@@ -49,7 +51,7 @@ export interface FeatureDef {
     readonly shaderModules?: readonly string[];
     /** Material shading models that draw through it ('cel'): a model with one uses it. */
     readonly materialTypes?: readonly string[];
-    /** Render settings that run it, turned off in a game without it. */
+    /** Render settings that run it, turned off in an application without it. */
     readonly renderSettingsOff?: readonly string[];
     /**
      * Engine names (scripts' `import { X } from 'cleo'`) that belong to it, for a feature without code of its own
@@ -184,10 +186,11 @@ export const FEATURES: readonly FeatureDef[] = [
     // --- Effects ---------------------------------------------------------------------------------------------
     {
         id: 'particles', label: 'Particles', group: 'effects',
-        description: 'GPU particle systems and force fields.',
-        nodeTypes: ['particleSystem', 'forceField'],
-        shaderModules: wgsl('particleSim', 'particleSimCompute', 'particleBillboard', 'particleMesh', 'particleSort', 'particleSortCompute'),
-        apiNames: ['ParticleSystemNode', 'ForceFieldNode'],
+        description: 'GPU particle systems, sprite effects and force fields.',
+        nodeTypes: ['particleSystem', 'spriteEffect', 'forceField'],
+        shaderModules: wgsl('particleSim', 'particleSimCompute', 'particleBillboard', 'particleMesh', 'particleSort', 'particleSortCompute',
+                            'shadowMapCard'),
+        apiNames: ['ParticleSystemNode', 'SpriteEffectNode', 'ForceFieldNode'],
     },
     {
         id: 'fluids', label: 'Fire & smoke volumes', group: 'effects',
@@ -208,9 +211,9 @@ export const FEATURES: readonly FeatureDef[] = [
     {
         id: 'world2d', label: '2D world', group: '2d',
         description: 'Tilemaps, 2D cameras, rooms, parallax layers and light occluders.',
-        nodeTypes: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'lightOccluder2D'],
+        nodeTypes: ['tilemap', 'tileStamp', 'camera2D', 'room2D', 'parallaxLayer', 'lightOccluder2D'],
         shaderModules: wgsl('tilemap', 'pixelUpscale'),
-        apiNames: ['TilemapNode', 'Tilemap', 'Camera2DNode', 'Room2DNode', 'ParallaxLayerNode', 'LightOccluder2DNode'],
+        apiNames: ['TilemapNode', 'TileStampNode', 'Tilemap', 'Camera2DNode', 'Room2DNode', 'ParallaxLayerNode', 'LightOccluder2DNode'],
     },
     {
         id: 'physics2d', label: '2D physics', group: '2d',
@@ -242,7 +245,7 @@ export const FEATURES: readonly FeatureDef[] = [
         apiNames: ['JointNode'],
     },
 
-    // --- Gameplay --------------------------------------------------------------------------------------------
+    // --- Logic -----------------------------------------------------------------------------------------------
     {
         id: 'input', label: 'Input', group: 'gameplay',
         description: 'The input map: keyboard, mouse, gamepad and touch controls.',
@@ -255,7 +258,7 @@ export const FEATURES: readonly FeatureDef[] = [
         apiNames: ['NavMeshNode'],
     },
     {
-        id: 'gameUi', label: 'Game UI', group: 'gameplay',
+        id: 'ui', label: 'UI', group: 'gameplay',
         description: 'UI nodes: menus, HUDs and their widgets.',
         nodeTypes: ['uiRoot', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiStack', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture'],
         apiNames: ['UIRootNode', 'UINode'],
@@ -267,6 +270,48 @@ export const FEATURES: readonly FeatureDef[] = [
         description: 'Sequences: timed camera cuts, animation and events.',
         nodeTypes: ['sequence'],
         apiNames: ['SequenceNode', 'SequencePlayer'],
+    },
+    {
+        id: 'video', label: 'Video', group: 'cinematic',
+        description: 'Video nodes: video files playing on screens in the world, in boxes of the UI and as cutscenes over the whole application, their sound through the mixer.',
+        nodeTypes: ['video', 'uiVideo'],
+        experimental: true,
+        experimentalNote: 'It is new and still changing: streams, cameras and transparent video come later, and its settings may change.',
+    },
+
+    // --- Data ------------------------------------------------------------------------------------------------
+    {
+        id: 'data', label: 'Live data', group: 'data',
+        description: 'Data sources (WebSocket, SSE, HTTP, MQTT, the embedding page) and Data Binding nodes that write their readings into the scene.',
+        nodeTypes: ['dataBinding'],
+        apiNames: ['Data', 'DataBindingNode'],
+    },
+    {
+        id: 'elements', label: 'CAD & BIM models', group: 'data',
+        description: 'Element Models: buildings and plants imported from IFC, each of their thousands of parts coloured, hidden or picked on its own.',
+        nodeTypes: ['elementModel'],
+        apiNames: ['ElementModelNode'],
+    },
+    {
+        id: 'pointClouds', label: 'Point clouds', group: 'data',
+        description: 'Point Cloud nodes: scanned sites and surveys of millions of points, streamed as the camera needs them and shaded with eye-dome lighting.',
+        nodeTypes: ['pointCloud'],
+        shaderModules: wgsl('pointCloud', 'pointCloudEdl'),
+        apiNames: ['PointCloudNode'],
+    },
+    {
+        id: 'splats', label: 'Gaussian splats', group: 'data',
+        description: 'Gaussian Splats nodes: captured places and objects drawn as millions of soft, view-dependent splats.',
+        nodeTypes: ['splats'],
+        shaderModules: wgsl('splatDraw', 'splatColor'),
+        apiNames: ['SplatNode'],
+    },
+    {
+        id: 'volumeScans', label: 'Volume scans', group: 'data',
+        description: 'Volume Scan nodes: CT, MRI and other 3D scans with their labelled structures, drawn see-through, as their brightest values or as surfaces, with slice planes and a clip box.',
+        nodeTypes: ['volumeScan'],
+        shaderModules: wgsl('volumeScan'),
+        apiNames: ['VolumeScanNode'],
     },
 
     // --- Platform --------------------------------------------------------------------------------------------
@@ -361,7 +406,7 @@ export const FEATURE_PRESETS: readonly FeaturePreset[] = [
     },
     {
         id: '3d', label: '3D', dimension: '3D',
-        description: 'A 3D game: landscape, particles, decals, fog and sky. No 2D or high-end lighting.',
+        description: 'A 3D application: landscape, particles, decals, fog and sky. No 2D or high-end lighting.',
         disabled: ['world2d', 'physics2d', ...HIGH_END_3D, ...SHADING_MODELS],
     },
     {
@@ -371,8 +416,8 @@ export const FEATURE_PRESETS: readonly FeaturePreset[] = [
     },
     {
         id: 'cinematic', label: 'Cinematic', dimension: '3D',
-        description: 'A showcase that plays itself: full 3D rendering and sequences, no input or game UI.',
-        disabled: ['input', 'gameUi', 'ai', 'world2d', 'physics2d', ...SHADING_MODELS],
+        description: 'A showcase that plays itself: full 3D rendering and sequences, no input or UI.',
+        disabled: ['input', 'ui', 'ai', 'world2d', 'physics2d', ...SHADING_MODELS],
     },
     {
         id: 'everything', label: 'Everything', dimension: '3D',

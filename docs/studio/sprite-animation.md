@@ -40,8 +40,25 @@ The strip underneath shows the frames along time, each as wide as it stays on sc
 preview (Ctrl adds it to the selection, Shift selects the run to it); drag one to move it; drag its right edge for how
 long it shows, in whole frames of the clip's rate (Ctrl: any time). The ruler scrubs. With the strip focused:
 **Delete** removes the selected frames, **Ctrl+D** duplicates them, **Ctrl+A** selects all, the arrows step through the
-frames and **Alt+arrow** moves the selected ones. Ctrl+wheel zooms the strip. A frame's corner shows its own time in
-milliseconds when it has one; dots mark its events, its hitboxes and its own pivot.
+frames and **Alt+arrow** moves the selected ones. The wheel zooms the strip about the pointer, and a right-drag (or
+Shift + wheel) pans it. A frame's corner shows its own time in milliseconds when it has one; dots mark its events, its
+hitboxes and its own pivot.
+
+#### Strip keys
+
+While the strip has focus. **Help ▸ Keyboard Shortcuts** lists them while a sprite animation tab is open.
+
+| Key | Does |
+|---|---|
+| **Delete** | Remove the selected frames |
+| **Ctrl+D** | Duplicate the selected frames after the last of them |
+| **Ctrl+A** | Select every frame |
+| **←** / **→** | The frame before / after (**Shift**: add it to the selection) |
+| **Alt+←** / **Alt+→** | Move the selected frames a place |
+| **Esc** | Select nothing |
+| **Wheel** | Zoom about the pointer |
+| **Right-drag** | Pan along the clip (so do a sideways swipe and **Shift**+wheel) |
+| **Ctrl+click** | Add a frame to the selection, or take it out (**Shift**+click: the run to it) |
 
 ### States
 
@@ -116,6 +133,6 @@ condition nor an exit time is taken at once.
 
 What the machine reads. An Animated Sprite inside a Character Body 2D gets the body's state every frame: `grounded`,
 `velocityX`, `velocityY`, `speedX`, `onWall`, `facing`, `isJumping`, and the one-frame triggers `jumped`, `landed` and
-`dashed`. The others are the game's own: a script sets one (`setParam('dashing', true)`) or fires a trigger
+`dashed`. The others are the application's own: a script sets one (`setParam('dashing', true)`) or fires a trigger
 (`fireTrigger('attack')`). Here they drive the preview: drag a number, flip a switch, or fire a trigger. **+ Parameter**
-adds one of the game's own, for the conditions to read.
+adds one of the application's own, for the conditions to read.

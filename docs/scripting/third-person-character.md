@@ -1,9 +1,5 @@
 # Third-person strafe character
 
-> **Building a whole game?** [SOULS_DEMO.md](../../examples/dungeon/docs/SOULS_DEMO.md) documents the *Dungeon*
-> example, an action RPG: stamina combat, rolls with i-frames, lock-on, bonfires, with a full guide to swapping in
-> final art. Its scripts are the `Souls*.ts` files in its project folder, `examples/dungeon/Assets/`.
-
 A third-person **strafe** character: move relative to the camera, sprint, jump, look. "Forward" is always where
 the camera looks — while moving, the character turns to face the camera and side-steps for left/right (the
 strafe locomotion set). While idle, the camera orbits freely around a still character, and swinging it far
@@ -11,7 +7,7 @@ enough plays a turn-in-place.
 
 **Almost none of that is script any more.** Locomotion is a **Character** node and the input wiring is a
 **Controller** node, both engine types with their own inspectors. The two files here are what is left: a few
-lines of game-specific behaviour on top.
+lines of application-specific behaviour on top.
 
 | File | Attach to |
 |---|---|
@@ -25,12 +21,12 @@ file under `Assets/` instead.
 ## Hierarchy
 
 ```
-Playable            ← a CHARACTER node (Add ▸ Gameplay ▸ Character). RigidBody; must sit at the scene root.
+Playable            ← a CHARACTER node (Add ▸ Logic ▸ Character). RigidBody; must sit at the scene root.
 ├── Model           ← the animated mesh; no script. Its Animator reads `moveDir` / `turnRequest` from its parent
 └── Camera Pivot    ← ThirdPersonCameraPivot.ts on a Camera Rig node (Add ▸ Cameras ▸ Camera Rig).
     └── Camera         Raise the rig to head height — the camera orbits that point.
 
-Player Controller   ← a CONTROLLER node (Add ▸ Gameplay ▸ Controller), controlling Playable.
+Player Controller   ← a CONTROLLER node (Add ▸ Logic ▸ Controller), controlling Playable.
 ```
 
 The Controller finds the Camera Rig by walking the character's subtree, so the pivot can be called anything.

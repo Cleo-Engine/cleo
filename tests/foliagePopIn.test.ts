@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { foliageEffectiveCull, foliageLodBands, foliageKeepFraction, type FoliageBand } from '../src/terrain/foliage';
-import { rendererSource } from './helpers/rendererSource';
+import { methodBody, rendererSource } from './helpers/rendererSource';
 
 // Foliage pop-in. A 10 m pine with generated LODs had bands at 80/160/320 m while "no cull set" meant
 // the scene's 65 m: only LOD0 ever drew, and trees vanished at 65 m without becoming their impostor.
@@ -92,7 +92,9 @@ describe('renderer wiring', () => {
         expect(renderer).toMatch(/p\.cell\.visible = true;\s*place\(p\.cell\);/);
     });
     it('uses the effective cull for colour and shadows alike', () => {
-        expect(renderer.match(/foliageEffectiveCull\(layer, this\.foliageCullDistance\)/g)?.length).toBe(2);
+        // The colour pass, the shadows, and the camera preview card admitting by its own eye (preparePreview).
+        expect(renderer.match(/foliageEffectiveCull\(layer, this\.foliageCullDistance\)/g)?.length).toBe(3);
+        expect(methodBody('preparePreview')).toContain('foliageEffectiveCull(layer, this.foliageCullDistance)');
     });
     it('turns the crossfade off for placed (non-foliage) instanced models', () => {
         // Once: the instanced-group draw (its immediate-mode twin went with the legacy paths).

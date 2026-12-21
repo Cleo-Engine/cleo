@@ -44,6 +44,8 @@ export interface SceneRefs {
   audioSourceIds?: string[];
   /** ParticleSystemNode links (`particleSystemId`). Added at SCENE_REFS_VERSION 2. */
   particleSystemIds?: string[];
+  /** Sprite Effect node links (`spriteEffectId`). Added at SCENE_REFS_VERSION 13. */
+  spriteEffectIds?: string[];
   /** SequenceNode links (`sequenceId`). Added at SCENE_REFS_VERSION 4. */
   sequenceIds?: string[];
   /** Sound surface links (colliders, water, Footsteps, landscape surfaces). Added at SCENE_REFS_VERSION 7. */
@@ -56,12 +58,21 @@ export interface SceneRefs {
   dialogueIds?: string[];
   /** Landscape links to Landscape Geometry assets (`terrain.link.landscapeGeometryId`). Added at SCENE_REFS_VERSION 11. */
   landscapeGeometryIds?: string[];
+  /** Point Cloud node links (`pointCloudId`). Added at SCENE_REFS_VERSION 14. */
+  pointCloudIds?: string[];
+  /** Gaussian Splats node links (`splatsId`). Added at SCENE_REFS_VERSION 14. */
+  splatIds?: string[];
+  /** Volume Scan node links (`volumeId`). Added at SCENE_REFS_VERSION 15. */
+  volumeScanIds?: string[];
+  /** Video links: Video and UI Video nodes (`videoId`), and `video:<id>` texture slots. Added at SCENE_REFS_VERSION 16. */
+  videoIds?: string[];
   /** Animated Sprite links (`animationSetId`). Added at SCENE_REFS_VERSION 10. */
   spriteAnimIds?: string[];
   /**
-   * The templates Player Spawns make (`playerSpawn.templateId`). Added at SCENE_REFS_VERSION 6. Apart from
+   * The templates Start Points make (`startPoint.templateId`). Added at SCENE_REFS_VERSION 6. Apart from
    * `templateIds`, which lists PLACED templates: a template only a spawn names is still unplaced, so the shader
-   * warm-up still draws it before the scene opens.
+   * warm-up still draws it before the scene opens. Named for what Start Points were called when it was added: saved
+   * scenes carry this name.
    */
   playerSpawnTemplateIds?: string[];
   /** Models scattered as terrain FOLIAGE, kept apart from `modelIds` so the two reasons stay tellable. */
@@ -95,7 +106,7 @@ export interface ProjectMeta {
   prefs?: ProjectPrefs;
 }
 
-// The per-scene blob: the buildGameData output (scripts/bodies/triggers embedded per node, textures NOT —
+// The per-scene blob: the buildAppData output (scripts/bodies/triggers embedded per node, textures NOT —
 // they live in the texture store) plus save-time metadata.
 export interface SceneAssetData {
   scene: any;

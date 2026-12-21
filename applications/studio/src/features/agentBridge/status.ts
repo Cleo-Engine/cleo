@@ -1,3 +1,4 @@
+import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
 import { APP_VERSION } from '../../version'
 import { readPlayTarget } from '../playWindow/playTarget'
 import { isWindowPlayActive, windowPlay } from '../playWindow/windowPlay'
@@ -26,13 +27,11 @@ export async function statusData(getHost: GetHost, opts: { full?: boolean } = {}
   let nodes = 0
   if (scene) walkUserNodes(scene.root, () => { nodes++ })
   const selected = e.selectedNode && scene ? scene.getNodeById(e.selectedNode) : null
-  let backend = 'default'
-  try { backend = localStorage.getItem('cleo_renderer_backend') ?? 'default' } catch { /* ignore */ }
   const win = isWindowPlayActive() ? windowPlay().getSnapshot() : null
   const panes = describePanes()
   return {
     ...(opts.full !== false ? {
-      editor: { version: APP_VERSION, origin: location.origin, renderer: backend, loading: !e.isSceneReady },
+      editor: { version: APP_VERSION, origin: location.origin, renderer: e.instance?.renderer.backend ?? readBackendPreference(), loading: !e.isSceneReady },
       project: await projectInfo(),
     } : {}),
     scenes: e.sceneList.map(s => ({ name: s.name, id: s.id, main: s.id === e.mainSceneId, open: s.id === e.openSceneId })),

@@ -1,12 +1,13 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { Scene, UIRootNode, UIButtonNode, UI } from 'cleo'
 import type { UINode } from 'cleo'
-import { uiStackIndex } from '../src/features/gameUi/uiTypes'
-import { syncUI, type UIBinding, type UIRegistry } from '../src/features/gameUi/uiSync'
+import { uiStackIndex } from '../src/features/ui/uiTypes'
+import { syncUI, type UIBinding, type UIRegistry } from '../src/features/ui/uiSync'
 
 // A Canvas open as a screen (UI.screens) draws over every other root, the top screen highest, and one that blocks what
-// is below takes every click over it while the game runs, so the HUD and the game under a menu are not clicked. There is
-// no engine here, so each screen is closed by its root (remove) rather than as the current scene's top (pop).
+// is below takes every click over it while the application runs, so the HUD and the application under a menu are not
+// clicked. There is no engine here, so each screen is closed by its root (remove) rather than as the current scene's
+// top (pop).
 
 const scenes: Scene[] = []
 const roots: UIRootNode[] = []
@@ -33,7 +34,7 @@ function sync(node: UINode, interactive: boolean) {
   return box.style
 }
 
-function game() {
+function app() {
   const scene = new Scene()
   scenes.push(scene)
   scene.setUIViewport(1920, 1080, 1)
@@ -49,7 +50,7 @@ function game() {
 
 describe('screens in the UI layer', () => {
   it('stacks open screens over every other root, the top one highest', () => {
-    const { hud, pause, options } = game()
+    const { hud, pause, options } = app()
     expect(uiStackIndex(pause)).toBe(0)
     UI.screens.push(pause)
     UI.screens.push(options)
@@ -59,8 +60,8 @@ describe('screens in the UI layer', () => {
     expect(uiStackIndex(options)).toBe(0)
   })
 
-  it('lets a blocking screen take the clicks over it while the game runs, and gives them back when it closes', () => {
-    const { pause } = game()
+  it('lets a blocking screen take the clicks over it while the application runs, and gives them back when it closes', () => {
+    const { pause } = app()
     expect(sync(pause, true).pointerEvents).toBe('none')
     UI.screens.push(pause)
     expect(sync(pause, true).pointerEvents).toBe('auto')
@@ -72,7 +73,7 @@ describe('screens in the UI layer', () => {
   })
 
   it('leaves the clicks below a screen that does not block', () => {
-    const { pause } = game()
+    const { pause } = app()
     UI.screens.push(pause, { blocksBelow: false })
     expect(sync(pause, true).pointerEvents).toBe('none')
   })

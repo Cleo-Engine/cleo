@@ -16,8 +16,8 @@ function IconButton({ title, onClick, children }: { title: string; onClick: () =
 }
 
 // Options ▸ Project ▸ UI theme: the project's styles (each a named look a UI element points at, with its states, a
-// transition and sounds), the tokens they read, and the fonts the game loads. Kept in the project's settings and in a
-// published game's config; the engine's uiTheme.ts reads it.
+// transition and sounds), the tokens they read, and the fonts the application loads. Kept in the project's settings and
+// in a published application's config; the engine's uiTheme.ts reads it.
 
 type Kind = 'color' | 'number' | 'vec2' | 'vec4' | 'text'
 
@@ -230,7 +230,7 @@ export default function UIThemeOptions() {
       </Section>
 
       <Section title='Fonts'>
-        <Hint>Font files the game loads, by the family a style or a Text names. Kept in the project, published with the game.</Hint>
+        <Hint>Font files the application loads, by the family a style or a Text names. Kept in the project, published with the application.</Hint>
         {(theme.fonts ?? []).map((f, i) => (
           <div key={i} className='flex items-center gap-2 py-0.5'>
             <TextInput className='w-48' value={f.family} onChange={family => write({ ...theme, fonts: (theme.fonts ?? []).map((g, k) => k === i ? { ...g, family } : g) })} />

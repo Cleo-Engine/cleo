@@ -120,8 +120,11 @@ describe('wiring', () => {
         const body = renderer.slice(at, renderer.indexOf('\n    }\n', at));
         expect(body).toContain('packer.ensureDilated(card, 0.5, this._view.frameIndex)');
         expect(renderer).toContain('TexturePacker.Instance.dilatedId(texId, 0.5)');
-        // An impostor re-bake reuses its texture id, so the cache must notice the source object changed.
-        expect(read('systems/texturePacker.ts')).toContain('entry.source === TextureManager.Instance.getTexture(sourceId)');
+        // An impostor re-bake reuses its texture id, so the cache must notice the source object changed (and a streamed
+        // source's levels changing: its residency).
+        const packer = read('systems/texturePacker.ts');
+        expect(packer).toContain('const source = TextureManager.Instance.getTexture(sourceId);');
+        expect(packer).toContain('entry.source === source && entry.residency === residencyOf([source, mask])');
     });
 
     it('only cutout materials are padded, and the derived slot never reaches an asset', () => {

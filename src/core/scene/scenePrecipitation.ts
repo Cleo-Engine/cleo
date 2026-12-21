@@ -1,9 +1,19 @@
 // What the core sees of a scene's falling rain and snow (`scene.precipitation`): the weather feature's
-// PrecipitationRig (src/modules/weather), or, in a game built without weather, a stand-in where nothing falls.
-// A leaf: the rig itself is only ever named as a type here.
-import type { PrecipitationRig } from './precipitationRig';
+// PrecipitationRig (src/modules/weather), or, in an application built without weather, a stand-in where nothing falls.
+import type { ParticleSystemNode } from './nodes/particleSystemNode';
+import type { VolumetricFogNode } from './nodes/volumetricFogNode';
+import type { FallingKind } from '../../particles/precipitation';
 
-export type ScenePrecipitation = Pick<PrecipitationRig, 'density' | 'clock' | 'systems' | 'systemOf' | 'haze' | 'update' | 'dispose'>;
+/** The scene contract implemented by Weather and by the empty service. */
+export interface ScenePrecipitation {
+    density: number;
+    readonly clock: number;
+    readonly systems: readonly ParticleSystemNode[];
+    systemOf(kind: FallingKind): ParticleSystemNode | null;
+    readonly haze: VolumetricFogNode | null;
+    update(delta: number, time: number): void;
+    dispose(): void;
+}
 
 /** Nothing falls: no systems, no haze, a clock that stays at zero. `density` keeps what it is set to. */
 export function createNullPrecipitation(): ScenePrecipitation {

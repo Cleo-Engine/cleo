@@ -1,4 +1,4 @@
-import { AnimatedSpriteNode, Logger, Node, SaveGame, TriggerNode } from 'cleo'
+import { AnimatedSpriteNode, Logger, Node, Saves, TriggerNode } from 'cleo'
 import type { Color, NodeName } from 'cleo'
 import { save, child, attribute, eventDispatch, onEnter } from 'cleo/decorators'
 import type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'
@@ -8,7 +8,7 @@ import type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'
  * player's layer; its `Lamp` child is the sprite (the Lamp tileset's tile animation), dim until lit. Lighting it heals the player and makes it
  * where the player comes back after a death.
  *
- * Every lamp the player reaches saves the game to the `auto` slot (SaveGame): the diamonds and moves the
+ * Every lamp the player reaches saves the game to the `auto` slot (Saves): the diamonds and moves the
  * player carries, the lamps lit, the pickups taken. The title screen's Continue loads it. A lamp lit for the
  * first time says so with `dusk:CheckpointLit`, which the HUD hears.
  */
@@ -58,8 +58,8 @@ export default class DuskCheckpoint extends TriggerNode {
 
   /** The checkpoint save. Only where the game can save (it cannot in a test with no store, say). */
   private _save() {
-    if (!SaveGame.available) return
-    SaveGame.save('auto', { label: this.name })
+    if (!Saves.available) return
+    Saves.save('auto', { label: this.name })
       .catch(e => Logger.warn(`The checkpoint could not save: ${e?.message ?? e}`, 'Script'))
   }
 }

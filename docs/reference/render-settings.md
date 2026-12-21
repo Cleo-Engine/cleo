@@ -7,8 +7,8 @@ project and carried into a published build.
 From script:
 
 ```ts
-Game.getRenderSettings(): RenderSettings | undefined
-Game.updateRenderSettings(settings: Partial<RenderSettings>): void
+App.getRenderSettings(): RenderSettings | undefined
+App.updateRenderSettings(settings: Partial<RenderSettings>): void
 ```
 
 `updateRenderSettings` is partial-safe — omitted keys keep their current value.
@@ -16,6 +16,18 @@ Game.updateRenderSettings(settings: Partial<RenderSettings>): void
 > Camera-level effects are **not** here. The post-processing chain (which effects run, in what
 > order) is authored per camera; see [post chain](../scripting/rendering.md#post-processing-chain).
 > Height maps and parallax live on the **material**, not in render settings.
+
+> While a [Physical Camera](node-types.md#physicalcameranode--physicalcamera) is the camera drawn through, it supplies
+> these settings from its own body and lens:
+>
+> - **Exposure.** It exposes by its aperture, shutter, ISO and ND filter. The exposure fields and the exposure volumes
+>   do not apply.
+> - **Depth of field.** It runs whatever `dofEnabled` says, at the lens's focal length, aperture and focus. `dofFocusRange`
+>   is ignored; `dofMaxBlur` and `dofNearCutoff` still apply.
+> - **Motion blur.** It lasts as long as the shutter is open, in place of `motionBlurIntensity`. `motionBlurEnabled`
+>   still switches it.
+> - **Vignette and grain.** The lens's natural vignetting and the sensor's noise replace the `vignette*` and
+>   `filmGrain*` fields.
 
 ---
 
@@ -268,6 +280,8 @@ screen-space reflections, which reflect the same copy of last frame's image SSIL
 | `foliagePrepass` | `boolean` | `false` | Depth prepass for alpha-tested mesh foliage, then one shade per pixel. A win only where foliage is fill-bound; compare the foliage GPU row with it on and off. |
 | `foliageGpuCulling` | `boolean` | `true` | WebGPU only: a compute pass culls every foliage instance — faded out of its detail band, or off screen — and the buckets draw indirectly, with no per-frame instance upload. WebGL2 packs on the CPU whatever this says. |
 | `particleLodDistanceScale` | `number` | `1` | Multiplies every particle effect's LOD and cull distances (0.25–4). Set by the quality tier: Low 0.5, Medium 0.75, High 1, Ultra 1.5. |
+| `textureDetailBias` | `number` | `0` | Levels added to the detail every streamed texture asks for (-2–4): a published application reads each at the size it is drawn on screen, 1 a level softer (a quarter of the memory), -1 a level sharper. Set by the quality tier: Low 1, the others 0. |
+| `textureBudgetMB` | `number` | `0` | Megabytes streamed textures may hold on the GPU; 0 picks 512, or 192 on phones and tablets. Past it, textures out of view give their fine levels back, then those holding more than they are drawn at, then every texture is read a level softer until they fit. |
 | `foliageDensityFalloff` | `number` | engine constant | How density thins toward the cull distance. |
 | `foliageCellSize` | `number` | `13` | Size of a foliage admission cell, in world units. |
 | `terrainLodEnabled` | `boolean` | `true` | |

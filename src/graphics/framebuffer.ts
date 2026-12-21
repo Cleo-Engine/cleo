@@ -1,6 +1,5 @@
 import { device } from './rhi/deviceHandle';
 import type { RenderTarget } from './rhi/resources';
-import type { ColorAttachmentDescriptor } from './rhi/types';
 import { Texture, TextureConfig } from './texture';
 
 interface FrameBufferOptions {

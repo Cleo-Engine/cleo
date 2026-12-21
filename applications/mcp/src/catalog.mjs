@@ -5,10 +5,10 @@
 
 /** Every Add-catalog id a scene_edit create takes as `type`, by the catalog's own categories. */
 export const ADD_TYPES = {
-    gameplay: ['empty', 'character', 'controller', 'playerSpawn', 'face', 'sequence', 'navMesh'],
-    cameras: ['perspectiveCamera', 'orthographicCamera', 'cameraRig'],
+    gameplay: ['empty', 'character', 'controller', 'startPoint', 'face', 'sequence', 'navMesh'],
+    cameras: ['perspectiveCamera', 'orthographicCamera', 'physicalCamera', 'cameraRig'],
     lights: ['directionalLight', 'pointLight', 'spotlight', 'areaLight', 'skyLight'],
-    audio: ['spatialSound', 'ambientSound', 'reverbZone', 'footsteps', 'music', 'dialogue'],
+    audio: ['spatialSound', 'ambientSound', 'videoScreen', 'video', 'reverbZone', 'footsteps', 'music', 'dialogue'],
     // Studio's "2D" category (its value is still `sprites`).
     sprites: ['sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'lightOccluder2D'],
     primitives: ['cube', 'roundedCube', 'sphere', 'geodesicSphere', 'hemisphere', 'capsule', 'cylinder', 'cone', 'frustum', 'torus',
@@ -17,17 +17,18 @@ export const ADD_TYPES = {
     complex: ['instancedModel', 'ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'quarterPipe', 'arch', 'doorway', 'windowWall', 'curvedWall', 'column',
         'hollowBox', 'tube', 'pipeBend', 'ladder', 'railing', 'spring', 'torusKnot', 'gear', 'star'],
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
-    effects: ['decal', 'particleSystem', 'forceField'],
+    effects: ['decal', 'particleSystem', 'spriteEffect', 'forceField'],
     simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'joint', 'cloth'],
+    data: ['dataBinding', 'pointCloud', 'splats', 'boundModel', 'boundElementModel', 'boundSkybox', 'volumeScan'],
     ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
-        'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
+        'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar', 'uiVideo'],
 };
 
 /**
  * The Add-catalog ids whose feature is experimental (src/modules/catalog.ts FeatureDef.experimental): they work,
  * but their settings and look may still change between versions. Studio's suite checks the list against it.
  */
-export const EXPERIMENTAL_TYPES = ['waterVolume', 'cloth'];
+export const EXPERIMENTAL_TYPES = ['waterVolume', 'cloth', 'videoScreen', 'video', 'uiVideo'];
 
 /** The types a 2D scene is built from (its physics, camera and world). 3D meshes are not drawn there; lights light its lit sprites and layers. */
 export const TYPES_2D = ['camera2D', 'sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'body2D', 'lightOccluder2D', 'room2D', 'parallaxLayer', 'trigger',
@@ -45,9 +46,13 @@ export function addTypesText() {
 
 /** The asset libraries asset_list reads, by the names it takes as `kind`. */
 export const ASSET_KINDS = [
-    'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'animController',
-    'rig', 'aiBrain', 'particleSystem', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
+    'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'motionDatabase', 'animController',
+    'rig', 'aiBrain', 'particleSystem', 'spriteEffect', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
     'spriteAnim', 'face',
+    // Scans: listed and read (their summary and size), never written: their points come only from an import.
+    'pointCloud', 'splats', 'volumeScan',
+    // Videos: listed and read (size, length, codecs, captions), never written: the file comes only from an import.
+    'video',
 ];
 
 /**
@@ -55,13 +60,13 @@ export const ASSET_KINDS = [
  * come from asset_import; asset_write edits their settings.
  */
 export const WRITABLE_KINDS = [
-    'music', 'dialogue', 'aiBrain', 'particleSystem', 'sequence', 'spriteAnim', 'surface', 'tileset', 'terrainMaterial',
-    'animController', 'animationField', 'texture', 'sound', 'face',
+    'music', 'dialogue', 'aiBrain', 'particleSystem', 'spriteEffect', 'sequence', 'spriteAnim', 'surface', 'tileset', 'terrainMaterial',
+    'animController', 'animationField', 'motionDatabase', 'texture', 'sound', 'face',
 ];
 
 /** What a node links by kind: scene_edit `assets` and asset_write `assignTo` (Studio: assetCodecs.ts LINKS). */
 export const LINK_KINDS = [
-    'tileset', 'sequence', 'particleSystem', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'model', 'playerTemplate', 'face',
+    'tileset', 'sequence', 'particleSystem', 'spriteEffect', 'spriteAnim', 'music', 'dialogue', 'aiBrain', 'surface', 'model', 'playerTemplate', 'face', 'animController',
 ];
 
 /**
@@ -73,7 +78,9 @@ export function addTypesBrief() {
     const SHORT = { primitives: 6, complex: 6 };
     return Object.entries(ADD_TYPES).map(([cat, ids]) => {
         const n = /** @type {Record<string, number>} */ (SHORT)[cat];
-        return n && ids.length > n ? `${cat}: ${ids.slice(0, n).join(', ')}… (${ids.length})` : `${cat}: ${ids.join(', ')}`;
+        // Studio's "Logic" category: its value is still `gameplay`.
+        const name = cat === 'gameplay' ? 'logic' : cat;
+        return n && ids.length > n ? `${name}: ${ids.slice(0, n).join(', ')}… (${ids.length})` : `${name}: ${ids.join(', ')}`;
     }).join('; ') + `. Experimental: ${EXPERIMENTAL_TYPES.join(', ')}.`;
 }
 

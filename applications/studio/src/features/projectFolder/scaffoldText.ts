@@ -3,9 +3,9 @@
 //   package.json        npm scripts: typecheck, watch, play, debug, test
 //   tsconfig.json       the in-Studio script editor's options, @/ mapped onto Assets/
 //   vitest.config.mjs   script unit tests under tests/, against the headless engine (the SDK)
-//   .vscode/            hides Studio's files, "Debug Cleo game" (F5) and its tasks
+//   .vscode/            hides Studio's files, "Debug Cleo app" (F5) and its tasks
 //   .gitignore          .cleo/ and node_modules/ are regenerable
-//   .gitattributes      LF text for JSON and metas; images, audio, Blobs/, Baked/ and Derived/ through Git LFS
+//   .gitattributes      LF text for JSON and metas; images, audio, Blobs/, Baked/, Scans/ and Derived/ through Git LFS
 //   README.md           what the folder is and how to work with it
 //
 // Each is written ONCE, where none exists (`keep`), because the user may make it their own — except the two
@@ -24,7 +24,7 @@ const TYPESCRIPT_VERSION = '~5.6.3'
 const VITEST_VERSION = '^3.2.4'
 
 export function packageJson(name: string): string {
-  const slug = name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-._]+|[-._]+$/g, '') || 'cleo-game'
+  const slug = name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-._]+|[-._]+$/g, '') || 'cleo-app'
   return JSON.stringify({
     name: slug,
     private: true,
@@ -70,7 +70,7 @@ export const TSCONFIG = `${GENERATED_HEADER} Edit freely: once this header line 
     "forceConsistentCasingInFileNames": true,
     // Scripts import each other by project path: '@/Shared/Math' is Assets/Shared/Math.ts (Shared/Math in
     // Studio's Assets panel). Relative './Util' imports work too. Deliberately no baseUrl: it would let
-    // a bare 'Shared/Math' type-check here, which the game itself would not accept.
+    // a bare 'Shared/Math' type-check here, which the application itself would not accept.
     "paths": { "@/*": ["./Assets/*"] }
   },
   // The ambient declarations are named explicitly: a "**/*" glob does not match a dot-directory.
@@ -92,11 +92,12 @@ export const VSCODE_SETTINGS = `{
     "**/*.meta": true,
     "Blobs": true,
     "Baked": true,
+    "Scans": true,
     "Derived": true,
     ".cleo": true,
     "node_modules": true
   },
-  "search.exclude": { "node_modules": true, ".cleo": true, "Blobs": true, "Baked": true, "Derived": true },
+  "search.exclude": { "node_modules": true, ".cleo": true, "Blobs": true, "Baked": true, "Scans": true, "Derived": true },
   // Saving is what pushes an edit back to Studio, so a short auto-save makes the two feel live.
   "files.autoSave": "afterDelay",
   "files.autoSaveDelay": 500
@@ -104,14 +105,14 @@ export const VSCODE_SETTINGS = `{
 `
 
 /**
- * VS Code's JavaScript debugger on the desktop app's debug port, which offers the game windows only
+ * VS Code's JavaScript debugger on the desktop app's debug port, which offers the application windows only
  * (app-kit/desktop/debugPort.js). A script runs as cleo-script:///<its path>.ts with its own line numbers,
  * and this folder holds it at Assets/<its path>.ts, so a URL-to-folder mapping binds breakpoints with no
  * source map. The running code has its types stripped, so content validation must be off.
  */
 export function launchConfiguration(port: number = DEFAULT_DEBUG_PORT, preLaunch = false) {
   return {
-    name: preLaunch ? 'Debug Cleo game' : 'Attach to the Cleo game',
+    name: preLaunch ? 'Debug Cleo app' : 'Attach to the Cleo app',
     type: 'chrome',
     request: 'attach',
     port,
@@ -127,8 +128,8 @@ export function launchConfiguration(port: number = DEFAULT_DEBUG_PORT, preLaunch
 export function launchJson(port: number = DEFAULT_DEBUG_PORT): string {
   return [
     '// Written by the Cleo Studio, once.',
-    '// "Debug Cleo game" (F5) plays the game in Cleo with VS Code\'s debugger on (npm run debug), then attaches.',
-    '// "Attach to the Cleo game" only attaches: choose VS Code in Cleo\'s Options ▸ Studio ▸ Scripts and Play in window.',
+    '// "Debug Cleo app" (F5) plays the application in Cleo with VS Code\'s debugger on (npm run debug), then attaches.',
+    '// "Attach to the Cleo app" only attaches: choose VS Code in Cleo\'s Options ▸ Studio ▸ Scripts and Play in window.',
     JSON.stringify({ version: '0.2.0', configurations: [launchConfiguration(port, true), launchConfiguration(port)] }, null, 2),
     '',
   ].join('\n')
@@ -159,7 +160,7 @@ export const anyCase = (ext: string) => '*.' + [...ext].map(c => (/[a-z]/i.test(
 export const LFS_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tga', 'tiff', 'ktx2', 'hdr', 'exr', 'avif',
   'wav', 'mp3', 'ogg', 'm4a', 'flac', 'aac', 'opus', 'webm']
 export const TEXT_EXTS = ['cleo', 'json', 'meta', 'ts', 'mat', 'mati', 'tmat', 'tpl', 'model', 'scene', 'blendspace', 'anim', 'rig',
-  'tileset', 'brain', 'animator', 'mask', 'pose', 'vfx', 'sequence', 'surface', 'face', 'music', 'dialogue', 'spriteanim', 'landscape', 'tex', 'sound']
+  'tileset', 'brain', 'animator', 'mask', 'pose', 'vfx', 'sequence', 'surface', 'face', 'music', 'dialogue', 'spriteanim', 'landscape', 'pointcloud', 'splats', 'volumescan', 'video', 'tex', 'sound']
 
 export const GITATTRIBUTES = [
   '# Cleo: text stays LF everywhere; binaries go through Git LFS (git lfs install, once per machine).',
@@ -167,6 +168,7 @@ export const GITATTRIBUTES = [
   ...TEXT_EXTS.map(ext => `*.${ext} text eol=lf`),
   'Blobs/** filter=lfs diff=lfs merge=lfs -text',
   'Baked/** filter=lfs diff=lfs merge=lfs -text',
+  'Scans/** filter=lfs diff=lfs merge=lfs -text',
   'Derived/** filter=lfs diff=lfs merge=lfs -text',
   ...LFS_EXTS.map(ext => `${anyCase(ext)} filter=lfs diff=lfs merge=lfs -text`),
   '',
@@ -187,6 +189,7 @@ A Cleo project. Open this folder in Cleo (Project ▸ Open Folder…, or double-
 | \`*.meta\` | Each asset's identity. Keep a meta with its file: moving or renaming both keeps every reference to the asset. |
 | \`Blobs/\` | Mesh, animation and terrain data, named by content. Never edit by hand. |
 | \`Baked/\` | Baked lighting and water. |
+| \`Scans/\` | The points of point clouds, the splats of Gaussian splats, the voxels of volume scans and the files of videos, named by asset. Never edit by hand. |
 | \`ProjectSettings/\` | Project settings and input bindings. |
 | \`tests/\` | Script unit tests (\`npm test\`). |
 
@@ -203,8 +206,8 @@ machine before cloning or committing.
 npm install         # once: TypeScript and Vitest
 npm run typecheck   # check every script
 npm run watch       # ... continuously
-npm run play        # play the game in Cleo (opens the project if it is not open)
-npm run debug       # the same, with VS Code's debugger: press F5 ("Debug Cleo game") in VS Code
+npm run play        # play the application in Cleo (opens the project if it is not open)
+npm run debug       # the same, with VS Code's debugger: press F5 ("Debug Cleo app") in VS Code
 npm test            # script unit tests in tests/
 \`\`\`
 `

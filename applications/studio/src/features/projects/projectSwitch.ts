@@ -13,6 +13,7 @@ import { confirmDiscard, reloadDiscarding, setUnsavedWork } from '../unloadGuard
 import { beginSwitchLoad } from '../loading/bootLoad'
 import { resetEngineProjectState } from '../editorEngine'
 import { stopWindowPlay } from '../playWindow/windowPlay'
+import { discardRecovery } from '../recovery/recoveryJournal'
 
 // Opening another project in the running editor. The window, the engine, its graphics device and its compiled
 // shaders stay; the project's providers unmount, what the closed project left in the engine and in
@@ -126,6 +127,9 @@ export async function switchProject(req: SwitchRequest): Promise<boolean> {
     const drained = await drainProjectWrites()
     lap('drain')
     if (drained.timedOut) Logger.warn('Some of the closed project\'s writes were still running after 15 s', 'Studio')
+    // Its unsaved work was let go (asked about above, or there was none): the recovery copies of it go too, or the
+    // project would bring it back the next time it opens (features/recovery).
+    if (from && from !== req.deleting) await discardRecovery(from)
     await resetEngineProjectState()
     await resetProjectState()
     setProjectTypes('')

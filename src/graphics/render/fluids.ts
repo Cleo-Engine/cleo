@@ -5,7 +5,6 @@ import { Framebuffer } from '../framebuffer';
 import { TemporalHistory } from './temporalHistory';
 import { DirectionalLight } from '../lighting';
 import { skyAmbient } from '../particles/particleLighting';
-import { keyLight } from '../skyNight';
 import { CLOUD_BLEND } from './blendStates';
 import { FluidVolumeProgram, FluidVolumeResolveProgram, FluidVolumeCompositeProgram } from './programs';
 import type { FrameView } from './frameView';
@@ -281,6 +280,8 @@ export class FluidVolumePasses {
 
     /** True when the volume's box is entirely outside the view frustum (and culling is on). */
     private _outsideFrustumBox(node: FluidVolumeNode): boolean {
+        // Out of the view on render layers it does not draw too (Visibility.layerHidden), culling on or off.
+        if (this._sys.visibility.layerHidden(node)) return true;
         if (!this._sys.visibility.frustumCulling) return false;
         const box = node.getBoundingBox();
         return !this._sys.visibility.frustum.intersectsAABB(box.min, box.max);
@@ -298,8 +299,9 @@ export class FluidVolumePasses {
     private _fluidVolumeLight(scene: Scene): { sunColor: number[]; ambient: number[]; sunDir: number[] } {
         const sunColor = [0, 0, 0];
         const sunDir = [0, 1, 0];
-        for (const node of scene.lights) {
-            if (node.type !== 'directional') continue;
+        // The view's sun (render/viewSun.ts).
+        const node = this._sys.lighting.viewSunOf(scene);
+        if (node) {
             const light = node.light as DirectionalLight;
             const key = node === this._sys.lighting.keyLightNode ? this._sys.lighting.keyLight : null;
             const k = key ? key.intensity : light.internalIntensity;
@@ -307,7 +309,6 @@ export class FluidVolumePasses {
             sunColor[0] = c[0] * k; sunColor[1] = c[1] * k; sunColor[2] = c[2] * k;
             const f = this._sys.lighting.dirOf(node);
             sunDir[0] = -f[0]; sunDir[1] = -f[1]; sunDir[2] = -f[2];
-            break;
         }
         const ambient = this._sys.lighting.internalAmbient(scene);
         const skyNode = scene.skyLight;

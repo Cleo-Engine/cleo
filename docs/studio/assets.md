@@ -10,7 +10,7 @@ A single toolbar row:
 | Control | Does |
 |---|---|
 | **+ Add ▾** | Material, Landscape Material, Template, Script, Tileset, **AI Brain (Machine)**, **AI Brain (Goals)**, **Particle System**, **Sequence**, **Animator**, Sound, Animation, Scene, Folder. The menu opens upward, over the viewport. |
-| **Import** | Picks models, textures and sounds from disk and imports them, as dropping them on the panel does. Reads **Importing…** while it works. |
+| **Import** | Picks models, scans (point clouds, Gaussian splats and volume scans), textures, sounds and videos (with their `.vtt` or `.srt` captions) from disk and imports them, as dropping them on the panel does. Reads **Importing…** while it works. |
 | **Creator** | Opens Cleo Creator in its own window. Assets you save there appear here under `/Creator` while the project is linked to the Creator, and follow your edits; a broken link on the button means it is not. See [Creator assets](#creator-assets). |
 | **Search** | Filters by name. |
 | **Audit** | Flags assets a library holds but the explorer is not showing, and orphan entries pointing at deleted assets. Carries a warning badge when either exists. |
@@ -27,7 +27,7 @@ Folders are yours to arrange: assets name each other by id, so moving or renamin
 the one kind that name each other by path (`import { lerp } from '@/Shared/Math'`), so moving or renaming a
 script, or a folder holding scripts, rewrites the imports of every script that named it, relative ones included.
 Renaming a template renames its root node too (a template is named after its root). The tree's root is named
-after the project, e.g. **Valley Files**.
+after the project, e.g. **Duskwell Files**.
 
 ### Roots
 
@@ -35,14 +35,14 @@ Assets that came from elsewhere sit beside the project's root rather than inside
 
 | Root | Holds |
 |---|---|
-| **Valley Files** (named after the project) | The game's own assets |
+| **Duskwell Files** (named after the project) | The application's own assets |
 | **Poly Haven** (one per [asset source](asset-sources.md)) | What was downloaded from that source and not yet moved |
 | **Creator** | What [Cleo Creator](#creator-assets) saves |
 
 It goes one way. Move or cut an asset (or a folder of them) out of **Poly Haven** or **Creator** into the
-game's folders whenever you like, or Duplicate it there. Nothing goes into those roots by hand: moving, pasting
+application's folders whenever you like, or Duplicate it there. Nothing goes into those roots by hand: moving, pasting
 or making a folder there is refused with a note, and a new asset made while you browse one (**+ Add**, Import,
-a dropped file) lands at the top of the game's root instead. The roots themselves stay put under their names.
+a dropped file) lands at the top of the application's root instead. The roots themselves stay put under their names.
 Downloads in **Poly Haven** can still be renamed and deleted where they are.
 
 In **Split** view, or when the panel is too narrow for the folder tree, a root picker in the toolbar switches
@@ -68,14 +68,20 @@ between them. Search covers the root you are browsing.
 | **Bone Mask** | `.mask` | The rig editor's **Bone Masks** tab | Rig mode, **Bone Masks** tab | controller layers and action slots |
 | **Pose Asset** | `.pose` | [Cleo Creator ▸ Motion](../creator/motion.md#saved-poses), synced into `/Creator/Poses` | Rig mode, **Poses** section | controller pose states |
 | **Blend Space** | `.blendspace` | The workspace's **Blend Spaces ▾ → + New Blend Space** | The Character Animation workspace | a state in an animator |
+| **Motion Database** | `.motiondb` | The workspace's **Motion Matching ▾ → + New motion database** | The Character Animation workspace ([Motion matching](motion-matching.md)) | a motion state in an animator |
 | **AI Brain** | `.brain` | **+ Add ▸ AI Brain (Machine \| Goals)** | [AI Brain mode](ai-brains.md) | linked from a Controller |
 | **Particle System** | `.vfx` | **+ Add ▸ Particle System**, or **Create asset from this effect** on a Particle System node | [Particle System mode](modes.md) | linked from a Particle System node, which embeds a copy |
+| **Sprite Effect** | `.spritefx` | **+ Add ▸ Sprite Effect**, or a bake from the [FX Creator](../creator/fx.md) | [Its tab](sprite-effects.md): the effect playing on a stage, its playback, placement, lighting and stain | linked from a Sprite Effect node, which embeds a copy; a script field of type `SpriteEffect` |
 | **Dialogue** | `.dialogue` | **+ Add ▸ Dialogue**, or the pencil on a Dialogue node | Its tab: the lines, each voice with its timed caption | linked from a Dialogue node, which embeds a copy |
 | **Music** | `.music` | **+ Add ▸ Music**, or the pencil on a Music node | Its tab: the music's arrangement, heard as you shape it | linked from a Music node, which embeds a copy |
 | **Surface** | `.surface` | **+ Add ▸ Surface** | Its tab: the footstep and impact sounds, heard on pads | named by id from colliders, landscape surfaces, water and Footsteps nodes |
 | **Sequence** | `.sequence` | **+ Add ▸ Sequence**, or **Edit in Sequencer** on a Sequence node | [Sequencer mode](sequencer.md#sequencer-mode), over the open scene | linked from a Sequence node, which embeds a copy |
 | **Sprite Animation** | `.spriteanim` | **+ Add ▸ Sprite Animation**, or the pencil (or save button) in an Animated Sprite's **Clips** | [Its tab](sprite-animation.md): clips on a frame strip, the state machine on a graph | linked from an Animated Sprite, which embeds a copy and shows its tileset |
-| **Tileset** | `.tileset` | **+ Add** (pick an atlas), or importing an image as a sprite or a sheet in the 2D view | Tileset mode | tilemap layers, sprites |
+| **Tileset** | `.tileset` | **+ Add** (empty: its atlas is any image, picked in its tab), or importing an image as a sprite or a sheet in the 2D view | Tileset mode | tilemap layers, sprites |
+| **Point Cloud** | `.pointcloud` | Import / drop of a `.las`, `.laz` or `.ply` file | *no editor*: its look is each node's own | [Point Cloud nodes](point-clouds.md) |
+| **Gaussian Splats** | `.splats` | Import / drop of a splat `.ply`, `.splat` or `.spz` file | *no editor*: its look is each node's own | [Gaussian Splats nodes](splats.md) |
+| **Volume Scan** | `.volumescan` | Import / drop of NIfTI, NRRD or DICOM files (a series' folder), with their labels | *no editor*: its look is each node's own | [Volume Scan nodes](volume-scans.md) |
+| **Video** | `.video` | Import / drop of an `.mp4`, `.m4v`, `.mov`, `.mkv` or `.webm` file (a `.webm` with only sound is audio); a `.vtt` or `.srt` file of the same name becomes its captions | Opening it shows the video playing, what the file holds (size, length, frame rate, codecs, sound) and its captions, which can be added from a `.vtt` or `.srt` file, replaced or removed | [Video Screens, Video and UI Video nodes](video.md); a material slot, as the texture `video:<id>` |
 | **Audio source** | real | Import / drop | *no editor* | backs Sound samples |
 | **Sound sample** | `.sound` | **+ Add**, or derived | [Sound mode](audio.md) | sound nodes |
 
@@ -107,7 +113,7 @@ holds nothing.
 **Duplicate** (right-click, or Ctrl+D in the explorer) copies the record and puts the copy beside the original,
 named with the first free number: **Rock.mat** becomes **Rock (2).mat**, a copy of **Rock (2)** becomes **Rock (3)**.
 A selection duplicates every asset in it; a folder duplicates whole, as **Props (2)** with a copy of everything
-inside. A copy of something in **Poly Haven** or **Creator** lands in the folder you are browsing, or the game's root,
+inside. A copy of something in **Poly Haven** or **Creator** lands in the folder you are browsing, or the application's root,
 since nothing is made inside those roots. A scene copies with fresh node ids. Copy then Paste does the same into
 another folder.
 
@@ -177,6 +183,32 @@ How the shaders read the bytes.
 That audit catches the single most common material bug — a normal map imported as sRGB, which makes
 lighting subtly and inexplicably wrong.
 
+### Compression
+
+How a published application ships the image. Studio always keeps and shows the original; this decides only
+what publishing makes of it. A compressed texture is a KTX2 file (Basis Universal), which the player
+converts on load to the block format the GPU has: BC on desktops, ASTC or ETC2 on phones and Macs.
+On the GPU it takes a quarter to an eighth of the memory of the image.
+
+- **When published** — **Small** (ETC1S) is the smallest download, with softer detail: background
+  colour, foliage, decals. **Quality** (UASTC) stays close to the original at a larger download:
+  normal and data maps, and colour seen up close. **Off** ships the image as it is. **Auto** picks
+  Quality for a texture bound as a normal or data map and Small for colour, and keeps the image for
+  pixel art (Nearest without mipmaps), images under 16 pixels and Float precision.
+
+The line below says what it will be, and roughly what it costs on the GPU and to download. Images
+whose sides are not multiples of 4 are padded when they are encoded. A `.ktx2` file you import is
+kept as a PNG of its full-size level, and so is a glTF image stored as KTX2 (`KHR_texture_basisu`).
+
+Some images always ship as they are, whatever the setting: those a UI image shows, the splash's
+pictures, and colour-grading LUT strips, which the page or the CPU reads as pixels. A game with any
+compressed texture also ships the converter (about 1.5 MB, loaded before the first scene); one with
+none does not.
+
+Encoding is slow: a 2048 x 2048 texture takes several seconds, so the first publish of a project
+with many textures can take minutes. Each result is remembered in the browser, and a later publish
+encodes only the textures that changed. Play and Play in window never encode: they use the images.
+
 ## Missing assets
 
 The **Audit** button opens the explorer audit, which reports two problems and repairs both:
@@ -195,6 +227,9 @@ to acquire either.
 |---|---|---|
 | A model | Viewport or tree | Places it |
 | A template | Viewport or tree | Places an instance |
+| A point cloud, Gaussian splats or a volume scan | Viewport or tree | Adds a node showing it |
+| A video | Viewport or tree | Adds a Video Screen as wide as the video is, playing it, where it was dropped; in UI mode, or on a UI element in the tree, a UI Video |
+| A video | A texture slot | Shows the video's picture there (the slot names `video:<id>`) |
 | A material | A model node's material slot | Assigns it |
 | A material | A model in the viewport | Assigns it to the material slot under the cursor |
 | A texture | A texture slot | Assigns it |
@@ -205,6 +240,8 @@ to acquire either.
 | Image files from the desktop | The 2D view, or the Assets panel in the 2D view | Asks what each becomes (texture, sprite, sheet), then makes it; on the view, places the sprites. See [Importing images](tilemap-2d.md#importing-images) |
 | A brain | A Controller's Brain slot | Links it |
 | A particle system | A Particle System node's **Effect** slot | Copies the effect onto the node and links it |
+| A sprite effect | The viewport | Places a Sprite Effect node playing it, at the point under the pointer |
+| A sprite effect | A Sprite Effect node's slot | Copies the effect onto the node and links it |
 | A sequence | The viewport | Adds a Sequence node playing it |
 | A sequence | A Sequence node's **Timeline** slot | Copies the sequence onto the node and links it |
 | An animation controller | A character's **Animator** row (its Skeleton section) | Runs it on that character |
@@ -223,7 +260,8 @@ Assets saved in [Cleo Creator](../creator/index.md#saved-assets) appear in each 
 [Settings ▸ Studio projects](../creator/index.md#studio-projects), or
 [Options ▸ Project ▸ General ▸ Cleo Creator](options.md#general)) under `/Creator/<Foliage|FX|World>/<name>`: a Foliage asset as a model with its LOD levels, materials,
 textures and impostor, wearing its own [instance](models-and-materials.md#material-instances) of each material; an
-FX asset as a particle system and its flipbook textures, lit by its six-way maps and drawing its baked views; a World
+FX asset as a [Sprite Effect](sprite-effects.md) and its flipbook textures, set up from the bake (its size, views,
+lighting, shadow and a liquid's stain); a World
 as a [Landscape Geometry](terrain.md#landscape-geometry) and the landscape material of its surfaces, with its heightmap
 and mask textures. Drag any of them into a scene. They follow every change made in the Creator, live.
 
@@ -237,7 +275,7 @@ its wrinkle maps, made the default face of its skeleton unless the project alrea
 
 **Creator** is a [root](#roots) of its own, and read-only: renaming, moving or deleting inside it is
 refused with a note, because the next sync would undo it. You can move a Creator asset out into the
-game's folders: it stays where you put it and still follows the Creator's changes, so it still cannot
+application's folders: it stays where you put it and still follows the Creator's changes, so it still cannot
 be renamed or deleted in Studio. Duplicate an asset to make a copy of your own that the Creator no
 longer changes. The one exception is a clip's [events](animation.md#events-on-the-clip): the Creator
 does not author them, so they are placed in Studio and kept across every sync. When an asset is
@@ -254,7 +292,7 @@ deletions included.
 
 In the desktop app the Assets panel is the project folder's `Assets/` folder: every asset is a file there,
 with a `.meta` beside it ([Project folders](project-folders.md)). In the browser assets live in the browser's
-storage; export the project (**Project ▸ Export Project**) to get them out.
+storage; export the project (**Project ▸ Export ▸ Project (.zip)**) to get them out.
 
 ## See also
 

@@ -1,7 +1,7 @@
-// Where saves are kept. `SaveGame` talks to one SaveStore, installed by the host:
-//   - a published desktop game: files in the app's userData/saves, through the shell's `window.cleoSaves`
-//     bridge (applications/app-kit/desktop/gamePreload.js);
-//   - a published web game: IndexedDB on the page's origin, under the game's namespace;
+// Where saves are kept. `Saves` talks to one SaveStore, installed by the host:
+//   - a published desktop application: files in the app's userData/saves, through the shell's `window.cleoSaves`
+//     bridge (applications/app-kit/desktop/appPreload.js);
+//   - a published web application: IndexedDB on the page's origin, under the application's namespace;
 //   - Studio's Play (in Studio, or in a window): IndexedDB `cleo-play-saves`, under the project, where
 //     the Saves panel reads them;
 //   - tests: memory.
@@ -119,9 +119,9 @@ export interface SavesChangedMessage {
 export const SAVES_CHANNEL = 'cleo-saves';
 
 export interface IndexedDbSaveStoreOptions {
-    /** The database: one per origin is plenty, every game or project under its own namespace. */
+    /** The database: one per origin is plenty, every application or project under its own namespace. */
     dbName: string;
-    /** Whose saves: a game's namespace, or the Studio project's id. No '/'. */
+    /** Whose saves: an application's namespace, or the Studio project's id. No '/'. */
     namespace: string;
     /** Announce every change on BroadcastChannel 'cleo-saves' (Studio's Play stores). */
     notify?: boolean;
@@ -153,11 +153,11 @@ function done(tx: IDBTransaction): Promise<void> {
  */
 export function createIndexedDbSaveStore(options: IndexedDbSaveStoreOptions): SaveStore {
     const { dbName, notify } = options;
-    const namespace = options.namespace.replace(/\//g, '_') || 'game';
+    const namespace = options.namespace.replace(/\//g, '_') || 'app';
     const factory = options.indexedDB ?? (globalThis as any).indexedDB as IDBFactory | undefined;
     let opening: Promise<IDBDatabase> | null = null;
     const open = (): Promise<IDBDatabase> => {
-        if (!factory) return Promise.reject(new Error('This browser has no IndexedDB, so the game cannot save.'));
+        if (!factory) return Promise.reject(new Error('This browser has no IndexedDB, so the application cannot save.'));
         opening ??= new Promise<IDBDatabase>((resolve, reject) => {
             const req = factory.open(dbName, 1);
             req.onupgradeneeded = () => {

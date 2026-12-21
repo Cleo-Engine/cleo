@@ -301,6 +301,29 @@ export async function putCreatorAsset(input: CreatorAssetInput): Promise<Creator
   return meta;
 }
 
+/**
+ * Keep the document an asset is being edited to, before it is baked again (`working`): with the asset, so a reload,
+ * another tab or another window reopens it, but with no new revision and nothing announced, so no Studio project
+ * re-imports anything. Null clears it. A bake (`putCreatorAsset`) clears it too. `privateFiles`, when given, become
+ * the asset's whole private set in the same write (a world's painted masks, a plant's texture overrides): Studio never
+ * reads them. False: the asset is gone.
+ */
+export async function saveCreatorWorkingDoc(id: string, doc: unknown, privateFiles?: CreatorFile[]): Promise<boolean> {
+  const b = current();
+  const prev = await b.get(id);
+  if (!prev || prev.deleted) return false;
+  const { working: _gone, ...rest } = prev;
+  let meta: CreatorAssetMeta = doc === null || doc === undefined ? rest : { ...prev, working: doc };
+  let drop: string[] = [];
+  if (privateFiles) {
+    const names = privateFiles.map(f => f.name);
+    drop = prev.privateFileNames.filter(n => !names.includes(n));
+    meta = { ...meta, privateFileNames: names };
+  } else if (meta === rest && prev.working === undefined) return true;
+  await b.write(meta, privateFiles ?? [], drop);
+  return true;
+}
+
 /** Rename an asset (a new revision: Studio renames its copies). */
 export async function renameCreatorAsset(id: string, name: string): Promise<CreatorAssetMeta | null> {
   const b = current();
@@ -363,6 +386,8 @@ export async function duplicateCreatorAsset(id: string, name: string, options: {
     files, privateFiles, contentHash: prev.contentHash, thumbnail: prev.thumbnail, ...(options.draft ? { draft: true } : {}),
   });
   if (copy && prev.folder) await moveCreatorAsset(copy.id, prev.folder);
+  // Its unbaked edits too: the copy opens as the original was being edited.
+  if (copy && prev.working !== undefined) await saveCreatorWorkingDoc(copy.id, prev.working);
   // A copy goes where the original goes.
   const only = copy ? (await getCreatorLinks()).only[id] : undefined;
   if (copy && only) await updateCreatorLinks({ only: { asset: copy.id, projects: only } });
