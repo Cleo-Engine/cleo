@@ -38,7 +38,14 @@
 # lockfiles and src/version.ts.
 #
 # `workflow_dispatch` survives as the manual fallback: it ships everything, and takes its notes from the commit list
-# (there is no pull request to read when a human triggers it by hand).
+# (there is no pull request to read when a human triggers it by hand). Given `ship` (a tag, `v1.4.0.0`), it cuts no
+# new version at all: it builds and ships everything from that tag again, the way a release whose builds never ran is
+# finished (`gh workflow run release.yml -f ship=v1.4.0.0`).
+#
+# EVERY JOB AFTER `release` SAYS `!cancelled() && needs.<job>.result == 'success'` ITSELF. A condition without a status
+# function is ANDed with success(), and success() looks at every job upstream, not only the ones a job needs: when
+# `tests` is skipped (its checks reused from the pull request) a plain `if:` skips every build even though `release`
+# succeeded. v1.4.0.0's merge was tagged and released that way, with nothing built.
 name: Release
 
 on:
@@ -56,6 +63,11 @@ on:
           - fix        # z -- fixes and refactors
           - feature    # y -- major features
           - breaking   # x -- breaking changes
+      ship:
+        description: Or ship an existing tag again (v1.4.0.0), with no new version; the bump is then ignored
+        required: false
+        type: string
+        default: ''
 
 # Pushing the bump commit and the tag, and creating and editing GitHub Releases.
 permissions:
@@ -81,6 +93,7 @@ jobs:
       reuse: ${{ steps.verified.outputs.reuse }}
       release: ${{ steps.decide.outputs.release }}
       bump: ${{ steps.decide.outputs.bump }}
+      ship: ${{ steps.decide.outputs.ship }}
       engine: ${{ steps.affected.outputs.engine }}
       appkit: ${{ steps.affected.outputs.appkit }}
       studio: ${{ steps.affected.outputs.studio }}
@@ -125,6 +138,7 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           EVENT: ${{ github.event_name }}
           MANUAL_BUMP: ${{ inputs.bump }}
+          SHIP: ${{ inputs.ship }}
           SHIPS: ${{ steps.affected.outputs.any }}
         run: |
           set -euo pipefail
@@ -135,6 +149,17 @@ jobs:
             echo "### No release: $1" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           }
+
+          # A tag shipped again: no version is cut, so the tag has to be one a release already made.
+          if [ "$EVENT" = workflow_dispatch ] && [ -n "$SHIP" ]; then
+            [[ "$SHIP" =~ ^v1\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::ship names a release tag such as v1.4.0.0, not '$SHIP'"; exit 1; }
+            git rev-parse -q --verify "refs/tags/$SHIP" > /dev/null || { echo "::error::there is no tag $SHIP"; exit 1; }
+            echo 'release=true' >> "$GITHUB_OUTPUT"
+            echo 'bump=' >> "$GITHUB_OUTPUT"
+            echo "ship=$SHIP" >> "$GITHUB_OUTPUT"
+            echo "### Shipping $SHIP again: everything, built from the tag, with no new version" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
 
           if [ "$EVENT" = workflow_dispatch ]; then
             echo 'release=true' >> "$GITHUB_OUTPUT"
@@ -165,11 +190,11 @@ jobs:
           PR_NUMBER: ${{ github.event.number }}
         run: node tools/ci/reuseTests.mjs
 
-  # Keep shipping decisions independent of which full jobs already passed.
+  # Keep shipping decisions independent of which full jobs already passed. A tag shipped again was tested when it merged.
   tests:
     name: Unit tests
     needs: gate
-    if: needs.gate.outputs.release == 'true'
+    if: needs.gate.outputs.release == 'true' && needs.gate.outputs.ship == ''
     uses: ./.github/workflows/tests.yml
     with:
       engine: ${{ needs.gate.outputs.engine == 'true' && !contains(needs.gate.outputs.reuse, 'engine') }}
@@ -186,31 +211,44 @@ jobs:
     # A change that tests nothing (the Worker alone) leaves `tests` with every job skipped.
     if: ${{ !cancelled() && needs.gate.outputs.release == 'true' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
     outputs:
-      version: ${{ steps.bump.outputs.version }}
+      version: ${{ steps.bump.outputs.version || steps.ship.outputs.version }}
 
+    # Shipping a tag again writes nothing: every step from the tree check to the summary is for a new version only.
     steps:
+      - name: The tag shipped again
+        id: ship
+        if: needs.gate.outputs.ship != ''
+        env:
+          SHIP: ${{ needs.gate.outputs.ship }}
+        run: |
+          echo "version=${SHIP#v}" >> "$GITHUB_OUTPUT"
+          echo "### Shipping $SHIP again" >> "$GITHUB_STEP_SUMMARY"
+
       # `ref: main` explicitly: on a `pull_request` event `github.ref` is refs/pull/N/merge, which is
       # not a branch anything can be pushed back to. The merge commit is already on main by the time
       # `closed` fires, so this is the tree that was just approved.
       #
       # Full history and tags: the manual changelog path diffs against the previous tag.
       - uses: actions/checkout@v4
+        if: needs.gate.outputs.ship == ''
         with:
           ref: main
           fetch-depth: 0
 
       - uses: actions/setup-node@v4
+        if: needs.gate.outputs.ship == ''
         with:
           node-version-file: .nvmrc
           cache: npm
 
       - name: Ensure main still matches the tested tree
+        if: needs.gate.outputs.ship == ''
         run: test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$GITHUB_SHA^{tree}")"
 
       # Before anything is written. A description that somehow survives the gate but not this would
       # otherwise fail with the version already rewritten in the working tree.
       - name: Release notes from the pull request
-        if: github.event_name == 'pull_request'
+        if: needs.gate.outputs.ship == '' && github.event_name == 'pull_request'
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: node tools/release-pr.mjs --notes "$RUNNER_TEMP/notes.md"
@@ -218,24 +256,27 @@ jobs:
       # Fatal here, unlike in ci.yml, where the same check only warns: a hand-edit that moved one of the
       # four version sites and not the others would otherwise be baked into a tag that cannot be moved.
       - name: Version consistency
+        if: needs.gate.outputs.ship == ''
         run: node tools/bump-version.mjs --check
 
       - name: Bump version
+        if: needs.gate.outputs.ship == ''
         id: bump
         run: node tools/bump-version.mjs ${{ needs.gate.outputs.bump }}
 
       - name: Update changelog
-        if: github.event_name == 'pull_request'
+        if: needs.gate.outputs.ship == '' && github.event_name == 'pull_request'
         run: node tools/changelog.mjs --release-from ${{ steps.bump.outputs.version }} "$RUNNER_TEMP/notes.md"
 
       # The manual path has no pull request to read, so it falls back to the commit list between tags.
       - name: Update changelog (manual)
-        if: github.event_name == 'workflow_dispatch'
+        if: needs.gate.outputs.ship == '' && github.event_name == 'workflow_dispatch'
         run: node tools/changelog.mjs --release ${{ steps.bump.outputs.version }} "$RUNNER_TEMP/notes.md"
 
       # Commit and tag BEFORE anything builds. The apps stamp their version from `git describe --exact-match` on
       # HEAD, so a build made before the tag exists ships labelled `-dev` -- the build jobs check this tag out.
       - name: Commit and tag
+        if: needs.gate.outputs.ship == ''
         run: |
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -247,12 +288,14 @@ jobs:
       # GitHub suppresses workflow triggers for pushes made with the default GITHUB_TOKEN, so this push starts
       # nothing; ci.yml does not run on pushes anyway.
       - name: Push
+        if: needs.gate.outputs.ship == ''
         run: git push --atomic origin HEAD:main 'refs/tags/v${{ steps.bump.outputs.version }}'
 
       # Not the latest release: desktop Studios update from whatever GitHub calls latest, and this one has no
       # installers yet (and, for a Creator- or examples-only merge, never will). `publish-latest` marks it once the
       # installers are attached.
       - name: Create GitHub Release
+        if: needs.gate.outputs.ship == ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -262,6 +305,7 @@ jobs:
             --latest=false
 
       - name: Summary
+        if: needs.gate.outputs.ship == ''
         run: echo "### Released v${{ steps.bump.outputs.version }} (${{ needs.gate.outputs.bump }})" >> "$GITHUB_STEP_SUMMARY"
 
   # Studio, built once at the tag: the web build for its site, then the same build with the Creator embedded at
@@ -269,7 +313,7 @@ jobs:
   build-studio:
     name: Build Studio
     needs: [gate, release]
-    if: needs.gate.outputs.studio == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.gate.outputs.studio == 'true' }}
     runs-on: ubuntu-latest
     steps:
       # The tag the release job just pushed, not the branch head: buildVersion.js reads `git describe
@@ -320,6 +364,7 @@ jobs:
   deploy-studio:
     name: Deploy Studio
     needs: [release, build-studio]
+    if: ${{ !cancelled() && needs.build-studio.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       # For firebase.json, which lives beside the build. It names no site: the deploy names it. The project has three
@@ -368,7 +413,7 @@ jobs:
   build-creator:
     name: Build Cleo Creator
     needs: [gate, release]
-    if: needs.gate.outputs.creator == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.gate.outputs.creator == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -399,6 +444,7 @@ jobs:
   deploy-creator:
     name: Deploy Cleo Creator
     needs: [release, build-creator]
+    if: ${{ !cancelled() && needs.build-creator.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       # For applications/creator/firebase.json: the Creator is the project's second site, served at
@@ -444,7 +490,7 @@ jobs:
   installers:
     name: Desktop installer (${{ matrix.os }})
     needs: [gate, release, build-studio]
-    if: needs.gate.outputs.studio == 'true'
+    if: ${{ !cancelled() && needs.build-studio.result == 'success' && needs.gate.outputs.studio == 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       # One platform failing to package should not withhold the one that succeeded.
@@ -556,7 +602,7 @@ jobs:
   examples:
     name: Publish examples
     needs: [gate, release]
-    if: needs.gate.outputs.examples == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.gate.outputs.examples == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -600,7 +646,7 @@ jobs:
   prefabs:
     name: Publish prefabs
     needs: [gate, release]
-    if: needs.gate.outputs.prefabs == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.gate.outputs.prefabs == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -636,7 +682,7 @@ jobs:
   companion:
     name: Companion installer (${{ matrix.os }})
     needs: [gate, release]
-    if: needs.gate.outputs.companion == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.gate.outputs.companion == 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       # One platform failing should not withhold the other: the release keeps the failed one's last installer.
@@ -709,7 +755,7 @@ jobs:
   worker:
     name: Deploy the examples Worker
     needs: [gate, release]
-    if: needs.gate.outputs.worker == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.gate.outputs.worker == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

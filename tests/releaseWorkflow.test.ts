@@ -89,12 +89,47 @@ describe('release.yml: what a merge ships', () => {
   });
 
   it('builds each app only for its own area', () => {
-    expect(ifOf('build-studio')).toBe("needs.gate.outputs.studio == 'true'");
-    expect(ifOf('build-creator')).toBe("needs.gate.outputs.creator == 'true'");
-    expect(ifOf('installers')).toBe("needs.gate.outputs.studio == 'true'");
-    expect(ifOf('examples')).toBe("needs.gate.outputs.examples == 'true'");
-    expect(ifOf('worker')).toBe("needs.gate.outputs.worker == 'true'");
-    expect(ifOf('companion')).toBe("needs.gate.outputs.companion == 'true'");
+    const afterRelease = (area: string) => `\${{ !cancelled() && needs.release.result == 'success' && needs.gate.outputs.${area} == 'true' }}`;
+    expect(ifOf('build-studio')).toBe(afterRelease('studio'));
+    expect(ifOf('build-creator')).toBe(afterRelease('creator'));
+    expect(ifOf('installers')).toBe("${{ !cancelled() && needs.build-studio.result == 'success' && needs.gate.outputs.studio == 'true' }}");
+    expect(ifOf('examples')).toBe(afterRelease('examples'));
+    expect(ifOf('prefabs')).toBe(afterRelease('prefabs'));
+    expect(ifOf('worker')).toBe(afterRelease('worker'));
+    expect(ifOf('companion')).toBe(afterRelease('companion'));
+  });
+
+  it('runs every job after the release on the results it needs, so a skipped test job never skips a build', () => {
+    // A condition with no status function is ANDed with success(), which looks at every job upstream: with `tests`
+    // skipped (its checks reused from the pull request), v1.4.0.0 was tagged and released and nothing was built.
+    const jobs = [...TEXT.matchAll(/^  ([\w-]+):\n/gm)].map(m => m[1]);
+    const downstream = jobs.filter(name => /\brelease\b/.test(needsOf(name)) || /build-/.test(needsOf(name)));
+    expect(downstream).toEqual(expect.arrayContaining(['build-studio', 'deploy-studio', 'build-creator', 'deploy-creator',
+      'installers', 'publish-latest', 'examples', 'prefabs', 'companion', 'companion-publish', 'worker']));
+    for (const name of downstream) {
+      const cond = ifOf(name);
+      expect(cond, name).toMatch(/!cancelled\(\)|always\(\)/);
+      expect(cond, name).toMatch(/needs\.(release|build-studio|build-creator)\.result == 'success'/);
+    }
+    expect(ifOf('deploy-studio')).toContain("needs.build-studio.result == 'success'");
+    expect(ifOf('deploy-creator')).toContain("needs.build-creator.result == 'success'");
+  });
+
+  it('ships an existing tag again, built from the tag, without cutting a new version', () => {
+    expect(TEXT).toMatch(/^ {6}ship:\n {8}description: .+\n {8}required: false\n {8}type: string/m);
+    const decide = step('gate', 'Decide');
+    expect(decide).toContain('SHIP: ${{ inputs.ship }}');
+    expect(decide).toContain('git rev-parse -q --verify "refs/tags/$SHIP"');
+    expect(decide).toContain('echo "ship=$SHIP" >> "$GITHUB_OUTPUT"');
+    expect(job('gate')).toContain('ship: ${{ steps.decide.outputs.ship }}');
+    // It was tested when it merged.
+    expect(ifOf('tests')).toContain("needs.gate.outputs.ship == ''");
+    // The release job only names the tag's version: every step that would bump, commit, tag, push or release is
+    // for a new version alone.
+    expect(job('release')).toContain('version: ${{ steps.bump.outputs.version || steps.ship.outputs.version }}');
+    expect(step('release', 'The tag shipped again')).toContain('echo "version=${SHIP#v}" >> "$GITHUB_OUTPUT"');
+    for (const name of stepNames('release').filter(n => n !== 'The tag shipped again'))
+      expect(step('release', name), name).toContain("if: needs.gate.outputs.ship == ''");
   });
 
   it('builds every app off the tag, so none of them ships labelled -dev', () => {
