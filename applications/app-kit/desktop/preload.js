@@ -6,6 +6,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('cleoDesktop', {
   publishWeb: (files, options) => ipcRenderer.invoke('publish:web', files, options),
   publishDesktop: (files, options) => ipcRenderer.invoke('publish:desktop', files, options),
+  // The pack files go first, one at a time, into a folder of the main process's (publish:web and publish:desktop then
+  // move them into place): a large application's packs never cross in one message.
+  publishStage: () => ipcRenderer.invoke('publish:stage'),
+  publishStagePack: (stage, file, bytes) => ipcRenderer.invoke('publish:stage-pack', stage, file, bytes),
 
   // A blocked close or reload, handed to Studio so it can ask in its own dialog. `beforeunload` can
   // stop the attempt but not ask about it, and what Chromium does with it here is nothing at all -- the

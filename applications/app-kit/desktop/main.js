@@ -530,6 +530,50 @@ const PLAYER_FILE = /^(?:[\w-]+\/)*[\w-][\w.-]*\.js$/;
 /** A pack file's path (Studio's features/publish/pack.ts names them by their content's hash). Checked like the above. */
 const PACK_FILE = /^packs\/[0-9a-f]{20}\.bin$/;
 
+/**
+ * The folders pack files are staged in before a publish moves them into place, by token: the renderer sends a large
+ * application's packs one at a time (publish:stage-pack), so none of its messages carries them all at once.
+ */
+const PACK_STAGES = new Map();
+
+ipcMain.handle('publish:stage', async () => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'cleo-packs-'));
+  const token = path.basename(dir);
+  PACK_STAGES.set(token, dir);
+  return token;
+});
+
+ipcMain.handle('publish:stage-pack', async (_event, token, file, bytes) => {
+  const dir = PACK_STAGES.get(token);
+  if (!dir) throw new Error('No such publish stage');
+  if (typeof file !== 'string' || !PACK_FILE.test(file)) throw new Error(`Refusing to stage an unexpected pack file: ${file}`);
+  const target = path.join(dir, ...file.split('/'));
+  await fsp.mkdir(path.dirname(target), { recursive: true });
+  await fsp.writeFile(target, Buffer.from(bytes));
+  return true;
+});
+
+/** Let go of a stage and its files: after the publish that took it, a cancelled one, or one that failed. */
+async function dropPackStage(token) {
+  const dir = token && PACK_STAGES.get(token);
+  if (!dir) return;
+  PACK_STAGES.delete(token);
+  await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+}
+
+app.on('will-quit', () => {
+  for (const dir of PACK_STAGES.values()) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* the OS cleans its temp */ } }
+});
+
+/** Move `from` to `to`, copying where the two are on different volumes. */
+async function moveFile(from, to) {
+  try { await fsp.rename(from, to); } catch (e) {
+    if (!e || e.code !== 'EXDEV') throw e;
+    await fsp.copyFile(from, to);
+    await fsp.rm(from, { force: true });
+  }
+}
+
 async function writeWebFiles(dir, files) {
   await fsp.mkdir(dir, { recursive: true });
   await fsp.writeFile(path.join(dir, 'index.html'), files.indexHtml, 'utf-8');
@@ -544,11 +588,16 @@ async function writeWebFiles(dir, files) {
   await fsp.writeFile(path.join(dir, 'app.scripts.js'), files.scriptsJs || 'window.CLEO_APP_SCRIPTS = {};\nwindow.CLEO_APP_MODULES = {};\n', 'utf-8');
   await fsp.writeFile(path.join(dir, 'data.bin'), Buffer.from(files.dataBin));
   const packs = files.packs || [];
+  // Packs staged first (publish:stage-pack) arrive here by name only, and are moved in from the stage.
+  const stage = files.packsStage ? PACK_STAGES.get(files.packsStage) : null;
+  if (files.packsStage && !stage) throw new Error('The pack files staged for this publish are gone');
   for (const pack of packs) {
     if (!pack || !PACK_FILE.test(pack.file)) throw new Error(`Refusing to write an unexpected pack file: ${pack && pack.file}`);
     const target = path.join(dir, ...pack.file.split('/'));
     await fsp.mkdir(path.dirname(target), { recursive: true });
-    await fsp.writeFile(target, Buffer.from(pack.bytes));
+    if (pack.bytes) await fsp.writeFile(target, Buffer.from(pack.bytes));
+    else if (stage) await moveFile(path.join(stage, ...pack.file.split('/')), target);
+    else throw new Error(`No bytes were sent for ${pack.file}`);
   }
   // A folder published again keeps no pack of an earlier publish the new data.bin does not name: only files named as
   // a publish names its packs are touched.
@@ -671,6 +720,8 @@ ipcMain.handle('publish:web', async (event, files, options) => {
     return { ok: true, path: dir };
   } catch (e) {
     return { ok: false, error: String(e && e.stack ? e.stack : e) };
+  } finally {
+    await dropPackStage(files && files.packsStage);
   }
 });
 
@@ -808,6 +859,8 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
     }
   } catch (e) {
     return { ok: false, error: String(e && e.stack ? e.stack : e) };
+  } finally {
+    await dropPackStage(files && files.packsStage);
   }
 });
 

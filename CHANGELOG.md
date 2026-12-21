@@ -255,6 +255,12 @@ Sections written before that are generated commit lists.
   node that ran over the whole screen: with an Element Model selected and hovered, the outline took 9 ms of a frame on
   an integrated GPU. It now finds the nearest along each row in one pass and down each column in the next, 21 reads a
   pixel each, and draws the same border: 1.8 ms on the same frame.
+- **Publishing a large application no longer runs Studio out of memory.** Publishing the Scientific Visualization
+  example (1 GB of scans) stopped desktop Studio's page ("oom"). The packer let go of nothing until the end, so a
+  scan's bytes were held as read, as stored and in their pack at once; and the packs crossed to the shell in one call,
+  copied whole by the bridge and again by IPC. Now each chunk's source goes once it is stored, each pack is made in
+  turn, taking the chunks it holds with it, and the packs go to the shell one at a time, written to a temporary folder
+  and moved into the published one.
 - **A checked Toggle shows a check mark.** Its box was a white square when on and a faint one when off, and a white
   square reads as an empty check box, so a checked toggle looked unchecked while its row showed the on colour. The box
   is now outlined and empty while off, and filled, with a check in the on colour, while on, in Studio, Play and the

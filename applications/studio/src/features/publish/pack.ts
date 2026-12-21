@@ -375,6 +375,9 @@ export interface PackStats {
 }
 
 /** A chunk queued on the writer: its bytes, its reference (filled in at layout), and who needs it (version 3). */
+/** What a chunk's `view` becomes once {@link PackWriter.encodeAll} has its stored bytes: its source is let go of. */
+const RELEASED = new Uint8Array(0);
+
 interface QueuedChunk {
   view: ArrayBufferView;
   ref: ChunkRef;
@@ -386,6 +389,9 @@ interface QueuedChunk {
   /** Its bytes as stored (encodeAll). */
   stored?: Uint8Array;
 }
+
+/** A pack file as {@link PackWriter.layoutGroups} placed it: where it starts and how long it is, its bytes made on request. */
+interface LaidPack { start: number; length: number; build: () => Uint8Array }
 
 /**
  * The version 3 group of a chunk: its own, if it was given one; `boot` when the boot set needs it (it is read before
@@ -437,6 +443,8 @@ class PackWriter {
       if (e.c) { q.ref.c = e.c; q.ref.u = e.u; if (e.s !== undefined) q.ref.s = e.s; }
       q.stored = e.bytes;
       decodedBytes += q.view.byteLength;
+      // Only the stored bytes are laid out from here: the source goes, so a large application is not held twice.
+      q.view = RELEASED;
     }
     return decodedBytes;
   }
@@ -446,9 +454,11 @@ class PackWriter {
    * boot set first, then the records, the entry scene, the other scenes in `sceneOrder`, the chunks scenes share,
    * the scans and videos, and what nobody listed. With `maxPack`, the groups are cut into packs of at most that
    * many bytes (a chunk larger than one is cut across several); without, it is one blob. Sets every reference's
-   * offset, into the one blob or the virtual space the packs lie in.
+   * offset, into the one blob or the virtual space the packs lie in. A pack's bytes are made only when its `build` is
+   * called, which lets go of the stored bytes it took: built one at a time, the packs and the chunks they are made
+   * of are never all held at once.
    */
-  layoutGroups(sceneOrder: readonly string[], maxPack?: number, base = 0): { blob?: Uint8Array; packs?: { start: number; bytes: Uint8Array }[] } {
+  layoutGroups(sceneOrder: readonly string[], maxPack?: number, base = 0): { blob?: Uint8Array; packs?: LaidPack[] } {
     const groups = new Map<string, QueuedChunk[]>();
     for (const q of this.queue) {
       const g = groupOf(q);
@@ -525,10 +535,27 @@ class PackWriter {
     return {
       packs: packs.map(p => {
         const piece = (p as any).piece as { q: QueuedChunk; at: number } | undefined;
-        if (piece) return { start: p.start, bytes: piece.q.stored!.subarray(piece.at, piece.at + p.length) };
-        const bytes = new Uint8Array(p.length);
-        for (const q of p.parts) bytes.set(q.stored!, q.ref.o - p.start);
-        return { start: p.start, bytes };
+        if (piece) {
+          // A piece of a chunk larger than a pack: a buffer of its own (handed on whole, never as a view of the chunk),
+          // and the chunk let go of once its last piece is made.
+          return {
+            start: p.start, length: p.length,
+            build: () => {
+              const stored = piece.q.stored!;
+              const bytes = stored.slice(piece.at, piece.at + p.length);
+              if (piece.at + p.length >= stored.byteLength) piece.q.stored = undefined;
+              return bytes;
+            },
+          };
+        }
+        return {
+          start: p.start, length: p.length,
+          build: () => {
+            const bytes = new Uint8Array(p.length);
+            for (const q of p.parts) { bytes.set(q.stored!, q.ref.o - p.start); q.stored = undefined; }
+            return bytes;
+          },
+        };
       }),
     };
   }
@@ -716,6 +743,10 @@ export async function packDataBinV3(data: any, encode: ChunkEncoder, options: { 
   const maxPack = options.maxPack === false ? undefined : (options.maxPack ?? DEFAULT_MAX_PACK);
   const { manifest, writer, finish, counter } = assemble(data);
   manifest.version = PACK_VERSION_PACKED;
+  // The scans' parts and the videos' bytes were read for this pack alone (readScanParts, readVideoBytes): the queue
+  // holds them now, and lets go of each once it is stored, then once it is in its pack.
+  for (const s of (data?.scans ?? [])) if (s) s.parts = [];
+  for (const v of (data?.videos ?? [])) if (v) v.bytes = undefined;
   const deps = data?.deps as { boot?: AssetDeps; scenes?: Record<string, AssetDeps> } | undefined;
   const animationOwners = ownersOfDeps(deps);
 
@@ -786,7 +817,7 @@ export async function packDataBinV3(data: any, encode: ChunkEncoder, options: { 
     r.set(r.payloads ? { json, payloads: r.payloads } : { json });
   }
   decodedBytes += await tail.encodeAll(encode);
-  const end = first.blob ? first.blob.byteLength : (first.packs ?? []).reduce((n, p) => Math.max(n, p.start + p.bytes.byteLength), 0);
+  const end = first.blob ? first.blob.byteLength : (first.packs ?? []).reduce((n, p) => Math.max(n, p.start + p.length), 0);
   const second = tail.layoutGroups([], maxPack, (end + 7) & ~7);
   const laid = maxPack
     ? { packs: [...(first.packs ?? []), ...(second.packs ?? [])] }
@@ -795,14 +826,17 @@ export async function packDataBinV3(data: any, encode: ChunkEncoder, options: { 
   let packs: { file: string; bytes: Uint8Array }[] = [];
   let blob: Uint8Array = new Uint8Array(0);
   if (laid.packs) {
-    packs = await Promise.all(laid.packs.map(async p => ({ file: `packs/${await sha256Hex20(p.bytes)}.bin`, bytes: p.bytes, start: p.start })))
-      .then(list => {
-        manifest.packs = list.map(p => ({ file: p.file, start: p.start, length: p.bytes.byteLength }));
-        // Two packs with the same bytes are one file (and one download).
-        const unique = new Map<string, Uint8Array>();
-        for (const p of list) unique.set(p.file, p.bytes);
-        return [...unique].map(([file, bytes]) => ({ file, bytes }));
-      });
+    // One pack at a time: each built, named by its hash, and kept, while the chunks it took are let go of.
+    const list: { file: string; bytes: Uint8Array; start: number }[] = [];
+    for (const p of laid.packs) {
+      const bytes = p.build();
+      list.push({ file: `packs/${await sha256Hex20(bytes)}.bin`, bytes, start: p.start });
+    }
+    manifest.packs = list.map(p => ({ file: p.file, start: p.start, length: p.bytes.byteLength }));
+    // Two packs with the same bytes are one file (and one download).
+    const unique = new Map<string, Uint8Array>();
+    for (const p of list) unique.set(p.file, p.bytes);
+    packs = [...unique].map(([file, bytes]) => ({ file, bytes }));
   } else {
     blob = laid.blob!;
   }

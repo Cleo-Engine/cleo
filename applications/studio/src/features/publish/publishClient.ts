@@ -56,11 +56,38 @@ export interface PublishExtras {
   credits?: string;
 }
 
+/**
+ * The files as the shell takes them: every pack already staged (`packsStage`, see {@link stagePacks}) and named here
+ * without its bytes, or, from a shell that cannot stage, each with its bytes.
+ */
+export type ShellFiles = Omit<PublishFiles, 'packs'> & { packs: { file: string; bytes?: ArrayBuffer }[]; packsStage?: string };
+
 // Exposed by the Electron preload (window.cleoDesktop) when running in the desktop app.
 export interface DesktopBridge {
   // `name` is the application's name: the shell saves the build in a folder of that name inside the one picked.
-  publishWeb: (files: PublishFiles, options?: { name?: string }) => Promise<PublishResult>;
-  publishDesktop: (files: PublishFiles, options: DesktopPublishOptions) => Promise<PublishResult>;
+  publishWeb: (files: ShellFiles, options?: { name?: string }) => Promise<PublishResult>;
+  publishDesktop: (files: ShellFiles, options: DesktopPublishOptions) => Promise<PublishResult>;
+  /** A folder of the shell's to stage pack files in, by its token (absent from an older shell). */
+  publishStage?: () => Promise<string>;
+  /** Write one pack file into the stage `stage`. */
+  publishStagePack?: (stage: string, file: string, bytes: ArrayBuffer) => Promise<boolean>;
+}
+
+/**
+ * Hand the packs to the shell one at a time, each let go of once it is written, and name them in the files the publish
+ * call carries. Every crossing of the bridge copies what it carries (contextBridge, then IPC), so one call with all of
+ * a large application's packs held them two and three times over at once, and could run the page out of memory.
+ */
+export async function stagePacks(bridge: DesktopBridge, files: PublishFiles): Promise<ShellFiles> {
+  if (!bridge.publishStage || !bridge.publishStagePack || !files.packs.length) return files;
+  const stage = await bridge.publishStage();
+  const names: { file: string }[] = [];
+  for (const pack of files.packs) {
+    await bridge.publishStagePack(stage, pack.file, pack.bytes);
+    names.push({ file: pack.file });
+    (pack as { bytes?: ArrayBuffer }).bytes = undefined;
+  }
+  return { ...files, packs: names, packsStage: stage };
 }
 
 export function getDesktopBridge(): DesktopBridge | undefined {
@@ -192,7 +219,7 @@ export async function publishWeb(data: any, name?: string, extras: PublishExtras
   extras = { title: name, ...extras };
 
   if (bridge) {
-    const files = await assemblePublishFiles(data, extras);
+    const files = await stagePacks(bridge, await assemblePublishFiles(data, extras));
     const res = await bridge.publishWeb(files, { name });
     if (res.canceled) return 'Publish canceled';
     if (!res.ok) throw new Error(res.error || 'Publish failed');
@@ -223,7 +250,7 @@ export async function publishDesktop(
 ): Promise<string> {
   const bridge = getDesktopBridge();
   if (!bridge) throw new Error('Desktop publishing is only available in the Cleo desktop app.');
-  const files = await assemblePublishFiles(data, { title: options.window?.title?.trim() || options.name, ...extras });
+  const files = await stagePacks(bridge, await assemblePublishFiles(data, { title: options.window?.title?.trim() || options.name, ...extras }));
   // The window settings travel to the desktop shell, which writes them next to the application's main.js
   // (window size, fullscreen, title) and names the installer after the title; the app id and version go into
   // its package and its installer.
