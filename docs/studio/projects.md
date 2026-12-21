@@ -49,6 +49,7 @@ Examples are the fastest way to see a working setup. These are documented in dep
 
 - [BIM Viewer](bim-example.md), IFC models to inspect element by element and measure
 - [Scientific Visualization](sciviz-example.md), heart MRI scans, a point cloud and Gaussian splats to probe, measure and label
+- [Simple 3D Game](simple-3d-game-example.md), Flux Paddles: a paddle game against an AI on a fluid surface
 - [Duskwell](duskwell-example.md), a small 2D action platformer
 - [Third-person strafe character](../scripting/third-person-character.md)
 

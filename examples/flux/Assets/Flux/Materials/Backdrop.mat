@@ -1,0 +1,23 @@
+{
+  "id": "f172553c8cc4aa234e19cde9b7d8727f",
+  "name": "Backdrop",
+  "material": {
+    "type": "basic",
+    "color": [0.002, 0.002, 0.009],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": ""
+}

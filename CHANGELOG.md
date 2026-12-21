@@ -12,6 +12,12 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **A Simple 3D Game example.** Flux Paddles (`examples/flux`, **Simple 3D Game** in the example gallery): you against a
+  paddle run by an AI brain, on a surface of liquid light the ball and both paddles stir, first to seven. Keyboard,
+  gamepad and touch, a fluid simulation written into the surface's flow map, a camera that shakes on a point, and a
+  layout that keeps the score on screen on a phone held upright ([docs](docs/studio/simple-3d-game-example.md)).
+- **The BIM Viewer example in a web page.** Embedded, it answers `page:Model` and `page:Shading` as its own buttons
+  do, so a page picks the building and how it is drawn (docs/studio/bim-example.md › In a web page).
 - **A Physical Camera, set as a real one is (Add ▸ Cameras ▸ Physical).** Every setting is one a camera body or a
   lens has, in its own unit: the sensor (a format, or its size in millimetres, and how it fits the screen), the focal
   length, the lens's aperture range, its nearest focus, its iris blades, an anamorphic squeeze and a lens shift, the

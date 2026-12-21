@@ -1,5 +1,5 @@
 import { Data, ElementModelNode, UIListNode, UIRootNode, UITextNode, UIToggleNode, assetRefOf, type ElementShading, type Node, type NodeName, type Texture } from 'cleo'
-import { attribute, child, eventListener } from 'cleo/decorators'
+import { attribute, child, eventListener, onEvent } from 'cleo/decorators'
 import { applyView, elementModels, levelOf, resetView, typeLabel, viewOf } from '@/BIM/Scripts/Element Views'
 import { VIEWER_SOURCE } from '@/BIM/Scripts/Model Bar'
 import { markChoice, setText, setToggle } from '@/BIM/Scripts/Panel Kit'
@@ -155,6 +155,14 @@ export default class ModelBrowserNode extends UIRootNode {
 
   @eventListener('ui:Submitted', { where: { name: 'Search Field' } }) private _browserSubmitted() {
     if (this._browserResults.length) this.open(this._browserResults[0])
+  }
+
+  /** A page that embeds the viewer asks how the model is drawn (`player.emit('Shading', 'X-ray')`), as a button would. */
+  @onEvent('page:Shading') private _browserShading(name: unknown) {
+    const m = this._browserModel
+    if (!m || typeof name !== 'string' || !SHADINGS[name]) return
+    m.shading = SHADINGS[name]
+    this.refresh()
   }
 
   @eventListener('ui:Pressed') private _browserPressed(button: Node) {

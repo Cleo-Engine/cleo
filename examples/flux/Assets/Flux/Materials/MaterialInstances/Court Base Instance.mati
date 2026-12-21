@@ -1,0 +1,32 @@
+{
+  "id": "e535bd7d8655ed7928501372a3e6dc09",
+  "name": "Court Base Instance",
+  "material": {
+    "type": "basic",
+    "color": [0.012, 0.016, 0.048],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "2fe0365e8362bf3ff05df8e31b0e0b52",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "143b4baf-719d-439f-b6f0-6d03317dd2df",
+      "name": "Deck"
+    }
+  }
+}

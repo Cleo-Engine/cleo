@@ -1,5 +1,5 @@
 import { Data, ElementModelNode, UIRootNode, UITextNode, type Node, type NodeName } from 'cleo'
-import { attribute, child, eventListener } from 'cleo/decorators'
+import { attribute, child, eventListener, onEvent } from 'cleo/decorators'
 import { ViewerEvents } from '@/Prefabs/Common Controls/Core/Scripts/Viewer Events'
 import { elementModels } from '@/BIM/Scripts/Element Views'
 import { formatNumber, markChoice, setText } from '@/BIM/Scripts/Panel Kit'
@@ -76,6 +76,11 @@ export default class ModelBarNode extends UIRootNode {
     // A model of its own size: the view frames it, once it is in.
     const now = state?.asset ?? this.startModel
     if (now !== this._barFitted) { this._barFitted = now; ViewerEvents.fit() }
+  }
+
+  /** A page that embeds the viewer asks for a model by name (`player.emit('Model', 'Office')`), as a button would. */
+  @onEvent('page:Model') private _barAsks(name: unknown) {
+    if (typeof name === 'string' && name !== this._barAsked) this.show(name)
   }
 
   @eventListener('ui:Pressed') private _barPressed(button: Node) {

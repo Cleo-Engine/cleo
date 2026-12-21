@@ -1,0 +1,32 @@
+{
+  "id": "b53441382b81514ba433bd3dc3cccc17",
+  "name": "Rail Highlight Instance",
+  "material": {
+    "type": "basic",
+    "color": [0.6, 0.65, 1.3],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "96eff455405622002fcc0d8e7d215373",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "946650c2-0a4d-4925-b131-cbcd6b18abc9",
+      "name": "Edge-1"
+    }
+  }
+}

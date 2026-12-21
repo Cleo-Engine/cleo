@@ -1,0 +1,73 @@
+{
+  "id": "5a6ad7ff1d1738003e5e846066683723",
+  "name": "Paddle Defense",
+  "kind": "behavior",
+  "machine": {
+    "parameters": [
+      {
+        "name": "Incoming",
+        "type": "boolean",
+        "default": false,
+        "source": {
+          "kind": "blackboard",
+          "key": "incoming"
+        }
+      }
+    ],
+    "states": [
+      {
+        "name": "Recover",
+        "goal": "script",
+        "isEntry": true,
+        "x": 60,
+        "y": 100
+      },
+      {
+        "name": "Intercept",
+        "goal": "script",
+        "x": 350,
+        "y": 100
+      }
+    ],
+    "transitions": [
+      {
+        "from": "Recover",
+        "to": "Intercept",
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "Incoming",
+              "op": "true"
+            }
+          ]
+        },
+        "minDwell": 0.1
+      },
+      {
+        "from": "Intercept",
+        "to": "Recover",
+        "condition": {
+          "op": "and",
+          "children": [
+            {
+              "param": "Incoming",
+              "op": "false"
+            }
+          ]
+        },
+        "minDwell": 0.1
+      }
+    ]
+  },
+  "graph": {
+    "goals": [],
+    "evaluators": [],
+    "arbitrationInterval": 0.5
+  },
+  "fuzzy": {
+    "variables": [],
+    "rules": [],
+    "defuzzification": "maxav"
+  }
+}

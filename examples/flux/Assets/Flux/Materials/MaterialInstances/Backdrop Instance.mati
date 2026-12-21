@@ -1,0 +1,32 @@
+{
+  "id": "259f67376cd0c8ff924945c3f1660d78",
+  "name": "Backdrop Instance",
+  "material": {
+    "type": "basic",
+    "color": [0.002, 0.002, 0.009],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "f172553c8cc4aa234e19cde9b7d8727f",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "b1717289-fd73-4f70-ade1-f220a96cd776",
+      "name": "Void"
+    }
+  }
+}

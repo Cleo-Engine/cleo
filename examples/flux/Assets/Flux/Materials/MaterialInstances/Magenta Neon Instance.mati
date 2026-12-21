@@ -1,0 +1,32 @@
+{
+  "id": "7efb7bfa6863c5fdd16d339dc6cd089b",
+  "name": "Magenta Neon Instance",
+  "material": {
+    "type": "basic",
+    "color": [4, 0.008, 1.6],
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "displacementScale": 0.05,
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {},
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "84b5a997ac489572ab908ea7855dcad1",
+    "overrides": {},
+    "owner": {
+      "kind": "node",
+      "id": "32748ab2-4ea0-44dc-bdf2-7394c034689e",
+      "name": "Channel1"
+    }
+  }
+}

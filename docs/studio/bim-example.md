@@ -106,6 +106,19 @@ page](elements.md#from-scripts-and-the-page) for everything a script can do with
 
 The skies and materials are Poly Haven's (CC0). See [ATTRIBUTIONS.md](../../ATTRIBUTIONS.md).
 
+## In a web page
+
+Published for the web with Options ▸ Project ▸ Publishing ▸ Embedding on, the viewer answers two events from the page
+around it (`cleo-embed.js`, see [Embedding](../scripting/embedding.md)), each doing what its button does:
+
+```ts
+player.emit('Model', 'Office')     // the bar's button: Duplex, Office, Institute, Dental Clinic, Digital Hub, Bridge
+player.emit('Shading', 'X-ray')    // the browser's: Shaded, Edges, Flat, X-ray
+```
+
+A click on the model reaches the page as a pick with its element (`onPick`: the IFC class, name, level and GlobalId),
+and the page can colour, hide, highlight, ghost or isolate elements itself (`player.elements`).
+
 ## Tests
 
 `npm test` in `examples/bim`: the checks every example is held to, the scene played headless, and the viewer's tools

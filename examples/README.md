@@ -7,6 +7,7 @@ Each folder here is a Cleo project folder, the same kind desktop Studio creates
 |---|---|
 | `bim/` | BIM Viewer: six IFC models in one scene, loaded by a Data Binding, to inspect element by element and measure, under Poly Haven skies and materials ([docs](../docs/studio/bim-example.md)) |
 | `sciviz/` | Scientific Visualization: heart MRI scans, a lidar point cloud and Gaussian splats to probe, measure and label ([docs](../docs/studio/sciviz-example.md)) |
+| `flux/` | Simple 3D Game: Flux Paddles, a paddle game against an AI on a fluid surface ([docs](../docs/studio/simple-3d-game-example.md)) |
 | `duskwell/` | Duskwell: a small 2D action platformer ([docs](../docs/studio/duskwell-example.md)) |
 
 A folder IS the example, and it is edited in the Cleo desktop app and nowhere else: no tool generates or patches

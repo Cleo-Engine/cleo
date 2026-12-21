@@ -1,0 +1,46 @@
+{
+  "cleo": 1,
+  "guid": "3068834ab2e951bc8fc802990c764171",
+  "kind": "script",
+  "created": 1797810132674,
+  "record": {
+    "id": "3068834ab2e951bc8fc802990c764171",
+    "name": "CameraFX",
+    "baseType": "camera",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "shake",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "waitFrame",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "private",
+        "default": false,
+        "hidden": true
+      },
+      {
+        "name": "pending",
+        "type": {
+          "kind": "node",
+          "className": "ParticleSystemNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

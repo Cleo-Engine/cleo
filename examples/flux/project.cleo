@@ -1,0 +1,10 @@
+{
+  "cleo": 1,
+  "format": 1,
+  "uid": "d8221ba3f3c3ddbefb8057b23b08c5fc",
+  "name": "Simple 3D Game",
+  "mainScene": "674b00615b2790962c5b1aff85be7901",
+  "prefs": {
+    "dimension": "3D"
+  }
+}
