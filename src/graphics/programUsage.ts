@@ -263,7 +263,7 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
         case 'pointCloud': add('pointCloud'); add('pointCloudForward'); add('pointCloudEdl'); break;
         case 'splats': add('splatDraw'); add('splatColor'); break;
         case 'volumeScan': add('volumeScan'); break;
-        // Its ghosts and its Shaded with edges look draw their edges through these (render/elementEdges.ts).
+        // Its ghosts and its Flat with edges look draw their edges through these (render/elementEdges.ts).
         case 'elementModel':
             // Its batches draw through the element programs (graphics/elementStates.ts), its edges through the edge pass.
             for (const n of ['pbrGeometryElement', 'pbrElement', 'pbrElementGhost', 'elementEdges', 'elementEdgesPost']) add(n);

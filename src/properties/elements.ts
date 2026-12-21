@@ -17,9 +17,9 @@ function redrawing(decl: PropertyDeclaration<ElementModelNode>): PropertyDeclara
 
 declareProperties(ElementModelNode, 'Element Model', [
     { title: 'Look', props: ([
-        { key: 'shading', label: 'Shading', type: Choice([...ELEMENT_SHADINGS], ['Shaded', 'Shaded with edges', 'Flat', 'X-ray']) },
+        { key: 'shading', label: 'Shading', type: Choice([...ELEMENT_SHADINGS], ['Shaded', 'Flat with edges', 'Flat', 'X-ray']) },
         { key: 'edgeColor', label: 'Edge colour', type: Color, when: n => n.shading === 'edges' },
-        { key: 'flatColor', label: 'Flat colour', type: Color, when: n => n.shading === 'flat' },
+        { key: 'flatColor', label: 'Flat colour', type: Color, when: n => n.shading === 'flat' || n.shading === 'edges' },
         { key: 'ghostHidden', label: 'Ghost hidden elements', type: Boolean },
         { key: 'ghostColor', label: 'Ghost colour', type: Color },
         { key: 'ghostOpacity', label: 'Ghost opacity', type: Number, min: 0, max: 1, step: 0.01 },

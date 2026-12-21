@@ -370,7 +370,7 @@ describe('an Element Model\'s shading and ghosts', () => {
         expect(chunkNodes(node).map(n => n.visible)).toEqual([true, true]);
     });
 
-    it('draws Flat in one plain colour (an element\'s own still shows), and marks its batches for edges', () => {
+    it('draws Flat and Flat with edges in one plain colour (an element\'s own still shows), and marks Flat with edges\' batches for edges', () => {
         const { node } = building();
         const [a] = chunkModels(node);
         const [chunkA] = chunkNodes(node);
@@ -387,11 +387,25 @@ describe('an Element Model\'s shading and ghosts', () => {
         node.edgeColor = [0.2, 0.3, 0.4];
         node.applyLooks();
         expect((chunkA as any).elementEdges).toEqual({ kind: 'solid', color: [0.2, 0.3, 0.4, 1] });
-        expect(a.material).toBe(base);
-        expect(stateOf(a, 0)).toEqual([179, 179, 179, 0]);
+        expect(a.material).not.toBe(base);
+        expect(a.material.type).toBe(base.type);
+        expect(stateOf(a, 0)).toEqual([209, 204, 194, 0]);
+        expect(stateOf(a, 6)).toEqual([0, 0, 255, 0]);
         node.shading = 'shaded';
         node.applyLooks();
         expect((chunkA as any).elementEdges).toBeNull();
+        expect(a.material).toBe(base);
+        expect(stateOf(a, 0)).toEqual([179, 179, 179, 0]);
+    });
+
+    it('starts a new model in Flat with edges and saves that, while a saved one without a shading of its own reads Shaded', async () => {
+        const fresh = new ElementModelNode('New');
+        expect(fresh.shading).toBe('edges');
+        expect((await fresh.serialize()).elementLook).toEqual({ shading: 'edges' });
+        const { node } = building();
+        expect(node.shading).toBe('shaded');
+        node.shading = 'edges';
+        expect((node as any)._serializePayload().elementLook).toEqual({ shading: 'edges' });
     });
 
     it('moves its batches\' cast version only when which elements cast changes', () => {
@@ -494,7 +508,7 @@ describe('an Element Model\'s materials by element type', () => {
         expect(stateOf(a, 0)).toEqual([10, 10, 10, 0]);
     });
 
-    it('keeps the materials out of Flat and X-ray, and in Shaded with edges', () => {
+    it('keeps the materials out of Flat, Flat with edges and X-ray, and in Shaded', () => {
         const { node } = mixed();
         const a = chunkModels(node)[0];
         node.setTypeMaterial('IFCWALL', concrete());
@@ -506,6 +520,10 @@ describe('an Element Model\'s materials by element type', () => {
         node.applyLooks();
         expect(a.hasSubmeshes).toBe(false);
         node.shading = 'edges';
+        node.applyLooks();
+        expect(a.hasSubmeshes).toBe(false);
+        expect(stateOf(a, 0)).toEqual([209, 204, 194, 0]);
+        node.shading = 'shaded';
         node.applyLooks();
         expect(a.hasSubmeshes).toBe(true);
         expect(stateOf(a, 0)).toEqual([153, 153, 140, 0]);

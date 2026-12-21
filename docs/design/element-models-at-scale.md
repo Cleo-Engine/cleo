@@ -166,6 +166,9 @@ process (1.7 GB).
 | X-ray | 66.7 ms | 50 ms | 294 |
 | Half ghosted | 66.7 ms | 50 ms | 294 |
 
+Shaded with edges was the edges look before Flat with edges took its place; the new look draws the same batches and
+edges with the clay material in place of the batches' own, so the row stands for it.
+
 The same element count as boxes (2.4M vertices) drew in 8.4 ms: a hundred thousand real elements are vertex-bound, and
 their buffers, not their draw calls, are what limits a model.
 

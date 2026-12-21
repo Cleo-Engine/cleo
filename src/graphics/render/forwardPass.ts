@@ -333,7 +333,7 @@ export class ForwardPass {
         this.forwardDepthWrite = true;
         this.sceneBuffersLive = false;
 
-        // Element Models' edges: their ghosts' outlines and the Shaded with edges look, one pixel wide, over the
+        // Element Models' edges: their ghosts' outlines and the Flat with edges look, one pixel wide, over the
         // transparents (a ghost's faint fill is among them) and under the particles (render/elementEdges.ts).
         if (this._passes.beginPass('elementEdges')) this._sys.elementEdges.render(scene);
 

@@ -1,5 +1,5 @@
 // The renderer's side of an Element Model's edges (src/core/scene/nodes/elementModelNode.ts): the thin outlines of
-// its ghosted elements, and of all its elements in the Shaded with edges look. Lines drawn as lines show every triangle
+// its ghosted elements, and of all its elements in the Flat with edges look. Lines drawn as lines show every triangle
 // and are as thick as the device draws them, so the edges are found in the image instead, one pixel wide:
 //
 //   render   after the transparents (so a ghost's faint fill is already there), on the resolved image like them:

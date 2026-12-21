@@ -60,8 +60,8 @@ The panel at the left:
   that element and flies to it, and Enter opens the first.
 - **Drawn as**: **Shaded** (each element type in its material: concrete slabs, footings, columns, beams and stairs,
   plastered walls, plaster ceilings, wooden doors, steel railings, aluminium window frames and mullions, glass panels;
-  furniture and fittings in their file's colours), **Edges** (the same, with a line along every edge), **Flat** (one
-  plain colour, so the shapes read) or **X-ray**; **Hidden elements as ghosts** keeps what is hidden as a faint film,
+  furniture and fittings in their file's colours), **Edges** (one plain colour with a line along every edge), **Flat**
+  (the plain colour alone, so the shapes read) or **X-ray**; **Hidden elements as ghosts** keeps what is hidden as a faint film,
   so what is left keeps its place.
 - **Sky**: **Clear**, **Overcast**, **Sunset** or **Studio**, four Poly Haven HDRIs. The sky lights the model too.
 - **Show everything** puts every level, type and element back.

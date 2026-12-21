@@ -30,17 +30,24 @@ const ELEMENT_ZERO_ATTRIBUTES: ReadonlySet<string> = new Set(['uv', 'tangent', '
 export type ElementLook = 'color' | 'visible' | 'highlight' | 'ghost';
 
 /**
- * How an Element Model draws its elements: `shaded` with their own materials (the default); `edges` the same with a
- * thin outline along every edge of every element; `flat` in one clay colour with no textures, so the shapes read
- * plainly (an element's own colour still shows); `xray` every element as a ghost but the coloured and highlighted
- * ones, which stay solid.
+ * How an Element Model draws its elements: `shaded` with their own materials; `edges` (the default) in one clay colour
+ * with a thin outline along every edge of every element, the shapes and how they meet read plainly; `flat` in the clay
+ * colour alone; `xray` every element as a ghost but the coloured and highlighted ones, which stay solid. In `edges` and
+ * `flat` an element coloured by data or a script keeps its colour.
  */
 export type ElementShading = 'shaded' | 'edges' | 'flat' | 'xray';
 export const ELEMENT_SHADINGS: readonly ElementShading[] = ['shaded', 'edges', 'flat', 'xray'];
 
-/** The look a new Element Model starts with, and what a saved one without its own reads as. */
+/**
+ * What a saved Element Model without a shading of its own reads as, and what one saves no shading for: Shaded, the
+ * default it was saved under. A new Element Model starts with Flat with edges (ELEMENT_LOOK_DEFAULTS.shading) and saves
+ * it; one saved before keeps the look it had.
+ */
+export const ELEMENT_SAVED_SHADING: ElementShading = 'shaded';
+
+/** The look a new Element Model starts with (what a saved one without its own reads as: the same, but ELEMENT_SAVED_SHADING). */
 export const ELEMENT_LOOK_DEFAULTS = {
-    shading: 'shaded' as ElementShading,
+    shading: 'edges' as ElementShading,
     ghostHidden: false,
     ghostColor: [0.78, 0.84, 0.9] as [number, number, number],
     ghostOpacity: 0.12,
@@ -428,7 +435,7 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         this._lookChanged();
     }
 
-    /** The colour of the edges the Shaded with edges look draws (linear 0..1). */
+    /** The colour of the edges the Flat with edges look draws (linear 0..1). */
     public get edgeColor(): [number, number, number] { return this._edgeColor; }
     public set edgeColor(value: [number, number, number]) {
         this._edgeColor = colorOr(value, this._edgeColor);
@@ -443,7 +450,7 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     }
 
     /**
-     * Draw every element of type `type` (`IfcWall`) with `material` while the model is Shaded or Shaded with edges,
+     * Draw every element of type `type` (`IfcWall`) with `material` while the model is Shaded,
      * instead of its own colour: concrete slabs, plastered walls, wooden doors. A PBR material only; it is drawn from
      * both sides and, as an Element Model has no texture coordinates, projected onto each face in metres (box), with no
      * cutout. A see-through material draws an element's see-through parts (a window's panes), an opaque one the rest.
@@ -473,9 +480,14 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     /** Every element type that has a material of its own. */
     public get typeMaterialTypes(): string[] { return [...this._typeMaterials.keys()]; }
 
-    /** Whether elements are drawn with their type's material now: Shaded, or Shaded with edges. */
+    /** Whether elements are drawn with their type's material now: Shaded. */
     private _typedShading(): boolean {
-        return this._typeMaterials.size > 0 && (this._shading === 'shaded' || this._shading === 'edges');
+        return this._typeMaterials.size > 0 && this._shading === 'shaded';
+    }
+
+    /** Whether every element is drawn in the one clay colour (but those data or a script coloured): Flat, and Flat with edges. */
+    private _clayShading(): boolean {
+        return this._shading === 'flat' || this._shading === 'edges';
     }
 
     /** Element type `group`'s material where it suits `chunk` (the same shading model and transparency), else null. */
@@ -625,7 +637,7 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         const cls = this._classOf(e);
         const before = this._elementClass[e];
         const override = this._elementColor.get(e);
-        const flat = this._shading === 'flat';
+        const flat = this._clayShading();
         const flags = (cls === GHOST ? ELEMENT_GHOST : cls === HIDDEN ? ELEMENT_HIDDEN : 0)
             | (this._elementHighlight.has(e) ? ELEMENT_HIGHLIGHT : 0);
         const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
@@ -654,7 +666,7 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
 
     /** Each batch's material, edges and visibility after its elements were written: one draw each, or none. */
     private _applyChunks(): void {
-        const flat = this._shading === 'flat';
+        const flat = this._clayShading();
         const c = this._ghostColor;
         const typed = this._typedShading();
         for (const chunk of this._elementChunks) {
@@ -968,7 +980,8 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         // Only what differs from the defaults, so a model as it always was saves as it always did.
         const d = ELEMENT_LOOK_DEFAULTS;
         const look: Record<string, unknown> = {};
-        if (this._shading !== d.shading) look.shading = this._shading;
+        // Against the shading a saved model without one reads as, not the one a new model starts with.
+        if (this._shading !== ELEMENT_SAVED_SHADING) look.shading = this._shading;
         if (this._ghostHidden !== d.ghostHidden) look.ghostHidden = this._ghostHidden;
         if (!sameColor(this._ghostColor, d.ghostColor)) look.ghostColor = this._ghostColor.slice();
         if (this._ghostOpacity !== d.ghostOpacity) look.ghostOpacity = this._ghostOpacity;
@@ -1001,6 +1014,8 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
 
     public static parse(parent: Node, json: any): void {
         const node = new ElementModelNode(json.name, json.id);
+        // Saved without a shading of its own: the one it was saved under (ELEMENT_SAVED_SHADING), not a new model's.
+        node.shading = ELEMENT_SAVED_SHADING;
         const data = readElementModelData(json.elementModel);
         if (data) node.setElementData(data);
         ElementModelNode.readLook(node, json.elementLook);

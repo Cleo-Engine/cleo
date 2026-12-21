@@ -10,6 +10,15 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+### Features
+
+- **Flat with edges is an Element Model's look, and a new model's.** The Edges shading drew each element in its own
+  material with a line along every edge; it now draws every element in the Flat colour (Look's **Flat colour**) with
+  those lines, so a model's shapes and how they meet read plainly, and an element coloured by data or a script keeps its
+  colour. Imported and added Element Models start in it. One saved without a shading of its own, as every model was
+  saved under Shaded, keeps Shaded; the BIM Viewer example among them. The Inspector names it **Flat with edges**; type
+  materials are drawn only while Shaded.
+
 ### Fixes
 
 - **An Element Model saves each property set once.** An IFC file gives most elements the same few sets (their type's,
@@ -63,6 +72,9 @@ Sections written before that are generated commit lists.
   and shows every element with none: its card, a Data Binding matching by a property and an IDS check find nothing.
   Publish applications again (player contract 118), and an older reader of element files refuses a version 2 file by
   its number.
+- **An Element Model's `edges` shading draws no materials.** A model saved with it, or a script setting it, draws every
+  element in its flat colour with lines along its edges, where it drew the elements' own materials with them; there is
+  no shaded look with edges any more. Set `shading = 'shaded'` for the materials.
 
 ## v1.4.0.0 — 2026-12-21
 

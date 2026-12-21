@@ -37,8 +37,8 @@ export function ElementModelEditor({ node }: { node: ElementModelNode }) {
   const eventEmitter = useEventBus()
   const { createMaterialInstance } = useCleoEngine()
   const changed = () => { node.applyLooks(); bump(x => x + 1) }
-  // Shaded (with or without edges), each type can be drawn with a material of its own.
-  const typeSlots = node.shading === 'shaded' || node.shading === 'edges'
+  // While Shaded, each type can be drawn with a material of its own.
+  const typeSlots = node.shading === 'shaded'
   /** Draw every `type` element with `asset`: an instance of a plain material of this node's own, an instance as it is. */
   const linkTypeMaterial = (type: string, asset: MaterialAsset) => {
     const target = isMaterialInstance(asset) ? asset
