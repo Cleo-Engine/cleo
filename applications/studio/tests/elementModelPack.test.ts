@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { packDataBin } from '../src/features/publish/pack'
-import { unpackDataBin, inflateSceneGeometry, readDataHeader, readChunkSet, collectSceneRefs } from '../src/player/unpack'
+import { packDataBin, packDataBinV3, storeChunks } from '../src/features/publish/pack'
+import { unpackDataBin, inflateSceneGeometry, readDataHeader, readChunkSet, readSceneJson, collectSceneRefs } from '../src/player/unpack'
+import { serializeElementModelData, parseElementTable } from '../../../src/elements/elementData'
 import { bufferSource } from '../src/player/dataBinSource'
 import { elementModelDataOf } from '../src/features/elements/useIfcImport'
 import type { IfcReadResult } from '../src/utils/ifcRead'
@@ -29,6 +30,27 @@ const appWith = (children: any[]) => ({
 const elementNode = () => ({ type: 'elementModel', name: 'Plant', id: 'plant', children: [], elementModel: elementModelDataOf(read(), 'plant.ifc') })
 
 describe('an Element Model in data.bin', () => {
+  it('carries its property sets, each written once, and its ranges and colours through a published application', async () => {
+    const data = elementModelDataOf(read(), 'plant.ifc')
+    // Enough sets, and enough of each, to be payloads of the manifest rather than JSON beside them.
+    data.elements.properties = data.elements.globalIds.map((_, i) => ({ Pset_Common: { Tag: 'T-1', Rating: 60, Notes: 'x'.repeat(200) }, [`Own_${i}`]: { Id: i } }))
+    const saved = serializeElementModelData(data)
+    // The packer takes apart what it is given (a publish hands it a copy).
+    const sets = structuredClone((saved.elements as any).propertySets)
+    const node = { type: 'elementModel', name: 'Plant', id: 'plant', children: [], elementModel: structuredClone(saved) }
+    const { buffer } = await packDataBinV3(appWith([node]), storeChunks, { maxPack: false })
+    const header = await readDataHeader(bufferSource(buffer))
+    const scene = await readSceneJson(header, 'main')
+    const em = scene.children[0].elementModel
+    expect(em.elements.propertySets).toEqual(sets)
+    expect(sets.sets).toHaveLength(4)
+    expect(em.ranges).toEqual(data.ranges)
+    expect(em.colors).toEqual(data.colors)
+    const table = parseElementTable(em.elements)
+    expect(table.properties[2]!.Own_2).toEqual({ Id: 2 })
+    expect(table.properties[0]!.Pset_Common).toBe(table.properties[1]!.Pset_Common)
+  })
+
   it('makes a model of each batch, the glass one transparent', () => {
     const data = elementModelDataOf(read(), 'plant.ifc')
     expect(data.models).toHaveLength(2)

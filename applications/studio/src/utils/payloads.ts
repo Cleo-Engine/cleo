@@ -1,6 +1,7 @@
 // The one walker that moves bulk payloads out of editor JSON and puts them back: mesh geometry, joint
 // attributes, skins, animation samplers, terrain height/splat/masks, foliage instances, tilemap cell grids,
-// skybox faces and thumbnails. Two containers use it, so the shape knowledge exists exactly once:
+// skybox faces, thumbnails, and an Element Model's ranges, range colours and property sets. Two containers use it,
+// so the shape knowledge exists exactly once:
 //
 //   - the export bundle (utils/bundleAssets.ts): every payload becomes a `{o,l}` chunk of one assets.bin,
 //     meshes go through a shared geometry table;
@@ -53,8 +54,8 @@ export interface GeometryRecord<R> extends Partial<Record<GeometryAttr, (R | Inl
 /**
  * What a packed value looks like while it sits in the JSON. Exactly one `$` key each, so recognizing a
  * marker is a single property test: `$geo` is a mesh (a table id or an inline record), `$f32`/`$f64`/`$idx`
- * are number arrays, `$b64` is a base64 string (`z` when the bytes were deflated first) and `$url` is a
- * `data:` URI.
+ * are number arrays, `$b64` is a base64 string (`z` when the bytes were deflated first), `$url` is a
+ * `data:` URI and `$json` a JSON value written out as UTF-8 (an Element Model's property sets).
  */
 export type Marker<R> =
   | { $geo: string | GeometryRecord<R> }
@@ -63,10 +64,11 @@ export type Marker<R> =
   | { $idx: (R | InlineRef) & { bits: 16 | 32 }; t?: 1 }
   | { $b64: R; z?: 1 }
   | { $url: R; mime: string }
+  | { $json: R }
 
 export const isMarker = (v: any): v is Marker<unknown> =>
   !!v && typeof v === 'object' &&
-  (v.$geo !== undefined || !!v.$f32 || !!v.$f64 || !!v.$idx || !!v.$b64 || !!v.$url)
+  (v.$geo !== undefined || !!v.$f32 || !!v.$f64 || !!v.$idx || !!v.$b64 || !!v.$url || !!v.$json)
 
 /** Where packed payloads go. The ref it returns is what the marker carries. */
 export interface PayloadSink<R> {
@@ -254,7 +256,7 @@ export async function packPayloads<R>(roots: unknown[], sink: PayloadSink<R>): P
 
   const deferred: (() => Promise<void>)[] = []
 
-  const packBase64 = (owner: any, slot: string, compress: boolean): void => {
+  const packBase64 = (owner: any, slot: string | number, compress: boolean): void => {
     const value = owner[slot]
     if (typeof value !== 'string' || value.length === 0) return
     deferred.push(async () => {
@@ -273,6 +275,33 @@ export async function packPayloads<R>(roots: unknown[], sink: PayloadSink<R>): P
 
   const replace = (owner: any, slot: string | number, marker: Marker<R> | undefined) => {
     if (marker) owner[slot] = marker
+  }
+
+  /**
+   * A JSON value written out whole, as UTF-8, when it is past the threshold. Replaced at once, never queued: the walk
+   * must not go into it (a property named `instances` or `thumbnail` is a value of the data, not a payload), and it is
+   * never deflated, so its place among the payloads is the walk's own order.
+   */
+  const packJson = (owner: any, slot: string): void => {
+    const value = owner[slot]
+    if (!value || typeof value !== 'object' || isMarker(value)) return
+    const bytes = new TextEncoder().encode(JSON.stringify(value))
+    if (bytes.length === 0 || bytes.length < min) return
+    owner[slot] = { $json: sink.add(bytes) }
+  }
+
+  /**
+   * An Element Model's data (src/elements/elementData.ts), its batches packed with every other model's: each batch's
+   * ranges and range colours (base64 words) and its table's property sets (`propertySets`, each distinct set once,
+   * elementProperties.ts) — the bulk of its JSON once its geometry is out. Only data saved with `propertySets` is
+   * laid out so: a model saved before (`properties`, one copy an element) is written back as it was read.
+   */
+  const packElementModel = (data: any): void => {
+    const table = data.elements
+    if (!table || typeof table !== 'object' || !table.propertySets || typeof table.propertySets !== 'object') return
+    for (const list of [data.ranges, data.colors])
+      if (Array.isArray(list)) for (let i = 0; i < list.length; i++) packBase64(list, i, false)
+    packJson(table, 'propertySets')
   }
 
   const packModel = (model: any): void => {
@@ -354,6 +383,8 @@ export async function packPayloads<R>(roots: unknown[], sink: PayloadSink<R>): P
 
     packModel(value.model)
     for (const m of (value.models ?? [])) packModel(m)
+    if (value.elementModel && typeof value.elementModel === 'object' && Array.isArray(value.elementModel.models))
+      packElementModel(value.elementModel)
     if (value.samplers) packClip(value)
     if (value.skin && !value.model) packSkin(value.skin) // a bare skin: a rig
     if (value.sourceSkin) packSkin(value.sourceSkin) // AnimationAsset.sourceSkin
@@ -457,6 +488,7 @@ export async function inflatePayloads<R>(roots: unknown[], source: PayloadSource
       return marker.t ? new Float32Array(array) : plainArray(array)
     }
     if ('$url' in marker) return bytesToDataUrl(need(source.bytes(marker.$url)), marker.mime)
+    if ('$json' in marker) return JSON.parse(new TextDecoder().decode(need(source.bytes(marker.$json))))
     return undefined
   }
 
@@ -510,7 +542,7 @@ export function collectPayloadRefs<R>(root: unknown, out: R[] = []): R[] {
       const m = value as any
       if (m.$geo !== undefined) { if (typeof m.$geo === 'object') geometryRefs(m.$geo) }
       else {
-        const ref = m.$f32 ?? m.$f64 ?? m.$idx ?? m.$b64 ?? m.$url
+        const ref = m.$f32 ?? m.$f64 ?? m.$idx ?? m.$b64 ?? m.$url ?? m.$json
         if (ref && !isInlineRef(ref)) out.push(ref)
       }
       return

@@ -174,6 +174,61 @@ describe('codec', () => {
     expect(record.nodeJson.model.geometry.positions).toBe(positions);
   });
 
+  // An Element Model's bulk once its geometry is out (src/elements/elementData.ts): each batch's ranges and range colours
+  // (base64 words) and its table's property sets (each distinct set once). Out of the JSON a project keeps in git.
+  describe('an Element Model', () => {
+    const words = (n: number) => { const a = new Uint32Array(n); for (let i = 0; i < n; i++) a[i] = (i * 2654435761) >>> 0; return a; };
+    const b64 = (a: Uint32Array) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
+    const sets = Array.from({ length: 300 }, (_, i) => [`Pset_${i}`, { Tag: `T-${i}`, Rating: i, IsExternal: i % 2 === 0, instances: 'AAAA' }]);
+    const elementModel = (properties: 'packed' | 'perElement') => ({
+      models: [{ geometry: { positions: new Float32Array(9), normals: new Float32Array(9), indices: new Uint32Array([0, 1, 2]) } }],
+      ranges: [b64(words(3000)), b64(words(3))], colors: [b64(words(1500)), b64(words(1))], origin: [0, 0, 0],
+      elements: {
+        globalIds: ['A', 'B'], names: ['a', 'b'], types: ['IfcWall', 'IfcWall'], storey: [-1, -1], storeys: [],
+        ...(properties === 'packed'
+          ? { propertySets: { sets, of: [[0, 1, 2], [3]] } }
+          : { properties: [Object.fromEntries(sets.slice(0, 200)), { Pset_X: { instances: 'AAAA' } }] }),
+      },
+    });
+    const roundTrip = async (record: any) => {
+      const encoded = await encodeAsset({ kind: 'model', guid: 'e1', record });
+      const meta = parseMeta(encoded.meta);
+      if (!meta.ok) throw new Error('meta');
+      const decoded = await decodeAsset(meta.meta, encoded.content as string, h => encoded.blobs.get(h));
+      if (!decoded.ok) throw new Error(decoded.message);
+      return { encoded, text: encoded.content as string, out: decoded.record };
+    };
+
+    it('writes its property sets, and its long ranges and colours, to blobs, and reads them back as they were', async () => {
+      const record = { id: 'e1', name: 'Plant', nodeJson: { type: 'elementModel', elementModel: elementModel('packed') } };
+      const { encoded, text, out } = await roundTrip(record);
+      const json = JSON.parse(text).nodeJson.elementModel;
+      expect(Object.keys(json.elements.propertySets)).toEqual(['$json']);
+      expect(Object.keys(json.ranges[0])).toEqual(['$b64']);
+      expect(Object.keys(json.colors[0])).toEqual(['$b64']);
+      // Short ones stay where they are.
+      expect(typeof json.ranges[1]).toBe('string');
+      expect(typeof json.colors[1]).toBe('string');
+      // A value of the data that looks like a payload is left alone: the walk never goes into the sets.
+      expect(text).not.toContain('instances');
+      expect(encoded.blobs.size).toBeGreaterThanOrEqual(3);
+      expect(out.nodeJson.elementModel.elements).toEqual(record.nodeJson.elementModel.elements);
+      expect(out.nodeJson.elementModel.ranges).toEqual(record.nodeJson.elementModel.ranges);
+      expect(out.nodeJson.elementModel.colors).toEqual(record.nodeJson.elementModel.colors);
+      expect(hashAsset(out)).toBe(hashAsset(record));
+    });
+
+    it('writes a model saved before (a copy of its sets an element) back as it was read', async () => {
+      const record = { id: 'e1', name: 'Plant', nodeJson: { type: 'elementModel', elementModel: elementModel('perElement') } };
+      const { text, out } = await roundTrip(record);
+      const json = JSON.parse(text).nodeJson.elementModel;
+      expect(typeof json.ranges[0]).toBe('string');
+      expect(json.elements.properties[1]).toEqual({ Pset_X: { instances: 'AAAA' } });
+      const again = await roundTrip(out);
+      expect(again.text).toBe(text);
+    });
+  });
+
   // Studio holds a library's long keyframe runs in typed arrays (animationStore.ts typedAnimationKeys), only to keep them
   // off the JavaScript heap. A clip's keys are plain numbers in every file, so the typed form must write the very same
   // file, blobs and all, whether a run is past the blob threshold or rides inline, and in a bundle (no threshold).

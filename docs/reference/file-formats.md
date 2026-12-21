@@ -77,7 +77,10 @@ server that answers one), and the property sets after the geometry. A reader of 
 
 An Element Model saved in a project (`elementModel` of its node, in a scene, a template or a model asset) writes its
 property sets the same way, as the table's `propertySets` (`sets` and `of`). One saved before kept them as `properties`,
-one copy an element; it is still read, and saved again the new way.
+one copy an element; it is still read, and saved again the new way. Its bulk is not in the JSON: a project folder writes
+the property sets (a `$json` marker: the value as UTF-8), each batch's ranges and range colours of 4 KB or more (`$b64`)
+and its geometry (`$geo`) to `Blobs/`, as a published application writes them into its manifest's payloads. A model
+saved before, with `properties`, is written back as it was read.
 
 ## Project bundle — `.zip`
 
@@ -216,8 +219,9 @@ earlier one keep loading.
 - The manifest is DEFLATEd (zlib).
 - The bulk payloads that rode inside it as number arrays and data URLs move into one chunk, the manifest's
   `payloads`. This covers animation samplers, skins, foliage instances and asset thumbnails of 64 bytes or more,
-  each at an 8-byte boundary. In the JSON, a payload marker stands in for each one: `$f32`, `$f64`, `$idx`, `$b64`
-  or `$url`, the same markers a project bundle uses, with the payload's offset and length inside that chunk. The
+  each at an 8-byte boundary, and an Element Model's property sets, ranges and range colours. In the JSON, a payload
+  marker stands in for each one: `$f32`, `$f64`, `$idx`, `$b64`, `$url` or `$json` (a JSON value as UTF-8), the same
+  markers a project bundle uses, with the payload's offset and length inside that chunk. The
   player reads the chunk with the manifest, puts every payload back and drops `payloads`.
 - A chunk reference can say how its bytes were compressed: `{ o, l, c, u, s }`. Here `l` is the stored length, `u`
   the decoded length, and `s` the element size of a meshopt codec. `c` is one of:
