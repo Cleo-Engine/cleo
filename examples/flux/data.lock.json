@@ -3,7 +3,7 @@
   "repo": "Cleo-Engine/cleo",
   "buckets": 1,
   "packs": [
-    ["flux.0.c463dbe4755b4a60.pack","example-data",null,null]
+    ["flux.0.c463dbe4755b4a60.pack","example-data","b3f769146652c62ee58f74a80b2123f83f47bcffe7ee6818fffaf5561f9a3c45",60605]
   ],
   "files": {
     "Blobs/02/024f4b9c823b6e286b36fca9d74741dc0368bfb4c920cc4aa287c774895af139.bin": ["024f4b9c823b6e286b36fca9d74741dc0368bfb4c920cc4aa287c774895af139",13068,0],

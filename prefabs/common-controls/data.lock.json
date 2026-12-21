@@ -3,7 +3,7 @@
   "repo": "arielriveros/cleo",
   "buckets": 1,
   "packs": [
-    ["common-controls.0.4bc64fbc053a0fbb.pack","prefab-data",null,null]
+    ["common-controls.0.4bc64fbc053a0fbb.pack","prefab-data","49fed99d1fa369831ff169d17192ee01e4ba979398493a7f8be1c5ea00c1d161",80868]
   ],
   "files": {
     "Assets/Prefabs/Common Controls/Viewpoints/Icons/Source/Fit.png": ["7bfd3d8feac8981db4d6552cf1033df8d982647a0d3ec24cf989414d5df5f20f",1265,0],
