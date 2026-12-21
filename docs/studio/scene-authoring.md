@@ -184,6 +184,7 @@ What the application is seen through. The first active camera a scene starts wit
 |---|---|
 | **Perspective** | A camera that sees in perspective, as an eye does: far things are smaller. Field of view, clip planes and depth of field are in its [Camera](node-inspector.md#camera) card. |
 | **Orthographic** | A camera with no perspective: things keep their size however far they are. For top-down, isometric and side views. |
+| **Physical** | A camera set as a real one is: a full-frame sensor and a 35 mm lens, with a manual exposure for a sunny day (f/8, 1/500 s, ISO 100). Its angle of view, exposure, depth of field and motion blur follow from its sensor, lens, aperture, shutter and ISO. See [Physical Camera](node-inspector.md#physical-camera). |
 | **Camera Rig** | A third-person camera boom, with its perspective camera child already attached: it follows a target, orbits it, and keeps out of walls. See [Camera Rig](node-inspector.md#camera-rig). |
 
 ### Lights
