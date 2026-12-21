@@ -7,7 +7,7 @@
  */
 
 
-export type NodeType = 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'sprite' | 'animatedSprite' | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup' | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
+export type NodeType = 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'physicalCamera' | 'sprite' | 'animatedSprite' | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup' | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'spriteEffect' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume'
   | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'face'
   | 'sequence'
@@ -26,9 +26,16 @@ const UI_NODE_TYPES: ReadonlySet<string> = new Set<NodeType>([
 /** Whether a serialized `type` string belongs to the UI family. */
 export function isUINodeType(type: string): boolean { return UI_NODE_TYPES.has(type); }
 
+/**
+ * Whether a node `type` is a 3D camera a scene renders through: a Camera or a Physical Camera (which extends it).
+ * Not a Camera 2D, which has its own type and its own rules.
+ */
+export function isCameraType(type: unknown): boolean { return type === 'camera' || type === 'physicalCamera'; }
+
 // Guards for node classes that live in optional features (src/modules/<id>): the core asks by type rather than with
 // `instanceof`, which would import the class and so the feature into every application.
 import type { CharacterBody2DNode } from './characterBody2DNode';
+import type { PhysicalCameraNode } from './physicalCameraNode';
 import type { Camera2DNode } from './camera2DNode';
 import type { VehicleNode } from './vehicleNode';
 import type { JointNode } from './jointNode';
@@ -41,6 +48,14 @@ export function isCharacterBody2D(node: unknown): node is CharacterBody2DNode {
 /** A 2D camera (feature `world2d`). */
 export function isCamera2D(node: unknown): node is Camera2DNode {
   return (node as { nodeType?: unknown } | null | undefined)?.nodeType === 'camera2D';
+}
+
+/**
+ * A physical camera (PhysicalCameraNode): asked by type so the renderer's passes need not import the node. Takes a
+ * node or a script's proxy of one alike.
+ */
+export function isPhysicalCamera(node: unknown): node is PhysicalCameraNode {
+  return (node as { nodeType?: unknown } | null | undefined)?.nodeType === 'physicalCamera';
 }
 
 /** A vehicle (feature `vehicles`): a controller may control one. */

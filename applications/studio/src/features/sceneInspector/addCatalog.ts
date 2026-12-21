@@ -23,6 +23,7 @@ import {
   Skybox,
   SoundNode,
   CameraNode,
+  PhysicalCameraNode,
   CameraRigNode,
   Camera,
   Spotlight,
@@ -287,6 +288,15 @@ export const ADD_ITEMS: AddItem[] = [
     id: 'orthographicCamera', label: 'Orthographic', icon: CameraIcon, category: 'cameras', dimension: '3D',
     create: async () => {
       const cameraNode = new CameraNode('camera', new Camera({ type: 'orthographic' }));
+      cameraNode.active = true;
+      return cameraNode;
+    },
+  },
+  // Authored as a real camera: a full-frame body, a 35 mm lens, and a sunny day's manual exposure.
+  {
+    id: 'physicalCamera', label: 'Physical', icon: CameraIcon, category: 'cameras', dimension: '3D',
+    create: async () => {
+      const cameraNode = new PhysicalCameraNode('physical camera');
       cameraNode.active = true;
       return cameraNode;
     },

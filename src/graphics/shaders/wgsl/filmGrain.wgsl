@@ -29,6 +29,12 @@ struct FilmGrainUniforms {
     u_resolution: vec2<f32>,
     /** The exposure the present pass will apply. */
     u_exposure: f32,
+    /**
+     * 1: a physical camera's sensor noise. Shot noise: a pixel at exposed level l is off by sqrt(l) times the
+     * intensity (core/physicalCamera.ts sensorNoiseSigma, over the noise's own spread), up to the sensor's white,
+     * where it clips. 0: film grain's midtone response.
+     */
+    u_sensorNoise: f32,
 };
 @group(1) @binding(0) var<uniform> u_grain: FilmGrainUniforms;
 
@@ -70,7 +76,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let exposure = max(u_grain.u_exposure, 1e-8);
     let luma = dot(color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722)) * exposure;
     let l = clamp(luma, 0.0, 1.0);
-    let response = sqrt(l) * (1.0 - l) * 2.6;
+    var response = sqrt(l) * (1.0 - l) * 2.6;
+    // A sensor's photosites fill and clip at white, where a fully exposed patch is noiseless.
+    if (u_grain.u_sensorNoise > 0.5) { response = select(sqrt(l), 0.0, luma >= 1.0); }
 
     // ADDITIVE, scaled by the response rather than by the colour: multiplying would leave the shadows
     // untouched, which is the opposite of how film behaves. Sized in exposed units, added pre-exposure.

@@ -14,7 +14,7 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   // Logic (the `gameplay` category)
   node: 'gameplay', character: 'gameplay', controller: 'gameplay', startPoint: 'gameplay', navMesh: 'gameplay',
   // Cameras & cinematics
-  camera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics', video: 'cinematics',
+  camera: 'cinematics', physicalCamera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics', video: 'cinematics',
   // Lights
   light: 'light',
   // Animation

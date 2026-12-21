@@ -1,10 +1,12 @@
-// The cameras' declared properties (see declare.ts): Camera and Camera Rig.
+// The cameras' declared properties (see declare.ts): Camera, Physical Camera and Camera Rig.
 
 import { Vec3, CollisionMask, RenderLayerMask } from '../core/scripting/fieldTypes';
 import { Choice } from '../core/properties/types';
 import { Node } from '../core/scene/nodes/node';
 import { CameraNode } from '../core/scene/nodes/cameraNode';
 import { CameraRigNode } from '../core/scene/nodes/cameraRigNode';
+import { PhysicalCameraNode } from '../core/scene/nodes/physicalCameraNode';
+import { GATE_FITS, NOISE_REDUCTIONS, SENSOR_FORMATS } from '../core/physicalCamera';
 import { declareProperties, nodeIdAccess } from './declare';
 
 /** The nearest Camera Rig above a camera, if any: the rig drives its transform, and maybe its FOV. */
@@ -17,6 +19,14 @@ const perspective = (n: CameraNode) => n.camera.type === 'perspective';
 const ortho = (n: CameraNode) => n.camera.type === 'orthographic';
 /** Not the node itself, nor what is under it: a camera focusing on its own rig's child, a rig following its camera. */
 const outside = <T extends Node>(n: T, candidate: Node) => candidate !== n && !candidate.isDescendantOf(n);
+
+/** What a camera draws and is lit by (src/core/renderLayers.ts), and how much baked and sky light it sees. */
+const LAYER_ROWS = [
+    { key: 'renderMask', label: 'Renders', type: RenderLayerMask },
+    { key: 'lightMask', label: 'Lit by', type: RenderLayerMask, divider: true },
+    { key: 'bakedLighting', label: 'Baked Lighting', type: Number, min: 0, max: 1, step: 0.01 },
+    { key: 'skyLighting', label: 'Sky Lighting', type: Number, min: 0, max: 1, step: 0.01 },
+];
 
 declareProperties(CameraNode, 'Camera', [
     { title: '', props: [
@@ -33,13 +43,64 @@ declareProperties(CameraNode, 'Camera', [
         { key: 'camera.top', label: 'Top', type: Number, when: ortho },
     ] },
     // What this camera draws and is lit by (src/core/renderLayers.ts), and how much baked and sky light it sees.
-    { title: 'Layers', props: [
-        { key: 'renderMask', label: 'Renders', type: RenderLayerMask },
-        { key: 'lightMask', label: 'Lit by', type: RenderLayerMask, divider: true },
-        { key: 'bakedLighting', label: 'Baked Lighting', type: Number, min: 0, max: 1, step: 0.01 },
-        { key: 'skyLighting', label: 'Sky Lighting', type: Number, min: 0, max: 1, step: 0.01 },
-    ] },
+    { title: 'Layers', props: LAYER_ROWS },
 ], 'camera');
+
+// ---- Physical Camera ---------------------------------------------------------------------------------------
+
+/** "12.3 m", or ∞. */
+const metres = (m: number) => (!Number.isFinite(m) ? '∞' : m < 10 ? `${m.toFixed(2)} m` : `${m.toFixed(1)} m`);
+const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
+
+declareProperties(PhysicalCameraNode, 'Physical Camera', [
+    { title: 'Sensor', props: [
+        { key: 'sensorFormat', label: 'Sensor', type: Choice([...SENSOR_FORMATS.map(f => f.id), 'custom'],
+            [...SENSOR_FORMATS.map(f => `${f.label} (${f.width} × ${f.height} mm)`), 'Custom']) },
+        { key: 'sensorWidth', label: 'Sensor Width', type: Number, min: 1, max: 100, step: 0.01, scale: 'log', unit: 'mm' },
+        { key: 'sensorHeight', label: 'Sensor Height', type: Number, min: 1, max: 100, step: 0.01, scale: 'log', unit: 'mm' },
+        { key: 'gateFit', label: 'Gate Fit', type: Choice([...GATE_FITS], ['Fill (crop to the screen)', 'Overscan (whole sensor)', 'Horizontal', 'Vertical']) },
+    ] },
+    { title: 'Lens', props: [
+        { key: 'focalLength', label: 'Focal Length', type: Number, min: 4, max: 1200, step: 0.1, scale: 'log', unit: 'mm' },
+        { key: 'fieldOfView', label: 'Field of View', type: String, readonly: true, divider: true,
+          get: n => { const [h, v] = n.fieldOfView; return `${h.toFixed(1)}° × ${v.toFixed(1)}°`; } },
+        { key: 'apertureWidest', label: 'Widest Aperture', type: Number, min: 0.7, max: 32, step: 0.01, scale: 'log', unit: 'fstop' },
+        { key: 'apertureNarrowest', label: 'Narrowest Aperture', type: Number, min: 0.7, max: 64, step: 0.01, scale: 'log', unit: 'fstop' },
+        { key: 'minimumFocusDistance', label: 'Minimum Focus', type: Number, min: 0.01, max: 10, step: 0.01, scale: 'log', unit: 'm' },
+        { key: 'bladeCount', label: 'Aperture Blades', type: Number, min: 3, max: 16, step: 1, readout: v => String(Math.round(v)) },
+        { key: 'roundedBlades', label: 'Rounded Blades', type: Boolean },
+        { key: 'squeeze', label: 'Anamorphic Squeeze', type: Number, min: 1, max: 2, step: 0.01, readout: v => `${v.toFixed(2)}×`, divider: true },
+        { key: 'shiftX', label: 'Shift X', type: Number, min: -24, max: 24, step: 0.1, unit: 'mm' },
+        { key: 'shiftY', label: 'Shift Y', type: Number, min: -24, max: 24, step: 0.1, unit: 'mm' },
+    ] },
+    { title: 'Focus', props: [
+        { key: 'focusDistance', label: 'Focus Distance', type: Number, min: n => n.minimumFocusDistance, max: 1000, step: 0.01, scale: 'log', unit: 'm' },
+        { key: 'focusTargetId', label: 'Focus Target', type: Node, accepts: outside, ...nodeIdAccess<PhysicalCameraNode>('focusTargetId') },
+        { key: 'depthOfField', label: 'Depth of Field', type: String, readonly: true,
+          get: n => { const d = n.depthOfField; return `${metres(d.near)} – ${metres(d.far)}`; } },
+        { key: 'hyperfocalDistance', label: 'Hyperfocal Distance', type: String, readonly: true, get: n => metres(n.hyperfocalDistance) },
+    ] },
+    { title: 'Exposure', props: [
+        { key: 'aperture', label: 'Aperture', type: Number, min: n => n.apertureWidest, max: n => n.apertureNarrowest, step: 0.01, scale: 'log', unit: 'fstop' },
+        { key: 'shutterSpeed', label: 'Shutter Speed', type: Number, min: 1 / 8000, max: 30, step: 0.000001, scale: 'log', unit: 'shutter' },
+        { key: 'iso', label: 'ISO', type: Number, min: 50, max: 102400, step: 1, scale: 'log', unit: 'iso' },
+        { key: 'ndFilter', label: 'ND Filter', type: Number, min: 0, max: 15, step: 0.1, unit: 'stops', divider: true },
+        { key: 'ev100', label: 'EV100', type: String, readonly: true, get: n => n.ev100.toFixed(2) },
+        { key: 'exposureLevel', label: 'Light Meter', type: String, readonly: true,
+          get: n => Number.isFinite(n.meteredEv100) ? `EV ${n.meteredEv100.toFixed(1)} (${signed(n.exposureLevel)} stops)` : '—' },
+    ] },
+    { title: 'Processing', props: [
+        { key: 'whiteBalance', label: 'White Balance', type: Number, min: 2500, max: 10000, step: 50, unit: 'kelvin' },
+        { key: 'vignettingCorrection', label: 'Vignetting Correction', type: Boolean },
+        { key: 'noiseReduction', label: 'Noise Reduction', type: Choice([...NOISE_REDUCTIONS], ['Off', 'Low', 'Standard', 'High']) },
+    ] },
+    // Not the camera's: the planes the renderer draws between.
+    { title: 'Clipping', props: [
+        { key: 'camera.near', label: 'Near', type: Number },
+        { key: 'camera.far', label: 'Far', type: Number },
+    ] },
+    { title: 'Layers', props: LAYER_ROWS },
+], { kind: 'camera', replaces: [CameraNode] });
 
 const yawLimited = (n: CameraRigNode) => isFinite(n.yawMin) || isFinite(n.yawMax);
 

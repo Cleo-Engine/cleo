@@ -46,6 +46,7 @@ export const CONVERTIBLE_NODE_TYPES: NodeTypeOption[] = [
   // An Empty that already sits where the player should start becomes one.
   { nodeType: 'startPoint', label: 'Start Point', icon: StartPointIcon, defaultFrom: 'startPoint' },
   { nodeType: 'camera', label: 'Camera', icon: CameraIcon, defaultFrom: 'perspectiveCamera' },
+  { nodeType: 'physicalCamera', label: 'Physical Camera', icon: CameraIcon, defaultFrom: 'physicalCamera' },
   { nodeType: 'cameraRig', label: 'Camera Rig', icon: CameraRigIcon, defaultFrom: 'cameraRig' },
   { nodeType: 'light', label: 'Light', icon: DirectionalLightIcon, defaultFrom: 'directionalLight' },
   { nodeType: 'lightProbe', label: 'Light Probe', icon: LightProbeIcon, defaultFrom: 'lightProbe' },

@@ -10,6 +10,7 @@
 
 import type { Scene } from '../../core/scene/scene';
 import type { Node } from '../../core/scene/nodes/node';
+import { isCameraType } from '../../core/scene/nodes/nodeType';
 import { connect, type ConnectOptions, type HostEndpoint } from '../link/connect';
 import { ConditionedLink, type LinkConditions } from '../link/conditionedLink';
 import { PeerSession } from '../session/peerSession';
@@ -150,7 +151,7 @@ export class NetSyncClient {
         const stack: Node[] = [root];
         while (stack.length) {
             const n = stack.pop()!;
-            if (n.nodeType === 'camera') { scene.setActiveCamera(n as any); this._looking = true; return; }
+            if (isCameraType(n.nodeType)) { scene.setActiveCamera(n as any); this._looking = true; return; }
             stack.push(...n.children);
         }
         this._looking = true; // a character with no camera of its own: the scene's stays

@@ -307,6 +307,54 @@ focusTargetId: string | null                            // depth of field focuse
 
 The camera looks down its own **+Z**.
 
+### PhysicalCameraNode — `'physicalCamera'`
+
+A `CameraNode` authored as a real camera: a sensor and a lens in millimetres, an aperture, a shutter speed, an ISO,
+an ND filter and a white balance. Its angle of view, manual exposure, depth of field and bokeh, motion blur,
+vignetting, sensor noise and white balance follow from them. See
+[Physical Camera](../studio/node-inspector.md#physical-camera).
+
+```ts
+// Sensor
+sensorWidth, sensorHeight: number        // mm (36 x 24, full frame)
+sensorFormat: string                     // a SENSOR_FORMATS id ('fullFrame', 'apsC', 'super35', ...) or 'custom'
+gateFit: 'fill' | 'overscan' | 'horizontal' | 'vertical'
+// Lens
+focalLength: number                      // mm (35)
+apertureWidest, apertureNarrowest: number  // the lens's f-number range (1.4 .. 22)
+minimumFocusDistance: number             // m (0.3)
+bladeCount: number; roundedBlades: boolean // the iris (9, true)
+squeeze: number                          // anamorphic squeeze, 1..2 (1)
+shiftX, shiftY: number                   // lens shift, mm (0)
+// Focus: focusDistance (m, 10), or the inherited focusTarget
+// Exposure (manual): EV100 = log2(N^2 / t) - log2(ISO / 100) + ndFilter
+aperture: number                         // f-number (8)
+shutterSpeed: number                     // seconds (1/500)
+iso: number                              // (100)
+ndFilter: number                         // stops (0)
+// Processing
+whiteBalance: number                     // K, 2500..10000 (6500 leaves colour as it is)
+vignettingCorrection: boolean            // (false: the lens's cos^4 fall-off shows)
+noiseReduction: 'off' | 'low' | 'standard' | 'high'
+// Readouts
+get ev100: number
+get fieldOfView: [number, number]        // horizontal, vertical, degrees
+get hyperfocalDistance: number           // m
+get depthOfField: { near: number; far: number }   // m, far may be Infinity
+get meteredEv100: number                 // the light meter's reading, NaN until drawn through
+get exposureLevel: number                // stops brighter (+) than the meter asks
+```
+
+Its `camera.lens` frames the projection: writing `camera.fov`, as a camera rig or a sequence does, zooms the lens.
+While it is the camera drawn through, the scene's auto exposure, exposure volumes, Vignette and Film Grain give way
+to the camera's own, and depth of field runs whatever `dofEnabled` says; `motionBlurEnabled` still switches motion
+blur, whose length is the shutter's. A script can expose by the meter:
+
+```ts
+const cam = this.scene.activeCamera as PhysicalCameraNode
+if (Number.isFinite(cam.meteredEv100)) cam.iso *= Math.pow(2, -cam.exposureLevel)   // auto ISO, in a line
+```
+
 ### CameraRigNode — `'cameraRig'`
 
 A spring arm: it sits above a `CameraNode` child and **overwrites that child's local position and

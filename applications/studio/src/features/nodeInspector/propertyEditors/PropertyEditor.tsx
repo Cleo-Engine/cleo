@@ -1,4 +1,4 @@
-import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, StartPointNode, InstancedModelNode, JointNode, DataBindingNode, ElementModelNode, PointCloudNode, SplatNode, ModelNode } from 'cleo'
+import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, PhysicalCameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, StartPointNode, InstancedModelNode, JointNode, DataBindingNode, ElementModelNode, PointCloudNode, SplatNode, ModelNode } from 'cleo'
 import type { VolumeScanNode, VideoNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
@@ -14,6 +14,7 @@ import DecalEditor from './DecalEditor'
 import { nodeSupportsMaterial } from '../../../utils/materials'
 import NodeInfo from './NodeInfo'
 import CameraEditor from './CameraEditor'
+import PhysicalCameraEditor from './PhysicalCameraEditor'
 import SpriteEditor from './SpriteEditor'
 import AnimatedSpriteEditor from './SpriteSheetEditor'
 import VolumetricCloudsEditor from './VolumetricCloudsEditor'
@@ -148,6 +149,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'decal' && <DecalEditor key={props.node.id} node={props.node as DecalNode} /> }
           { props.node.nodeType === 'skybox' && <SkyboxEditor node={props.node as SkyboxNode} /> }
           { props.node.nodeType === 'camera' && <CameraEditor node={props.node as CameraNode} /> }
+          { props.node.nodeType === 'physicalCamera' && <PhysicalCameraEditor key={props.node.id} node={props.node as PhysicalCameraNode} /> }
           { props.node.nodeType === 'cameraRig' && <CameraRigEditor node={props.node as CameraRigNode} /> }
           { props.node.nodeType === 'character' && <CharacterEditor node={props.node as CharacterNode} /> }
           { props.node.nodeType === 'controller' && <ControllerEditor node={props.node as ControllerNode} /> }

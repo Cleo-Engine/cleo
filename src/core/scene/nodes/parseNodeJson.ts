@@ -13,6 +13,7 @@ import { SkyLightNode } from "./skyLightNode";
 import { WindNode } from "./windNode";
 import { OcclusionVolumeNode } from "./occlusionVolumeNode";
 import { CameraNode } from "./cameraNode";
+import { PhysicalCameraNode } from "./physicalCameraNode";
 import { SpriteNode } from "./spriteNode";
 import { AnimatedSpriteNode } from "./animatedSpriteNode";
 import { SoundNode } from "./soundNode";
@@ -45,6 +46,7 @@ export function parseNodeJson(parent: Node, json: any): void {
     case 'lightProbe': LightProbeNode.parse(parent, json); break;
     case 'skybox': SkyboxNode.parse(parent, json); break;
     case 'camera': CameraNode.parse(parent, json); break;
+    case 'physicalCamera': PhysicalCameraNode.parse(parent, json); break;
     case 'sprite': SpriteNode.parse(parent, json); break;
     case 'animatedSprite': AnimatedSpriteNode.parse(parent, json); break;
     case 'sound': SoundNode.parse(parent, json); break;

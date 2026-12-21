@@ -1,4 +1,5 @@
 import { mat4, vec3 } from "gl-matrix";
+import { enclosingFrustum, lensFrame, focalLengthForFov, type LensGeometry, type LensFrame } from "./physicalCamera";
 
 interface CameraProperties {
     type?: 'perspective' | 'orthographic';
@@ -31,6 +32,11 @@ export class Camera {
     private _projection: mat4 = mat4.create();
     private _viewDirty: boolean = true;
     private _projDirty: boolean = true;
+    /** A physical lens (PhysicalCameraNode), or null: see {@link lens}. */
+    private _lens: LensGeometry | null = null;
+    /** `lensFrame` of the lens at `_frameRatio`, or null when it must be worked out again. */
+    private _frame: LensFrame | null = null;
+    private _frameRatio: number = NaN;
 
   /** The field of view viewmodel nodes are drawn at, degrees (0: the camera's own). See Node.viewmodel. */
   public viewmodelFov: number = 0;
@@ -78,7 +84,7 @@ export class Camera {
   public get viewmodelMatrix(): mat4 | null {
     if (this._type !== 'perspective') return null;
     const k = Math.min(1, Math.max(0.05, this.viewmodelDepth));
-    const f = this.viewmodelFov > 0 ? Math.tan(this._fov * Math.PI / 360) / Math.tan(this.viewmodelFov * Math.PI / 360) : 1;
+    const f = this.viewmodelFov > 0 ? Math.tan(this.fov * Math.PI / 360) / Math.tan(this.viewmodelFov * Math.PI / 360) : 1;
     if (f === 1 && k === 1) return null;
     const m = this._viewmodelMatrix;
     mat4.identity(m);
@@ -106,7 +112,8 @@ export class Camera {
         }
     }
 
-    public get type(): 'perspective' | 'orthographic' { return this._type; }
+    /** A camera with a {@link lens} is perspective, whatever was set: a lens has no orthographic projection. */
+    public get type(): 'perspective' | 'orthographic' { return this._lens ? 'perspective' : this._type; }
     public set type(value: 'perspective' | 'orthographic') { if (value !== this._type) { this._type = value; this._projDirty = true; } }
     // Setters copy into the internal vectors; the camera never aliases a caller's vector.
     public get position(): vec3 { return this._position; }
@@ -116,8 +123,79 @@ export class Camera {
     // Defaults to world up; cube-map capture must set it explicitly for the +Y / -Y faces.
     public get up(): vec3 { return this._up; }
     public set up(value: vec3) { vec3.copy(this._up, value); this._viewDirty = true; }
-    public get fov(): number { return this._fov; }
-    public set fov(value: number) { if (value !== this._fov) { this._fov = value; this._projDirty = true; } }
+    /**
+     * The vertical field of view, degrees. With a {@link lens} it is the lens's, at the current {@link ratio}, and
+     * setting it ZOOMS the lens (sets the focal length that gives it): a camera rig's FOV and a sequence's FOV
+     * curve then drive a physical camera as they drive any other.
+     */
+    public get fov(): number { return this._lens ? this._lensFrame()!.fovY : this._fov; }
+    public set fov(value: number) {
+        if (this._lens) {
+            if (!Number.isFinite(value)) return;
+            this.setLens({ focalLength: focalLengthForFov(value, this._lens, this._ratio) });
+            return;
+        }
+        if (value !== this._fov) { this._fov = value; this._projDirty = true; }
+    }
+
+    /**
+     * The physical lens this camera is framed by (PhysicalCameraNode), or null for a camera framed by its
+     * {@link fov}. A copy: change it with {@link setLens}. While a lens is set the projection is perspective,
+     * its angle of view comes from the focal length and the sensor fitted to the screen's shape, and the lens's
+     * shift moves the frustum off-axis (see {@link projectionShift}).
+     */
+    public get lens(): Readonly<LensGeometry> | null { return this._lens ? { ...this._lens } : null; }
+    public set lens(value: LensGeometry | null) {
+        this._lens = value ? { ...value } : null;
+        this._frame = null;
+        this._projDirty = true;
+    }
+    /** Change some of the lens's values; a no-op on a camera with no lens. */
+    public setLens(changes: Partial<LensGeometry>): void {
+        if (!this._lens) return;
+        let changed = false;
+        for (const key of Object.keys(changes) as (keyof LensGeometry)[]) {
+            const v = changes[key];
+            if (v === undefined || v === this._lens[key]) continue;
+            (this._lens as any)[key] = v;
+            changed = true;
+        }
+        if (!changed) return;
+        this._frame = null;
+        this._projDirty = true;
+    }
+    /** What the lens frames at the current ratio (film size, angles of view, shift in NDC), or null with no lens. */
+    public get lensFrame(): Readonly<LensFrame> | null { return this._lensFrame(); }
+    private _lensFrame(): LensFrame | null {
+        if (!this._lens) return null;
+        if (!this._frame || this._frameRatio !== this._ratio) {
+            this._frame = lensFrame(this._lens, this._ratio);
+            this._frameRatio = this._ratio;
+        }
+        return this._frame;
+    }
+
+    /**
+     * How far a lens shift moves the frustum, in NDC: the projection's m[8] and m[9]. A point on the view axis is
+     * drawn at NDC (-x, -y). [0, 0] for a camera with no lens, or no shift. Anything that builds a frustum from
+     * {@link fov} and {@link ratio} instead of from the projection matrix must offset it by this.
+     */
+    public get projectionShift(): [number, number] {
+        const f = this._lensFrame();
+        return f ? [f.shiftNdcX, f.shiftNdcY] : [0, 0];
+    }
+    /**
+     * The vertical FOV (degrees) and aspect of the smallest CENTRED frustum that holds the shifted one: for what
+     * fits a symmetric frustum round the view (shadow cascades). {@link fov} and {@link ratio} with no shift.
+     */
+    public get enclosingFov(): number {
+        const [sx, sy] = this.projectionShift;
+        return enclosingFrustum(this.fov, this._ratio, sx, sy).fovY;
+    }
+    public get enclosingRatio(): number {
+        const [sx, sy] = this.projectionShift;
+        return enclosingFrustum(this.fov, this._ratio, sx, sy).aspect;
+    }
     public get near(): number { return this._near; }
     public set near(value: number) { if (value !== this._near) { this._near = value; this._projDirty = true; } }
     public get far(): number { return this._far; }
@@ -147,7 +225,13 @@ export class Camera {
 
     public get projectionMatrix(): mat4 {
         if (this._projDirty) {
-            if (this._type === 'perspective')
+            if (this._lens) {
+                const f = this._lensFrame()!;
+                mat4.perspective(this._projection, f.fovY * Math.PI / 180, this._ratio, this._near, this._far);
+                // The shift: x' = P00 x + sx z, so with w = -z a point on the axis lands at NDC -sx.
+                this._projection[8] = f.shiftNdcX;
+                this._projection[9] = f.shiftNdcY;
+            } else if (this._type === 'perspective')
                 mat4.perspective(this._projection, this._fov * Math.PI / 180, this._ratio, this._near, this._far);
             else
                 mat4.ortho(this._projection, this._left * this._ratio, this._right * this._ratio, this._bottom, this._top, this._near, this._far);

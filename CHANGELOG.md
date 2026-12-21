@@ -12,6 +12,25 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **A Physical Camera, set as a real one is (Add ▸ Cameras ▸ Physical).** Every setting is one a camera body or a
+  lens has, in its own unit: the sensor (a format, or its size in millimetres, and how it fits the screen), the focal
+  length, the lens's aperture range, its nearest focus, its iris blades, an anamorphic squeeze and a lens shift, the
+  focus distance or target, the aperture, the shutter speed, the ISO, an ND filter, the white balance, vignetting
+  correction and noise reduction. The picture follows from them:
+  - **The angle of view** is the focal length's on the sensor. A camera rig's or a sequence's FOV zooms the lens.
+  - **The exposure** is manual, EV100 = log2(N²/t) − log2(ISO/100) + the ND filter's stops. The defaults (f/8,
+    1/500 s, ISO 100) come to the scene's default EV 15. Its light meter reads the scene for a script to expose by.
+  - **Depth of field** is the thin lens's, at the true size of the blur, and it runs whatever the scene's switch
+    says. Out-of-focus highlights take the iris's shape: round wide open with rounded blades, a polygon stopped
+    down, ovals through an anamorphic lens.
+  - **Motion blur** lasts as long as the shutter is open.
+  - **The lens's own effects.** It vignettes by the cos⁴ law, its sensor's noise grows with ISO and with smaller
+    sensors, and the white balance turns its own colour temperature white.
+  - **Lens shift** raises the view with the camera kept level, so verticals stay parallel. Picking, the light
+    clusters and the shadow cascades all follow the shifted frustum.
+
+  While it is the camera drawn through, the scene's auto exposure, exposure volumes, Vignette and Film Grain give
+  way to the camera's own.
 - **Published applications load each scene's assets with the scene, from pack files.** A published application used to
   read, before its first scene, every texture and sound it had and the clips, skins and foliage of every scene, so it
   took as long to start as all of it took to read. Now each scene lists the textures, sounds and animation clips it

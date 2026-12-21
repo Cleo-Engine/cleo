@@ -203,7 +203,8 @@ export function sceneGlb(input: SceneGlbInput): Uint8Array {
       extensions.add('KHR_lights_punctual');
     }
 
-    const camera = n.type === 'camera' ? cameraOf(n) : null;
+    // A physical camera saves the vertical angle its lens gives, as any camera's `camera.fov`.
+    const camera = n.type === 'camera' || n.type === 'physicalCamera' ? cameraOf(n) : null;
     if (camera) {
       (g.json.cameras ??= []).push(camera);
       children.push(nodes.length);

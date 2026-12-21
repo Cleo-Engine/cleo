@@ -174,7 +174,7 @@ export {
     spotEquivalentLumens, newLightOptions,
     type LightPreset, type LightPresetOptions,
 } from "./graphics/lightPresets";
-export { kelvinToRgb } from "./graphics/colorTemperature";
+export { kelvinToRgb, whiteBalanceGains } from "./graphics/colorTemperature";
 export { PHYSICS_SURFACE_PRESETS, type PhysicsSurfacePreset } from "./physics/surfacePresets";
 export { SkyAtmosphereNode, DEFAULT_MOON_LUX } from "./core/scene/nodes/skyAtmosphereNode";
 export type { SkyAtmosphereOptions } from "./core/scene/nodes/skyAtmosphereNode";
@@ -192,6 +192,13 @@ export { OcclusionBuffer } from "./graphics/occlusion/occlusionBuffer";
 export { TerrainOccluder } from "./graphics/occlusion/terrainOccluder";
 export type { SkyLightOptions } from "./core/scene/nodes/skyLightNode";
 export { CameraNode } from "./core/scene/nodes/cameraNode";
+export { PhysicalCameraNode, PHYSICAL_CAMERA_DEFAULTS } from "./core/scene/nodes/physicalCameraNode";
+export {
+    SENSOR_FORMATS, GATE_FITS, NOISE_REDUCTIONS, sensorFormatOf, lensFrame, focalLengthForFov, filmHeightFor, ev100,
+    acceptableCoc, hyperfocalDistance, depthOfFieldLimits, apertureShape, apertureBoundary, shutterFraction,
+    sensorNoiseSigma,
+} from "./core/physicalCamera";
+export type { GateFit, NoiseReduction, SensorFormat, LensGeometry, LensFrame, ApertureShape } from "./core/physicalCamera";
 export { SoundNode, MIN_SOUND_AREA_SIZE, RANDOM_SLICE } from "./core/scene/nodes/soundNode";
 export type { SoundMode, SoundNodeOptions, SoundAreaOptions, LoopMode, WhenFull, SoundPlayOptions } from "./core/scene/nodes/soundNode";
 // The audio stack. `AudioManager` is the registry a SoundNode resolves its sample through, and the same
@@ -253,7 +260,7 @@ export { AnimatedSpriteNode } from "./core/scene/nodes/animatedSpriteNode";
 export type { SpriteFrameSource } from "./core/scene/nodes/animatedSpriteNode";
 export { getData, setData, bindDataAccessors, canAccessVariable } from "./core/scene/nodes/nodeVariables";
 export { attachScriptFactory, unwrapScriptNode } from "./core/scene/nodes/nodeScripting";
-export { isUINodeType } from "./core/scene/nodes/nodeType";
+export { isUINodeType, isCameraType, isPhysicalCamera } from "./core/scene/nodes/nodeType";
 export type { NodeVariable, NodeVariableType, NodeVariableAccess } from "./core/scene/nodes/nodeVariables";
 
 export { Logger } from "./core/logger";

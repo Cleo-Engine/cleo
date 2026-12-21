@@ -1,4 +1,5 @@
-import { Scene, Node, CameraNode, AnimatedSpriteNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
+import { Scene, Node, CameraNode, isCameraType, AnimatedSpriteNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
+
 import { refreshInstancedPrototypes } from '../features/instancedModels/instancedModelOps'
 import { parseMusic } from 'cleo'
 import { linkMusicToNode } from './musicAssets'
@@ -390,7 +391,7 @@ export function resyncScene(
       if (!asset) { unlinkMaterialAt(node, slot); changed = true }
       else if (changedSince('material', matId, hashOf(asset))) { applyMaterialAsset(node, asset, slot); changed = true }
     }
-    if (node.nodeType === 'camera') {
+    if (isCameraType(node.nodeType)) {
       const cam = node as CameraNode
       const ids = getScreenMaterialIds(cam)
       if (ids.length) {

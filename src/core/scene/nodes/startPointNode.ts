@@ -11,6 +11,7 @@ import { spawnWorldOf } from "../spawnWorld";
 import type { Scene } from "../scene";
 import type { CameraNode } from "./cameraNode";
 import { readStartPointPayload } from "./startPointLegacy";
+import { isCameraType } from "./nodeType";
 
 /**
  * Where the player starts: when the scene starts, it makes a copy of its template here, the template's root at
@@ -144,7 +145,7 @@ export class StartPointNode extends Node {
         const scene = this._scene;
         if (!scene || scene.pinnedCamera) return;
         const find = (n: Node): Node | null => {
-            if (n.nodeType === 'camera' && (n as unknown as { active: boolean }).active) return n;
+            if (isCameraType(n.nodeType) && (n as unknown as { active: boolean }).active) return n;
             for (const c of n.children) { const hit = find(c); if (hit) return hit; }
             return null;
         };

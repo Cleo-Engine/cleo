@@ -45,7 +45,7 @@ export interface PropertyFieldProps {
   readout?: (value: number) => string
   /** Where a slider's values sit, and the terms it shows and takes a typed number in (see PropertyDeclaration). */
   scale?: 'linear' | 'log'
-  unit?: 'db' | 'hz' | 's' | 'st' | '%' | 'ratio'
+  unit?: 'db' | 'hz' | 's' | 'st' | '%' | 'ratio' | 'mm' | 'fstop' | 'shutter' | 'iso' | 'kelvin' | 'stops' | 'm'
   /** A linear gain shown in dB on a fader's taper. */
   display?: 'db'
   /** Which nodes a node field may name, beyond its type (an engine node's declaration narrows it). */

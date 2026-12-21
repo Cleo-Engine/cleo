@@ -1,4 +1,4 @@
-import { Scene, CameraNode, type Material, isDerivedTextureId, isInlineTilesetId, isBuiltinTextureId, particleSystemReferences, allTerrainFoliageRules, isAssetRef, SpriteEffectNode, spriteEffectTextureIds, parseSpriteEffect, isVideoTextureId, videoIdOfTexture } from 'cleo'
+import { Scene, CameraNode, isCameraType, type Material, isDerivedTextureId, isInlineTilesetId, isBuiltinTextureId, particleSystemReferences, allTerrainFoliageRules, isAssetRef, SpriteEffectNode, spriteEffectTextureIds, parseSpriteEffect, isVideoTextureId, videoIdOfTexture } from 'cleo'
 import type { AssetFieldKind } from 'cleo'
 import { getNodeMaterial, getMaterialIdsOf, MaterialAsset } from './materials'
 import { getScreenMaterialIds } from './screenMaterials'
@@ -261,7 +261,7 @@ export function collectSceneMaterialIds(scene: Scene | null | undefined): Set<st
       // Every submesh's link: a merged model's second material is referenced by nothing else, and the
       // scalar link covers slot 0 only.
       for (const id of getMaterialIdsOf(node)) if (id) set.add(id)
-      if (node.nodeType === 'camera')
+      if (isCameraType(node.nodeType))
         for (const sid of getScreenMaterialIds(node as CameraNode)) set.add(sid)
     }
     // A weather volume draws its snow with a copy of a Material asset.

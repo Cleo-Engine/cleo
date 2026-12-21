@@ -169,6 +169,8 @@ export interface FrustumCamera {
     readonly right: number;
     readonly bottom: number;
     readonly top: number;
+    /** A lens shift's offset of the frustum, NDC (Camera.projectionShift). Absent = centred. */
+    readonly projectionShift?: readonly [number, number];
 }
 
 /**
@@ -194,7 +196,9 @@ export function frustumCorners(camera: FrustumCamera, maxFar = GHOST_FRUSTUM_REA
             l = camera.left * ratio; r = camera.right * ratio; b = camera.bottom; t = camera.top;
         } else {
             const h = depth * Math.tan((camera.fov * Math.PI / 180) / 2), w = h * ratio;
-            l = -w; r = w; b = -h; t = h;
+            // A lens shift moves the frustum: NDC -1..1 covers view directions (-1 + shift .. 1 + shift) * tan.
+            const [sx, sy] = camera.projectionShift ?? [0, 0];
+            l = (-1 + sx) * w; r = (1 + sx) * w; b = (-1 + sy) * h; t = (1 + sy) * h;
         }
         const o = plane * 4;
         put(o, depth, l, b); put(o + 1, depth, r, b); put(o + 2, depth, r, t); put(o + 3, depth, l, t);

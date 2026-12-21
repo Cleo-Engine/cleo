@@ -127,6 +127,12 @@ export interface FrameView {
     windTimePrev: number;
     /** `windTime - windTimePrev`: what this frame advanced the render clock by, seconds. */
     windDelta: number;
+    /**
+     * How long a frame takes, seconds: the render clock's wall step (not the time scale's), eased over a few frames
+     * so one slow frame does not lengthen a shutter, and exact under a movie's clock. What a physical camera's
+     * shutter is measured against (render/physicalView.ts).
+     */
+    frameSeconds: number;
     /** Last frame's unjittered view-projection, for motion blur, TAA and particle collision reprojection. */
     readonly prevViewProj: mat4;
     /** Last frame's view matrix, beside `prevViewProj`: SSIL compares depths in that camera's space. */
@@ -209,6 +215,7 @@ export function createFrameView(): FrameView {
         windTime: 0,
         windTimePrev: 0,
         windDelta: 0,
+        frameSeconds: 1 / 60,
         prevViewProj: mat4.create(),
         prevView: mat4.create(),
         hasPrevViewProj: false,

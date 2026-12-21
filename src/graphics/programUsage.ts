@@ -253,6 +253,11 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
             break;
         // A pixel-perfect 2D camera draws its frame at art resolution and scales it up (render/frame2d.ts).
         case 'camera2D': if (node.camera2D?.pixelPerfect !== false) add('pixelUpscale'); break;
+        // A physical camera's lens always has its depth of field, vignetting and sensor noise, and its light meter
+        // reads the scene, whatever the render settings (render/physicalView.ts).
+        case 'physicalCamera':
+            for (const n of ['dofCoc', 'dofGather', 'dofComposite', 'vignette', 'filmGrain', 'exposureMeter']) add(n);
+            break;
         case 'parallaxLayer': add('sprite'); break;
         case 'decal': add('decalSurface'); add('decalResolve'); add('decalColor'); break;
         case 'pointCloud': add('pointCloud'); add('pointCloudForward'); add('pointCloudEdl'); break;

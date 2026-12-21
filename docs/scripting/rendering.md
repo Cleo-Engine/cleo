@@ -328,6 +328,30 @@ cam.postChain = [...]
 A camera that names a focus target measures the distance to that node and ignores
 `dofFocusDistance`.
 
+### Physical cameras
+
+A [`PhysicalCameraNode`](../reference/node-types.md#physicalcameranode--physicalcamera) is set as a real camera is.
+Its picture follows from its settings: the angle of view, the exposure, the depth of field and its bokeh, the
+motion blur, the vignetting, the noise and the white balance.
+
+```ts
+const cam = this.findNode('Camera') as PhysicalCameraNode
+cam.focalLength = 85            // mm
+cam.aperture = 1.8              // f/1.8: shallow focus, and more light
+cam.shutterSpeed = 1 / 50       // seconds: more light, longer motion blur
+cam.iso = 400
+cam.ndFilter = 3                // ND8, to shoot wide open in sunlight
+cam.focusDistance = 2.5         // m, unless cam.focusTarget is set
+cam.whiteBalance = 3200         // K: tungsten white, daylight blue
+```
+
+The exposure is manual, so the camera never adapts by itself. Its light meter still reads the scene. Expose by it
+by moving ISO, the shutter or the aperture:
+
+```ts
+if (Number.isFinite(cam.meteredEv100)) cam.iso *= Math.pow(2, -cam.exposureLevel)
+```
+
 ### Post-processing chain
 
 The chain is the **middle** of the pipeline only — `compose`, `exposure` and `present` are fixed

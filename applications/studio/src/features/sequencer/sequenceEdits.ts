@@ -1,4 +1,4 @@
-import { evaluateKeyedNumber, evaluateKeyedStep, evaluateKeyedVector, FOLIAGE_CHANNELS } from 'cleo'
+import { evaluateKeyedNumber, evaluateKeyedStep, evaluateKeyedVector, FOLIAGE_CHANNELS, isCameraType } from 'cleo'
 import type {
   AnimationSection, AudioSection, CameraCutSection, EventKey, FoliageChannel, FoliageSection, PathSection, ControlSection,
   PresetSection, PropertySection, ScriptSection, SectionBase, SequenceCurve, SequenceData, SequenceKey, SequenceSlot,
@@ -282,7 +282,7 @@ function shapeSection(seq: SequenceData, t: SequenceTrack, base: SectionBase, in
   let s: AnySection
   switch (t.type) {
     case 'path': s = { ...base, points: [[0, 2, 0], [0, 2, 10]], look: { mode: 'ahead' }, ...init }; break
-    case 'cameraCut': s = { ...base, slot: seq.slots.find(sl => sl.nodeType === 'camera')?.id ?? seq.slots[0]?.id ?? '', ...init }; break
+    case 'cameraCut': s = { ...base, slot: seq.slots.find(sl => isCameraType(sl.nodeType))?.id ?? seq.slots[0]?.id ?? '', ...init }; break
     case 'preset': s = { ...base, preset: '', ...init }; break
     // Foliage: one channel to start from, at the layers' own density (1 = as authored).
     case 'foliage': s = { ...base, density: { keys: [{ t: 0, v: 1 }] }, ...init }; break

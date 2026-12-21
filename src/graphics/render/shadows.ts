@@ -1,4 +1,5 @@
 import { bindElementStates } from './elementStateBinding';
+import { enclosingFrustum } from '../../core/physicalCamera';
 import { mat4, vec3 } from 'gl-matrix';
 import { AnimatedModel } from '../../animation/animatedModel';
 import { Frustum } from '../../core/frustum';
@@ -2641,8 +2642,11 @@ export class ShadowPasses {
         // The camera-centred fit and the receiver shell are perspective geometry. An orthographic (2D)
         // camera keeps the corner fit, and its cascades draw every caster that reaches them.
         const perspective = cam.type === 'perspective';
-        const fovY = cam.fov * Math.PI / 180;
-        const aspect = this._host.renderWidth / this._host.renderHeight;
+        // A lens shift's frustum is fit as the centred one that holds it (core/physicalCamera.ts enclosingFrustum).
+        const [shiftX, shiftY] = cam.projectionShift;
+        const fitted = enclosingFrustum(cam.fov, this._host.renderWidth / this._host.renderHeight, shiftX, shiftY);
+        const fovY = fitted.fovY * Math.PI / 180;
+        const aspect = fitted.aspect;
         const corner = perspective ? sliceCornerFactor(fovY, aspect) : 0;
         const eye = cam.position;
 
@@ -2938,8 +2942,9 @@ export class ShadowPasses {
             // Camera forward = -Z of the view matrix's rotation, read straight out of the columns.
             const v = cam.viewMatrix;
             vec3.set(this._csmForward, -v[2], -v[6], -v[10]);
-            cascadeSphereFromPerspective(nearD, farD, cam.fov * Math.PI / 180,
-                                         this._host.renderWidth / this._host.renderHeight,
+            const [shiftX, shiftY] = cam.projectionShift;
+            const fitted = enclosingFrustum(cam.fov, this._host.renderWidth / this._host.renderHeight, shiftX, shiftY);
+            cascadeSphereFromPerspective(nearD, farD, fitted.fovY * Math.PI / 180, fitted.aspect,
                                          cam.position, this._csmForward, this._csmSphere);
         } else {
             // Orthographic (2D mode): the slice is a box, so take the corners. Still rotation

@@ -85,14 +85,19 @@ export class CameraNode extends Node {
             bottom: json.camera.bottom,
             top: json.camera.top
         }), json.id);
-        if (typeof json.camera.viewmodelFov === 'number') node._camera.viewmodelFov = json.camera.viewmodelFov;
+        CameraNode._applyCameraJson(node, json.camera);
+        Node.finishParse(node, parent, json);
+    }
+
+    /** The `camera` payload's optional fields, onto a camera just built from its projection. */
+    protected static _applyCameraJson(node: CameraNode, c: any): void {
+        if (!c || typeof c !== 'object') return;
+        if (typeof c.viewmodelFov === 'number') node._camera.viewmodelFov = c.viewmodelFov;
         // Absent in saves from before render layers: every layer, all the baked and sky light.
-        const c = json.camera;
         if (typeof c.renderMask === 'number' && Number.isFinite(c.renderMask)) node._camera.renderMask = c.renderMask | 0;
         if (typeof c.lightMask === 'number' && Number.isFinite(c.lightMask)) node._camera.lightMask = c.lightMask | 0;
         if (typeof c.bakedLighting === 'number') node.bakedLighting = c.bakedLighting;
         if (typeof c.skyLighting === 'number') node.skyLighting = c.skyLighting;
-        Node.finishParse(node, parent, json);
     }
 
     protected _afterParse(json: any): void {

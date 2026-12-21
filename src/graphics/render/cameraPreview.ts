@@ -1,4 +1,5 @@
 import { mat4, vec3 } from 'gl-matrix';
+import { enclosingFrustum } from '../../core/physicalCamera';
 import type { Camera } from '../../core/camera';
 import type { CameraNode } from '../../core/scene/nodes/cameraNode';
 import { cascadeSphereFromCorners, cascadeSphereFromPerspective, type CascadeSphere } from '../shadowMath';
@@ -69,7 +70,10 @@ export function cameraPreviewShadowSphere(camera: Camera, aspect: number, reach:
     if (camera.type === 'perspective') {
         // Forward is the negated third row of the view matrix (it is the inverse rotation).
         vec3.set(_forward, -v[2], -v[6], -v[10]);
-        return cascadeSphereFromPerspective(camera.near, far, camera.fov * Math.PI / 180, aspect, camera.position, _forward, out);
+        // A lens shift's frustum, as the centred one that holds it.
+        const [sx, sy] = camera.projectionShift;
+        const fitted = enclosingFrustum(camera.fov, aspect, sx, sy);
+        return cascadeSphereFromPerspective(camera.near, far, fitted.fovY * Math.PI / 180, fitted.aspect, camera.position, _forward, out);
     }
     // Orthographic: the slice is a box, so take its corners, its sides widened by the aspect as the lens widens them.
     mat4.ortho(_proj, camera.left * aspect, camera.right * aspect, camera.bottom, camera.top, camera.near, far);

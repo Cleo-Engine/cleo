@@ -49,9 +49,12 @@ export class Raycaster {
             const fovRad = (camera.fov * Math.PI) / 180;
             const aspect = screenWidth / screenHeight;
             const tanHalfFov = Math.tan(fovRad / 2);
-            
-            rayDirection[0] = x * tanHalfFov * aspect;
-            rayDirection[1] = y * tanHalfFov;
+            // A lens shift moves the frustum off the axis: the projection draws a view ray at NDC
+            // (dir / tan - shift), so the ray through NDC (x, y) is (x + shift) * tan.
+            const [sx, sy] = camera.projectionShift;
+
+            rayDirection[0] = (x + sx) * tanHalfFov * aspect;
+            rayDirection[1] = (y + sy) * tanHalfFov;
             rayDirection[2] = -1.0;
             vec3.normalize(rayDirection, rayDirection);
         } else {

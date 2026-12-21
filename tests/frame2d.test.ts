@@ -140,7 +140,7 @@ describe('the flat 2D frame', () => {
     it('exposes at 1 and never meters', () => {
         const source = rendererSource();
         expect(methodBody('resolveExposure', source)).toMatch(/if \(this\._view\.flat2D\) \{\s*this\._view\.exposure = 1;/);
-        expect(methodBody('meteringActive', source)).toContain('!this._view.flat2D');
+        expect(methodBody('meteringActive', source)).toContain('this._view.flat2D) return false;');
     });
 
     it('leaves the post chain\'s depth and sky effects and the debug channels out', () => {

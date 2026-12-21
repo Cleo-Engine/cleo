@@ -323,8 +323,10 @@ export class SplatPasses {
             shaders.setUniform('u_model', node.worldTransform);
             shaders.setUniform('u_focal', [projection[0] * width / 2, projection[5] * height / 2, orthographic ? 1 : 0, node.splatScale]);
             shaders.setUniform('u_viewport', [width, height, SPLAT_PAGE, gpu.capacityPages * SPLAT_PAGE]);
+            // The view's half-angle tangents, widened by a lens shift (m[8], m[9]) to the centred frustum that holds it.
             shaders.setUniform('u_params', [Math.max(1 / 255, node.minOpacity), node.brightness,
-                                            1 / Math.max(1e-6, projection[0]), 1 / Math.max(1e-6, projection[5])]);
+                                            (1 + Math.abs(projection[8])) / Math.max(1e-6, projection[0]),
+                                            (1 + Math.abs(projection[9])) / Math.max(1e-6, projection[5])]);
             shaders.setUniform('u_cropMin', [node.cropMin[0], node.cropMin[1], node.cropMin[2], node.cropEnabled ? 1 : 0]);
             shaders.setUniform('u_cropMax', [node.cropMax[0], node.cropMax[1], node.cropMax[2], 0]);
             shaders.setUniform('u_mode', [node.stream.header?.antialiased ? 1 : 0, 0, 0, 0]);

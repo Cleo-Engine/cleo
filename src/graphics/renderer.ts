@@ -1424,7 +1424,7 @@ export class Renderer {
         // chain keeps its plain head until they are in.
         this._temporal.motionBlurWillRun = this._view.hasPrevViewProj && this._passEnabled['motionBlur'] && !this._thumbnailMode
                                   && (this._sweepForces('motionBlur')
-                                      || (this._temporal.motionBlurEnabled && this._temporal.motionBlurIntensity > 0.0
+                                      || (this._temporal.motionBlurEnabled && this._temporal.shutterIntensity() > 0.0
                                           && (this._temporal.cameraMoved() || this._temporal.anyObjectMoved)))
                                   && this._temporal.motionBlurReady(this._post.chainTarget());
         this._temporal.velocityProducedThisFrame = false;
@@ -3028,7 +3028,7 @@ export class Renderer {
             this._autoExposure.lastExposureMs = nowMs;
             // The meter itself ran during the scene render (`_meterScene`, before the transparents); this node
             // only eases the exposure toward its last reading, so it touches no chain resource at all.
-            if (this._autoExposure.meteringActive() && this._passEnabled['exposure'])
+            if (this._autoExposure.adaptationActive() && this._passEnabled['exposure'])
                 graph.addPass({ id: 'exposure', scope: 'exposure', execute: () => this._autoExposure.exposurePass(dt) });
         }
 
@@ -3136,8 +3136,9 @@ export class Renderer {
             if (entry.effect === 'depthOfField') {
                 // `_temporal.depthSource()` is only filled outside thumbnail mode, but the whole chain is
                 // bypassed for `_capture.presentTarget` before this runs, so there is no stale-depth path here.
-                // Not in a flat 2D frame, which takes no depth snapshot to focus by.
-                if (((!this._post.dofEnabled || this._post.dofMaxBlur <= 0) && !forced('depthOfField')) || !this._passEnabled['dof.coc'] || this._view.flat2D) continue;
+                // Not in a flat 2D frame, which takes no depth snapshot to focus by. A physical camera's lens has its
+                // depth of field whatever the scene's switch (PostEffects.depthOfFieldWanted).
+                if ((!this._post.depthOfFieldWanted(scene) && !forced('depthOfField')) || !this._passEnabled['dof.coc'] || this._view.flat2D) continue;
                 if (!ready('depthOfField')) continue;
                 const from = src, to = flip();
                 const half = { kind: 'scaled' as const, scale: 0.5 };
@@ -3169,7 +3170,7 @@ export class Renderer {
             }
 
             if (entry.effect === 'vignette') {
-                if ((this._post.vignetteStrength <= 0 && !forced('vignette')) || !this._passEnabled['vignette'] || !ready('vignette')) continue;
+                if ((!this._post.vignetteWanted() && !forced('vignette')) || !this._passEnabled['vignette'] || !ready('vignette')) continue;
                 const from = src, to = flip();
                 graph.addPass({
                     id: 'vignette', scope: 'vignette', reads: [from], writes: [to],
@@ -3180,7 +3181,7 @@ export class Renderer {
             }
 
             if (entry.effect === 'filmGrain') {
-                if ((this._post.filmGrainIntensity <= 0 && !forced('filmGrain')) || !this._passEnabled['filmGrain'] || !ready('filmGrain')) continue;
+                if ((!this._post.filmGrainWanted() && !forced('filmGrain')) || !this._passEnabled['filmGrain'] || !ready('filmGrain')) continue;
                 const from = src, to = flip();
                 graph.addPass({
                     id: 'filmGrain', scope: 'filmGrain', reads: [from], writes: [to],

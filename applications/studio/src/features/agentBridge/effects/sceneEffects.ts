@@ -1,4 +1,5 @@
 import type { Node, Scene } from 'cleo'
+import { isCameraType } from 'cleo'
 import { subtreeBounds, type SubtreeBounds } from '../../viewport/frameNode'
 import { getScriptIdOf, upgradeScriptVar, type ScriptAsset } from '../../../utils/scripts'
 import { nodePath, userChildren, walkUserNodes } from '../nodeRefs'
@@ -69,7 +70,8 @@ export function gameCamera(scene: Scene, dimension: '2D' | '3D'): Node | null {
     const next: Node[] = []
     for (const n of level) {
       for (const c of userChildren(n)) {
-        if (c.nodeType === want && (want === 'camera2D' || (c as any).active !== false)) return c
+        const match = want === 'camera2D' ? c.nodeType === 'camera2D' : isCameraType(c.nodeType)
+        if (match && (want === 'camera2D' || (c as any).active !== false)) return c
         next.push(c)
       }
     }

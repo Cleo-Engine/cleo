@@ -27,7 +27,7 @@ import { LOCK_VAR, setLocked } from '../../utils/nodeLock';
 const TYPE_ICONS: Record<string, () => JSX.Element> = {
   // A plain node (Add ▸ Empty): the empty circle, so a row of one lines up with the rest.
   node: EmptyIcon,
-  camera: CameraIcon, cameraRig: CameraRigIcon, model: ModelIcon, instancedModel: InstancedModelIcon,
+  camera: CameraIcon, physicalCamera: CameraIcon, cameraRig: CameraRigIcon, model: ModelIcon, instancedModel: InstancedModelIcon,
   character: CharacterAddIcon, controller: ControllerAddIcon, navMesh: NavMeshIcon,
   sprite: SpriteIcon, animatedSprite: AnimatedSpriteIcon, tilemap: TilemapIcon, tileStamp: TilemapIcon,
   light: LightIcon, lightProbe: LightProbeIcon, exposureVolume: ExposureVolumeIcon, giVolume: GiVolumeIcon, volumetricFog: VolumetricFogIcon, decal: DecalIcon,

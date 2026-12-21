@@ -21,7 +21,7 @@ export const SCRIPT_ID_VAR = '__scriptId'
 
 // The node types a script may extend from (`class X extends <Base>Node`). Matches the engine's NodeType.
 export type ScriptBaseType =
-  | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'cameraRig'
+  | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'physicalCamera' | 'cameraRig'
   | 'sprite' | 'animatedSprite' | 'landscape' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'sound' | 'character' | 'controller'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'collider' | 'trigger'
@@ -40,6 +40,7 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
   lightProbe: 'LightProbeNode',
   skybox: 'SkyboxNode',
   camera: 'CameraNode',
+  physicalCamera: 'PhysicalCameraNode',
   cameraRig: 'CameraRigNode',
   sprite: 'SpriteNode',
   animatedSprite: 'AnimatedSpriteNode',
@@ -103,7 +104,7 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
 
 export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
   node: 'Node', model: 'Model', instancedModel: 'Instanced Model', light: 'Light', lightProbe: 'Light Probe', skybox: 'Skybox',
-  camera: 'Camera', cameraRig: 'Camera Rig', sprite: 'Sprite', animatedSprite: 'Animated Sprite', landscape: 'Landscape',
+  camera: 'Camera', physicalCamera: 'Physical Camera', cameraRig: 'Camera Rig', sprite: 'Sprite', animatedSprite: 'Animated Sprite', landscape: 'Landscape',
   volumetricClouds: 'Volumetric Clouds', skyAtmosphere: 'Sky Atmosphere', skyLight: 'Sky Light', wind: 'Wind', weather: 'Weather',
   lodGroup: 'LOD Group', sound: 'Sound', character: 'Character', controller: 'Controller',
   camera2D: 'Camera 2D', room2D: 'Room', parallaxLayer: 'Parallax Layer',

@@ -59,7 +59,8 @@ export default function CameraEditor(props: { node: CameraNode }) {
   );
 }
 
-function PostChainList(props: { node: CameraNode }) {
+/** The camera's post chain: built-in effects and screen materials, reorderable. Shared with the Physical Camera's card. */
+export function PostChainList(props: { node: CameraNode }) {
   const { materials } = useAssetLibrary();
   const { enterMaterialEditor } = useEditorSessions();
   const eventEmitter = useEventBus();

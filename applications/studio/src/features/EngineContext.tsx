@@ -29,7 +29,7 @@ import { keyPlayGeometry } from "../utils/playGeometryKeys";
 import { libraryElementModelResolver } from "../utils/elementModelAssets";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
-import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, setElementModelAssetResolver, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
+import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, setElementModelAssetResolver, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType, isCameraType } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
 import { defaultAudioProjectSettings, surfaceLibrary, faceLibrary, FaceNode, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
@@ -5492,7 +5492,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         }
         // Cameras referencing it in their ordered screen-space pass list: rebuild the list, substituting
         // the freshly saved asset for its id (other slots resolve from the current library).
-        if (n.nodeType !== 'camera') continue;
+        if (!isCameraType(n.nodeType)) continue;
         const cam = n as CameraNode;
         const ids = getScreenMaterialIds(cam);
         if (!ids.includes(materialId)) continue;
@@ -5516,7 +5516,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let changed = false;
     for (const n of Array.from(scene.nodes)) {
       for (const slot of materialSlotsReferencing(n, id)) { unlinkMaterialAt(n, slot); changed = true; }
-      if (n.nodeType === 'camera') {
+      if (isCameraType(n.nodeType)) {
         const cam = n as CameraNode;
         const ids = getScreenMaterialIds(cam);
         if (ids.includes(id)) {

@@ -17,6 +17,18 @@ App.updateRenderSettings(settings: Partial<RenderSettings>): void
 > order) is authored per camera; see [post chain](../scripting/rendering.md#post-processing-chain).
 > Height maps and parallax live on the **material**, not in render settings.
 
+> While a [Physical Camera](node-types.md#physicalcameranode--physicalcamera) is the camera drawn through, it supplies
+> these settings from its own body and lens:
+>
+> - **Exposure.** It exposes by its aperture, shutter, ISO and ND filter. The exposure fields and the exposure volumes
+>   do not apply.
+> - **Depth of field.** It runs whatever `dofEnabled` says, at the lens's focal length, aperture and focus. `dofFocusRange`
+>   is ignored; `dofMaxBlur` and `dofNearCutoff` still apply.
+> - **Motion blur.** It lasts as long as the shutter is open, in place of `motionBlurIntensity`. `motionBlurEnabled`
+>   still switches it.
+> - **Vignette and grain.** The lens's natural vignetting and the sensor's noise replace the `vignette*` and
+>   `filmGrain*` fields.
+
 ---
 
 ## Quality

@@ -43,6 +43,10 @@ export class WindClock {
         this._view.windTimePrev = this._view.windTime;
         this._view.windTime += dt;
         this._view.windDelta = dt;
+        if (wall > 0) {
+            const prev = this._view.frameSeconds;
+            this._view.frameSeconds = renderClockOverridden() || !(prev > 0) ? wall : prev + (wall - prev) * 0.2;
+        }
         windFieldClock.time = this._view.windTime;
     }
 

@@ -181,6 +181,8 @@ export class Capture {
         // so a frame that graded the viewport would otherwise leak into every thumbnail after it.
         this._shaderManager.setUniform('u_lutIntensity', 0.0);
         this._shaderManager.setUniform('u_lutSize', IDENTITY_LUT_SIZE);
+        // No white balance either: a physical camera's, left from the frame before, would tint the asset.
+        this._shaderManager.setUniform('u_whiteBalance', [1, 1, 1]);
         // The whole reason this pass exists. Set here for the same reason the two above are: the
         // on-screen `_post.presentPass` writes 0.0 on EVERY frame, so a thumbnail that does not write it
         // back inherits an opaque alpha and the capture comes out as a solid rectangle — a black one,

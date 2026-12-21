@@ -88,8 +88,10 @@ describe('findUniformBlocks', () => {
                 { name: 'u_nitsPerUnit', type: 'f32', offset: 28 },
                 // A vec4 after eight scalars: 16-byte aligned, which 32 already is.
                 { name: 'u_localExposure', type: 'vec4<f32>', offset: 32 },
+                // A vec3 is 16-byte aligned too, and 12 bytes long: the struct rounds up to its 16-byte alignment.
+                { name: 'u_whiteBalance', type: 'vec3<f32>', offset: 48 },
             ]);
-        expect(blocks[0].size).toBe(48);   // eight 4-byte scalars, then a vec4
+        expect(blocks[0].size).toBe(64);   // eight 4-byte scalars, a vec4, a vec3 padded to 16
     });
 
     it('does not lose a member to the comment above it', () => {

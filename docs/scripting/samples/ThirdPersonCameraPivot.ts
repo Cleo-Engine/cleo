@@ -1,4 +1,4 @@
-import { CameraRigNode, Input } from 'cleo'
+import { CameraRigNode, Input, isCameraType } from 'cleo'
 
 /**
  * Third-person orbit camera — attach to the "Camera Pivot" child of the Playable.
@@ -44,7 +44,7 @@ export default class ThirdPersonCameraPivotNode extends CameraRigNode {
     // as the rig's Socket Offset instead. Only X/Y are taken and Z is forced to 0 (Z is the arm's),
     // which makes this idempotent across reloads — re-reading an already-adopted offset is a no-op.
     // An offset already set in the inspector wins; this only rescues an un-migrated scene.
-    const camera = this.children.find(child => child.nodeType === 'camera')
+    const camera = this.children.find(child => isCameraType(child.nodeType))
     const authored = camera ? camera.position : null
     const socketIsClear = Math.abs(this.socketOffset[0]) < 1e-3 && Math.abs(this.socketOffset[1]) < 1e-3
     if (authored && socketIsClear && (Math.abs(authored[0]) > 1e-3 || Math.abs(authored[1]) > 1e-3))

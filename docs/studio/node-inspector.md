@@ -171,6 +171,94 @@ sun shadow. Studio's grid, icons, gizmos and helpers are left out. It differs fr
 Each card costs about one more scene render a frame while a camera is selected: its `cameraPreview.*` rows in
 Options ▸ Engine ▸ Performance show what.
 
+#### Physical Camera
+
+A camera authored as a real one: a sensor and a lens in millimetres, an aperture, a shutter speed, an ISO, an ND
+filter and a white balance. Each row is a setting a camera body or a lens has, and the picture follows from them:
+
+- **The angle of view** comes from the focal length on the sensor, with the sensor fitted to the screen's shape by
+  **Gate Fit**. A camera rig's **Rig Controls FOV**, and a sequence's FOV curve, zoom the lens.
+- **The exposure** is manual. It comes from the aperture, the shutter speed, the ISO and the ND filter
+  (EV100 = log2(N²/t) − log2(ISO/100) + the ND filter's stops). Nothing is metered while you look through it, and
+  the scene's auto exposure and the exposure volumes do not apply. The defaults (f/8, 1/500 s, ISO 100) come to
+  EV100 15, a sunny day, which is the scene's default exposure.
+- **Depth of field** is the lens's own, whatever the scene's Depth of Field switch says. It uses this lens's focal
+  length, aperture and focus, and the bokeh takes the shape of the iris. The renderer's **Max Blur** still caps it.
+- **Motion blur** lasts as long as the shutter is open, so 1/50 s blurs four times as much as 1/200 s. The scene's
+  Motion Blur switch, and the quality tiers, still turn it on or off.
+- **Vignetting and noise.** The lens's natural vignetting and the sensor's noise at its ISO take the place of the
+  scene's Vignette and Film Grain.
+
+Its Studio camera preview card shows all of this as Play will.
+
+**Sensor** — the sensor or film gate, and how it meets a screen of another shape.
+
+| Field | Meaning |
+|---|---|
+| **Sensor** | A format: full frame, APS-C, Micro Four Thirds, Super 35, IMAX and others. Choosing one sets the size; another size reads Custom. |
+| **Sensor Width** / **Sensor Height** | The sensor's size, in millimetres. A smaller sensor sees less through the same lens, and is noisier at the same ISO. |
+| **Gate Fit** | How the sensor fills a screen of another shape. **Fill** crops it to the screen, as a camera's video mode crops a 3:2 sensor to 16:9. **Overscan** shows all of it. **Horizontal** and **Vertical** match one side. |
+
+**Lens** — the lens on the body.
+
+| Field | Meaning |
+|---|---|
+| **Focal Length** | Millimetres. Longer sees less and magnifies more, with a shallower depth of field at the same aperture. |
+| **Field of View** | The horizontal and vertical angles the lens sees on the screen, in degrees. Read only. |
+| **Widest Aperture** | The lens's largest opening, its smallest f-number (f/1.4 on a fast lens). **Aperture** cannot open further. |
+| **Narrowest Aperture** | The smallest opening it stops down to (f/22). |
+| **Minimum Focus** | The nearest the lens focuses, in metres. |
+| **Aperture Blades** | Blades in the iris, 3 to 16. Out-of-focus highlights take the shape of the opening they leave. |
+| **Rounded Blades** | The blades are curved. The opening is round wide open and grows corners as the lens is stopped down. Straight blades give a polygon at every aperture. |
+| **Anamorphic Squeeze** | An anamorphic lens's squeeze: the picture is this much wider than the sensor, and out-of-focus highlights are ovals. 1 for an ordinary lens. |
+| **Shift X** / **Shift Y** | Lens shift across the sensor, in millimetres, as on a shift lens. **Shift Y** raises the view while the camera stays level, so a building's verticals stay parallel. |
+
+**Focus** — where the lens is focused.
+
+| Field | Meaning |
+|---|---|
+| **Focus Distance** | Where the lens is focused, in metres. |
+| **Focus Target** | The node the lens focuses on instead, measured along the view axis. |
+| **Depth of Field** | The nearest and farthest distances that look sharp. A blur circle under the sensor's diagonal ÷ 1500 counts as sharp. Read only. |
+| **Hyperfocal Distance** | Focused here, everything from half this distance to infinity looks sharp. Read only. |
+
+**Exposure** — how much light the picture is made from.
+
+| Field | Meaning |
+|---|---|
+| **Aperture** | The f-number. Each stop down (f/2.8 to f/4) halves the light and deepens the focus. |
+| **Shutter Speed** | How long the shutter is open, in seconds: type 1/500 or 0.002. Doubling it doubles the light and the motion blur. |
+| **ISO** | The sensor's sensitivity. Doubling it brightens the picture a stop, with more noise. |
+| **ND Filter** | A neutral density filter on the lens, in stops of light it takes away (ND8 is 3). It lets a wide aperture or a slow shutter work in sunlight. |
+| **EV100** | The exposure these settings are set for. 15 is a sunny day, 8 a bright interior, 3 a street at night. Read only. |
+| **Light Meter** | What the camera's meter reads the scene at, and how many stops brighter (+) or darker (−) than that the settings expose it. It reads while the camera is drawn through. Read only. |
+
+**Processing** — what the camera does with the sensor's picture.
+
+| Field | Meaning |
+|---|---|
+| **White Balance** | The colour temperature that comes out white, in kelvin. 3200 K turns tungsten light white and daylight blue; 6500 K leaves colour as it is. |
+| **Vignetting Correction** | The camera's correction of the lens's natural fall-off toward the corners. Off, the corners darken by the cos⁴ law, more on a wide lens. |
+| **Noise Reduction** | How much of the sensor's noise, and its colour, the camera smooths away. |
+
+**Clipping** — the nearest and farthest the renderer draws. These are not camera settings.
+
+| Field | Meaning |
+|---|---|
+| **Near** | The nearest the camera draws, in metres. |
+| **Far** | The farthest it draws. |
+
+**Layers** — what the camera draws and is lit by, as on a [Camera](#camera).
+
+| Field | Meaning |
+|---|---|
+| **Renders** | The render layers this camera draws. All layers by default. |
+| **Lit by** | The render layers whose lights light its view. All layers by default. |
+| **Baked Lighting** | 0 to 1, how much of the baked light it sees. |
+| **Sky Lighting** | 0 to 1, how much of the sky's light it sees. |
+
+**Post-Processing** — the camera's post chain, as on a Camera.
+
 #### Camera Rig
 
 Drives its child camera's position and rotation every frame, so edit the boom here rather than moving the

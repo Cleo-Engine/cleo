@@ -42,13 +42,15 @@ struct OutlinePostUniforms {
     // The hovered part, the mask's green (EditorOverlays.renderSelectionMask): x its border's width in pixels,
     // y that border's opacity, z the opacity of the faint fill over the part itself, w 1 while a part is hovered.
     u_hover: vec4<f32>,
+    /** A physical camera's white balance gains, as present.wgsl applies them. (1, 1, 1) otherwise. */
+    u_whiteBalance: vec3<f32>,
 };
 @group(1) @binding(0) var<uniform> u_outline: OutlinePostUniforms;
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let hdr = textureSample(u_screenTexture_texture, u_screenTexture_sampler, in.uv).rgb;
-    var seen = purkinjeShift(hdr, u_outline.u_nitsPerUnit, u_outline.u_purkinjeStrength);
+    var seen = purkinjeShift(hdr * u_outline.u_whiteBalance, u_outline.u_nitsPerUnit, u_outline.u_purkinjeStrength);
     let exposedLum = dot(seen, vec3<f32>(0.2126, 0.7152, 0.0722)) * u_outline.u_exposure;
     seen *= exp2(localExposureStops(in.uv, exposedLum, u_outline.u_localExposure));
     let scene = applyColorLut(

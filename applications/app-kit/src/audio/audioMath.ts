@@ -2,6 +2,8 @@
 // scales for frequencies, and the readouts and typed values with units ("2k", "250 ms", "-6 dB", "-inf"). Pure: no
 // DOM, no React, no engine, so a widget and its test read the same numbers.
 
+import { formatCameraUnit, isCameraUnit, parseCameraUnit, type CameraUnit } from '../utils/cameraUnits';
+
 /** A level at or below this is silence, and reads as "-inf". */
 export const DB_FLOOR = -80;
 
@@ -89,11 +91,12 @@ export const formatPercent = (fraction: number): string => `${Math.round(fractio
 // Typed values
 // ---------------------------------------------------------------------------------------------------
 
-/** The unit a value is shown and typed in. */
-export type AudioUnit = 'db' | 'hz' | 's' | 'st' | '%' | 'ratio' | '';
+/** The unit a value is shown and typed in: an audio one, or a camera setting's (utils/cameraUnits.ts). */
+export type AudioUnit = 'db' | 'hz' | 's' | 'st' | '%' | 'ratio' | '' | CameraUnit;
 
 /** The readout for `value` in `unit`. */
 export function formatUnit(value: number, unit: AudioUnit): string {
+  if (isCameraUnit(unit)) return formatCameraUnit(value, unit);
   switch (unit) {
     case 'db': return formatDb(value);
     case 'hz': return formatHz(value);
@@ -113,6 +116,7 @@ const SUFFIX = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*([a-zA-Z%:]*)\s*(\d*)$/;
  * (dB, Hz, seconds, semitones, a percentage). Null when it cannot be read.
  */
 export function parseUnitValue(text: string, unit: AudioUnit): number | null {
+  if (isCameraUnit(unit)) return parseCameraUnit(text, unit);
   const t = text.trim().toLowerCase();
   if (!t) return null;
   if (unit === 'db' && (t === '-inf' || t === '-∞' || t === 'inf' || t === 'off')) return DB_FLOOR;

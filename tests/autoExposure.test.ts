@@ -243,7 +243,8 @@ describe('the authored exposure is kept apart from the metered one', () => {
         expect(body).toContain('if (!this._effAutoWas) {');
         expect(body).toContain(': this.baseExposure;');
         // ...and never in a flat 2D frame, which is display-referred at an exposure of 1 (render/frame2d.ts).
-        expect(RENDERER).toContain('return this.effExposure.autoExposureEnabled && this.exposureMeteringAllowed && !this._view.flat2D;');
+        expect(RENDERER).toContain('if (!this.exposureMeteringAllowed || this._view.flat2D) return false;');
+        expect(RENDERER).toContain('return this.effExposure.autoExposureEnabled || viewPhysicalCamera(this._view) !== null;');
     });
 });
 
