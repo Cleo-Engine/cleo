@@ -142,6 +142,8 @@ describe('release.yml: what a merge ships', () => {
     expect(names.indexOf('Upload the web build')).toBeLessThan(names.indexOf('Embed the Creator for the desktop app'));
     expect(names.indexOf('Embed the Creator for the desktop app')).toBeLessThan(names.indexOf('Upload the desktop build'));
     expect(step('build-studio', 'Build Studio')).toContain('VITE_CLEO_EXAMPLES_URL: ${{ vars.CLEO_EXAMPLES_URL }}');
+    // Past Node's default heap: v1.4.0.0's first Studio build ran out of memory.
+    expect(step('build-studio', 'Build Studio')).toContain('NODE_OPTIONS: --max-old-space-size=8192');
     expect(step('build-creator', 'Build the Creator for its own site')).toContain('VITE_CLEO_STUDIO_ORIGIN: ${{ vars.CLEO_STUDIO_ORIGIN }}');
   });
 

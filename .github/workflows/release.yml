@@ -334,10 +334,13 @@ jobs:
       # build:player's prebuild hook builds the engine (dist/); Studio and the player compile engine SOURCE
       # through Vite, so nothing else needs sequencing. The examples are not in this build: the gallery downloads
       # them (CLEO_EXAMPLES_URL, the examples Worker, on the web; the desktop shell proxies the release).
+      # Studio's build outgrew Node's default heap (about 4 GB): v1.4.0.0's first build ran out of memory as it rendered
+      # its chunks. The runner has 16 GB; the smoke tools build with the same 8 GB.
       - name: Build Studio
         env:
           VITE_CLEO_EXAMPLES_URL: ${{ vars.CLEO_EXAMPLES_URL }}
           VITE_CLEO_CREATOR_URL: ${{ vars.CLEO_CREATOR_URL }}
+          NODE_OPTIONS: --max-old-space-size=8192
         run: |
           npm run build:player
           cd applications/studio && npx vite build
