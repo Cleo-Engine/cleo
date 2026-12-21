@@ -1,9 +1,9 @@
 // Application events: named messages scripts send each other without knowing who listens.
 //
-//   GameEvents.emit('PlayerDied', { by: 'Hollow' })       // anywhere
+//   AppEvents.emit('PlayerDied', { by: 'Hollow' })       // anywhere
 //   @onEvent('PlayerDied') onDied(info) { … }              // on any script (see decorators.ts)
 //
-// GameEvents is the original, one-payload face of the hub's `game` channel (src/core/events): the same listeners
+// AppEvents is the original, one-payload face of the hub's `app` channel (src/core/events): the same listeners
 // `Events.on` and `@onEvent` add, so the two mix freely. A qualified name (`'combat:Hit'`) reaches another channel.
 // `Events` adds the rest: several arguments, async and deferred delivery, events at a node.
 //
@@ -11,13 +11,13 @@
 import { DEFAULT_CHANNEL, Events, getChannel, resolveEvent } from '../events/hub';
 import type { EventChannel } from '../events/channel';
 
-/** The game channel, looked up once: a plain name (no `channel:`) goes straight to it. */
-let game: EventChannel | null = null;
+/** The app channel, looked up once: a plain name (no `channel:`) goes straight to it. */
+let app: EventChannel | null = null;
 
-export const GameEvents = {
+export const AppEvents = {
     /** Calls every listener of `name` with `payload`. A listener's throw is reported, and the rest still run. */
     emit(name: string, payload?: unknown): boolean {
-        if (name.indexOf(':') < 0) return (game ??= getChannel(DEFAULT_CHANNEL)).emitOne(name, payload);
+        if (name.indexOf(':') < 0) return (app ??= getChannel(DEFAULT_CHANNEL)).emitOne(name, payload);
         const resolved = resolveEvent(name);
         return resolved[0].emitOne(resolved[1], payload);
     },

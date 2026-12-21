@@ -24,16 +24,16 @@ import { StartPointNode, getTemplate, isPlayerTemplate } from 'cleo';
 import type { ControllerNode, Node } from 'cleo';
 import type { HostCertificate } from './devCertificate';
 import { HostListener } from './hostListener';
-import { HostRuntime, type HostGameFiles } from './hostRuntime';
-import { packExampleGame } from './exampleGame';
+import { HostRuntime, type HostAppFiles } from './hostRuntime';
+import { packExampleApp } from './exampleApp';
 import { buildExampleWeb, type WebBuild } from './webBuild';
 import { JoinTokenVerifier } from './joinToken';
 import { createLifecycle, type HostLifecycle } from './lifecycle';
-import { bufferSource } from '../../studio/src/player/gameSource';
-import { readGameHeader } from '../../studio/src/player/unpack';
-import { withGameDefaults, type HostSettings, type SessionSpec } from './settings';
+import { bufferSource } from '../../studio/src/player/dataBinSource';
+import { readDataHeader } from '../../studio/src/player/unpack';
+import { withAppDefaults, type HostSettings, type SessionSpec } from './settings';
 
-/** The pack files a packed game.bin may name beside it: `packs/<20 hex digits>.bin`, and nothing else. */
+/** The pack files a packed data.bin may name beside it: `packs/<20 hex digits>.bin`, and nothing else. */
 const PACK_FILE = /^packs\/[0-9a-f]{20}\.bin$/;
 
 export type HostState = 'starting' | 'ready' | 'allocated' | 'running' | 'draining' | 'ended';
@@ -58,7 +58,7 @@ export interface StartHostOptions {
     /** What "exit" means: the CLI exits the process; tests get told. */
     exit?: (code: number) => void;
     /** The application itself, instead of settings.application's file (the dev host: Studio sends it). */
-    game?: HostGameFiles & { bin: Uint8Array };
+    app?: HostAppFiles & { bin: Uint8Array };
 }
 
 export interface HostStatus {
@@ -221,52 +221,52 @@ export class HostApp {
         let runtime: HostRuntime | null = null;
         let web: WebBuild | null = null;
         let contentHash = 'dev';
-        if (options.game || settings.game || settings.example) {
+        if (options.app || settings.app || settings.example) {
             let bin: Uint8Array;
             let scripts: string | undefined;
-            let packs: HostGameFiles['packs'];
-            if (options.game) {
-                bin = options.game.bin;
-                scripts = options.game.scripts;
-                packs = options.game.packs;
-            } else if (settings.game) {
-                bin = new Uint8Array(readFileSync(settings.game));
-                const scriptsPath = settings.scripts ?? path.join(path.dirname(settings.game), 'game.scripts.js');
+            let packs: HostAppFiles['packs'];
+            if (options.app) {
+                bin = options.app.bin;
+                scripts = options.app.scripts;
+                packs = options.app.packs;
+            } else if (settings.app) {
+                bin = new Uint8Array(readFileSync(settings.app));
+                const scriptsPath = settings.scripts ?? path.join(path.dirname(settings.app), 'app.scripts.js');
                 if (existsSync(scriptsPath)) scripts = readFileSync(scriptsPath, 'utf8');
-                // A packed game.bin keeps its data in the pack files beside it (packs/<hash>.bin), read as they are needed.
-                const dir = path.dirname(settings.game);
+                // A packed data.bin keeps its data in the pack files beside it (packs/<hash>.bin), read as they are needed.
+                const dir = path.dirname(settings.app);
                 packs = (file: string) => {
-                    if (!PACK_FILE.test(file)) throw new Error(`game.bin names a pack file this host will not open: ${file}`);
+                    if (!PACK_FILE.test(file)) throw new Error(`data.bin names a pack file this host will not open: ${file}`);
                     return new Uint8Array(readFileSync(path.join(dir, file)));
                 };
             } else if (settings.serve) {
-                log('info', `publishing ${settings.example} as a web game`);
+                log('info', `publishing ${settings.example} as a web application`);
                 web = await buildExampleWeb(settings.example!);
                 bin = web.bin;
                 scripts = web.scripts;
                 packs = web.packs;
             } else {
                 log('info', `packing ${settings.example}`);
-                bin = await packExampleGame(settings.example!);
+                bin = await packExampleApp(settings.example!);
             }
             const t0 = performance.now();
             // The application's own NetSync settings decide what the flags and environment left open — the tick rate
             // too, which the runtime needs from the start.
-            const header = await readGameHeader(bufferSource(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer), null, { indexOnly: true });
-            const tickRate = withGameDefaults(settings, (header.manifest as any).config?.netsync).tickRate;
+            const header = await readDataHeader(bufferSource(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer), null, { indexOnly: true });
+            const tickRate = withAppDefaults(settings, (header.manifest as any).config?.netsync).tickRate;
             runtime = await HostRuntime.open({ bin, scripts, packs }, { tickRate, physicsBackend: settings.physics, logging: settings.verbose });
             contentHash = runtime.contentHash ?? await hashContent([bin]);
-            log('info', `game loaded in ${Math.round(performance.now() - t0)} ms: scene "${runtime.sceneName}", ${[...runtime.scene.nodes].length} nodes, physics ${runtime.engine.physics.backend}`);
+            log('info', `application loaded in ${Math.round(performance.now() - t0)} ms: scene "${runtime.sceneName}", ${[...runtime.scene.nodes].length} nodes, physics ${runtime.engine.physics.backend}`);
             runtime.onSceneStarted = (name) => log('info', `scene "${name}" started`);
         }
-        const game = withGameDefaults(settings, runtime?.config?.netsync);
-        const tickRate = game.tickRate;
+        const netsync = withAppDefaults(settings, runtime?.config?.netsync);
+        const tickRate = netsync.tickRate;
 
         // The session.
         const verifier = settings.tokenKey ? new JoinTokenVerifier(settings.tokenKey) : null;
         let app: HostApp | null = null;
         const session = new HostSession({
-            contentHash, tickRate, maxPeers: game.maxPeers,
+            contentHash, tickRate, maxPeers: netsync.maxPeers,
             authorize: (hello) => {
                 if (!app) return 'starting';
                 if (app.state === 'draining' || app.state === 'ended') return 'the host is shutting down';
@@ -302,7 +302,7 @@ export class HostApp {
         // The session's mode, else the application's own (Project › NetSync › Game mode: what Play › Multiplayer
         // plays).
         const modeOf = () => app?.sessionSpec?.mode || (typeof runtime?.config?.netsync?.mode === 'string' ? runtime.config.netsync.mode : '');
-        const { sync, remote } = runtime ? HostApp._play(runtime, session, game, tickRate, log, modeOf) : { sync: null, remote: null };
+        const { sync, remote } = runtime ? HostApp._play(runtime, session, netsync, tickRate, log, modeOf) : { sync: null, remote: null };
         const lifecycle = options.lifecycle ?? createLifecycle(settings.lifecycle, (l) => log('info', l));
         app = new HostApp(settings, runtime, session, listener, sync, remote, lifecycle, web, log, exit, contentHash, tickRate);
         await app._startControl();
@@ -319,7 +319,7 @@ export class HostApp {
     }
 
     /** Everything that plays the application with the peers: control, sync, scripts, carrying, weapons, animation. */
-    private static _play(runtime: HostRuntime, session: HostSession, game: ReturnType<typeof withGameDefaults>, tickRate: number, log: HostLog,
+    private static _play(runtime: HostRuntime, session: HostSession, netsync: ReturnType<typeof withAppDefaults>, tickRate: number, log: HostLog,
                          modeOf: () => string) {
         // Control: a joining player gets a character the level placed for a player while one is free (a Player
         // Spawn's player counts: it is made at the start, on the same ids everywhere, like a placed one), then a copy
@@ -336,10 +336,10 @@ export class HostApp {
                 if (placed) { log('info', `peer ${peer.id} drives the level's "${placed.controlled!.name}"`); return placed; }
                 let root: Node | null = null;
                 let made = '';
-                if (game.playerTemplate) {
-                    const [x, y, z] = game.spawn;
-                    root = runtime.scene.instantiate(game.playerTemplate, { position: [x + peer.id * 2, y, z] });
-                    made = `"${game.playerTemplate}"`;
+                if (netsync.playerTemplate) {
+                    const [x, y, z] = netsync.spawn;
+                    root = runtime.scene.instantiate(netsync.playerTemplate, { position: [x + peer.id * 2, y, z] });
+                    made = `"${netsync.playerTemplate}"`;
                 } else {
                     const spawns = [...runtime.scene.nodes].filter((n): n is StartPointNode => n instanceof StartPointNode
                         && !!n.templateId && isPlayerTemplate(getTemplate(n.templateId)?.node));
@@ -371,10 +371,10 @@ export class HostApp {
         const lag = new LagCompensator(sync);
         const scripts = new ScriptHost(session, sync, () => runtime.scene, { ownerOf: (node) => remote.ownerOf(node) ?? 0, mode: () => modeOf(), history: lag });
         const controlledOf = (peerId: number) => remote.controllerOf(peerId)?.controlled ?? null;
-        const carry = new CarryHost(session, sync, { controlledOf, trust: game.trust, gravity: () => runtime.engine.physics.gravity });
+        const carry = new CarryHost(session, sync, { controlledOf, trust: netsync.trust, gravity: () => runtime.engine.physics.gravity });
         let lastTick = 0;
         new WeaponHost(session, sync, lag, () => runtime.scene, {
-            controlledOf, trust: game.trust, physics: () => runtime.engine.physics, currentTick: () => lastTick,
+            controlledOf, trust: netsync.trust, physics: () => runtime.engine.physics, currentTick: () => lastTick,
             gravity: () => runtime.engine.physics.gravity,
             onHit: (h) => log('info', `peer ${h.peer.id} hit "${h.node.name}" with ${h.weapon}${h.claimed ? ' (claimed)' : ''}`),
         });

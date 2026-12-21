@@ -59,7 +59,7 @@ describe('project settings', () => {
     });
   });
 
-  it('keeps the published game\'s graphics API and the scenes it leaves out, out of the game\'s window config', () => {
+  it('keeps the published application\'s graphics API and the scenes it leaves out, out of the game\'s window config', () => {
     // Absent by default (see the next test): Studio's graphics API, every scene.
     expect(publishGraphicsOf(DEFAULT_PROJECT_SETTINGS.publish)).toBe('editor');
     expect(excludedScenesOf(DEFAULT_PROJECT_SETTINGS.publish)).toEqual([]);
@@ -107,7 +107,7 @@ describe('project settings', () => {
     expect(resolveSaveFolder(s, 'proj')).toBe('Hollow Keep');
     expect(resolveSaveFolder({ ...s, saves: { version: 0, folder: 'HK Saves' } }, 'proj')).toBe('HK Saves');
     expect(resolveSaveFolder(parseProjectSettings(null), 'My <Project>')).toBe('My Project');
-    expect(resolveSaveFolder(parseProjectSettings(null), '')).toBe('Cleo Game');
+    expect(resolveSaveFolder(parseProjectSettings(null), '')).toBe('Cleo App');
     expect(cleanSaveFolder('a\\b|c?.')).toBe('abc');
   });
 

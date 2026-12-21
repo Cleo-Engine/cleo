@@ -26,7 +26,7 @@ describe('debug overlay rows by dimension', () => {
         const in3D = DEBUG_CATEGORIES.filter(c => debugCategoryApplies(c.key, '3D')).map(c => c.key);
         expect(DEBUG_CATEGORIES.map(c => c.key).filter(k => !in3D.includes(k))).toEqual(TWO_D_ONLY);
         expect(DEBUG_CATEGORIES.map(c => c.key).filter(k => !in2D.includes(k)).sort()).toEqual([...THREE_D_ONLY].sort());
-        expect(in2D).toEqual(['colliders', 'triggers', 'icons', 'boundingBoxes', 'tileCollision', 'lightOccluders', 'particles', 'gameUi', 'grid']);
+        expect(in2D).toEqual(['colliders', 'triggers', 'icons', 'boundingBoxes', 'tileCollision', 'lightOccluders', 'particles', 'ui', 'grid']);
     });
 
     it('has no navigation mesh or GI probe rows: a selected Nav Mesh or GI Volume shows its own', () => {

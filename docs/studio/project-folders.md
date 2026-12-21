@@ -100,7 +100,7 @@ The folder is also a TypeScript project for the scripts under `Assets/`. Its `pa
 | `npm run typecheck` | Checks every script against the engine's types. |
 | `npm run watch` | The same, continuously. |
 | `npm run play` | Plays the application in Cleo (Play in window), opening the project first if needed. |
-| `npm run debug` | The same, with VS Code's debugger: press **F5** (*Debug Cleo game*) in VS Code. |
+| `npm run debug` | The same, with VS Code's debugger: press **F5** (*Debug Cleo app*) in VS Code. |
 | `npm test` | Runs the script tests in `tests/`. |
 
 See [Debugging](debugging.md#debugging-in-vs-code).
@@ -142,13 +142,13 @@ import { it, expect } from 'vitest'
 import { openProject, readProject } from 'cleo/testing'
 
 it('walks the player forward', async () => {
-  const game = await openProject()             // or openProject({ scene: 'Level 2' })
-  const player = game.find('Player')!
+  const app = await openProject()             // or openProject({ scene: 'Level 2' })
+  const player = app.find('Player')!
   const start = player.worldPosition[2]
-  game.input.setMove(0, 1)
-  game.step(2)                                 // two seconds, 60 ticks a second
+  app.input.setMove(0, 1)
+  app.step(2)                                 // two seconds, 60 ticks a second
   expect(player.worldPosition[2]).not.toBe(start)
-  game.dispose()
+  app.dispose()
 })
 
 it('ships every level', async () => {

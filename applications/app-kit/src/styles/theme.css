@@ -94,7 +94,7 @@ body { font-size: var(--text-ui); }
   --cat-cinematics:  253 186 116; /* #fdba74  cameras, sequences */
   --cat-animation:   232 193  79; /* #e8c14f  clips, animators, rigs */
   --cat-2d:          180 220 106; /* #b4dc6a  sprites, tilemaps, tilesets */
-  --cat-ui:          110 214 235; /* #6ed6eb  game UI elements */
+  --cat-ui:          110 214 235; /* #6ed6eb  application UI elements */
   --cat-template:    180 156 242; /* #b49cf2  scenes, templates */
 
   /* Sequencer mode's chrome. A Sequencer tab looks just like Scene mode (same scene, tree and inspector) but

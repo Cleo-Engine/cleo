@@ -35,7 +35,7 @@ export function applySequenceWorkingCopies(playScene: Scene): number {
  * The same, on a SERIALIZED scene tree (`{ type, sequenceId, sequence, children }`), for Play in window: its
  * application is built as data and parsed in another process, so there is no play Scene here to patch. A Sequence
  * node's payload is its SequenceData verbatim (SequenceNode._serializePayload), so the copy goes in as is.
- * Editor-owned nodes never reach a build (buildGameData strips them). Returns how many nodes got one.
+ * Editor-owned nodes never reach a build (buildAppData strips them). Returns how many nodes got one.
  */
 export function applySequenceWorkingCopiesToJson(sceneJson: any): number {
   const copies = source?.()

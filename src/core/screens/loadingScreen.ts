@@ -49,7 +49,7 @@ export interface LoadingScreenInfo {
     /** The scene being loaded (a scene switch). */
     scene?: string;
     /** The application's name and version, as published. */
-    game: { name: string; version: string };
+    app: { name: string; version: string };
 }
 
 /** A screen as the engine drives it. */
@@ -69,7 +69,7 @@ export type LoadingScreenFactory = (container: HTMLElement, info: LoadingScreenI
 let baseStyle: LoadingScreenStyle = {};
 let scriptStyle: LoadingScreenStyle = {};
 let factory: LoadingScreenFactory | null = null;
-let game = { name: '', version: '' };
+let app = { name: '', version: '' };
 /** Where Cleo's logo, its pixelated copy and (optionally) the brand typeface are served. */
 export interface ScreenAssets { logo: string; logoPixels: string; font?: string }
 
@@ -114,14 +114,14 @@ export const LoadingScreen = {
     },
 };
 
-/** Host: the application's name and version, for the default subtitle and `LoadingScreenInfo.game`. */
-export function setGameIdentity(identity: { name?: string; version?: string } | null): void {
-    game = { name: identity?.name ?? '', version: identity?.version ?? '' };
+/** Host: the application's name and version, for the default subtitle and `LoadingScreenInfo.app`. */
+export function setAppIdentity(identity: { name?: string; version?: string } | null): void {
+    app = { name: identity?.name ?? '', version: identity?.version ?? '' };
 }
 
 /** Host: the application's name and version as set. */
-export function gameIdentity(): { name: string; version: string } {
-    return { ...game };
+export function appIdentity(): { name: string; version: string } {
+    return { ...app };
 }
 
 /** Host: the style the project's settings give (Studio: Options ▸ Project ▸ Publishing ▸ Splash and loading). */
@@ -140,7 +140,7 @@ export function screenAssets(): ScreenAssets | null {
 }
 
 /**
- * Host: how a texture asset's id becomes an image URL (the player reads it from game.bin, Studio from its texture
+ * Host: how a texture asset's id becomes an image URL (the player reads it from data.bin, Studio from its texture
  * store). Screens opened before there is one show their images once it is set.
  */
 export function setImageResolver(resolver: ((id: string) => Promise<string | null>) | null): void {
@@ -188,7 +188,7 @@ export async function resolveImageRef(ref: ImageRef | null | undefined): Promise
  * The look with every choice made, for what can be decided now: images given as URLs (and Cleo's logo) are in;
  * those that need resolving come back in `pending`.
  */
-export function resolveLook(style: LoadingScreenStyle = LoadingScreen.current, identity = game):
+export function resolveLook(style: LoadingScreenStyle = LoadingScreen.current, identity = app):
     { look: ResolvedScreenLook; pending: { logo?: ImageRef; backgroundImage?: ImageRef } } {
     const { look, pendingLogo, pendingBackground } = lookFromStyle(style, identity, assets);
     const pending: { logo?: ImageRef; backgroundImage?: ImageRef } = {};
@@ -315,7 +315,7 @@ export interface OpenScreenOptions {
  */
 export function openScreen(kind: LoadingScreenInfo['kind'], load: { title?: string; scene?: string }, host: HTMLElement | null | undefined, options: OpenScreenOptions = {}): LoadingScreenView {
     if (!host || typeof document === 'undefined') return NOOP_VIEW;
-    const info: LoadingScreenInfo = { kind, title: load.title ?? 'Loading', scene: load.scene, game: gameIdentity() };
+    const info: LoadingScreenInfo = { kind, title: load.title ?? 'Loading', scene: load.scene, app: appIdentity() };
     const fixed = kind === 'startup';
     // A scene's screen is placed against the application's view, which a static element would not be.
     if (!fixed && getComputedStyle(host).position === 'static') host.style.position = 'relative';

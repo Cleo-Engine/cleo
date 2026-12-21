@@ -80,7 +80,7 @@ interface Options {
    * outside the 2D view, where the arrows are left alone.
    */
   nudgeSnap?: (moving: Node[]) => Snap2D | null
-  /** UI mode's own arrows and H (gameUi/uiArrange.ts, uiAuthoring.ts). Each returns whether it handled the key. */
+  /** UI mode's own arrows and H (ui/uiArrange.ts, uiAuthoring.ts). Each returns whether it handled the key. */
   ui?: {
     nudge: (dir: [number, number], big: boolean) => boolean
     endNudge: () => void

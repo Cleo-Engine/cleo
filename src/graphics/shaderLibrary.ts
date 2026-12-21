@@ -1,5 +1,5 @@
 // The shader library of a published application: the text and reflection of each shader program the application ships,
-// by module id ('wgsl/pbr.wgsl'), carried in its game.bin. In every other build a `.wgsl` import IS its program,
+// by module id ('wgsl/pbr.wgsl'), carried in its data.bin. In every other build a `.wgsl` import IS its program,
 // WGSL, generated GLSL and reflection inline (tools/viteGlsl.mjs). The published player is built in library
 // mode instead: each import is a handle made here, and its fields read the library the application installs before
 // the engine starts. That is what lets a publish leave out the shader text an application cannot use -- the variants
@@ -61,7 +61,7 @@ export function shaderIsShipped(program: unknown): boolean {
 const handleIds = new WeakSet<object>();
 
 function entryOf(id: string): ShaderLibraryEntry {
-    if (!installed) throw new Error(`Shader ${id}: no shader library is installed (the application's game.bin carries it)`);
+    if (!installed) throw new Error(`Shader ${id}: no shader library is installed (the application's data.bin carries it)`);
     const entry = installed[id];
     if (!entry) throw new Error(`Shader ${id} was not shipped with this application: its feature is off for the project (Project ▸ Features)`);
     return entry;

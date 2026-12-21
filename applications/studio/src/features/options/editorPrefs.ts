@@ -68,7 +68,7 @@ export interface EditorPrefs {
   mixerMeters: boolean;
   /** Options ▸ Studio ▸ Scripts ▸ Debug scripts with. VS Code turns Cleo's own debugger off. */
   scriptDebugWith: ScriptDebugger;
-  /** The local port VS Code attaches to (Attach to the Cleo game). */
+  /** The local port VS Code attaches to (Attach to the Cleo app). */
   vscodeDebugPort: number;
   /**
    * Options ▸ Studio ▸ Viewport ▸ Play ▸ Release mouse: the key (a `KeyboardEvent.code`) that lets the mouse go in
@@ -81,7 +81,7 @@ export interface EditorPrefs {
    */
   animateInterface: boolean;
   /**
-   * UI mode's device frame (gameUi/uiFrame.ts): the screen an application's UI is laid out for while it is authored, by
+   * UI mode's device frame (ui/uiFrame.ts): the screen an application's UI is laid out for while it is authored, by
    * preset id, or `'viewport'` for the viewport panel itself.
    */
   uiFrame: string;

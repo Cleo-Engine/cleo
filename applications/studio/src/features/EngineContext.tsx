@@ -29,7 +29,7 @@ import { keyPlayGeometry } from "../utils/playGeometryKeys";
 import { libraryElementModelResolver } from "../utils/elementModelAssets";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
-import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, setElementModelAssetResolver, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType, isCameraType } from "cleo";
+import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setAppHost, registerTemplates, registerAssetTable, setElementModelAssetResolver, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType, isCameraType } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
 import { defaultAudioProjectSettings, surfaceLibrary, faceLibrary, FaceNode, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
@@ -91,7 +91,7 @@ import type { ScanAsset } from "../utils/scanAssets";
 import type { VideoAsset } from "../utils/videoAssets";
 import { changedVideoCaptions, setVideoRecords, videoCaptionsChanged } from "../utils/videoSources";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
-import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
+import { buildMultiSceneAppData } from "./publish/buildMultiSceneAppData";
 import { isWindowPlayActive, windowPlay } from "./playWindow/windowPlay";
 import { applyScriptChanges, type ChangedScript } from "./playWindow/scriptReload";
 import { sequenceKeyingActive } from "./sequencer/previewRegistry";
@@ -133,9 +133,9 @@ import { extractRigs, moveClipsToRigs } from "../utils/rigMigration";
 import { decimateGeometry } from "../workers/workerClient";
 import { cancelAllImports, ImportCancelled, parseAnimationFiles } from "../workers/importClient";
 import { detectMissingTextures } from "../utils/textureRefs";
-import { buildGameData } from "./publish/buildGameData";
+import { buildAppData } from "./publish/buildAppData";
 import { spawnableSubtrees, unplacedTemplates } from "./publish/spawnables";
-import { applyGameData, extractNodeState, ProjectPrefs } from "../utils/projectStorage";
+import { applyAppData, extractNodeState, ProjectPrefs } from "../utils/projectStorage";
 import { migrateScenePhysics, migrateTemplatePhysics } from "../utils/physicsMigration";
 import { expandStoredScene, storedSceneHasLinks, unpackStoredCopies, type StoredSceneLibs } from "../utils/storedScenes";
 import { compactSceneJson } from "../utils/templateInstances";
@@ -168,7 +168,7 @@ import { stackMaterials } from "../utils/terrainAccess";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
 import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
-import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf, dataSourcesOf, renderLayersOf } from "./options/projectSettings";
+import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveAppName, twoDOf, dataSourcesOf, renderLayersOf } from "./options/projectSettings";
 import { apply2DGrid, reset2DGrid, sceneArtPpu, view2DContext } from "./viewport/view2D";
 import { cursorZoomContext } from "./viewport/zoomPick";
 import StudioMaterialEditorHost from "./materials/StudioMaterialEditorHost";
@@ -187,7 +187,7 @@ import { assetIdFieldOf, assetIdOfTab, isRestorableTab, loadTabState, saveTabSta
 import { activeProjectAllowsLegacyImport, loadProjects, setProjectCover, touchProject } from "../utils/projects";
 import { coverCardImage } from "./options/coverCapture";
 import { activeProjectId } from "../utils/projectScope";
-import { installGameScreens, runStartupScript } from "./loading/gameScreens";
+import { installAppScreens, runStartupScript } from "./loading/appScreens";
 import { scheduleProjectWrite, trackProjectWrite, onProjectUnload, onProjectClose } from "../utils/projectLifecycle";
 import { acquireEditorEngine, editorEngine, releaseEngineProject } from "./editorEngine";
 import { preloadTextures, persistTextures, adoptLegacyTextures, referencedTextureIds, legacyTexturesOf, deleteTextures } from "../utils/textureStore";
@@ -439,7 +439,7 @@ const EngineContext = createContext<{
   /**
    * Play in window (features/playWindow/): the whole application as data — every scene, the open one live and as
    * the entry, with the textures, sounds, clips and templates they use — built the way Publish builds it,
-   * ready for `packGameBin`. Scripts stay as source. Makes the same refreshes to the open scene that Play
+   * ready for `packDataBin`. Scripts stay as source. Makes the same refreshes to the open scene that Play
    * makes first, and puts the open Sequencer tabs' working copies in, as Play does. Never touches the
    * running engine: the application runs in another window.
    */
@@ -1907,7 +1907,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   }, []);
   usePersistedLibrary(libKey('scripts'), scriptAssets, scriptAssetsLoadedRef);
 
-  // Mirror for async flows (play/save serialize scripts off-render): buildGameData reads the current list.
+  // Mirror for async flows (play/save serialize scripts off-render): buildAppData reads the current list.
   const scriptAssetsRef = useRef<ScriptAsset[]>([]);
   // Mirrored during RENDER, not in an effect — see the library-mirror block below for why.
   scriptAssetsRef.current = scriptAssets;
@@ -8065,7 +8065,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * copy skips that work and keeps them whole, which reads back the same.
    */
   const serializeOpenScene = async (compact: boolean) => {
-    const gameData = await buildGameData({
+    const appData = await buildAppData({
       scene: editorSceneRef.current,
       scripts: scriptsRef.current,
       scriptAssets: scriptAssetsRef.current,
@@ -8078,7 +8078,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (compact) try {
       const bases = copyBasesRef.current ??= new CopyBases({ libs: currentLibs(), scriptAssets: scriptAssetsRef.current });
       bases.update({ libs: currentLibs(), scriptAssets: scriptAssetsRef.current });
-      const stored = await compactSceneJson(gameData.scene, bases.baseFor);
+      const stored = await compactSceneJson(appData.scene, bases.baseFor);
       const whole = stored.inline.filter(c => c.reason !== 'not-smaller');
       if (whole.length) Logger.warn(`Saved ${whole.length} placed cop${whole.length === 1 ? 'y' : 'ies'} whole, not as a link to its template: ${whole.slice(0, 5).map(c => `"${c.name}"`).join(', ')}${whole.length > 5 ? '…' : ''}`, 'Studio');
     } catch (e: any) {
@@ -8108,16 +8108,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       { materialIds: matSetWide, modelIds: modelSet, templateIds: tplSet, terrainMaterialIds: tmSet, scriptIds: scriptSet, tilesetIds: tilesetSet },
       currentLibs(),
     );
-    return { gameData, refs, assetHashes };
+    return { appData, refs, assetHashes };
   };
 
   const saveCurrentSceneNow = async (): Promise<boolean> => {
     const sceneId = openSceneIdRef.current;
     if (!sceneId) return false;
     try {
-      const { gameData, refs, assetHashes } = await serializeOpenScene(true);
+      const { appData, refs, assetHashes } = await serializeOpenScene(true);
       const now = Date.now();
-      await saveSceneData(sceneId, { ...gameData, assetHashes, assetHashVersion: ASSET_HASH_VERSION, savedAt: now });
+      await saveSceneData(sceneId, { ...appData, assetHashes, assetHashVersion: ASSET_HASH_VERSION, savedAt: now });
       sceneBaseStampRef.current = now;
       // The AUTHORED dimension, never the view: saving while merely LOOKING at a 3D scene through the
       // orthographic camera must not rewrite it as 2D and make a publish discard its landscape.
@@ -8176,7 +8176,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const tmp = new Scene();
     if (dimension === '2D') createEmpty2DScene(tmp, twoDOf(projectSettingsRef.current).pixelsPerUnit);
     else createEmptyScene(tmp);
-    const data = await buildGameData({
+    const data = await buildAppData({
       scene: tmp,
       scripts: new Map(),
       useCache: true,
@@ -8387,7 +8387,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       await ensureScenePrograms(instanceRef.current?.renderer, sceneProgramSource(data, scriptAssetsRef.current), load.step('parse'));
       await yieldToPaint();
       scene.environmentMap = null; // parse only sets it when the JSON has one — don't leak the old scene's
-      applyGameData(data, { ...engineMaps(), scene, renderer: instanceRef.current?.renderer, templates: templatesRef.current });
+      applyAppData(data, { ...engineMaps(), scene, renderer: instanceRef.current?.renderer, templates: templatesRef.current });
       ensureEditorCamera(scene);
       load.step('parse').done(`${scene.nodes.size.toLocaleString()} nodes`);
       load.step('resync').start();
@@ -8554,7 +8554,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // The parse is synchronous: let the splash show this step before it starts.
         sceneStep.start(meta.scenes.find(s => s.id === targetId)?.name ?? '');
         await yieldToPaint();
-        applyGameData(data, { ...engineMaps(), scene: editorSceneRef.current, renderer: instanceRef.current?.renderer, templates: templatesRef.current });
+        applyAppData(data, { ...engineMaps(), scene: editorSceneRef.current, renderer: instanceRef.current?.renderer, templates: templatesRef.current });
         ensureEditorCamera(editorSceneRef.current);
         // Stash the hashes for the deferred initial resync — the libraries have not been read yet, so it
         // cannot happen here. See the initial-resync effect.
@@ -9195,7 +9195,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   /** buildPlayScene; with `sliced`, a few milliseconds a frame, and null once `sliced.signal` aborts. */
   const buildPlaySceneCore = async (sliced?: PlaySceneSlicing): Promise<Scene | null> => {
     // useCache: true — textures already live in TextureManager for in-Studio play, so skip re-embedding.
-    const json = await buildGameData({
+    const json = await buildAppData({
       scene: editorSceneRef.current,
       scripts: scriptsRef.current,
       scriptAssets: scriptAssetsRef.current,
@@ -9273,7 +9273,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     } else tmp.parse({ scene: clone.scene, textures: [] }, true);
     resyncScene(tmp, maps, currentLibs(), data.assetHashes, data.assetHashVersion, rebuiltCopies);
     await stage(0.5, 'Preparing scripts and models');
-    const gd = await buildGameData({ scene: tmp, scripts: maps.scripts, scriptAssets: scriptAssetsRef.current, scriptPaths: scriptPathsRef.current, templates: templatesRef.current, materials: materialsRef.current, tilesets: tilesetsRef.current, spriteEffects: spriteEffectsRef.current, models: modelsRef.current, animations: animationsRef.current, useCache: true, bakeTileStamps: true });
+    const gd = await buildAppData({ scene: tmp, scripts: maps.scripts, scriptAssets: scriptAssetsRef.current, scriptPaths: scriptPathsRef.current, templates: templatesRef.current, materials: materialsRef.current, tilesets: tilesetsRef.current, spriteEffects: spriteEffectsRef.current, models: modelsRef.current, animations: animationsRef.current, useCache: true, bakeTileStamps: true });
     // `tmp` existed only to be resynced and serialized; `gd` is plain JSON, so its GPU meshes and bus
     // subscription can go now.
     tmp.dispose();
@@ -9375,8 +9375,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (instance.scene === scene) scene.start();
   };
 
-  const installGameHost = () => {
-    setGameHost({
+  const installAppHost = () => {
+    setAppHost({
       loadScene: (nameOrId: string, options?: { onProgress?: LoadProgressListener; prepared?: PreparedScene }) =>
         playLoadScene(nameOrId, options?.onProgress, options?.prepared),
       currentSceneName: () => projectMetaRef.current?.scenes.find(s => s.id === currentPlaySceneIdRef.current)?.name ?? '',
@@ -9384,8 +9384,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       resolveScene: (nameOrId: string) => playSceneEntry(nameOrId)?.id ?? null,
       prepareScene: preparePlayScene,
     });
-    // SaveGame writes to the project's Play saves, which the Saves panel lists.
-    setSaveStore(playSaveStore(activeProjectId()), { gameVersion: projectSettingsRef.current.saves.version });
+    // Saves writes to the project's Play saves, which the Saves panel lists.
+    setSaveStore(playSaveStore(activeProjectId()), { appVersion: projectSettingsRef.current.saves.version });
   };
 
   /**
@@ -9454,8 +9454,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // The application's name and version, which its loading screens show as the published application's would.
     const projectName = (await loadProjects().catch(() => [])).find(p => p.id === activeProjectId())?.name ?? '';
     const settings = projectSettingsRef.current;
-    const game = { name: resolveGameName(settings, projectName) || 'Cleo Game', version: settings.identity.version, appId: '' };
-    const data = await buildMultiSceneGameData({
+    const app = { name: resolveAppName(settings, projectName) || 'Cleo App', version: settings.identity.version, appId: '' };
+    const data = await buildMultiSceneAppData({
       mainSceneId: openId, openSceneId: openId, scenes,
       liveScene: scene, liveScripts: scriptsRef.current,
       libs: currentLibs(), scriptAssets: scriptAssetsRef.current, scriptPaths: scriptPathsRef.current,
@@ -9465,7 +9465,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       audio: audioSettings,
       projectSettings: settings,
       pipelines: instance.renderer.pipelineRecipes(),
-      game,
+      app,
     });
     const entry = data?.scenes?.[openId]?.scene;
     if (entry) applySequenceWorkingCopiesToJson(entry);
@@ -9541,7 +9541,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     {
       const settings = projectSettingsRef.current;
       const projectName = (await loadProjects().catch(() => [])).find(p => p.id === activeProjectId())?.name ?? '';
-      installGameScreens(settings, { name: resolveGameName(settings, projectName) || 'Cleo Game', version: settings.identity.version }, texturesRef.current);
+      installAppScreens(settings, { name: resolveAppName(settings, projectName) || 'Cleo App', version: settings.identity.version }, texturesRef.current);
       if (scriptPathsRef.current) runStartupScript(settings, scriptAssetsRef.current, scriptPathsRef.current);
     }
     // A fresh save session too: no globals or scene memory carried from the last run. Play from save begins
@@ -9589,7 +9589,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     playSceneRef.current = newScene;
     setSimulatedScene(simulate ? newScene : null);
     instance.isPaused = false;
-    installGameHost();
+    installAppHost();
     if (movie) {
       // The movie starts the scene itself, once App.movieRender names what it films, and steps every frame:
       // no timer start, no free-running loop, no runtime debug helpers in the picture.
@@ -9613,7 +9613,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const stopPlay = () => {
     startedRef.current = false;
     const instance = instanceRef.current;
-    setGameHost(null);
+    setAppHost(null);
     setMovieRender(null);
     // A movie session that ended early (an error before its engine took over) leaves the loop detached.
     instance?.attachLoop();
@@ -9635,7 +9635,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance.input.resetState();
     instance.physics.clear();
     releasePlayScene();
-    // Every play scene is gone (setGameHost(null) let go of the preloaded ones): whatever geometry a script's
+    // Every play scene is gone (setAppHost(null) let go of the preloaded ones): whatever geometry a script's
     // removed-but-never-disposed model still held goes with them. Only what the session made: clearing it all
     // destroyed the meshes of the Studio scene's Element Models, which then drew nothing (and their shadows drew a
     // mesh that was gone).
@@ -9729,8 +9729,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     switch (tab.kind) {
       case 'scene':
         if (!openSceneIdRef.current) return null;
-        return serializeOpenScene(false).then(({ gameData, assetHashes }) => (
-          { ...gameData, assetHashes, assetHashVersion: ASSET_HASH_VERSION, savedAt: sceneBaseStampRef.current ?? Date.now() }));
+        return serializeOpenScene(false).then(({ appData, assetHashes }) => (
+          { ...appData, assetHashes, assetHashVersion: ASSET_HASH_VERSION, savedAt: sceneBaseStampRef.current ?? Date.now() }));
       case 'template': {
         const runtime = tabRuntimeRef.current.get(tab.id);
         const root = runtime?.scene.getNodeById(runtime.rootId);

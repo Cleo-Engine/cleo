@@ -119,7 +119,7 @@ const views = z.union([
 ]);
 
 /** Which camera a screenshot looks through: Studio's, or the one the application starts with (what the player will see). */
-const camera = z.enum(['editor', 'game']).optional();
+const camera = z.enum(['editor', 'app']).optional();
 /** The panes of a split viewport: the editing one, all of them as one image, or each as its own image. */
 const pane = z.enum(['editing', 'all', 'each']).optional();
 
@@ -136,11 +136,11 @@ const shotFields = {
 
 /** A screenshot taken after the change, in the same call; `compare` puts the view before the change beside it. */
 const capture = z.union([z.boolean(), z.strictObject({ ...shotFields, compare: z.boolean().optional() })]).optional()
-    .describe('Screenshot after: true, or {focus:"$alias"}, views:"quad", camera:"game" (player\'s view), compare:true (before|after).');
+    .describe('Screenshot after: true, or {focus:"$alias"}, views:"quad", camera:"app" (player\'s view), compare:true (before|after).');
 
 /** A running application's screenshot (play_control): `window` takes an application playing in its own window. */
 const playCapture = z.union([z.boolean(), z.strictObject({ ...shotFields, window: z.boolean().optional() })]).optional()
-    .describe('Screenshot at the end: true, or {focus}, camera:"game", window:true (a game in its own window).');
+    .describe('Screenshot at the end: true, or {focus}, camera:"app", window:true (an application in its own window).');
 
 /** A material as the tools describe it; material_write documents the fields. */
 const materialFields = {
@@ -256,7 +256,7 @@ export function toolDefinitions(bridge, opts = {}) {
     relay('editor_status', 'status', {
         title: 'Studio status',
         description: 'Whether a Cleo Studio is connected and what it has open: the project, its scenes (open, main), the active '
-            + 'tab and editor mode, the scene\'s dimension (2D/3D), play state (and a game running in its own window), the '
+            + 'tab and editor mode, the scene\'s dimension (2D/3D), play state (and an application running in its own window), the '
             + 'viewport\'s panes, unsaved changes, the selected node, the renderer. Cheap. Other tools already say when no '
             + 'editor is connected, so call this when you need those facts. brief: the whole project in one answer, before '
             + 'exploring: scenes, scripts (base, fields, handlers, actions, users), templates, input actions, layers, autoloads.',
@@ -268,7 +268,7 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('scene_tree', 'scene.tree', {
         title: 'Scene tree',
-        description: 'The open scene (during Play, the running game) as an outline: one line per node with its name, [type] and '
+        description: 'The open scene (during Play, the running application) as an outline: one line per node with its name, [type] and '
             + 'flags (script=, mass=/static, material=, tileset=, hidden, template=, model=); indentation is nesting. The header '
             + 'names the selection, the dimension and unsaved state. `root`/`depth` zoom into a subtree; `type`/`name` search '
             + 'the whole scene and return full paths; `with` adds world position or size to each line.',
@@ -603,9 +603,9 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('view_capture', 'view.capture', {
         title: 'Capture viewport',
-        description: 'A screenshot of the Studio viewport as rendered (during Play: the game view, its UI included). A split viewport gives its '
-            + 'editing pane (pane:"all": every pane in one image, "each": one image each). camera:"game": through the camera the '
-            + 'game starts with, what the player will see. window: a game playing in its own window. focus frames a node first '
+        description: 'A screenshot of the Studio viewport as rendered (during Play: the application view, its UI included). A split viewport gives its '
+            + 'editing pane (pane:"all": every pane in one image, "each": one image each). camera:"app": through the camera the '
+            + 'game starts with, what the player will see. window: an application playing in its own window. focus frames a node first '
             + '(moves the EDITOR camera; an orthographic pane keeps its axis), views from up to four angles. Changing tools take '
             + '`capture` too, which saves this call.',
         inputSchema: {
@@ -654,9 +654,9 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('play_control', 'play.control', {
         title: 'Play / stop',
-        description: 'Run the game in Studio to test it (whatever the Play target; a game in its own '
+        description: 'Run the application in Studio to test it (whatever the Play target; a game in its own '
             + 'window is only stopped or paused). play = the player in control; simulate = physics and scripts with '
-            + 'the Studio camera free; run = keep a running game going (more input, watch, capture); pause; stop (edits '
+            + 'the Studio camera free; run = keep a running application going (more input, watch, capture); pause; stop (edits '
             + 'made during play are discarded). play/simulate/run last `runSeconds` (or until the last input ends), return '
             + 'early on the first error, and report new log lines and a cursor. `input` drives the player (play only: keys, actions, mouse, gamepad, touch), '
             + '`watch` samples nodes as numbers, so one call is a test: {"action":"play","input":[{"at":0.2,"key":"KeyW",'
@@ -668,12 +668,12 @@ export function toolDefinitions(bridge, opts = {}) {
             watch: z.array(z.union([ref, z.strictObject({ node: ref, props: z.array(z.string()).min(1).max(8) })])).max(8).optional()
                 .describe('Sampled 4x a second: world position, yaw, velocity, grounded, animation state, and props.'),
             capture: playCapture,
-            stopAfter: z.boolean().optional().describe('Stop the game before answering.'),
+            stopAfter: z.boolean().optional().describe('Stop the application before answering.'),
         },
         annotations: WRITE,
     }, { timeoutMs: (/** @type {any} */ a) => 20000 + runLengthSeconds(a) * 1000 + extraMs(a) });
 
-    relay('ui', 'game.ui', {
+    relay('ui', 'app.ui', {
         title: 'UI',
         description: 'Menus and HUD. tree: each UI element with its text or value, rect @x,y wxh in canvas pixels, and '
             + 'interactive/disabled/focused/hidden; in play also the open screens and the focus. In play: press clicks an element '

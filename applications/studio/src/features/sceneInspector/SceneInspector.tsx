@@ -22,11 +22,11 @@ import { useTreeFocusGuard } from '../../utils/treeFocusGuard';
 import { Button, TextInput, useContextMenu } from '@cleo/app-kit/ui';
 import { filterSceneTree, nameMatches, pinnedParentCount, scrollClearOfPins, type NodeDescription } from './sceneGraphLayout';
 import { ParentArrowIcon } from './menuIcons';
-import { Chevron, GameTreeIcon, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField, plainNodeRole } from './sceneNodeParts';
+import { Chevron, AppTreeIcon, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField, plainNodeRole } from './sceneNodeParts';
 import { LightTintsProvider, useLightTints } from './lightTints';
-import LiveGameTree from './LiveGameTree';
+import LiveAppTree from './LiveAppTree';
 import { useWindowPlay } from '../playWindow/windowPlay';
-import { liveGame, useLiveGame } from '../playWindow/liveGame';
+import { liveApp, useLiveApp } from '../playWindow/liveApp';
 import SceneGraphView, { type GraphMove } from './SceneGraphView';
 import { useSceneNodeActions } from './useSceneNodeActions';
 import { selectSet, setPanelSelection, subscribePanelSelection } from './panelSelection';
@@ -236,9 +236,9 @@ export default function SceneInspector() {
   const [ filter, setFilter ] = useState('');
   // A light's row glyph shows the light's colour (lightTints.tsx).
   const lightTints = useLightTints(editorScene, eventEmitter);
-  // Play in window: the panel can show the running application's tree instead (playWindow/liveGame.ts).
+  // Play in window: the panel can show the running application's tree instead (playWindow/liveApp.ts).
   const windowPlaying = useWindowPlay().active;
-  const liveView = useLiveGame().viewing && windowPlaying;
+  const liveView = useLiveApp().viewing && windowPlaying;
   const filtering = filter.trim() !== '';
   const [ view, setViewState ] = useState<SceneView>(readView);
   const viewRef = useRef(view);
@@ -892,10 +892,10 @@ export default function SceneInspector() {
           <Button
             variant='ghost' size='icon'
             active={liveView} aria-pressed={liveView}
-            onClick={() => liveGame.setViewing(!liveView)}
+            onClick={() => liveApp.setViewing(!liveView)}
             title={liveView ? 'Back to the scene' : "Application tree: the nodes of the application running in its window, live"}
             className='shrink-0 w-[24px] h-[24px] p-[4px] rounded-md'>
-            <GameTreeIcon />
+            <AppTreeIcon />
           </Button>
         )}
         {!liveView && <Button
@@ -910,7 +910,7 @@ export default function SceneInspector() {
       {/* The graph is deliberately NOT inside viewportRef: the tree's react-dnd backend is scoped to that
           element, and it would cancel the graph's native drops (see treeDnd). */}
       <LightTintsProvider tints={lightTints}>
-      { liveView ? <LiveGameTree filter={filter} />
+      { liveView ? <LiveAppTree filter={filter} />
         : view === 'graph'
         ? <div className='flex-1 min-h-0'>
             <SceneGraphView

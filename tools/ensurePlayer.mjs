@@ -38,9 +38,9 @@ function staleReason() {
 
 const reason = staleReason();
 if (!reason) {
-    console.log('cleo: game player is up to date');
+    console.log('cleo: the player is up to date');
 } else {
-    console.log(`cleo: rebuilding game player (${reason})`);
+    console.log(`cleo: rebuilding the player (${reason})`);
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
     const res = spawnSync(npm, ['run', 'build:player:only'], { cwd: editor, stdio: 'inherit', shell: process.platform === 'win32' });
     if (res.status !== 0) process.exit(res.status ?? 1);

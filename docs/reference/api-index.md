@@ -18,7 +18,7 @@ the same API your scripts are.
 | `CleoEngine` | The engine host: initialize, run, set the viewport and scene, pause. |
 | `Scene` | A node tree plus its systems. See [Scene and app](../scripting/scene-and-app.md). |
 | `InstantiateOptions` *(type)* | `{ parent?, name?, position?, rotation?, scale? }` for `scene.instantiate`. |
-| `Game`, `setGameHost`, `GameHost` *(type)* | The script-facing session facade: load or preload a scene, pause, read time and gravity, read and update render settings. |
+| `App`, `setAppHost`, `AppHost` *(type)* | The script-facing session facade: load or preload a scene, pause, read time and gravity, read and update render settings. |
 | `Camera` | The projection/view pair a `CameraNode` owns. |
 | `Geometry` | Mesh data and the primitive factories. |
 | `Node`, `NodeType` *(type)*, `MotionBlurMode` *(type)*, `SocketAttachment` *(type)* | The base node. `SocketAttachment` is what `node.attachToSocket` sets. |
@@ -80,7 +80,7 @@ Layout helpers: `uiSetRect`, `uiSolveRect`, `uiRootScale`, `uiProjectToScreen`, 
 | `setScriptProvider`, `resolveNodeScript` | The no-eval path a published build uses. |
 | `attachScriptFactory`, `unwrapScriptNode` | Bind a factory to a node. |
 | `getData`, `setData`, `bindDataAccessors`, `canAccessVariable` | The variable access boundary. |
-| `GameEvents` | Named messages between scripts: `emit`, `on`, `off`. The `game` channel's one-payload form. |
+| `AppEvents` | Named messages between scripts: `emit`, `on`, `off`. The `app` channel's one-payload form. |
 | `Events` | The event system: channels (`'channel:Name'`), sync, async (`emitAsync`) and deferred (`post`) delivery, `next`, `request`, `route`, `send`. See [Events](../scripting/events.md). |
 | `EventChannel`, `CleoEvent`, `Emitter`, `Subject`, `ValueSubject`, `ChannelEmitter` | Its parts: a channel, the event being delivered, a listener store, watched values, the typed view `engineEventBus` is. |
 | `getChannel`, `dispatchAt`, `addTargetListener`, `sendEvent`, `hasScriptListeners`, `resetScriptChannels` | The event system for engine code. |
@@ -92,12 +92,12 @@ Layout helpers: `uiSetRect`, `uiSolveRect`, `uiRootScale`, `uiProjectToScreen`, 
 | `ClipName`, `SoundName`, `SocketName`, `TemplateName`, `NodeName`, `TriggerName`, `SpriteClipName`, `ActionName`, `SceneName`, `LayerName`, `ParamName` | The name attribute types: a name the inspector lists, a string at runtime. |
 | `PropertyType`, `typeFromAnnotation`, `typeOfToken`, `propertyTypeLabel`, `defaultOf`, `Choice`, `ListOf`, `Integer` | The one type table: what a script annotation or a declaration token means. |
 | `registerAssetTable`, `resolveAsset`, `assetRefOf`, `isAssetRef`, `isNodePathRef`, `relativeNodePath`, `nodeAtRelativePath` | How an asset or node field's stored reference becomes the object (hosts: the player, Studio's Play). |
-| `SaveGame` | Save slots, globals, loading and migrations. See [Saving and loading](../scripting/save-game.md). |
+| `Saves` | Save slots, globals, loading and migrations. See [Saving and loading](../scripting/saves.md). |
 | `LoadingScreen` | The application's loading screens: restyle Cleo's (`style`) or put up your own (`use`). See [Loading screens](../scripting/loading-screens.md). |
 | `Splash`, `madeWithCleoCard` | Intro cards: `play` them now, or choose the ones the application starts with (`atStart`); the *Made with Cleo Engine* card. |
 | `LoadingScreenStyle` / `LoadingScreenFactory` / `LoadingScreenInfo` / `LoadingScreenView` / `ImageRef` / `SplashCard` / `SplashPlayOptions` *(types)* | |
-| `openScreen`, `setGameIdentity`, `setBaseScreenStyle`, `setScreenAssets`, `setImageResolver`, `setBaseStartCards`, `startCards`, `resetScreens` | How a host shows the screens (the player, Studio's Play). |
-| `CardTimeline`, `steadyView`, `resolveLook`, `resolveImageRef`, `cleoScreenCss`, `cleoScreenMarkup`, `cleoScreenRootHtml`, `lookFromStyle`, `gameSubtitle`, `CLEO_LOOK_DEFAULTS` | Their parts: the cards' timeline, a view that never goes backwards, Cleo's look as strings a page can carry. |
+| `openScreen`, `setAppIdentity`, `setBaseScreenStyle`, `setScreenAssets`, `setImageResolver`, `setBaseStartCards`, `startCards`, `resetScreens` | How a host shows the screens (the player, Studio's Play). |
+| `CardTimeline`, `steadyView`, `resolveLook`, `resolveImageRef`, `cleoScreenCss`, `cleoScreenMarkup`, `cleoScreenRootHtml`, `lookFromStyle`, `appSubtitle`, `CLEO_LOOK_DEFAULTS` | Their parts: the cards' timeline, a view that never goes backwards, Cleo's look as strings a page can carry. |
 | `setSaveStore`, `getSaveStore` | Install where saves go (hosts: the player, Studio's Play). |
 | `createIndexedDbSaveStore`, `createBridgeSaveStore`, `createMemorySaveStore`, `createTextSaveStore` | The stores: browser storage, a desktop application's files, memory, any text backend. |
 | `parseRuntimeScene`, `resetSaveSession`, `beginSaveSessionFrom`, `captureOutgoing`, `captureScene` | How a host builds runtime scenes through the save session. |

@@ -115,7 +115,7 @@ export const GraphViewIcon = () => (
 );
 
 /** The Application tree toggle: a window with a hierarchy in it, i.e. the tree of the application running in a window. */
-export const GameTreeIcon = () => (
+export const AppTreeIcon = () => (
   <Glyph>
     <rect x="2.5" y="3.5" width="19" height="17" rx="2" />
     <path d="M2.5 7.5h19" />

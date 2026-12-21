@@ -185,7 +185,7 @@ lighting subtly and inexplicably wrong.
 
 ### Compression
 
-How a published game ships the image. Studio always keeps and shows the original; this decides only
+How a published application ships the image. Studio always keeps and shows the original; this decides only
 what publishing makes of it. A compressed texture is a KTX2 file (Basis Universal), which the player
 converts on load to the block format the GPU has: BC on desktops, ASTC or ETC2 on phones and Macs.
 On the GPU it takes a quarter to an eighth of the memory of the image.

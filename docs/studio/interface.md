@@ -506,7 +506,7 @@ crash stays in that window, and Studio keeps working.
   clips and templates they use. Scripts are not packed into a separate file; the window compiles them
   from source, as Play in Studio does.
 - **Studio stays editable.** Nothing locks, the Console stays up, and the application's log lines arrive in
-  it under `Game/…` scopes. A saved script reaches the running application at once (see
+  it under `App/…` scopes. A saved script reaches the running application at once (see
   [Hot reload](../scripting/lifecycle.md#hot-reload)); other edits do not. Press **Restart** to rebuild from
   what Studio holds now. The old application keeps running until the new one is ready, then the window reloads.
 - **Stop**, or closing the window, ends the application. Closing or reloading Studio closes its application window.

@@ -5,7 +5,7 @@ import { FEATURES } from 'cleo';
 import { FEATURE_LOADERS } from 'cleo/modules/loaders';
 import { playerFeaturesFor, playerFilesFor, isSafePlayerPath, withModulePreloads, type PlayerBuild } from '../src/features/publish/playerManifest';
 
-// The published player is one ES-module build split into chunks (vite.player.config.ts): game.js, the physics
+// The published player is one ES-module build split into chunks (vite.player.config.ts): app.js, the physics
 // worker's physics-worker.js, and chunks/. build.json says which files every application ships and which belong to
 // each optional part (the Rapier and Jolt backends); build.report.json lists the modules in each chunk, for
 // these checks. public/player/ is git-ignored and written by `npm run build:player`, so a checkout that has not
@@ -35,7 +35,7 @@ const FEATURE_ROOTS: Record<string, string[]> = {
   landscape: ['src/core/scene/nodes/landscapeNode.ts', 'src/terrain/terrain.ts'],
   // The foliage renderer, which a landscape's plants draw through too (Landscape depends on it).
   instancing: ['src/core/scene/nodes/instancedModelNode.ts', 'src/terrain/foliage.ts', 'src/graphics/render/foliage.ts'],
-  gameUi: ['src/core/scene/nodes/ui/uiNode.ts', 'src/core/scene/nodes/ui/uiWidgets.ts', 'src/core/uiLayout.ts'],
+  ui: ['src/core/scene/nodes/ui/uiNode.ts', 'src/core/scene/nodes/ui/uiWidgets.ts', 'src/core/uiLayout.ts'],
   ai: ['src/core/scene/nodes/navMeshNode.ts', 'src/ai/navMesh.ts', 'src/ai/perception.ts', 'src/ai/goals.ts'],
   vehicles: ['src/core/scene/nodes/vehicleNode.ts', 'src/core/scene/nodes/wheelNode.ts', 'src/physics/vehicle.ts'],
   joints: ['src/core/scene/nodes/jointNode.ts'],
@@ -77,7 +77,7 @@ describe.skipIf(!built)('the published player build', () => {
   it('keeps React and the UI layer in the UI host part, out of the core', () => {
     const core = new Set(modulesOf(build.core));
     const host = new Set(modulesOf(build.features['ui-host']?.files ?? []));
-    for (const root of ['node_modules/react-dom/', 'node_modules/react/', 'applications/studio/src/features/gameUi/UILayer.tsx']) {
+    for (const root of ['node_modules/react-dom/', 'node_modules/react/', 'applications/studio/src/features/ui/UILayer.tsx']) {
       expect([...core].filter(m => m.includes(root)), `${root} is in the core`).toEqual([]);
       expect([...host].some(m => m.includes(root)), `${root} is not in the UI host`).toBe(true);
     }
@@ -104,7 +104,7 @@ describe.skipIf(!built)('the published player build', () => {
       'src/cleo.ts', 'src/graphics/loader.ts', 'src/graphics/utils/assimpjs.js', 'src/graphics/utils/gltfLoader.ts',
       'src/sequencer/movie/', 'src/core/scripting/sucraseTranspiler.ts', 'node_modules/sucrase/',
     ]) expect(all.filter(m => m.includes(tool)), tool).toEqual([]);
-    // Of meshoptimizer, only the decoder a compressed game.bin's meshes need (player/chunkDecode.ts).
+    // Of meshoptimizer, only the decoder a compressed data.bin's meshes need (player/chunkDecode.ts).
     expect(all.filter(m => m.includes('node_modules/meshoptimizer/') && !m.endsWith('meshopt_decoder.mjs'))).toEqual([]);
     // Nor the inspector's declarations of the engine's nodes (src/properties): only their registry, which the
     // Sequencer's keyable list reads, and which an application leaves empty.
@@ -188,8 +188,8 @@ describe.skipIf(!built)('the published player build', () => {
 
 describe('choosing the player files a game ships', () => {
   const build: PlayerBuild = {
-    contract: 0, builtAt: '', entry: 'game.js', worker: 'physics-worker.js',
-    core: ['game.js', 'physics-worker.js', 'chunks/shared-1.js'], coreBytes: 0,
+    contract: 0, builtAt: '', entry: 'app.js', worker: 'physics-worker.js',
+    core: ['app.js', 'physics-worker.js', 'chunks/shared-1.js'], coreBytes: 0,
     features: {
       'physics-rapier': { files: ['chunks/rapier-2.js'], bytes: 0, deps: [] },
       'physics-jolt': { files: ['chunks/jolt-3.js', 'chunks/helper-4.js'], bytes: 0, deps: [] },
@@ -214,8 +214,8 @@ describe('choosing the player files a game ships', () => {
     // Without the build to check against, only the backend.
     expect(playerFeaturesFor({ physics: { backend: 'cannon' }, features: ['sequencer'] })).toEqual([]);
     // UI brings the UI layer that draws it.
-    const withHost = { ...build, features: { ...build.features, gameUi: { files: ['chunks/gameUi-7.js'], bytes: 0, deps: [] }, 'ui-host': { files: ['chunks/ui-host-8.js'], bytes: 0, deps: [] } } };
-    expect(playerFeaturesFor({ physics: { backend: 'cannon' }, features: ['gameUi'] }, withHost)).toEqual(['gameUi', 'ui-host']);
+    const withHost = { ...build, features: { ...build.features, ui: { files: ['chunks/ui-7.js'], bytes: 0, deps: [] }, 'ui-host': { files: ['chunks/ui-host-8.js'], bytes: 0, deps: [] } } };
+    expect(playerFeaturesFor({ physics: { backend: 'cannon' }, features: ['ui'] }, withHost)).toEqual(['ui', 'ui-host']);
   });
 
   it('names a part for every feature the engine can load as a chunk', () => {
@@ -237,7 +237,7 @@ describe('choosing the player files a game ships', () => {
     const html = withModulePreloads('<head><!--CLEO_PRELOADS--></head>', build, playerFilesFor(build, ['physics-rapier']));
     expect(html).toContain('<link rel="modulepreload" href="chunks/shared-1.js">');
     expect(html).toContain('<link rel="modulepreload" href="chunks/rapier-2.js">');
-    expect(html).not.toContain('href="game.js"');
+    expect(html).not.toContain('href="app.js"');
     expect(html).not.toContain('href="physics-worker.js"');
   });
 
@@ -266,9 +266,9 @@ describe('choosing the player files a game ships', () => {
   });
 
   it('accepts only plain relative module paths', () => {
-    expect(isSafePlayerPath('game.js')).toBe(true);
+    expect(isSafePlayerPath('app.js')).toBe(true);
     expect(isSafePlayerPath('chunks/jolt-physics.wasm-compat-B-Q70r9y.js')).toBe(true);
-    for (const bad of ['../game.js', 'chunks/../../x.js', '/abs.js', 'C:/x.js', 'chunks\\x.js', '.hidden.js', 'chunks/x.json', 'x.js\n'])
+    for (const bad of ['../app.js', 'chunks/../../x.js', '/abs.js', 'C:/x.js', 'chunks\\x.js', '.hidden.js', 'chunks/x.json', 'x.js\n'])
       expect(isSafePlayerPath(bad), bad).toBe(false);
   });
 });

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import {
-  checkPublishSettings, publishAllowed, scenesLoadedBy, FALLBACK_GAME_VERSION,
+  checkPublishSettings, publishAllowed, scenesLoadedBy, FALLBACK_APP_VERSION,
   type PublishCheckInput, type PublishTarget,
 } from '../src/features/publish/publishChecks'
 import { parseProjectSettings, type ProjectSettings } from '../src/features/options/projectSettings'
@@ -76,7 +76,7 @@ describe('publish checks', () => {
   it('tell a desktop build what it fills in: its version, its app id, its icon', () => {
     const bare = settings(s => ({ ...s, identity: { ...s.identity, version: 'soon', appId: '' } }))
     for (const target of ['desktop', 'installer'] as PublishTarget[]) {
-      expect(messages(input({ target, settings: bare }), 'warning')).toEqual([`"soon" is not a version: the application ships as ${FALLBACK_GAME_VERSION}.`])
+      expect(messages(input({ target, settings: bare }), 'warning')).toEqual([`"soon" is not a version: the application ships as ${FALLBACK_APP_VERSION}.`])
       const notes = messages(input({ target, settings: bare }), 'info')
       expect(notes).toContain('No icon is set: the application uses the default icon.')
       expect(notes.some(n => n.startsWith('No app id is set: this publish fixes it as com.cleo.game.dusk'))).toBe(true)

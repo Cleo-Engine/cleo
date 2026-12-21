@@ -240,7 +240,7 @@ describe('properties an agent must not break', () => {
   })
 
   it('finds a window game\'s logs under the scope asked for', () => {
-    expect(scopeMatches('Game/Script', 'Script')).toBe(true)
+    expect(scopeMatches('App/Script', 'Script')).toBe(true)
     expect(scopeMatches('Script', 'script')).toBe(true)
     expect(scopeMatches('Studio', 'Script')).toBe(false)
   })

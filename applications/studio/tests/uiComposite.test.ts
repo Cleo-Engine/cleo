@@ -3,8 +3,8 @@ import { UIRootNode, UIPanelNode } from 'cleo'
 import {
   compositeCaptureCount, compositeDensity, compositeRootOf, clearCompositeCaptures, setCompositeSupportedForTest,
   stepComposites,
-} from '../src/features/gameUi/uiComposite'
-import { GAME_UI_FONT } from '../src/features/gameUi/uiTypes'
+} from '../src/features/ui/uiComposite'
+import { UI_FONT } from '../src/features/ui/uiTypes'
 import { isUserTexture } from '../src/features/assets/VfsContext'
 
 // Round 9 in the UI layer: a world panel's elements copied into a canvas of their own, drawn there a frame later
@@ -79,7 +79,7 @@ describe('a world panel drawn into the frame', () => {
     expect(page.drawn.length).toBe(0)
     expect(page.canvases[0].width).toBe(200)
     // Outside the UI layer, it carries the layer's text: a world panel reads as the HUD does.
-    expect(page.canvases[0].style.fontFamily).toBe(GAME_UI_FONT.family)
+    expect(page.canvases[0].style.fontFamily).toBe(UI_FONT.family)
     // The next frame: last frame's copy, painted since, is drawn and sent.
     stepComposites(roots, new Set(), true)
     expect(page.drawn.length).toBe(1)

@@ -12,7 +12,7 @@ Milestone 1 is implemented in the working tree. See the [lifecycle decision](eng
 
 | Area | Current evidence | Implication for the next change |
 | --- | --- | --- |
-| Public API and saved scenes | The runtime exposes `App` and Start Point. The UI feature still uses the ID `gameUi`. Start Point tests (`tests/startPoint.test.ts`) cover loading legacy Player Spawn data and saving the new names. | Use current names in new fixtures. Preserve stored IDs and test old documents through load, save and reload. |
+| Public API and saved scenes | The runtime exposes `App` and Start Point. The UI feature still uses the ID `ui`. Start Point tests (`tests/startPoint.test.ts`) cover loading legacy Player Spawn data and saving the new names. | Use current names in new fixtures. Preserve stored IDs and test old documents through load, save and reload. |
 | Optional features | Module registration (`src/modules/all.ts`) now includes live data, Element Models, point clouds and Gaussian splats. Property paths are shared in `src/core/properties/propertyPath.ts`. | Extend the current feature contracts. Exercise each feature both installed and omitted, including a data binding with Cinematics disabled. |
 | Resource ownership | Renderer.releaseSceneWork (`src/graphics/renderer.ts`) already releases GI, probes, point clouds and splats. Scan upload tests (`tests/scanUploads.test.ts`) cover temporary retention and re-upload. | Distinguish a view switch, scene release and final disposal. Verify delayed reads, worker replies and live-data subscriptions across those transitions. |
 | Existing checks | Renderer initialization (`tests/rendererInitialize.test.ts`), engine stepping (`tests/engineStepFrame.test.ts`), project reset (`tests/engineProjectReset.test.ts`) and runtime imports (`tests/runtimeBarrel.test.ts`) already have tests. | Reuse these suites. Engine-level startup, shutdown and restart still need their own regression tests. |
@@ -39,7 +39,7 @@ Cleo is a sophisticated modular monolith. Its strongest designs are at external/
 
 ### Engine shutdown does not stop the frame loop
 
-`src/core/engine.ts` marks the engine unready during `shutdown()`, but the audited implementation neither cancelled the pending animation frame nor detached/stopped the loop. `_gameLoop()` did not check readiness and could continue ticking and scheduling frames after physics, AI, and input had been cleared.
+`src/core/engine.ts` marks the engine unready during `shutdown()`, but the audited implementation neither cancelled the pending animation frame nor detached/stopped the loop. `_appLoop()` did not check readiness and could continue ticking and scheduling frames after physics, AI, and input had been cleared.
 
 Risks:
 

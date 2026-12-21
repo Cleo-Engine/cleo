@@ -126,7 +126,7 @@ export class VideoNode extends Node implements LiveTextureSource {
         const node = this;
         const host: PlaybackHost = {
             get label() { return `Video "${node.name}"`; },
-            held: gamePaused => node._held(gamePaused),
+            held: appPaused => node._held(appPaused),
             onFrame: () => { node._newFrame = true; },
             onElement: el => node._onElement(el),
         };
@@ -415,8 +415,8 @@ export class VideoNode extends Node implements LiveTextureSource {
     }
 
     /** Held still: with the application's pause (by its process mode), or unseen when asked to be. */
-    private _held(gamePaused: boolean): boolean {
-        const paused = gamePaused && !this._auditioning;
+    private _held(appPaused: boolean): boolean {
+        const paused = appPaused && !this._auditioning;
         const mode = this.effectiveProcessMode;
         if (mode === 'disabled' || (mode === 'pausable' && paused) || (mode === 'whenPaused' && !paused)) return true;
         const picture = this._picture;

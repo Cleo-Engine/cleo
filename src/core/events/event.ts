@@ -58,7 +58,7 @@ export class CleoEvent<Args extends readonly unknown[] = unknown[]> {
     private _cancelled = false;
 
     constructor(
-        /** The channel it travels on (`'game'`, `'animation'`, `'engine'`, or one an application named). */
+        /** The channel it travels on (`'app'`, `'animation'`, `'engine'`, or one an application named). */
         public readonly channel: string,
         /** The event's name within its channel. */
         public readonly name: string,

@@ -8,7 +8,7 @@
 
 /** One weighted progress for the whole start-up: each phase's share of the bar. */
 export const BOOT_PHASES = {
-  /** game.bin's header, and the engine's code (a host without Range requests downloads all of game.bin here). */
+  /** data.bin's header, and the engine's code (a host without Range requests downloads all of data.bin here). */
   download: [0, 0.25],
   /** The graphics device, the shaders and the physics library (engine.initialize). */
   device: [0.25, 0.55],

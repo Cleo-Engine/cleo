@@ -109,7 +109,7 @@ export const excludedScenesOf = (p: PublishWindowSettings): string[] => p.exclud
 export interface ProjectIdentitySettings {
   /**
    * The application's own version, semver (`1.0.0`, `1.2.0-beta.1`): its installer's and its package's, and written
-   * into game.bin. Raise it for every release; an update is a higher version. Not the save version (`saves.version`).
+   * into data.bin. Raise it for every release; an update is a higher version. Not the save version (`saves.version`).
    */
   version: string;
   /**
@@ -145,13 +145,13 @@ export interface ProjectAddonSettings {
 }
 
 /**
- * How the application's saves are kept (`SaveGame`, src/core/save). Per project: every build of the application must
+ * How the application's saves are kept (`Saves`, src/core/save). Per project: every build of the application must
  * agree, or a player's saves would vanish on an update.
  */
 export interface ProjectSaveSettings {
   /**
    * The application's own save version, written into every save. Raise it when the application's saved data changes
-   * shape; `SaveGame.onMigrate` then upgrades older saves as they load.
+   * shape; `Saves.onMigrate` then upgrades older saves as they load.
    */
   version: number;
   /**
@@ -401,7 +401,7 @@ export function parseSplashSettings(raw: unknown): ProjectSplashSettings {
 /**
  * The settings as the engine's loading screen style and start-up cards (LoadingScreen, Splash): only what differs
  * from Cleo's default, each image named by `imageOf` (a published page: its file beside index.html; a pack: the
- * texture id, which the player reads from game.bin).
+ * texture id, which the player reads from data.bin).
  */
 export function splashScreenSpec(sp: ProjectSplashSettings, imageOf: (textureId: string) => string = id => id): {
   style: Record<string, unknown>; cards: { image?: string; text?: string; seconds: number }[]; madeWithCleo: boolean;
@@ -495,23 +495,25 @@ export function cleanSaveFolder(raw: string): string {
 
 /** The folder a published application's saves go in (see ProjectSaveSettings.folder), never empty. */
 export function resolveSaveFolder(s: ProjectSettings, projectName: string): string {
-  return cleanSaveFolder(s.saves.folder) || cleanSaveFolder(s.publish.title) || cleanSaveFolder(projectName) || 'Cleo Game';
+  return cleanSaveFolder(s.saves.folder) || cleanSaveFolder(s.publish.title) || cleanSaveFolder(projectName) || 'Cleo App';
 }
 
 const ID = /^[\w.-]{1,64}$/;
 
 /** An application version: semver, with an optional pre-release (`1.0.0`, `2.1.3-beta.2`). Build metadata is not allowed. */
-const GAME_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
+const APP_VERSION_FORMAT = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
 /** A reverse-DNS application id: two segments or more, the first starting with a letter (`com.studio.game`). */
 const APP_ID = /^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)+$/;
 const APP_ID_MAX = 128;
-/** The app id prefix Cleo has always given applications (app-kit/desktop/gameTemplates.js `gameAppId`). */
-export const GAME_APP_ID_PREFIX = 'com.cleo.game.';
+/** The app id prefix Cleo has always given applications (app-kit/desktop/appTemplates.js `appIdFor`). */
+export const LEGACY_APP_ID_PREFIX = 'com.cleo.game.';
+/** A new project's app id begins with this. */
+export const APP_ID_PREFIX = 'com.cleo.app.';
 
 /** An application version as typed, or '' when it is not one. */
-export function cleanGameVersion(raw: unknown): string {
+export function cleanAppVersion(raw: unknown): string {
   const v = typeof raw === 'string' ? raw.trim().replace(/^v/i, '') : '';
-  return v.length <= 64 && GAME_VERSION.test(v) ? v : '';
+  return v.length <= 64 && APP_VERSION_FORMAT.test(v) ? v : '';
 }
 
 /** An app id as typed, or '' when it is not one. */
@@ -521,33 +523,33 @@ export function cleanAppId(raw: unknown): string {
 }
 
 /** The published application's name: the title, else the project's name (what MenuBar publishes under). */
-export function resolveGameName(s: ProjectSettings, projectName: string): string {
+export function resolveAppName(s: ProjectSettings, projectName: string): string {
   return s.publish.title.trim() || projectName.trim();
 }
 
 /**
  * The app id an application's installers were built with before it had one of its own: the shell made it from the
  * application's name (`com.cleo.game.` + its letters and digits). Kept for a project that predates identity, so its
- * next installer still installs over the last one. Mirrors gameTemplates.js `gameAppId` (tests/desktopGameProtocol).
+ * next installer still installs over the last one. Mirrors appTemplates.js `appIdFor` (tests/desktopAppProtocol).
  */
-export function legacyAppId(gameName: string): string {
-  const slug = String(gameName || '').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'cleogame';
-  return GAME_APP_ID_PREFIX + slug;
+export function legacyAppId(appName: string): string {
+  const slug = String(appName || '').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'cleogame';
+  return LEGACY_APP_ID_PREFIX + slug;
 }
 
 const BASE36 = '0123456789abcdefghijklmnopqrstuvwxyz';
 
 /** A new project's app id: its name's letters and a random tail, so two projects called the same never collide. */
 export function newAppId(name: string, random: () => number = Math.random): string {
-  const slug = String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 40) || 'game';
+  const slug = String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 40) || 'app';
   let tail = '';
   for (let i = 0; i < 6; i++) tail += BASE36[Math.min(35, Math.floor(random() * 36))];
-  return `${GAME_APP_ID_PREFIX}${slug}.${tail}`;
+  return `${APP_ID_PREFIX}${slug}.${tail}`;
 }
 
 /** The app id a publish uses: the project's own, else the one its installers had (`legacyAppId`). */
 export function resolveAppId(s: ProjectSettings, projectName: string): string {
-  return cleanAppId(s.identity.appId) || legacyAppId(resolveGameName(s, projectName));
+  return cleanAppId(s.identity.appId) || legacyAppId(resolveAppName(s, projectName));
 }
 const idList = (v: unknown): string[] | null =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && ID.test(x)))] : null;
@@ -601,7 +603,7 @@ export function parseProjectSettings(raw: unknown): ProjectSettings {
       ...(p.loadEverythingAtStart !== undefined ? { loadEverythingAtStart: p.loadEverythingAtStart === true } : {}),
     },
     identity: {
-      version: cleanGameVersion(id.version) || d.identity.version,
+      version: cleanAppVersion(id.version) || d.identity.version,
       appId: cleanAppId(id.appId),
       icon: typeof id.icon === 'string' && ID.test(id.icon) ? id.icon : '',
       cover: typeof id.cover === 'string' && ID.test(id.cover) ? id.cover : '',
@@ -678,11 +680,11 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
     // one is named, so an application that never named one carries nothing new.
     ...(renderLayersUnnamed(renderLayersOf(s)) ? {} : { renderLayers: parseRenderLayers(renderLayersOf(s)) }),
     audio: { masterVolume: s.engine.masterVolume },
-    // SaveGame: the version every save records, and (web) the namespace saves are kept under. An empty one
+    // Saves: the version every save records, and (web) the namespace saves are kept under. An empty one
     // falls back to the window title in the player.
     saves: { version: s.saves.version, namespace: cleanSaveFolder(s.saves.folder) },
     // Publish-time switches, not something the running application reads (the graphics API and the WebGL 2 fallback
-    // reach it through config.graphics, see buildMultiSceneGameData; the scenes left out are simply not in it).
+    // reach it through config.graphics, see buildMultiSceneAppData; the scenes left out are simply not in it).
     window: (({ onlyUsedShaders: _shaders, webgl2Fallback: _webgl2, graphicsBackend: _graphics, excludedScenes: _scenes, loadEverythingAtStart: _all, ...w }) => w)(s.publish),
     // How the player loads the scenes' textures, sounds and clips (player/boot.tsx): each with its scene unless told.
     ...(s.publish.loadEverythingAtStart ? { loading: 'all' } : {}),

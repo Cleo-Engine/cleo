@@ -10,7 +10,7 @@ import { glslRaw } from '../../tools/viteGlsl.mjs'
 import engineConfig from '../../vite.config'
 import { agentBridgeDiscoveryPlugin, appKitAlias, crossOriginIsolationPlugin, nagaAssetsPlugin } from '../app-kit/vite.preset'
 import { buildVersionDefines } from './buildVersion'
-import { fillGamePage } from '../../src/core/screens/cleoPage'
+import { fillAppPage } from '../../src/core/screens/cleoPage'
 
 const ENGINE_ROOT = path.resolve(__dirname, '../..')
 
@@ -80,7 +80,7 @@ function playPageSplash(): Plugin {
       order: 'pre',
       handler(html, ctx) {
         if (path.basename(ctx.filename) !== 'play.html') return html
-        return fillGamePage(html, { name: 'Cleo Game', version: '' },
+        return fillAppPage(html, { name: 'Cleo Game', version: '' },
           { logo: base + 'brand/logo.png', logoPixels: base + 'brand/logo-pixel.png' }, base + 'brand/outfit.ttf')
       },
     },

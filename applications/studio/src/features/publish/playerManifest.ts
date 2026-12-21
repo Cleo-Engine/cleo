@@ -16,7 +16,7 @@ export interface PlayerBuildFeature {
 export interface PlayerBuild {
   contract: number;
   builtAt: string;
-  /** The page's module entry (game.js). */
+  /** The page's module entry (app.js). */
   entry: string;
   /** The physics worker's module entry. */
   worker: string;
@@ -36,7 +36,7 @@ export interface PlayerBuild {
  * optional features it was built with (`config.features`) that have code of their own in this player. A feature
  * with none (screen-space reflections, WebGL 2 fallback: shaders and data only) has no part.
  */
-export function playerFeaturesFor(config: any, build?: Pick<PlayerBuild, 'features'>, game: { ktx2?: boolean } = {}): string[] {
+export function playerFeaturesFor(config: any, build?: Pick<PlayerBuild, 'features'>, app: { ktx2?: boolean } = {}): string[] {
   const out: string[] = [];
   // The backend the player will run: a config naming none (or one this build lacks) runs on the default, Jolt,
   // so it needs Jolt's part as much as one that names it.
@@ -46,7 +46,7 @@ export function playerFeaturesFor(config: any, build?: Pick<PlayerBuild, 'featur
   if (build && Array.isArray(config?.features)) {
     for (const id of config.features) if (typeof id === 'string' && build.features[id]) out.push(id);
     // The UI layer (React) draws the UI feature's nodes: a part of the player's own (src/player/uiHost.tsx).
-    if (config.features.includes('gameUi') && build.features['ui-host']) out.push('ui-host');
+    if (config.features.includes('ui') && build.features['ui-host']) out.push('ui-host');
     // The IFC reader an Element Model bound to an IFC file reads with (src/player/remote/remoteIfc.ts).
     if (config.features.includes('elements') && build.features['ifc-reader']) out.push('ifc-reader');
   }
@@ -54,7 +54,7 @@ export function playerFeaturesFor(config: any, build?: Pick<PlayerBuild, 'featur
   // Embedding on.
   if (build && config?.embed?.enabled === true && build.features['embed']) out.push('embed');
   // The KTX2 transcoder (src/player/ktx2Transcoder.ts), for an application with textures encoded for the GPU.
-  if (build && game.ktx2 && build.features['ktx2-transcoder']) out.push('ktx2-transcoder');
+  if (build && app.ktx2 && build.features['ktx2-transcoder']) out.push('ktx2-transcoder');
   return out;
 }
 

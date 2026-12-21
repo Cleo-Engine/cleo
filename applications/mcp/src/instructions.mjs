@@ -6,12 +6,12 @@
 // instead of in every schema) and the conventions an agent otherwise gets wrong. Worked examples live in the tool
 // descriptions they belong to; the long-form knowledge is in the docs (the cookbook first), reached through engine_api.
 
-export const INSTRUCTIONS = `Cleo MCP drives a RUNNING Cleo Studio (a TypeScript game engine). Every tool acts live on the project open in that editor, and the user watches the viewport.
+export const INSTRUCTIONS = `Cleo MCP drives a RUNNING Cleo Studio (a TypeScript real-time engine). Every tool acts live on the project open in that editor, and the user watches the viewport.
 
 Fewest calls
 - New to the project: editor_status {"brief":true} gives it whole in one call. Then scene_tree (header: selection, 2D/3D), node_get for props and bounds.
 - scene_edit does a whole build in one call: ONE undo step, all or nothing. A create takes everything update does (material, shapes, script, props, assets); at:[[x,y,z],...] places copies.
-- Each change answers with Effects (falls, unseen by the game camera, unlit, an action no script reads): fix what they flag. capture shows it: {"camera":"game"} the player's view, {"compare":true} before|after.
+- Each change answers with Effects (falls, unseen by the application camera, unlit, an action no script reads): fix what they flag. capture shows it: {"camera":"app"} the player's view, {"compare":true} before|after.
 - script_write returns compile and type errors; scripts:[...] writes several. Test with play_control: {"action":"play","input":[{"at":0.2,"key":"KeyW","hold":1.5}],"watch":["/Player"],"stopAfter":true} answers with numbers and logs (input also takes action, pad, stick, touch, cursor).
 - workspace opens scenes and asset tabs (a template tab: scene_edit edits the template). scene_save only when asked.
 

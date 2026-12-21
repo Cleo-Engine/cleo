@@ -1,10 +1,10 @@
 // cleo-host's settings (docs/design/netsync.md §7.2, "the host contract"). Each comes from, in order: a command-line
 // flag, an environment variable (what a container platform sets), the application's own NetSync settings
-// (`config.netsync` in game.bin, set in Studio's Project › NetSync), then the default.
+// (`config.netsync` in data.bin, set in Studio's Project › NetSync), then the default.
 //
 //   flag                  environment                 application config     default
-//   --game <file>         NETSYNC_GAME                                 (none: a session only)
-//   --scripts <file>      NETSYNC_SCRIPTS                              game.scripts.js beside the application
+//   --app <file>         NETSYNC_APP                                 (none: a session only)
+//   --scripts <file>      NETSYNC_SCRIPTS                              app.scripts.js beside the application
 //   --example <folder>                                                 (development: pack a project folder)
 //   --serve                                                            (with --example: serve it as a web application)
 //   --dev                                                              Play › Multiplayer's host: waits for
@@ -47,7 +47,7 @@ export interface SessionSpec {
 }
 
 export interface HostSettings {
-    game?: string;
+    app?: string;
     scripts?: string;
     example?: string;
     serve: boolean;
@@ -82,7 +82,7 @@ export interface HostSettings {
 }
 
 /** What an application says about itself in `config.netsync` (Project › NetSync). */
-export interface GameNetSyncConfig {
+export interface AppNetSyncConfig {
     tickRate?: number;
     maxPeers?: number;
     playerTemplate?: string;
@@ -117,7 +117,7 @@ export function readSettings(argv: readonly string[], env: Record<string, string
     if (trust !== undefined && trust !== 'coop' && trust !== 'versus') throw new Error(`--trust / NETSYNC_TRUST: "${trust}" (coop | versus)`);
     const spawn = pick('--spawn', 'NETSYNC_SPAWN');
     return {
-        game: pick('--game', 'NETSYNC_GAME'),
+        app: pick('--app', 'NETSYNC_APP'),
         scripts: pick('--scripts', 'NETSYNC_SCRIPTS'),
         example: flag('--example'),
         serve: has('--serve'),
@@ -150,8 +150,8 @@ export function readSettings(argv: readonly string[], env: Record<string, string
 }
 
 /** The settings an application's own config fills in where neither a flag nor the environment did. */
-export function withGameDefaults(s: HostSettings, game: GameNetSyncConfig | undefined): Required<Pick<HostSettings, 'tickRate' | 'maxPeers' | 'spawn' | 'trust'>> & { playerTemplate?: string } {
-    const g = game ?? {};
+export function withAppDefaults(s: HostSettings, app: AppNetSyncConfig | undefined): Required<Pick<HostSettings, 'tickRate' | 'maxPeers' | 'spawn' | 'trust'>> & { playerTemplate?: string } {
+    const g = app ?? {};
     return {
         tickRate: s.tickRate ?? (typeof g.tickRate === 'number' ? g.tickRate : 30),
         maxPeers: s.maxPeers ?? (typeof g.maxPeers === 'number' ? g.maxPeers : 16),
@@ -162,4 +162,4 @@ export function withGameDefaults(s: HostSettings, game: GameNetSyncConfig | unde
 }
 
 /** `cleo-host --help`: the table above. */
-export const HELP = "cleo-host: a NetSync dedicated host (Cleo docs/design/netsync.md, section 7.2).\n\nEach setting: a flag, else its environment variable, else the game's config.netsync, else the default.\n\n   flag                  environment                 game config     default\n   --game <file>         NETSYNC_GAME                                 (none: a session only)\n   --scripts <file>      NETSYNC_SCRIPTS                              game.scripts.js beside the game\n   --example <folder>                                                 (development: pack a project folder)\n   --serve                                                            (with --example: serve it as a web game)\n   --dev                                                              Play › Multiplayer's host: waits for the\n                                                                      editor's game on 127.0.0.1:4490\n   --cache <folder>      NETSYNC_CACHE                                .cache beside the host: where --dev and\n                                                                      --example keep their certificate\n   --owner-pid <n>                                                    (with --dev: stop when that process is gone)\n   --wt-port <n>         NETSYNC_UDP_PORT                             4433   WebTransport (UDP)\n   --ws-port <n>         NETSYNC_TCP_PORT                             4480   WebSocket (TCP)\n   --control-port <n>    NETSYNC_CONTROL_PORT                         4490   HTTP control (off: none; 0: any free port)\n   --public-address <a>  NETSYNC_PUBLIC_ADDRESS                       (the request's Host header)\n   --session <json>      NETSYNC_SESSION             —                (none: wait for an allocation, or open now)\n   --token-key <key>     NETSYNC_TOKEN_KEY                            (none: no join token asked)\n   --lifecycle <name>    NETSYNC_LIFECYCLE                            none   none | agones | edgegap\n                         NETSYNC_CERT, NETSYNC_CERT_KEY               (made at start) the WebTransport certificate,\n                                                                      PEM or base64 PEM (an allocator that starts\n                                                                      the host hands it one whose hash it knows)\n   --await-allocation    NETSYNC_AWAIT_ALLOCATION=1                   off    a warm host: no session until allocated\n   --reuse               NETSYNC_REUSE=1                              off    after a session, wait for the next\n   --drain-seconds <n>   NETSYNC_DRAIN_SECONDS                        30\n   --empty-seconds <n>   NETSYNC_EMPTY_SECONDS                        30     a session everyone left ends after this\n   --join-seconds <n>    NETSYNC_JOIN_SECONDS                         120    an allocated session nobody joined ends\n   --log <fmt>           NETSYNC_LOG                                  text   text | json\n   --control-secret <s>  NETSYNC_CONTROL_SECRET                       (none) bearer for POST /allocate\n   --tick-rate <n>       NETSYNC_TICK_RATE           tickRate         30\n   --max-peers <n>       NETSYNC_MAX_PEERS           maxPeers         16\n   --player-template <t> NETSYNC_PLAYER_TEMPLATE     playerTemplate   (none: only the level's own player characters)\n   --spawn x,y,z         NETSYNC_SPAWN               spawn            0,1,0\n   --trust coop|versus   NETSYNC_TRUST               trust            coop\n   --physics <backend>   NETSYNC_PHYSICS                              the game's\n";
+export const HELP = "cleo-host: a NetSync dedicated host (Cleo docs/design/netsync.md, section 7.2).\n\nEach setting: a flag, else its environment variable, else the game's config.netsync, else the default.\n\n   flag                  environment                 game config     default\n   --app <file>         NETSYNC_APP                                 (none: a session only)\n   --scripts <file>      NETSYNC_SCRIPTS                              app.scripts.js beside the game\n   --example <folder>                                                 (development: pack a project folder)\n   --serve                                                            (with --example: serve it as a web application)\n   --dev                                                              Play › Multiplayer's host: waits for the\n                                                                      editor's game on 127.0.0.1:4490\n   --cache <folder>      NETSYNC_CACHE                                .cache beside the host: where --dev and\n                                                                      --example keep their certificate\n   --owner-pid <n>                                                    (with --dev: stop when that process is gone)\n   --wt-port <n>         NETSYNC_UDP_PORT                             4433   WebTransport (UDP)\n   --ws-port <n>         NETSYNC_TCP_PORT                             4480   WebSocket (TCP)\n   --control-port <n>    NETSYNC_CONTROL_PORT                         4490   HTTP control (off: none; 0: any free port)\n   --public-address <a>  NETSYNC_PUBLIC_ADDRESS                       (the request's Host header)\n   --session <json>      NETSYNC_SESSION             —                (none: wait for an allocation, or open now)\n   --token-key <key>     NETSYNC_TOKEN_KEY                            (none: no join token asked)\n   --lifecycle <name>    NETSYNC_LIFECYCLE                            none   none | agones | edgegap\n                         NETSYNC_CERT, NETSYNC_CERT_KEY               (made at start) the WebTransport certificate,\n                                                                      PEM or base64 PEM (an allocator that starts\n                                                                      the host hands it one whose hash it knows)\n   --await-allocation    NETSYNC_AWAIT_ALLOCATION=1                   off    a warm host: no session until allocated\n   --reuse               NETSYNC_REUSE=1                              off    after a session, wait for the next\n   --drain-seconds <n>   NETSYNC_DRAIN_SECONDS                        30\n   --empty-seconds <n>   NETSYNC_EMPTY_SECONDS                        30     a session everyone left ends after this\n   --join-seconds <n>    NETSYNC_JOIN_SECONDS                         120    an allocated session nobody joined ends\n   --log <fmt>           NETSYNC_LOG                                  text   text | json\n   --control-secret <s>  NETSYNC_CONTROL_SECRET                       (none) bearer for POST /allocate\n   --tick-rate <n>       NETSYNC_TICK_RATE           tickRate         30\n   --max-peers <n>       NETSYNC_MAX_PEERS           maxPeers         16\n   --player-template <t> NETSYNC_PLAYER_TEMPLATE     playerTemplate   (none: only the level's own player characters)\n   --spawn x,y,z         NETSYNC_SPAWN               spawn            0,1,0\n   --trust coop|versus   NETSYNC_TRUST               trust            coop\n   --physics <backend>   NETSYNC_PHYSICS                              the game's\n";

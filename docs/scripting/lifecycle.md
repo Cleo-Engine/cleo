@@ -22,7 +22,7 @@ onAnimationFinished(clip: string): void           // a once-clip ended (sprite a
 onDespawn(): void
 onSave(): unknown                                 // what a save keeps of this node (see Saving and loading)
 onRestore(data: unknown): void                    // a save or the scene's memory restored this node
-onReload(): void                                  // its script was saved while the game runs (hot reload)
+onReload(): void                                  // its script was saved while the application runs (hot reload)
 ```
 
 `onRoomEnter` / `onRoomExit` come from a [Camera 2D](../studio/tilemap-2d.md#2d-cameras-and-rooms): when the
@@ -43,7 +43,7 @@ and the frame continues. An `async` hook's rejection is caught too.
 4. `onStart` on every awake node.
 
 A restored node's saved fields and transform are already back before step 1, and `wasRestored` is true on
-it: guard first-time setup in `onStart` with it. See [Saving and loading](save-game.md).
+it: guard first-time setup in `onStart` with it. See [Saving and loading](saves.md).
 
 `onConstruct` replaces a constructor. Use it for anything that must exist before other nodes look
 at this one, including on nodes that have not spawned yet.

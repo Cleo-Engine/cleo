@@ -143,7 +143,7 @@ export type ScriptVarSchema = {
    */
   options?: string
   /**
-   * Kept by saves (`SaveGame`, and a scene's memory between visits): declared with a `@save` tag in the
+   * Kept by saves (`Saves`, and a scene's memory between visits): declared with a `@save` tag in the
    * field's doc comment. The build lists these per node as `saveFields`.
    */
   save?: true

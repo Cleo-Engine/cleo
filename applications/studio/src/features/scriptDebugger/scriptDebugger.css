@@ -50,7 +50,7 @@
   background: rgb(var(--danger) / 0.35);
 }
 
-/* The line the game is stopped on, and the lines further up its call stack in this script. */
+/* The line the application is stopped on, and the lines further up its call stack in this script. */
 .monaco-editor .cleo-debug-line {
   background: rgb(var(--warning) / 0.22);
 }

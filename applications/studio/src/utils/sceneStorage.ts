@@ -106,7 +106,7 @@ export interface ProjectMeta {
   prefs?: ProjectPrefs;
 }
 
-// The per-scene blob: the buildGameData output (scripts/bodies/triggers embedded per node, textures NOT —
+// The per-scene blob: the buildAppData output (scripts/bodies/triggers embedded per node, textures NOT —
 // they live in the texture store) plus save-time metadata.
 export interface SceneAssetData {
   scene: any;

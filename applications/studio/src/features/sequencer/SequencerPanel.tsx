@@ -509,10 +509,10 @@ export default function SequencerPanel({ active }: { active: boolean }) {
     setSel({ kind: 'track', trackId: id })
   }
 
-  const addPropertyTrack = async (slot: SequenceSlot | null, target?: 'renderer' | 'game') => {
+  const addPropertyTrack = async (slot: SequenceSlot | null, target?: 'renderer' | 'app') => {
     if (!seq) return
     const bound = slot ? node?.resolveSlot(slot.id) : null
-    const hint = bound ? Object.keys(settableProps(bound)).slice(0, 12).join(', ') : target === 'game' ? 'timeScale' : 'ssrMaxDistance, exposure'
+    const hint = bound ? Object.keys(settableProps(bound)).slice(0, 12).join(', ') : target === 'app' ? 'timeScale' : 'ssrMaxDistance, exposure'
     const path = await promptDialog({
       title: slot ? `Property of ${slot.name}` : `Property of the ${target}`,
       message: `A dotted path from ${slot ? 'the bound node' : `the ${target}`}. For example: ${hint}`,
@@ -606,7 +606,7 @@ export default function SequencerPanel({ active }: { active: boolean }) {
               <MenuItem title="Calls a method of the Sequence node's own script over each section" onClick={() => { close(); void addTrack({ type: 'script', sections: [] } as any, 'Add director script track') }}>Director script</MenuItem>
               <MenuItem title='Spawns a template over each section (in Play only)' onClick={() => { close(); void addTrack({ type: 'spawn', sections: [] } as any, 'Add spawn track') }}>Spawn</MenuItem>
               <MenuItem onClick={() => { close(); void addPropertyTrack(null, 'renderer') }}>Renderer property…</MenuItem>
-              <MenuItem onClick={() => { close(); void addPropertyTrack(null, 'game') }}>Application property…</MenuItem>
+              <MenuItem onClick={() => { close(); void addPropertyTrack(null, 'app') }}>Application property…</MenuItem>
               {seq.slots.map(slot => (
                 <div key={slot.id} className='mt-1 border-t border-border-subtle pt-1'>
                   <div className='px-2 text-ui-xs text-dim'>{slot.name}</div>

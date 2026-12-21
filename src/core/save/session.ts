@@ -1,4 +1,4 @@
-// The save SESSION: the application state that outlives a scene — `SaveGame` globals and every visited scene's
+// The save SESSION: the application state that outlives a scene — `Saves` globals and every visited scene's
 // memory — for one play session. A save writes it out; a load replaces it and rebuilds the scene from it.
 //
 // Hosts (Studio's play mode, the published player) build every runtime scene through
@@ -14,7 +14,7 @@ import { applyLive, patchSceneJson } from './apply';
 import { indexNodeJson, livePathOf } from './nodePaths';
 
 interface SaveSession {
-    /** `SaveGame.set` values, JSON-encoded (values.ts). */
+    /** `Saves.set` values, JSON-encoded (values.ts). */
     globals: Map<string, unknown>;
     /** Every visited scene's memory, by scene key (its id in the application's scene table). */
     scenes: Map<string, SceneMemory>;
@@ -34,7 +34,7 @@ function freshSession(): SaveSession {
 
 let session: SaveSession = freshSession();
 
-/** Listeners a reset must clear (SaveGame keeps its migrators here, so this module stays the one owner). */
+/** Listeners a reset must clear (Saves keeps its migrators here, so this module stays the one owner). */
 const resetHooks = new Set<() => void>();
 
 /** @internal The live session. */

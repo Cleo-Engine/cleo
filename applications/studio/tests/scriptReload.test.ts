@@ -75,7 +75,7 @@ describe('hot reload from Studio', () => {
       openWindow: () => true, closeWindow: () => {}, focusWindow: () => {},
       popupsCanBeBlocked: false,
       pack: async () => 1, dropSession: async () => {},
-      holdOwnerLock: () => null, watchGameLock: () => false, onWindowEvent: () => null,
+      holdOwnerLock: () => null, watchAppLock: () => false, onWindowEvent: () => null,
       emitLog: () => {}, notify: () => {}, log: () => {},
       now: () => 0, setTimeout: () => 0, clearTimeout: () => {},
     });
@@ -83,7 +83,7 @@ describe('hot reload from Studio', () => {
     expect(sent).toEqual([]);
     c.start(() => new Promise(() => {}), { width: 1, height: 1, title: 'Game' });
     c.reloadScripts([lamp]);
-    expect(sent).toEqual([{ to: 'game', session: 's1', type: 'scripts', scripts: [lamp] }]);
+    expect(sent).toEqual([{ to: 'app', session: 's1', type: 'scripts', scripts: [lamp] }]);
     c.dispose();
   });
 });

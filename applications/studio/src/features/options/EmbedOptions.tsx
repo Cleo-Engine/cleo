@@ -9,7 +9,7 @@ import { normalizeOrigin, type EmbedConfig, type EmbedPermission } from '../../p
 
 // Options ▸ Project ▸ Publishing ▸ Embedding: whether a web page may put the published application in a frame and drive
 // it through cleo-embed.js (the player's embed/ folder), which pages, and what they may do. One section of the
-// Publishing page (PublishedGameOptions.tsx), so the publish window shows it too. The explanations live in
+// Publishing page (PublishingOptions.tsx), so the publish window shows it too. The explanations live in
 // docs/studio/options.md › Project › Publishing › Embedding.
 
 const PlusIcon = () => <Glyph><path d='M12 5v14M5 12h14' /></Glyph>

@@ -2,8 +2,8 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { IDockviewPanelProps, IDockviewPanelHeaderProps } from 'dockview-react';
 import { ModelNode } from 'cleo';
 import EngineViewport from '../EngineViewport';
-import UIEditorLayer from '../gameUi/UIEditorLayer';
-import VirtualControlsLayer from '../gameUi/VirtualControlsLayer';
+import UIEditorLayer from '../ui/UIEditorLayer';
+import VirtualControlsLayer from '../ui/VirtualControlsLayer';
 import StateGraph from '../animation/StateGraph';
 import ShaderGraphPanel from '../shaderGraph/ShaderGraphPanel';
 import OverviewPanel from '../characterAnimation/OverviewPanel';
@@ -91,7 +91,7 @@ import { useAddonPanel, useAgents } from '../addons/AddonHost';
 import { agentDock, effectiveProvider } from '../agentChat/agentDock';
 import { addonById, BUILT_IN_ADDONS } from '../addons/registry';
 import LiveNodeInspector from '../nodeInspector/LiveNodeInspector';
-import { useLiveGame } from '../playWindow/liveGame';
+import { useLiveApp } from '../playWindow/liveApp';
 import { useWindowPlay } from '../playWindow/windowPlay';
 
 // The wrapper must stay `relative` so UIOverlay/StateGraph/LoadingScreen (absolute inset-0) and the
@@ -196,7 +196,7 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   const { editorMode, editingTemplate, editingTerrainMaterialNode } = useCleoEngine();
   const { node, readOnly, simulating } = useSelectedNode();
   // A node picked in the Scene panel's Application tree (Play in window): that node, in the running application.
-  const live = useLiveGame();
+  const live = useLiveApp();
   const windowPlaying = useWindowPlay().active;
 
   // Terrain-material mode edits the dedicated unrendered edit node; the visible preview node carries
@@ -295,7 +295,7 @@ function MixerDockPanel(_: IDockviewPanelProps) {
   );
 }
 
-// The project's Play saves (features/saves/): what SaveGame wrote while the application played here.
+// The project's Play saves (features/saves/): what Saves wrote while the application played here.
 function SavesDockPanel(_: IDockviewPanelProps) {
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">

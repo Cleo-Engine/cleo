@@ -32,7 +32,7 @@ export const GUIDE_FILES = /** @type {const} */ (['CLAUDE.md', 'AGENTS.md']);
  * @param {string} [digest]
  */
 export function workspaceGuide(digest = '') {
-    return `# Cleo game workspace
+    return `# Cleo workspace
 
 This folder is kept by the Cleo Companion for the agent working in Cleo Studio's Agent window. The game is the
 project open in Studio: change it only through the \`cleo\` MCP tools, which act on it live (each call one undo
@@ -50,10 +50,10 @@ step) while the user watches the viewport.
     the Studio manual and the reference (\`"area":"studio"\` narrows it); a section whole:
     \`{"doc":"scripting/cookbook.md#health-and-damage"}\`, several \`{"sections":[...]}\`.
   Reading \`dist/\` or \`docs/\` files whole costs far more than asking.
-- **What a change does:** every change tool answers with **Effects**: a body that will fall, a node the game camera
+- **What a change does:** every change tool answers with **Effects**: a body that will fall, a node the application camera
   cannot see, meshes nothing lights, an input action a script reads that the project lacks, the scenes a template
   change reaches. Fix what they flag before moving on.
-- **Look at it:** \`capture\` on a change, \`{"camera":"game"}\` for what the player will see, \`{"compare":true}\` for
+- **Look at it:** \`capture\` on a change, \`{"camera":"app"}\` for what the player will see, \`{"compare":true}\` for
   before and after; \`play_control\` runs the game and answers with numbers, logs and a capture.
 - **Type errors** from \`script_write\` come with the API members that were probably meant: fix and write again.
 

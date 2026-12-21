@@ -152,7 +152,7 @@ export interface PropertyTrack extends TrackBase {
     /** The node driven; absent when `target` names a global. */
     slot?: string;
     /** A global instead of a node: the renderer's settings, or the App facade. */
-    target?: 'renderer' | 'game';
+    target?: 'renderer' | 'app';
     /** Dotted path from the target: 'hour', 'camera.fov', 'opacity', 'ssrMaxDistance', 'timeScale'. */
     path: string;
     valueType: PropertyValueType;
@@ -308,8 +308,8 @@ export interface SequenceData {
     duration: number;
     /** Studio's snapping rate. Playback is continuous. */
     fps: number;
-    /** `game` follows App.timeScale and pauses with the application; `real` runs on the wall clock. */
-    clock: 'game' | 'real';
+    /** `app` follows App.timeScale and pauses with the application; `real` runs on the wall clock. */
+    clock: 'app' | 'real';
     loop: boolean;
     slots: SequenceSlot[];
     tracks: SequenceTrack[];

@@ -4,7 +4,7 @@ import { base64ToBytes } from 'cleo'
 // splat map, both base64 strings in the scene JSON that nothing downstream dedupes or compresses.
 // DEFLATE, not PNG: the splat's alpha is a paint layer's blend weight, not transparency, and canvas 2D is
 // premultiplied, so encoding through a canvas destroys the RGB wherever layer 3's weight is zero.
-// Runs on the MAIN THREAD (CompressionStream); the packer moves the byte arrays into game.bin.
+// Runs on the MAIN THREAD (CompressionStream); the packer moves the byte arrays into data.bin.
 
 /** Weight-map/height payloads below this many bytes are left as base64 — the framing isn't worth it. */
 const MIN_COMPRESS_BYTES = 512

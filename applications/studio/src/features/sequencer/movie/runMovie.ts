@@ -7,7 +7,7 @@
 //      starts, so an application that starts its cinematic from a menu (the Valley) plays it at once.
 //   3. The movie's render settings (the project's look, cinematic quality), the engine handed to the driver
 //      (cleo's renderMovie + beginMovieEngine), and every frame read back, the UI drawn over it by the page
-//      itself (gameUi/uiElementCapture.ts) and written: MP4 through WebCodecs, or numbered PNGs.
+//      itself (ui/uiElementCapture.ts) and written: MP4 through WebCodecs, or numbered PNGs.
 //   4. The sound, mixed offline window by window as the frames pass each window's end, so the MP4 muxes the
 //      two side by side and nothing waits for the end.
 //   5. Whatever happens, the session stopped and Studio given back.
@@ -17,7 +17,7 @@ import {
   Logger,
 } from 'cleo'
 import type { CleoEngine, Scene, SequenceData, MovieProgress, MovieResult } from 'cleo'
-import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../../gameUi/uiElementCapture'
+import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../../ui/uiElementCapture'
 import { createMp4Writer, createPngWriter, type MovieSettings, type MovieWriter } from './movieOutput'
 import { setBackgroundThrottling, type MovieFile, type MovieFolder } from './movieFiles'
 

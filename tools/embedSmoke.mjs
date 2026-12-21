@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Smoke test for EMBEDDING a published game (Options ▸ Project ▸ Publishing ▸ Embedding; Studio's src/player/embed/):
-// writes a tiny web game published with embedding on and a page that embeds it (tools/embedSmoke/pack.ts), serves the
+// Smoke test for EMBEDDING a published application (Options ▸ Project ▸ Publishing ▸ Embedding; Studio's src/player/embed/):
+// writes a tiny web application published with embedding on and a page that embeds it (tools/embedSmoke/pack.ts), serves the
 // two from two origins, opens the page in Electron and reads what the page could do with the game through
 // cleo-embed.js: the handshake, finding, reading and writing nodes, the camera, picking, events both ways, a
 // capture, a refusal and hiding a node.
@@ -26,7 +26,7 @@ if (!electron || !existsSync(electron)) { console.error(`No Electron (${electron
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.bin': 'application/octet-stream' };
 
-/** A static server for `dir` on a free loopback port. Honours Range, as the player reads game.bin a part at a time. */
+/** A static server for `dir` on a free loopback port. Honours Range, as the player reads data.bin a part at a time. */
 function serve(dir, host = '127.0.0.1') {
   const server = createServer((req, res) => {
     const file = path.join(dir, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html');
@@ -64,16 +64,16 @@ async function evaluate(port, origin, expression, type = 'page') {
 // 1. Two origins on two sites (127.0.0.1 and localhost), as a dashboard and the game it embeds would be: the game's
 // frame then runs in a process of its own, as it does for a real page, and shows up as a DevTools target.
 mkdirSync(out, { recursive: true });
-const gameServer = await serve(path.join(out, 'game'));
+const gameServer = await serve(path.join(out, 'app'));
 const pageServer = await serve(path.join(out, 'page'), 'localhost');
-const gameUrl = `http://127.0.0.1:${gameServer.port}/`;
+const dataUrl = `http://127.0.0.1:${gameServer.port}/`;
 const pageOrigin = `http://localhost:${pageServer.port}`;
 
 // 2. Write them (TypeScript, through vite-node with Studio's aliases).
 const viteNode = path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'vite-node.cmd' : 'vite-node');
 // SMOKE_BACKEND=webgpu|webgl2: the graphics API the game is published to run on (default: the engine's).
 const backend = process.env.SMOKE_BACKEND ?? '';
-const packed = spawnSync(viteNode, ['--config', 'applications/studio/vitest.config.ts', 'tools/embedSmoke/pack.ts', out, gameUrl, pageOrigin, backend],
+const packed = spawnSync(viteNode, ['--config', 'applications/studio/vitest.config.ts', 'tools/embedSmoke/pack.ts', out, dataUrl, pageOrigin, backend],
   { cwd: root, stdio: ['ignore', 'pipe', 'inherit'], shell: process.platform === 'win32' });
 if (packed.status !== 0) { console.error(String(packed.stdout)); process.exit(packed.status ?? 1); }
 
@@ -106,7 +106,7 @@ const child = spawn(electron, [shell, `--remote-debugging-port=${debugPort}`, `-
   '--disable-features=CalculateNativeWinOcclusion'], { env, stdio: 'ignore' });
 
 let report = null;
-let gameState = null;
+let appState = null;
 try {
   const deadline = Date.now() + 240_000;
   while (Date.now() < deadline && !report) {
@@ -119,11 +119,11 @@ try {
   // The game's side, when the page did not get far: did it boot, and did it fail?
   if (!report || report.error) {
     try {
-      gameState = await evaluate(debugPort, gameUrl, `JSON.stringify({ firstFrame: window.CLEO_FIRST_FRAME_MS ?? null, error: document.getElementById('cleo-error')?.textContent ?? null, loading: document.querySelector('#cleo-loading .cleo-screen-stage')?.textContent ?? null, framed: window.parent !== window })`, 'iframe');
-    } catch (e) { gameState = 'unreadable: ' + e.message; }
-    if (gameState === undefined) {
-      try { gameState = { targets: (await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()).map(t => `${t.type} ${t.url}`) }; }
-      catch (e) { gameState = 'no targets: ' + e.message; }
+      appState = await evaluate(debugPort, dataUrl, `JSON.stringify({ firstFrame: window.CLEO_FIRST_FRAME_MS ?? null, error: document.getElementById('cleo-error')?.textContent ?? null, loading: document.querySelector('#cleo-loading .cleo-screen-stage')?.textContent ?? null, framed: window.parent !== window })`, 'iframe');
+    } catch (e) { appState = 'unreadable: ' + e.message; }
+    if (appState === undefined) {
+      try { appState = { targets: (await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()).map(t => `${t.type} ${t.url}`) }; }
+      catch (e) { appState = 'no targets: ' + e.message; }
     }
   }
 } finally {
@@ -133,8 +133,8 @@ try {
   pageServer.server.close();
 }
 
-if (!report) { console.error('FAIL the page never reported (timed out)', gameState); process.exit(1); }
-if (report.error) { console.error(`FAIL ${report.error}`); console.error(JSON.stringify(report.steps, null, 2)); console.error('game:', JSON.stringify(gameState, null, 2)); process.exit(1); }
+if (!report) { console.error('FAIL the page never reported (timed out)', appState); process.exit(1); }
+if (report.error) { console.error(`FAIL ${report.error}`); console.error(JSON.stringify(report.steps, null, 2)); console.error('game:', JSON.stringify(appState, null, 2)); process.exit(1); }
 
 // 4. Check each step.
 const s = report.steps;

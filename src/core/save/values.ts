@@ -117,7 +117,7 @@ export function decodeSaveValue(value: unknown, findNode?: (id: string, path: st
 }
 
 /**
- * A deep, JSON-only copy of a global's value: what `SaveGame.set` stores, so a script that keeps mutating
+ * A deep, JSON-only copy of a global's value: what `Saves.set` stores, so a script that keeps mutating
  * its own array afterwards does not change the save behind its back. Throws on what a save cannot hold —
  * a global is set on purpose, so a value that would silently vanish is a bug worth stopping at.
  */
@@ -127,8 +127,8 @@ export function cloneGlobal(key: string, value: unknown): unknown {
         warn: (where, why) => { problem ??= `${where}: ${why}`; },
         pathOf: () => null,
     });
-    if (problem) throw new Error(`SaveGame.set('${key}'): ${problem}.`);
+    if (problem) throw new Error(`Saves.set('${key}'): ${problem}.`);
     if (enc !== UNSAVEABLE && holdsNodeRef(enc))
-        throw new Error(`SaveGame.set('${key}'): a node cannot be a global (globals outlive scenes); save its name or id instead.`);
+        throw new Error(`Saves.set('${key}'): a node cannot be a global (globals outlive scenes); save its name or id instead.`);
     return enc === UNSAVEABLE ? undefined : enc;
 }

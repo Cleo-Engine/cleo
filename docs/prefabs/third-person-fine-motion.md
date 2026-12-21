@@ -28,7 +28,7 @@ not:
 - the standing idle, the turns on the spot and the look poses (`Standing`) are Mixamo animations, under that
   service's terms: for use in your games, not to be shared as animations on their own.
 
-The prefab's details name them before you install it, and a published game lists them in its credits (see
+The prefab's details name them before you install it, and a published application lists them in its credits (see
 [Credits](../studio/publishing.md#credits)). They are here to show what motion matching does with a large capture
 set: before you sell a game, or share one built on these clips, replace them with captures of your own (see
 [Your own captures](#your-own-captures)).

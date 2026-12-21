@@ -1,6 +1,6 @@
 // The running application's tree, game side: what a game in a window (player/session.tsx) tells Studio's Application
 // tree about its scene, and how it takes a change made there: a remote scene tree and inspector, over the play channel
-// (protocol.ts `live-watch` / `live-edit`). Studio's side is liveGame.ts.
+// (protocol.ts `live-watch` / `live-edit`). Studio's side is liveApp.ts.
 
 import { Node, PROCESS_MODES, scriptInfoOf, type Scene } from 'cleo';
 import { encodeLogValue, type LiveEdit, type LiveNodeDetail, type LiveTree, type LiveTreeNode, type LiveValue } from './protocol';

@@ -2,7 +2,7 @@
 // the desktop shell creates, or a popup on the web — so the application runs in ANOTHER renderer process than
 // Studio. That is the point: a script that stops at a breakpoint, a hang, a crash, all stay in here.
 //
-// The page boots the same runtime as a published application (boot.tsx) from a packed game.bin Studio leaves
+// The page boots the same runtime as a published application (boot.tsx) from a packed data.bin Studio leaves
 // in the play-session store, but with the Logger on, its rows forwarded to Studio's Console, and the
 // scripts compiled from source. Studio drives it over the play channel (features/playWindow/protocol.ts).
 
@@ -11,21 +11,21 @@ import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
 import { bootPlayer, hideLoadingWhenSmooth, setLoadingText, showError, type PlayerHandle } from './boot';
 import { createPhysicsWorker } from '../workers/physicsWorkerHost';
 import { installSplatSortWorker } from '../workers/splatSortWorkerHost';
-import { PLAY_CHANNEL, SESSION_PARAM, encodeLogEntry, gameLockName, isMessageFor, ownerLockName, type ChangedScript, type GameEvent, type GameState, type RemoteLogOp } from '../features/playWindow/protocol';
+import { PLAY_CHANNEL, SESSION_PARAM, encodeLogEntry, appLockName, isMessageFor, ownerLockName, type ChangedScript, type AppEvent, type AppState, type RemoteLogOp } from '../features/playWindow/protocol';
 import { applyScriptChanges, patchSceneScripts } from '../features/playWindow/scriptReload';
 import { applyLiveEdit, describeNode, snapshotTree } from '../features/playWindow/liveTree';
 import { getPlaySession } from '../features/playWindow/sessionStore';
 import { playSaveStore, type PlaySavesConfig } from '../features/saves/playSaves';
-import { blobSource, bufferSource } from './gameSource';
-import { readGameHeader } from './unpack';
+import { blobSource, bufferSource } from './dataBinSource';
+import { readDataHeader } from './unpack';
 import { netsyncFromUrl } from './netsyncJoin';
 import { encode, grabFrame } from '../features/agentBridge/capture';
-import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../features/gameUi/uiElementCapture';
+import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../features/ui/uiElementCapture';
 
 const session = new URLSearchParams(location.search).get(SESSION_PARAM) ?? '';
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(PLAY_CHANNEL);
 
-let state: GameState = { phase: 'waiting' };
+let state: AppState = { phase: 'waiting' };
 let handle: PlayerHandle | null = null;
 let booting = false;
 /** Set when the page reloads itself for a restart, so its goodbye says it is coming back. */
@@ -38,11 +38,11 @@ const savedScripts = new Map<string, ChangedScript>();
 /** Scripts arrived before the application was up: its templates and modules take them once it is. */
 let scriptsBeforeBoot = false;
 
-function send(event: GameEvent): void {
+function send(event: AppEvent): void {
   channel?.postMessage({ to: 'editor', session, ...event });
 }
 
-function setState(next: GameState): void {
+function setState(next: AppState): void {
   state = next;
   send({ type: 'state', state });
 }
@@ -171,7 +171,7 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
   setLoadingText('Starting…');
   try {
     const source = stored instanceof Blob ? blobSource(stored) : bufferSource(stored);
-    const header = await readGameHeader(source);
+    const header = await readDataHeader(source);
     // Saves go where in-Studio Play's do, the project's Play saves (Studio's Saves panel lists them), and
     // Saves ▸ Play from save names the one to start from.
     const playSaves: PlaySavesConfig | undefined = header.manifest?.config?.playSaves;
@@ -276,7 +276,7 @@ function stop(): void {
 
 if (channel) channel.onmessage = (event: MessageEvent) => {
   const message = event.data;
-  if (!isMessageFor(message, 'game', session)) return;
+  if (!isMessageFor(message, 'app', session)) return;
   switch (message.type) {
     case 'data-ready':
       void tryBoot();
@@ -382,7 +382,7 @@ if (!session || !channel) {
   };
   // Held for this page's whole life, and only then hello: Studio watches it to learn the page is gone
   // with no help from this page's JavaScript, which a breakpoint or a crash would have stopped.
-  request(gameLockName(session), () => {
+  request(appLockName(session), () => {
     announce();
     return new Promise<void>(() => {});
   });

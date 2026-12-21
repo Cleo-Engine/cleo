@@ -1,12 +1,12 @@
-// Writes the game and the page tools/embedSmoke.mjs serves: a tiny web game published with embedding on (the way
+// Writes the application and the page tools/embedSmoke.mjs serves: a tiny web application published with embedding on (the way
 // Publish writes one: the prebuilt player's files for its parts, cleo-embed.js beside them, index.html with its
-// preload links, game.bin from packGameBin), and a page that embeds it from another origin, drives it through
+// preload links, data.bin from packDataBin), and a page that embeds it from another origin, drives it through
 // cleo-embed.js and writes what happened to window.EMBED_RESULT.
 //
 // Run through vite-node with Studio's vitest config (its aliases): see embedSmoke.mjs.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { packGameBin } from '../../applications/studio/src/features/publish/pack';
+import { packDataBin } from '../../applications/studio/src/features/publish/pack';
 import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/studio/src/features/publish/playerManifest';
 import { selectShaders } from '../../applications/studio/src/features/publish/shaderSelection';
 import { programModules } from '../../src/graphics/render/programs';
@@ -17,7 +17,7 @@ import { serializeGeometry } from '../../src/graphics/model';
 import { encodeRanges } from '../../src/elements/elementData';
 import { POINT_CLOUD_VERSION, writePoint, POINT_STRIDE } from '../../src/pointClouds/container';
 import { SPLATS_VERSION, IDENTITY_BASIS, partLayout, covarianceOf, toHalf } from '../../src/splats/container';
-import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage } from '../../src/core/screens/cleoPage';
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillAppPage } from '../../src/core/screens/cleoPage';
 
 const ROOT = path.resolve(__dirname, '../..');
 const PLAYER = path.join(ROOT, 'applications/studio/public/player');
@@ -87,7 +87,7 @@ function splatScan() {
     };
 }
 
-/** The game's one script: it answers the page's Ping with a Pong, on the page channel. */
+/** The application's one script: it answers the page's Ping with a Pong, on the page channel. */
 const RELAY = `function(__cleoImport, __cleoExports) {
   const cleo = __cleoImport('cleo');
   this.onStart = function () {
@@ -95,18 +95,18 @@ const RELAY = `function(__cleoImport, __cleoExports) {
   };
 }`;
 
-/** The page: embeds the game from another origin, drives it, and reports each step. */
-function hostPage(gameUrl: string): string {
+/** The page: embeds the application from another origin, drives it, and reports each step. */
+function hostPage(dataUrl: string): string {
   return `<!doctype html>
 <html><head><meta charset="utf-8"><title>Embed smoke</title>
-<style>html,body{margin:0;background:#222}#game{width:640px;height:360px}</style></head>
-<body><div id="game"></div>
+<style>html,body{margin:0;background:#222}#app{width:640px;height:360px}</style></head>
+<body><div id="app"></div>
 <script type="module">
   const result = { steps: {} };
   const step = (name, value) => { result.steps[name] = value; };
   try {
-    const { CleoPlayer } = await import('${gameUrl}cleo-embed.js');
-    const player = await CleoPlayer.mount(document.getElementById('game'), { src: '${gameUrl}index.html', timeoutMs: 150000 });
+    const { CleoPlayer } = await import('${dataUrl}cleo-embed.js');
+    const player = await CleoPlayer.mount(document.getElementById('app'), { src: '${dataUrl}index.html', timeoutMs: 150000 });
     step('ready', { scenes: player.info.scenes, scene: player.info.scene, contract: player.info.contract });
     step('find', await player.find({ group: 'boxes' }));
     await player.set('Box', 'position', [0, 0.5, 0]);
@@ -203,13 +203,13 @@ function hostPage(gameUrl: string): string {
 </script></body></html>`;
 }
 
-/** Write the game into `out/game` and the page into `out/page`; `gameUrl` is where the page will find the game. */
-export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string, backend?: 'webgl2' | 'webgpu') {
+/** Write the application into `out/app` and the page into `out/page`; `dataUrl` is where the page will find the application. */
+export function writeEmbedSmoke(out: string, dataUrl: string, pageOrigin: string, backend?: 'webgl2' | 'webgpu') {
   const build: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'));
   const indexHtml = readFileSync(path.join(PLAYER, 'index.html'), 'utf8');
   const library = JSON.parse(readFileSync(path.join(PLAYER, build.shaders!.file), 'utf8')).modules;
   rmSync(out, { recursive: true, force: true });
-  const dir = path.join(out, 'game');
+  const dir = path.join(out, 'app');
   mkdirSync(dir, { recursive: true });
 
   const box = {
@@ -262,19 +262,19 @@ export function writeEmbedSmoke(out: string, gameUrl: string, pageOrigin: string
     mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
     writeFileSync(path.join(dir, f), readFileSync(path.join(PLAYER, f)));
   }
-  writeFileSync(path.join(dir, 'index.html'), fillGamePage(withModulePreloads(indexHtml, build, files.filter(f => f !== 'cleo-embed.js')), { name: 'Embed Smoke', version: '1.0.0' }));
+  writeFileSync(path.join(dir, 'index.html'), fillAppPage(withModulePreloads(indexHtml, build, files.filter(f => f !== 'cleo-embed.js')), { name: 'Embed Smoke', version: '1.0.0' }));
   mkdirSync(path.join(dir, 'cleo'), { recursive: true });
   writeFileSync(path.join(dir, CLEO_LOGO_FILES.logo), readFileSync(path.join(BRAND, 'logo.png')));
   writeFileSync(path.join(dir, CLEO_LOGO_FILES.logoPixels), readFileSync(path.join(BRAND, 'logo-pixel.png')));
   writeFileSync(path.join(dir, CLEO_BRAND_FONT.font), readFileSync(path.join(BRAND, 'outfit.ttf')));
-  writeFileSync(path.join(dir, 'game.bin'), Buffer.from(packGameBin(data).buffer));
-  writeFileSync(path.join(dir, 'game.scripts.js'), `window.CLEO_GAME_SCRIPTS = { relay: ${RELAY} };\nwindow.CLEO_GAME_MODULES = {};\n`);
+  writeFileSync(path.join(dir, 'data.bin'), Buffer.from(packDataBin(data).buffer));
+  writeFileSync(path.join(dir, 'app.scripts.js'), `window.CLEO_APP_SCRIPTS = { relay: ${RELAY} };\nwindow.CLEO_APP_MODULES = {};\n`);
 
   mkdirSync(path.join(out, 'page'), { recursive: true });
-  writeFileSync(path.join(out, 'page', 'index.html'), hostPage(gameUrl));
+  writeFileSync(path.join(out, 'page', 'index.html'), hostPage(dataUrl));
   return { parts, files: files.length };
 }
 
-// vite-node runs this file as the script: <out> <gameUrl> <pageOrigin>
-const [out, gameUrl, pageOrigin, backend] = process.argv.slice(2);
-if (out && gameUrl && pageOrigin) console.log(JSON.stringify(writeEmbedSmoke(out, gameUrl, pageOrigin, backend === 'webgpu' || backend === 'webgl2' ? backend : undefined)));
+// vite-node runs this file as the script: <out> <dataUrl> <pageOrigin>
+const [out, dataUrl, pageOrigin, backend] = process.argv.slice(2);
+if (out && dataUrl && pageOrigin) console.log(JSON.stringify(writeEmbedSmoke(out, dataUrl, pageOrigin, backend === 'webgpu' || backend === 'webgl2' ? backend : undefined)));

@@ -4,7 +4,7 @@
 // is known before the application is: Studio opens its player windows at once, inside the click.
 //
 //   GET  /dev/endpoint   the HostEndpoint players join (fixed ports, the cached certificate's hash)
-//   POST /dev/play       body: game.bin (Play in window's pack). (Re)starts the host on it; answers its status.
+//   POST /dev/play       body: data.bin (Play in window's pack). (Re)starts the host on it; answers its status.
 //   GET  /dev/status     the running host's /status, or { state: 'idle' }
 //   POST /dev/stop       stops it
 //
@@ -62,9 +62,9 @@ export class DevHost {
         const settings = readSettings(['--wt-port', String(this.udpPort), '--ws-port', String(this.tcpPort), '--control-port', 'off'], {});
         const log = this._o.log ?? (() => {});
         const starting = HostApp.start(settings, {
-            certificate: this._o.certificate, game: { bin }, log,
+            certificate: this._o.certificate, app: { bin }, log,
             // A dev host's application ends when Studio says so, never on its own.
-            exit: () => log('info', 'the game\'s session ended'),
+            exit: () => log('info', 'the application\'s session ended'),
         });
         this._starting = starting;
         try { this.app = await starting; } finally { this._starting = null; }
@@ -106,7 +106,7 @@ export class DevHost {
                 const chunks: Buffer[] = [];
                 for await (const c of req) chunks.push(c as Buffer);
                 const bin = new Uint8Array(Buffer.concat(chunks));
-                if (bin.length < 16) return json(400, { error: 'the body must be a game.bin' });
+                if (bin.length < 16) return json(400, { error: 'the body must be a data.bin' });
                 const app = await this.play(bin);
                 return json(200, { endpoint: this.endpoint(), status: app.status() });
             }

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { Scene, Node } from 'cleo'
 import { buildScriptAsset, parseScriptVariables, saveFieldNames, type ScriptAsset } from '../src/utils/scripts'
 import { buildScriptGraphCtx } from '../src/utils/scriptGraph'
-import { injectSaveFields } from '../src/features/publish/buildGameData'
+import { injectSaveFields } from '../src/features/publish/buildAppData'
 import { reinstantiate } from '../src/utils/sceneResync'
 import { prepareNodeTypeChange } from '../src/utils/nodeTypeConversion'
 

@@ -23,7 +23,7 @@ const skin = (name: string): StoredSkin => ({
   nodeTransforms: [[0, ident()]],
 })
 
-/** What `buildMultiSceneGameData` does to each shipped animation. */
+/** What `buildMultiSceneAppData` does to each shipped animation. */
 const shipped = (animations: any[], rigs: any[]) =>
   animations.map(a => ({ ...a, sourceSkin: sourceSkinFor(a, rigs) }))
 
@@ -81,7 +81,7 @@ describe('the publish/player contract', () => {
     const shared = read('src', 'features', 'publish', 'sharedAnimations.ts')
     expect(shared).toContain('sourceSkinFor')
     expect(shared).toMatch(/sourceSkin:\s*sourceSkinFor/)
-    expect(read('src', 'features', 'publish', 'buildMultiSceneGameData.ts')).toContain('sharedAnimationData(src.libs)')
+    expect(read('src', 'features', 'publish', 'buildMultiSceneAppData.ts')).toContain('sharedAnimationData(src.libs)')
   })
 
   it('the player still retargets off sourceSkin', () => {
@@ -103,7 +103,7 @@ describe('the publish/player contract', () => {
    */
   it('the publish call site passes the rig library', () => {
     const menu = read('src', 'features', 'MenuBar.tsx')
-    const call = menu.slice(menu.indexOf('buildMultiSceneGameData({'))
+    const call = menu.slice(menu.indexOf('buildMultiSceneAppData({'))
     const start = call.indexOf('libs: {')
     const libs = call.slice(start, call.indexOf(String.fromCharCode(10), start))
     expect(libs).toContain('rigs')
@@ -115,7 +115,7 @@ describe('the publish/player contract', () => {
 // (`byModel[modelIdOf(node)]`). Publish therefore expands rig -> models at pack time, which is what keeps
 // the pack format and the player unchanged.
 describe('publishing a rig-owned clip list', () => {
-  /** What `buildMultiSceneGameData` does to build `modelAnimations`. */
+  /** What `buildMultiSceneAppData` does to build `modelAnimations`. */
   const expand = (models: any[], rigs: any[]) => {
     const rigClips = new Map(rigs.map(r => [r.id, r.animationIds ?? []]))
     const out: Record<string, string[]> = {}
@@ -162,7 +162,7 @@ describe('publishing a rig-owned clip list', () => {
 // build retargets with the automatic match the user explicitly fixed — visibly different from Studio,
 // with nothing logged. There is no unit test downstream of this that could notice.
 describe('publishing retarget corrections', () => {
-  const src = (file = 'buildMultiSceneGameData.ts') => readFileSync(
+  const src = (file = 'buildMultiSceneAppData.ts') => readFileSync(
     join(__dirname, '..', 'src', 'features', 'publish', file), 'utf-8',
   ).replace(/\r\n/g, '\n')
 
@@ -209,7 +209,7 @@ describe('publishing postures', () => {
   })
 
   it('reaches the game file, and the player adds it after the retarget', () => {
-    expect(readFileSync(join(__dirname, '..', 'src', 'features', 'publish', 'buildMultiSceneGameData.ts'), 'utf-8')).toContain('out.postures = postures')
+    expect(readFileSync(join(__dirname, '..', 'src', 'features', 'publish', 'buildMultiSceneAppData.ts'), 'utf-8')).toContain('out.postures = postures')
     const player = readFileSync(join(__dirname, '..', 'src', 'player', 'animations.ts'), 'utf-8')
     expect(player).toContain('data.postures')
     expect(player).toContain('applyPoseOffset')
@@ -225,7 +225,7 @@ describe('publishing shared poses', () => {
 
   const poses = [{ id: 'torch', name: 'Torch grip', bones: [{ name: 'RightArm', rotation: [0, 0, 0, 1] }] }]
 
-  /** What `buildMultiSceneGameData` does to each shipped animation, poses included. */
+  /** What `buildMultiSceneAppData` does to each shipped animation, poses included. */
   const shippedWithPoses = (animations: any[], rigs: any[], poseAssets: any[] = []) =>
     animations.map(a => {
       const rig = a.rigId ? rigs.find(r => r.id === a.rigId) : undefined

@@ -5,14 +5,14 @@ It is the tab after **Scene Elements** (**UI Elements** in UI mode), above the S
 palettes do: modes without them, such as an asset's tab or a script, leave it out. Play in Studio and Play in window
 save to the same place, the project's **Play saves**, and the list keeps up as the application saves.
 
-How an application saves is in [Saving and loading](../scripting/save-game.md). Which nodes take part is set on
+How an application saves is in [Saving and loading](../scripting/saves.md). Which nodes take part is set on
 each node's Save card (see [Node inspector](node-inspector.md#common-sections)).
 
 ## The list
 
 | Column | What it shows |
 |---|---|
-| **Slot** | The slot the application saved into (`SaveGame.save('auto')` saves into `auto`). |
+| **Slot** | The slot the application saved into (`Saves.save('auto')` saves into `auto`). |
 | **Label** | The caption the application gave the save, or the scene's name. |
 | **Scene** | The scene it was saved in, which is the one a load starts in. |
 | **Saved** | When it was written. |
@@ -41,5 +41,5 @@ The strip above the list, from the left:
 
 ## See also
 
-[Saving and loading](../scripting/save-game.md) · [Publishing](publishing.md#saves) ·
+[Saving and loading](../scripting/saves.md) · [Publishing](publishing.md#saves) ·
 [Interface](interface.md#every-panel)

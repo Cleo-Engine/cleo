@@ -72,7 +72,7 @@ To play a multiplayer application with friends on a server of your own:
    `npm run host -- --dev`) with two players or more.
 3. **Name the allocator**: Options › Project › NetSync › **Allocator** `https://play.example.com` (your domain).
 4. **Publish › Web**, then publish the host from the same build:
-   `npm run publish-host -- --game <the web build's folder> --out <folder>`.
+   `npm run publish-host -- --app <the web build's folder> --out <folder>`.
 5. **Deploy** the host folder on a VPS: [Hosting › One VPS, step by step](../reference/netsync-hosting.md#one-vps-step-by-step).
 6. **Play**: put the web build online and open it. Every player who opens it is sent to a session of the
    project's **Game mode**; add `?mode=…` to the address to choose another, and `?name=…` for a name.
@@ -80,7 +80,7 @@ To play a multiplayer application with friends on a server of your own:
 ## Publishing
 
 - **Publish › Web** builds the page players open (with Online play on, it asks the allocator for a host).
-- The host is published from the repository for now: `npm run publish-host -- --game <the web build's folder>
+- The host is published from the repository for now: `npm run publish-host -- --app <the web build's folder>
   --out <folder>` writes a folder with the built host, the same application, a Dockerfile and a template for each kind of
   hosting (one VPS with Docker or systemd, Kubernetes with Agones, Edgegap). Its README says which to start from,
   and [Hosting](../reference/netsync-hosting.md) explains the pieces and every setting.

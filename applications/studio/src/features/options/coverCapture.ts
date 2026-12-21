@@ -3,7 +3,7 @@ import { loadPaneState, paneCount } from '../viewportPanes/paneState'
 import { findCamera, mainCamera, paneCameraName } from '../viewportPanes/paneCameras'
 import { applyAdd, applyDelete, joinPath, KIND_EXT, SOURCE_FOLDER, uniquePath, type VfsIndex } from '../../utils/vfs'
 import { deleteTextures } from '../../utils/textureStore'
-import { textureSourceBlob } from '../publish/gameIcons'
+import { textureSourceBlob } from '../publish/appIcons'
 import type { TextureAsset } from '../../utils/textureAssets'
 import { encodeRgba } from '../../utils/encodeImage'
 

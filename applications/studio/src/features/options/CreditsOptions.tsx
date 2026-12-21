@@ -3,8 +3,8 @@ import { CheckCircleIcon, CopyIcon, Section, WarningIcon, cn } from '@cleo/app-k
 import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { OptionsPageBody } from '@cleo/app-kit/ui/OptionsShell'
 import { useCleoEngine } from '../EngineContext'
-import { useProjectName } from './PublishedGameOptions'
-import { resolveGameName } from './projectSettings'
+import { useProjectName } from './PublishingOptions'
+import { resolveAppName } from './projectSettings'
 import { creditLimits, creditsText, type SourceCredit } from '../assetSources/credits'
 import { licenseRestricts } from '../assetSources/licenseText'
 import { useSourceCredits } from '../assetSources/useSourceCredits'
@@ -19,7 +19,7 @@ export default function CreditsOptions() {
   const { projectSettings } = useCleoEngine()
   const projectName = useProjectName()
   const shipped = credits.filter(c => c.ships)
-  const text = useMemo(() => creditsText(credits, { name: resolveGameName(projectSettings, projectName) || 'Cleo Game' }),
+  const text = useMemo(() => creditsText(credits, { name: resolveAppName(projectSettings, projectName) || 'Cleo App' }),
     [credits, projectSettings, projectName])
 
   const copy = () => {

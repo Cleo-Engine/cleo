@@ -148,7 +148,7 @@ export class TextureManager {
     public get imageRevision(): number { return this._imageRevision; }
 
     /**
-     * What to keep of each texture after upload. A published application sets one, so a texture read from game.bin
+     * What to keep of each texture after upload. A published application sets one, so a texture read from data.bin
      * keeps neither its encoded bytes nor, unless `keep` says so, its decoded image; null (Studio's)
      * keeps both, as always.
      */
@@ -175,7 +175,7 @@ export class TextureManager {
      * overridden: nothing is flipped, and the chain is the file's. No pixels are kept: such a texture has no `data`
      * and no `source`; with a {@link setRetention} policy, {@link ensureImage} decodes its level 0 for a reader.
      *
-     * `bytes` may be a promise (a published application reading game.bin) when `index` says what the file is: the
+     * `bytes` may be a promise (a published application reading data.bin) when `index` says what the file is: the
      * texture is then registered and allocated at once, and filled when the bytes land.
      */
     public addCompressedTexture(bytes: Uint8Array | Promise<Uint8Array>, config?: TextureConfig, id?: string,
@@ -482,7 +482,7 @@ export class TextureManager {
     /**
      * Register a texture whose encoded image arrives as `blob` (or a promise of one) and is decoded and
      * uploaded when it does. Keeps no copy of the encoded bytes, so such a texture cannot be serialized: what a
-     * published application does with the textures it reads from game.bin. The id is usable at once, as with
+     * published application does with the textures it reads from data.bin. The id is usable at once, as with
      * {@link addTextureFromBytes}; `loaded` resolves true once the image is on the GPU (false if it never gets
      * there, the texture then being dropped). With a {@link setRetention} policy the decoded image is let go
      * after upload unless the policy keeps it.

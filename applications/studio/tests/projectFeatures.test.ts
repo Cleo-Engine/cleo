@@ -119,7 +119,7 @@ describe('the feature checklist', () => {
 
   it('weighs each feature from the player build', () => {
     const build: PlayerBuild = {
-      contract: 0, builtAt: '', entry: 'game.js', worker: 'w.js', core: ['game.js'], coreBytes: 1000,
+      contract: 0, builtAt: '', entry: 'app.js', worker: 'w.js', core: ['app.js'], coreBytes: 1000,
       features: { 'physics-rapier': { files: ['r.js'], bytes: 400, deps: [] } },
       shaders: { file: 'shaders.json', bytes: 0, modules: {
         'wgsl/ssr.wgsl': { bytes: 300, glslBytes: 100 },

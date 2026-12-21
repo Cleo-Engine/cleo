@@ -5,13 +5,13 @@
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { Data, Logger, type ElementModelNode, type UIButtonNode, type UIToggleNode } from 'cleo'
-import { openProject, type TestGame } from 'cleo/testing'
+import { openProject, type TestApp } from 'cleo/testing'
 import { dataReady } from '@tools/exampleKit/testKit'
 
 const MODELS = ['Duplex', 'Office', 'Institute', 'Dental Clinic', 'Digital Hub', 'Bridge']
 
 describe.skipIf(!dataReady())('the BIM Viewer', { timeout: 300_000 }, () => {
-  let game: TestGame
+  let game: TestApp
   const errors: string[] = []
   let spy: ReturnType<typeof vi.spyOn>
   const model = () => game.find<ElementModelNode>('Model')!

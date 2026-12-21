@@ -8,10 +8,10 @@ import { ACTIVE_TINT, DocScope, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui';
 import { useEventBus } from '../../EventBusContext';
 import { DeclaredSection } from '../../properties/DeclaredSections';
 import { useCleoEngine } from '../../EngineContext';
-import { uiAuthoring, useUIAuthoring } from '../../gameUi/uiAuthoring';
-import type { UIForcedState } from '../../gameUi/uiSync';
+import { uiAuthoring, useUIAuthoring } from '../../ui/uiAuthoring';
+import type { UIForcedState } from '../../ui/uiSync';
 import { SegmentedControl, Select } from '@cleo/app-kit/ui';
-import { lintText, MIN_READABLE_PX } from '../../gameUi/uiLint';
+import { lintText, MIN_READABLE_PX } from '../../ui/uiLint';
 import { VideoPicker, VideoPreview } from '../../video/VideoEditor';
 
 /**

@@ -89,7 +89,7 @@ export const HANDLER_STUBS: readonly HandlerStub[] = [
   { name: 'onSave', params: '', args: '', returns: ': unknown', receives: ALL,
     when: 'what a save keeps of this node, as plain data (it comes back to onRestore)',
     body: 'return undefined',
-    commented: 'Uncommenting makes saves (SaveGame, and the scene\'s memory between visits) capture this node.' },
+    commented: 'Uncommenting makes saves (Saves, and the scene\'s memory between visits) capture this node.' },
   { name: 'onRestore', params: 'data: unknown', args: 'data', returns: '', receives: ALL,
     when: 'a save restored this node; data is what onSave returned',
     commented: 'Goes with onSave above.' },

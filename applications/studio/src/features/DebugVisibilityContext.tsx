@@ -4,7 +4,7 @@ import { createContext, useContext } from 'react';
  * Per-category visibility of the viewport's debug/helper overlays, split into an independent EDITOR
  * channel (authoring) and RUNTIME channel (in-Studio Play). The state lives in EngineProvider; the
  * reconcilers read it via a ref, and toggling emits DEBUG_VISIBILITY_CHANGED so they re-run.
- * Every helper is an `__editor__`/`__debug__`-named node, which buildGameData strips from any build.
+ * Every helper is an `__editor__`/`__debug__`-named node, which buildAppData strips from any build.
  */
 
 export type DebugCategory =
@@ -20,7 +20,7 @@ export type DebugCategory =
   | 'tileCollision'
   | 'lightOccluders'
   | 'particles'
-  | 'gameUi'
+  | 'ui'
   | 'grid';
 
 export type DebugChannel = 'editor' | 'runtime';
@@ -89,7 +89,7 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   { key: 'particles', label: 'Preview particles', runtimeAvailable: false },
   // The application's UI nodes over the viewport. Off while authoring the scene, where a HUD only hides the world
   // being edited; always on in UI mode (the subject there) and in Play (the application draws its own UI).
-  { key: 'gameUi', label: 'UI', runtimeAvailable: false },
+  { key: 'ui', label: 'UI', runtimeAvailable: false },
   // Runtime-capable even though the grid is renderer chrome rather than a scene node: EngineContext's
   // reconcile asserts `setGridVisible` from whichever channel is in force, so Play honours this switch.
   { key: 'grid', label: 'Reference grid', runtimeAvailable: true },

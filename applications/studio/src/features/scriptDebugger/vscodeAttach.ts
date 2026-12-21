@@ -1,7 +1,7 @@
 // Debugging from VS Code (Options ▸ Studio ▸ Scripts ▸ Debug scripts with ▸ VS Code; desktop only).
 //
 // The desktop app serves a debug port that offers only the application windows (app-kit/desktop/debugPort.js), and
-// VS Code's JavaScript debugger attaches there with the workspace's "Attach to the Cleo game" configuration
+// VS Code's JavaScript debugger attaches there with the workspace's "Attach to the Cleo app" configuration
 // (scriptWorkspace/scaffold.ts launchConfiguration). An application window has one debugger connection, so while VS
 // Code is chosen Cleo's own debugger stays off: this module turns the port on and off with the preference and
 // keeps what Studio must know — is VS Code connected, has it got its breakpoints in on a new application, does

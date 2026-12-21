@@ -725,7 +725,7 @@ import "./core/properties/assetKinds";
 // @onAction, @attribute, @save, …) are 'cleo/decorators' (./decorators.ts), registered at the end of this file.
 export { applyScriptDecorators, scriptMembersOf, membersOfNode, SCRIPT_METADATA } from "./core/scripting/decorators";
 export type { ScriptMember, LoweredMember } from "./core/scripting/decorators";
-export { GameEvents } from "./core/scripting/scriptEvents";
+export { AppEvents } from "./core/scripting/scriptEvents";
 // The event system (src/core/events, docs/scripting/events.md): channels on a hub, sync / async / deferred, events at nodes.
 export {
     Events, EventChannel, CleoEvent, Emitter, Subject, ValueSubject, ChannelEmitter,
@@ -740,7 +740,7 @@ export type {
 export { observableOf } from "./core/scene/nodes/nodeScripting";
 export type { AnimationEventInfo, AnimationStateEventInfo } from "./animation/animator";
 export { lowerScriptDecorators, decoratorSiteAt, type DecoratorSite } from "./core/scripting/scriptDecoratorLowering";
-export { App, Net, setGameHost, setMovieRender, type MovieRenderInfo } from "./core/app";
+export { App, Net, setAppHost, setMovieRender, type MovieRenderInfo } from "./core/app";
 export { NodeNet } from "./core/net/sceneNet";
 export type { NetCallOptions, NetCallTarget, NetEventTarget, SceneNet } from "./core/net/sceneNet";
 export { TimeDilation, type DilateOptions } from "./core/timeDilation";
@@ -748,7 +748,7 @@ export { showLoadingOverlay, nextFrame, whenFramesSmooth } from "./core/loadingO
 export type { LoadingOverlay, LoadingOverlayOptions } from "./core/loadingOverlay";
 // Loading screens and intro cards: LoadingScreen and Splash for scripts; the rest for the hosts (player, Studio).
 export {
-    LoadingScreen, openScreen, setGameIdentity, gameIdentity, setBaseScreenStyle, setScreenAssets, screenAssets,
+    LoadingScreen, openScreen, setAppIdentity, appIdentity, setBaseScreenStyle, setScreenAssets, screenAssets,
     setImageResolver, resetScreens, resolveImageRef, resolveLook, lookSignature, steadyView, ensureScreenStyles,
 } from "./core/screens/loadingScreen";
 export type {
@@ -757,12 +757,12 @@ export type {
 export { Splash, CardTimeline, setBaseStartCards, startCards, madeWithCleoCard, SPLASH_DEFAULT_SECONDS, SPLASH_DEFAULT_FADE } from "./core/screens/splash";
 export type { SplashCard, SplashPlayOptions, CardFrame } from "./core/screens/splash";
 export {
-    cleoScreenCss, cleoScreenMarkup, cleoScreenRootHtml, lookFromStyle, gameSubtitle, CLEO_LOOK_DEFAULTS, cleoFontFace,
+    cleoScreenCss, cleoScreenMarkup, cleoScreenRootHtml, lookFromStyle, appSubtitle, CLEO_LOOK_DEFAULTS, cleoFontFace,
     CLEO_BRAND_FONT_FAMILY,
 } from "./core/screens/cleoLook";
 export type { ResolvedScreenLook, LookStyle } from "./core/screens/cleoLook";
-export type { GameHost, LoadProgressListener, LoadSceneOptions, PreloadSceneOptions, PreparedScene } from "./core/app";
-// Saving and loading application state: `SaveGame` for scripts; the store and runtime-scene parse for hosts.
+export type { AppHost, LoadProgressListener, LoadSceneOptions, PreloadSceneOptions, PreparedScene } from "./core/app";
+// Saving and loading application state: `Saves` for scripts; the store and runtime-scene parse for hosts.
 export * from "./core/save";
 export type { NodeSaveInfo } from "./core/scene/nodes/node";
 export type { SceneSaveState } from "./core/scene/scene";

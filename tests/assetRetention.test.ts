@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest
 
 /**
  * What a published application keeps of a texture or a sound once the engine has it (TextureManager.setRetention,
- * addTextureFromBlob, ensureImage; Sound's `retainSource`). A published application reads each from game.bin and
+ * addTextureFromBlob, ensureImage; Sound's `retainSource`). A published application reads each from data.bin and
  * should keep neither its encoded bytes nor, for a texture nothing reads afterwards, its decoded image —
  * while Studio, which sets no retention, keeps everything it always kept (it saves, publishes and
  * previews from it). Both directions fail quietly: a leak is just memory, and an image released that a
@@ -94,7 +94,7 @@ afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const tm = () => TextureManager.Instance;
 
-describe('textures read from game.bin', () => {
+describe('textures read from data.bin', () => {
   it('keep their image and its URL with no retention (Studio), and never their encoded bytes', async () => {
     const { id, loaded } = tm().addTextureFromBlob(image(8, 8), undefined, nextId());
     expect(tm().getTexture(id)).toBeDefined(); // usable at once
@@ -236,7 +236,7 @@ describe('textures read from a File (Studio imports)', () => {
   });
 });
 
-describe('sounds read from game.bin', () => {
+describe('sounds read from data.bin', () => {
   it('keep no bytes and let the blob URL go once howler has decoded it', async () => {
     const sound = new Sound('s1', new Blob(['ogg']), 'audio/ogg', { ...DEFAULT_SOUND_SETTINGS, preload: true }, null, { retainSource: false });
     expect(sound.source).toBeNull();

@@ -1063,7 +1063,7 @@ const buttonOf = (name: string, label: string): UIButtonNode => {
  */
 export function menuScreenPreset(): UIRootNode {
   const root = new UIRootNode('Menu', 'screen')
-  root.pausesGame = true
+  root.pausesApp = true
   root.closeOnCancel = true
   root.initialFocus = 'Resume'
   root.visible = false

@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { CLEO_LOOK_DEFAULTS, Splash, gameSubtitle, openScreen, startCards } from 'cleo'
+import { CLEO_LOOK_DEFAULTS, Splash, appSubtitle, openScreen, startCards } from 'cleo'
 import { Button, ColorInput, Field, Hint, NumberInput, Section, Select, TextInput, Toggle, colorToHex, cn } from '@cleo/app-kit/ui'
 import { OPTION_LABEL } from '@cleo/app-kit/ui/OptionsShell'
 import { CloseIcon, Glyph, PlayIcon } from '@cleo/app-kit/ui/icons'
 import { useCleoEngine } from '../EngineContext'
 import TextureSlotPicker from '../texture/TextureSlotPicker'
-import { installGameScreens } from '../loading/gameScreens'
+import { installAppScreens } from '../loading/appScreens'
 import {
-  resolveGameName, splashOf, type ProjectSplashSettings, type SplashCardSetting,
+  resolveAppName, splashOf, type ProjectSplashSettings, type SplashCardSetting,
 } from './projectSettings'
 
 // Options ▸ Project ▸ Publishing ▸ Splash and loading: how the application's loading screens look (the
@@ -26,7 +26,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
     const current = splashOf(prev)
     return { ...prev, splash: { ...current, cards: current.cards.map((c, k) => (k === i ? { ...c, ...patch } : c)) } }
   })
-  const game = { name: resolveGameName(projectSettings, projectName) || 'Cleo Game', version: projectSettings.identity.version }
+  const app = { name: resolveAppName(projectSettings, projectName) || 'Cleo App', version: projectSettings.identity.version }
 
   // The startup script: any script of the project's with a path (an import needs one), by that path.
   const scripts = scriptAssets
@@ -39,7 +39,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
     if (previewing) return
     setPreviewing(true)
     try {
-      installGameScreens(projectSettings, game, textures)
+      installAppScreens(projectSettings, app, textures)
       const view = openScreen('startup', {}, document.body)
       const stages = ['Loading the engine', 'Compiling shaders', 'Loading textures', 'Building the scene', 'Starting']
       const from = performance.now()
@@ -65,7 +65,7 @@ export default function SplashOptions({ projectName }: { projectName: string }) 
         <TextInput value={sp.title} placeholder={CLEO_LOOK_DEFAULTS.title} maxLength={80} onChange={v => set({ title: v })} />
       </Field>
       <Field label='Subtitle' labelClassName={OPTION_LABEL}>
-        <TextInput value={sp.subtitle} placeholder={gameSubtitle(game)} maxLength={120} onChange={v => set({ subtitle: v })} />
+        <TextInput value={sp.subtitle} placeholder={appSubtitle(app)} maxLength={120} onChange={v => set({ subtitle: v })} />
       </Field>
       <Field label='Background' labelClassName={OPTION_LABEL} as='div'>
         <ColorSetting value={sp.background} fallback={CLEO_LOOK_DEFAULTS.background} onChange={v => set({ background: v })} />

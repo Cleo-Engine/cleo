@@ -322,7 +322,7 @@ export class CleoEngine {
     // whole gap is charged to the first frame's delta.
     this._lastTimestamp = performance.now();
     // The closure identifies this chain even after a detach/attach inside a frame.
-    const loop = () => this._gameLoop(loop);
+    const loop = () => this._appLoop(loop);
     this._loop = loop;
     loop();
   }
@@ -416,7 +416,7 @@ export class CleoEngine {
     if (gpu && !renderer) this._cleanup(() => releaseDevice(gpu));
   }
 
-  private _gameLoop(loop: () => void): void {
+  private _appLoop(loop: () => void): void {
     if (this._loopDetached || !this._ready || this._loop !== loop) return;
     this._rafHandle = null;
     try {

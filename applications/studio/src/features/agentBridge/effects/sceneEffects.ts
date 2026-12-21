@@ -63,7 +63,7 @@ function inScope(scene: Scene, touched: readonly Node[]): Node[] {
 }
 
 /** The camera the application starts with: the first active camera of the scene's own (user) nodes, breadth first. */
-export function gameCamera(scene: Scene, dimension: '2D' | '3D'): Node | null {
+export function appCamera(scene: Scene, dimension: '2D' | '3D'): Node | null {
   const want = dimension === '2D' ? 'camera2D' : 'camera'
   let level: Node[] = [scene.root]
   while (level.length) {
@@ -165,7 +165,7 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
   if (dimension === '3D') {
     const visual = nodes.filter(n => has3DBounds(n) && n.visible !== false)
     if (visual.length) {
-      const cam = gameCamera(scene, '3D')
+      const cam = appCamera(scene, '3D')
       if (!cam) {
         let spawn = false
         walkUserNodes(scene.root, c => { if (c.nodeType === 'startPoint') spawn = true })
@@ -174,7 +174,7 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
         const unseen = input.touched.filter(t => visual.includes(t) || walkSome(t, c => visual.includes(c)))
           .filter(t => { const b = subtreeBounds(t); return !!b && outOfView(cam as any, b) })
         if (unseen.length) {
-          out.push(note(`The application camera (${path(cam)}) does not see ${unseen.slice(0, 3).map(path).join(', ')}${unseen.length > 3 ? ` and ${unseen.length - 3} more` : ''} where it starts. capture {"camera":"game"} shows its view.`))
+          out.push(note(`The application camera (${path(cam)}) does not see ${unseen.slice(0, 3).map(path).join(', ')}${unseen.length > 3 ? ` and ${unseen.length - 3} more` : ''} where it starts. capture {"camera":"app"} shows its view.`))
         }
       }
       // Lighting: meshes and nothing to light them but the environment.

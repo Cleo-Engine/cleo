@@ -1172,7 +1172,7 @@ export class Scene {
      * pushed in the same pass so both ends of every spatial relationship are sampled at one instant —
      * split across two passes, a fast pan smears the stereo image.
      */
-    private _updateAudio(gamePaused: boolean): void {
+    private _updateAudio(appPaused: boolean): void {
         // The listener first: the reverb zones, the environment and occlusion are all worked out from where it is.
         // The camera looks down its own +Z (see CameraNode.update, which aims `eye` that way), and its up axis is the
         // Y column of its world orientation.
@@ -1183,11 +1183,11 @@ export class Scene {
         }
         // Always, sound nodes or not, and in Studio's authoring scene too (a sample previewed there still ducks music):
         // the mixer, the environment, music and dialogue have work of their own every frame.
-        AudioManager.Instance.frame(gamePaused && this._soundsEnabled, this);
+        AudioManager.Instance.frame(appPaused && this._soundsEnabled, this);
         if (!this._soundsEnabled) return;
         // Music keeps its own clock: its sections, beats and events, sound nodes or not.
-        for (const music of this.musics) music.frame(gamePaused);
-        for (const dialogue of this.dialogues) dialogue.frame(gamePaused);
+        for (const music of this.musics) music.frame(appPaused);
+        for (const dialogue of this.dialogues) dialogue.frame(appPaused);
         const sounds = this.sounds;
         if (sounds.size === 0) return;
 

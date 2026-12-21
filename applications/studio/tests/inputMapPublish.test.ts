@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_INPUT_MAP, Scene, cloneInputMap, isDefaultInputMap, parseInputMap } from 'cleo';
 import type { InputMap } from 'cleo';
-import { buildGameData } from '../src/features/publish/buildGameData';
+import { buildAppData } from '../src/features/publish/buildAppData';
 
 // Bindings have to survive the whole round trip — editor → IndexedDB → published bin → player — and the
 // way that fails is silent: an application that boots and simply does not respond to anything, with nothing on
@@ -26,24 +26,24 @@ function edited(): InputMap {
     return map;
 }
 
-describe('buildGameData writes config.input', () => {
+describe('buildAppData writes config.input', () => {
     it('carries an authored map into the build', async () => {
-        const json = await buildGameData({ ...emptySources(), input: edited() });
+        const json = await buildAppData({ ...emptySources(), input: edited() });
         expect(json.config?.input).toBeDefined();
         expect(json.config.input.maps[0].actions[0].bindings[0].source)
             .toEqual({ device: 'key', code: 'KeyI' });
     });
 
     it('writes NOTHING for an untouched project', async () => {
-        const untouched = await buildGameData({ ...emptySources(), input: cloneInputMap(DEFAULT_INPUT_MAP) });
+        const untouched = await buildAppData({ ...emptySources(), input: cloneInputMap(DEFAULT_INPUT_MAP) });
         expect(untouched.config).toBeUndefined();
 
-        const absent = await buildGameData(emptySources());
+        const absent = await buildAppData(emptySources());
         expect(absent.config).toBeUndefined();
     });
 
     it('survives the JSON round trip a published bin puts it through', async () => {
-        const json = await buildGameData({ ...emptySources(), input: edited() });
+        const json = await buildAppData({ ...emptySources(), input: edited() });
         const reloaded = parseInputMap(JSON.parse(JSON.stringify(json.config.input)));
         expect(reloaded).toEqual(edited());
         expect(isDefaultInputMap(reloaded)).toBe(false);
@@ -52,12 +52,12 @@ describe('buildGameData writes config.input', () => {
     it('reads a missing block as the shipped defaults, not as "no bindings"', async () => {
         // How an older build's bin degrades: the player calls setMap(data?.config?.input) either way, and
         // an application with no bindings at all would look broken rather than merely un-customized.
-        const absent = await buildGameData(emptySources());
+        const absent = await buildAppData(emptySources());
         expect(parseInputMap(absent.config?.input)).toEqual(DEFAULT_INPUT_MAP);
     });
 
     it('keeps the render settings and the input map in the same config block', async () => {
-        const json = await buildGameData({
+        const json = await buildAppData({
             ...emptySources(),
             input: edited(),
             settings: { clearColor: [0, 0, 0, 1] } as any,

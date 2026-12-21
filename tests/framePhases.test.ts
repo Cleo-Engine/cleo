@@ -32,7 +32,7 @@ describe('frame order', () => {
         vi.spyOn(camera, 'lateUpdate').mockImplementation(() => { trace.push('camera'); });
         scene.addLateUpdate(() => trace.push('late'));
         player.onUpdate = () => { trace.push('player'); engine.timeScale = 0.5; };
-        const offGame = Events.on('frame-test', () => { trace.push('game'); });
+        const offApp = Events.on('frame-test', () => { trace.push('game'); });
         const offState = Events.on('engine:frame-test', () => { trace.push('state'); });
         engine.onUpdate = (_, time) => { trace.push('app ' + time); };
         try {
@@ -60,7 +60,7 @@ describe('frame order', () => {
             engine.stepFrame(0.25);
             expect(trace).toEqual(['input 0.25', 'physics 0.25', 'app 1000', 'end']);
         } finally {
-            offGame();
+            offApp();
             offState();
             engine.releaseScene();
             scene.dispose();

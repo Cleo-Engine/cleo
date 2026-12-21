@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Node } from '../src/core/scene/nodes/node';
 import { Scene } from '../src/core/scene/scene';
 import { attachScriptFactory, routeTrigger } from '../src/core/scene/nodes/nodeScripting';
-import { GameEvents } from '../src/core/scripting/scriptEvents';
+import { AppEvents } from '../src/core/scripting/scriptEvents';
 import { buildFactoryBody, compileScript, listScriptImports, resolveScriptModule } from '../src/core/scripting/scriptRuntime';
 import { lowerScriptDecorators } from '../src/core/scripting/scriptDecoratorLowering';
 import { child, find, onAction, save, options, attribute, scriptMembersOf, membersOfNode } from '../src/core/scripting/decorators';
@@ -489,21 +489,21 @@ describe('@onEvent, @every, @onEnter / @onExit', () => {
               got = []
               @onEvent('Hurt') hurt(p) { this.got.push(p) }
             }`);
-        GameEvents.emit('Hurt', 3);
+        AppEvents.emit('Hurt', 3);
         expect(node.got).toEqual([3]);
         node.despawn();
-        GameEvents.emit('Hurt', 4);
+        AppEvents.emit('Hurt', 4);
         expect(node.got).toEqual([3]);          // asleep: not called
         node.spawn();
-        GameEvents.emit('Hurt', 5);
+        AppEvents.emit('Hurt', 5);
         expect(node.got).toEqual([3, 5]);       // awake again: listening again
         node.scene.remove?.(node);
         node.parent?.removeChild?.(node);
-        GameEvents.emit('Hurt', 6);
+        AppEvents.emit('Hurt', 6);
         expect(node.got.includes(6)).toBe(false);
     });
 
-    it('@every runs on the period, in unpaused game time, and stops on despawn', () => {
+    it('@every runs on the period, in unpaused application time, and stops on despawn', () => {
         const node = scripted(`
             import { Node } from 'cleo'
             import { every } from 'cleo/decorators'

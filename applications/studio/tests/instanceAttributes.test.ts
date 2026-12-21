@@ -4,7 +4,7 @@ import { resyncScene } from '../src/utils/sceneResync'
 import { instantiateTemplate, TEMPLATE_ID_VAR, type Template } from '../src/utils/templates'
 import { isOverridden, setFieldOverride } from '../src/utils/templateOverrides'
 import { buildScriptAsset, SCRIPT_ID_VAR, seedScriptFields } from '../src/utils/scripts'
-import { buildGameData } from '../src/features/publish/buildGameData'
+import { buildAppData } from '../src/features/publish/buildAppData'
 
 // A template's script attributes are edited PER INSTANCE: two diamonds placed from one Diamond template, one
 // worth 2. The Behaviors panel writes the node's value and records it as that instance's override; a rebuild
@@ -69,7 +69,7 @@ for (const onChild of [false, true]) {
         expect(scriptedIn(other).kind).toBe('gem')
 
         // Play: each instance carries its own value into the application.
-        const json = await buildGameData({ scene, scripts, scriptAssets: [pickup as any] })
+        const json = await buildAppData({ scene, scripts, scriptAssets: [pickup as any] })
         const amounts: number[] = []
         const visit = (n: any) => { if (n.scriptVars?.amount !== undefined) amounts.push(n.scriptVars.amount); (n.children ?? []).forEach(visit) }
         visit(json.scene)

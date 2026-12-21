@@ -428,7 +428,7 @@ export class Node {
   public onDespawn(): void {}
 
   /**
-   * Called when the application is saved (`SaveGame.save`) and when the player leaves this node's scene: return
+   * Called when the application is saved (`Saves.save`) and when the player leaves this node's scene: return
    * whatever this node needs back later, as plain data (numbers, strings, booleans, arrays, plain objects,
    * other nodes). It comes back to {@link onRestore}. Implementing it makes the node take part in saves.
    *
@@ -1351,7 +1351,7 @@ export class Node {
       Node._parseScript(node, json.script, typeof json.scriptPath === 'string' ? json.scriptPath : undefined);
     else {
       // No-eval (published) path: the source was stripped at publish time and lives as a real function in
-      // game.scripts.js. `__sourceId` is the template's original id, the key those factories use.
+      // app.scripts.js. `__sourceId` is the template's original id, the key those factories use.
       const factory = resolveNodeScript(json.__sourceId ?? json.id);
       if (factory) {
         try { attachScriptFactory(node, factory); }
@@ -1638,7 +1638,7 @@ export class Node {
   }
 
   /**
-   * Whether this node is SAVED: a save (`SaveGame.save`), and the scene's memory when the player leaves and
+   * Whether this node is SAVED: a save (`Saves.save`), and the scene's memory when the player leaves and
    * comes back, keep its local transform, whether it is spawned, its body's velocity and its node variables,
    * and remember it if it is removed. A Saved node instantiated from a template comes back after a load.
    * Off by default; the inspector's Save card sets it. Script fields tagged `@save` and an {@link onSave}

@@ -7,7 +7,7 @@ export * from "./cleoCore";
 // application loads each feature as a chunk of its own; the full engine has them all, and installs them all below.
 export * from "./modules/sequencer/api";
 export * from "./modules/ai/api";
-export * from "./modules/gameUi/api";
+export * from "./modules/ui/api";
 export * from "./modules/landscape/api";
 export * from "./modules/instancing/api";
 export * from "./modules/weather/api";
@@ -37,8 +37,8 @@ export type { RenderSettings } from "./cleoCore";
 export * from "./properties";
 
 // A published application's page with its splash written in (Studio's Publish; the player's build fills the defaults).
-export { fillGamePage, gamePageSplash, hasSplashRegions, CLEO_LOGO_FILES, CLEO_BRAND_FONT } from "./core/screens/cleoPage";
-export type { GamePageInfo, GamePageCard } from "./core/screens/cleoPage";
+export { fillAppPage, appPageSplash, hasSplashRegions, CLEO_LOGO_FILES, CLEO_BRAND_FONT } from "./core/screens/cleoPage";
+export type { AppPageInfo, AppPageCard } from "./core/screens/cleoPage";
 export { Loader, uniqueTextureId } from "./graphics/loader";
 export type { TextureLoadReport, UnresolvedTexture } from "./graphics/loader";
 // The pure (no DOM, no GL) half of model import, so Studio can run it inside a Web Worker.

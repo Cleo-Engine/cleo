@@ -25,7 +25,7 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [UI](ui.md) | Building and updating interfaces from code |
 | [Scene and app](scene-and-app.md) | Spawning, templates, switching scenes, the event bus |
 | [Loading screens](loading-screens.md) | The start-up splash and scene loading screens, restyled or your own; intro cards; the startup script |
-| [Saving and loading](save-game.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
+| [Saving and loading](saves.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
 | [Multiplayer](multiplayer.md) | `this.net`, `@synced` fields, `@netcall` methods, `Net.emit`, `App.random`: scripts in a multiplayer application |
 | [Live data](data.md) | `Data`: the application's data sources, their latest readings, each new one as it arrives |
 | [Embedding](embedding.md) | A web page that embeds the application and drives it: `cleo-embed.js`, the `page` event channel |

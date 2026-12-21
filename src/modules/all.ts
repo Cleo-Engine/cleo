@@ -4,7 +4,7 @@
 import { installDefaultFeatures } from "../core/features/registry";
 import sequencer from "./sequencer/index";
 import ai from "./ai/index";
-import gameUi from "./gameUi/index";
+import ui from "./ui/index";
 import landscape from "./landscape/index";
 import instancing from "./instancing/index";
 import weather from "./weather/index";
@@ -28,6 +28,6 @@ import volumeScans from "./volumeScans/index";
 import video from "./video/index";
 
 /** The feature modules, in a stable order (installDefaultFeatures puts dependencies first). */
-export const ALL_FEATURE_MODULES = [sequencer, water, cloth, decals, fluids, volumetricClouds, gi, volumetricFog, world2d, physics2d, particles, weather, instancing, landscape, gameUi, ai, vehicles, joints, data, elements, pointClouds, splats, volumeScans, video];
+export const ALL_FEATURE_MODULES = [sequencer, water, cloth, decals, fluids, volumetricClouds, gi, volumetricFog, world2d, physics2d, particles, weather, instancing, landscape, ui, ai, vehicles, joints, data, elements, pointClouds, splats, volumeScans, video];
 
 installDefaultFeatures(ALL_FEATURE_MODULES);

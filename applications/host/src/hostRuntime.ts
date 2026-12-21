@@ -1,28 +1,28 @@
-// The application a dedicated host runs (docs/design/netsync.md §7): a published application (game.bin), loaded the way
-// the browser player loads it (applications/studio/src/player/gameContent.ts) onto a headless engine — no renderer,
+// The application a dedicated host runs (docs/design/netsync.md §7): a published application (data.bin), loaded the way
+// the browser player loads it (applications/studio/src/player/appContent.ts) onto a headless engine — no renderer,
 // no audio, no DOM — and stepped at a fixed tick rate.
 //
 // What the player does and the host leaves out: textures, sounds, the renderer and its settings, the UI layer,
 // touch controls, the window title, the shader library. What the host does that the player does not: it owns
 // time (FixedTicker, deadline-driven), keeps per-tick timings, and never waits on a frame.
 
-import { bringAutoloads, CleoEngine, GiBakeRegistry, Logger, InputSystem, restrictFeatures, setAbsentFeatureNames, setGameHost, setSaveStore, createMemorySaveStore, setScriptProvider, setScriptModuleProvider, resetScriptModules, setDataSourceConfig } from 'cleo';
+import { bringAutoloads, CleoEngine, GiBakeRegistry, Logger, InputSystem, restrictFeatures, setAbsentFeatureNames, setAppHost, setSaveStore, createMemorySaveStore, setScriptProvider, setScriptModuleProvider, resetScriptModules, setDataSourceConfig } from 'cleo';
 import type { Scene } from 'cleo';
 import { FixedTicker, realScheduler, type Scheduler } from '../../../src/netsync';
-import { bufferSource, packsSource } from '../../studio/src/player/gameSource';
-import { readGameHeader } from '../../studio/src/player/unpack';
-import { buildGameScene, installGameContent, type GameContentSource } from '../../studio/src/player/gameContent';
+import { bufferSource, packsSource } from '../../studio/src/player/dataBinSource';
+import { readDataHeader } from '../../studio/src/player/unpack';
+import { buildAppScene, installAppContent, type AppContentSource } from '../../studio/src/player/appContent';
 import { PLAYER_CONTRACT } from '../../studio/src/features/publish/pack';
 
 /**
- * A published application, as files: game.bin, the pack files beside it when it keeps its data in packs (a packed
- * game.bin, layout version 3: `packs/<hash>.bin`), and, when its scripts were extracted at publish, game.scripts.js.
+ * A published application, as files: data.bin, the pack files beside it when it keeps its data in packs (a packed
+ * data.bin, layout version 3: `packs/<hash>.bin`), and, when its scripts were extracted at publish, app.scripts.js.
  */
-export interface HostGameFiles {
+export interface HostAppFiles {
     bin: ArrayBuffer | Uint8Array;
-    /** Each pack file by its path beside game.bin (`packs/<hash>.bin`), or what reads one. */
+    /** Each pack file by its path beside data.bin (`packs/<hash>.bin`), or what reads one. */
     packs?: ReadonlyMap<string, Uint8Array> | ((file: string) => Uint8Array);
-    /** The text of game.scripts.js. Absent for a pack that kept its scripts in the scenes (Play in window). */
+    /** The text of app.scripts.js. Absent for a pack that kept its scripts in the scenes (Play in window). */
     scripts?: string;
 }
 
@@ -82,7 +82,7 @@ export class HostRuntime {
 
     private constructor(
         public readonly engine: CleoEngine,
-        private readonly _content: GameContentSource,
+        private readonly _content: AppContentSource,
         public readonly tickRate: number,
         scheduler: Scheduler,
     ) {
@@ -90,17 +90,17 @@ export class HostRuntime {
     }
 
     /** Load a published application onto a headless engine and start its entry scene (not ticking yet: see {@link start}). */
-    public static async open(files: HostGameFiles, options: HostRuntimeOptions = {}): Promise<HostRuntime> {
+    public static async open(files: HostAppFiles, options: HostRuntimeOptions = {}): Promise<HostRuntime> {
         Logger.setEnabled(!!options.logging);
         const bytes = files.bin instanceof Uint8Array ? files.bin : new Uint8Array(files.bin);
         const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
         const source = bufferSource(buffer);
         const packOf = (file: string): Uint8Array => {
             const bytes = typeof files.packs === 'function' ? files.packs(file) : files.packs?.get(file);
-            if (!bytes) throw new Error(`The application's pack file ${file} is missing: copy the packs/ folder beside game.bin.`);
+            if (!bytes) throw new Error(`The application's pack file ${file} is missing: copy the packs/ folder beside data.bin.`);
             return bytes;
         };
-        const header = await readGameHeader(source, null, {
+        const header = await readDataHeader(source, null, {
             openPacks: packs => packsSource(packs, pack => {
                 const bytes = packOf(pack.file);
                 return bufferSource(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, false);
@@ -108,7 +108,7 @@ export class HostRuntime {
         });
         const data = header.manifest as any;
         if (typeof data.contract === 'number' && data.contract > PLAYER_CONTRACT) {
-            throw new Error(`This game was published for game format v${data.contract}; this host understands v${PLAYER_CONTRACT}.`);
+            throw new Error(`This application was published for player contract v${data.contract}; this host understands v${PLAYER_CONTRACT}.`);
         }
 
         // The engine's optional features the application was built with, and the names of the ones it went without.
@@ -122,7 +122,7 @@ export class HostRuntime {
         delete physics.worker;
         const engine = new CleoEngine({ headless: true, physics, runtime: data.config?.runtime ?? {} });
         // Saves made on the host stay in memory (a host's application state is the session, not a save slot).
-        setSaveStore(createMemorySaveStore(), { gameVersion: typeof data.config?.saves?.version === 'number' ? data.config.saves.version : 0 });
+        setSaveStore(createMemorySaveStore(), { appVersion: typeof data.config?.saves?.version === 'number' ? data.config.saves.version : 0 });
         await engine.initialize();
         // Scripts may read actions; on the host nothing is ever pressed (remote players' input arrives in phase 4).
         InputSystem.instance.setMap(data.config?.input);
@@ -131,18 +131,18 @@ export class HostRuntime {
 
         // A new application: no script module evaluated for an application this process ran before may carry over.
         resetScriptModules();
-        const content: GameContentSource = { source: header.source, header, claimed: new Set() };
+        const content: AppContentSource = { source: header.source, header, claimed: new Set() };
         const runtime = new HostRuntime(engine, content, tickRate, options.scheduler ?? realScheduler);
         // A host has no camera: the application's simulation range is measured from the players' characters instead,
         // so a crate far from every player rests frozen (none connected: nothing freezes).
         engine.physics.simulationOrigins = () => runtime.focusPoints?.() ?? [];
         if (options.aiDetail) runtime._aiDetail = { ...options.aiDetail };
         runtime._animationLod = options.animationLod !== false;
-        runtime._permanentBakes = await installGameContent(content);
+        runtime._permanentBakes = await installAppContent(content);
         runtime._installScripts(files.scripts);
 
         const table = data.scenes ?? {};
-        setGameHost({
+        setAppHost({
             loadScene: (nameOrId: string) => {
                 const id = runtime._resolve(nameOrId);
                 if (!id) { Logger.warn(`loadScene: unknown scene "${nameOrId}"`, 'Host'); return; }
@@ -178,7 +178,7 @@ export class HostRuntime {
     /** Switch to the scene named (or with the id) `nameOrId`, as App.loadScene does: from its authored state. */
     public async loadScene(nameOrId: string): Promise<void> {
         const id = this._resolve(nameOrId);
-        if (!id) throw new Error(`The game has no scene "${nameOrId}".`);
+        if (!id) throw new Error(`The application has no scene "${nameOrId}".`);
         this.engine.physics.clear();
         await this._startScene(id);
     }
@@ -217,7 +217,7 @@ export class HostRuntime {
         if (this._lifetime.signal.aborted) return;
         this._lifetime.abort();
         this.stop();
-        setGameHost(null);
+        setAppHost(null);
         this.engine.shutdown();
     }
 
@@ -260,12 +260,12 @@ export class HostRuntime {
     private _sceneBakes: string[] = [];
 
     private async _startScene(id: string): Promise<void> {
-        const built = await buildGameScene(this._content, id, undefined, undefined, { signal: this._lifetime.signal });
+        const built = await buildAppScene(this._content, id, undefined, undefined, { signal: this._lifetime.signal });
         if (this._lifetime.signal.aborted) {
             built?.scene.dispose();
             return;
         }
-        if (!built) throw new Error(`The game has no scene "${id}".`);
+        if (!built) throw new Error(`The application has no scene "${id}".`);
         this._currentId = id;
         const outgoing = this.engine.scene;
         // The application's autoloads: made in its first scene, carried alive into every one after (before the one left
@@ -283,17 +283,17 @@ export class HostRuntime {
     }
 
     /**
-     * game.scripts.js assigns each node's compiled script to `window.CLEO_GAME_SCRIPTS[id]` (and each module to
-     * `window.CLEO_GAME_MODULES[id]`). Run here with `window` bound to a plain object rather than a global one:
+     * app.scripts.js assigns each node's compiled script to `window.CLEO_APP_SCRIPTS[id]` (and each module to
+     * `window.CLEO_APP_MODULES[id]`). Run here with `window` bound to a plain object rather than a global one:
      * engine code reads `typeof window` to tell a browser from Node, and a global would lie to it. Run in this
      * realm (not node:vm), so what a script builds is the same Array and Float32Array the engine checks for.
      */
     private _installScripts(code: string | undefined): void {
-        const holder: { CLEO_GAME_SCRIPTS: Record<string, unknown>; CLEO_GAME_MODULES: Record<string, unknown> } = {
-            CLEO_GAME_SCRIPTS: {}, CLEO_GAME_MODULES: {},
+        const holder: { CLEO_APP_SCRIPTS: Record<string, unknown>; CLEO_APP_MODULES: Record<string, unknown> } = {
+            CLEO_APP_SCRIPTS: {}, CLEO_APP_MODULES: {},
         };
         if (code) new Function('window', code)(holder);
-        setScriptProvider((id: string) => holder.CLEO_GAME_SCRIPTS[id] as any);
-        setScriptModuleProvider((id: string) => holder.CLEO_GAME_MODULES[id] as any);
+        setScriptProvider((id: string) => holder.CLEO_APP_SCRIPTS[id] as any);
+        setScriptModuleProvider((id: string) => holder.CLEO_APP_MODULES[id] as any);
     }
 }

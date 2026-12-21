@@ -11,7 +11,7 @@ import { DeleteIcon, ExportIcon, ImportIcon, PlayEditorIcon, PlayWindowIcon } fr
 import { PLAY_SAVES_DB, playSaveStore } from './playSaves'
 import { exportFileName, formatPlayTime, formatSavedAt, formatSize, importSlot, parseImportedSave, previewJson } from './savesModel'
 
-// The Saves panel: this project's Play saves (what SaveGame wrote while the application played here, in Studio
+// The Saves panel: this project's Play saves (what Saves wrote while the application played here, in Studio
 // or in a window), newest first, with the selected one's document beside them (under them, in a narrow panel: the
 // tab after the Add palettes on the left rail). From here a save can be played from, exported as a .cleosave file,
 // imported, or deleted. Documented in docs/studio/saves.md.
@@ -83,7 +83,7 @@ export default function SavesPanel() {
     if (!selected || running) return
     if (inWindow) {
       // The window opens inside this click, as Play's does (a web popup needs the click's activation).
-      const title = projectSettings.publish.title.trim() || 'Cleo Game'
+      const title = projectSettings.publish.title.trim() || 'Cleo App'
       windowPlay().start(() => buildWindowPlayData({ fromSlot: selected }), { width: projectSettings.publish.width, height: projectSettings.publish.height, title })
     } else {
       void startPlayFromSave(selected)
@@ -152,7 +152,7 @@ export default function SavesPanel() {
       </div>
 
       {rows.length === 0
-        ? <div className='p-3 text-ui-sm text-dim'>No saves yet. An application saves with <code>SaveGame.save()</code> while it plays, and its saves appear here.</div>
+        ? <div className='p-3 text-ui-sm text-dim'>No saves yet. An application saves with <code>Saves.save()</code> while it plays, and its saves appear here.</div>
         : <div className={cn('flex min-h-0 flex-1', stacked && 'flex-col')}>
             <div className='min-h-0 min-w-0 flex-1 overflow-auto'>
               <table className='w-full border-collapse text-ui'>

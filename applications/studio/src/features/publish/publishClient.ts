@@ -1,4 +1,4 @@
-import { Logger, programModules, FEATURES, fillGamePage } from 'cleo';
+import { Logger, programModules, FEATURES, fillAppPage } from 'cleo';
 import { extractScripts, buildScriptsSource } from './extractScripts';
 import { PLAYER_CONTRACT } from './pack';
 import { runPublishJob } from '../../workers/workerClient';
@@ -6,7 +6,7 @@ import type { PublishFiles, PlayerTemplates } from '../../workers/projectJobs';
 import type { PublishWindowSettings } from '../options/projectSettings';
 import { isSafePlayerPath, playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from './playerManifest';
 import { selectShaders, type ShaderLibraryJson } from './shaderSelection';
-import { withGameHead, type GameIconFiles } from './gameIcons';
+import { withAppHead, type AppIconFiles } from './appIcons';
 import { cleoLogoFiles, type SplashFiles } from './splashFiles';
 import { MEDIA_WORKER_FILE, MEDIA_WORKER_SOURCE } from './mediaWorker';
 import { ktx2ContextOf, planKtx2 } from './ktx2Textures';
@@ -40,8 +40,8 @@ export interface DesktopPublishOptions {
 export interface PublishExtras {
   /** The page's `<title>`. */
   title?: string;
-  /** icon.png + icon.ico (gameIcons.ts), when the project has an icon. */
-  icons?: GameIconFiles | null;
+  /** icon.png + icon.ico (appIcons.ts), when the project has an icon. */
+  icons?: AppIconFiles | null;
   /**
    * The start-up splash written into the page, and its images (splashFiles.ts). Absent: Cleo's own, under the
    * page's title, with Cleo's logo files.
@@ -84,7 +84,7 @@ const STALE_PLAYER_HINT =
 // vite.player.config.ts and playerManifest.ts.
 // public/player/ is git-ignored and no build step depends on it, so a bundle can silently drift behind
 // the packer; the contract check stops the publish instead. See pack.ts PLAYER_CONTRACT.
-async function loadPlayerTemplates(config: any, game: { ktx2?: boolean } = {}): Promise<PlayerTemplates & { build: PlayerBuild }> {
+async function loadPlayerTemplates(config: any, app: { ktx2?: boolean } = {}): Promise<PlayerTemplates & { build: PlayerBuild }> {
   let htmlRes: Response, buildRes: Response;
   try {
     [htmlRes, buildRes] = await Promise.all([fetch('player/index.html'), fetch('player/build.json')]);
@@ -106,7 +106,7 @@ async function loadPlayerTemplates(config: any, game: { ktx2?: boolean } = {}): 
       `emits (terrain shape, animation fields). ${STALE_PLAYER_HINT}`
     );
 
-  const wanted = playerFilesFor(build, playerFeaturesFor(config, build, game));
+  const wanted = playerFilesFor(build, playerFeaturesFor(config, build, app));
   const unsafe = wanted.find(f => !isSafePlayerPath(f));
   if (unsafe) throw new Error(`The player's build.json names an unexpected file "${unsafe}". ${STALE_PLAYER_HINT}`);
   // An application published with Options ▸ Project ▸ Publishing ▸ Embedding on also ships the script its embedding
@@ -132,7 +132,7 @@ async function loadShaderLibrary(build: PlayerBuild, config: any): Promise<Shade
   if (!res?.ok) throw new Error(`Player bundle is incomplete: its shader library is missing. ${STALE_PLAYER_HINT}`);
   const library = (await res.json())?.modules as ShaderLibraryJson | undefined;
   if (!library) throw new Error(`The player's shader library cannot be read. ${STALE_PLAYER_HINT}`);
-  // The shader modules of the features the application was built without (config.features, buildMultiSceneGameData).
+  // The shader modules of the features the application was built without (config.features, buildMultiSceneAppData).
   const built: string[] | undefined = config?.features;
   const leaveOut = new Set(built ? FEATURES.filter(f => !built.includes(f.id)).flatMap(f => f.shaderModules ?? []) : []);
   return selectShaders(library, {
@@ -159,8 +159,8 @@ async function assemble(data: any, zip: boolean, extras: PublishExtras = {}) {
   // The page as this application's: its title, its icon when it ships one, and its splash (the start-up screen it shows
   // before anything has loaded, src/core/screens/cleoPage.ts), with the images that splash shows.
   const icons = extras.icons ?? undefined;
-  const splash: SplashFiles = extras.splash ?? { page: { name: extras.title?.trim() || 'Cleo Game', version: '' }, images: await cleoLogoFiles() };
-  const indexHtml = fillGamePage(withGameHead(loaded.indexHtml, { title: extras.title, icon: !!icons }), splash.page);
+  const splash: SplashFiles = extras.splash ?? { page: { name: extras.title?.trim() || 'Cleo App', version: '' }, images: await cleoLogoFiles() };
+  const indexHtml = fillAppPage(withAppHead(loaded.indexHtml, { title: extras.title, icon: !!icons }), splash.page);
   // An application that plays videos ships the media worker a web build plays them through (mediaWorker.ts).
   const files = Array.isArray(data?.videos) && data.videos.length ? { ...loaded.files, [MEDIA_WORKER_FILE]: MEDIA_WORKER_SOURCE } : loaded.files;
   const templates = { ...loaded, files, indexHtml };
@@ -207,7 +207,7 @@ export async function publishWeb(data: any, name?: string, extras: PublishExtras
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  const file = (name ?? '').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'cleo-game';
+  const file = (name ?? '').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'cleo-app';
   a.download = `${file}.zip`;
   a.click();
   URL.revokeObjectURL(url);

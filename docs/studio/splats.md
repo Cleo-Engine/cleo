@@ -25,7 +25,7 @@ fade as they shrink on screen instead of shimmering.
 2. **Drag the asset into the scene**, or add a Gaussian Splats node from the Add palette (Data) and pick its asset.
 
 Its coarsest level is read first, and finer ones replace it as they arrive. A published application reads them from its
-data (game.bin's packs) the same way, a region at a time, while the scene runs.
+data (data.bin's packs) the same way, a region at a time, while the scene runs.
 
 ## The review modal
 

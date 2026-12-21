@@ -9,7 +9,7 @@ It builds on [Gameplay Core](gameplay-core.md), which comes with it. Its files a
 
 The mannequin and most of its clips are under CC0: free for any use, no credit required. Its idle, walking and
 jogging clips are motion capture under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): free for any use,
-commercial too, as long as the people who recorded it are credited. A published game does that for you: it lists
+commercial too, as long as the people who recorded it are credited. A published application does that for you: it lists
 both in its credits (see [Credits](../studio/publishing.md#credits)), and the prefab's details name them before you
 install it.
 

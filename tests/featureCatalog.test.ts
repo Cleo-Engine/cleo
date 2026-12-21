@@ -71,6 +71,6 @@ describe('the feature catalog', () => {
         expect(presetMatching([...twoD.disabled].reverse())?.id).toBe('2d');
         expect(presetMatching(['gi'])).toBeUndefined();
         // The 2D preset keeps what a 2D application is made of.
-        for (const kept of ['world2d', 'physics2d', 'input', 'gameUi', 'webgl2']) expect(twoD.disabled).not.toContain(kept);
+        for (const kept of ['world2d', 'physics2d', 'input', 'ui', 'webgl2']) expect(twoD.disabled).not.toContain(kept);
     });
 });

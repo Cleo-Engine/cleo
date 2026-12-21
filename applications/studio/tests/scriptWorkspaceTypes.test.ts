@@ -414,7 +414,7 @@ export default class Hero extends Node {
   @onEvent('combat:Hit', { once: true, priority: 2, where: { team: 'red' } }) hitBy(target: Node, damage: number) {}
   @eventListener('Shot', { capture: true }) shot(result: { damage: number }, kind: string) {}
   @eventDispatch('Shot', 'pistol') fire() { return { damage: 10 } }
-  @eventDispatch({ name: 'Saved', mode: 'async', to: 'all' }) async saveGame() { return 'slot' }
+  @eventDispatch({ name: 'Saved', mode: 'async', to: 'all' }) async saves() { return 'slot' }
   @observable lives = 3
   @observable('ui:Score') score = 0
   @eventListener('animation:footstep') step(info: { clip: string }) {}

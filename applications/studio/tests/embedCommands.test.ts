@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { Camera, CameraNode, App, Node, Scene, setGameHost, type CleoEngine } from 'cleo'
+import { Camera, CameraNode, App, Node, Scene, setAppHost, type CleoEngine } from 'cleo'
 import { EmbedError, createEmbedCommands, selectNodes, type EmbedHost } from '../src/player/embed/commands'
 import { DEFAULT_EMBED_CONFIG, type EmbedPermission, type EmbedRequest } from '../src/player/embed/protocol'
 
@@ -38,7 +38,7 @@ function commands(scene: Scene, overrides: Partial<EmbedHost> = {}, permissions:
   return { run: (r: EmbedRequest) => run.run(r), emitted, dispose: () => run.dispose() }
 }
 
-afterEach(() => setGameHost(null))
+afterEach(() => setAppHost(null))
 
 describe('finding nodes', () => {
   it('names a node by its path, the second namesake with #1', () => {
@@ -153,7 +153,7 @@ describe('scenes, events and the rest', () => {
   it('lists and loads the game\'s scenes through the game host', async () => {
     const { scene } = world()
     const loaded: string[] = []
-    setGameHost({ loadScene: name => { loaded.push(name) }, currentSceneName: () => 'Plant', sceneNames: () => ['Plant', 'Site'] })
+    setAppHost({ loadScene: name => { loaded.push(name) }, currentSceneName: () => 'Plant', sceneNames: () => ['Plant', 'Site'] })
     const { run } = commands(scene)
     expect(await run({ type: 'scene.list' })).toEqual(['Plant', 'Site'])
     expect(await run({ type: 'scene.current' })).toBe('Plant')
@@ -168,7 +168,7 @@ describe('scenes, events and the rest', () => {
     const { run, emitted } = commands(scene)
     await run({ type: 'events.emit', name: 'Highlight', payload: { id: 'P-3' } })
     expect(emitted).toEqual([['Highlight', { id: 'P-3' }]])
-    await expect(run({ type: 'events.emit', name: 'game:Win' })).rejects.toThrow(/not an event name/)
+    await expect(run({ type: 'events.emit', name: 'app:Win' })).rejects.toThrow(/not an event name/)
   })
 
   it('says when the game has no live data or cannot capture', async () => {

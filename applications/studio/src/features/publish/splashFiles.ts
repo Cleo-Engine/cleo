@@ -1,21 +1,21 @@
-import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo'
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type AppPageInfo } from 'cleo'
 import type { TextureAsset } from '../../utils/textureAssets'
 import { splashOf, splashScreenSpec, splashTextureIds, type ProjectSettings } from '../options/projectSettings'
-import { textureSourceBlob } from './gameIcons'
+import { textureSourceBlob } from './appIcons'
 
 // What a published application's page shows before anything has loaded: Cleo's splash with the application's name and
 // version, or the look the project gives it (Options ▸ Project ▸ Publishing ▸ Splash and loading). The page
-// carries it as markup and `window.CLEO_GAME_INFO` (the engine's cleoPage.ts writes both), and what it shows as files
+// carries it as markup and `window.CLEO_APP_INFO` (the engine's cleoPage.ts writes both), and what it shows as files
 // beside index.html, which a publish writes: Cleo's logo as cleo/logo.png and cleo/logo-pixel.png, the wordmarks'
 // typeface as cleo/outfit.ttf (with its licence), and each picture the settings name as splash/<texture id>.<ext>.
 
 /** The page's splash and the files it needs (its images and Cleo's typeface), by their path beside index.html. */
 export interface SplashFiles {
-  page: GamePageInfo
+  page: AppPageInfo
   images: Record<string, ArrayBuffer>
 }
 
-/** The file extension of each image type a browser shows; anything else stays in game.bin alone. */
+/** The file extension of each image type a browser shows; anything else stays in data.bin alone. */
 const IMAGE_EXTENSIONS: Record<string, string> = {
   'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif',
 }
@@ -41,7 +41,7 @@ export async function cleoLogoFiles(base: string = import.meta.env.BASE_URL): Pr
  * not an image a browser shows, is left out and said in `warnings`.
  */
 export async function splashFiles(
-  settings: ProjectSettings, game: { name: string; version: string }, textures: readonly TextureAsset[],
+  settings: ProjectSettings, app: { name: string; version: string }, textures: readonly TextureAsset[],
 ): Promise<{ files: SplashFiles; warnings: string[] }> {
   const warnings: string[] = []
   const images = await cleoLogoFiles()
@@ -64,7 +64,7 @@ export async function splashFiles(
   const cards = spec.cards.map(c => (c.image === '' ? { ...(c.text ? { text: c.text } : {}), seconds: c.seconds } : c))
     .filter(c => c.image || c.text)
   return {
-    files: { page: { name: game.name, version: game.version, style: spec.style as GamePageInfo['style'], cards, madeWithCleo: spec.madeWithCleo }, images },
+    files: { page: { name: app.name, version: app.version, style: spec.style as AppPageInfo['style'], cards, madeWithCleo: spec.madeWithCleo }, images },
     warnings,
   }
 }

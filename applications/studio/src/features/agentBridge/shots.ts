@@ -7,14 +7,14 @@ import { ready, readScene, refIn, throwIfAborted, type CommandResult, type GetHo
 import { composite, encode, fitSize, grabFrame, type Capture, type CropRect } from './capture'
 import { frameNode } from '../viewport/frameNode'
 import { nodePath, walkUserNodes } from './nodeRefs'
-import { gameCamera } from './effects/sceneEffects'
-import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../gameUi/uiElementCapture'
+import { appCamera } from './effects/sceneEffects'
+import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../ui/uiElementCapture'
 
 /**
- * The UI drawn over a capture of the editing pane, as the page shows it (gameUi/uiElementCapture.ts), when the
+ * The UI drawn over a capture of the editing pane, as the page shows it (ui/uiElementCapture.ts), when the
  * UI is on screen (Play, UI mode, or the eye menu's UI). A phrase for the answer: what was done, or why not.
  */
-async function withGameUI(frame: HTMLCanvasElement): Promise<string> {
+async function withAppUI(frame: HTMLCanvasElement): Promise<string> {
   const layer = document.querySelector(UI_LAYER_SELECTOR)
   const box = layer?.closest('[data-ui-editor-layer]')?.getBoundingClientRect()
   if (!layer || !box) return ''
@@ -26,7 +26,7 @@ async function withGameUI(frame: HTMLCanvasElement): Promise<string> {
 
 // The agent's screenshots: one view, or up to four angles around a node composited into one image (about
 // the cost of a single large shot), of the viewport's EDITING pane when it is split. Also: through the camera the
-// application starts with (`camera: "game"`), before and after a change side by side (`compare`), every pane of a split
+// application starts with (`camera: "app"`), before and after a change side by side (`compare`), every pane of a split
 // viewport as its own image (`pane: "each"`), and an application playing in its own window (`window`).
 
 /** What the `capture` option of a tool and view_capture take. */
@@ -38,7 +38,7 @@ export interface CaptureSpec {
   pane?: 'editing' | 'all' | 'each'
   maxSize?: number
   format?: 'jpeg' | 'png'
-  camera?: 'editor' | 'game'
+  camera?: 'editor' | 'app'
   compare?: boolean
   window?: boolean
 }
@@ -84,17 +84,17 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
 
   if (spec.views && !spec.focus) throw new Error('views need focus: the node to look at from those angles.')
   if (spec.pane === 'each') {
-    if (spec.focus || spec.camera === 'game') throw new Error('pane:"each" takes every pane as it looks: leave focus and camera out.')
+    if (spec.focus || spec.camera === 'app') throw new Error('pane:"each" takes every pane as it looks: leave focus and camera out.')
     return eachPane(getHost, renderer, maxSize, settle, format)
   }
-  if (spec.camera === 'game') {
-    if (spec.focus || spec.views) throw new Error('camera:"game" looks from where the application\'s camera stands: leave focus and views out.')
+  if (spec.camera === 'app') {
+    if (spec.focus || spec.views) throw new Error('camera:"app" looks from where the application\'s camera stands: leave focus and views out.')
     if (h.engine.isPlayMode && !h.engine.isSimulating) spec = { ...spec, camera: 'editor' }
     else {
-      const look = lookThroughGameCamera(getHost)
+      const look = lookThroughAppCamera(getHost)
       let frame: HTMLCanvasElement
       try { frame = await grabFrame(renderer, { maxSize, skipFrames: 12 + settle, crop }) } finally { look.restore() }
-      const ui = await withGameUI(frame)
+      const ui = await withAppUI(frame)
       const shot = encode(frame, format)
       return { text: `Capture through the application camera (${look.path}), as the application starts, ${shot.width}x${shot.height}${ui}; Studio's icons and grid hidden.`, images: [shot] }
     }
@@ -102,9 +102,9 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
   if (!spec.focus) {
     const frame = await grabFrame(renderer, { maxSize, skipFrames: settle, crop })
     // The UI lays out over the editing pane: over every pane of a split view it would sit in the wrong place.
-    const ui = panes.split && !crop ? '' : await withGameUI(frame)
+    const ui = panes.split && !crop ? '' : await withAppUI(frame)
     const shot = encode(frame, format)
-    const playNote = spec.camera === 'game' ? ' Play already looks through the application\'s camera.' : ''
+    const playNote = spec.camera === 'app' ? ' Play already looks through the application\'s camera.' : ''
     return { text: `Capture of ${what(getHost)}, ${shot.width}x${shot.height}${ui}${panes.split ? ` (${panes.text}${crop ? '' : ', every pane'})` : ''}.${playNote}${windowNote}`, images: [shot] }
   }
 
@@ -192,7 +192,7 @@ function cutOut(src: HTMLCanvasElement, rect: CropRect, maxSize: number): HTMLCa
  * with Studio's icons, gizmos and grid hidden, as the Sequencer's Pilot does (sequencer/useSequencePreview.ts).
  * `restore` puts it all back.
  */
-function lookThroughGameCamera(getHost: GetHost): { path: string; restore(): void } {
+function lookThroughAppCamera(getHost: GetHost): { path: string; restore(): void } {
   const h = getHost()
   const engine = h.engine.instance!
   const scene = h.engine.editorScene
@@ -202,8 +202,8 @@ function lookThroughGameCamera(getHost: GetHost): { path: string; restore(): voi
   if (h.engine.sceneDimension === '2D') {
     throw new Error('A 2D camera follows its target as the application runs: play_control {"action":"play","runSeconds":0.5,"capture":true,"stopAfter":true} shows its view.')
   }
-  const game = gameCamera(scene, '3D') as CameraNode | null
-  if (!game) {
+  const app = appCamera(scene, '3D') as CameraNode | null
+  if (!app) {
     let spawn = false
     walkUserNodes(scene.root, n => { if (n.nodeType === 'startPoint') spawn = true })
     throw new Error(spawn
@@ -212,11 +212,11 @@ function lookThroughGameCamera(getHost: GetHost): { path: string; restore(): voi
   }
   scene.root.updateTransforms(null)
   const save = { pos: Array.from(cam.position), euler: Array.from(cam.rotation), fov: cam.camera.fov, up: Array.from(cam.camera.up) }
-  cam.setPosition(vec3.clone(game.worldPosition))
-  const aim = aimFromDirection(game.worldForward)
+  cam.setPosition(vec3.clone(app.worldPosition))
+  const aim = aimFromDirection(app.worldForward)
   cam.setRotation(vec3.fromValues(aim.pitch, aim.yaw, 0))
-  cam.camera.fov = game.camera.fov
-  cam.camera.up = vec3.clone(game.camera.up)
+  cam.camera.fov = app.camera.fov
+  cam.camera.up = vec3.clone(app.camera.up)
   // Studio's own drawing: the grid, and the editor's nodes (icons, gizmos, collider outlines) but its camera.
   const renderer = engine.renderer
   const grid = renderer.gridVisible
@@ -232,7 +232,7 @@ function lookThroughGameCamera(getHost: GetHost): { path: string; restore(): voi
   }
   visit(active.root)
   return {
-    path: nodePath(game, scene.root),
+    path: nodePath(app, scene.root),
     restore() {
       cam.setPosition(vec3.fromValues(save.pos[0], save.pos[1], save.pos[2]))
       cam.setRotation(vec3.fromValues(save.euler[0], save.euler[1], save.euler[2]))
@@ -256,7 +256,7 @@ export type BeforeShot = { frame: HTMLCanvasElement; spec: CaptureSpec; note: st
 
 /**
  * The "before" half of a compare: the view fixed first (a `focus` that exists already is framed now, and both halves
- * keep that view; the application camera's view when `camera: "game"`), then grabbed. Null when the call asked for no
+ * keep that view; the application camera's view when `camera: "app"`), then grabbed. Null when the call asked for no
  * compare.
  */
 export async function captureBefore(getHost: GetHost, capture: unknown, aliases?: ReadonlyMap<string, Node>): Promise<BeforeShot | null> {
@@ -271,7 +271,7 @@ export async function captureBefore(getHost: GetHost, capture: unknown, aliases?
     const crop = spec.pane === 'all' ? null : renderer.editingPaneRect
     let note = ''
     let skip = 2
-    if (spec.focus && spec.camera !== 'game') {
+    if (spec.focus && spec.camera !== 'app') {
       let node: Node | null = null
       try { node = refIn(h, h.engine.editorScene, spec.focus, aliases) } catch { node = null }
       const cam = engine.scene?.activeCamera
@@ -279,8 +279,8 @@ export async function captureBefore(getHost: GetHost, capture: unknown, aliases?
       else note = ` (${spec.focus} did not exist before the change: both halves show the view as it was.)`
     }
     let frame: HTMLCanvasElement
-    if (spec.camera === 'game' && !(h.engine.isPlayMode && !h.engine.isSimulating)) {
-      const look = lookThroughGameCamera(getHost)
+    if (spec.camera === 'app' && !(h.engine.isPlayMode && !h.engine.isSimulating)) {
+      const look = lookThroughAppCamera(getHost)
       try { frame = await grabFrame(renderer, { maxSize, skipFrames: 12, crop }) } finally { look.restore() }
       note += ` Through the application camera (${look.path}).`
     } else {
@@ -300,8 +300,8 @@ async function compareShot(getHost: GetHost, before: Extract<BeforeShot, { frame
   const crop = spec.pane === 'all' ? null : renderer.editingPaneRect
   const maxSize = before.frame.width >= before.frame.height ? before.frame.width : Math.round(before.frame.width * (before.frame.height / Math.max(1, before.frame.width)))
   let after: HTMLCanvasElement
-  if (spec.camera === 'game' && !(h.engine.isPlayMode && !h.engine.isSimulating)) {
-    const look = lookThroughGameCamera(getHost)
+  if (spec.camera === 'app' && !(h.engine.isPlayMode && !h.engine.isSimulating)) {
+    const look = lookThroughAppCamera(getHost)
     try { after = await grabFrame(renderer, { maxSize, skipFrames: 12, crop }) } finally { look.restore() }
   } else {
     after = await grabFrame(renderer, { maxSize, skipFrames: 4, crop })

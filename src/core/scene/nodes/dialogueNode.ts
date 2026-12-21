@@ -107,11 +107,11 @@ export class DialogueNode extends Node {
     public onDespawn(): void { this.stop(); }
 
     /** Once a frame, from the scene's audio pass (Studio drives it while previewing): the lines, gaps and captions. */
-    public frame(gamePaused: boolean): void {
+    public frame(appPaused: boolean): void {
         const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
         const dt = this._lastFrame < 0 ? 0 : Math.min(0.25, now - this._lastFrame);
         this._lastFrame = now;
-        if (!this._active || gamePaused) return;
+        if (!this._active || appPaused) return;
         if (this._gap >= 0) {
             this._gap -= dt;
             if (this._gap < 0) this._advance();

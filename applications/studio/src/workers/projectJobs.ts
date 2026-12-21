@@ -3,7 +3,7 @@
 // projectWorker.ts or inline. Scene.serialize() and buildScriptsSource() stay with the caller.
 
 import JSZip from 'jszip';
-import { packGameBinV3, packGameBinV3ForPlay } from '../features/publish/pack';
+import { packDataBinV3, packDataBinV3ForPlay } from '../features/publish/pack';
 import { encodeChunk } from '../features/publish/chunkCodec';
 import { convertTexturesToWebp, type WebpCache } from '../features/publish/losslessTextures';
 import { convertTexturesToKtx2, ktx2ContextOf, loadBasisEncoder, type Ktx2Cache, type Ktx2Outcome } from '../features/publish/ktx2Textures';
@@ -20,20 +20,20 @@ import { BundleSource, bundleEntries, readBundle } from '../utils/bundleRead';
 import { simplify, type SimplifyBuffers } from '../utils/simplify';
 import { encodeAsset, sha256Hex, type AssetInput } from '../utils/folder/codec';
 
-// The files that make up a published application: index.html + the player's modules (game.js, physics-worker.js and
-// the chunks/ the application needs) + game.scripts.js + game.bin and the packs/ beside it. All application DATA lives
-// in game.bin (an index) and its pack files (features/publish/pack.ts, layout version 3); scripts stay a separate real
+// The files that make up a published application: index.html + the player's modules (app.js, physics-worker.js and
+// the chunks/ the application needs) + app.scripts.js + data.bin and the packs/ beside it. All application DATA lives
+// in data.bin (an index) and its pack files (features/publish/pack.ts, layout version 3); scripts stay a separate real
 // <script> file so they load as native functions with no eval.
 export interface PublishFiles {
   indexHtml: string;
-  /** The player+engine modules (static), by their path in the application's folder: game.js, chunks/x-1a2b.js... */
+  /** The player+engine modules (static), by their path in the application's folder: app.js, chunks/x-1a2b.js... */
   playerFiles: Record<string, string>;
-  /** game.bin: the index of the application's data (features/publish/pack.ts, layout version 3). */
-  gameBin: ArrayBuffer;
-  /** The pack files that data is in, each by its path beside game.bin: `packs/<hash>.bin`. */
+  /** data.bin: the index of the application's data (features/publish/pack.ts, layout version 3). */
+  dataBin: ArrayBuffer;
+  /** The pack files that data is in, each by its path beside data.bin: `packs/<hash>.bin`. */
   packs: { file: string; bytes: ArrayBuffer }[];
-  scriptsJs: string;   // per-application scripts as real functions (game.scripts.js)
-  /** The application's icon (features/publish/gameIcons.ts), when the project has one: icon.png and icon.ico. */
+  scriptsJs: string;   // per-application scripts as real functions (app.scripts.js)
+  /** The application's icon (features/publish/appIcons.ts), when the project has one: icon.png and icon.ico. */
   icons?: { png: ArrayBuffer; ico: ArrayBuffer };
   /**
    * What the page's splash shows (features/publish/splashFiles.ts), by its path beside index.html: Cleo's logo
@@ -154,7 +154,7 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>, progres
 
   // A publish ships compressed: textures the GPU samples as KTX2 (Basis Universal, publish/ktx2Textures.ts, each
   // per its Compression setting), what is left of the PNGs as lossless WebP when that is smaller and decodes to the
-  // same pixels (publish/losslessTextures.ts), then every chunk of game.bin compressed on its own (pack.ts,
+  // same pixels (publish/losslessTextures.ts), then every chunk of data.bin compressed on its own (pack.ts,
   // version 2). Scripts were already stripped from `data` by the caller (extractScripts). Every step mutates `data`
   // (texture bytes, geometry -> refs), which is safe: it is the worker's own structured-clone copy.
   const textures = Array.isArray(job.data?.textureBytes) ? job.data.textureBytes : [];
@@ -166,12 +166,12 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>, progres
   const webpSaved = await convertTexturesToWebp(textures, publishWebpCache(),
     (done, total) => progress?.(`Compressing textures (${done}/${total})`)).catch(() => 0);
   progress?.('Compressing meshes and data');
-  const packed = await packGameBinV3(job.data, encodeChunk);
-  const { buffer: gameBin, stats } = packed;
+  const packed = await packDataBinV3(job.data, encodeChunk);
+  const { buffer: dataBin, stats } = packed;
   // Each pack its own buffer, so each is transferred, not copied (and none is a view onto a larger one).
   const packs = packed.packs.map(p => ({ file: p.file, bytes: ownBuffer(p.bytes) }));
   progress?.('Obfuscating scripts');
-  notes.push(compressionNote(stats.bytes, stats.decodedBytes, webpSaved, packs.length, gameBin.byteLength));
+  notes.push(compressionNote(stats.bytes, stats.decodedBytes, webpSaved, packs.length, dataBin.byteLength));
 
   const { code: scriptsJs, warning } = await obfuscateScripts(job.scriptsSource);
   if (warning) warnings.push(warning);
@@ -179,7 +179,7 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>, progres
   const files: PublishFiles = {
     indexHtml: job.templates.indexHtml,
     playerFiles: job.templates.files,
-    gameBin,
+    dataBin,
     packs,
     scriptsJs,
     ...(job.icons ? { icons: job.icons } : {}),
@@ -187,14 +187,14 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>, progres
     ...(job.credits ? { credits: job.credits } : {}),
   };
 
-  if (!job.zip) return { result: { kind: 'publish', files, warnings, notes }, transfer: [gameBin, ...packs.map(p => p.bytes)] };
+  if (!job.zip) return { result: { kind: 'publish', files, warnings, notes }, transfer: [dataBin, ...packs.map(p => p.bytes)] };
 
-  // Text is DEFLATEd in the archive; game.bin (its chunks already compressed) and the images are stored.
+  // Text is DEFLATEd in the archive; data.bin (its chunks already compressed) and the images are stored.
   const archive = new JSZip();
   archive.file('index.html', files.indexHtml, ZIP_TEXT);
   for (const [file, text] of Object.entries(files.playerFiles)) archive.file(file, text, ZIP_TEXT);
-  archive.file('game.scripts.js', files.scriptsJs, ZIP_TEXT);
-  archive.file('game.bin', gameBin, ZIP_STORE);
+  archive.file('app.scripts.js', files.scriptsJs, ZIP_TEXT);
+  archive.file('data.bin', dataBin, ZIP_STORE);
   for (const p of packs) archive.file(p.file, p.bytes, ZIP_STORE);
   if (job.icons) {
     archive.file('icon.png', job.icons.png, ZIP_STORE);
@@ -268,7 +268,7 @@ function ktx2Note(outcome: Ktx2Outcome): string {
 }
 
 /**
- * The log line of what compression saved: the application's data (game.bin and its packs) against its uncompressed
+ * The log line of what compression saved: the application's data (data.bin and its packs) against its uncompressed
  * size, and the WebP share.
  */
 function compressionNote(bytes: number, decodedBytes: number | undefined, webpSaved: number, packs: number, indexBytes: number): string {
@@ -277,7 +277,7 @@ function compressionNote(bytes: number, decodedBytes: number | undefined, webpSa
   const saved = before > 0 ? Math.round((1 - bytes / before) * 100) : 0;
   const webp = webpSaved > 0 ? `, ${mb(webpSaved)} of it from textures re-encoded as lossless WebP` : '';
   const kb = `${Math.max(1, Math.round(indexBytes / 1024))} KB`;
-  return `The application's data is ${mb(bytes)} (game.bin ${kb} and ${packs} pack file${packs === 1 ? '' : 's'}), ${saved}% smaller than uncompressed (${mb(before)})${webp}`;
+  return `The application's data is ${mb(bytes)} (data.bin ${kb} and ${packs} pack file${packs === 1 ? '' : 's'}), ${saved}% smaller than uncompressed (${mb(before)})${webp}`;
 }
 
 /** `bytes` as an ArrayBuffer of exactly its own length: copied only when it is a view onto a larger one. */
@@ -371,7 +371,7 @@ export async function runJob(job: ProjectJob, progress?: JobProgress): Promise<J
       // Scripts stay in the data as source (no extractScripts): the application window compiles them, as editor
       // Play does. Packing mutates `data`, which is safe on the worker's own structured-clone copy; on
       // the inline fallback it is the caller's throwaway build.
-      const { buffer } = await packGameBinV3ForPlay(job.data);
+      const { buffer } = await packDataBinV3ForPlay(job.data);
       await putPlaySession(job.sessionId, new Blob([buffer]));
       return { result: { kind: 'playPack', bytes: buffer.byteLength }, transfer: [] };
     }

@@ -7,8 +7,8 @@ import { UIRootNode } from '../src/core/scene/nodes/ui/uiRoot';
 import { UIButtonNode } from '../src/core/scene/nodes/ui/uiWidgets';
 import { focusedUINode, type UIActionReader } from '../src/core/scene/nodes/ui/uiFocus';
 import { hitTestUI, topScreen } from '../src/core/scene/nodes/ui/uiScreens';
-import { UI } from '../src/modules/gameUi/api';
-import { stepScreens } from '../src/modules/gameUi/screens';
+import { UI } from '../src/modules/ui/api';
+import { stepScreens } from '../src/modules/ui/screens';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { registerTemplates, clearTemplates } from '../src/core/scene/templates';
 import { createDeviceSnapshot, createResolveState, resolveFrame } from '../src/input/resolveActions';
@@ -46,7 +46,7 @@ function button(name: string, x: number, y: number): UIButtonNode {
 }
 
 /** A HUD with a Map button, and a hidden Pause menu with Resume and Quit. Solved at 1920x1080, scale 1. */
-function game() {
+function app() {
     const scene = new Scene();
     scenes.push(scene);
     engine.scene = scene;
@@ -70,7 +70,7 @@ function game() {
 
 describe('push and pop', () => {
     it('opens a hidden menu over the game, and puts back what it changed when it closes', () => {
-        const { scene, pause } = game();
+        const { scene, pause } = app();
         const heard: string[] = [];
         pause.addEventListener('ui:ScreenOpened', (n: UINode) => heard.push(`opened ${n.name}`));
         pause.addEventListener('ui:ScreenClosed', (n: UINode) => heard.push(`closed ${n.name}`));
@@ -89,7 +89,7 @@ describe('push and pop', () => {
     });
 
     it('stacks, numbers and removes screens from anywhere in the stack', () => {
-        const { scene, pause } = game();
+        const { scene, pause } = app();
         const options = new UIRootNode('Options');
         options.addChild(button('Back', 100, 100));
         scene.addNode(options);
@@ -106,7 +106,7 @@ describe('push and pop', () => {
     });
 
     it('pushing an open screen brings it to the top', () => {
-        const { scene, pause } = game();
+        const { scene, pause } = app();
         const options = new UIRootNode('Options');
         scene.addNode(options);
         UI.screens.push(pause); UI.screens.push(options); UI.screens.push(pause);
@@ -114,7 +114,7 @@ describe('push and pop', () => {
     });
 
     it('makes a screen from a template, and removes it from the scene when it closes', () => {
-        const { scene } = game();
+        const { scene } = app();
         const json = { name: 'Settings', type: 'uiRoot', id: 'tpl-root', ui: {}, children: [] };
         registerTemplates([{ id: 'settings', name: 'Settings', node: json }]);
         const made = UI.screens.push('Settings');
@@ -127,7 +127,7 @@ describe('push and pop', () => {
     });
 
     it('closes a screen whose root went, and gives the game back', () => {
-        const { pause, frame } = game();
+        const { pause, frame } = app();
         UI.screens.push(pause);
         expect(InputSystem.instance.isMapEnabled('Gameplay')).toBe(false);
         pause.remove();
@@ -139,7 +139,7 @@ describe('push and pop', () => {
 
 describe('what an open screen does to the game', () => {
     it('turns the game\'s input maps off, all but UI, and back on', () => {
-        const { pause } = game();
+        const { pause } = app();
         const input = InputSystem.instance;
         UI.screens.push(pause);
         expect(input.isMapEnabled('Gameplay')).toBe(false);
@@ -149,7 +149,7 @@ describe('what an open screen does to the game', () => {
     });
 
     it('frees the cursor while open', () => {
-        const { pause } = game();
+        const { pause } = app();
         UI.screens.push(pause);
         expect(InputSystem.instance.isCursorHeld).toBe(true);
         UI.screens.pop();
@@ -157,13 +157,13 @@ describe('what an open screen does to the game', () => {
     });
 
     it('pauses the game when it asks, and resumes when the last one that asked closes', () => {
-        const { scene, pause } = game();
-        pause.pausesGame = true;
+        const { scene, pause } = app();
+        pause.pausesApp = true;
         const confirm = new UIRootNode('Confirm');
         scene.addNode(confirm);
         UI.screens.push(pause);
         expect(engine.isPaused).toBe(true);
-        UI.screens.push(confirm, { pausesGame: true });
+        UI.screens.push(confirm, { pausesApp: true });
         UI.screens.remove(pause);
         expect(engine.isPaused).toBe(true);
         UI.screens.pop();
@@ -171,23 +171,23 @@ describe('what an open screen does to the game', () => {
     });
 
     it('leaves a game that was paused already paused', () => {
-        const { pause } = game();
+        const { pause } = app();
         engine.isPaused = true;
-        UI.screens.push(pause, { pausesGame: true });
+        UI.screens.push(pause, { pausesApp: true });
         UI.screens.pop();
         expect(engine.isPaused).toBe(true);
     });
 
     it('can leave the game alone: a screen that blocks nothing', () => {
-        const { pause } = game();
-        UI.screens.push(pause, { blocksGameInput: false, freesCursor: false, blocksBelow: false });
+        const { pause } = app();
+        UI.screens.push(pause, { blocksAppInput: false, freesCursor: false, blocksBelow: false });
         expect(InputSystem.instance.isMapEnabled('Gameplay')).toBe(true);
         expect(InputSystem.instance.isCursorHeld).toBe(false);
         expect(pause.blocksPointer).toBe(false);
     });
 
     it('a blocking screen takes every click over it, and hides the touch controls', () => {
-        const { scene, pause, solve } = game();
+        const { scene, pause, solve } = app();
         expect(hitTestUI(scene, 10, 1000)).toBe(false);
         expect(hitTestUI(scene, 1650, 60)).toBe(true);   // the HUD's Map button
         UI.screens.push(pause);
@@ -204,7 +204,7 @@ describe('what an open screen does to the game', () => {
 
 describe('the focus in a screen', () => {
     it('lands on the first element once the screen is laid out, or the one it names', () => {
-        const { scene, pause, quit, resume, frame } = game();
+        const { scene, pause, quit, resume, frame } = app();
         UI.screens.push(pause);
         frame();
         expect(focusedUINode(scene)).toBe(resume);
@@ -217,7 +217,7 @@ describe('the focus in a screen', () => {
     });
 
     it('stays inside the top screen: the HUD below is not navigated, and a click on it takes no focus', () => {
-        const { scene, map, pause, frame } = game();
+        const { scene, map, pause, frame } = app();
         map.focus();
         UI.screens.push(pause);
         frame();
@@ -227,7 +227,7 @@ describe('the focus in a screen', () => {
     });
 
     it('gives the focus back to where it was when the screen closes', () => {
-        const { scene, map, pause, frame } = game();
+        const { scene, map, pause, frame } = app();
         map.focus();
         UI.screens.push(pause);
         frame();
@@ -236,7 +236,7 @@ describe('the focus in a screen', () => {
     });
 
     it('Submit presses the focused button of the top screen, not on the frame it opened', () => {
-        const { pause, resume, frame } = game();
+        const { pause, resume, frame } = app();
         let pressed = 0;
         resume.addEventListener('ui:Pressed', () => pressed++);
         UI.screens.push(pause);
@@ -248,7 +248,7 @@ describe('the focus in a screen', () => {
     });
 
     it('Cancel closes a screen that asks to, unless a listener cancels the event', () => {
-        const { pause, frame } = game();
+        const { pause, frame } = app();
         pause.closeOnCancel = true;
         UI.screens.push(pause);
         frame(); frame();
@@ -263,7 +263,7 @@ describe('the focus in a screen', () => {
     });
 
     it('Cancel leaves a screen that does not ask to close', () => {
-        const { pause, frame } = game();
+        const { pause, frame } = app();
         UI.screens.push(pause);
         frame(); frame();
         frame({ 'UI/Cancel': { started: true, pressed: true } });
@@ -275,16 +275,16 @@ describe('saving', () => {
     it('writes the screen block only when something differs from the defaults, and reads it back', async () => {
         const root = new UIRootNode('Pause');
         expect((await root.serialize()).ui.screen).toBeUndefined();
-        root.pausesGame = true;
+        root.pausesApp = true;
         root.closeOnCancel = true;
         root.initialFocus = 'Resume';
         const json = JSON.parse(JSON.stringify(await root.serialize()));
-        expect(json.ui.screen).toEqual({ pausesGame: true, closeOnCancel: true, initialFocus: 'Resume' });
+        expect(json.ui.screen).toEqual({ pausesApp: true, closeOnCancel: true, initialFocus: 'Resume' });
         const holder = new UIRootNode('Holder');
         parseNodeJson(holder, json);
         const back = holder.children[0] as UIRootNode;
         expect(back.screenOptions).toEqual({
-            pausesGame: true, blocksGameInput: true, freesCursor: true, blocksBelow: true, closeOnCancel: true, initialFocus: 'Resume',
+            pausesApp: true, blocksAppInput: true, freesCursor: true, blocksBelow: true, closeOnCancel: true, initialFocus: 'Resume',
         });
     });
 });

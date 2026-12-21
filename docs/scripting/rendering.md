@@ -412,7 +412,7 @@ identified by `isDerivedTextureId` and they are never assignable or serializable
 
 ### Compressed and streamed textures
 
-A published game's textures are KTX2 files (Basis Universal), converted on load to the GPU's own block format and
+A published application's textures are KTX2 files (Basis Universal), converted on load to the GPU's own block format and
 streamed a mip level at a time ([Publishing](../studio/publishing.md)). A script can load one of its own:
 
 ```ts
@@ -424,7 +424,7 @@ TextureManager.Instance.streamer.stats()   // what streamed textures hold, want 
 ```
 
 `index` is the file's level index, read from its first bytes with `readKtx2Index` (`cleo/graphics/ktx2/ktx2Index`).
-Both need the transcoder a published game installs; in Studio it is installed too. A compressed texture keeps no
+Both need the transcoder a published application installs; in Studio it is installed too. A compressed texture keeps no
 pixels: it has no `data`, and a loading screen or splash showing it as an image gets a PNG of its largest level. To show a texture from an address
 in a material, a [Data Binding](../studio/data.md#textures-from-data) is simpler: it reads images and KTX2 files alike.
 

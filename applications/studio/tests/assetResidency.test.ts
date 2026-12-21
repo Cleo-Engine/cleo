@@ -1,11 +1,11 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Residency } from '../src/player/assetResidency';
-import { urlPacks } from '../src/player/gameSource';
+import { urlPacks } from '../src/player/dataBinSource';
 
 /**
  * What a published application holds, and for whom (player/assetResidency.ts): a scene's textures, sounds and clips
- * load with it and go once no scene alive, and not the boot set, needs them. And the pack files a packed game.bin
- * keeps its data in, read over HTTP (player/gameSource.ts urlPacks).
+ * load with it and go once no scene alive, and not the boot set, needs them. And the pack files a packed data.bin
+ * keeps its data in, read over HTTP (player/dataBinSource.ts urlPacks).
  */
 
 function tracker() {
@@ -132,7 +132,7 @@ describe('pack files over HTTP', () => {
   it('reads by range inside each pack, and a read across two packs from both, joined', async () => {
     const { fetchFn, asked } = host(true);
     vi.stubGlobal('fetch', fetchFn);
-    const source = urlPacks('https://game.test/app/game.bin', packs);
+    const source = urlPacks('https://game.test/app/data.bin', packs);
     expect(source.size).toBe(12);
     expect([...await source.read(2, 3)]).toEqual([2, 3, 4]);
     expect([...await source.read(6, 4)]).toEqual([6, 7, 8, 9]);
@@ -151,7 +151,7 @@ describe('pack files over HTTP', () => {
   it('reads a pack whole, once, where its host ignores Range, and hands out bytes of their own', async () => {
     const { fetchFn, asked } = host(false);
     vi.stubGlobal('fetch', fetchFn);
-    const source = urlPacks('https://game.test/app/game.bin', packs);
+    const source = urlPacks('https://game.test/app/data.bin', packs);
     const a = await source.read(1, 2);
     const b = await source.read(1, 2);
     expect([...a]).toEqual([1, 2]);
@@ -163,7 +163,7 @@ describe('pack files over HTTP', () => {
   it('says which pack is missing', async () => {
     const { fetchFn } = host(true);
     vi.stubGlobal('fetch', fetchFn);
-    const source = urlPacks('https://game.test/app/game.bin', [{ file: 'packs/cccccccccccccccccccc.bin', start: 0, length: 4 }]);
+    const source = urlPacks('https://game.test/app/data.bin', [{ file: 'packs/cccccccccccccccccccc.bin', start: 0, length: 4 }]);
     await expect(source.read(0, 1)).rejects.toThrow(/cccccccccccccccccccc/);
   });
 });

@@ -24,9 +24,9 @@ export interface PlaybackHost {
     readonly label: string;
     /**
      * Whether it is held still now: the application paused (and the host pauses with it), or Studio's authoring scene,
-     * which keeps videos still as it keeps sounds quiet. `gamePaused` is the application's pause, as the mixer saw it.
+     * which keeps videos still as it keeps sounds quiet. `appPaused` is the application's pause, as the mixer saw it.
      */
-    held(gamePaused: boolean): boolean;
+    held(appPaused: boolean): boolean;
     /** Something new to show: a frame decoded, a seek landed. */
     onFrame?(): void;
     /** The element changed (opened, or let go: null). */
@@ -228,7 +228,7 @@ export class VideoPlayback {
     /** Once a frame: hold or release it with the application's pause, and show the caption of where it is. */
     public tick(): void {
         if (!this._element) return;
-        const held = this._wantPlaying && this._host.held(AudioManager.Instance.gamePaused);
+        const held = this._wantPlaying && this._host.held(AudioManager.Instance.appPaused);
         if (held !== this._held) {
             this._held = held;
             this._apply();

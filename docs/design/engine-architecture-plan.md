@@ -54,7 +54,7 @@ An in-memory TypeScript check with just the getter widened found the following i
 | --- | ---: | --- |
 | Host `hostRuntime.ts` | 1 | Guard the required getter. Boot, replace, dispose and verify the world and scene are released once. |
 | Studio `features/EngineContext.tsx` | 5 | Pass a known destination to autoload transfer. Capture the intended scene before delayed starts and skip if released or replaced. Test closing or switching tabs during that delay. |
-| Studio `features/agentBridge/{bridgeHost,gameUi,play,shots}.ts` | 10 | Check for an active play scene before commands, watches and captures. Verify an absent play scene cannot redirect edits to the editor scene. |
+| Studio `features/agentBridge/{bridgeHost,ui,play,shots}.ts` | 10 | Check for an active play scene before commands, watches and captures. Verify an absent play scene cannot redirect edits to the editor scene. |
 | Studio `player/boot.tsx`, `player/embed/commands.ts`, `player/session.tsx` | 5 | Check UI lookup, successful load results, camera flights and script refresh across boot and unload. |
 | Creator and App Kit | 0 | Repeat both checks against the rebuilt declarations. |
 
@@ -97,7 +97,7 @@ Separate three lifetimes before introducing an internal `EngineContext`. Start w
 1. Pilot the `precipitation` factory in [the registry](../../src/core/features/registry.ts), [Weather](../../src/modules/weather/index.ts) and [ScenePrecipitation](../../src/core/scene/scenePrecipitation.ts). Replace the concrete `Pick` with a consumer-owned interface. Type registration and lookup from one key-to-signature map. Compile-check the real rig, null service, wrong arguments and wrong result. Prevent an untyped overload from accepting invalid typed calls.
 2. Validate a batch before committing it. Preserve idempotent reinstall of the same module. Reject conflicting IDs, duplicate factories or parsers and dependency cycles with their paths. Existing `dependsOn` orders present modules. Keep missing optional peers legal and express any genuinely required dependency separately. A failed batch leaves registry version, listeners and services unchanged.
 3. Keep immutable module definitions available before boot. Move mutable installation, restrictions, absent names, notifications and caches into an engine-owned feature set. Account for the player installing modules before constructing the engine. Separate registration from effectful activation. For example, `modules/data` creates a shared hub at install time. Preserve early page records and tokens, retain the config unsubscribe function and clear hub access on teardown.
-4. Test installed, restricted and omitted features through the full barrel and published loaders. Include `data` without `sequencer`, Element Models, point clouds, splats and Volume Scans. Preserve `gameUi`, plain-node fallback and null render services. Run `featureModules`, `featureCatalog`, `runtimeBarrel`, `dataBinding` and `dataHub`. Extend one factory family per follow-up change.
+4. Test installed, restricted and omitted features through the full barrel and published loaders. Include `data` without `sequencer`, Element Models, point clouds, splats and Volume Scans. Preserve `ui`, plain-node fallback and null render services. Run `featureModules`, `featureCatalog`, `runtimeBarrel`, `dataBinding` and `dataHub`. Extend one factory family per follow-up change.
 
 ## 4. Frame, scene and document boundaries
 

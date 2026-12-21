@@ -16,7 +16,7 @@ everything this file lists keeps the terms it names.
 
 Contents:
 
-1. [Engine runtime](#1-engine-runtime): ships inside every published game, Studio and the desktop app.
+1. [Engine runtime](#1-engine-runtime): ships inside every published application, Studio and the desktop app.
 2. [Studio and Creator](#2-studio-and-creator): the editors, in the browser and in the desktop app.
 3. [Desktop app, Companion, host and MCP server](#3-desktop-app-companion-host-and-mcp-server)
 4. [Every package, by licence](#4-every-package-by-licence)
@@ -31,7 +31,7 @@ Contents:
 
 ## 1. Engine runtime
 
-The engine (`src/`) ships inside every published game, Studio, Creator and the desktop app.
+The engine (`src/`) ships inside every published application, Studio, Creator and the desktop app.
 
 ### Packages
 
@@ -42,7 +42,7 @@ The engine (`src/`) ships inside every published game, Studio, Creator and the d
 | [gl-matrix](https://glmatrix.net) | 3.4.4 | MIT | © 2015-2025 Brandon Jones, Colin MacKenzie IV | Vector, matrix and quaternion math |
 | [howler](https://howlerjs.com) | 2.2.4 | MIT | © 2013-2020 James Simpson and GoldFire Studios, Inc. | Audio playback |
 | [jolt-physics](https://github.com/jrouwe/JoltPhysics.js) | 1.1.1 | MIT | © 2022-2024 Jorrit Rouwe | The Jolt physics backend (WebAssembly build of Jolt Physics) |
-| [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.3.0 | MIT | © 2016-2026 Arseny Kapoulkine | Decoding meshopt-compressed glTF (`EXT_meshopt_compression`); compressing a published game's meshes (index-sequence and vertex codecs) and decoding them in the player |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | 1.3.0 | MIT | © 2016-2026 Arseny Kapoulkine | Decoding meshopt-compressed glTF (`EXT_meshopt_compression`); compressing a published application's meshes (index-sequence and vertex codecs) and decoding them in the player |
 | [sucrase](https://github.com/alangpierce/sucrase) | 3.35.1 | MIT | © 2012-2018 various contributors | Compiling game scripts from TypeScript |
 | [uuid](https://github.com/uuidjs/uuid) | 14.0.2 | MIT | © 2010-2020 Robert Kieffer and other contributors | Node and asset ids |
 | [yuka](https://mugen87.github.io/yuka/) | 0.7.8 | MIT | © 2022 Yuka authors | AI: navigation meshes, fuzzy logic, goals, perception |

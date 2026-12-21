@@ -1,11 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import { CleoEngine } from 'cleo';
-import { packGameBin, packGameBinV3, storeChunks } from '../../studio/src/features/publish/pack';
+import { packDataBin, packDataBinV3, storeChunks } from '../../studio/src/features/publish/pack';
 import { HostRuntime } from '../src/hostRuntime';
 
 it('releases each scene once and cancels a scene change on host disposal', async () => {
     const entry = (name: string) => ({ name, scene: { type: 'node', name: 'root', id: name, children: [] } });
-    const { buffer } = packGameBin({
+    const { buffer } = packDataBin({
         version: 2, entry: 'a', scenes: { a: entry('A'), b: entry('B') }, textureBytes: [],
     });
     const host = await HostRuntime.open({ bin: buffer }, { physicsBackend: 'cannon' });
@@ -29,10 +29,10 @@ it('releases each scene once and cancels a scene change on host disposal', async
     }
 });
 
-it('runs a packed game.bin from its pack files, and says which one is missing', async () => {
+it('runs a packed data.bin from its pack files, and says which one is missing', async () => {
     const entry = (name: string) => ({ name, scene: { type: 'node', name: 'root', id: name, children: [] } });
     const data = () => ({ version: 2, entry: 'a', scenes: { a: entry('A'), b: entry('B') }, textureBytes: [] });
-    const packed = await packGameBinV3(data(), storeChunks);
+    const packed = await packDataBinV3(data(), storeChunks);
     expect(packed.packs.length).toBeGreaterThan(0);
     const host = await HostRuntime.open({ bin: packed.buffer, packs: new Map(packed.packs.map(p => [p.file, p.bytes])) }, { physicsBackend: 'cannon' });
     try {
@@ -43,6 +43,6 @@ it('runs a packed game.bin from its pack files, and says which one is missing', 
     } finally {
         host.dispose();
     }
-    const again = await packGameBinV3(data(), storeChunks);
+    const again = await packDataBinV3(data(), storeChunks);
     await expect(HostRuntime.open({ bin: again.buffer, packs: new Map() }, { physicsBackend: 'cannon' })).rejects.toThrow(/packs\//);
 });

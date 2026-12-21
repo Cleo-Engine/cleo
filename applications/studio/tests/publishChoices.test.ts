@@ -9,7 +9,7 @@ import { publishedGraphics, publishedStartScene, shipsScene } from '../src/featu
 
 const read = (...parts: string[]) => readFileSync(join(__dirname, '..', ...parts), 'utf8')
 
-describe('the scenes a published game carries', () => {
+describe('the scenes a published application carries', () => {
   it('starts in the main scene, or the first when the main one is gone', () => {
     expect(publishedStartScene(['a', 'b', 'c'], 'b')).toBe('b')
     expect(publishedStartScene(['a', 'b', 'c'], 'deleted')).toBe('a')
@@ -25,7 +25,7 @@ describe('the scenes a published game carries', () => {
   })
 })
 
-describe('the graphics API a published game runs on', () => {
+describe('the graphics API a published application runs on', () => {
   it('writes the chosen API, and nothing for a page that decides (Play in window)', () => {
     expect(publishedGraphics('webgpu', true)).toEqual({ backend: 'webgpu' })
     expect(publishedGraphics('webgl2', true)).toEqual({ backend: 'webgl2' })
@@ -41,7 +41,7 @@ describe('the graphics API a published game runs on', () => {
 
 describe('the publish path', () => {
   it('builds with those decisions', () => {
-    const build = read('src', 'features', 'publish', 'buildMultiSceneGameData.ts')
+    const build = read('src', 'features', 'publish', 'buildMultiSceneAppData.ts')
     expect(build).toContain('shipsScene(meta.id, startId, excluded)')
     expect(build).toContain('publishedGraphics(src.graphicsBackend')
   })
@@ -49,7 +49,7 @@ describe('the publish path', () => {
   it('publishes with the API the project chose, "same as Studio" read as Studio\'s own', () => {
     const menu = read('src', 'features', 'MenuBar.tsx')
     expect(menu).toMatch(/chosen === 'editor' \? readBackendPreference\(\) : chosen/)
-    const call = menu.slice(menu.indexOf('buildMultiSceneGameData({'))
+    const call = menu.slice(menu.indexOf('buildMultiSceneAppData({'))
     expect(call.slice(0, call.indexOf('});'))).toContain('graphicsBackend')
   })
 

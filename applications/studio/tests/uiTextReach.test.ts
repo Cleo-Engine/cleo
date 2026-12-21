@@ -4,10 +4,10 @@ import path from 'path'
 import { InputSystem, TextureManager, UIRootNode, UIPanelNode, UITextNode } from 'cleo'
 import * as runtimeEngine from '../../../src/cleoCore'
 import { stringsToCsv, mergeStringsCsv } from '../src/features/options/UIStringsOptions'
-import { lintText, contrastRatio, backdropOf } from '../src/features/gameUi/uiLint'
+import { lintText, contrastRatio, backdropOf } from '../src/features/ui/uiLint'
 import { parseProjectSettings, projectSettingsConfig, DEFAULT_PROJECT_SETTINGS } from '../src/features/options/projectSettings'
 import { parseEditorPrefs } from '../src/features/options/editorPrefs'
-import { forgetTouchScreen, glyphFamily, glyphLabel, imageRendering, textWhiteSpace, writeLabel, type UIBinding } from '../src/features/gameUi/uiSync'
+import { forgetTouchScreen, glyphFamily, glyphLabel, imageRendering, textWhiteSpace, writeLabel, type UIBinding } from '../src/features/ui/uiSync'
 
 // Round 8 in Studio: the project's strings (Options ▸ Project ▸ Text) and their CSV, UI mode's preview language, the
 // readability lint on a Text's card, and the UI layer's labels. And the published player's UI layer reaching only names
@@ -160,9 +160,9 @@ describe('a key cap', () => {
 describe('the published player\'s UI layer', () => {
   // Every module the player's UI host part reaches in Studio's source (vite.player.config.ts `ui-host`).
   const FILES = [
-    'src/features/gameUi/UILayer.tsx', 'src/features/gameUi/uiSync.ts', 'src/features/gameUi/uiTypes.ts',
-    'src/features/gameUi/uiChanges.ts', 'src/features/gameUi/uiRuntime.ts', 'src/features/gameUi/uiComposite.ts',
-    'src/features/gameUi/uiElementCapture.ts', 'src/player/uiHost.tsx',
+    'src/features/ui/UILayer.tsx', 'src/features/ui/uiSync.ts', 'src/features/ui/uiTypes.ts',
+    'src/features/ui/uiChanges.ts', 'src/features/ui/uiRuntime.ts', 'src/features/ui/uiComposite.ts',
+    'src/features/ui/uiElementCapture.ts', 'src/player/uiHost.tsx',
   ]
 
   it('imports only names the runtime engine exports', () => {

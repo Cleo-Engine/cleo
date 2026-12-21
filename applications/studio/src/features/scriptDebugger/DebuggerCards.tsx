@@ -92,8 +92,8 @@ export function VsCodeDebugging() {
           {ws.rootPath && <Button size='sm' className='ml-2 h-[20px]' onClick={() => void ws.openInEditor()}>Open in VS Code</Button>}
         </li>
         <li>
-          In VS Code, set breakpoints in your scripts and press <Kbd>F5</Kbd>: <b>Debug Cleo game</b> plays it for you,
-          <b> Attach to the Cleo game</b> waits for Play.
+          In VS Code, set breakpoints in your scripts and press <Kbd>F5</Kbd>: <b>Debug Cleo app</b> plays it for you,
+          <b> Attach to the Cleo app</b> waits for Play.
         </li>
         <li>Press Play: the application plays in a window and stops at VS Code's breakpoints.</li>
       </ol>

@@ -3,7 +3,7 @@
 // listeners bind at spawn, its sounds play from onStart, its bodies join the physics world only once the engine
 // takes it, and the renderer draws only the engine's scene.
 //
-// The host builds (GameHost.prepareScene); this module keeps what it built: how many at once (one by default, the
+// The host builds (AppHost.prepareScene); this module keeps what it built: how many at once (one by default, the
 // oldest let go first), joining a build already under way, and checking a held scene is still the one the player
 // would come back to (sceneMemoryIsCurrent) before it is entered.
 
@@ -125,7 +125,7 @@ export class ScenePreloads {
             try {
                 prepared = await build(entry.report, entry.abort.signal);
             } catch (e) {
-                if (!entry.abort.signal.aborted) Logger.error(`Preloading scene '${id}' failed: ${(e as Error)?.message ?? e}`, 'Game');
+                if (!entry.abort.signal.aborted) Logger.error(`Preloading scene '${id}' failed: ${(e as Error)?.message ?? e}`, 'App');
             }
             if (entry.abort.signal.aborted || this._entries.get(id) !== entry || !prepared) {
                 entry.listeners.clear();

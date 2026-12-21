@@ -36,7 +36,7 @@ export interface SceneNet {
     rewound?<T>(tick: number, fn: () => T): T;
     /** Route a `@netcall`: run `original` here, send it on, or both, as `options` say. */
     call(node: Node, method: string, original: (...args: unknown[]) => unknown, args: unknown[], options: NetCallOptions): unknown;
-    /** Raise an application event (`@onEvent`, GameEvents) on other machines. */
+    /** Raise an application event (`@onEvent`, AppEvents) on other machines. */
     emit(name: string, payload: unknown, to: NetEventTarget): void;
     /**
      * Send an event-system event (`@eventDispatch({ to })`, `Events.send(name, args, { to })`) to other machines,

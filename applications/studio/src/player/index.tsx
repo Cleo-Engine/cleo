@@ -1,18 +1,18 @@
 import { hideLoadingWhenSmooth, setBootProgress, showError } from './pageStatus';
-import { readGameHeader } from './unpack';
-import { openGameUrl, urlPacks } from './gameSource';
+import { readDataHeader } from './unpack';
+import { openDataBin, urlPacks } from './dataBinSource';
 import { netsyncFromAllocator, netsyncFromUrl } from './netsyncJoin';
 import { installShaderLibrary } from 'cleo/graphics/shaderLibrary';
 import { installFeatures } from 'cleo/core/features/registry';
 import { FEATURE_LOADERS } from 'cleo/modules/loaders';
 
-// The PUBLISHED player: the standalone, data-driven runtime for a published Cleo game. It reads game.bin and the
-// pack files beside it (over HTTP for a web build, over game:// for a desktop one, a range at a time where the host
-// allows it) and runs it outside Studio, silent, its scripts precompiled into game.scripts.js. The boot
+// The PUBLISHED player: the standalone, data-driven runtime for a published Cleo application. It reads data.bin and the
+// pack files beside it (over HTTP for a web build, over app:// for a desktop one, a range at a time where the host
+// allows it) and runs it outside Studio, silent, its scripts precompiled into app.scripts.js. The boot
 // itself is shared with Studio's Play-in-window page (see boot.tsx).
 //
 // This entry imports next to nothing, and loads the engine only once the application's shaders are installed: the
-// player's shader imports are handles onto the library game.bin carries (src/graphics/shaderLibrary.ts),
+// player's shader imports are handles onto the library data.bin carries (src/graphics/shaderLibrary.ts),
 // and some engine modules read theirs as they load.
 
 /**
@@ -56,10 +56,10 @@ async function loadFeatures(ids: readonly string[]): Promise<void> {
 async function boot(): Promise<void> {
   // A host that ignores Range sends the whole file at once: the only wait worth a percentage.
   setBootProgress('download', 0, 'Loading');
-  const { source, prefix } = await openGameUrl('./game.bin', (done, total) =>
+  const { source, prefix } = await openDataBin('./data.bin', (done, total) =>
     setBootProgress('download', (done / total) * 0.8, `Downloading application data ${Math.floor((done / total) * 100)} %`));
-  // A packed game.bin (version 3) is an index: its data is in the pack files beside it, each read as it is needed.
-  const header = await readGameHeader(source, prefix, { openPacks: packs => urlPacks('./game.bin', packs) });
+  // A packed data.bin (version 3) is an index: its data is in the pack files beside it, each read as it is needed.
+  const header = await readDataHeader(source, prefix, { openPacks: packs => urlPacks('./data.bin', packs) });
   if (header.manifest.shaders) installShaderLibrary(header.manifest.shaders);
   setBootProgress('download', 0.85, 'Loading the engine');
   const { bootPlayer } = await import('./boot');

@@ -4,11 +4,11 @@
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { Events, Logger, type UIButtonNode, type UISliderNode, type UIToggleNode, type VolumeScanNode } from 'cleo'
-import { openProject, type TestGame } from 'cleo/testing'
+import { openProject, type TestApp } from 'cleo/testing'
 import { dataReady } from '@tools/exampleKit/testKit'
 
 describe.skipIf(!dataReady())('the Heart scene', { timeout: 300_000 }, () => {
-  let game: TestGame
+  let game: TestApp
   const errors: string[] = []
   let spy: ReturnType<typeof vi.spyOn>
   const heart = () => game.find<VolumeScanNode>('Heart')!

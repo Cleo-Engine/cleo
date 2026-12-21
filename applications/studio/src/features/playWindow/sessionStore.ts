@@ -8,7 +8,7 @@
 //
 // Two stores, so housekeeping never reads an application: 'bytes' (id -> Blob) and 'meta' (id -> written-at). A Blob,
 // not an ArrayBuffer: IndexedDB keeps it as a file of its own, and the application window reads it a range at a time
-// (player/gameSource.ts blobSource), so the packed application is never all in the window's memory.
+// (player/dataBinSource.ts blobSource), so the packed application is never all in the window's memory.
 // IndexedDB has no projection, and walking records that hold the buffers would deserialize every one.
 //
 // No DOM, no engine, no React: the project worker writes here (workers/projectJobs.ts 'playPack').
@@ -56,9 +56,9 @@ async function run<T>(stores: string[], mode: IDBTransactionMode, body: (tx: IDB
 }
 
 /** Store a session's packed application (replacing what was there: Restart reuses the id). */
-export async function putPlaySession(id: string, game: Blob, now: number = Date.now()): Promise<void> {
+export async function putPlaySession(id: string, app: Blob, now: number = Date.now()): Promise<void> {
   await run([BYTES, META], 'readwrite', tx => {
-    tx.objectStore(BYTES).put(game, id);
+    tx.objectStore(BYTES).put(app, id);
     tx.objectStore(META).put(now, id);
   });
 }

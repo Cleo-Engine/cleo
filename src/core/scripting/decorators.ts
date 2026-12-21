@@ -257,7 +257,7 @@ export type EventWhereLiteral = Readonly<Record<string, string | number | boolea
 
 /** What `@onEvent` takes after the event's name. Every option is optional; write them as literals. */
 export interface EventListenerOptions {
-    /** The channel, when the name does not say one (`'combat:Hit'` does). The game channel by default. */
+    /** The channel, when the name does not say one (`'combat:Hit'` does). The app channel by default. */
     channel?: string;
     /** Only the first event of each life of the node (heard again after a respawn). */
     once?: boolean;
@@ -311,13 +311,13 @@ function listenerFields(options: EventListenerOptions | undefined): { once: bool
  * bubbling; `Events.current.target` says which node. A list hears each of its names; `'channel:*'` hears every
  * event of the channel, and `Events.current.name` says which.
  *
- * - `@onEvent('PlayerDied') died(info) { … }` — for `GameEvents.emit('PlayerDied', info)` anywhere
+ * - `@onEvent('PlayerDied') died(info) { … }` — for `AppEvents.emit('PlayerDied', info)` anywhere
  * - `@onEvent('combat:Hit') hit(target, damage) { … }` — on the combat channel
  * - `@onEvent('Died', { where: { team: 'red' }, once: true }) firstRed(info) { … }`
  * - `@onEvent('lights:*') light(info) { … }` — everything on the lights channel
  * - `@onEvent(['lights:Flash', 'fx:Flash']) flash(info) { … }` — either one
  *
- * @param name The event's name, as `GameEvents.emit` or `Events.emit` sends it; `'channel:Name'` for a channel
+ * @param name The event's name, as `AppEvents.emit` or `Events.emit` sends it; `'channel:Name'` for a channel
  * other than the application's, `'channel:*'` for all of a channel's events, or a list of names.
  * @param options `channel`, `once`, `priority`, and `where` (fields the first argument must have).
  */
@@ -881,7 +881,7 @@ export function netcall(options: NetCallDecoratorOptions): MethodDecorator<any[]
 export const NETCALL_ORIGINAL: unique symbol = Symbol('cleo.netcall.original');
 
 /**
- * Keeps the field in saves: `SaveGame` files, and a scene's memory between visits.
+ * Keeps the field in saves: `Saves` files, and a scene's memory between visits.
  *
  * - `@save kills = 0`
  * - `@save` and `@attribute` on one field, `cue: SoundName = 'Hit'`: a picked cue that saves keep

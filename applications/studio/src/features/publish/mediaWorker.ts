@@ -1,6 +1,6 @@
 // A web build's media worker (a service worker, `cleo-media.js` beside index.html), written by a publish whose
 // application plays videos. A <video> needs a URL of a file of its own to play and seek; a web build keeps its videos
-// inside game.bin, or inside the pack files beside it, so the worker answers each request for
+// inside data.bin, or inside the pack files beside it, so the worker answers each request for
 // `cleo-media/<length>/<name>?parts=<url>@<offset>-<length>,…&type=…` with the bytes the video asks for, read by Range
 // from the parts it lies in (one stretch of one file, or a run across several pack files) and joined. The player
 // registers it (player/videoSources.ts) the first time a video plays, and reads a video whole into memory where it
@@ -12,7 +12,7 @@ import { MEDIA_PATH, MEDIA_WORKER_FILE } from '../../player/mediaWorkerFile'
 
 export { MEDIA_WORKER_FILE }
 
-export const MEDIA_WORKER_SOURCE = `// Cleo's media worker: plays a video packed in game.bin or its packs as a file of its own (Studio features/publish/mediaWorker.ts).
+export const MEDIA_WORKER_SOURCE = `// Cleo's media worker: plays a video packed in data.bin or its packs as a file of its own (Studio features/publish/mediaWorker.ts).
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 // A page opened before this worker took over (a reload that skipped it) asks to be taken.

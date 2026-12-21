@@ -126,7 +126,7 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
 
     const width = clampInt(options.width, MIN_WIDTH, 7680, 1280);
     const height = clampInt(options.height, MIN_HEIGHT, 4320, 720);
-    const title = String(options.title || 'Cleo Game').slice(0, 120);
+    const title = String(options.title || 'Cleo App').slice(0, 120);
     // The script debugger, when Studio has one to drive the application with.
     const debugOptions = options.debug && typeof options.debug === 'object'
       ? { pauseOnExceptions: !!options.debug.pauseOnExceptions } : null;

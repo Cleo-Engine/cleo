@@ -61,9 +61,9 @@ export function BusStrip({ bus, config, live, metering, editBus, removeBus, onLi
     ...(auxes.length ? [{ kind: 'submenu' as const, label: 'Add send', items: auxes.map(a => ({
       kind: 'item' as const, label: a.name, onSelect: () => editBus(bus.id, 'Add send', b => { b.sends.push({ to: a.id, level: 0, pre: false }) }),
     })) }] : []),
-    { kind: 'item', label: 'Pauses with application', checked: bus.pausesWithGame,
+    { kind: 'item', label: 'Pauses with application', checked: bus.pausesWithApp,
       title: 'Its sounds pause while the application is paused (a pause menu\'s music keeps going on a bus without it).',
-      onSelect: () => editBus(bus.id, 'Pauses with application', b => { b.pausesWithGame = !b.pausesWithGame }) },
+      onSelect: () => editBus(bus.id, 'Pauses with application', b => { b.pausesWithApp = !b.pausesWithApp }) },
     ...(!isBuiltinBus(bus.id) ? [
       { kind: 'separator' as const },
       { kind: 'item' as const, label: 'Delete', danger: true, onSelect: () => removeBus(bus.id),

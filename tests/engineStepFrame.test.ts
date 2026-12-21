@@ -70,7 +70,7 @@ describe('CleoEngine.stepFrame', () => {
         const { engine } = stubEngine();
         engine.detachLoop();
         expect(engine.loopDetached).toBe(true);
-        (engine as unknown as { _gameLoop(): void })._gameLoop();
+        (engine as unknown as { _appLoop(): void })._appLoop();
         engine.stepFrame(1 / 60);
         expect(raf).not.toHaveBeenCalled();
         engine.attachLoop();

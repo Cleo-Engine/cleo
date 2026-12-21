@@ -45,7 +45,7 @@ export interface BusConfig {
     effects: SoundEffect[];
     sends: BusSend[];
     /** Voices on this bus pause while the application is paused (a menu's music keeps going on a bus without it). */
-    pausesWithGame: boolean;
+    pausesWithApp: boolean;
 }
 
 /**
@@ -126,7 +126,7 @@ export function defaultBusName(id: string): string {
 export function defaultBus(id: BusId, over: Partial<BusConfig> = {}): BusConfig {
     return {
         id, name: defaultBusName(id), color: '', kind: 'bus', output: id === 'master' ? '' : 'master', volume: 0,
-        muted: false, effects: [], sends: [], pausesWithGame: false, ...over,
+        muted: false, effects: [], sends: [], pausesWithApp: false, ...over,
     };
 }
 
@@ -207,7 +207,7 @@ function readBus(raw: unknown): BusConfig | null {
         muted: r.muted === true,
         effects: withEffectIds(normalizeEffects(r.effects)),
         sends,
-        pausesWithGame: r.pausesWithGame === true,
+        pausesWithApp: r.pausesWithApp === true,
     };
 }
 

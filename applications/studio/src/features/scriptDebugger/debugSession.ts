@@ -30,9 +30,9 @@ export function setScriptSourceProvider(provider: ScriptSourceProvider | null): 
 /** The script asset at a module id, if the project has one there. */
 export function scriptSourceAssetId(moduleId: string): string | undefined { return sources?.assetIdOf(moduleId); }
 
-let pingGame: () => void = () => {};
+let pingApp: () => void = () => {};
 /** Play in window's "ask the application for its state", set by windowPlay.ts (which imports this module). */
-export function setGamePing(fn: () => void): void { pingGame = fn; }
+export function setAppPing(fn: () => void): void { pingApp = fn; }
 
 function browserEnv(): DebugEnv {
   return {
@@ -52,8 +52,8 @@ function browserEnv(): DebugEnv {
     savedSources: () => sources?.saved() ?? new Map(),
     currentSource: moduleId => sources?.current(moduleId),
     raiseEditor: () => { void desktopDebug()?.raiseEditor().catch(() => {}); },
-    focusGame: sessionId => { void desktopPlay()?.focus(sessionId).catch(() => {}); },
-    ping: () => pingGame(),
+    focusApp: sessionId => { void desktopPlay()?.focus(sessionId).catch(() => {}); },
+    ping: () => pingApp(),
     reveal(moduleId, line) {
       const assetId = sources?.assetIdOf(moduleId);
       if (assetId) openScriptAt(assetId, line, { inEditor: true });

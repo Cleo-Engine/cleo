@@ -4,10 +4,10 @@
 // MenuBar's runPublish, the desktop shell's fallbacks), not only what is wrong.
 
 import { licenseChecks, type SourceCredit } from '../assetSources/credits'
-import { iconWarnings } from './gameIcons'
+import { iconWarnings } from './appIcons'
 import { publishedStartScene } from './publishChoices'
 import {
-  cleanGameVersion, excludedScenesOf, publishGraphicsOf, resolveAppId, resolveGameName, type ProjectSettings,
+  cleanAppVersion, excludedScenesOf, publishGraphicsOf, resolveAppId, resolveAppName, type ProjectSettings,
 } from '../options/projectSettings'
 
 /** Where a publish goes: Project ▸ Publish ▸ Web (HTML), Desktop (Electron) or Desktop installer. */
@@ -49,7 +49,7 @@ export interface PublishCheckInput {
 }
 
 /** The version a desktop build is given when the project's is not one (app-kit/desktop/main.js). */
-export const FALLBACK_GAME_VERSION = '1.0.0'
+export const FALLBACK_APP_VERSION = '1.0.0'
 
 const isDesktop = (target: PublishTarget) => target !== 'web'
 
@@ -104,8 +104,8 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
     warning('The application runs on WebGPU with no WebGL 2 fallback: a player whose browser or graphics card has no WebGPU cannot run it.')
 
   // Who it is.
-  if (isDesktop(target) && !cleanGameVersion(settings.identity.version))
-    warning(`"${settings.identity.version}" is not a version: the application ships as ${FALLBACK_GAME_VERSION}.`)
+  if (isDesktop(target) && !cleanAppVersion(settings.identity.version))
+    warning(`"${settings.identity.version}" is not a version: the application ships as ${FALLBACK_APP_VERSION}.`)
   const icon = input.icon
   if (icon.state === 'missing') warning('The icon image has no data in this project: the application keeps the default icon.')
   else if (icon.state === 'ready') for (const message of iconWarnings(icon.width, icon.height)) warning(message)
@@ -122,8 +122,8 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
   if (input.sourceCredits) out.push(...licenseChecks(input.sourceCredits))
 
   // Notes on what a publish fills in.
-  const name = resolveGameName(settings, input.projectName)
-  if (!settings.publish.title.trim()) info(`No title is set: the application is called "${name || 'Cleo Game'}".`)
+  const name = resolveAppName(settings, input.projectName)
+  if (!settings.publish.title.trim()) info(`No title is set: the application is called "${name || 'Cleo App'}".`)
   if (isDesktop(target) && !settings.identity.appId.trim())
     info(`No app id is set: this publish fixes it as ${resolveAppId(settings, input.projectName)}.`)
 

@@ -74,13 +74,13 @@ export const PROVIDERS = /** @type {const} */ (['claude', 'codex']);
  * Added to the agent's own system prompt (an ordinary CLI flag or configuration key). Kept free of characters
  * cmd.exe treats specially, since a .cmd install runs through it.
  */
-export const TERMINAL_PROMPT = 'You are running in a terminal panel inside the Cleo game editor. The cleo MCP '
+export const TERMINAL_PROMPT = 'You are running in a terminal panel inside the Cleo editor. The cleo MCP '
     + 'tools act on the project open in that editor, live, and the user watches each change in the viewport '
     + 'as you make it. Prefer those tools for anything in the project; the files in this folder are the '
     + 'engine and its docs.';
 
 /** The same, for the Cleo Companion: its folder holds only Studio's engine declarations and docs (engineFiles.mjs). */
-export const COMPANION_PROMPT = 'You are running in a terminal panel inside the Cleo game editor. The cleo MCP '
+export const COMPANION_PROMPT = 'You are running in a terminal panel inside the Cleo editor. The cleo MCP '
     + 'tools act on the project open in that editor, live, and the user watches each change in the viewport '
     + 'as you make it. Use those tools for anything in the project; this folder only holds a reference copy of '
     + 'the engine type declarations (dist) and docs (docs).';

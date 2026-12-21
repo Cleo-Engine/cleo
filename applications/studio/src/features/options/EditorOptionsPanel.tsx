@@ -167,7 +167,7 @@ function DebuggingSection({ desktop }: { desktop: boolean }) {
           onChange={v => editorPrefsStore.set({ scriptDebugWith: v })}
           options={[
             { value: 'cleo', label: 'Cleo', disabled: !desktop, title: desktop ? 'Breakpoints in the script editor, the Debugger panel' : DEBUG_DESKTOP_ONLY },
-            { value: 'vscode', label: 'VS Code', disabled: !desktop, title: desktop ? 'VS Code attaches to the application window (F5, "Attach to the Cleo game")' : DEBUG_DESKTOP_ONLY },
+            { value: 'vscode', label: 'VS Code', disabled: !desktop, title: desktop ? 'VS Code attaches to the application window (F5, "Attach to the Cleo app")' : DEBUG_DESKTOP_ONLY },
           ]}
         />
       </Field>
@@ -189,7 +189,7 @@ function DebuggingSection({ desktop }: { desktop: boolean }) {
             </span>
           </Field>
           <Hint className='mb-1 ml-[158px]'>
-            Cleo's own debugger is off. In the script workspace, press F5 ("Attach to the Cleo game"), then Play in
+            Cleo's own debugger is off. In the script workspace, press F5 ("Attach to the Cleo app"), then Play in
             window. The workspace gets that launch configuration when it is set up and has none; the port only
             reaches application windows, and only from this computer.
           </Hint>

@@ -123,7 +123,7 @@ export interface Ktx2Plan {
   options: Ktx2EncodeOptions
 }
 
-/** What a game says about its textures that their own settings do not. */
+/** What an application says about its textures that their own settings do not. */
 export interface Ktx2Context {
   /** Textures a page shows as images (a UI image, the splash): they ship as images. */
   shownAsImages: ReadonlySet<string>
@@ -132,7 +132,7 @@ export interface Ktx2Context {
 }
 
 /**
- * The {@link Ktx2Context} of a game's publish data: the textures shown as images, and each bound texture's role,
+ * The {@link Ktx2Context} of an application's publish data: the textures shown as images, and each bound texture's role,
  * read off every slot that names it anywhere in the data (materials, terrain layers, decals), by the slot's name.
  */
 export function ktx2ContextOf(data: any): Ktx2Context {

@@ -143,7 +143,7 @@ export interface PublishJobInput {
   scriptsSource: string;
   templates: PlayerTemplates;
   zip: boolean;
-  /** The application's icon files (features/publish/gameIcons.ts), shipped beside index.html. */
+  /** The application's icon files (features/publish/appIcons.ts), shipped beside index.html. */
   icons?: { png: ArrayBuffer; ico: ArrayBuffer };
   /** The splash's image files (features/publish/splashFiles.ts), by their path beside index.html. */
   images?: Record<string, ArrayBuffer>;
@@ -160,7 +160,7 @@ export interface PublishJobOutput {
 }
 
 /**
- * Run the publish assembly (geometry packing into game.bin, script obfuscation and — optionally —
+ * Run the publish assembly (geometry packing into data.bin, script obfuscation and — optionally —
  * zipping) off the main thread.
  */
 export async function runPublishJob(input: PublishJobInput, progress?: JobProgress): Promise<PublishJobOutput> {

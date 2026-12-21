@@ -102,18 +102,18 @@ describe('published feature sets', () => {
         expect(dataHubAccess()).toBeNull();
         setDataSourceConfig([{ id: 'next', name: 'Next', transport: 'page' }]);
         expect(early.state('Next')).toBeNull();
-        installFeature((await FEATURE_LOADERS.gameUi()).default);
+        installFeature((await FEATURE_LOADERS.ui()).default);
         boot();
         expect(changed).not.toHaveBeenCalled();
         expect(unavailableFeatureNames(id => id).size).toBe(0);
-        expect(isFeatureInstalled('gameUi')).toBe(true);
+        expect(isFeatureInstalled('ui')).toBe(true);
         expect(isFeatureInstalled('data')).toBe(false);
         expect(resolveScriptModule('cleo')?.Data).toBeUndefined();
         expect(dataHubAccess()).toBeNull();
     });
 
     it('loads optional node parsers without unrelated peers, then restricts them', async () => {
-        const ids = ['gameUi', 'elements', 'pointClouds', 'splats', 'volumeScans'];
+        const ids = ['ui', 'elements', 'pointClouds', 'splats', 'volumeScans'];
         installFeatures(await Promise.all(ids.map(async id => (await FEATURE_LOADERS[id]()).default)));
         boot();
         const types = ['uiRoot', 'elementModel', 'pointCloud', 'splats', 'volumeScan'];

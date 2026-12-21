@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { packGameBin } from '../src/features/publish/pack';
-import { unpackGameBin, inflateTilemapData } from '../src/player/unpack';
+import { packDataBin } from '../src/features/publish/pack';
+import { unpackDataBin, inflateTilemapData } from '../src/player/unpack';
 import { Tilemap } from '../../../src/graphics/tilemap/tilemap';
 import { Tileset } from '../../../src/graphics/tilemap/tileset';
 import { CHUNK_SIZE } from '../../../src/graphics/tilemap/chunk';
 import { compressTilemapData } from '../src/features/publish/terrainImages';
 
-// The publish round-trip for a tilemap's cell grids: base64 in Studio's blob, DEFLATE in game.bin,
+// The publish round-trip for a tilemap's cell grids: base64 in Studio's blob, DEFLATE in data.bin,
 // a pre-decoded Uint32Array on the way back in. Mirrors gamePack's terrain height/splat coverage.
 
 function mapWithTiles(): any {
@@ -39,8 +39,8 @@ describe('tilemap publish round-trip', () => {
     expect(chunkJson.data).toBeUndefined();
     expect(chunkJson.dataBytes).toBeInstanceOf(Uint8Array);
 
-    const game = { version: 2, entry: 's', scenes: { s: { name: 's', scene } }, textureBytes: [] };
-    const pack = unpackGameBin(packGameBin(game).buffer);
+    const app = { version: 2, entry: 's', scenes: { s: { name: 's', scene } }, textureBytes: [] };
+    const pack = unpackDataBin(packDataBin(app).buffer);
 
     const outScene = pack.manifest.scenes.s.scene;
     const outChunk = outScene.children[0].tilemap.layers[0].chunks[0];
@@ -58,11 +58,11 @@ describe('tilemap publish round-trip', () => {
     expect(back.getTile(0, CHUNK_SIZE - 1, CHUNK_SIZE - 1)?.tileIndex).toBe(3);
   });
 
-  it('leaves a tilemap with only base64 payloads untouched, so an older game.bin still loads', async () => {
+  it('leaves a tilemap with only base64 payloads untouched, so an older data.bin still loads', async () => {
     const json = JSON.parse(JSON.stringify(mapWithTiles().serialize()));
     const scene = sceneWith(json);
-    const game = { version: 2, entry: 's', scenes: { s: { name: 's', scene } }, textureBytes: [] };
-    const pack = unpackGameBin(packGameBin(game).buffer);
+    const app = { version: 2, entry: 's', scenes: { s: { name: 's', scene } }, textureBytes: [] };
+    const pack = unpackDataBin(packDataBin(app).buffer);
     const outScene = pack.manifest.scenes.s.scene;
 
     await inflateTilemapData(outScene, pack);
@@ -77,7 +77,7 @@ describe('tilemap publish round-trip', () => {
     const json = JSON.parse(JSON.stringify(mapWithTiles().serialize()));
     const scene = sceneWith(json);
     await compressTilemapData(scene);
-    const pack = unpackGameBin(packGameBin(
+    const pack = unpackDataBin(packDataBin(
       { version: 2, entry: 's', scenes: { s: { name: 's', scene } }, textureBytes: [] },
     ).buffer);
     const outScene = pack.manifest.scenes.s.scene;
@@ -91,7 +91,7 @@ describe('tilemap publish round-trip', () => {
     tm.addLayer({ name: 'Ground' });
     const scene = sceneWith(JSON.parse(JSON.stringify(tm.serialize())));
     await compressTilemapData(scene);
-    const pack = unpackGameBin(packGameBin(
+    const pack = unpackDataBin(packDataBin(
       { version: 2, entry: 's', scenes: { s: { name: 's', scene } }, textureBytes: [] },
     ).buffer);
     const outScene = pack.manifest.scenes.s.scene;

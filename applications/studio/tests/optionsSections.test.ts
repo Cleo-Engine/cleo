@@ -36,7 +36,7 @@ describe('Options sections', () => {
   it('show Embedding as a part of Publishing, which the publish window shows too', () => {
     expect(sectionsOf('ProjectOptionsPanel.tsx').find(s => s.value === 'publish'))
       .toEqual({ value: 'publish', label: 'Publishing', doc: 'studio/options#publishing' })
-    expect(read('features', 'options', 'PublishedGameOptions.tsx')).toMatch(/<SplashOptions projectName=\{name\} \/>\s+<EmbedOptions \/>/)
+    expect(read('features', 'options', 'PublishingOptions.tsx')).toMatch(/<SplashOptions projectName=\{name\} \/>\s+<EmbedOptions \/>/)
     expect(read('features', 'options', 'EmbedOptions.tsx')).not.toContain('OptionsPageBody')
     expect(read('features', 'publish', 'PublishSettingsModal.tsx')).toContain("<DocScope page='studio/options' section='publishing'>")
   })

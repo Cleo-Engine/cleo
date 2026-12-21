@@ -6,7 +6,7 @@
 
 | Target | Produces | Available |
 |---|---|---|
-| **Web (HTML)** | `index.html`, the player's modules, `game.bin` and the `packs/` beside it | Everywhere. In the desktop app it writes to a folder you choose; in the browser it downloads a `.zip`. |
+| **Web (HTML)** | `index.html`, the player's modules, `data.bin` and the `packs/` beside it | Everywhere. In the desktop app it writes to a folder you choose; in the browser it downloads a `.zip`. |
 | **Desktop (Electron)** | A runnable application folder | Desktop app only. |
 | **Desktop installer** | A native installer | Desktop app only. |
 
@@ -38,7 +38,7 @@ After the publish window, two reported phases:
    embedded once and shared.
 2. **Building and writing files** — scripts are extracted and obfuscated, assets are packed and
    compressed (see [Compression](#compression)), and the output is written or zipped. The Console then says how
-   big the application's data is (`game.bin` and its pack files) and how much compression saved.
+   big the application's data is (`data.bin` and its pack files) and how much compression saved.
 
 Every scene's render settings and the project's input map are written into the build. The open scene's
 are taken live from the renderer, the others as last saved.
@@ -63,7 +63,7 @@ back on.
 
 ### Compression
 
-A publish compresses `game.bin` **losslessly**, with one exception: textures encoded for the GPU, each by its
+A publish compresses `data.bin` **losslessly**, with one exception: textures encoded for the GPU, each by its
 [Compression](assets.md#compression) setting. Everything else reads back exactly the bytes an uncompressed build would.
 Each part is compressed on its own, so an application still reads only the parts it needs, from any host.
 
@@ -80,7 +80,7 @@ smaller ships as it is. Encoding a texture as KTX2 takes seconds and converting 
 remembered in the browser's storage and the next publish reuses it; a texture no publish has used for 60 days is
 forgotten.
 
-The browser's `.zip` DEFLATEs the page and the scripts, and stores `game.bin`, its packs and the images as they are.
+The browser's `.zip` DEFLATEs the page and the scripts, and stores `data.bin`, its packs and the images as they are.
 
 **Play in window** packs the application uncompressed: it reads it once from local storage, so compressing it would only
 make it start later.
@@ -163,7 +163,7 @@ The first two are the ones that actually catch bugs.
 A web build is a folder of static files — any static host will serve it. The desktop targets produce
 a runnable app and an installer respectively.
 
-A desktop application is served from its own folder over `game://app`, with the two headers that make a page
+A desktop application is served from its own folder over `app://app`, with the two headers that make a page
 cross-origin isolated. The physics worker then hands each step back through shared memory rather than a
 message, which keeps frames from waiting on it. A web build gets the same where its host sends those
 headers:
@@ -176,16 +176,16 @@ Cross-Origin-Embedder-Policy: credentialless
 The build includes a `_headers` file with them, which Netlify and Cloudflare Pages read. Without them the
 application runs all the same.
 
-### The application's data: game.bin and packs/
+### The application's data: data.bin and packs/
 
-`game.bin` is the index of the application's data. The data itself is in the `packs/` folder beside it, files of at
+`data.bin` is the index of the application's data. The data itself is in the `packs/` folder beside it, files of at
 most 24 MiB, so every common static host takes them (Cloudflare Pages takes up to 25 MiB a file). Keep the two
 together. A large file such as a long video or a large texture is cut across several packs and read back joined.
 
 Each pack is named by its content (`packs/<hash>.bin`):
 
-- **Caching:** a host or CDN can let browsers keep the packs for good. `game.bin`, `index.html` and
-  `game.scripts.js` change with each publish, so they must not be cached like that. The build's `_headers` already
+- **Caching:** a host or CDN can let browsers keep the packs for good. `data.bin`, `index.html` and
+  `app.scripts.js` change with each publish, so they must not be cached like that. The build's `_headers` already
   says so for the hosts that read it.
 - **Republishing:** the scenes you did not change keep their packs and names. A host that keeps the files it has
   takes only the new ones, and a returning player downloads only those.
@@ -213,7 +213,7 @@ name it in a field of a script on that scene (a `Texture` or `Sound` field, [Att
 
 | Where it runs | How the data is read |
 |---|---|
-| Desktop build | A part at a time, from the application's folder. An installer puts `game.bin` and `packs/` beside `app.asar`. |
+| Desktop build | A part at a time, from the application's folder. An installer puts `data.bin` and `packs/` beside `app.asar`. |
 | Play in window | A part at a time, from the copy Studio leaves in the browser's storage (one file, the packs inside it). |
 | Web build, on a host that serves byte ranges | A part at a time. Most static hosts and dev servers do, `npx http-server` among them. |
 | Web build, on a host that does not | Each pack whole, the first time something in it is needed. `python -m http.server` is one. |
@@ -231,7 +231,7 @@ because the application does not keep their files.
 
 ### Saves
 
-What an application saves with `SaveGame` (see [Saving and loading](../scripting/save-game.md)) is kept apart from
+What an application saves with `Saves` (see [Saving and loading](../scripting/saves.md)) is kept apart from
 the application itself, so an update or a reinstall keeps it:
 
 | Build | Where saves are kept |
@@ -244,7 +244,7 @@ it before the first release and keep it: an application published under another 
 saves. Saves made while playing in Studio are the project's Play saves (the [Saves panel](saves.md)),
 and never ship.
 
-The desktop application's page is still sandboxed: its one preload, `gamePreload.js`, lends it the save folder
+The desktop application's page is still sandboxed: its one preload, `appPreload.js`, lends it the save folder
 through four calls that take slot names, never paths.
 
 ### Identity, icon and updates
@@ -254,8 +254,8 @@ What a build says about itself comes from Options ▸ Project ▸ Publishing:
 | Setting | Where it goes |
 |---|---|
 | **Title** | The page's `<title>`, the desktop window's title and the installer's product name. |
-| **Version** | The desktop application's `package.json`, so its installer's name and its `latest.yml`, and `game.bin`'s manifest. |
-| **App id** | The installer, the Windows taskbar grouping, and `game.bin`'s manifest. An installer upgrades an install with the same app id. |
+| **Version** | The desktop application's `package.json`, so its installer's name and its `latest.yml`, and `data.bin`'s manifest. |
+| **App id** | The installer, the Windows taskbar grouping, and `data.bin`'s manifest. An installer upgrades an install with the same app id. |
 | **Icon** | `icon.png` (512 px) and `icon.ico` (16 to 256 px) beside the application: the web page's favicon, the desktop window's icon, and the executable's, the installer's and the uninstaller's. |
 | **Splash and loading** | The start-up splash, written into `index.html` so it shows before anything has loaded; Cleo's logo as `cleo/logo.png` and `cleo/logo-pixel.png`, its typeface (Outfit, for CLEO ENGINE and the application's name) as `cleo/outfit.ttf` with its licence, and the images the settings pick as `splash/<id>.<ext>` beside it. The startup script ships with the application's scripts. |
 
@@ -269,7 +269,7 @@ over it while loading goes on behind them. Options ▸ Project ▸ Publishing �
 and a startup script can restyle or replace it: see [Loading screens and intro cards](../scripting/loading-screens.md).
 
 A texture encoded for the GPU loads in two steps. Its small mip levels, up to 128 pixels a side, are read during
-start-up, and the first frame waits only for those. Its larger levels are read after the first frame, from `game.bin`
+start-up, and the first frame waits only for those. Its larger levels are read after the first frame, from `data.bin`
 on disk in a desktop application and by HTTP range requests on the web, so the scene may look soft for a few seconds on
 a slow connection. A model's textures are read only as large as the model is drawn on screen: the level whose texels
 match the screen's pixels, from how much of the mesh one stretch of its texture covers. Finer levels follow as you come
@@ -286,9 +286,9 @@ textures were read, they held 68 MB of GPU memory, against 175 MB with every lev
 
 A desktop installer is written with its update files beside it: `latest.yml` (`latest-mac.yml`,
 `latest-linux.yml`) and the installer's `.blockmap`. Nothing reads them yet; they are what an update of the
-application will be offered from. See [Application updates](../design/game-updates.md) for the plan: full updates and content
+application will be offered from. See [Application updates](../design/app-updates.md) for the plan: full updates and content
 patches on the desktop, a version check on the web, and the stores.
 
 ## See also
 
-[Projects](projects.md) · [File formats](../reference/file-formats.md) · [Scene and app (scripting)](../scripting/scene-and-app.md) · [Loading screens (scripting)](../scripting/loading-screens.md) · [Application updates (plan)](../design/game-updates.md)
+[Projects](projects.md) · [File formats](../reference/file-formats.md) · [Scene and app (scripting)](../scripting/scene-and-app.md) · [Loading screens (scripting)](../scripting/loading-screens.md) · [Application updates (plan)](../design/app-updates.md)

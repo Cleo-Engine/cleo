@@ -2,7 +2,7 @@
 // and accepts players over WebTransport and WebSocket. Every setting is a flag or an environment variable (the host
 // contract, settings.ts); the application's own NetSync settings fill in the rest.
 //
-//   npm start -- --game path/to/game.bin [--scripts path/to/game.scripts.js]
+//   npm start -- --app path/to/data.bin [--scripts path/to/app.scripts.js]
 //   npm start -- --example path/to/project --serve                        (development: publish, host and serve it)
 //   npm start                                                              (no application: a session only)
 //   npm start -- --dev                                                     (Studio's Play › Multiplayer host)
@@ -59,7 +59,7 @@ if (settings.log === 'text') {
   WebSocket     tcp/${listener.webSocketPort}  /ws
   Control       ${app.controlPort ? `http://localhost:${app.controlPort}  /healthz /readyz /status /cert-hash, POST /allocate` : 'off'}
   Session       ${app.session.tickRate} Hz, ${app.session.maxPeers} seats, ${app.state}${app.sessionSpec ? ` (${app.sessionSpec.id})` : ''}, lifecycle ${app.lifecycle.name}${settings.tokenKey ? ', join tokens required' : ''}
-  Game          ${app.runtime ? `"${app.runtime.sceneName}" running headless` : 'none (session only)'}`);
+  App           ${app.runtime ? `"${app.runtime.sceneName}" running headless` : 'none (session only)'}`);
     if (app.web) {
         const q = new URLSearchParams({
             wt: `https://localhost:${listener.webTransportPort}/netsync`, hash: certificate.hash, ws: `ws://localhost:${listener.webSocketPort}/ws`,

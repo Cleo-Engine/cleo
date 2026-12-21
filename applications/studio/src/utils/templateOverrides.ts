@@ -21,7 +21,7 @@ import { declaredRow, exposedKeys } from './exposedProperties'
 //   - the ROOT's name. Children keep their template names, which is what keeps their paths stable and
 //     what scripts look them up by;
 //   - class-script field values, on the root or any descendant (`node[field]`, the native property the
-//     inspector edits and buildGameData writes out as `scriptVars`);
+//     inspector edits and buildAppData writes out as `scriptVars`);
 //   - built-in (declared) properties the template EXPOSES on that node (`props`, by declared key, written back
 //     through the declaration: see exposedProperties.ts).
 // Structure (children, scripts, components) stays the template's.

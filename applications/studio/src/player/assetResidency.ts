@@ -1,9 +1,9 @@
-// Which of an application's assets are loaded, and for whom (a packed game.bin of version 3, features/publish/pack.ts).
+// Which of an application's assets are loaded, and for whom (a packed data.bin of version 3, features/publish/pack.ts).
 // Each scene lists the textures, sounds and animation clips it needs (`deps`), and so does the boot set; a running
 // application holds them for each owner that needs them (the boot set, a scene being played, a scene built ahead of
 // time), loads what nobody had, and lets go of what nobody holds any more once a scene is left.
 //
-// Pure: what loading and letting go mean is the caller's (boot.tsx: TextureManager and AudioManager; gameContent.ts:
+// Pure: what loading and letting go mean is the caller's (boot.tsx: TextureManager and AudioManager; appContent.ts:
 // the clips of the manifest), so this is unit-tested on its own.
 
 export interface ResidencyHooks {

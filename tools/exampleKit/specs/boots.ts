@@ -13,12 +13,12 @@ export function bootSpecs({ seconds = 3, scenes = [] as string[] } = {}): void {
       it(`plays ${scene ? `"${scene}"` : 'its main scene'} for ${seconds} s with no error`, async () => {
         const errors: string[] = []
         const spy = vi.spyOn(Logger, 'error').mockImplementation((message: unknown) => { errors.push(String(message)) })
-        const game = await openProject({ scene })
+        const app = await openProject({ scene })
         try {
-          game.step(seconds)
-          expect(game.scene.root.children.length).toBeGreaterThan(0)
+          app.step(seconds)
+          expect(app.scene.root.children.length).toBeGreaterThan(0)
         } finally {
-          game.dispose()
+          app.dispose()
           spy.mockRestore()
         }
         expect(errors).toEqual([])

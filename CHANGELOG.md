@@ -39,13 +39,13 @@ Sections written before that are generated commit lists.
   (a script may spawn one anywhere), the asset table's, the faces', the splash's and the surfaces' sounds. A texture or
   sound a script names that no scene uses loads the moment it is asked for, shows a moment late and is named in the
   browser console; Options ▸ Project ▸ Publishing ▸ **Load everything at start** keeps the old way.
-  The data is no longer one `game.bin` either. `game.bin` is an index, and the data is in the `packs/` beside it:
+  The data is no longer one `data.bin` either. `data.bin` is an index, and the data is in the `packs/` beside it:
   files of at most 24 MiB, which every common static host takes (Cloudflare Pages: 25 MiB), each named by its content
   (`packs/<hash>.bin`), laid out by which scene needs it. A host can let browsers keep the packs for good (the
   published `_headers` says so), a republish leaves the packs of the scenes it did not change as they were, and a
   returning player downloads only the new ones. A long video or a large texture is cut across packs and read back
   joined; a web build's media worker and the desktop protocol play a video from its parts
-  (`cleo-media/<length>/<name>?parts=…`). The NetSync host reads a game.bin's packs beside it (`--game`), and
+  (`cleo-media/<length>/<name>?parts=…`). The NetSync host reads a data.bin's packs beside it (`--app`), and
   `publish-host` copies them. A GI bake only a template uses now ships, and the clips of models nothing places no
   longer do. Engine: `TextureManager.setTextureLoader` and `releaseTexture`, `AudioManager.setSoundLoader`,
   `requestSound` and `hasSound` *(experimental)*. Layout version 3, player contract 110.
@@ -184,7 +184,7 @@ Sections written before that are generated commit lists.
   with the application unless their process mode keeps them running, and captions go to the player's captions.
   Scripts: `VideoNode` and `UIVideoNode` play like a Sound node (`play`, `pause`, `seek`, `playhead`, `onEnded`), a
   Sequencer audio track drives either, `playCutscene(videoId, { skip })` plays one over the whole application, and
-  `VideoName` and `BusName` are field types. A published application carries each video in `game.bin` as its file
+  `VideoName` and `BusName` are field types. A published application carries each video in `data.bin` as its file
   and reads it as it plays: from disk on desktop, through a small service worker (`cleo-media.js`) on the web.
   Uploading a video frame on WebGL 2 now writes into the texture it has, and Firefox's WebGPU, whose copy takes no
   video, copies it through a canvas. Player contract 107.
@@ -203,7 +203,7 @@ Sections written before that are generated commit lists.
 - **Textures compressed for the GPU, and streamed.** A publish encodes each texture as KTX2 with Basis Universal,
   per its new **Compression** setting (Auto, Small, Quality, Off; Auto picks Quality for a texture bound as a normal
   or data map). The player converts each on load to the GPU's own format (BC, ASTC or ETC2, else RGBA8), for a
-  quarter to an eighth of the memory. Textures stream from `game.bin`, from disk on desktop and by HTTP range on the
+  quarter to an eighth of the memory. Textures stream from `data.bin`, from disk on desktop and by HTTP range on the
   web: the first frame waits only for each texture's small levels, and each is then read only as large as it is drawn
   on screen. A memory budget covers them all (Renderer ▸ **Texture budget**, **Texture detail**). In the dungeon
   example: first frame after 24 s instead of 38 s at 50 Mbit/s, and 68 MB of texture memory instead of 1.1 GB.
@@ -348,7 +348,29 @@ Sections written before that are generated commit lists.
 
 ### Breaking changes
 
-- **Published applications use `game.bin` layout version 3**, whose data is in the `packs/` folder beside it: keep
+- **Cleo calls what it publishes an application, not a game.** Every name that said "game" for the application now
+  says "app", and `game.bin` is `data.bin`. Nothing reads the old names, so a project that uses them changes them, and
+  an application published before is published again (player contract 116):
+  - **Published files:** `game.bin` → `data.bin`, `game.js` → `app.js`, `game.scripts.js` → `app.scripts.js`. A desktop
+    application is served over `app://` (was `game://`), its shell files are `appProtocol.js`, `appPreload.js` and
+    `appSaves.js`, and its player's page element is `#app-viewport`.
+  - **Scripting:** `SaveGame` → `Saves` (`SaveGame.newGame()` → `Saves.startOver()`), `GameEvents` → `AppEvents`, and the
+    default event channel is `app`: a qualified name is `'app:Scored'`, not `'game:Scored'`. `LoadingScreenInfo.game` →
+    `.app`. `setGameHost`, `GameHost`, `GamePageInfo`, `fillGamePage` and `gameSubtitle` → `setAppHost`, `AppHost`,
+    `AppPageInfo`, `fillAppPage` and `appSubtitle`.
+  - **Saved in projects:** a UI Root's `pausesGame` and `blocksGameInput` → `pausesApp` and `blocksAppInput`; a mixer
+    bus's `pausesWithGame` → `pausesWithApp`; the feature `gameUi` → `ui`; a sequence's track target and clock `game` →
+    `app`. A scene or setting saved with the old names reads them as unset.
+  - **The manifest and the embed:** `data.bin`'s manifest says `app` (was `game`); the page's `pause`, `resume` and
+    `setTimeScale` send `app.*` (embed protocol 2), and an embedding page loads `cleo-embed.js` from the build it embeds.
+  - **NetSync host:** `--app` and `NETSYNC_APP` (were `--game` and `NETSYNC_GAME`); a published host keeps the application
+    in `app/` (was `game/`). The SDK's `TestGame` → `TestApp`.
+  - **Studio and the agent:** VS Code's launch configurations are *Debug Cleo app* and *Attach to the Cleo app* (a project
+    folder's `.vscode/launch.json` is rewritten when Studio scaffolds it); an application window's logs are scoped
+    `App/<scope>`; the agent's command is `app.ui` and a capture's camera `"app"`; a new project's app id starts
+    `com.cleo.app.` (a project that already has one keeps it).
+
+- **Published applications use `data.bin` layout version 3**, whose data is in the `packs/` folder beside it: keep
   the two together wherever the application is hosted. Rebuild the player (`npm run build:player`) before publishing,
   and publish applications built before again: a player before contract 110 cannot read version 3, and this one
   reads versions 1 and 2 as before. `HostRuntime.open` takes a packed game's `packs` beside its `bin`.
@@ -369,7 +391,7 @@ Sections written before that are generated commit lists.
   tag such as `turnLeft` gave the mirror image's frames `turnLeft` too, though they turn right; they now carry
   `turnRight`. A state that searched `turnLeft` to get both sides now gets left turns only: add `turnRight` to it, or
   rename the tag to one that names no side (`turn`).
-- **"Game UI" is now "UI"**, in Project ▸ Features and the viewport's eye menu (the feature's id, `gameUi`, is
+- **"Game UI" is now "UI"**, in Project ▸ Features and the viewport's eye menu (the feature's id, `ui`, is
   unchanged). For AI agents, the `game_ui` tool is now `ui`.
 
 ## v1.3.0.0 — 2026-12-13

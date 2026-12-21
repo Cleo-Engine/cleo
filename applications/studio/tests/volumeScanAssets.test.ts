@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { encodeVolume, payloadSource, resetPayloadSources, volumeContainer, VolumeScanNode, VOLUME_MAGIC } from 'cleo'
-import { packGameBinForPlay } from '../src/features/publish/pack'
-import { collectScanIds } from '../src/features/publish/buildMultiSceneGameData'
-import { bufferSource } from '../src/player/gameSource'
-import { readGameHeader } from '../src/player/unpack'
-import { installScanSources } from '../src/player/gameContent'
+import { packDataBinForPlay } from '../src/features/publish/pack'
+import { collectScanIds } from '../src/features/publish/buildMultiSceneAppData'
+import { bufferSource } from '../src/player/dataBinSource'
+import { readDataHeader } from '../src/player/unpack'
+import { installScanSources } from '../src/player/appContent'
 import { runUpload, volumeFilesOf } from '../src/features/assets/uploadRouter'
 import { kindOfExt, KIND_EXT, KIND_LABEL } from '../src/utils/vfs'
 import { SCAN_FILE_EXT, SCAN_MAGIC, VOLUME_SCAN_DRAG_MIME } from '../src/utils/scanAssets'
@@ -20,7 +20,7 @@ import type { VolumeProbe } from '../src/utils/scans/volume/volumeTypes'
 import { dicomBytes, fileOf, niftiBytes } from './support/volumeScanFixtures'
 
 // Volume scans as Studio keeps them: an asset kind of their own beside the other scans, dropped into a scene as a
-// Volume Scan node, packed into game.bin, read there a part at a time, and what a drop of volume files is routed as.
+// Volume Scan node, packed into data.bin, read there a part at a time, and what a drop of volume files is routed as.
 
 const tiny = () => encodeVolume({
   dims: [4, 4, 4], spacing: [1, 1, 1], toPatient: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
@@ -72,9 +72,9 @@ describe('volume scans in a published application', () => {
 
     const encoded = tiny()
     const blob = new Blob(volumeContainer(encoded) as BlobPart[])
-    const { buffer } = await packGameBinForPlay({ scenes: {}, scans: [{ kind: 'volumeScan', id: 'ct1', blob }] })
+    const { buffer } = await packDataBinForPlay({ scenes: {}, scans: [{ kind: 'volumeScan', id: 'ct1', blob }] })
     const source = bufferSource(buffer)
-    const header = await readGameHeader(source)
+    const header = await readDataHeader(source)
     const scan = header.manifest.scans![0]
     expect(scan).toMatchObject({ kind: 'volumeScan', id: 'ct1', header: { version: 1, dims: [4, 4, 4] } })
     installScanSources({ source, header, claimed: new Set() }, header.manifest)

@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveVideoSource, setVideoSourceResolver } from 'cleo'
-import { packGameBinForPlay } from '../src/features/publish/pack'
-import { collectVideoIds } from '../src/features/publish/buildMultiSceneGameData'
+import { packDataBinForPlay } from '../src/features/publish/pack'
+import { collectVideoIds } from '../src/features/publish/buildMultiSceneAppData'
 import { MEDIA_WORKER_SOURCE } from '../src/features/publish/mediaWorker'
-import { blobSource, bufferSource } from '../src/player/gameSource'
-import { readGameHeader } from '../src/player/unpack'
+import { blobSource, bufferSource } from '../src/player/dataBinSource'
+import { readDataHeader } from '../src/player/unpack'
 import { installVideoSources } from '../src/player/videoSources'
 
-// Videos in a published application (features/publish/pack.ts, player/videoSources.ts): each stored whole in game.bin,
+// Videos in a published application (features/publish/pack.ts, player/videoSources.ts): each stored whole in data.bin,
 // played from where it lies there, and the media worker a web build reads it through by range.
 
 afterEach(() => setVideoSourceResolver(null))
@@ -30,18 +30,18 @@ describe('collecting the videos an application plays', () => {
   })
 })
 
-describe('a video in game.bin', () => {
+describe('a video in data.bin', () => {
   for (const kind of ['blob', 'buffer'] as const) {
     it(`is stored as its file, with its captions, and plays from a ${kind} source`, async () => {
       const bytes = Array.from({ length: 300 }, (_, i) => i % 251)
-      const { buffer } = await packGameBinForPlay({
+      const { buffer } = await packDataBinForPlay({
         scenes: {}, videos: [{ id: 'clip', blob: file(bytes), mime: 'video/mp4', captions: 'WEBVTT\n\n00:01.000 --> 00:02.000\nHello' }],
       })
       const source = kind === 'blob' ? blobSource(new Blob([buffer])) : bufferSource(buffer)
-      const header = await readGameHeader(source)
+      const header = await readDataHeader(source)
       const video = header.manifest.videos![0]
       expect(video).toMatchObject({ id: 'clip', mime: 'video/mp4', l: 300 })
-      // Stored, never compressed: the bytes in game.bin ARE the file a <video> plays.
+      // Stored, never compressed: the bytes in data.bin ARE the file a <video> plays.
       const stored = await source.read(header.blobStart + video.o, video.l)
       expect([...stored]).toEqual(bytes)
 
@@ -62,8 +62,8 @@ describe('a video in game.bin', () => {
   }
 
   it('leaves out a video with no file', async () => {
-    const { buffer } = await packGameBinForPlay({ scenes: {}, videos: [{ id: 'empty', blob: new Blob([]), mime: 'video/mp4' }] })
-    const header = await readGameHeader(bufferSource(buffer))
+    const { buffer } = await packDataBinForPlay({ scenes: {}, videos: [{ id: 'empty', blob: new Blob([]), mime: 'video/mp4' }] })
+    const header = await readDataHeader(bufferSource(buffer))
     expect(header.manifest.videos).toBeUndefined()
   })
 })
@@ -103,20 +103,20 @@ describe('the media worker', () => {
 
   const bin = new Uint8Array(Array.from({ length: 64 }, (_, i) => i))
   const at = (url: string, o: number, l: number) => `${encodeURIComponent(url)}@${o}-${l}`
-  const path = `cleo-media/20/clip.mp4?parts=${at('https://game.test/app/game.bin', 10, 20)}&type=video%2Fmp4`
+  const path = `cleo-media/20/clip.mp4?parts=${at('https://game.test/app/data.bin', 10, 20)}&type=video%2Fmp4`
 
-  it('answers a range of a part of game.bin as a file of its own', async () => {
-    const { request, asked } = worker({ 'https://game.test/app/game.bin': bin })
+  it('answers a range of a part of data.bin as a file of its own', async () => {
+    const { request, asked } = worker({ 'https://game.test/app/data.bin': bin })
     const res = (await request(path, 'bytes=2-5'))!
     expect(res.status).toBe(206)
     expect(res.headers.get('content-range')).toBe('bytes 2-5/20')
     expect(res.headers.get('content-type')).toBe('video/mp4')
     expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([12, 13, 14, 15])
-    expect(asked).toEqual(['https://game.test/app/game.bin bytes=12-15'])
+    expect(asked).toEqual(['https://game.test/app/data.bin bytes=12-15'])
   })
 
   it('answers an open range to the part\'s end, the whole part without one, and refuses one past it', async () => {
-    const { request } = worker({ 'https://game.test/app/game.bin': bin })
+    const { request } = worker({ 'https://game.test/app/data.bin': bin })
     const open = (await request(path, 'bytes=15-'))!
     expect(open.headers.get('content-range')).toBe('bytes 15-19/20')
     expect([...new Uint8Array(await open.arrayBuffer())]).toEqual([25, 26, 27, 28, 29])
@@ -140,10 +140,10 @@ describe('the media worker', () => {
   })
 
   it('leaves every other request to the page, and reads no file of another origin', async () => {
-    const { request } = worker({ 'https://game.test/app/game.bin': bin })
-    expect(await request('game.bin')).toBeUndefined()
+    const { request } = worker({ 'https://game.test/app/data.bin': bin })
+    expect(await request('data.bin')).toBeUndefined()
     expect(await request('index.html')).toBeUndefined()
-    const elsewhere = (await request(`cleo-media/4/x.mp4?parts=${at('https://evil.test/game.bin', 0, 4)}`))!
+    const elsewhere = (await request(`cleo-media/4/x.mp4?parts=${at('https://evil.test/data.bin', 0, 4)}`))!
     expect(elsewhere.status).toBe(403)
   })
 })

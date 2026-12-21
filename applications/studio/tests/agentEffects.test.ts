@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Camera, CameraNode, CharacterNode, ColliderNode, Node, Scene, TriggerNode } from 'cleo'
 import { scriptFacts, unsentChannels } from '../src/features/agentBridge/effects/scriptFacts'
 import { EFFECTS_MAX, effectsBlock, note, warn } from '../src/features/agentBridge/effects/effects'
-import { gameCamera, outOfView, sceneEffects } from '../src/features/agentBridge/effects/sceneEffects'
+import { appCamera, outOfView, sceneEffects } from '../src/features/agentBridge/effects/sceneEffects'
 import { scriptEffects } from '../src/features/agentBridge/effects/scriptEffects'
 import { projectEffects } from '../src/features/agentBridge/effects/projectEffects'
 import { assetUseEffects } from '../src/features/agentBridge/effects/assetEffects'
@@ -94,11 +94,11 @@ describe('scene Effects', () => {
     expect(out).toMatch(/\/Flat has a scale of 0/)
   })
 
-  it('finds the game camera and says what is out of its view', () => {
+  it('finds the application camera and says what is out of its view', () => {
     const cam = new CameraNode('Game Camera', new Camera({ fov: 60, near: 0.1, far: 100 }))
     cam.camera.resize(1600, 900)
     const scene = sceneWith(cam)
-    expect(gameCamera(scene, '3D')).toBe(cam)
+    expect(appCamera(scene, '3D')).toBe(cam)
     // It looks along its forward, +Z.
     const ahead = { center: [0, 0, 10], size: [1, 1, 1], min: [-0.5, -0.5, 9.5], max: [0.5, 0.5, 10.5], radius: 0.5 }
     const behind = { ...ahead, center: [0, 0, -10], min: [-0.5, -0.5, -10.5], max: [0.5, 0.5, -9.5] }

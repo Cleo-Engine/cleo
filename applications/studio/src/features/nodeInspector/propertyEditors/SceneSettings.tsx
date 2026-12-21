@@ -37,7 +37,7 @@ export default function SceneSettings() {
     renameScene(meta.id, next)
   }
 
-  // The clear color is the renderer's; applyGameData restores config.render on every scene open, so it is
+  // The clear color is the renderer's; applyAppData restores config.render on every scene open, so it is
   // already per-scene state.
   const clearColor = instance?.renderer.clearColor
   const setClearColor = (rgb: [number, number, number]) => {

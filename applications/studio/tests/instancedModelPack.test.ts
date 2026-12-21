@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { Node, InstancedModelNode } from 'cleo';
-import { packGameBin, packGameBinCompressed } from '../src/features/publish/pack';
+import { packDataBin, packDataBinCompressed } from '../src/features/publish/pack';
 import { encodeChunk } from '../src/features/publish/chunkCodec';
-import { unpackGameBin, inflateSceneGeometry, readGameHeader, readChunkSet, collectSceneRefs } from '../src/player/unpack';
-import { bufferSource } from '../src/player/gameSource';
+import { unpackDataBin, inflateSceneGeometry, readDataHeader, readChunkSet, collectSceneRefs } from '../src/player/unpack';
+import { bufferSource } from '../src/player/dataBinSource';
 
 /**
  * An Instanced Model embeds the model it draws, flattened into the shape of a mesh foliage rule (core
  * InstancedModelNode `prototype`), and a published application carries it like a landscape's plants: its geometry
- * interned into game.bin's one geometry table (pack.ts) and put back by the player (unpack.ts), which must walk
+ * interned into data.bin's one geometry table (pack.ts) and put back by the player (unpack.ts), which must walk
  * the same fields. Missed on either side, the props ship as vertex arrays in the manifest, or load with no mesh.
  *
  * The node serializes its LIVE prototype by reference, and when the project worker is unavailable the packer is
@@ -50,7 +50,7 @@ const instanced = (name: string, proto: any, count = 3) => ({
 
 const placed = () => ({ type: 'model', name: 'Placed', id: 'placed', model: { geometry: cube(), material: { type: 'pbr' } }, children: [] });
 
-const gameWith = (children: any[], templates?: any[]) => ({
+const appWith = (children: any[], templates?: any[]) => ({
   version: 2,
   entry: 'main',
   scenes: { main: { name: 'Main', scene: { name: 'root', children } } },
@@ -61,25 +61,25 @@ const gameWith = (children: any[], templates?: any[]) => ({
 
 const positionsOf = (model: any) => Array.from(model.geometry.positions as ArrayLike<number>);
 
-describe('an Instanced Model in game.bin', () => {
+describe('an Instanced Model in data.bin', () => {
   it('interns its prototype, LOD levels included, and shares chunks with the same mesh placed elsewhere', () => {
     const shared = prototype();
     // Two nodes drawing one prototype object, a third with an identical copy, and the same mesh placed as a model.
-    const data = gameWith([instanced('A', shared), instanced('B', shared), instanced('C', prototype()), placed()]);
-    const game = unpackGameBin(packGameBin(data).buffer);
+    const data = appWith([instanced('A', shared), instanced('B', shared), instanced('C', prototype()), placed()]);
+    const app = unpackDataBin(packDataBin(data).buffer);
 
     // One geometry for the cube (LOD0 everywhere, and the placed model), one for the coarser level.
-    expect(Object.keys(game.manifest.geometries)).toHaveLength(2);
-    expect(JSON.stringify(game.manifest.scenes).includes('"positions"')).toBe(false);
-    const nodes = (game.manifest.scenes.main.scene as any).children;
+    expect(Object.keys(app.manifest.geometries)).toHaveLength(2);
+    expect(JSON.stringify(app.manifest.scenes).includes('"positions"')).toBe(false);
+    const nodes = (app.manifest.scenes.main.scene as any).children;
     const lod0 = nodes[3].model.geometryRef;
     for (const n of nodes.slice(0, 3)) {
       expect(n.instancedModel.prototype.models[0].geometryRef).toBe(lod0);
       expect(n.instancedModel.prototype.lods[0].models[0].geometryRef).not.toBe(lod0);
     }
 
-    const scene = game.manifest.scenes.main.scene as any;
-    inflateSceneGeometry(scene, game);
+    const scene = app.manifest.scenes.main.scene as any;
+    inflateSceneGeometry(scene, app);
     const [a, b] = scene.children.map((n: any) => n.instancedModel);
     expect(positionsOf(a.prototype.models[0])).toEqual(cube().positions);
     expect(Array.from(a.prototype.models[0].geometry.indices)).toEqual(cube().indices);
@@ -98,16 +98,16 @@ describe('an Instanced Model in game.bin', () => {
     const live = prototype();
     const geometry = live.models[0].geometry;
     const before = JSON.stringify(live);
-    packGameBin(gameWith([instanced('A', live)], [{ id: 't', name: 'Props', node: instanced('T', live) }]));
+    packDataBin(appWith([instanced('A', live)], [{ id: 't', name: 'Props', node: instanced('T', live) }]));
     expect(live.models[0].geometry).toBe(geometry);
     expect('geometryRef' in live.models[0]).toBe(false);
     expect(JSON.stringify(live)).toBe(before);
   });
 
   it('names its chunks among the scene\'s, so a game read by range inflates it', async () => {
-    const data = gameWith([instanced('A', prototype())], [{ id: 't', name: 'Props', node: instanced('T', prototype()) }]);
-    const source = bufferSource(packGameBin(data).buffer);
-    const header = await readGameHeader(source);
+    const data = appWith([instanced('A', prototype())], [{ id: 't', name: 'Props', node: instanced('T', prototype()) }]);
+    const source = bufferSource(packDataBin(data).buffer);
+    const header = await readDataHeader(source);
     const scene = header.manifest.scenes.main.scene as any;
     const set = await readChunkSet(source, header, collectSceneRefs(scene, header.manifest));
     inflateSceneGeometry(scene, set);
@@ -121,12 +121,12 @@ describe('an Instanced Model in game.bin', () => {
     expect(positionsOf(template.instancedModel.prototype.models[0])).toEqual(cube().positions);
   });
 
-  it('reads back from a compressed game.bin with its instances and its geometry', async () => {
+  it('reads back from a compressed data.bin with its instances and its geometry', async () => {
     const records = instances(40); // past the payload threshold: it moves into the payloads chunk
     const node = { ...instanced('A', prototype()), instancedModel: { ...instanced('A', prototype()).instancedModel, instances: records } };
-    const { buffer } = await packGameBinCompressed(gameWith([node]), encodeChunk);
+    const { buffer } = await packDataBinCompressed(appWith([node]), encodeChunk);
     const source = bufferSource(buffer);
-    const header = await readGameHeader(source);
+    const header = await readDataHeader(source);
     const scene = header.manifest.scenes.main.scene as any;
     expect(scene.children[0].instancedModel.instances).toBe(records);
     const set = await readChunkSet(source, header, collectSceneRefs(scene, header.manifest));
@@ -145,12 +145,12 @@ describe('an Instanced Model in game.bin', () => {
     // By reference, as the node documents: what packing must leave alone.
     expect(json.instancedModel.prototype).toBe(node.prototype);
 
-    const game = unpackGameBin(packGameBin(gameWith([json])).buffer);
+    const app = unpackDataBin(packDataBin(appWith([json])).buffer);
     expect(node.prototype!.models[0].geometry).toBeDefined();
     expect(node.prototype!.models[0].geometryRef).toBeUndefined();
 
-    const scene = game.manifest.scenes.main.scene as any;
-    inflateSceneGeometry(scene, game);
+    const scene = app.manifest.scenes.main.scene as any;
+    inflateSceneGeometry(scene, app);
     const parent = new Node('root');
     InstancedModelNode.parse(parent, scene.children[0]);
     const back = parent.children[0] as InstancedModelNode;

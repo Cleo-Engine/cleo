@@ -8,8 +8,8 @@ import { rendererSource } from './helpers/rendererSource';
  * silent.
  *
  * The chain is: `Renderer.getRenderSettings()` produces a `RenderSettings`; `saveCurrentScene` folds it
- * into the scene blob as `config.render`; `applyGameData` and the standalone player hand it back to
- * `applyRenderSettings()`. Nothing in the middle whitelists keys — `buildGameData` assigns
+ * into the scene blob as `config.render`; `applyAppData` and the standalone player hand it back to
+ * `applyRenderSettings()`. Nothing in the middle whitelists keys — `buildAppData` assigns
  * `config.render = sources.settings` wholesale — so the only place a setting can fall out is at the two
  * ends.
  *
@@ -155,7 +155,7 @@ describe('Studio notifies when a render setting changes', () => {
 
 describe('nothing between the ends drops a key', () => {
     const BUILD = readFileSync(join(__dirname, '..', 'applications', 'studio', 'src', 'features', 'publish',
-                                    'buildGameData.ts'), 'utf-8');
+                                    'buildAppData.ts'), 'utf-8');
 
     it('publishes the settings object wholesale rather than key by key', () => {
         // The moment this becomes a hand-listed set of fields, every future setting ships missing from

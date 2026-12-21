@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Smoke test for the PUBLISHED player: builds a tiny application per case (physics backend x physics thread) the way
 // Publish does, from the player in applications/studio/public/player (run `npm run build:player` first), runs
-// each as a desktop application in Electron -- served over game:// by the real GAME_MAIN_JS, so the module
+// each as a desktop application in Electron -- served over app:// by the real APP_MAIN_JS, so the module
 // entry, its chunks and the module worker load exactly as they do for a player of a published application -- and checks
 // that it reached a frame, ran on the backend and thread it asked for, and that its crate fell onto the floor.
 //
@@ -51,7 +51,7 @@ function stop(child) {
 
 async function evaluate(port, expression) {
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const page = targets.find(t => t.type === 'page' && t.url.startsWith('game://'));
+  const page = targets.find(t => t.type === 'page' && t.url.startsWith('app://'));
   if (!page) return undefined;
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
@@ -93,9 +93,9 @@ async function run(c, port) {
         if (!(Math.abs(s.smoke.crateY - 0.5) < 0.1)) why.push(`crate at y=${s.smoke.crateY}`);
         // Each optional feature's node came through its chunk; a left-out one's names tell a script why.
         if (s.smoke.decals !== (c.decals ? 1 : 0)) why.push(`${s.smoke.decals} decals`);
-        // game.bin's packs read by range over game:// (gameProtocol.js), never whole; the texture on the GPU with its
+        // data.bin's packs read by range over app:// (appProtocol.js), never whole; the texture on the GPU with its
         // decoded image let go, the sound decoded with no bytes kept (TextureManager.setRetention, Sound).
-        if (s.smoke.source?.kind !== 'packs') why.push(`game.bin read as ${s.smoke.source?.kind ?? 'nothing'}`);
+        if (s.smoke.source?.kind !== 'packs') why.push(`data.bin read as ${s.smoke.source?.kind ?? 'nothing'}`);
         const t = s.smoke.texture;
         if (!t || t.width !== 2 || t.height !== 2 || !t.released) why.push(`texture ${JSON.stringify(t)}`);
         if (s.smoke.pendingTextures !== 0) why.push(`${s.smoke.pendingTextures} textures still loading`);
@@ -121,7 +121,7 @@ async function run(c, port) {
             if (!(st.sceneAt - st.ranAt >= 1100)) why.push(`the first scene started ${Math.round(st.sceneAt - st.ranAt)} ms after the startup script, before its card ended`);
           }
         }
-        // SaveGame through the shell: a file in <profile>/saves, and, from the second application on, the one an
+        // Saves through the shell: a file in <profile>/saves, and, from the second application on, the one an
         // earlier application (another process) wrote, already listed when this one started.
         const sv = s.smoke.saves;
         if (!sv || sv.error) why.push(`save failed: ${sv?.error ?? 'no report'}`);
@@ -148,7 +148,7 @@ for (const c of cases) {
   casesRun++;
   if (!r.ok) failed++;
   const mb = (c.bytes / 1e6).toFixed(2);
-  console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${c.name.padEnd(14)} ${String(c.files).padStart(2)} files + game.bin and packs ${mb.padStart(6)} MB` +
+  console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${c.name.padEnd(14)} ${String(c.files).padStart(2)} files + data.bin and packs ${mb.padStart(6)} MB` +
     (r.ok ? `  ${r.backend}/${r.executor} on ${r.graphics ?? '?'} crate y=${r.crateY.toFixed(3)} first frame ${Math.round(r.firstFrame)} ms` +
             ` read ${(r.source.bytesRead / 1e6).toFixed(2)} of ${(r.source.size / 1e6).toFixed(2)} MB in ${r.source.requests} requests` +
             ` left scene freed after ${r.sceneFreedFrames} frames saved ${r.saves.size} chars to a file` : `  ${r.why}`) +

@@ -206,7 +206,7 @@ function ProjectFolderLink({ children }: { children: ReactNode }) {
       const publish = e.projectSettings.publish
       windowPlay().start(e.buildWindowPlayData, {
         width: publish.width, height: publish.height,
-        title: publish.title.trim() || folderSession()?.project.name || 'Cleo Game',
+        title: publish.title.trim() || folderSession()?.project.name || 'Cleo App',
       })
       return { ok: true, port }
     })

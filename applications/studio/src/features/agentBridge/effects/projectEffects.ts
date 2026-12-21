@@ -103,7 +103,7 @@ export function projectEffects(input: ProjectEffectsInput): Effect[] {
       return [note(`Physics applies to every scene; ${input.openScene} has ${count(bodies, 'moving body', 'moving bodies')}. Test with play_control.`)]
     }
     case 'render':
-      return [note(`Render settings belong to the open scene (${input.openScene}): other scenes keep their own. capture {"camera":"game"} shows the result.`)]
+      return [note(`Render settings belong to the open scene (${input.openScene}): other scenes keep their own. capture {"camera":"app"} shows the result.`)]
     case 'autoloads': {
       const names = (input.after as string[] | null) ?? []
       const missing = names.filter(n => !input.templates.some(t => t.name === n || t.id === n))

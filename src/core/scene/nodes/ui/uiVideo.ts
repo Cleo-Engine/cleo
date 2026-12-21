@@ -37,7 +37,7 @@ export class UIVideoNode extends UINode {
         const node = this;
         this._playback = new VideoPlayback({
             get label() { return `UI Video "${node.name}"`; },
-            held: gamePaused => node._heldNow(gamePaused),
+            held: appPaused => node._heldNow(appPaused),
             onElement: el => node._onElement(el),
         }, { loop: true, muted: false, volume: 1, rate: 1, bus: 'ui', spatial: null, captions: true });
     }
@@ -193,8 +193,8 @@ export class UIVideoNode extends UINode {
         this._notifyChange('component', key, p, value);
     }
 
-    private _heldNow(gamePaused: boolean): boolean {
-        const paused = gamePaused && !this._auditioning;
+    private _heldNow(appPaused: boolean): boolean {
+        const paused = appPaused && !this._auditioning;
         const mode = this.effectiveProcessMode;
         return mode === 'disabled' || (mode === 'pausable' && paused) || (mode === 'whenPaused' && !paused);
     }

@@ -15,7 +15,7 @@ import {
   type ProjectNetSyncSettings, type ProjectSaveSettings, twoDOf, type ProjectTwoDSettings,
 } from './projectSettings'
 import { useAssetLibrary } from '../AssetLibraryContext'
-import PublishedGameOptions from './PublishedGameOptions'
+import PublishingOptions from './PublishingOptions'
 import AudioOptions from './AudioOptions'
 import CreditsOptions from './CreditsOptions'
 import DataSourcesOptions from './DataSourcesOptions'
@@ -33,7 +33,7 @@ export default function ProjectOptionsPanel({ active = true }: { active?: boolea
   return (
     <OptionsDock panel='project' visible={active} sections={[
       { value: 'general', label: 'General', doc: 'studio/options#general', render: () => <GeneralOptions /> },
-      { value: 'publish', label: 'Publishing', doc: 'studio/options#publishing', render: () => <PublishedGameOptions /> },
+      { value: 'publish', label: 'Publishing', doc: 'studio/options#publishing', render: () => <PublishingOptions /> },
       { value: 'credits', label: 'Credits', doc: 'studio/options#credits', render: () => <CreditsOptions /> },
       { value: 'netsync', label: 'NetSync', doc: 'studio/options#netsync', render: () => <NetSyncOptions /> },
       { value: 'data', label: 'Data', doc: 'studio/options#data', render: () => <DataSourcesOptions /> },

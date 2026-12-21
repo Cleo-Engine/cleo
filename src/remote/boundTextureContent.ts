@@ -2,7 +2,7 @@
 // and the reading of a texture from an address that a Sprite's binding uses too.
 //
 // An address is opened by range (core/assets/httpRanges.ts): its first bytes say what it is. A KTX2 file is streamed
-// as a published game's are (graphics/streaming/textureStreamer.ts), its levels past `maxSize` never read. Any other
+// as a published application's are (graphics/streaming/textureStreamer.ts), its levels past `maxSize` never read. Any other
 // file is read whole and decoded by the browser, scaled down first when its header says it is larger than `maxSize`.
 //
 // The node shows it through COPIES of its materials with the one slot changed: the materials themselves, shared with

@@ -1,4 +1,4 @@
-// Studio's Play builds each scene's JSON with its geometry inline (buildGameData), so it has no application file ids to
+// Studio's Play builds each scene's JSON with its geometry inline (buildAppData), so it has no application file ids to
 // key shared geometry by, as the published player does. The key here is the geometry's CONTENT (geometryContentKey):
 // two models drawing the same mesh, in one scene or in two alive at once (the one played, one built ahead with
 // App.preloadScene), take one Geometry and one uploaded mesh between them, as they do in a published application.

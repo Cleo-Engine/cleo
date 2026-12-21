@@ -23,7 +23,7 @@ export type ScriptModule = Record<string, any>;
 /**
  * Strips a script's TypeScript syntax, keeping its lines and its `import`s: what turns script SOURCE into
  * something the rewriter below can work on. src/cleo.ts installs Sucrase's (sucraseTranspiler.ts); a published
- * application, whose scripts arrive compiled in game.scripts.js, has none.
+ * application, whose scripts arrive compiled in app.scripts.js, has none.
  */
 export type ScriptTranspiler = (source: string) => string;
 
@@ -904,7 +904,7 @@ let scriptProvider: ((nodeId: string) => ScriptFactory | undefined) | null = nul
 
 /**
  * Register the lookup a NO-EVAL build uses to find a node's precompiled script factory by node id.
- * A published application ships its scripts as functions in game.scripts.js keyed by node id, with no source
+ * A published application ships its scripts as functions in app.scripts.js keyed by node id, with no source
  * left in the scene JSON. Nodes made by `Scene.instantiate` are keyed by `__sourceId`, the id they were
  * copied from. Studio never sets this — its scenes carry source and go through `compileScript`.
  */

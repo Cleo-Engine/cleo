@@ -1,4 +1,4 @@
-// Publish-time packer: turn a built application-data object into ONE self-contained binary — `game.bin`.
+// Publish-time packer: turn a built application-data object into ONE self-contained binary — `data.bin`.
 // Numeric arrays are written as raw little-endian bytes and textures as their ORIGINAL compressed
 // PNG/JPEG bytes, so the player maps typed arrays straight onto the downloaded ArrayBuffer with no
 // parse and no copy (see player/unpack.ts).
@@ -30,17 +30,17 @@ export type ChunkEncoder = (view: ArrayBufferView, how: ChunkKind) => Promise<En
  *   16  manifest            UTF-8 JSON (version 2: DEFLATEd), zero-padded to the next 4-byte boundary
  *   ..  blob region         concatenated chunks, each zero-padded to a 4-byte boundary
  *
- * Version 2 is what a publish writes (packGameBinCompressed), losslessly smaller: the manifest is DEFLATEd, the
+ * Version 2 is what a publish writes (packDataBinCompressed), losslessly smaller: the manifest is DEFLATEd, the
  * bulk payloads that rode inside it as number arrays and data URLs (animation samplers, skins, foliage instances,
  * thumbnails, skybox faces) move into ONE chunk, `payloads`, behind the payload markers of utils/payloads.ts
  * (their references are offsets into that chunk), and each chunk is compressed on its own (publish/chunkCodec.ts),
  * saying how on its reference. The player puts every marker back as it reads the manifest, so what the engine sees
  * is exactly what version 1 carries. Play in window writes version 2 with every chunk stored as it is
- * (packGameBinForPlay): the payloads must leave the manifest, which as one JSON string would pass the engine's
+ * (packDataBinForPlay): the payloads must leave the manifest, which as one JSON string would pass the engine's
  * string limit on a project with long clips, but nothing read once from a local Blob is worth compressing.
- * Version 1 (packGameBin) is the tools' and tests'.
+ * Version 1 (packDataBin) is the tools' and tests'.
  *
- * Version 3 (packGameBinV3) is what a publish writes now: version 2's compression, laid out for loading a scene at a
+ * Version 3 (packDataBinV3) is what a publish writes now: version 2's compression, laid out for loading a scene at a
  * time. The manifest is an INDEX: it no longer carries the bodies of the scenes, the templates, the asset table, the
  * animation clips or the shader library. Each of those is a RECORD (PackRecordRef): its JSON one chunk, its bulk
  * payloads another (an arena of its own, like version 2's one `payloads`), read when it is needed. Each scene, and the
@@ -51,9 +51,9 @@ export type ChunkEncoder = (view: ArrayBufferView, how: ChunkKind) => Promise<En
  *
  * Version 3 comes in two forms:
  *   - INLINE: the blob region follows the index in the same file, as in versions 1 and 2 (Play in window, tests);
- *   - PACKED (`manifest.packs`): the blob region is a VIRTUAL address space laid over pack files beside game.bin,
+ *   - PACKED (`manifest.packs`): the blob region is a VIRTUAL address space laid over pack files beside data.bin,
  *     `packs/<sha256>.bin`, each at most `maxPack` bytes. A chunk's offset is into that space; `packs` says which
- *     file holds which stretch of it (player/gameSource.ts packedSource reads it). A chunk larger than a pack is cut
+ *     file holds which stretch of it (player/dataBinSource.ts packedSource reads it). A chunk larger than a pack is cut
  *     across several, read back joined. A pack's bytes are its chunks' only (no offset into the address space is
  *     written in one: the records that hold such offsets are JSON chunks of a group of their own, `records`), so a
  *     publish that leaves a scene alone leaves its packs, and their names, as they were: a host and a browser that
@@ -154,9 +154,9 @@ export interface PackRecordRef {
   payloads?: ChunkRef;
 }
 
-/** One pack file of a packed version 3 (see the layout above): where it is beside game.bin, and what it holds. */
+/** One pack file of a packed version 3 (see the layout above): where it is beside data.bin, and what it holds. */
 export interface PackFile {
-  /** Its path beside game.bin: `packs/<the first 20 hex digits of its SHA-256>.bin`. */
+  /** Its path beside data.bin: `packs/<the first 20 hex digits of its SHA-256>.bin`. */
   file: string;
   /** Where its bytes start in the virtual blob. */
   start: number;
@@ -169,7 +169,7 @@ export interface PackManifest {
   /**
    * A 64-bit fingerprint of everything the application is (manifest and every chunk), hex: equal only for the same
    * build. What a NetSync host and its players compare before a player may join (docs/design/netsync.md §6.1),
-   * so neither has to hash a game.bin of tens of megabytes. Absent on packs before 2026-11-20.
+   * so neither has to hash a data.bin of tens of megabytes. Absent on packs before 2026-11-20.
    */
   contentHash?: string;
   /** See PLAYER_CONTRACT. Absent on applications published before the guard existed. */
@@ -183,7 +183,7 @@ export interface PackManifest {
   /**
    * Version 3: what the application needs before any scene, as a record (`{ templates, assets }`, read with the index)
    * and its `deps` (the templates' textures, sounds and clips; faces; splash images; surface samples). The readers put
-   * `templates` and `assets` back on the manifest (player/unpack.ts readGameHeader).
+   * `templates` and `assets` back on the manifest (player/unpack.ts readDataHeader).
    */
   boot?: { body: PackRecordRef; deps?: AssetDeps };
   /** Version 3: the shader library (`shaders` below) as one DEFLATEd JSON chunk of the boot set, read with the index. */
@@ -199,7 +199,7 @@ export interface PackManifest {
   templates?: { id: string; name: string; node: any }[];
   /**
    * The library's Element Models a Data Binding may name by id or name (utils/elementModelAssets.ts), each read only
-   * when one first does (player/gameContent.ts): `node` holds its Element Model inline (versions 1 and 2), or version 3
+   * when one first does (player/appContent.ts): `node` holds its Element Model inline (versions 1 and 2), or version 3
    * keeps it a record of its own (`body`), its geometry in packs no scene loads. Player contract 112.
    */
   elementModels?: { id: string; name: string; node?: any; body?: PackRecordRef }[];
@@ -213,7 +213,7 @@ export interface PackManifest {
   modelAnimations?: Record<string, string[]>;
   /**
    * Rig retarget corrections, flattened to model id -> animation id -> overrides (see
-   * buildMultiSceneGameData), as player/animations.ts reads them. Packs before 2026-11 dropped them here, so
+   * buildMultiSceneAppData), as player/animations.ts reads them. Packs before 2026-11 dropped them here, so
    * those applications play every corrected clip uncorrected. No contract bump: the player already reads the field.
    */
   retargets?: Record<string, Record<string, { sourceName: string; targetName: string | null }[]>>;
@@ -225,7 +225,7 @@ export interface PackManifest {
   /**
    * Script module SOURCES by module id, only in a pack whose scripts were NOT extracted (Play in window: the
    * scene JSON keeps each node's `script` source and the engine compiles it). A published application moves them
-   * into game.scripts.js (extractScripts), so it never carries this; the only reader is Studio's own
+   * into app.scripts.js (extractScripts), so it never carries this; the only reader is Studio's own
    * play window, built with this packer, so no contract bump either.
    */
   modules?: Record<string, string>;
@@ -244,15 +244,15 @@ export interface PackManifest {
   config?: any;
   /**
    * Who the application is (Options ▸ Project ▸ Publishing): its name, its version and its application id,
-   * what an updater compares a download with what is installed by (docs/design/game-updates.md). Absent from
+   * what an updater compares a download with what is installed by (docs/design/app-updates.md). Absent from
    * packs before 2026-11-21 and from Play in window's. No player reads it yet, so no contract bump.
    */
-  game?: { name: string; version: string; appId: string };
+  app?: { name: string; version: string; appId: string };
   /**
    * How the application's loading screens look and the intro cards it starts with (Options ▸ Project ▸
    * Publishing ▸ Splash and loading), as the engine's LoadingScreen style and Splash cards, images named by texture
    * id. Only what differs from Cleo's own splash; absent when nothing does. A published page carries the same in
-   * `window.CLEO_GAME_INFO`, which the player prefers (its images are files the page shows before game.bin loads).
+   * `window.CLEO_APP_INFO`, which the player prefers (its images are files the page shows before data.bin loads).
    * Player contract 59.
    */
   splash?: { style: Record<string, unknown>; cards: { image?: string; text?: string; seconds: number }[]; madeWithCleo: boolean };
@@ -266,14 +266,14 @@ export interface PackManifest {
   giBakes?: { id: string; o: number; l: number }[];
   /**
    * The scans the scenes show (Point Clouds' octrees, Gaussian Splats' captures), by asset id: each one's header and
-   * its parts, one chunk each, which the player reads one at a time while the scene runs (player/gameContent.ts).
+   * its parts, one chunk each, which the player reads one at a time while the scene runs (player/appContent.ts).
    * Player contract 95.
    */
   scans?: PackedScan[];
   /**
    * The videos the scenes play (Video and UI Video nodes, and material slots that name a video's texture), by asset
    * id: each one's file as it was imported, one chunk stored as it is, which the player plays from where it lies in
-   * game.bin (player/videoSources.ts), with its captions. Player contract 107.
+   * data.bin (player/videoSources.ts), with its captions. Player contract 107.
    */
   videos?: PackedVideo[];
   /**
@@ -283,11 +283,11 @@ export interface PackManifest {
   payloads?: ChunkRef;
 }
 
-/** The scan kinds game.bin carries, and each one's container magic (engine pointClouds/, splats/, volumeScans/ container.ts). */
+/** The scan kinds data.bin carries, and each one's container magic (engine pointClouds/, splats/, volumeScans/ container.ts). */
 export type ScanPayloadKind = 'pointCloud' | 'splats' | 'volumeScan';
 const SCAN_PAYLOAD_MAGIC: Readonly<Record<ScanPayloadKind, string>> = { pointCloud: 'CLEOPTS1', splats: 'CLEOSPL1', volumeScan: 'CLEOVOL1' };
 
-/** A scan in game.bin: its payload's header (engine pointClouds/container.ts, splats/container.ts) and its parts. */
+/** A scan in data.bin: its payload's header (engine pointClouds/container.ts, splats/container.ts) and its parts. */
 export interface PackedScan {
   kind: ScanPayloadKind;
   id: string;
@@ -295,7 +295,7 @@ export interface PackedScan {
   parts: ChunkRef[];
 }
 
-/** A video in game.bin: its file's MIME type, where it lies, and its captions (WebVTT), when it has some. */
+/** A video in data.bin: its file's MIME type, where it lies, and its captions (WebVTT), when it has some. */
 export interface PackedVideo {
   id: string;
   mime: string;
@@ -633,11 +633,11 @@ function sameGeometry(a: GeoArrays, b: GeoArrays): boolean {
 }
 
 /**
- * Pack a built application-data object into a `game.bin` buffer.
+ * Pack a built application-data object into a `data.bin` buffer.
  * `data` is MUTATED: each `model.geometry` is replaced by a `model.geometryRef` into the manifest's
  * geometry table. Safe because the caller sends the object into the worker by structured clone.
  */
-export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats } {
+export function packDataBin(data: any): { buffer: ArrayBuffer; stats: PackStats } {
   const { manifest, writer, finish, counter } = assemble(data);
   const blobBytes = writer.layoutRaw();
   finish();
@@ -646,11 +646,11 @@ export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats 
 }
 
 /**
- * Pack `data` as a COMPRESSED `game.bin` (version 2, see the layout above): what a publish writes. Lossless: the
- * player gets back exactly the manifest and the chunks {@link packGameBin} would have written. Mutates `data` as
- * packGameBin does. `encode` is chunkCodec.ts's encodeChunk (see the import above for why it is passed in).
+ * Pack `data` as a COMPRESSED `data.bin` (version 2, see the layout above): what a publish writes. Lossless: the
+ * player gets back exactly the manifest and the chunks {@link packDataBin} would have written. Mutates `data` as
+ * packDataBin does. `encode` is chunkCodec.ts's encodeChunk (see the import above for why it is passed in).
  */
-export async function packGameBinCompressed(data: any, encode: ChunkEncoder): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
+export async function packDataBinCompressed(data: any, encode: ChunkEncoder): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
   await readScanParts(data);
   await readVideoBytes(data);
   const { manifest, writer, finish, counter } = assemble(data);
@@ -688,28 +688,28 @@ export const storeChunks: ChunkEncoder = storeChunk;
 /**
  * Pack `data` for Play in window: version 2 (see the layout above), its chunks stored as they are. The payloads
  * leave the manifest as they do in a publish: written as JSON, a project's clips alone can pass the engine's limit on
- * one string (about 537 million characters; a float is about 20 of them). Mutates `data` as packGameBin does.
+ * one string (about 537 million characters; a float is about 20 of them). Mutates `data` as packDataBin does.
  */
-export function packGameBinForPlay(data: any): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
-  return packGameBinCompressed(data, storeChunk);
+export function packDataBinForPlay(data: any): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
+  return packDataBinCompressed(data, storeChunk);
 }
 
-/** What {@link packGameBinV3} writes: game.bin, and in its packed form the pack files beside it. */
-export interface PackedGame {
-  /** game.bin: the index alone (packed), or the index and the blob after it (inline). */
+/** What {@link packDataBinV3} writes: data.bin, and in its packed form the pack files beside it. */
+export interface PackedData {
+  /** data.bin: the index alone (packed), or the index and the blob after it (inline). */
   buffer: ArrayBuffer;
-  /** The pack files, each by its path beside game.bin (`packs/<hash>.bin`); empty for an inline pack. */
+  /** The pack files, each by its path beside data.bin (`packs/<hash>.bin`); empty for an inline pack. */
   packs: { file: string; bytes: Uint8Array }[];
   stats: PackStats;
 }
 
 /**
  * Pack `data` as version 3 (see the layout above): what a publish writes. `data.deps` says what each scene and the
- * boot set need (buildMultiSceneGameData), which decides where every chunk lies; `maxPack` (default
+ * boot set need (buildMultiSceneAppData), which decides where every chunk lies; `maxPack` (default
  * {@link DEFAULT_MAX_PACK}) the largest pack file, or `false` for the inline form, one file. `encode` is chunkCodec.ts's
- * encodeChunk, or one that stores every chunk as it is (Play in window). Mutates `data` as packGameBin does.
+ * encodeChunk, or one that stores every chunk as it is (Play in window). Mutates `data` as packDataBin does.
  */
-export async function packGameBinV3(data: any, encode: ChunkEncoder, options: { maxPack?: number | false } = {}): Promise<PackedGame> {
+export async function packDataBinV3(data: any, encode: ChunkEncoder, options: { maxPack?: number | false } = {}): Promise<PackedData> {
   loadEverythingWithoutDeps(data);
   await readScanParts(data);
   await readVideoBytes(data);
@@ -818,9 +818,9 @@ export async function packGameBinV3(data: any, encode: ChunkEncoder, options: { 
   return { ...out, packs };
 }
 
-/** Pack `data` for Play in window as version 3 inline, its chunks stored as they are (see packGameBinForPlay). */
-export async function packGameBinV3ForPlay(data: any): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
-  const { buffer, stats } = await packGameBinV3(data, storeChunk, { maxPack: false });
+/** Pack `data` for Play in window as version 3 inline, its chunks stored as they are (see packDataBinForPlay). */
+export async function packDataBinV3ForPlay(data: any): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
+  const { buffer, stats } = await packDataBinV3(data, storeChunk, { maxPack: false });
   return { buffer, stats };
 }
 
@@ -832,7 +832,7 @@ function joinBlobs(a: Uint8Array, b: Uint8Array, at: number): Uint8Array {
   return out;
 }
 
-/** The sink payloads go to in a compressed pack: an arena of their own, as {@link packGameBinCompressed}'s. */
+/** The sink payloads go to in a compressed pack: an arena of their own, as {@link packDataBinCompressed}'s. */
 function payloadSink(arena: PayloadArena): PayloadSink<ChunkRef> {
   return {
     minBytes: PAYLOAD_MIN_BYTES,
@@ -847,7 +847,7 @@ function payloadSink(arena: PayloadArena): PayloadSink<ChunkRef> {
 }
 
 /**
- * Data that does not say what each scene needs (no `deps`: projectGameData's, which the NetSync host's example builds
+ * Data that does not say what each scene needs (no `deps`: projectAppData's, which the NetSync host's example builds
  * and tests pack) is packed to load everything at start, as the player reads a version 1 or 2 manifest
  * (unpack.ts normalizeLegacy): a boot set that needs every texture, sound, clip and bake. Without it the player would
  * hold nothing and fetch every asset late. The textures UI images show are collected here too, while the scenes'
@@ -1185,7 +1185,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     scans.push({ kind: s.kind, id: s.id, header: s.header, parts: s.parts.map((p: Uint8Array) => addChunk(p, undefined, `asset:${s.id}`)) });
   }
 
-  // --- Videos: each file one chunk, stored as it is, so the bytes in game.bin ARE the file (a <video> plays them) ---
+  // --- Videos: each file one chunk, stored as it is, so the bytes in data.bin ARE the file (a <video> plays them) ---
 
   const videos: PackedVideo[] = [];
   for (const v of (data?.videos ?? [])) {
@@ -1212,7 +1212,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     ...(data?.assets ? { assets: data.assets } : {}),
     ...(data?.shaderLibrary ? { shaders: data.shaderLibrary } : {}),
     config: data?.config,
-    ...(data?.game ? { game: data.game } : {}),
+    ...(data?.app ? { app: data.app } : {}),
     ...(data?.splash ? { splash: data.splash } : {}),
     ...(typeof data?.startupScript === 'string' && data.startupScript ? { startupScript: data.startupScript } : {}),
     geometries,

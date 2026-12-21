@@ -271,7 +271,7 @@ export class MultiplayerPlay {
     const bytes = this._bytes;
     if (bytes) {
       void putPlaySession(next.sessionId, bytes).then(() => {
-        if (this._snap.status === 'running') this._post({ to: 'game', session: next.sessionId, type: 'data-ready' });
+        if (this._snap.status === 'running') this._post({ to: 'app', session: next.sessionId, type: 'data-ready' });
       }).catch((e) => this._update(next.sessionId, { failed: `Could not hand the application to the window: ${(e as Error)?.message ?? e}` }));
     }
   }
@@ -307,7 +307,7 @@ export class MultiplayerPlay {
 
   /** Let a window's session go: its page (if any) closes itself, and its bytes are dropped. */
   private _forget(sessionId: string): void {
-    this._post({ to: 'game', session: sessionId, type: 'stop' });
+    this._post({ to: 'app', session: sessionId, type: 'stop' });
     void desktopPlay()?.close(sessionId).catch(() => {});
     void deletePlaySession(sessionId).catch(() => {});
     this._locks.get(sessionId)?.();
@@ -336,7 +336,7 @@ export class MultiplayerPlay {
       if (!res.ok) throw new Error(`The dev host could not run the application: ${body?.error ?? `HTTP ${res.status}`}`);
       if (this._snap.status !== 'starting') return; // stopped meanwhile
       this._set({ status: 'running', host: body.status });
-      for (const w of this._snap.windows) this._post({ to: 'game', session: w.sessionId, type: 'data-ready' });
+      for (const w of this._snap.windows) this._post({ to: 'app', session: w.sessionId, type: 'data-ready' });
       this._poll = setInterval(() => void this._pollHost(), 1000);
     } catch (e) {
       this._set({ status: 'failed', error: (e as Error)?.message ?? String(e) });
@@ -383,7 +383,7 @@ export class MultiplayerPlay {
           this._helloTimers.delete(w.sessionId);
           this._update(w.sessionId, { open: true, missing: undefined });
           // The page finds bytes already stored by itself; this is for one that came up before they were.
-          if (this._snap.status === 'running') this._post({ to: 'game', session: w.sessionId, type: 'data-ready' });
+          if (this._snap.status === 'running') this._post({ to: 'app', session: w.sessionId, type: 'data-ready' });
         } else if (m.type === 'bye' && !m.reloading) {
           this._update(w.sessionId, { open: false, missing: 'closed', report: undefined });
         }

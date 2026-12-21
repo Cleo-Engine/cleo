@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { packGameBin } from '../src/features/publish/pack';
-import { readGameHeader, readChunkSet, collectSceneRefs, inflateSceneGeometry, keySharedModels, type GeometryArrays } from '../src/player/unpack';
-import { bufferSource } from '../src/player/gameSource';
+import { packDataBin } from '../src/features/publish/pack';
+import { readDataHeader, readChunkSet, collectSceneRefs, inflateSceneGeometry, keySharedModels, type GeometryArrays } from '../src/player/unpack';
+import { bufferSource } from '../src/player/dataBinSource';
 import { keyPlayGeometry } from '../src/utils/playGeometryKeys';
 
 /**
@@ -22,7 +22,7 @@ const placed = (name: string, geometry: any, position = [0, 0, 0]) =>
   ({ name, type: 'model', position, model: { geometry, material: { type: 'pbr' } }, children: [] });
 
 /** Two scenes: both place the rock (anywhere), only the second the tree; a skinned model keeps its own. */
-function game(): any {
+function app(): any {
   const skinned = {
     name: 'Guard', type: 'model', children: [],
     model: {
@@ -48,8 +48,8 @@ const key = (r: { o: number; l: number }) => `${r.o}:${r.l}`;
 
 describe("a scene's models keyed by geometry (the player)", () => {
   it('keys the static Model nodes by the game file geometry id, and only those', async () => {
-    const file = new Uint8Array(packGameBin(game()).buffer);
-    const header = await readGameHeader(bufferSource(file.slice().buffer));
+    const file = new Uint8Array(packDataBin(app()).buffer);
+    const header = await readDataHeader(bufferSource(file.slice().buffer));
     const valley = structuredClone(header.manifest.scenes.valley.scene);
     const crypt = structuredClone(header.manifest.scenes.crypt.scene);
     const rockInValley = keySharedModels(valley);
@@ -62,9 +62,9 @@ describe("a scene's models keyed by geometry (the player)", () => {
   });
 
   it('leaves unread the geometry a live scene has, and hands what it reads over once per key', async () => {
-    const file = new Uint8Array(packGameBin(game()).buffer);
+    const file = new Uint8Array(packDataBin(app()).buffer);
     const source = bufferSource(file.slice().buffer);
-    const header = await readGameHeader(source);
+    const header = await readDataHeader(source);
     const crypt = structuredClone(header.manifest.scenes.crypt.scene);
     keySharedModels(crypt);
     const rockKey = crypt.children[0].model.geometryKey as string;
@@ -95,9 +95,9 @@ describe("a scene's models keyed by geometry (the player)", () => {
   });
 
   it('inflates exactly as before for a caller that shares nothing (templates, older hosts)', async () => {
-    const file = new Uint8Array(packGameBin(game()).buffer);
+    const file = new Uint8Array(packDataBin(app()).buffer);
     const source = bufferSource(file.slice().buffer);
-    const header = await readGameHeader(source);
+    const header = await readDataHeader(source);
     const crypt = structuredClone(header.manifest.scenes.crypt.scene);
     keySharedModels(crypt);
     inflateSceneGeometry(crypt, await readChunkSet(source, header, collectSceneRefs(crypt, header.manifest)));

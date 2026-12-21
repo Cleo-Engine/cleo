@@ -10,7 +10,7 @@
 // Run through vite-node with Studio's vitest config (its aliases): see remoteSmoke.mjs.
 import { existsSync, mkdirSync, openAsBlob, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { packGameBinForPlay } from '../../applications/studio/src/features/publish/pack';
+import { packDataBinForPlay } from '../../applications/studio/src/features/publish/pack';
 import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/studio/src/features/publish/playerManifest';
 import { selectShaders } from '../../applications/studio/src/features/publish/shaderSelection';
 import { probeScan } from '../../applications/studio/src/utils/scans/probe';
@@ -21,7 +21,7 @@ import { enabledFeatures } from '../../src/modules/catalog';
 import { Geometry } from '../../src/core/geometry';
 import { Material } from '../../src/graphics/material';
 import { serializeGeometry } from '../../src/graphics/model';
-import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage } from '../../src/core/screens/cleoPage';
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillAppPage } from '../../src/core/screens/cleoPage';
 import { writeCapture, writeSurvey } from '../scanSmoke/pack';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -133,7 +133,7 @@ const driver = (assets: Record<string, string>) => `function(__cleoImport, __cle
   };
 }`;
 
-/** Write the application into `out/game` and the content files into `out/content`, served from `contentUrl`. */
+/** Write the application into `out/app` and the content files into `out/content`, served from `contentUrl`. */
 export async function writeRemoteSmoke(out: string, contentUrl: string, backend?: 'webgl2' | 'webgpu') {
     const content = path.join(out, 'content');
     mkdirSync(content, { recursive: true });
@@ -151,7 +151,7 @@ export async function writeRemoteSmoke(out: string, contentUrl: string, backend?
 
     const build: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'));
     const library = JSON.parse(readFileSync(path.join(PLAYER, build.shaders!.file), 'utf8')).modules;
-    const dir = path.join(out, 'game');
+    const dir = path.join(out, 'app');
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const placeholder = { geometry: serializeGeometry(new Geometry()), material: Material.Default().serialize() };
@@ -191,16 +191,16 @@ export async function writeRemoteSmoke(out: string, contentUrl: string, backend?
         mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
         writeFileSync(path.join(dir, f), readFileSync(path.join(PLAYER, f)));
     }
-    writeFileSync(path.join(dir, 'index.html'), fillGamePage(withModulePreloads(readFileSync(path.join(PLAYER, 'index.html'), 'utf8'), build, files), { name: 'Remote Smoke', version: '1.0.0' }));
+    writeFileSync(path.join(dir, 'index.html'), fillAppPage(withModulePreloads(readFileSync(path.join(PLAYER, 'index.html'), 'utf8'), build, files), { name: 'Remote Smoke', version: '1.0.0' }));
     mkdirSync(path.join(dir, 'cleo'), { recursive: true });
     writeFileSync(path.join(dir, CLEO_LOGO_FILES.logo), readFileSync(path.join(BRAND, 'logo.png')));
     writeFileSync(path.join(dir, CLEO_LOGO_FILES.logoPixels), readFileSync(path.join(BRAND, 'logo-pixel.png')));
     writeFileSync(path.join(dir, CLEO_BRAND_FONT.font), readFileSync(path.join(BRAND, 'outfit.ttf')));
-    const packed = await packGameBinForPlay(data);
-    writeFileSync(path.join(dir, 'game.bin'), new Uint8Array(packed.buffer));
+    const packed = await packDataBinForPlay(data);
+    writeFileSync(path.join(dir, 'data.bin'), new Uint8Array(packed.buffer));
     const scripts = [`driver: ${driver(assets)}`, ...Object.keys(SHOWN).filter(id => SHOWN[id]).map(id => `${id}Binding: ${PROGRESSIVE}`)];
-    writeFileSync(path.join(dir, 'game.scripts.js'), `window.CLEO_GAME_SCRIPTS = { ${scripts.join(', ')} };\nwindow.CLEO_GAME_MODULES = {};\n`);
-    return { files: files.length, gameMB: +(packed.buffer.byteLength / 1e6).toFixed(2), scans: packed.manifest?.scans?.length ?? 0 };
+    writeFileSync(path.join(dir, 'app.scripts.js'), `window.CLEO_APP_SCRIPTS = { ${scripts.join(', ')} };\nwindow.CLEO_APP_MODULES = {};\n`);
+    return { files: files.length, dataMB: +(packed.buffer.byteLength / 1e6).toFixed(2), scans: packed.manifest?.scans?.length ?? 0 };
 }
 
 // vite-node runs this file as the script: <out> <contentUrl> <backend>

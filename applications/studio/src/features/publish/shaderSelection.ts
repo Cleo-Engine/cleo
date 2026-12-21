@@ -1,7 +1,7 @@
 // Which of the published player's shaders an application ships. The player is built with its shaders as handles onto
 // a library (src/graphics/shaderLibrary.ts) and leaves every program's text and reflection in shaders.json
 // beside it, all 17 MB of it: each module's base program and every variant, WGSL and GLSL. A publish copies
-// the part the application can use into its game.bin:
+// the part the application can use into its data.bin:
 //   - every module's BASE program: a pass asks for its program by name the moment it runs, and a base the
 //     application lacks would stop that frame. The bases' runtime branches also stand in for any variant left out.
 //   - the VARIANTS the application's program list names (config.graphics.programs, `pbr~pcf`): what the player

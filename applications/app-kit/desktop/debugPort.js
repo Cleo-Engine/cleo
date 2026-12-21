@@ -135,7 +135,7 @@ function createDebugPort({ targets, emit, broadcast, product = 'Cleo', log = () 
   let known = new Map();
 
   const targetInfo = (t) => ({
-    targetId: t.id, type: 'page', title: t.title || 'Cleo game', url: t.url, attached: attached.has(t.id),
+    targetId: t.id, type: 'page', title: t.title || 'Cleo app', url: t.url, attached: attached.has(t.id),
     canAccessOpener: false, browserContextId: 'cleo',
   });
   const find = (id) => targets().find(t => t.id === id);
@@ -297,7 +297,7 @@ function createDebugPort({ targets, emit, broadcast, product = 'Cleo', log = () 
     }
     if (path === '/json' || path === '/json/list') {
       return json(200, targets().map(t => ({
-        id: t.id, type: 'page', title: t.title || 'Cleo game', url: t.url, description: '',
+        id: t.id, type: 'page', title: t.title || 'Cleo app', url: t.url, description: '',
         webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/${t.id}`,
       })));
     }

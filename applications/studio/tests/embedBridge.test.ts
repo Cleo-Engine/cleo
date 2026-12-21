@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { Events, Node, Scene, setGameHost, type CleoEngine } from 'cleo'
+import { Events, Node, Scene, setAppHost, type CleoEngine } from 'cleo'
 import { startEmbedBridge, type EmbedBridge } from '../src/player/embed/bridge'
 import { CleoPlayer } from '../src/player/embed/sdk'
 import type { PlayerHandle } from '../src/player/boot'
@@ -28,9 +28,9 @@ function fakeWindow() {
 }
 
 let pageWindow: ReturnType<typeof fakeWindow>
-let gameWindow: ReturnType<typeof fakeWindow> & { parent: unknown }
+let appWindow: ReturnType<typeof fakeWindow> & { parent: unknown }
 let frame: { contentWindow: { postMessage(data: unknown, target: string): void }; src: string; remove(): void }
-let parentSeenByGame: { postMessage(data: unknown, target: string): void }
+let parentSeenByApp: { postMessage(data: unknown, target: string): void }
 let bridge: EmbedBridge | null = null
 const posted: { to: string; data: any }[] = []
 
@@ -44,35 +44,35 @@ beforeEach(() => {
   }
   ;(globalThis as any).location = { href: `${PAGE}/`, origin: PAGE }
   // What the application calls its parent: posting to it reaches the page, from the frame.
-  parentSeenByGame = {
+  parentSeenByApp = {
     postMessage(data, target) {
       posted.push({ to: target, data })
       if (target === PAGE || target === '*') pageWindow.deliver(frame.contentWindow, GAME, data)
     },
   }
-  gameWindow = Object.assign(fakeWindow(), { parent: parentSeenByGame as unknown })
+  appWindow = Object.assign(fakeWindow(), { parent: parentSeenByApp as unknown })
   // What the page holds: posting into the frame reaches the application, from the page.
   frame = {
-    contentWindow: { postMessage(data, target) { if (target === GAME || target === '*') gameWindow.deliver(parentSeenByGame, PAGE, data) } },
+    contentWindow: { postMessage(data, target) { if (target === GAME || target === '*') appWindow.deliver(parentSeenByApp, PAGE, data) } },
     src: `${GAME}/index.html`,
     remove() {},
   }
-  setGameHost({ loadScene() {}, currentSceneName: () => 'Plant', sceneNames: () => ['Plant', 'Site'] })
+  setAppHost({ loadScene() {}, currentSceneName: () => 'Plant', sceneNames: () => ['Plant', 'Site'] })
 })
 
 afterEach(() => {
   bridge?.stop()
   bridge = null
-  setGameHost(null)
+  setAppHost(null)
   delete (globalThis as any).window
   delete (globalThis as any).location
 })
 
-function game(config: unknown): Scene {
+function app(config: unknown): Scene {
   const scene = new Scene()
   scene.addNode(new Node('Building'))
   const handle = { engine: { scene } as unknown as CleoEngine, currentSceneName: () => 'Plant' } as PlayerHandle
-  bridge = startEmbedBridge(handle, config, { win: gameWindow as unknown as Window })
+  bridge = startEmbedBridge(handle, config, { win: appWindow as unknown as Window })
   return scene
 }
 
@@ -80,7 +80,7 @@ const allowPage = { enabled: true, allowedOrigins: [PAGE] }
 
 describe('embedding a game', () => {
   it('answers hello with who the game is', async () => {
-    game(allowPage)
+    app(allowPage)
     const player = await CleoPlayer.connect(frame as unknown as HTMLIFrameElement, { timeoutMs: 2000 })
     expect(player.info.scenes).toEqual(['Plant', 'Site'])
     expect(player.info.scene).toBe('Plant')
@@ -90,7 +90,7 @@ describe('embedding a game', () => {
   })
 
   it('answers requests, and rejects with the game\'s reason', async () => {
-    game(allowPage)
+    app(allowPage)
     const player = await CleoPlayer.connect(frame as unknown as HTMLIFrameElement, { timeoutMs: 2000 })
     expect(await player.find('Building')).toEqual([expect.objectContaining({ name: 'Building', path: 'Building' })])
     await player.set('Building', 'position', [1, 2, 3])
@@ -100,19 +100,19 @@ describe('embedding a game', () => {
   })
 
   it('refuses a page from an origin it does not allow, and says why to that page only', async () => {
-    game({ enabled: true, allowedOrigins: ['https://other.example'] })
+    app({ enabled: true, allowedOrigins: ['https://other.example'] })
     await expect(CleoPlayer.connect(frame as unknown as HTMLIFrameElement, { timeoutMs: 2000 })).rejects.toThrow(/does not let https:\/\/dash.example/)
     expect(posted.map(p => p.to)).toEqual([PAGE])
   })
 
   it('stays silent when embedding is off', async () => {
-    game({ enabled: false, allowedOrigins: ['*'] })
+    app({ enabled: false, allowedOrigins: ['*'] })
     await expect(CleoPlayer.connect(frame as unknown as HTMLIFrameElement, { timeoutMs: 300 })).rejects.toThrow(/did not answer/)
     expect(posted).toEqual([])
   })
 
   it('trades events with the game\'s scripts on the page channel, never echoing the page\'s own', async () => {
-    game(allowPage)
+    app(allowPage)
     const player = await CleoPlayer.connect(frame as unknown as HTMLIFrameElement, { timeoutMs: 2000 })
     const heardByScript: unknown[] = []
     const stopScript = Events.on('page:Highlight', (payload: unknown) => { heardByScript.push(payload) })
@@ -132,7 +132,7 @@ describe('embedding a game', () => {
   })
 
   it('tells the page when a scene starts', async () => {
-    game(allowPage)
+    app(allowPage)
     const player = await CleoPlayer.connect(frame as unknown as HTMLIFrameElement, { timeoutMs: 2000 })
     const scenes: string[] = []
     player.onSceneChange(name => scenes.push(name))

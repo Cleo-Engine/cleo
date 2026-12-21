@@ -21,7 +21,7 @@ const DEEP_FEATURE_MODULES: Record<string, string[]> = {
     landscape: ['terrain/terrainSurfaceArrays.ts', 'terrain/terrainLayerStack.ts'],
     // The foliage renderer: a landscape's plants and Instanced Models draw through it, so it is its own feature's.
     instancing: ['graphics/foliageGpuCulling.ts', 'graphics/render/foliage.ts'],
-    gameUi: ['core/uiLayout.ts', 'core/scene/nodes/ui/uiContent.ts'],
+    ui: ['core/uiLayout.ts', 'core/scene/nodes/ui/uiContent.ts'],
     ai: ['ai/yuka.ts', 'ai/navBake.ts', 'ai/interop.ts', 'ai/navGraph2D.ts'],
 };
 
@@ -119,7 +119,7 @@ describe('the runtime barrel (cleoCore)', () => {
         expect(reached).toContain('graphics/renderer.ts');
     });
 
-    it('reaches none of the optional features: a published game loads those it needs as chunks', () => {
+    it('reaches none of the optional features: a published application loads those it needs as chunks', () => {
         const reached = new Set([...reach(path.join(SRC, 'cleoCore.ts'))].filter(f => !f.startsWith('package:')).map(rel));
         expect(FEATURE_IDS.length).toBeGreaterThan(0);
         for (const id of FEATURE_IDS) {

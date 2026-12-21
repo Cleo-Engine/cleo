@@ -10,7 +10,7 @@ import { generateCertificate, type HostCertificate } from '../src/devCertificate
 import { HostApp } from '../src/hostApp';
 import { JoinTokenVerifier, generateTokenKeys, signJoinToken } from '../src/joinToken';
 import { AgonesLifecycle, sessionFromGameServer } from '../src/lifecycle';
-import { readSettings, withGameDefaults, type HostSettings } from '../src/settings';
+import { readSettings, withAppDefaults, type HostSettings } from '../src/settings';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let certificate: HostCertificate;
@@ -45,9 +45,9 @@ describe('host settings', () => {
         expect(s.udpPort).toBe(5000);
         expect(s.reuse).toBe(true);
         expect(s.lifecycle).toBe('agones');
-        const g = withGameDefaults(s, { tickRate: 30, maxPeers: 4, playerTemplate: 'Hero', spawn: [1, 2, 3], trust: 'versus' });
+        const g = withAppDefaults(s, { tickRate: 30, maxPeers: 4, playerTemplate: 'Hero', spawn: [1, 2, 3], trust: 'versus' });
         expect(g).toEqual({ tickRate: 60, maxPeers: 8, playerTemplate: 'Hero', spawn: [1, 2, 3], trust: 'versus' });
-        expect(withGameDefaults(readSettings([], {}), undefined)).toEqual({ tickRate: 30, maxPeers: 16, playerTemplate: undefined, spawn: [0, 1, 0], trust: 'coop' });
+        expect(withAppDefaults(readSettings([], {}), undefined)).toEqual({ tickRate: 30, maxPeers: 16, playerTemplate: undefined, spawn: [0, 1, 0], trust: 'coop' });
         expect(readSettings(['--control-port', 'off'], {}).controlPort).toBe(-1);
         expect(readSettings([], { NETSYNC_SESSION: '{"id":"m1","mode":"coop"}' }).session).toEqual({ id: 'm1', mode: 'coop' });
         expect(() => readSettings(['--lifecycle', 'gamelift'], {})).toThrow(/unknown/);

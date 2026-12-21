@@ -131,7 +131,7 @@ export type RemoteLogOp =
   | { op: 'update'; entry: RemoteLogEntry }
   | { op: 'clear' };
 
-export interface GameState {
+export interface AppState {
   /** booting: loading or starting the entry scene; running / paused once it runs. */
   phase: 'waiting' | 'booting' | 'running' | 'paused';
   /** The running scene's name, once there is one. */
@@ -139,11 +139,11 @@ export interface GameState {
 }
 
 /** What the application window tells Studio. */
-export type GameEvent =
+export type AppEvent =
   /** The page is up and listening (sent again after every reload, so a restart re-announces). */
-  | { type: 'hello'; state: GameState }
-  | { type: 'state'; state: GameState }
-  | { type: 'pong'; state: GameState }
+  | { type: 'hello'; state: AppState }
+  | { type: 'state'; state: AppState }
+  | { type: 'pong'; state: AppState }
   /** Log rows, batched. */
   | { type: 'log'; ops: RemoteLogOp[] }
   /** The application could not start. */
@@ -172,8 +172,8 @@ export interface NetSyncReport {
 }
 
 export type PlayMessage =
-  | ({ to: 'game'; session: string } & EditorCommand)
-  | ({ to: 'editor'; session: string } & GameEvent);
+  | ({ to: 'app'; session: string } & EditorCommand)
+  | ({ to: 'editor'; session: string } & AppEvent);
 
 /** Whether `value` is a message of ours, for `session`, addressed to `to`. */
 export function isMessageFor<T extends PlayMessage['to']>(
@@ -193,7 +193,7 @@ export function isMessageFor<T extends PlayMessage['to']>(
  *          and unless a new page says hello shortly (a reload), the window was closed.
  */
 export function ownerLockName(session: string): string { return `cleo-play/${session}/owner`; }
-export function gameLockName(session: string): string { return `cleo-play/${session}/game`; }
+export function appLockName(session: string): string { return `cleo-play/${session}/app`; }
 
 /** A fresh session id. Not a secret: it only keeps two sessions' messages apart. */
 export function newSessionId(): string {

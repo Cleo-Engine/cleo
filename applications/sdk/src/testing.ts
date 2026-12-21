@@ -29,8 +29,8 @@ import type { Node } from 'cleo'
 import { folderToBundle } from '../../studio/src/utils/folder/projectCodec'
 import { hashOfBlobRel, isDataRel } from '../../studio/src/utils/folder/layout'
 import { settleScriptCopies } from '../../studio/src/utils/folder/scriptCopies'
-import { projectGameData } from '../../studio/src/features/publish/projectGameData'
-import { packGameBin } from '../../studio/src/features/publish/pack'
+import { projectAppData } from '../../studio/src/features/publish/projectAppData'
+import { packDataBin } from '../../studio/src/features/publish/pack'
 import { HostRuntime } from '../../host/src/hostRuntime'
 
 /** The project folder: CLEO_PROJECT, else the nearest folder up from the working directory with project.cleo. */
@@ -286,7 +286,7 @@ export async function readProject(root = projectRoot()): Promise<any> {
 }
 
 /** A project's application, running headless (see {@link openProject}). */
-export interface TestGame {
+export interface TestApp {
   /** The running application: its engine, its scene switching, its tick statistics. */
   runtime: HostRuntime
   /** The scene playing now. */
@@ -324,16 +324,16 @@ export interface OpenProjectOptions {
  * and stepped tick by tick.
  *
  *   const application = await openProject()
- *   game.input.setMove(0, 1)
- *   game.step(2)
- *   expect(game.find('Player')!.worldPosition[2]).toBeLessThan(-1)
- *   game.dispose()
+ *   app.input.setMove(0, 1)
+ *   app.step(2)
+ *   expect(app.find('Player')!.worldPosition[2]).toBeLessThan(-1)
+ *   app.dispose()
  */
-export async function openProject(options: OpenProjectOptions = {}): Promise<TestGame> {
+export async function openProject(options: OpenProjectOptions = {}): Promise<TestApp> {
   const bundle = await readProject(options.root)
-  const data = projectGameData(bundle, { physicsBackend: options.physicsBackend, edit: options.edit })
+  const data = projectAppData(bundle, { physicsBackend: options.physicsBackend, edit: options.edit })
   const tickRate = options.tickRate ?? 60
-  const runtime = await HostRuntime.open({ bin: new Uint8Array(packGameBin(data).buffer) }, {
+  const runtime = await HostRuntime.open({ bin: new Uint8Array(packDataBin(data).buffer) }, {
     tickRate,
     physicsBackend: options.physicsBackend,
     logging: options.logging !== false,
@@ -343,7 +343,7 @@ export async function openProject(options: OpenProjectOptions = {}): Promise<Tes
   })
   if (options.scene) await runtime.loadScene(options.scene)
   const input = fakeInput(options.moveActions)
-  const game: TestGame = {
+  const app: TestApp = {
     runtime,
     get scene() { return runtime.scene },
     input,
@@ -364,5 +364,5 @@ export async function openProject(options: OpenProjectOptions = {}): Promise<Tes
     loadScene: (nameOrId) => runtime.loadScene(nameOrId),
     dispose() { input.restore(); runtime.dispose() },
   }
-  return game
+  return app
 }

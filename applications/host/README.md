@@ -1,7 +1,7 @@
 # cleo-host and cleo-allocator
 
 The NetSync dedicated host ([docs/design/netsync.md](../../docs/design/netsync.md)). A Node process that runs a
-application headless — a published `game.bin` on an engine with no renderer, at a fixed tick rate — and the session its
+application headless — a published `data.bin` on an engine with no renderer, at a fixed tick rate — and the session its
 players join over **WebTransport** (UDP) and the **WebSocket fallback** (TCP). One process, one session.
 
 ## Run
@@ -10,11 +10,11 @@ players join over **WebTransport** (UDP) and the **WebSocket fallback** (TCP). O
 npm run host:install          # from the repo root, once (native WebTransport addon, ws, cert tooling)
 npm run build:player          # once, for --serve: the published player
 
-# Development: publish a project folder (one with NetSync on) as a web game, host it, serve it, print a link that
+# Development: publish a project folder (one with NetSync on) as a web application, host it, serve it, print a link that
 # opens it joined.
 npm run host -- --example path/to/project --serve --player-template Player --spawn 0,1,0
 
-npm run host -- --game path/to/game.bin           # a published game (game.scripts.js and the packs/ beside it are picked up)
+npm run host -- --app path/to/data.bin           # a published application (app.scripts.js and the packs/ beside it are picked up)
 npm run host                                       # no game: a session only
 npm run host:test                                  # integration tests over real sockets
 ```
@@ -27,7 +27,7 @@ default. The full table is at the top of [src/settings.ts](src/settings.ts).
 
 | Environment | Flag | Default | |
 |---|---|---|---|
-| `NETSYNC_GAME`, `NETSYNC_SCRIPTS` | `--game`, `--scripts` | — | the published application |
+| `NETSYNC_APP`, `NETSYNC_SCRIPTS` | `--app`, `--scripts` | — | the published application |
 | `NETSYNC_UDP_PORT` | `--wt-port` | 4433 | WebTransport |
 | `NETSYNC_TCP_PORT` | `--ws-port` | 4480 | WebSocket (the gateway forwards `wss://…/s/<session>` here) |
 | `NETSYNC_CONTROL_PORT` | `--control-port` | 4490 | HTTP control; `off` for none. Keep it private. |
@@ -70,11 +70,11 @@ next one.
 
 ```sh
 npm run build:host                                                     # dist/cleo-host.mjs, dist/cleo-allocator.mjs
-npm run publish-host -- --game <Publish ▸ Web folder> --out <folder>    # or --example <project folder>
+npm run publish-host -- --app <Publish ▸ Web folder> --out <folder>    # or --example <project folder>
 ```
 
 The folder (`src/publishHost.ts`) holds the built host and allocator, `package.json` (their npm packages: the
-WebTransport addon is native), the application (`game/game.bin`, its `game/packs/`, `game/game.scripts.js` — the web build's, so one content
+WebTransport addon is native), the application (`app/data.bin`, its `app/packs/`, `app/app.scripts.js` — the web build's, so one content
 hash), a `Dockerfile` (`node:24-trixie-slim`), `docker-compose.yml` + `netsync.hosting.json` + `.env.example` for
 one VPS (two warm hosts, the allocator + gateway on 443), `deploy/cleo-host@.service` (systemd),
 `deploy/agones-fleet.yaml` and `deploy/edgegap.md`, and a README saying which to start from.
@@ -111,10 +111,10 @@ npm run allocator -- --config netsync.hosting.json  # the config file's shape is
 | `src/hostApp.ts` | The host as a whole: the application, the session and everything that plays it with the peers, the session's life, the control port. |
 | `src/settings.ts` | Flags, environment and the application's config, read once. |
 | `src/hostListener.ts` | The Node-only transport: an HTTP/3 server (`@fails-components/webtransport`) and a WebSocket server (`ws`). |
-| `src/hostRuntime.ts` | A game.bin on a headless `CleoEngine`, stepped by a deadline-driven `FixedTicker`. |
+| `src/hostRuntime.ts` | A data.bin on a headless `CleoEngine`, stepped by a deadline-driven `FixedTicker`. |
 | `src/joinToken.ts`, `src/lifecycle.ts` | Join tokens; the `none` and `agones` lifecycle adapters. |
 | `src/devCertificate.ts` | Self-signed ECDSA P-256 certificate (≤ 14 days, pinned by hash). Cached in `.cache/` in development; a new one each start otherwise. |
-| `src/exampleGame.ts`, `src/webBuild.ts` | An example project folder packed (or published as a web application) the way Studio does, for development and tests. |
+| `src/exampleApp.ts`, `src/webBuild.ts` | An example project folder packed (or published as a web application) the way Studio does, for development and tests. |
 | `src/main.ts` | The host CLI. |
 | `src/allocator/` | `allocator.ts` (join tickets, sessions), `gateway.ts` (the WebSocket entry point), `fleet.ts` (the four fleet adapters), `main.ts` (the allocator CLI). |
 

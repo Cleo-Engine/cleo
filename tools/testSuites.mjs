@@ -9,7 +9,7 @@
 export const INTEGRATION_SUITES = [
     'projectSdk', 'projectFolder', 'exampleData', 'exampleFolderTools', 'examplesRelease', 'companionRelease',
     'controlPipe', 'desktopDataLocation', 'desktopDebugPort', 'desktopDevHost', 'desktopDialogFolders',
-    'desktopDxcompiler', 'desktopGameProtocol', 'desktopGameSaves', 'desktopSourceTokens',
+    'desktopDxcompiler', 'desktopAppProtocol', 'desktopAppSaves', 'desktopSourceTokens',
 ];
 
 /** Long simulations: convergence, stability and physical plausibility over many steps. */

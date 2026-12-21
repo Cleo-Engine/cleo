@@ -97,9 +97,9 @@ The host goes back at most a second. Offline and on a peer `rewound` simply runs
 ## Events: `Net.emit`
 
 `this.net.emit('Cheer', { from: 'A' }, 'all')` (or `Net.emit` from code that is not a node's script) raises the
-application event on other machines, where `@onEvent('Cheer')` methods and `GameEvents` listeners receive it. `to` is
+application event on other machines, where `@onEvent('Cheer')` methods and `AppEvents` listeners receive it. `to` is
 `'all'` (the host and every peer, the default), `'peers'` or `'host'`. A peer's event to `'all'` reaches the host,
-which passes it on to the other peers. Offline it does nothing; raise it locally with `GameEvents.emit` as usual.
+which passes it on to the other peers. Offline it does nothing; raise it locally with `AppEvents.emit` as usual.
 
 The event system can send any event over the network with `to`:
 `@eventDispatch({ name: 'Rung', to: 'all' })`, or `Events.send('RoundOver', [winner], { to: 'all' })`. An

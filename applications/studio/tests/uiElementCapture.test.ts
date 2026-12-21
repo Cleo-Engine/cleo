@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { drawUILayerOver, elementCaptureSupported } from '../src/features/gameUi/uiElementCapture'
+import { drawUILayerOver, elementCaptureSupported } from '../src/features/ui/uiElementCapture'
 
 // Captures draw the UI with the page's own drawElementImage (HTML-in-Canvas). Probed live in Electron 45
 // (2026-12-07): a copy of the layer as the canvas's direct child, clipped not hidden, drawn a frame after it goes in,

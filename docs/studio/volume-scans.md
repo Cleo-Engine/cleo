@@ -26,7 +26,7 @@ nothing it draws is meant for diagnosis.
    in the folder you are in.
 4. **Drag the asset into the scene**, or add a Volume Scan node from the Add palette (Data) and pick its asset.
 
-The scan appears slab by slab as it loads. A published application reads it from its data (game.bin's packs) the same way.
+The scan appears slab by slab as it loads. A published application reads it from its data (data.bin's packs) the same way.
 
 A label file dropped on its own has no scan to go with, so it is imported as a scan of its own. Labels for a scan
 that is already imported go in from its asset instead.

@@ -139,7 +139,7 @@ describe('docs for a name', () => {
     expect(findSymbolDoc(index, { name: 'child', decorator: true })).toEqual({ page: 'scripting/decorators', anchor: 'finding-nodes-child-find-and-node' });
     expect(findSymbolDoc(index, { name: 'onAction', decorator: true })?.page).toBe('scripting/decorators');
     expect(findSymbolDoc(index, { name: 'App' })).toEqual({ page: 'scripting/scene-and-app', anchor: 'the-app-facade' });
-    expect(findSymbolDoc(index, { name: 'save', container: 'SaveGame' })?.page).toBe('scripting/save-game');
+    expect(findSymbolDoc(index, { name: 'save', container: 'Saves' })?.page).toBe('scripting/saves');
   });
 
   it("sends a handler the script writes to the engine's lifecycle docs", () => {
@@ -157,7 +157,7 @@ describe('docs for a name', () => {
   });
 
   it('points every home page at a heading that exists', () => {
-    for (const name of ['Node', 'Scene', 'App', 'Input', 'SaveGame', 'Events', 'GameEvents', 'Logger', 'MathUtils', 'Vec', 'SoundNode', 'CharacterNode', 'ActionState']) {
+    for (const name of ['Node', 'Scene', 'App', 'Input', 'Saves', 'Events', 'AppEvents', 'Logger', 'MathUtils', 'Vec', 'SoundNode', 'CharacterNode', 'ActionState']) {
       const doc = findSymbolDoc(index, { name })!;
       expect(SOURCES[doc.page], name).toBeDefined();
       if (doc.anchor) expect(parsePage(doc.page, SOURCES[doc.page]).headings.map(h => h.anchor), name).toContain(doc.anchor);

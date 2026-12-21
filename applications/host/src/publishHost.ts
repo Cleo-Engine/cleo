@@ -1,10 +1,10 @@
 // Publish ▸ Host (docs/design/netsync.md §7.2): an application's dedicated host as a folder a developer deploys
-// wherever they choose. The same game.bin and game.scripts.js as the web build (one content hash), the built cleo-host
+// wherever they choose. The same data.bin and app.scripts.js as the web build (one content hash), the built cleo-host
 // and cleo-allocator, and the files each kind of hosting starts from:
 //
 //   cleo-host.mjs, cleo-allocator.mjs, chunks/    the host and the allocator + gateway (npm run build:host)
 //   package.json                                  their npm dependencies (the WebTransport addon is native)
-//   game/game.bin, game/packs/, game/game.scripts.js   the application (its pack files, when game.bin keeps its data in packs)
+//   app/data.bin, app/packs/, app/app.scripts.js      the application (its pack files, when data.bin keeps its data in packs)
 //   Dockerfile                                    the container image: node:24-trixie-slim (glibc ≥ 2.38)
 //   docker-compose.yml, netsync.hosting.json      one VPS: two warm hosts and the allocator + gateway on 443
 //   deploy/cleo-host@.service                     one VPS without Docker: systemd, one unit per host
@@ -32,7 +32,7 @@ export interface PublishHostInput {
     /** The application, as published for the web. */
     bin: Uint8Array;
     scripts: string;
-    /** The pack files a packed game.bin keeps its data in, by their paths beside it (`packs/<hash>.bin`). */
+    /** The pack files a packed data.bin keeps its data in, by their paths beside it (`packs/<hash>.bin`). */
     packs?: ReadonlyMap<string, Uint8Array>;
     /** A name for the image and services: lowercase, digits and dashes. */
     name: string;
@@ -42,13 +42,13 @@ export interface PublishHostInput {
 
 /** Every file of the published host folder, by its path in it. */
 export function publishHostFiles(input: PublishHostInput): Map<string, Uint8Array> {
-    const name = input.name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'game';
+    const name = input.name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'app';
     const files = new Map<string, Uint8Array>();
     const text = (p: string, s: string) => files.set(p, new TextEncoder().encode(s));
     for (const [p, bytes] of input.hostFiles ?? readHostDist()) if (!p.endsWith('.map')) files.set(p, bytes);
-    files.set('game/game.bin', input.bin);
-    for (const [file, bytes] of input.packs ?? []) files.set(`game/${file}`, bytes);
-    text('game/game.scripts.js', input.scripts);
+    files.set('app/data.bin', input.bin);
+    for (const [file, bytes] of input.packs ?? []) files.set(`app/${file}`, bytes);
+    text('app/app.scripts.js', input.scripts);
     text('package.json', JSON.stringify({
         name: `${name}-host`, private: true, type: 'module',
         description: `${input.name}: its NetSync dedicated host (cleo-host) and allocator + gateway (cleo-allocator).`,
@@ -84,15 +84,15 @@ function readHostDist(): Map<string, Uint8Array> {
 
 // ----- templates -------------------------------------------------------------------------------------------------
 
-const DOCKERFILE = `# The game's NetSync host. One image runs either a host (the default command) or the allocator + gateway
+const DOCKERFILE = `# The application's NetSync host. One image runs either a host (the default command) or the allocator + gateway
 # (node cleo-allocator.mjs --config …). Debian 13: the WebTransport addon needs glibc 2.38 or newer.
 FROM node:24-trixie-slim
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY . .
-ENV NETSYNC_GAME=/app/game/game.bin \\
-    NETSYNC_SCRIPTS=/app/game/game.scripts.js \\
+ENV NETSYNC_APP=/app/app/data.bin \\
+    NETSYNC_SCRIPTS=/app/app/app.scripts.js \\
     NETSYNC_LOG=json
 # WebTransport (UDP), WebSocket (TCP), control (TCP; keep it off the internet).
 EXPOSE 4433/udp 4480/tcp 4490/tcp
@@ -175,7 +175,7 @@ After=network-online.target
 [Service]
 WorkingDirectory=/opt/${name}-host
 ExecStart=/usr/bin/node cleo-host.mjs
-Environment=NETSYNC_GAME=/opt/${name}-host/game/game.bin
+Environment=NETSYNC_APP=/opt/${name}-host/app/data.bin
 Environment=NETSYNC_AWAIT_ALLOCATION=1
 Environment=NETSYNC_REUSE=1
 Environment=NETSYNC_LOG=json
@@ -255,10 +255,10 @@ The allocator hands each deployment its session, the join-token public key and a
 function readme(title: string, name: string): string {
     return `# ${title}: dedicated host
 
-This folder runs the game's NetSync host. Publish ▸ Web gives the game players open; this is what they join. Both
+This folder runs the application's NetSync host. Publish ▸ Web gives the page players open; this is what they join. Both
 come from the same build, so their content hash matches.
 
-- \`cleo-host.mjs\`: runs the game headless for one session (a match) of up to 16 players.
+- \`cleo-host.mjs\`: runs the application headless for one session (a match) of up to 16 players.
 - \`cleo-allocator.mjs\`: the allocator (hands players a join ticket for a host) and the gateway (the WebSocket
   fallback on 443). The only piece that has to stay up between matches.
 
@@ -268,7 +268,7 @@ Every host setting is an environment variable: \`node cleo-host.mjs --help\` lis
 
 \`\`\`sh
 npm install --omit=dev
-node cleo-host.mjs --game game/game.bin            # one host, its session open for good
+node cleo-host.mjs --app app/data.bin             # one host, its session open for good
 \`\`\`
 
 ## Where to run it
@@ -284,9 +284,9 @@ node cleo-host.mjs --game game/game.bin            # one host, its session open 
 Start with one VPS: cheapest and simplest. The host needs UDP (any port) and the gateway TCP 443 with a real
 certificate for your domain (\`tls/\`). Keep each host's control port (4490) off the internet.
 
-## The game page
+## The application's page
 
 Players open the web build with a join ticket from the allocator: \`POST https://play.example.com/join\` with
-\`{"mode": "coop"}\` answers \`{endpoint, token, session}\`; open the game at \`?join=<that JSON, URL-encoded>\`.
+\`{"mode": "coop"}\` answers \`{endpoint, token, session}\`; open the page at \`?join=<that JSON, URL-encoded>\`.
 `;
 }

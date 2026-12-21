@@ -119,7 +119,7 @@ Which debugger stops an application playing in a window (desktop app). See [Debu
 - **Debug scripts with** — *Cleo* (breakpoints in the script editor, the Debugger panel) or *VS Code* (VS Code
   attaches to the application window). One at a time: an application window takes one debugger.
 - **VS Code debug port** — the local port VS Code attaches to (9339), and whether VS Code is attached.
-  **Copy launch configuration** copies "Attach to the Cleo game" for a workspace that already has its own
+  **Copy launch configuration** copies "Attach to the Cleo app" for a workspace that already has its own
   launch.json.
 
 **Code editor**
@@ -243,11 +243,11 @@ The project's name and main scene, and how its saves are kept.
 
 **Saves**
 
-How the application's saves are kept (see [Saving and loading](../scripting/save-game.md)). Every build of the
+How the application's saves are kept (see [Saving and loading](../scripting/saves.md)). Every build of the
 application must agree on these, or a player's saves would vanish with an update.
 
 - **Save version** — the application's own save version, written into every save. Raise it when what the application
-  saves changes shape; `SaveGame.onMigrate` then upgrades older saves as they load. 0 by default.
+  saves changes shape; `Saves.onMigrate` then upgrades older saves as they load. 0 by default.
 - **Save folder** — where a published application keeps its saves: `<app data>/<folder>/saves` on the desktop
   (`%APPDATA%` on Windows), the storage namespace on the web. Empty = the title, or the project name.
   Set it before the first release and keep it: renaming it loses the saves players already have.
@@ -322,13 +322,13 @@ build fills the page it is embedded in, so only the title applies there.
 - **Title** — the window or browser-tab title, the desktop installer's product name and the folder a
   publish saves into. Empty = the project name.
 - **Version** — the application's own version, as three numbers (`1.2.0`, or `1.2.0-beta.1` before a release): its
-  installer's and its package's, and written into `game.bin`. Raise it for every release, since an update is a
+  installer's and its package's, and written into `data.bin`. Raise it for every release, since an update is a
   higher version. 1.0.0 by default. It is not the save version below.
 - **App id** — the application's app id, reverse-DNS (`com.studio.game`): what Windows installs it under and
   groups its taskbar button by, and what a newer installer must share to install over the old one. A new project
   gets one of its own; an older one keeps the id its installers were always given (`com.cleo.game.` and its
   name), written here at its next publish. Set it before the first release and keep it: changing it makes the
-  next installer a different app. See [Application updates](../design/game-updates.md).
+  next installer a different app. See [Application updates](../design/app-updates.md).
 - **Icon** — the image the application's icon is made from: the desktop window's, the executable's and the installer's,
   and the web page's favicon. Pick a square one of 512 pixels or more; another shape is fitted inside a square
   with clear sides, and a small one comes out soft. None = Cleo's icon.

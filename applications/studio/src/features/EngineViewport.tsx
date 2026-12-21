@@ -8,8 +8,8 @@ import { carriesScan, scanNodeFor, scanOfDrop } from "../utils/scanNodes";
 import { carriesVideo, videoOfDrop } from "./video/videoNodes";
 import { nodeForDroppedVideo } from "./video/videoDrop";
 import { assignLandscapeMaterial } from "../utils/terrainMaterials";
-import { arrangeTargets, clientToUI, endUINudge, nudgeUI, placeUIAt } from "./gameUi/uiArrange";
-import { uiAuthoring } from "./gameUi/uiAuthoring";
+import { arrangeTargets, clientToUI, endUINudge, nudgeUI, placeUIAt } from "./ui/uiArrange";
+import { uiAuthoring } from "./ui/uiAuthoring";
 import FoliageRulePopover, { type PlantTarget } from "./terrainMaterials/FoliageRulePopover";
 import { stackMaterials } from "../utils/terrainAccess";
 import { pickedByIcon } from "../utils/viewportPick";
@@ -688,7 +688,7 @@ export default function EngineViewport() {
         if (viewDimension !== '2D' || !editorScene) return {};
         return transformCaps2DOf(actionTargets(selectedNode).map(id => editorScene.getNodeById(id)), editorScene.dimension === '2D');
     }, [viewDimension, editorScene, selectedNode, selectionTick]);
-    // UI mode's arrows and H: the selected UI elements, offsets and editor-only hiding (gameUi/uiArrange.ts).
+    // UI mode's arrows and H: the selected UI elements, offsets and editor-only hiding (ui/uiArrange.ts).
     const uiKeys = useMemo(() => editorMode !== 'ui' ? undefined : {
         nudge: (dir: [number, number], big: boolean) =>
             nudgeUI(eventEmitter, arrangeTargets(editorScene, selectedNode, editorMode, editingTemplate), dir, big),

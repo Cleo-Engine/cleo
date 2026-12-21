@@ -31,7 +31,7 @@ uncommenting does:
 
 | Handler | Defined at all, it… |
 |---|---|
-| `onSave` / `onRestore` | makes saves capture the node (see [Saving](../scripting/save-game.md#hooks)). |
+| `onSave` / `onRestore` | makes saves capture the node (see [Saving](../scripting/saves.md#hooks)). |
 | `onAction` | receives every input action, and counts every action as read, so on-screen controls show. For one action, use `@onAction('Jump')`. |
 | `onMove2D` | is called on every physics substep of a 2D character body. |
 
@@ -225,7 +225,7 @@ The folder is a TypeScript project of its own:
   are written for it, so your IDE and Studio agree about types;
 - `package.json` has `npm run typecheck`, `npm run watch`, `npm run play`, `npm run debug` and `npm test`
   (see [Project folders](project-folders.md#scripts-and-npm));
-- `.vscode/launch.json` has **Debug Cleo game** and **Attach to the Cleo game**: see
+- `.vscode/launch.json` has **Debug Cleo app** and **Attach to the Cleo app**: see
   [Debugging in VS Code](debugging.md#debugging-in-vs-code).
 
 **Saving a script in VS Code** updates it in Cleo at once, its open tab included. If the tab had unsaved edits of its

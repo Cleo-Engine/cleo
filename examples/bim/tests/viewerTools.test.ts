@@ -3,7 +3,7 @@
 
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest'
 import { Events, Input, type UIButtonNode } from 'cleo'
-import { openProject, type TestGame } from 'cleo/testing'
+import { openProject, type TestApp } from 'cleo/testing'
 import { dataReady } from '@tools/exampleKit/testKit'
 import { readingOf } from '@/Prefabs/Common Controls/Measure/Scripts/Measure Tool'
 import { rulerSteps } from '@/Prefabs/Common Controls/Measure/Scripts/Measure Overlay'
@@ -53,7 +53,7 @@ describe('the ruler along a measurement', () => {
 })
 
 describe.skipIf(!dataReady())('the viewer tools in a scene', { timeout: 300_000 }, () => {
-  let game: TestGame
+  let game: TestApp
   const measure = () => game.find('Measure Tool')!
   const done: [number, string][] = []
   let off: () => void

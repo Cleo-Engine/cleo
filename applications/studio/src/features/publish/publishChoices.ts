@@ -1,6 +1,6 @@
 // What a publish makes of Options ▸ Project ▸ Publishing: the scenes the application carries and the
 // graphics config it starts the engine with. Pure, so the tests read the same decisions the build makes
-// (buildMultiSceneGameData).
+// (buildMultiSceneAppData).
 
 /** The scene a published application starts in: the main scene when it is one of `sceneIds`, else the first of them. */
 export function publishedStartScene(sceneIds: readonly string[], mainSceneId: string): string | undefined {

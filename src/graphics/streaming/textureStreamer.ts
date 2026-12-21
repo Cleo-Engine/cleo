@@ -13,7 +13,7 @@
 // drawn most recently first. When what is wanted passes the budget, a global bias asks every measured texture for one
 // level coarser, a step at a time, and steps back once there is room. A texture out of view for a while gives its fine
 // levels back (down to its preview) to make room for one in view, then a texture holding more than its demand gives
-// the surplus back; one that still does not fit waits. The file's bytes come from a range source (game.bin on disk or over HTTP, an address, memory); the levels
+// the surplus back; one that still does not fit waits. The file's bytes come from a range source (data.bin on disk or over HTTP, an address, memory); the levels
 // read are held, within their own budget, so a change of chain seldom reads again.
 //
 // Pure engine: no DOM beyond `navigator`, no backend. The transcoder is the TextureManager's (setTranscoder).

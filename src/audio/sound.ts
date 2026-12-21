@@ -125,7 +125,7 @@ export class Sound {
 
     /**
      * @param bytes The encoded sample: its bytes, or a Blob of them (a published application reads each sound from
-     *   game.bin as a Blob, which never brings the bytes into the page).
+     *   data.bin as a Blob, which never brings the bytes into the page).
      * @param options.retainSource Keep the bytes for {@link source} (default): Studio saves and publishes
      *   them. A published application passes false: nothing is kept but howler's decoded buffer, and the blob: URL is
      *   let go as soon as howler has read it. A Blob is never kept as a source.

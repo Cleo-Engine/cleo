@@ -228,7 +228,7 @@ let sourceResolver: FoliageSourceResolver | null = null
  *
  * A module-level registration rather than a parameter threaded through
  * `parseTerrainMaterialAsset`/`applyTerrainMaterialToLayer` and their seven call sites — the same shape
- * `setGameHost` and `registerTemplates` already use for a cross-cutting dependency.
+ * `setAppHost` and `registerTemplates` already use for a cross-cutting dependency.
  */
 export function registerFoliageSourceResolver(fn: FoliageSourceResolver | null): void {
   sourceResolver = fn

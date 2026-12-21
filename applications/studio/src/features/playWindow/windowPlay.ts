@@ -5,11 +5,11 @@ import { useSyncExternalStore } from 'react';
 import { CleoEngine, Logger } from 'cleo';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { WindowPlayController, type WindowPlayEnv, type WindowPlaySnapshot } from './playWindowController';
-import { PLAY_CHANNEL, SESSION_PARAM, gameLockName, newSessionId, ownerLockName } from './protocol';
+import { PLAY_CHANNEL, SESSION_PARAM, appLockName, newSessionId, ownerLockName } from './protocol';
 import { desktopDebug, desktopPlay } from './desktopPlay';
 import { deletePlaySession, purgeStalePlaySessions } from './sessionStore';
 import { playPackJob } from '../../workers/workerClient';
-import { scriptDebugger, setGamePing } from '../scriptDebugger/debugSession';
+import { scriptDebugger, setAppPing } from '../scriptDebugger/debugSession';
 import { getDebugPrefs } from '../scriptDebugger/debugPrefs';
 import { clearRuntimeErrors } from '../nodeInspector/scriptEditor/runtimeErrors';
 import {
@@ -73,11 +73,11 @@ function browserEnv(): WindowPlayEnv {
       void locks.request(ownerLockName(sessionId), () => held).catch(() => {});
       return () => release();
     },
-    watchGameLock(sessionId, gone) {
+    watchAppLock(sessionId, gone) {
       if (!locks) return false;
       // Granted only once the page holding it is gone. Returning at once lets go again, so the next page
       // (a reload) can take it.
-      void locks.request(gameLockName(sessionId), () => { gone(); }).catch(() => {});
+      void locks.request(appLockName(sessionId), () => { gone(); }).catch(() => {});
       return true;
     },
     onWindowEvent(cb) {
@@ -157,7 +157,7 @@ export function windowPlay(): WindowPlayController {
   if (controller) return controller;
   controller = new WindowPlayController(browserEnv());
   const c = controller;
-  setGamePing(() => c.ping());
+  setAppPing(() => c.ping());
   // VS Code let a stopped application go: what the application said meanwhile never arrived. And the port follows the
   // Debug-scripts-with preference from now on.
   onVsCodeResumed(() => c.ping());

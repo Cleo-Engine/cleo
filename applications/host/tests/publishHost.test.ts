@@ -9,17 +9,17 @@ const text = (files: Map<string, Uint8Array>, p: string) => new TextDecoder().de
 describe('a published host folder', () => {
     const bin = new Uint8Array([1, 2, 3]);
     const files = publishHostFiles({
-        bin, scripts: 'window.CLEO_GAME_SCRIPTS = {}', name: 'My Game!',
+        bin, scripts: 'window.CLEO_APP_SCRIPTS = {}', name: 'My Game!',
         hostFiles: new Map([['cleo-host.mjs', new Uint8Array([1])], ['cleo-allocator.mjs', new Uint8Array([2])], ['chunks/a.mjs', new Uint8Array([3])], ['cleo-host.mjs.map', new Uint8Array([4])]]),
     });
 
-    it('holds the built host, the game and a template per kind of hosting', () => {
+    it('holds the built host, the application and a template per kind of hosting', () => {
         expect([...files.keys()].sort()).toEqual([
-            '.dockerignore', '.env.example', 'Dockerfile', 'README.md', 'chunks/a.mjs', 'cleo-allocator.mjs', 'cleo-host.mjs',
-            'deploy/agones-fleet.yaml', 'deploy/cleo-host@.service', 'deploy/edgegap.md', 'docker-compose.yml', 'game/game.bin',
-            'game/game.scripts.js', 'netsync.hosting.json', 'package.json',
+            '.dockerignore', '.env.example', 'Dockerfile', 'README.md', 'app/app.scripts.js', 'app/data.bin', 'chunks/a.mjs',
+            'cleo-allocator.mjs', 'cleo-host.mjs', 'deploy/agones-fleet.yaml', 'deploy/cleo-host@.service', 'deploy/edgegap.md',
+            'docker-compose.yml', 'netsync.hosting.json', 'package.json',
         ]);
-        expect(files.get('game/game.bin')).toBe(bin);
+        expect(files.get('app/data.bin')).toBe(bin);
     });
 
     it('pins the host’s npm packages and names everything after the game', () => {

@@ -9,7 +9,7 @@ It builds on [Third Person](third-person.md) and [Shooter Core](shooter-core.md)
 in `/Prefabs/Third Person Shooter`.
 
 Its own files are under CC0. The walking and jogging clips it blends come with Third Person, and are motion capture
-under CC BY 4.0: a published game credits them for you (see [Third Person](third-person.md)).
+under CC BY 4.0: a published application credits them for you (see [Third Person](third-person.md)).
 
 ## Controls
 

@@ -1,8 +1,8 @@
 // The project's Element Model assets (imported IFC files, `.model` assets whose node is an Element Model) as a Data
 // Binding names them while the application runs: by id or name, read only when asked for (engine
 // src/core/assets/elementModelAssets.ts). Studio's Play finds them in its model library; a publish ships them as records
-// of their own (publish/buildMultiSceneGameData.ts, publish/pack.ts) when a scene or template binds an Element Model's
-// content, and the player reads one when a binding first names it (player/gameContent.ts).
+// of their own (publish/buildMultiSceneAppData.ts, publish/pack.ts) when a scene or template binds an Element Model's
+// content, and the player reads one when a binding first names it (player/appContent.ts).
 
 import type { ElementModelAssetResolver } from 'cleo'
 import type { ModelAsset } from './models'

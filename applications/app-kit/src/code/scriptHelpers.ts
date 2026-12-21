@@ -112,11 +112,11 @@ export const SCRIPT_HELPERS: readonly ScriptHelper[] = [
 
   // Saving
   { id: 'save-value', label: 'Keep a value in the save', category: 'Saving', where: 'method',
-    snippet: "SaveGame.set('${1:coins}', ${2:0})$0", imports: { cleo: ['SaveGame'] },
-    docs: { page: 'scripting/save-game', anchor: 'the-savegame-facade' }, keywords: 'save set store keep' },
+    snippet: "Saves.set('${1:coins}', ${2:0})$0", imports: { cleo: ['Saves'] },
+    docs: { page: 'scripting/saves', anchor: 'the-saves-facade' }, keywords: 'save set store keep' },
   { id: 'load-value', label: 'Read a value from the save', category: 'Saving', where: 'method',
-    snippet: "const ${1:coins} = SaveGame.get<${2:number}>('${3:coins}', ${4:0})$0", imports: { cleo: ['SaveGame'] },
-    docs: { page: 'scripting/save-game', anchor: 'the-savegame-facade' }, keywords: 'load get read save' },
+    snippet: "const ${1:coins} = Saves.get<${2:number}>('${3:coins}', ${4:0})$0", imports: { cleo: ['Saves'] },
+    docs: { page: 'scripting/saves', anchor: 'the-saves-facade' }, keywords: 'load get read save' },
   { id: 'save-field', label: 'A field the save keeps', category: 'Saving', where: 'class',
     snippet: '@save ${1:coins} = ${2:0}$0', imports: { [DECORATORS]: ['save'] },
     docs: { page: 'scripting/decorators', anchor: 'fields-for-the-inspector-and-saves' }, keywords: 'save field persist' },

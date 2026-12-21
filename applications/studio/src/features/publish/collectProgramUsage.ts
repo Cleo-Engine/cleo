@@ -11,10 +11,10 @@ import type { RenderSettings } from 'cleo'
  * (`scripts`, the application's script sources): an effect the published settings leave off but a script turns on in
  * play.
  */
-export function collectPrograms(game: { scenes: Record<string, { scene: any }>; templates?: { node: any }[] },
+export function collectPrograms(app: { scenes: Record<string, { scene: any }>; templates?: { node: any }[] },
                                 render: Partial<RenderSettings> | undefined, scripts: readonly string[] = []): string[] {
   const use = createProgramUsage()
-  const roots = [...Object.values(game.scenes).map(e => e.scene), ...(game.templates ?? []).map(t => t.node)]
+  const roots = [...Object.values(app.scenes).map(e => e.scene), ...(app.templates ?? []).map(t => t.node)]
   const shadows = roots.some(castsShadows)
   for (const root of roots) usageFromSceneJson(root, use, shadows)
   usageFromRenderSettings(render, use)

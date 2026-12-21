@@ -4,8 +4,8 @@ import { expandStoredScene, storedSceneHasLinks, unpackStoredCopies } from '../s
 import { bundleEntries } from '../src/utils/bundleRead'
 import { captureCopy, copyBaseJson, stubOf } from '../src/utils/templateInstances'
 import { resyncScene } from '../src/utils/sceneResync'
-import { applyGameData } from '../src/utils/projectStorage'
-import { projectGameData } from '../src/features/publish/projectGameData'
+import { applyAppData } from '../src/utils/projectStorage'
+import { projectAppData } from '../src/features/publish/projectAppData'
 import { TEMPLATE_ID_VAR, type Template } from '../src/utils/templates'
 import { derivedNodeId } from '../src/utils/templateVariants'
 import { assetHashKey, ASSET_HASH_VERSION } from '../src/utils/assetHash'
@@ -63,7 +63,7 @@ describe('a copy whose template is gone', () => {
     const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {})
     const scene = new Scene()
     try {
-      applyGameData(data, { scene, scripts: new Map() } as any)
+      applyAppData(data, { scene, scripts: new Map() } as any)
       const node = scene.getNodeById('copy-1')!
       expect(node.children.length).toBe(0)
       expect(node.storedInstance).toEqual(link)
@@ -84,7 +84,7 @@ describe('the resync after reading', () => {
     const rebuilt = expandStoredScene(data, { templates: [edited], materials: [] })
     const scene = new Scene()
     try {
-      applyGameData(data, { scene, scripts: new Map() } as any)
+      applyAppData(data, { scene, scripts: new Map() } as any)
       // Saved against an older template: its hash differs, so without `rebuilt` the copy would be built again from
       // the template alone and its bulb would go back to the template's 5.
       const saved = { [assetHashKey('template', edited.id)]: 'older' }
@@ -97,7 +97,7 @@ describe('the resync after reading', () => {
   })
 })
 
-describe('projectGameData', () => {
+describe('projectAppData', () => {
   it('reads a project\'s scenes with their copies whole', () => {
     const data = storedScene()
     const bundle = {
@@ -106,8 +106,8 @@ describe('projectGameData', () => {
       libraries: { templates: [lamp()], materials: [], scripts: [] },
       vfs: { entries: [] },
     }
-    const game = projectGameData(bundle)
-    const copy = game.scenes.s1.scene.children[0]
+    const app = projectAppData(bundle)
+    const copy = app.scenes.s1.scene.children[0]
     expect(copy.instance).toBeUndefined()
     expect(brightnessOf(copy.children[0])).toBe(7)
     // The stored bundle itself is untouched.

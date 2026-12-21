@@ -9,7 +9,7 @@ import type { BundleData } from '../src/utils/bundle'
 import { edgesOfAsset, edgesOfScene, walkRefs } from '../src/utils/assetEdges'
 import type { EdgeSpec } from '../src/utils/assetEdges'
 import { buildSceneRefs, collectReferencedFaceIds } from '../src/utils/references'
-import { projectGameData } from '../src/features/publish/projectGameData'
+import { projectAppData } from '../src/features/publish/projectAppData'
 import type { PoseAsset } from '../src/utils/poseAssets'
 
 /**
@@ -185,14 +185,14 @@ describe('a bundle merge', () => {
 })
 
 describe('the game data', () => {
-  const game = (libraries: Record<string, unknown>) => projectGameData({
+  const app = (libraries: Record<string, unknown>) => projectAppData({
     manifest: { sceneMetas: [{ id: 's1', name: 'Main' }], mainSceneId: 's1' },
     scenes: { s1: { scene: { name: 'root', children: [] } } },
     libraries,
   })
 
   it('ships every face, each pose binding with the bones of the pose it names', () => {
-    const data = game({ faces: [smile(), base()], poseAssets: [pose()] })
+    const data = app({ faces: [smile(), base()], poseAssets: [pose()] })
     expect(data.config.faces.map((f: FaceAsset) => f.id)).toEqual(['smile', 'base'])
     const binding = data.config.faces[0].controls.jawOpen.poses[0]
     expect(binding.ref).toEqual({ asset: 'mouthPoses', pose: 'open' })
@@ -200,6 +200,6 @@ describe('the game data', () => {
   })
 
   it('ships none when the project has none', () => {
-    expect(game({}).config.faces).toBeUndefined()
+    expect(app({}).config.faces).toBeUndefined()
   })
 })

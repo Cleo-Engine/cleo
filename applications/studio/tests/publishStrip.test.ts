@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { stripDimensionData, stampSceneDimension } from '../src/features/publish/stripDimensionData';
 import { collectPublishedTextureIds } from '../src/utils/references';
 
-// A serialized scene tree in the shape buildGameData emits: a plain root with typed children.
+// A serialized scene tree in the shape buildAppData emits: a plain root with typed children.
 function scene(): any {
   return {
     name: 'root', id: 'root', type: 'node',

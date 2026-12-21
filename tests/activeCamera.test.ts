@@ -28,37 +28,37 @@ describe('Scene.activeCamera', () => {
 
     it('prefers a nested pinned camera over an active one earlier in the tree', () => {
         const scene = new Scene();
-        const game = makeCamera('game');       // a root camera, parsed in before the host's own
-        scene.addNode(game);
+        const app = makeCamera('game');       // a root camera, parsed in before the host's own
+        scene.addNode(app);
         const pivot = new Node('pivot');
         const viewport = makeCamera('viewport');
         pivot.addChild(viewport);
         scene.addNode(pivot);
 
-        expect(scene.activeCamera).toBe(game);
+        expect(scene.activeCamera).toBe(app);
 
         scene.setActiveCamera(viewport);
         expect(scene.activeCamera).toBe(viewport);
 
         // ...and the application camera stays a normal, untouched scene node: still active, still there.
-        expect(game.active).toBe(true);
+        expect(app.active).toBe(true);
     });
 
     it('falls back to the scan when the pinned camera is deactivated or leaves the scene', () => {
         const scene = new Scene();
-        const game = makeCamera('game');
+        const app = makeCamera('game');
         const viewport = makeCamera('viewport');
-        scene.addNode(game);
+        scene.addNode(app);
         scene.addNode(viewport);
         scene.setActiveCamera(viewport);
         expect(scene.activeCamera).toBe(viewport);
 
         viewport.active = false;
-        expect(scene.activeCamera).toBe(game);
+        expect(scene.activeCamera).toBe(app);
 
         viewport.active = true;
         scene.removeNode(viewport);
-        expect(scene.activeCamera).toBe(game);
+        expect(scene.activeCamera).toBe(app);
     });
 
     it('clears the pin on parse, whose incoming tree makes it stale', () => {
@@ -71,8 +71,8 @@ describe('Scene.activeCamera', () => {
         // The pinned node is not in the new tree; nothing survives to hold the view hostage.
         expect(scene.activeCamera).toBeUndefined();
 
-        const game = makeCamera('game');
-        scene.addNode(game);
-        expect(scene.activeCamera).toBe(game);
+        const app = makeCamera('game');
+        scene.addNode(app);
+        expect(scene.activeCamera).toBe(app);
     });
 });

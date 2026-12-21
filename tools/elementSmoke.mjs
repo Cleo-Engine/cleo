@@ -41,10 +41,10 @@ const madeInfo = JSON.parse(made[1]);
 console.log(JSON.stringify(madeInfo));
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf' };
-const game = path.join(out, 'game');
+const app = path.join(out, 'app');
 const server = createServer((req, res) => {
-  const file = path.join(game, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html');
-  if (!file.startsWith(game) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
+  const file = path.join(app, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html');
+  if (!file.startsWith(app) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
   // Ranges read as asked, as a real host does (the streamed element file is read a batch at a time).
   const size = statSync(file).size, range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
   const headers = { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };

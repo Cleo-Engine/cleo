@@ -1751,7 +1751,7 @@ export class Terrain {
 
     /**
      * The height grid a serialized landscape carries, `R`² floats, or null when it carries none (a flat one).
-     * `heightsU16` is the pre-decoded typed array the published-application loader supplies (inflated out of game.bin);
+     * `heightsU16` is the pre-decoded typed array the published-application loader supplies (inflated out of data.bin);
      * `heights` the base64 form Studio saves.
      */
     private static _decodeHeights(json: any, R: number): Float32Array | null {

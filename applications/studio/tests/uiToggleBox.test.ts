@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { UIToggleNode } from 'cleo'
-import { checkMarkUrl, syncUI, type UIBinding, type UIRegistry } from '../src/features/gameUi/uiSync'
+import { checkMarkUrl, syncUI, type UIBinding, type UIRegistry } from '../src/features/ui/uiSync'
 
 // A Toggle's box was a square filled solid white when on and a faint one when off: a white square is what an EMPTY
 // check box looks like, so a checked toggle read as unchecked while its row showed the on colour. The box is now

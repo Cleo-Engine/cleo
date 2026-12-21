@@ -32,10 +32,10 @@ Check providers' current prices before choosing; they change.
 
 ```sh
 npm run build:host
-npm run publish-host -- --game <Publish › Web's folder> --out <folder>
+npm run publish-host -- --app <Publish › Web's folder> --out <folder>
 ```
 
-The folder holds the built host and allocator, the application (the web build's own `game.bin` and the `packs/` it
+The folder holds the built host and allocator, the application (the web build's own `data.bin` and the `packs/` it
 names, so players and host
 agree on its content hash), a `Dockerfile` (`node:24-trixie-slim`: the WebTransport addon needs glibc 2.38 or
 newer, on amd64 or arm64), and a starting point for each option:
@@ -74,7 +74,7 @@ Every setting is a flag or an environment variable (what platforms set); what ne
 
 | Environment | Default | |
 |---|---|---|
-| `NETSYNC_GAME`, `NETSYNC_SCRIPTS` | — | the application (`game/game.bin`, with `game/packs/` beside it, and `game/game.scripts.js` in the image) |
+| `NETSYNC_APP`, `NETSYNC_SCRIPTS` | — | the application (`app/data.bin`, with `app/packs/` beside it, and `app/app.scripts.js` in the image) |
 | `NETSYNC_UDP_PORT`, `NETSYNC_TCP_PORT`, `NETSYNC_CONTROL_PORT` | 4433, 4480, 4490 | WebTransport, WebSocket, control (`off` for none) |
 | `NETSYNC_PUBLIC_ADDRESS` | — | the address players reach this host at |
 | `NETSYNC_SESSION` | — | `{"id", "scene"?, "mode"?, "maxPeers"?}`: start with this session |

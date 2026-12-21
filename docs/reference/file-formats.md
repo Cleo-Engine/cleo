@@ -1,7 +1,7 @@
 # Reference — file formats
 
-Asset extensions, the project bundle, and the published-game container. You rarely need this to
-make a game; you need it to understand what an export contains, why an old bundle still opens, and
+Asset extensions, the project bundle, and the published-application container. You rarely need this to
+make an application; you need it to understand what an export contains, why an old bundle still opens, and
 what a version number is guarding.
 
 ---
@@ -31,7 +31,7 @@ Two kinds keep the real extension of the file their bytes arrived as; every othe
 | `aiBrain` | `.brain` | A behaviour machine or a goal graph (both halves are stored; the unused one is empty), plus the fuzzy model both read. Copied into every Controller linked to it. |
 | `particleSystem` | `.vfx` | Emitters, each a module stack plus a renderer, plus `bounds` and `lod` (`{ enabled, levels: [{ distance, spawnScale, stepScale }], cullDistance, scaleBursts }`); each emitter's `maxLod` is the coarsest level it spawns at (99 = all). A `collision` module's `bodies: true` collides with physics bodies (absent = off). Embedded by value into Particle System nodes. |
 | `dialogue` | `.dialogue` | `{ id, name, dialogue }`: `mode` (`sequence` or `random`), `gap` (s), `speakers` (`{ id, name, color, node }`), `lines` (`{ id, speaker, text, sampleId, slice, segments: [{ start, end, text }], event, hold, mouth? }`). `mouth` is the line's baked lip sync, `{ shapes, times, voice?, words? }`: `shapes` a string of mouth shapes (`A`-`H`, `X` at rest), `shapes[i]` from `times[i]` to `times[i + 1]` seconds into the voice, and the voice (`sampleId`, or `sampleId#slice`) and words it was baked from. Embedded by value into Dialogue nodes, which record `dialogueId`. |
-| `landscapeGeometry` | `.landscape` | `{ id, name, revision, contentHash, thumbnail?, defaultMaterialId?, provenance?, terrain }`: `terrain` holds a landscape save's shape fields (`size`, `resolution`, 16-bit `heights` over `heightMin`..`heightMax`, and a `layerStack` whose `slotChannels` name each paint-only slot's mask), no material and no foliage. A landscape that follows it saves `terrain.link` = `{ landscapeGeometryId, revision, maskRes, maskSlots, heightDelta?, maskDelta? }`: its own edits as sparse 16-bit tiles of differences. A published game drops the link. |
+| `landscapeGeometry` | `.landscape` | `{ id, name, revision, contentHash, thumbnail?, defaultMaterialId?, provenance?, terrain }`: `terrain` holds a landscape save's shape fields (`size`, `resolution`, 16-bit `heights` over `heightMin`..`heightMax`, and a `layerStack` whose `slotChannels` name each paint-only slot's mask), no material and no foliage. A landscape that follows it saves `terrain.link` = `{ landscapeGeometryId, revision, maskRes, maskSlots, heightDelta?, maskDelta? }`: its own edits as sparse 16-bit tiles of differences. A published application drops the link. |
 | `pointCloud` | `.pointcloud` | `{ id, name, thumbnail?, source?, summary, bytes }`: a point cloud's record, `summary` being `{ count, bounds, origin, crs?, attributes, classes, parts }`. Its payload is stored apart (`Scans/<id>.cgpts` in a project folder), a `CLEOPTS1` file: the magic, the header's length (u32), the header as JSON (`version`, `count`, `root` cube, `bounds`, float64 `origin`, `crs?`, `attributes`, `intensityRange`, `classes`, `spacing`, `nodes: { mask, count }` breadth first, `parts: { o, l }`), then each octree node's points, 12 bytes a point (x, y, z quantized in its node's cube and intensity as u16; r, g, b and class as u8). |
 | `splats` | `.splats` | `{ id, name, thumbnail?, source?, summary, bytes }`, `summary` being `{ count, bounds, origin, shDegree, parts }`. Its payload (`Scans/<id>.cgspl`) is a `CLEOSPL1` file laid out the same way: the header (`version` 2, `count`, `shDegree`, `shRanges` per band, `shBasis`, `bounds`, `origin`, `partCounts`, `nodes`, `parts`, and `antialiased` when the capture is drawn antialiased) and a part a node of its tree of detail levels. `nodes` holds each node's `parent` (-1 for the root, a parent always before its children), `cell` (the side of a merged splat's cell, metres; 0 for a leaf, which holds the capture's own splats, at most 16384) and `bounds` (six numbers a node). A part is its node's centres and opacities (f32 x4), covariances (six halves and two zero), base colours (u8 x4) and higher harmonics (u8 a coefficient, quantized per band), one section after another. A version 1 payload (flat parts of 65536 splats) is not read: its file is imported again. |
 | `volumeScan` | `.volumescan` | `{ id, name, thumbnail?, source?, summary, bytes }`, `summary` being `{ count, bounds, origin, parts, volume }` (`count` its voxels; `volume` its `dims`, `spacing`, `modality`, `unit`, `labels` and `precision`). Its payload (`Scans/<id>.cgvol`) is a `CLEOVOL1` file laid out the same way: the header (`version` 1, `dims`, `spacing` in mm, `boxToLocal` and `toPatient` (column-major 4x4), `modality`, `unit`, `valueMin`, `valueMax`, `precision`, `histogram`, `windows`, `defaultWindow`, `defaultIso`, `labels`, `hasLabels`, `bricks`, `pickDims`, `parts`), then the parts: the empty-space bricks (four bytes each: least, most, labelled), the pick grid (at most 256 voxels a side) and its labels, then slabs of 8 slices of values (binary16 halves of 0..1 over `valueMin`..`valueMax`, or bytes at precision 8), then the same slabs of labels. No patient details are ever in it. |
@@ -118,11 +118,11 @@ file has the four built-in buses at 0 dB, a **Voice** bus, the **Environment** a
   "mixer": {
     "buses": [
       { "id": "master", "name": "Master", "color": "", "kind": "bus", "output": "", "volume": 0, "muted": false,
-        "effects": [], "sends": [], "pausesWithGame": false },
+        "effects": [], "sends": [], "pausesWithApp": false },
       { "id": "ambience", "name": "Ambience", "color": "#4fa3a0", "kind": "bus", "output": "sfx", "volume": -6,
         "muted": false, "effects": [{ "id": "eq-1", "kind": "eq", "enabled": true, "low": -3, "lowFrequency": 200,
         "mid": 0, "midFrequency": 1000, "midQ": 0.7, "high": 0, "highFrequency": 5000 }],
-        "sends": [{ "to": "environment", "level": -6, "pre": false }], "pausesWithGame": true }
+        "sends": [{ "to": "environment", "level": -6, "pre": false }], "pausesWithApp": true }
     ],
     "ducking": [{ "id": "voice-music", "enabled": true, "trigger": "voice", "target": "music", "amount": -9,
                   "threshold": -40, "attack": 0.08, "hold": 0.25, "release": 0.6 }],
@@ -152,7 +152,7 @@ file has the four built-in buses at 0 dB, a **Voice** bus, the **Environment** a
 - `captions` is how captions start for a new player (each player's own choice is kept in their save storage, slot
   `player-prefs`, which no save menu lists).
 
-A published game gets `mixer`, `spatial` and `environment` as `config.audio.mixer`, `config.audio.spatial` and
+A published application gets `mixer`, `spatial` and `environment` as `config.audio.mixer`, `config.audio.spatial` and
 `config.audio.environment`; and, whenever the project has surfaces, every surface as `config.audio.surfaces` with
 `config.audio.defaultSurface`. Whenever the project has faces, every face as `config.faces`, each pose binding's bones taken from its pose.
 
@@ -162,7 +162,7 @@ colliding ids and remaps the references that point at them.
 ### Animation data in node JSON
 
 Characters hold **resolved copies** of what they link — a controller's machine, a mask's weights, a
-pose's bones — so a scene, a template or a published game plays without any of the libraries above.
+pose's bones — so a scene, a template or a published application plays without any of the libraries above.
 The link ids ride alongside for Studio, and are ignored at runtime.
 
 | Where | Field | Holds |
@@ -186,9 +186,9 @@ machine and reads unchanged.
 
 ---
 
-## Published game — `game.bin` and `packs/`
+## Published application — `data.bin` and `packs/`
 
-What **Publish** writes alongside `index.html` and `game.js`: `game.bin`, the index of the application's data, and
+What **Publish** writes alongside `index.html` and `app.js`: `data.bin`, the index of the application's data, and
 the `packs/` folder beside it, which holds the data.
 
 - Magic `CLEOPAK1`, then the layout version:
@@ -259,7 +259,7 @@ and, in its packed form, which file they are in.
   A record's JSON holds the offsets of the chunks it names, which move whenever anything before them grows, so the
   records come last, after everything they name has its offset.
 - **Packed:** `packs` lists `{ file, start, length }`. The blob region is a virtual address space laid over pack
-  files beside game.bin, `packs/<the first 20 hex digits of the SHA-256 of its bytes>.bin`. A chunk's offset is into
+  files beside data.bin, `packs/<the first 20 hex digits of the SHA-256 of its bytes>.bin`. A chunk's offset is into
   that space, and `blobStart` is 0.
   - Each group starts a pack, filled until the next chunk would pass `maxPack` (24 MiB). Scene groups and shared
     groups under 1 MiB share packs.
@@ -267,12 +267,12 @@ and, in its packed form, which file they are in.
     bytes and read back joined.
   - No pack holds an offset into the address space. So a publish that leaves a scene alone leaves its packs, and
     their names, as they were, and a host or browser that has them keeps them.
-- **The fingerprint.** `contentHash` of a packed game.bin is taken over the index alone, which names every pack by
+- **The fingerprint.** `contentHash` of a packed data.bin is taken over the index alone, which names every pack by
   its hash. An inline one's is taken over the index and the blob, as before.
 - **Inline:** without `packs`, the blob follows the index in the same file, as in versions 1 and 2. Play in window
   and the dev host use it.
 
-A video in a packed game.bin plays from the stretches it lies in, through
+A video in a packed data.bin plays from the stretches it lies in, through
 `cleo-media/<length>/<name>?parts=<url>@<offset>-<length>,…`: the web build's media worker and the desktop protocol
 both answer it by range.
 
@@ -297,12 +297,12 @@ mesh per material of its first level), `lods` (`{ models, distance }`), `billboa
 `sourceHash`. Its meshes are interned like a model's, so two Instanced Models of one model share them, and a placed
 copy of the same model too. Its `instancedModel.instances` are base64 float32, eight floats an instance (position,
 rotation quaternion, scale, in the node's space), moved into the `payloads` chunk like foliage instances. It belongs
-to the `instancing` feature, whose chunk a game loads before Landscape's. Player contract 86.
+to the `instancing` feature, whose chunk an application loads before Landscape's. Player contract 86.
 
 A Point Cloud (`pointCloud`) saves `pointCloudId` and its look; a Gaussian Splats node (`splats`) `splatsId` and its
-look; a Volume Scan (`volumeScan`) `volumeId` and its look. The manifest's `scans` lists the scans a game's scenes show, each `{ kind, id, header, parts }`: its payload's
+look; a Volume Scan (`volumeScan`) `volumeId` and its look. The manifest's `scans` lists the scans an application's scenes show, each `{ kind, id, header, parts }`: its payload's
 header (without the part table) and each part as a chunk of its own, stored as it is. The player reads none of them
-before a scene: a node asks for its asset's parts one at a time while the scene runs, each a range read of game.bin.
+before a scene: a node asks for its asset's parts one at a time while the scene runs, each a range read of data.bin.
 They belong to the `pointClouds` and `splats` features, chunks of their own. Player contract 95; a Gaussian Splats
 node's `splatBudget` and `detail`, and the splat payload's tree of detail levels (version 2), contract 97. Volume scans
 (the `volumeScans` feature, its payload a `volumeScan` among the manifest's `scans`), contract 98. Contract 99
@@ -320,7 +320,7 @@ degrades **silently** — flat terrain, a missing HUD, characters stuck in bind 
 all. Bump it whenever the packer emits something an older player cannot read.
 
 It is enforced at three points: the player build stamps it into `build.json`; publishing refuses
-when the built player's number does not match; and the player refuses to boot a `game.bin` whose
+when the built player's number does not match; and the player refuses to boot a `data.bin` whose
 manifest contract is newer than itself.
 
 | Contract | Added |
@@ -348,19 +348,20 @@ manifest contract is newer than itself.
 | 22 | Cylindrical sprites facing the camera's position, sun-shadowed probe captures, a normal map's lost mip detail in the roughness, the split-sum Fresnel fix *(a v21 player lays such sprites flat to the screen and lights probes through their own hills and roofs)* |
 | 23 | Light-probe lighting per pixel, as spherical harmonics, from every lighting probe in view *(a v22 player lights a room from its probe only while the camera stands inside it)* |
 | 24 | Probe reflections per pixel from one octahedral atlas, box projection (`lightProbe.boxProjection`), time-sliced bakes, `light.bake` *(a v23 player reflects whatever probe box the camera stands in on every surface)* |
-| 25 | `GIVolumeNode` and the GI bakes `game.bin` carries (`giBakes`) *(a v24 player loads every GI volume as a plain node, and the rooms it lights take the open sky's fill through their roofs)* |
+| 25 | `GIVolumeNode` and the GI bakes `data.bin` carries (`giBakes`) *(a v24 player loads every GI volume as a plain node, and the rooms it lights take the open sky's fill through their roofs)* |
 | 26 | A `WeatherNode`'s falling rain and snow (`weather.precipitation`, `precipitationRate/Size/Speed/Wind/Sprite`), stopping under shelter, and the raindrops on wet ground while it rains *(a v25 player reads none of it: a rainy scene is wet, but nothing falls and its puddles lie still)* |
 | **27** | Area lights (`lightType: 'area'`; `light.shape/width/height/twoSided`), GI volume probe insets (`giVolume.probeInset`), GI bakes of format 2 (each ray's emissive and albedo averaged over its patch; format 1 still loads) *(a v26 player throws on the unknown light type and stops loading the scene)* |
 | 28–57 | Listed, one sentence each, in `applications/studio/src/features/publish/playerContract.json`'s `_comment` |
 | 58 | "Possess" became "control": controllers write `controlledId`, the aim source `'controlled'`, Characters and Character Body 2Ds `driveWithoutController`, the Sequencer a `control` track; and `StartPointNode` (`startPoint.templateId`) *(a v57 player finds no `possessedId`, so every controller drives nothing, and loads a Start Point as a plain node: no player)* |
-| 59 | Loading screens and intro cards (the `LoadingScreen` and `Splash` script APIs, Cleo's splash with the game's name and version), the project's splash settings (manifest `splash`, `window.CLEO_GAME_INFO`, `cleo/logo.png`) and its startup script (manifest `startupScript`, a module run before anything loads) *(a v58 player has no `LoadingScreen` or `Splash`, so a script that restyles its loading screen stops with a TypeError on import, the startup script never runs, and the game starts behind the old spinner with no cards)* |
+| 59 | Loading screens and intro cards (the `LoadingScreen` and `Splash` script APIs, Cleo's splash with the application's name and version), the project's splash settings (manifest `splash`, `window.CLEO_APP_INFO`, `cleo/logo.png`) and its startup script (manifest `startupScript`, a module run before anything loads) *(a v58 player has no `LoadingScreen` or `Splash`, so a script that restyles its loading screen stops with a TypeError on import, the startup script never runs, and the game starts behind the old spinner with no cards)* |
 | 60 | The project's mixer (`config.audio.mixer`: buses of the project's own, nested and with sends, each with inserts and a fader; ducking rules; snapshots; master as a bus before the output volume) and the spatial budget (`config.audio.spatial`), and the 3-band `eq` insert *(a v59 player knows only the four fixed buses: every sound on a bus of the project's own plays unmixed on SFX, and an EQ is dropped from every rack)* |
 | 61 | `ReverbZoneNode` (`reverbZone`), the project's environment (`config.audio.environment`) on the environment aux, a Sound node's occlusion (`occlusion`, `occlusionLayers`, `occludedCutoff`, `occludedVolume`) with the HRTF budget, and an ambient Sound node's area (`area`) *(a v60 player loads every reverb zone as a plain node, so caves and halls sound like the open air, never muffles a sound behind a wall, and plays every ambient sound over the whole scene)* |
 | 62 | Sound surfaces (`config.audio.surfaces`, `config.audio.defaultSurface`), `FootstepsNode` (`footsteps`), a collider's `surface` and `impactSounds`, water's and a landscape material's sound surfaces, and impact sounds *(a v61 player has no surfaces: it loads every Footsteps node as a plain node, so characters walk in silence, and nothing knocks when it falls)* |
 | 63 | `MusicNode` (`music`: adaptive music, an embedded piece of music) and the `audio` event channel *(a v62 player loads every Music node as a plain node: the game plays no music, and no `@onMusicEvent` ever fires)* |
 | 64 | `DialogueNode` (`dialogue`), captions (`config.audio.captions`, a sample's `caption`, the player's choice in save slot `player-prefs`) *(a v63 player loads every Dialogue node as a plain node: nothing is said, and no caption ever shows)* |
-| … | Contracts 65 to 109 are described in `applications/studio/src/features/publish/playerContract.json`'s `_comment` |
-| **110** | Layout version 3: game.bin is an index whose scenes, templates, asset table, clips and shader library are records read as needed, each scene and the boot set list what they need (`deps`), and a publish keeps the data in pack files (`packs`) *(a v109 player refuses version 3: "Unsupported application pack version 3")* |
+| … | Contracts 65 to 115, other than 110, are described in `applications/studio/src/features/publish/playerContract.json`'s `_comment` |
+| **110** | Layout version 3: data.bin is an index whose scenes, templates, asset table, clips and shader library are records read as needed, each scene and the boot set list what they need (`deps`), and a publish keeps the data in pack files (`packs`) *(a v109 player refuses version 3: "Unsupported application pack version 3")* |
+| **116** | What a published application calls itself: `data.bin` (was `game.bin`), `app.js`, `app.scripts.js`, the manifest's `app` (was `game`), the embed messages `app.*` (embed protocol 2), the feature `ui` (was `gameUi`), a UI Root's `pausesApp` and `blocksAppInput`, a mixer bus's `pausesWithApp`, a sequence's `app` track target and clock, and the `app` event channel *(a v115 player finds no `data.bin` and starts nothing)* |
 
 ### What a build strips
 
@@ -369,7 +370,7 @@ manifest contract is newer than itself.
 - **The unused dimension.** A 2D build discards 3D authoring data and a 3D build discards the 2D
   data. The ordering of this step matters and is why switching a scene's dimension warns first.
 - **Unreferenced textures.** Only textures something actually points at are shipped.
-- **The AI brain library.** Brains are embedded on their controllers, so a published game contains
+- **The AI brain library.** Brains are embedded on their controllers, so a published application contains
   no brain assets — see [AI brains](../studio/ai-brains.md).
 - **The particle system library.** Effects are embedded on their Particle System nodes in the same
   way; only the sprite textures their emitters draw are shipped.
@@ -382,13 +383,13 @@ Scripts are extracted and obfuscated, and terrain data is DEFLATE-compressed.
 
 ## Save files — `.cleosave`
 
-What `SaveGame.save` writes, and what the Saves panel exports: one JSON document per slot (see
-[Saving and loading](../scripting/save-game.md)).
+What `Saves.save` writes, and what the Saves panel exports: one JSON document per slot (see
+[Saving and loading](../scripting/saves.md)).
 
 ```
-{ format: 'cleo-save', formatVersion: 1, gameVersion, slot, label, savedAt, playTime,
+{ format: 'cleo-save', formatVersion: 1, appVersion, slot, label, savedAt, playTime,
   scene: { id, name },                 // where a load starts
-  globals: { ... },                    // SaveGame.set values
+  globals: { ... },                    // Saves.set values
   scenes: { [sceneId]: {               // every scene visited
     name,
     nodes:   { [nodeId]: { path, p?, q?, s?, sleep?, v?, w?, fields?, vars?, custom? } },
@@ -396,8 +397,8 @@ What `SaveGame.save` writes, and what the Saves panel exports: one JSON document
     spawned: [ { template, templateName, name, id, parent: { id, path } | null, state, sub? } ] } } }
 ```
 
-- `formatVersion` is the engine's: a newer one is refused. `gameVersion` is the game's own save version,
-  which `SaveGame.onMigrate` upgrades from.
+- `formatVersion` is the engine's: a newer one is refused. `appVersion` is the application's own save version,
+  which `Saves.onMigrate` upgrades from.
 - A node is keyed by id, and found by `path` (its name path in the authored scene, `#k` for the k-th later
   namesake) when the id has changed.
 - `p`, `q`, `s` are the local position, quaternion and scale; `sleep` is dormancy where it differs from the

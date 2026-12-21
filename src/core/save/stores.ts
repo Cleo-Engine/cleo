@@ -1,6 +1,6 @@
-// Where saves are kept. `SaveGame` talks to one SaveStore, installed by the host:
+// Where saves are kept. `Saves` talks to one SaveStore, installed by the host:
 //   - a published desktop application: files in the app's userData/saves, through the shell's `window.cleoSaves`
-//     bridge (applications/app-kit/desktop/gamePreload.js);
+//     bridge (applications/app-kit/desktop/appPreload.js);
 //   - a published web application: IndexedDB on the page's origin, under the application's namespace;
 //   - Studio's Play (in Studio, or in a window): IndexedDB `cleo-play-saves`, under the project, where
 //     the Saves panel reads them;
@@ -153,7 +153,7 @@ function done(tx: IDBTransaction): Promise<void> {
  */
 export function createIndexedDbSaveStore(options: IndexedDbSaveStoreOptions): SaveStore {
     const { dbName, notify } = options;
-    const namespace = options.namespace.replace(/\//g, '_') || 'game';
+    const namespace = options.namespace.replace(/\//g, '_') || 'app';
     const factory = options.indexedDB ?? (globalThis as any).indexedDB as IDBFactory | undefined;
     let opening: Promise<IDBDatabase> | null = null;
     const open = (): Promise<IDBDatabase> => {

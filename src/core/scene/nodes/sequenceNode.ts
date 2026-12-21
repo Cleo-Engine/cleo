@@ -318,7 +318,7 @@ export class SequenceNode extends Node {
                 get director() { return self; },
                 get scene() { return self.scene; },
                 get renderer() { return sequenceGlobals.renderer?.() ?? null; },
-                get game() { return sequenceGlobals.game?.() ?? null; },
+                get app() { return sequenceGlobals.app?.() ?? null; },
                 get applyCuts() { return self.previewCuts; },
                 // Editing: the scene is the one being authored, not an application's.
                 get authoring() { return authoring.enabled; },
@@ -374,7 +374,7 @@ export class SequenceNode extends Node {
  * Where property tracks with a `target` find their roots. Installed by the engine (the renderer, the App
  * facade), not imported here, because this module sits below both in the import graph.
  */
-export const sequenceGlobals: { renderer?: () => unknown; game?: () => unknown } = {};
+export const sequenceGlobals: { renderer?: () => unknown; app?: () => unknown } = {};
 
 export { resolveNodePath } from "./nodePath";
 

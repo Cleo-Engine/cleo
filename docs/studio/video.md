@@ -112,7 +112,7 @@ only while the application is paused.
 ## Publishing
 
 A published application carries each video its scenes play, or its materials name, as the file it was imported from,
-inside its data (the pack files beside `game.bin`; a long video is cut across several). It is read as it plays,
+inside its data (the pack files beside `data.bin`; a long video is cut across several). It is read as it plays,
 never whole:
 
 - The desktop application reads it from its packs on disk by range.

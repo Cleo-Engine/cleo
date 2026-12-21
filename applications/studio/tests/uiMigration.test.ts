@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { migrateLegacyUI, migrateGameDataUI } from '../src/utils/uiMigration';
+import { migrateLegacyUI, migrateAppDataUI } from '../src/utils/uiMigration';
 import { Node } from '../../../src/core/scene/nodes/node';
 import { UIRootNode } from '../../../src/core/scene/nodes/ui/uiRoot';
 import { UIPanelNode, UIStackNode } from '../../../src/core/scene/nodes/ui/uiContainers';
@@ -159,30 +159,30 @@ describe('migrateLegacyUI', () => {
     });
 });
 
-describe('migrateGameDataUI', () => {
+describe('migrateAppDataUI', () => {
     it('consumes the top-level ui key and removes it', () => {
         const json: any = { scene: sceneRoot(), ui: legacy([{ id: '1', type: 'text', content: 'x', style: {} }]) };
-        expect(migrateGameDataUI(json)).toBe(true);
+        expect(migrateAppDataUI(json)).toBe(true);
         expect(json.ui).toBeUndefined();
         expect(json.scene.children[0].type).toBe('uiRoot');
     });
 
     it('also handles the older scene.ui placement', () => {
         const json: any = { scene: { ...sceneRoot(), ui: legacy([{ id: '1', type: 'text', content: 'x', style: {} }]) } };
-        expect(migrateGameDataUI(json)).toBe(true);
+        expect(migrateAppDataUI(json)).toBe(true);
         expect(json.scene.ui).toBeUndefined();
         expect(json.scene.children[0].type).toBe('uiRoot');
     });
 
     it('strips the legacy key even when there was nothing to migrate', () => {
         const json: any = { scene: sceneRoot(), ui: { version: 1, elements: [] } };
-        expect(migrateGameDataUI(json)).toBe(false);
+        expect(migrateAppDataUI(json)).toBe(false);
         expect(json.ui).toBeUndefined();
     });
 
     it('survives a blob with no scene', () => {
         const json: any = { ui: legacy([{ id: '1', type: 'text', content: 'x', style: {} }]) };
-        expect(migrateGameDataUI(json)).toBe(false);
+        expect(migrateAppDataUI(json)).toBe(false);
         expect(json.ui).toBeUndefined();
     });
 });

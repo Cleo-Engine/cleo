@@ -7,7 +7,7 @@ vegetation). A **Point Cloud** node draws one in the scene, unlit, as it was mea
 A cloud is never in memory whole. Studio builds it into an **octree** at import: the whole site thinned out at the top,
 more detail in each smaller box below. The node reads only the boxes its view needs, nearest and largest on screen
 first, up to its **Point budget**, and lets go of the ones it has not drawn for a while. A published application reads
-them from its data (game.bin's packs) the same way, a box at a time, while the scene runs.
+them from its data (data.bin's packs) the same way, a box at a time, while the scene runs.
 
 It is the **Point clouds** feature (Project ▸ Features ▸ Data).
 

@@ -66,9 +66,9 @@ export function cleoFontFace(url: string): string {
 }
 
 /** `Name (1.0.2)`, or the name alone when there is no version. */
-export function gameSubtitle(game: { name?: string; version?: string } | null | undefined): string {
-    const name = (game?.name ?? '').trim() || 'Cleo Game';
-    const version = (game?.version ?? '').trim();
+export function appSubtitle(app: { name?: string; version?: string } | null | undefined): string {
+    const name = (app?.name ?? '').trim() || 'Cleo App';
+    const version = (app?.version ?? '').trim();
     return version ? `${name} (${version})` : name;
 }
 
@@ -220,7 +220,7 @@ export function isImageUrl(ref: unknown): ref is string {
  * logo Cleo's (`cleoLogo`). An image that is not a URL yet comes back pending (and the logo as an empty slot), for the
  * caller to resolve.
  */
-export function lookFromStyle(style: LookStyle, game: { name?: string; version?: string } | null, cleoLogo: { logo: string; logoPixels: string } | null):
+export function lookFromStyle(style: LookStyle, app: { name?: string; version?: string } | null, cleoLogo: { logo: string; logoPixels: string } | null):
     { look: ResolvedScreenLook; pendingLogo: unknown; pendingBackground: unknown } {
     let logo: ResolvedScreenLook['logo'] = null;
     let pendingLogo: unknown;
@@ -238,7 +238,7 @@ export function lookFromStyle(style: LookStyle, game: { name?: string; version?:
     return {
         look: {
             title: style.title ?? CLEO_LOOK_DEFAULTS.title,
-            subtitle: style.subtitle ?? gameSubtitle(game),
+            subtitle: style.subtitle ?? appSubtitle(app),
             logo,
             background: style.background || CLEO_LOOK_DEFAULTS.background,
             backgroundImage,

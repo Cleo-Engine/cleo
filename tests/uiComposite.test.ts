@@ -11,7 +11,7 @@ import { setGLContext } from '../src/graphics/rhi/webgl2/glContext';
 import { WebGL2Device } from '../src/graphics/rhi/webgl2/webgl2Device';
 import { setDevice } from '../src/graphics/rhi/deviceHandle';
 import { resetScriptModules } from '../src/core/scripting/scriptRuntime';
-import { stepGameUI } from '../src/modules/gameUi/frame';
+import { stepAppUI } from '../src/modules/ui/frame';
 import '../src/cleo';
 
 // Round 9: a world panel drawn into the frame, as a depth-tested quad laid over exactly where it shows.
@@ -146,7 +146,7 @@ describe('a world panel hidden by the world', () => {
         b.root._uploadComposite(picture, 4, 2);
         const before = liveCompositeCount();
         a.scene.root.removeChild(a.root);
-        stepGameUI(b.scene, 1 / 60);
+        stepAppUI(b.scene, 1 / 60);
         expect(a.root.composited).toBe(false);
         expect(liveCompositeCount()).toBe(before - 1);
         resetScriptModules();

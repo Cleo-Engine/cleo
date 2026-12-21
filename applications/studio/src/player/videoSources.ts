@@ -1,13 +1,13 @@
-// Where a published application's videos play from: each lies in game.bin, stored as its file (features/publish/
+// Where a published application's videos play from: each lies in data.bin, stored as its file (features/publish/
 // pack.ts), and a <video> needs a URL of a file of its own that it can read by range as it plays and seeks. Which URL
-// depends on how game.bin is read (player/gameSource.ts):
+// depends on how data.bin is read (player/dataBinSource.ts):
 //
 //   blob    Play in window: a slice of the stored Blob (nothing read until the video asks).
-//   buffer  game.bin is in memory already: a Blob over that part of it.
+//   buffer  data.bin is in memory already: a Blob over that part of it.
 //   range, packs
-//           cleo-media/<length>/<name>?parts=<url>@<offset>-<length>,…: the video as the stretches of game.bin, or of
-//           the pack files a packed game.bin keeps its data in (a long video is cut across several), that it lies in.
-//           The desktop application's protocol (gameProtocol.js) answers it by range; a web build's media worker
+//           cleo-media/<length>/<name>?parts=<url>@<offset>-<length>,…: the video as the stretches of data.bin, or of
+//           the pack files a packed data.bin keeps its data in (a long video is cut across several), that it lies in.
+//           The desktop application's protocol (appProtocol.js) answers it by range; a web build's media worker
 //           (features/publish/mediaWorker.ts) reads the parts by range for it. Where the worker cannot run (a page not
 //           served over HTTPS or localhost, a browser without service workers), the video is read whole first.
 //
@@ -15,8 +15,8 @@
 
 import { Logger, parseWebVtt, setVideoSourceResolver } from 'cleo'
 import type { PackManifest, PackedVideo } from '../features/publish/pack'
-import type { GameContentSource } from './gameContent'
-import type { GameSource } from './gameSource'
+import type { AppContentSource } from './appContent'
+import type { DataBinSource } from './dataBinSource'
 import { MEDIA_PATH, MEDIA_WORKER_FILE } from './mediaWorkerFile'
 
 /** How long the media worker may take to take the page over before videos are read whole instead. */
@@ -55,32 +55,32 @@ function fileNameOf(video: PackedVideo): string {
 }
 
 /** `video` read whole out of `source` into a Blob of its own: what plays everywhere, once it has all arrived. */
-async function wholeUrl(source: GameSource, blobStart: number, video: PackedVideo): Promise<string> {
+async function wholeUrl(source: DataBinSource, blobStart: number, video: PackedVideo): Promise<string> {
   return URL.createObjectURL(await source.readBlob(blobStart + video.o, video.l, video.mime))
 }
 
 /**
  * The URL `video` plays from, read out of `source` (whose chunks start at `blobStart`), and for a URL read by range,
  * the whole read to fall back on: a browser that will not play a video through the media worker (WebKit's media
- * stack refuses the worker's answers), or a desktop application whose game.bin is still inside its archive.
+ * stack refuses the worker's answers), or a desktop application whose data.bin is still inside its archive.
  */
-async function videoUrl(source: GameSource, blobStart: number, video: PackedVideo): Promise<{ url: string; ranged: boolean }> {
+async function videoUrl(source: DataBinSource, blobStart: number, video: PackedVideo): Promise<{ url: string; ranged: boolean }> {
   const o = blobStart + video.o
   const type = encodeURIComponent(video.mime)
-  // Where the video's bytes are as files read by range: one stretch of game.bin, or of one or more pack files.
+  // Where the video's bytes are as files read by range: one stretch of data.bin, or of one or more pack files.
   const parts = (source.kind === 'range' || source.kind === 'packs') ? source.partsOf?.(o, video.l) : undefined
   if (parts?.length) {
     // The desktop protocol and the web's media worker both serve the parts as one file of the video's own.
     const list = parts.map(p => `${encodeURIComponent(new URL(p.url, location.href).href)}@${p.o}-${p.l}`).join(',')
     const media = `${MEDIA_PATH}/${video.l}/${fileNameOf(video)}?parts=${list}&type=${type}`
-    if (location.protocol === 'game:') return { url: media, ranged: true }
+    if (location.protocol === 'app:') return { url: media, ranged: true }
     if (await mediaWorker()) return { url: media, ranged: true }
   }
   return { url: await wholeUrl(source, blobStart, video), ranged: false }
 }
 
-/** Let the engine play the application's videos (Video and UI Video nodes, cutscenes) from game.bin. */
-export function installVideoSources(at: GameContentSource, data: PackManifest): void {
+/** Let the engine play the application's videos (Video and UI Video nodes, cutscenes) from data.bin. */
+export function installVideoSources(at: AppContentSource, data: PackManifest): void {
   const videos = new Map((data.videos ?? []).map(v => [v.id, v]))
   const urls = new Map<string, Promise<{ url: string; ranged: boolean }>>()
   setVideoSourceResolver(async id => {

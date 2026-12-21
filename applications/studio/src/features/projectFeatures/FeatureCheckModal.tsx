@@ -5,7 +5,7 @@ import ExperimentalTag from './ExperimentalTag'
 
 // Asked by Publish when the application uses features the project leaves out (Project ▸ Features): turn them back on
 // for good, publish without them (their nodes are dropped from the build, nothing in the project changes), or
-// stop. buildMultiSceneGameData waits on the answer (onDisabledFeatureUse).
+// stop. buildMultiSceneAppData waits on the answer (onDisabledFeatureUse).
 
 export interface FeatureCheckProps {
   uses: FeatureUsage;

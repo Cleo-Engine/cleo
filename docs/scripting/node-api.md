@@ -382,8 +382,8 @@ Treat `serialize()` as final; a node subclass adds its own data by overriding th
 call `addChild` after it.
 
 `serialize()` describes the AUTHORED node, not a running application's state: it is what Studio saves. To
-keep application state, mark nodes **Saved**, tag fields `@save`, and use `SaveGame`: see
-[Saving and loading](save-game.md).
+keep application state, mark nodes **Saved**, tag fields `@save`, and use `Saves`: see
+[Saving and loading](saves.md).
 
 ## See also
 

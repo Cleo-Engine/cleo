@@ -84,7 +84,7 @@ After that the two halves are independent, and you can read either first:
 | [Animation](scripting/animation.md) | Driving the animator from code: parameters, layers, actions, sockets |
 | [UI](scripting/ui.md) | Building and updating interfaces |
 | [Scene and app](scripting/scene-and-app.md) | Spawning, templates, switching scenes, the event bus |
-| [Saving and loading](scripting/save-game.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
+| [Saving and loading](scripting/saves.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
 | [Audio](scripting/audio.md) | Playing sound |
 | [Rendering](scripting/rendering.md) | Materials, lights, cameras, post-processing from code |
 | [Terrain and tilemaps](scripting/terrain-tilemap.md) | Querying and editing at runtime |

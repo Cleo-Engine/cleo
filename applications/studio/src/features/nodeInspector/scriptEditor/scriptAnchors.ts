@@ -78,10 +78,10 @@ const CALL_KINDS: Readonly<Record<string, NameKind>> = {
  */
 const EVENT_CALLS: Readonly<Record<string, 'listen' | 'send'>> = {
   '@onEvent': 'listen', '@eventListener': 'listen', 'Events.on': 'listen', 'Events.once': 'listen', 'Events.off': 'listen',
-  'Events.next': 'listen', 'Events.hasListeners': 'listen', 'Events.route': 'listen', 'GameEvents.on': 'listen',
-  'GameEvents.off': 'listen', listen: 'listen', addEventListener: 'listen', removeEventListener: 'listen',
+  'Events.next': 'listen', 'Events.hasListeners': 'listen', 'Events.route': 'listen', 'AppEvents.on': 'listen',
+  'AppEvents.off': 'listen', listen: 'listen', addEventListener: 'listen', removeEventListener: 'listen',
   '@eventDispatch': 'send', 'Events.emit': 'send', 'Events.publish': 'send', 'Events.post': 'send', 'Events.send': 'send',
-  'Events.emitAsync': 'send', 'GameEvents.emit': 'send', dispatchEvent: 'send', sendEvent: 'send',
+  'Events.emitAsync': 'send', 'AppEvents.emit': 'send', dispatchEvent: 'send', sendEvent: 'send',
 }
 
 /** Whether `arg` is an event name a call listens to or sends, as {@link kindOf} reads its call. */

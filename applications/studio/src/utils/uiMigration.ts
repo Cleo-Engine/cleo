@@ -217,7 +217,7 @@ export function migrateLegacyUI(sceneJson: any, ui: any): boolean {
  * Run the migration against an application-data blob and strip the legacy key.
  * The `ui` key lives at the top level, and older saves put it on `scene.ui`; both are consumed here.
  */
-export function migrateGameDataUI(json: any): boolean {
+export function migrateAppDataUI(json: any): boolean {
     if (!json) return false;
     const blob = json.ui ?? json.scene?.ui;
     const migrated = migrateLegacyUI(json.scene, blob);

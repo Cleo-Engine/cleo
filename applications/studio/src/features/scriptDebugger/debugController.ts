@@ -87,7 +87,7 @@ export interface DebugEnv {
   currentSource(moduleId: string): string | undefined;
   /** Bring Studio forward: the application stopped while the player was in its window. */
   raiseEditor(): void;
-  focusGame(sessionId: string): void;
+  focusApp(sessionId: string): void;
   /** Ask the application for its state again (Play in window's controller). */
   ping(): void;
   /** Show a script at a line in the built-in editor. */
@@ -486,7 +486,7 @@ export class DebugController {
   resume(): void {
     if (this.snapshot.phase !== 'paused' || !this.sessionId) return;
     void this.send('Debugger.resume').catch(() => {});
-    this.env.focusGame(this.sessionId);
+    this.env.focusApp(this.sessionId);
   }
 
   private step(method: 'Debugger.stepOver' | 'Debugger.stepInto' | 'Debugger.stepOut'): void {

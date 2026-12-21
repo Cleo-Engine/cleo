@@ -165,7 +165,7 @@ for (const span of music.timeline(now, now + ahead)) {  // the playback ahead, a
 
 Each press is then `music.timeOfPress(press)` against that time: how early or late the player was, exact whatever the
 frame rate. A delay the engine cannot see (a TV's picture, a wireless pad) is the application's to take off: an offset the
-player sets in its options, kept in their [save](save-game.md).
+player sets in its options, kept in their [save](saves.md).
 
 ## Surfaces
 
@@ -222,7 +222,7 @@ mixer.sendLevel(bus: BusId, to: BusId): number                // dB
 mixer.setSendLevel(bus: BusId, to: BusId, db: number, seconds = 0): void
 mixer.resetToConfig(): void            // every live value back to the project's
 
-Audio.outputVolume: number             // 0..1, after master: the game's volume option
+Audio.outputVolume: number             // 0..1, after master: the application's volume option
 ```
 
 An options screen is a handful of sliders:

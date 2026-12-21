@@ -21,7 +21,7 @@ import type { MaterialAsset } from '../../utils/materials'
 import { captureBefore, takeCapture, withCapture } from './shots'
 import { normalizeShape, sceneEdit, scriptsMapStep } from './sceneEdit'
 import { playControl } from './play'
-import { gameUi } from './gameUi'
+import { appUi } from './ui'
 import { workspace } from './workspace'
 import { LIBRARIES } from './libraries'
 import { statusData } from './status'
@@ -338,7 +338,7 @@ const commands: Record<string, Command> = {
 
   'play.control': playControl,
 
-  'game.ui': gameUi,
+  'app.ui': appUi,
 
   workspace,
 

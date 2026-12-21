@@ -3,7 +3,7 @@ import { Button, DocScope, Modal, ModalFooter, ModalHeader, cn } from '@cleo/app
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
-import PublishedGameOptions, { useProjectName } from '../options/PublishedGameOptions'
+import PublishingOptions, { useProjectName } from '../options/PublishingOptions'
 import { AlertIcon, DesktopIcon, InfoIcon, InstallerIcon, WebIcon } from '../topbarIcons'
 import { awaitTextureImage, textureImage } from '../../utils/textureReady'
 import { useSourceCredits } from '../assetSources/useSourceCredits'
@@ -102,7 +102,7 @@ export default function PublishSettingsModal({ target, onAnswer }: PublishSettin
         )}
         <div className='min-h-0 max-h-[62vh] overflow-y-auto'>
           <DocScope page='studio/options' section='publishing'>
-            <PublishedGameOptions />
+            <PublishingOptions />
           </DocScope>
         </div>
         <ModalFooter>

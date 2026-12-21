@@ -1264,7 +1264,7 @@ playOnStart: boolean ; spatial: boolean ; captions: boolean ; volume: number
 channel: string ; get eventChannel: string   // as typed; the one it fires on ('dialogue' when channel names none)
 play(from?: string | number) ; playLine(which) ; skip() ; stop(announce?) ; audition(from?)
 get isPlaying ; get finished ; get currentLine: DialogueLine | null
-frame(gamePaused)               // run by the scene's audio pass
+frame(appPaused)               // run by the scene's audio pass
 ```
 
 ### MusicNode — `'music'`
@@ -1275,14 +1275,14 @@ the audio clock, each stem a buffer source into its sample's rack, and fires its
 
 ```ts
 music: MusicData ; musicId: string | null ; musicName: string
-playOnStart: boolean ; volume: number ; intensity: number ; pausesWithGame: boolean
+playOnStart: boolean ; volume: number ; intensity: number ; pausesWithApp: boolean
 channel: string ; get eventChannel: string   // as typed; the one it fires on ('music' when channel names none)
 play(section?) ; audition(section?) ; stop(fade?) ; pause() ; resume()
 goTo(section, { at?: 'now' | 'beat' | 'bar' | 'end', fade? }) ; stinger(name): boolean ; setLayer(stem, dB, seconds?)
 get isPlaying ; get isPaused ; get section: string ; get bar: number ; get beat: number ; get sectionTime: number
 get heardTime ; get musicTime ; get musicBeat ; get beatPhase   // on the audio clock as heard
 timeline(from?, to?): MusicSpan[] ; timeOfPress(press): number ; offBeat(press): number | null
-frame(gamePaused)               // run by the scene's audio pass
+frame(appPaused)               // run by the scene's audio pass
 ```
 
 ### FootstepsNode — `'footsteps'`
@@ -1471,7 +1471,7 @@ reads what shows. The theme itself: `setUITheme`, `uiTheme`, `resolveUIStyle`, `
 
 | Type | `nodeType` | Own API |
 |---|---|---|
-| `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`, `depthComposite` (drawn into the frame, hidden by what is in front; readouts `wantsComposite`, `composited`); readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix`; focus: `focusWrap`; `respectSafeArea`; screen stack: `pausesGame`, `blocksGameInput`, `freesCursor`, `blocksBelow`, `closeOnCancel`, `initialFocus`, readouts `screenOptions`, `screenOrder` (0 when not open), `blocksPointer`; sends `ui:ScreenOpened`, `ui:ScreenClosed` |
+| `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`, `depthComposite` (drawn into the frame, hidden by what is in front; readouts `wantsComposite`, `composited`); readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix`; focus: `focusWrap`; `respectSafeArea`; screen stack: `pausesApp`, `blocksAppInput`, `freesCursor`, `blocksBelow`, `closeOnCancel`, `initialFocus`, readouts `screenOptions`, `screenOrder` (0 when not open), `blocksPointer`; sends `ui:ScreenOpened`, `ui:ScreenClosed` |
 | `UIPanelNode` | `uiPanel` | A rectangle. Container and background. |
 | `UIStackNode` | `uiStack` | `direction: 'row' \| 'column'`, `gap`, `justify`, `align: 'start' \| 'center' \| 'end' \| 'stretch'`, `reverse`, `wrap` |
 | `UISpacerNode` | `uiSpacer` | `flex` |

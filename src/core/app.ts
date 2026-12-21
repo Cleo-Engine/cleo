@@ -31,7 +31,7 @@ setEventTransportResolver((target) => {
 /** App.random's stream (see App.seedRandom). Seeded from the clock until an application seeds it. */
 let randomStream: () => number = seededRandom((Date.now() ^ 0x5bd1e995) >>> 0);
 
-export interface GameHost {
+export interface AppHost {
   /**
    * Switch the running application to another scene, by its name or id. Resolves once the new scene has
    * STARTED; reports its stages through `onProgress` along the way. With `prepared` (a scene this host built
@@ -52,7 +52,7 @@ export interface GameHost {
   prepareScene?(id: string, options: { onProgress?: LoadProgressListener; signal: AbortSignal }): Promise<PreparedScene | null>;
 }
 
-let host: GameHost | null = null;
+let host: AppHost | null = null;
 
 /** The scenes built ahead of time (App.preloadScene). */
 const standalone = new ScenePreloads();
@@ -60,7 +60,7 @@ function preloadCache(): ScenePreloads { return CleoEngine.instance?.context?.pr
 let hostVersion = 0;
 
 /** Install (or clear, with null) the active application host. Called by Studio play loop / the player. */
-export function setGameHost(h: GameHost | null): void {
+export function setAppHost(h: AppHost | null): void {
   // A scene built ahead of time belongs to the host that built it.
   if (h !== host) {
     hostVersion++;
@@ -70,7 +70,7 @@ export function setGameHost(h: GameHost | null): void {
   host = h;
 }
 
-function requireHost(): GameHost {
+function requireHost(): AppHost {
   if (!host) throw new Error('App scene control works only while the application runs (Play, or a published build).');
   return host;
 }
@@ -114,7 +114,7 @@ export interface PreloadSceneOptions {
 
 /**
  * @internal App.loadScene, with the choice of recording the scene being left into the save session's memory
- * (App.loadScene does; SaveGame.load does not: the scene it leaves is the past being undone).
+ * (App.loadScene does; Saves.load does not: the scene it leaves is the past being undone).
  */
 export function loadSceneInternal(nameOrId: string, options: LoadSceneOptions, opts: { capture: boolean }): Promise<void> {
   // Checked synchronously: a script that guards the call with try/catch (no host outside play) must see the
@@ -134,7 +134,7 @@ function notifyProgress(fraction: number, stage: string): void {
   }
 }
 
-async function runLoad(h: GameHost, nameOrId: string, options: LoadSceneOptions): Promise<void> {
+async function runLoad(h: AppHost, nameOrId: string, options: LoadSceneOptions): Promise<void> {
   const id = h.resolveScene?.(nameOrId) ?? null;
   const preloads = preloadCache();
   const attachment = CleoEngine.instance?.context?.attachment.signal;
@@ -194,7 +194,7 @@ async function runLoad(h: GameHost, nameOrId: string, options: LoadSceneOptions)
 }
 
 /** The scene `nameOrId` names on `h` when it can be preloaded, logging why when it cannot. */
-function preloadTarget(h: GameHost, nameOrId: string): string | null {
+function preloadTarget(h: AppHost, nameOrId: string): string | null {
   if (!h.prepareScene || !h.resolveScene) return null;
   const id = h.resolveScene(nameOrId);
   if (!id) {
@@ -230,7 +230,7 @@ export const App = {
    * The loading screen belongs to the host, not to either scene, so it stays up across the swap.
    *
    * The scene being left is remembered: its Saved nodes and `@save` fields come back as they were when the
-   * player returns to it (see SaveGame).
+   * player returns to it (see Saves).
    */
   loadScene(nameOrId: string, options: LoadSceneOptions = {}): Promise<void> {
     return loadSceneInternal(nameOrId, options, { capture: true });
@@ -502,9 +502,9 @@ export const Net = {
     return CleoEngine.instance?.scene?.net?.mode ?? '';
   },
   /**
-   * Raise application event `name` with `payload` on other machines, where `@onEvent(name)` methods and GameEvents
+   * Raise application event `name` with `payload` on other machines, where `@onEvent(name)` methods and AppEvents
    * listeners receive it. `to`: `'all'` (default: the host and every peer), `'peers'`, or `'host'`.
-   * Offline it does nothing (there is no one else) — raise it locally with GameEvents.emit as usual.
+   * Offline it does nothing (there is no one else) — raise it locally with AppEvents.emit as usual.
    */
   emit(name: string, payload?: unknown, to: NetEventTarget = 'all'): void {
     CleoEngine.instance?.scene?.net?.emit(name, payload, to);

@@ -3,7 +3,7 @@
 //   package.json        npm scripts: typecheck, watch, play, debug, test
 //   tsconfig.json       the in-Studio script editor's options, @/ mapped onto Assets/
 //   vitest.config.mjs   script unit tests under tests/, against the headless engine (the SDK)
-//   .vscode/            hides Studio's files, "Debug Cleo game" (F5) and its tasks
+//   .vscode/            hides Studio's files, "Debug Cleo app" (F5) and its tasks
 //   .gitignore          .cleo/ and node_modules/ are regenerable
 //   .gitattributes      LF text for JSON and metas; images, audio, Blobs/, Baked/, Scans/ and Derived/ through Git LFS
 //   README.md           what the folder is and how to work with it
@@ -24,7 +24,7 @@ const TYPESCRIPT_VERSION = '~5.6.3'
 const VITEST_VERSION = '^3.2.4'
 
 export function packageJson(name: string): string {
-  const slug = name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-._]+|[-._]+$/g, '') || 'cleo-game'
+  const slug = name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-._]+|[-._]+$/g, '') || 'cleo-app'
   return JSON.stringify({
     name: slug,
     private: true,
@@ -112,7 +112,7 @@ export const VSCODE_SETTINGS = `{
  */
 export function launchConfiguration(port: number = DEFAULT_DEBUG_PORT, preLaunch = false) {
   return {
-    name: preLaunch ? 'Debug Cleo game' : 'Attach to the Cleo game',
+    name: preLaunch ? 'Debug Cleo app' : 'Attach to the Cleo app',
     type: 'chrome',
     request: 'attach',
     port,
@@ -128,8 +128,8 @@ export function launchConfiguration(port: number = DEFAULT_DEBUG_PORT, preLaunch
 export function launchJson(port: number = DEFAULT_DEBUG_PORT): string {
   return [
     '// Written by the Cleo Studio, once.',
-    '// "Debug Cleo game" (F5) plays the application in Cleo with VS Code\'s debugger on (npm run debug), then attaches.',
-    '// "Attach to the Cleo game" only attaches: choose VS Code in Cleo\'s Options ▸ Studio ▸ Scripts and Play in window.',
+    '// "Debug Cleo app" (F5) plays the application in Cleo with VS Code\'s debugger on (npm run debug), then attaches.',
+    '// "Attach to the Cleo app" only attaches: choose VS Code in Cleo\'s Options ▸ Studio ▸ Scripts and Play in window.',
     JSON.stringify({ version: '0.2.0', configurations: [launchConfiguration(port, true), launchConfiguration(port)] }, null, 2),
     '',
   ].join('\n')
@@ -207,7 +207,7 @@ npm install         # once: TypeScript and Vitest
 npm run typecheck   # check every script
 npm run watch       # ... continuously
 npm run play        # play the application in Cleo (opens the project if it is not open)
-npm run debug       # the same, with VS Code's debugger: press F5 ("Debug Cleo game") in VS Code
+npm run debug       # the same, with VS Code's debugger: press F5 ("Debug Cleo app") in VS Code
 npm test            # script unit tests in tests/
 \`\`\`
 `

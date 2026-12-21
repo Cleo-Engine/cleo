@@ -1,7 +1,7 @@
-// cleo-embed.js: what a web page uses to embed a published Cleo game and drive it (protocol.ts).
+// cleo-embed.js: what a web page uses to embed a published Cleo application and drive it (protocol.ts).
 //
-//   import { CleoPlayer } from './game/cleo-embed.js'
-//   const player = await CleoPlayer.mount(document.querySelector('#twin'), { src: './game/index.html' })
+//   import { CleoPlayer } from './app/cleo-embed.js'
+//   const player = await CleoPlayer.mount(document.querySelector('#twin'), { src: './app/index.html' })
 //   player.onPick(hit => console.log(hit?.node.path))
 //   await player.set('Building/Pump 3', 'visible', false)
 //   player.emit('Highlight', { id: 'P-3' })
@@ -11,9 +11,9 @@
 // Options ▸ Project ▸ Publishing ▸ Embedding on.
 
 import {
-  EMBED_PROTOCOL, isGameMessage,
+  EMBED_PROTOCOL, isAppMessage,
   type CameraState, type CaptureResult, type ElementInfo, type ElementSelector, type EmbedPermission, type EmbedRequest,
-  type GameMessage, type NodeInfo, type NodeSelector, type Notice, type PickHit, type ReadyInfo, type Vec3,
+  type AppMessage, type NodeInfo, type NodeSelector, type Notice, type PickHit, type ReadyInfo, type Vec3,
 } from './protocol';
 
 export type { CameraState, CaptureResult, ElementInfo, ElementSelector, EmbedPermission, NodeInfo, NodeSelector, PickHit, ReadyInfo, Vec3 };
@@ -23,7 +23,7 @@ export interface MountOptions {
   src: string;
   /** How long to wait for the application to load and answer, in milliseconds. Default 120000. */
   timeoutMs?: number;
-  /** The frame's title, for screen readers. Default "Cleo game". */
+  /** The frame's title, for screen readers. Default "Cleo app". */
   title?: string;
   /** The frame's `allow` list. Default fullscreen, autoplay, gamepad and XR. */
   allow?: string;
@@ -70,7 +70,7 @@ export class CleoPlayer {
   static async mount(container: HTMLElement, options: MountOptions): Promise<CleoPlayer> {
     const frame = document.createElement('iframe');
     frame.src = options.src;
-    frame.title = options.title ?? 'Cleo game';
+    frame.title = options.title ?? 'Cleo app';
     frame.allow = options.allow ?? 'fullscreen; autoplay; gamepad; xr-spatial-tracking';
     frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
     container.appendChild(frame);
@@ -93,7 +93,7 @@ export class CleoPlayer {
       const hello = () => frame.contentWindow?.postMessage({ cleo: EMBED_PROTOCOL, type: 'hello', protocol: EMBED_PROTOCOL }, target);
       const finish = () => { window.clearInterval(ticker); window.clearTimeout(timer); window.removeEventListener('message', onMessage); };
       const onMessage = (event: MessageEvent) => {
-        if (event.source !== frame.contentWindow || !isGameMessage(event.data)) return;
+        if (event.source !== frame.contentWindow || !isAppMessage(event.data)) return;
         if (origin !== 'null' && event.origin !== origin) return;
         const message = event.data;
         if (message.type === 'ready') {
@@ -196,10 +196,10 @@ export class CleoPlayer {
 
   // ---- The application clock, the view, data ----------------------------------------------------------------
 
-  pause(): Promise<true> { return this._ask({ type: 'game.pause' }) as Promise<true>; }
-  resume(): Promise<true> { return this._ask({ type: 'game.resume' }) as Promise<true>; }
+  pause(): Promise<true> { return this._ask({ type: 'app.pause' }) as Promise<true>; }
+  resume(): Promise<true> { return this._ask({ type: 'app.resume' }) as Promise<true>; }
   /** Scale the application's clock: 0.5 is half speed, 0 stops it. */
-  setTimeScale(value: number): Promise<number> { return this._ask({ type: 'game.timeScale', value }) as Promise<number>; }
+  setTimeScale(value: number): Promise<number> { return this._ask({ type: 'app.timeScale', value }) as Promise<number>; }
 
   /** An image of the view, base64 `data` of `mimeType`. */
   capture(options: { maxSize?: number; format?: 'png' | 'jpeg' } = {}): Promise<CaptureResult> {
@@ -274,9 +274,9 @@ export class CleoPlayer {
   }
 
   private readonly _onMessage = (event: MessageEvent) => {
-    if (event.source !== this.frame.contentWindow || !isGameMessage(event.data)) return;
+    if (event.source !== this.frame.contentWindow || !isAppMessage(event.data)) return;
     if (this._origin !== 'null' && event.origin !== this._origin) return;
-    const message = event.data as GameMessage;
+    const message = event.data as AppMessage;
     switch (message.type) {
       case 'result': {
         const pending = this._pending.get(message.id);

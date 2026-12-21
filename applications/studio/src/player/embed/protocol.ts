@@ -12,7 +12,7 @@
 // Pure: no DOM, no engine. The SDK, the bridge and the tests all import it.
 
 /** The protocol version. A page and an application that disagree still talk; each reads the other's from `hello` / `ready`. */
-export const EMBED_PROTOCOL = 1;
+export const EMBED_PROTOCOL = 2;
 
 /** What the embedding page may ask of the application, each switched in Options ▸ Project ▸ Publishing ▸ Embedding. Reading is always allowed. */
 export type EmbedPermission = 'scenes' | 'write' | 'camera' | 'events' | 'data' | 'capture';
@@ -138,9 +138,9 @@ export type EmbedRequest =
   | { type: 'pick'; x: number; y: number }
   | { type: 'pick.watch'; click: boolean; hover: boolean }
   | { type: 'events.emit'; name: string; payload?: unknown }
-  | { type: 'game.pause' }
-  | { type: 'game.resume' }
-  | { type: 'game.timeScale'; value: number }
+  | { type: 'app.pause' }
+  | { type: 'app.resume' }
+  | { type: 'app.timeScale'; value: number }
   | { type: 'capture'; maxSize?: number; format?: 'png' | 'jpeg' }
   | { type: 'elements.find'; node: NodeSelector; text: string; limit?: number }
   | { type: 'elements.properties'; node: NodeSelector; element: string | number }
@@ -160,7 +160,7 @@ export function permissionFor(type: EmbedRequestType): EmbedPermission | null {
     case 'elements.look': case 'elements.isolate': case 'elements.clear': return 'write';
     case 'camera.set': case 'camera.flyTo': case 'camera.use': return 'camera';
     case 'events.emit': return 'events';
-    case 'game.pause': case 'game.resume': case 'game.timeScale': return 'write';
+    case 'app.pause': case 'app.resume': case 'app.timeScale': return 'write';
     case 'capture': return 'capture';
     case 'data.push': case 'data.auth': return 'data';
     default: return null;
@@ -190,7 +190,7 @@ export type Notice =
   | { kind: 'scene'; scene: string };
 
 /** What the application sends. */
-export type GameMessage =
+export type AppMessage =
   | ({ cleo: number; type: 'ready' } & ReadyInfo)
   | { cleo: number; type: 'refused'; reason: string }
   | { cleo: number; type: 'result'; id: number; ok: true; value: unknown }
@@ -213,7 +213,7 @@ export function isPageMessage(data: unknown): data is PageMessage {
   return false;
 }
 
-export function isGameMessage(data: unknown): data is GameMessage {
+export function isAppMessage(data: unknown): data is AppMessage {
   if (!isEmbedMessage(data)) return false;
   switch ((data as Record<string, unknown>).type) {
     case 'ready': case 'refused': case 'result': case 'event': case 'notice': return true;

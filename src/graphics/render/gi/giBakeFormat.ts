@@ -2,7 +2,7 @@ import { GI_HIT_PROBES_PER_ROW, hitCacheSize } from './giLayout';
 
 /**
  * The saved form of a GI volume's capture: the `.cgib` bytes a bake stores with the project and a published
- * application carries in game.bin. Pure.
+ * application carries in data.bin. Pure.
  *
  * Only what the CAPTURE produced is saved — the per-probe state and the three hit cache textures, in their
  * texture row order so a load is three uploads with no conversion. The irradiance is NOT saved: it is

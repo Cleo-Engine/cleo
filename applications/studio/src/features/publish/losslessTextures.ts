@@ -15,7 +15,7 @@
 //
 // Runs in projectWorker.ts (OffscreenCanvas and createImageBitmap are worker globals); without them, nothing changes.
 
-/** One texture of an application's data, as buildMultiSceneGameData hands it to the packer. */
+/** One texture of an application's data, as buildMultiSceneAppData hands it to the packer. */
 export interface TextureBytes { id: string; bytes: Uint8Array; mime: string; config?: unknown }
 
 /** Where converted textures are remembered between publishes, by the PNG's content key. `null`: not convertible. */

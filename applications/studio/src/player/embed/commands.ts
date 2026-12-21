@@ -342,9 +342,9 @@ export function createEmbedCommands(host: EmbedHost, permissions: Record<EmbedPe
         return true;
       }
 
-      case 'game.pause': App.pause(); return true;
-      case 'game.resume': App.resume(); return true;
-      case 'game.timeScale': {
+      case 'app.pause': App.pause(); return true;
+      case 'app.resume': App.resume(); return true;
+      case 'app.timeScale': {
         const value = Number(request.value);
         if (!Number.isFinite(value) || value < 0) throw new EmbedError('The time scale is a number of 0 or more.');
         App.timeScale = value;

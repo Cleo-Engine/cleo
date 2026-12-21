@@ -12,12 +12,12 @@ The published folder then holds `cleo-embed.js` beside `index.html`: the script 
 ```html
 <div id="twin" style="width: 960px; height: 540px"></div>
 <script type="module">
-  import { CleoPlayer } from './game/cleo-embed.js'
+  import { CleoPlayer } from './app/cleo-embed.js'
 
-  const player = await CleoPlayer.mount(document.getElementById('twin'), { src: './game/index.html' })
+  const player = await CleoPlayer.mount(document.getElementById('twin'), { src: './app/index.html' })
   console.log(player.info.scenes, player.info.scene)
 
-  // What the user clicks in the game.
+  // What the user clicks in the application.
   player.onPick(hit => {
     if (hit) console.log(hit.node.path, hit.point)
   })
@@ -30,7 +30,7 @@ The published folder then holds `cleo-embed.js` beside `index.html`: the script 
   // Move the camera.
   await player.camera.flyTo({ position: [12, 8, 20], target: [0, 2, 0], seconds: 1.5 })
 
-  // Talk to the game's scripts.
+  // Talk to the application's scripts.
   player.on('Alarm', payload => console.log('alarm', payload))
   await player.emit('Highlight', { id: 'P-3' })
 </script>

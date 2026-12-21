@@ -633,7 +633,7 @@ export class TerrainLayerStack {
 
     /**
      * Restore a stack saved by {@link serialize}. `maskBytes` is the pre-decoded form the published-application
-     * loader supplies (inflated out of game.bin); otherwise `json.masks` is base64.
+     * loader supplies (inflated out of data.bin); otherwise `json.masks` is base64.
      */
     public load(json: any, maskBytes?: Uint8Array | null): void {
         const bytes = maskBytes ?? (typeof json.masks === 'string' ? base64ToBytes(json.masks) : null);

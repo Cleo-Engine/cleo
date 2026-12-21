@@ -3,11 +3,11 @@ import { GIZMO_HIDDEN_MODES } from './viewport/viewportClick';
 import type { EditorMode } from './engineContextTypes';
 import { Logger, isDefaultInputMap, isDefaultAudioProjectSettings } from "cleo";
 import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf, twoDOf } from "./options/projectSettings";
-import { gameIconFiles, type GameIconFiles } from "./publish/gameIcons";
+import { appIconFiles, type AppIconFiles } from "./publish/appIcons";
 import { splashFiles, type SplashFiles } from "./publish/splashFiles";
 import { useCleoEngine, KIND_LABEL } from "./EngineContext";
 import { useVfs } from "./assets/VfsContext";
-import { buildMultiSceneGameData, PublishCanceledError } from "./publish/buildMultiSceneGameData";
+import { buildMultiSceneAppData, PublishCanceledError } from "./publish/buildMultiSceneAppData";
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { publishWeb, publishDesktop, isDesktop } from "./publish/publishClient";
 import { collectPublishedAssetIds, creditsText, sourceCredits } from "./assetSources/credits";
@@ -334,12 +334,12 @@ export default function MenuBar() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, [showTargets]);
 
-  // Publish targets embed all assets: buildGameData with useCache=false so textures serialize to base64.
+  // Publish targets embed all assets: buildAppData with useCache=false so textures serialize to base64.
   // Split into two reported phases: serializing the scene (embedding every texture), then the build itself
   // (script obfuscation, asset packing, zipping), which runs in the project worker.
   const runPublish = async (
     title: string,
-    ship: (data: any, icons: GameIconFiles | null, splash: SplashFiles, onProgress: (detail: string) => void, credits: string) => Promise<string>,
+    ship: (data: any, icons: AppIconFiles | null, splash: SplashFiles, onProgress: (detail: string) => void, credits: string) => Promise<string>,
   ) => {
     setPublishing(title);
     const task = startTask({ title, steps: ['Serializing scene', 'Building & writing files'] });
@@ -352,7 +352,7 @@ export default function MenuBar() {
       const appId = resolveAppId(projectSettings, projectName);
       if (!projectSettings.identity.appId)
         setProjectSettings(prev => (prev.identity.appId ? prev : { ...prev, identity: { ...prev.identity, appId } }));
-      const game = { name: gameName || 'Cleo Game', version: projectSettings.identity.version, appId };
+      const app = { name: appName || 'Cleo App', version: projectSettings.identity.version, appId };
       // The graphics API the application runs on (Options ▸ Project ▸ Publishing): "same as Studio" is the
       // one this Studio was set to run on (Options ▸ Engine ▸ Renderer), as it is now.
       const chosen = publishGraphicsOf(projectSettings.publish);
@@ -364,7 +364,7 @@ export default function MenuBar() {
         // Multi-scene application data: the open scene from the live editor (unsaved edits included), every other
         // scene loaded + re-resolved against the current libraries, textures embedded once. Scripts can
         // switch scenes at runtime via App.loadScene.
-        data = await buildMultiSceneGameData({
+        data = await buildMultiSceneAppData({
           mainSceneId, openSceneId, scenes: sceneList,
           liveScene: editorScene, liveScripts: scripts,
           // `rigs` is load-bearing: publish flattens each shipped animation's rig back into `sourceSkin`,
@@ -389,7 +389,7 @@ export default function MenuBar() {
           // What this session drew, so the published application can build those pipelines up front. The more of
           // the application was played (Play or Simulate) before publishing, the more of them there are.
           pipelines: instance?.renderer.pipelineRecipes(),
-          game,
+          app,
           graphicsBackend,
           // The application uses a feature the project leaves out (Project ▸ Features): ask. Turning one back on is
           // for good, as if done in Project ▸ Features.
@@ -410,17 +410,17 @@ export default function MenuBar() {
       task.setStep(1, { status: 'running', detail: 'Obfuscating scripts, packing assets' });
       let message: string;
       try {
-        // The application's icon, made from its image (gameIcons.ts): none keeps the default one.
-        const icon = await gameIconFiles(projectSettings.identity.icon, textures);
+        // The application's icon, made from its image (appIcons.ts): none keeps the default one.
+        const icon = await appIconFiles(projectSettings.identity.icon, textures);
         for (const warning of icon.warnings) Logger.warn(warning, 'Publish');
         // The splash the page opens with (Options ▸ Project ▸ Publishing ▸ Splash and loading): the
         // application's name and version in Cleo's look, or the project's, and the images it shows.
-        const splash = await splashFiles(projectSettings, game, textures);
+        const splash = await splashFiles(projectSettings, app, textures);
         for (const warning of splash.warnings) Logger.warn(warning, 'Publish');
         // CREDITS.txt: who made the downloaded assets the built application names, and their licenses
-        // (assetSources/credits.ts). Read from the application data itself, before the packer turns it into game.bin.
+        // (assetSources/credits.ts). Read from the application data itself, before the packer turns it into data.bin.
         const libs = { models, materials, textures };
-        const credits = creditsText(sourceCredits(libs, collectPublishedAssetIds(data, libs)), game);
+        const credits = creditsText(sourceCredits(libs, collectPublishedAssetIds(data, libs)), app);
         // The build says what it is on (compressing textures can take a while the first time), under this step.
         message = await ship(data, icon.files, splash.files, detail => task.setStep(1, { status: 'running', detail }), credits);
       } catch (e: any) {
@@ -440,15 +440,15 @@ export default function MenuBar() {
 
   // The application's name: Options ▸ Project ▸ Publishing ▸ Title, else the project name. A native publish
   // saves into a folder of this name; the browser download is a slug of it.
-  const gameName = projectSettings.publish.title.trim() || projectName.trim();
+  const appName = projectSettings.publish.title.trim() || projectName.trim();
   const publishTo = (target: PublishTarget) => target === 'web'
     ? runPublish('Publishing web build',
-      (data, icons, splash, onProgress, credits) => publishWeb(data, gameName || undefined, { icons, splash, onProgress, credits }))
+      (data, icons, splash, onProgress, credits) => publishWeb(data, appName || undefined, { icons, splash, onProgress, credits }))
     : runPublish(target === 'installer' ? 'Publishing desktop installer' : 'Publishing desktop build',
       (data, icons, splash, onProgress, credits) => publishDesktop(data, {
-        installer: target === 'installer', name: gameName || undefined, window: projectSettings.publish,
+        installer: target === 'installer', name: appName || undefined, window: projectSettings.publish,
         savesFolder: resolveSaveFolder(projectSettings, projectName),
-        appId: data.game?.appId, version: data.game?.version,
+        appId: data.app?.appId, version: data.app?.version,
       }, { icons, splash, onProgress, credits }));
 
   // Every publish opens on its settings first (publish/PublishSettingsModal.tsx): the Publishing options,
@@ -479,7 +479,7 @@ export default function MenuBar() {
   const windowActive = windowSession.active;
   const windowSize = () => ({
     width: projectSettings.publish.width, height: projectSettings.publish.height,
-    title: projectSettings.publish.title.trim() || projectName.trim() || 'Cleo Game',
+    title: projectSettings.publish.title.trim() || projectName.trim() || 'Cleo App',
   });
   // Stopped in the script debugger (a breakpoint, an exception): Play continues it.
   const debugStopped = windowActive && debugSession.phase === 'paused';
@@ -667,7 +667,7 @@ export default function MenuBar() {
         { kind: 'submenu', label: 'Publish', icon: <PublishIcon />, title: 'Publish an optimized build of your application',
           disabled: !!publishing || libEdit, items: [
             { kind: 'item', label: 'Web (HTML)', icon: <WebIcon />,
-              title: desktop ? 'Write index.html, game.js, game.bin and its packs to a folder' : 'Download a .zip of the application',
+              title: desktop ? 'Write index.html, app.js, data.bin and its packs to a folder' : 'Download a .zip of the application',
               onSelect: () => void onPublishWeb() },
             { kind: 'item', label: 'Desktop (Electron)', icon: <DesktopIcon />, disabled: !desktop,
               title: desktop ? 'Runnable Electron application folder' : 'Only available in the desktop app',

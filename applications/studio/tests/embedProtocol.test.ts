@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_EMBED_CONFIG, isGameMessage, isPageMessage, normalizeOrigin, originAllowed, parseEmbedConfig, permissionFor, toWire,
+  DEFAULT_EMBED_CONFIG, isAppMessage, isPageMessage, normalizeOrigin, originAllowed, parseEmbedConfig, permissionFor, toWire,
 } from '../src/player/embed/protocol'
 import { embedOf, parseProjectSettings, projectSettingsConfig } from '../src/features/options/projectSettings'
 import { playerFeaturesFor } from '../src/features/publish/playerManifest'
@@ -54,8 +54,8 @@ describe('embed messages', () => {
     expect(isPageMessage({ cleo: 1, type: 'request', id: '3', request: { type: 'scene.list' } })).toBe(false)
     expect(isPageMessage({ type: 'hello', protocol: 1 })).toBe(false)
     expect(isPageMessage('hello')).toBe(false)
-    expect(isGameMessage({ cleo: 1, type: 'ready' })).toBe(true)
-    expect(isGameMessage({ cleo: 1, type: 'hello', protocol: 1 })).toBe(false)
+    expect(isAppMessage({ cleo: 1, type: 'ready' })).toBe(true)
+    expect(isAppMessage({ cleo: 1, type: 'hello', protocol: 1 })).toBe(false)
   })
 
   it('carries values as plain data', () => {

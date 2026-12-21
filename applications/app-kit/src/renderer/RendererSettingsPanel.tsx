@@ -153,7 +153,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
    * Mark the scene dirty after a settings change, so the change is actually SAVED.
    *
    * Everything in this panel lives in `Renderer.getRenderSettings()`, which `saveCurrentScene` folds
-   * into the scene blob as `config.render` and `applyGameData` restores on every open — so these are
+   * into the scene blob as `config.render` and `applyAppData` restores on every open — so these are
    * per-scene state and ride the same blob through publish, export and the standalone player. What was
    * missing is the notification: writing `renderer.x = v` mutates the engine directly and emits
    * nothing, so a tuned look survived until the next refresh only if some UNRELATED edit happened to

@@ -78,7 +78,7 @@ LoadingScreen.use(factory: LoadingScreenFactory | null): void   // null: Cleo's 
 LoadingScreen.custom: boolean                                   // whether one is in place
 
 type LoadingScreenFactory = (container: HTMLElement, info: LoadingScreenInfo) => LoadingScreenView
-interface LoadingScreenInfo { kind: 'startup' | 'scene'; title: string; scene?: string; game: { name: string; version: string } }
+interface LoadingScreenInfo { kind: 'startup' | 'scene'; title: string; scene?: string; app: { name: string; version: string } }
 interface LoadingScreenView { update(fraction: number, stage: string): void; close(): void | Promise<void> }
 ```
 

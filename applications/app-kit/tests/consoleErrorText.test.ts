@@ -12,7 +12,7 @@ describe('an error in the console', () => {
       '    at WebGPURenderPassEncoder.setVertexBuffer (http://localhost:8080/@fs/C:/work/cleo/src/graphics/rhi/webgpu/webgpuDevice.ts?t=1734567:851:41)',
       '    at PassEncoder.recordDraw (http://localhost:8080/@fs/C:/work/cleo/src/graphics/render/passEncoder.ts:349:14)',
       '    at http://localhost:8080/node_modules/.vite/deps/react-dom.js?v=97dd5c57:100:2',
-      '    at game://app/chunks/boot-Cfx.js:10:5',
+      '    at app://app/chunks/boot-Cfx.js:10:5',
     ].join('\n')
     expect(errorText(e)).toBe([
       "TypeError: Cannot read properties of null (reading 'handle')",

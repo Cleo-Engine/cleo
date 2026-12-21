@@ -425,7 +425,7 @@ export class Mixer {
     public pausingBuses(): Set<string> {
         const out = new Set<string>();
         for (const bus of this._config.buses) {
-            if (chainOf(this._config, bus.id).some(b => b.pausesWithGame)) out.add(bus.id);
+            if (chainOf(this._config, bus.id).some(b => b.pausesWithApp)) out.add(bus.id);
         }
         return out;
     }

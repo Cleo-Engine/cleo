@@ -7,7 +7,7 @@ import { loadSceneData, type SceneMeta } from '../../utils/sceneStorage'
 import type { Template } from '../../utils/templates'
 import type { MaterialAsset } from '../../utils/materials'
 import type { ScriptAsset } from '../../utils/scripts'
-import { bakeTemplates } from '../publish/buildGameData'
+import { bakeTemplates } from '../publish/buildAppData'
 import { featureUsage, type FeatureUsage, type UsageSource } from '../publish/featureUsage'
 import { expandStoredScene } from '../../utils/storedScenes'
 

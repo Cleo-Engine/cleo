@@ -7,7 +7,7 @@ import { CopyBases } from './templateBase'
 import type { AssetLibs } from './assetHash'
 import { extractNodeState } from './projectStorage'
 import { fanOutScripts, type ScriptAsset } from './scripts'
-import { clearDebuggingNodes, injectScripts, injectScriptVars } from '../features/publish/buildGameData'
+import { clearDebuggingNodes, injectScripts, injectScriptVars } from '../features/publish/buildAppData'
 import { alignCopyIds, captureCopy, expandCopy, stubOf, type CopyStub } from './templateInstances'
 
 // A LIVE placed copy taken down to its link (templateInstances.ts) and built back up: what a template save does to
@@ -22,7 +22,7 @@ function subtree(node: Node, out: Node[] = []): Node[] {
 }
 
 /**
- * A live copy serialized as a scene save serializes it (buildGameData's steps for one subtree): the engine's own
+ * A live copy serialized as a scene save serializes it (buildAppData's steps for one subtree): the engine's own
  * serialize, Studio's helpers left out, each node's script source and script field values put on it.
  */
 export async function serializeLiveCopy(node: Node, scripts: Map<string, string>, scriptAssets?: ScriptAsset[]): Promise<any> {

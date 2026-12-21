@@ -69,7 +69,7 @@ const packed = spawnSync(viteNode, ['--config', 'applications/studio/vitest.conf
 const made = /^MADE (.*)$/m.exec(String(packed.stdout));
 if (packed.status !== 0 || !made) { console.error(String(packed.stdout)); process.exit(packed.status || 1); }
 console.log(JSON.stringify(JSON.parse(made[1])));
-const gameServer = await serve(path.join(out, 'game'));
+const gameServer = await serve(path.join(out, 'app'));
 
 const shots = path.join(out, `shots-${backend || 'default'}`);
 mkdirSync(shots, { recursive: true });

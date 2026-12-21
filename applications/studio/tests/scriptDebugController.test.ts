@@ -57,7 +57,7 @@ function fake(): Fake {
       savedSources: () => f.saved,
       currentSource: id => f.current.get(id) ?? f.saved.get(id),
       raiseEditor: () => f.log.push('raise'),
-      focusGame: () => f.log.push('focus game'),
+      focusApp: () => f.log.push('focus game'),
       ping: () => f.log.push('ping'),
       reveal: (id, line) => f.log.push(`reveal ${id}:${line}`),
       log: message => f.log.push(message),

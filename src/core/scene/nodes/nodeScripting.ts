@@ -583,9 +583,9 @@ function noteInputReads(node: Node, members: readonly ScriptMember[]): void {
         if (m.kind === 'action' || m.kind === 'hold' || m.kind === 'tap') input.noteAsked(m.action);
 }
 
-/** `'game:Died'` shown as `'Died'`: the channel is named only when it is not the application's. */
+/** `'app:Died'` shown as `'Died'`: the channel is named only when it is not the application's. */
 function eventLabel(channel: string, name: string): string {
-    return channel === 'game' ? name : `${channel}:${name}`;
+    return channel === 'app' ? name : `${channel}:${name}`;
 }
 
 /**

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Looks at point clouds and Gaussian splats at full size: makes a synthetic survey and a synthetic capture, takes them
 // through the import's own steps into a published application (tools/scanSmoke/pack.ts), opens it in Electron, and for
-// each view saves a picture and reports the frame time, what streamed in, and how much of game.bin was read.
+// each view saves a picture and reports the frame time, what streamed in, and how much of data.bin was read.
 //
 //   node tools/scanSmoke.mjs [points, millions = 8] [splats, thousands = 400] [outDir]     (run `npm run build:player` first)
 //   SMOKE_BACKEND=webgl2|webgpu   the graphics API to run on (default: the engine's)
 //   SMOKE_SPLAT_SORT=worker       sort the splats in the worker even where the GPU could (to compare the two)
 //
-// Exits 1 if a scan did not load, drew nothing, went over its point budget, or the whole of game.bin was read.
+// Exits 1 if a scan did not load, drew nothing, went over its point budget, or the whole of data.bin was read.
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { closeSync, existsSync, mkdirSync, openSync, readSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -35,10 +35,10 @@ console.log(JSON.stringify(JSON.parse(made[1]), null, 1));
 
 // A static server that reads only the range asked for, as a real host does.
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf' };
-const game = path.join(out, 'game');
+const app = path.join(out, 'app');
 const server = createServer((req, res) => {
-  const file = path.join(game, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html');
-  if (!file.startsWith(game) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
+  const file = path.join(app, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html');
+  if (!file.startsWith(app) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
   const size = statSync(file).size, range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
   const headers = { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
   if (!range) { res.writeHead(200, { ...headers, 'Content-Length': size }).end(readFileSync(file)); return; }
@@ -114,7 +114,7 @@ app.whenReady().then(async () => {
     await sleep(1500);
     const frames = JSON.parse(await run('new Promise(res => { const t = []; let last = performance.now(); const f = now => { t.push(now - last); last = now; t.length < 90 ? requestAnimationFrame(f) : res(JSON.stringify(t.slice(1))); }; requestAnimationFrame(f); })'));
     frames.sort((a, b) => a - b);
-    const stats = JSON.parse(await run('JSON.stringify({ ...window.SCAN_STATS, read: window.CLEO_GAME_SOURCE })'));
+    const stats = JSON.parse(await run('JSON.stringify({ ...window.SCAN_STATS, read: window.CLEO_DATA_BIN })'));
     const image = await win.webContents.capturePage();
     fs.writeFileSync(path.join(SHOTS, view.name + '.png'), image.toPNG());
     report.views.push({ name: view.name, streamS, frameMs: +frames[frames.length >> 1].toFixed(1), worstMs: +frames[frames.length - 1].toFixed(1), ...stats });
@@ -133,7 +133,7 @@ server.close();
 const report = JSON.parse(readFileSync(path.join(out, 'report.json'), 'utf8'));
 if (!report || report.error || report.views.length < VIEWS.length) { console.error('FAIL', report?.error ?? (report ? `the application stopped after ${report.views.length} of ${VIEWS.length} views` : 'no report'), '\n' + (report?.log ?? []).join('\n')); process.exit(1); }
 for (const v of report.views)
-  console.log(`${v.name.padEnd(12)} ${String(v.frameMs).padStart(5)} ms (worst ${v.worstMs})  points ${v.drawn} in ${v.nodes} nodes, ${v.loaded} read, settled in ${v.streamS.toFixed(1)} s  splats ${v.splats} in ${v.splatNodes} nodes (${v.splatsLoaded} read, sorted by the ${v.sortedBy}; ${v.reads} reads, ${v.evictions} let go, held ${v.held} of ${v.capacity}, want ${v.want}, keep ${v.keep})  game.bin ${(v.read.bytesRead / 1e6).toFixed(0)} of ${(v.read.size / 1e6).toFixed(0)} MB`);
+  console.log(`${v.name.padEnd(12)} ${String(v.frameMs).padStart(5)} ms (worst ${v.worstMs})  points ${v.drawn} in ${v.nodes} nodes, ${v.loaded} read, settled in ${v.streamS.toFixed(1)} s  splats ${v.splats} in ${v.splatNodes} nodes (${v.splatsLoaded} read, sorted by the ${v.sortedBy}; ${v.reads} reads, ${v.evictions} let go, held ${v.held} of ${v.capacity}, want ${v.want}, keep ${v.keep})  data.bin ${(v.read.bytesRead / 1e6).toFixed(0)} of ${(v.read.size / 1e6).toFixed(0)} MB`);
 if (report.log.length) console.log('log:\n' + report.log.join('\n'));
 const site = report.views.filter(v => v.name.startsWith('site')), last = report.views.at(-1);
 const room = report.views.filter(v => v.name.startsWith('room')), roomNear = room.find(v => v.name === 'room-front'), roomFar = room.find(v => v.name === 'room-far');
@@ -143,7 +143,7 @@ const checks = [
   ['closer views drew finer nodes', new Set(site.map(v => v.nodes)).size > 1, site.map(v => v.nodes)],
   ['every capture view drew splats', room.every(v => v.splats > 0), room.map(v => v.splats)],
   ['the far view drew a coarser level', Number(splats) < 40 || roomFar.splats < roomNear.splats, [roomNear.splats, roomFar.splats]],
-  ['only part of game.bin was read', Number(points) < 4 || last.read.bytesRead < last.read.size * 0.95, last.read],
+  ['only part of data.bin was read', Number(points) < 4 || last.read.bytesRead < last.read.size * 0.95, last.read],
 ];
 let failed = 0;
 for (const [name, ok, value] of checks) { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(value)}`); }

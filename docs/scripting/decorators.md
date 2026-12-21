@@ -100,7 +100,7 @@ while the application is paused. They need no timer of your own: no `heldSeconds
 ## Events and timers
 
 ```ts
-@onEvent('PlayerDied') died(info) { … }        // GameEvents.emit('PlayerDied', info) anywhere
+@onEvent('PlayerDied') died(info) { … }        // AppEvents.emit('PlayerDied', info) anywhere
 @eventListener('Shot') shot(result) { … }      // a 'Shot' dispatched at this node or beneath it
 @eventDispatch('Shot') fire() { return hit }   // each call sends 'Shot' with what it returned
 @eventListener('animation:footstep') step(i) { … } // a marker on a clip this character's animator plays
@@ -111,7 +111,7 @@ while the application is paused. They need no timer of your own: no `heldSeconds
 @animTrigger('Jump') jump() { … }              // each call fires the animator's Jump trigger
 @animAction('Wave') wave() { … }               // each call plays the Wave one-shot
 @animParam('Moving') moving = false            // each new value goes to the animator's Moving
-@every(0.5) think() { … }                      // every half second of unpaused game time
+@every(0.5) think() { … }                      // every half second of unpaused application time
 ```
 
 `@onEvent` hears an event sent anywhere on its channel. `@eventListener` hears only what is dispatched
@@ -122,8 +122,8 @@ and Dialogue nodes and the animators fire on their own channels, so the same two
 [Events](events.md) explains channels, how an event travels through the tree, and sync, async and
 deferred delivery.
 
-`GameEvents` is the `game` channel in its original one-payload form: `GameEvents.emit(name, payload)`,
-`GameEvents.on(name, fn)` (returns the function that stops listening) and `GameEvents.off(name, fn)`.
+`AppEvents` is the `app` channel in its original one-payload form: `AppEvents.emit(name, payload)`,
+`AppEvents.on(name, fn)` (returns the function that stops listening) and `AppEvents.off(name, fn)`.
 `Events` is the full one.
 
 All of them run **while the node is awake**: they start when it spawns and stop when it despawns or is
@@ -174,7 +174,7 @@ node, not overridden by templates.
 
 | Decorator | Same as the doc tag | Meaning |
 |---|---|---|
-| `@save` | `/** @save */` | The field is kept by saves (see [Saving and loading](save-game.md)). |
+| `@save` | `/** @save */` | The field is kept by saves (see [Saving and loading](saves.md)). |
 | `@options('list')` | `/** @options list */` | A string field picked from the entries of the public `string[]` field `list`. |
 
 ```ts

@@ -5,14 +5,14 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { Data, Logger, type UIButtonNode } from 'cleo'
-import { openProject, type TestGame } from 'cleo/testing'
+import { openProject, type TestApp } from 'cleo/testing'
 import { dataReady, exampleScript } from '@tools/exampleKit/testKit'
 
 const urlsIn = (source: string) => [...source.matchAll(/url: '([^']+)'/g)].map(m => m[1])
 const DATASETS = dataReady() ? exampleScript('/Viewer/Scripts/Datasets.script') : ''
 
 describe.skipIf(!dataReady())('the scenes that load their data from an address', { timeout: 300_000 }, () => {
-  let game: TestGame | null = null
+  let game: TestApp | null = null
   let errors: string[] = []
   let spy: ReturnType<typeof vi.spyOn>
   const asked: string[] = []

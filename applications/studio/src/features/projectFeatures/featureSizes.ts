@@ -34,7 +34,7 @@ export function featureSizesFrom(build: PlayerBuild): FeatureSizes | null {
     // Its code: the player part of its own (src/modules/<id>), whatever the graphics API. A chunk two parts share
     // counts in both.
     // UI also brings the UI layer that draws it (React and src/player/uiHost.tsx).
-    const code = (build.features[f.id]?.bytes ?? 0) + (f.id === 'gameUi' ? build.features['ui-host']?.bytes ?? 0 : 0)
+    const code = (build.features[f.id]?.bytes ?? 0) + (f.id === 'ui' ? build.features['ui-host']?.bytes ?? 0 : 0)
     byFeature[f.id] = { all: all + code, webgpuOnly: all - glsl + code }
   }
   let coreAll = build.coreBytes, coreGlsl = 0, glsl = 0
@@ -55,7 +55,7 @@ export function featureSizesFrom(build: PlayerBuild): FeatureSizes | null {
 
 /**
  * About how much engine an application with these features downloads: the core, each feature on, the physics backend.
- * Its own data (game.bin: scenes, meshes, textures) and the shader variants it draws with come on top.
+ * Its own data (data.bin: scenes, meshes, textures) and the shader variants it draws with come on top.
  */
 export function engineEstimate(sizes: FeatureSizes, enabled: ReadonlySet<string>, webgl2: boolean, backend: string): number {
   const pick = (s: { all: number; webgpuOnly: number }) => webgl2 ? s.all : s.webgpuOnly

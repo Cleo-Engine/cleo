@@ -1,4 +1,4 @@
-// An application's shared animation clips as publish ships them (game.bin `animations`, `modelAnimations`, `retargets`)
+// An application's shared animation clips as publish ships them (data.bin `animations`, `modelAnimations`, `retargets`)
 // and as the player reads them back (player/animations.ts). Its own module, free of editor state, so the NetSync
 // host can build an application from an example folder with the same rules.
 

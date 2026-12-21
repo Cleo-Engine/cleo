@@ -40,7 +40,7 @@ export interface SequencePlayerHost {
     readonly scene: any | null;
     /** Roots for property tracks with a `target`. */
     readonly renderer?: any | null;
-    readonly game?: any | null;
+    readonly app?: any | null;
     /**
      * Whether the camera cut takes the scene's camera (pins it and switches it on). False while Studio
      * previews: the viewport keeps Studio's camera, and the shot is only reported in `shotCamera`.
@@ -365,7 +365,7 @@ export class SequencePlayer {
 
     private _propertyRoot(track: PropertyTrack): unknown {
         if (track.target === 'renderer') return this._host.renderer ?? null;
-        if (track.target === 'game') return this._host.game ?? null;
+        if (track.target === 'app') return this._host.app ?? null;
         return this._host.resolveSlot(track.slot!);
     }
 

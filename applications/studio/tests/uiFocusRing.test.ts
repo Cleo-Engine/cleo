@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Scene, UIRootNode, UIButtonNode, UITextInputNode, UISliderNode } from 'cleo'
 import type { UINode } from 'cleo'
-import { buttonOverlay } from '../src/features/gameUi/uiTypes'
-import { FOCUS_RING, syncUI, type UIBinding, type UIRegistry } from '../src/features/gameUi/uiSync'
+import { buttonOverlay } from '../src/features/ui/uiTypes'
+import { FOCUS_RING, syncUI, type UIBinding, type UIRegistry } from '../src/features/ui/uiSync'
 
 // While the application runs, the element holding the focus gets a ring, the page's own focus follows it (once per
 // change, never every frame), and each widget says what it is to assistive tech. In Studio's editor none of that is
@@ -47,7 +47,7 @@ function menu() {
   return { scene, root, play, quit }
 }
 
-describe('the focus while the game runs', () => {
+describe('the focus while the application runs', () => {
   it('rings the focused element, lights a focused button, and moves the page focus to it once', () => {
     const { play } = menu()
     const { box, sync } = bind(play)
@@ -122,7 +122,7 @@ describe('in Studio\'s editor', () => {
 })
 
 describe('the UI layer', () => {
-  const layer = readFileSync(resolve(__dirname, '../src/features/gameUi/UILayer.tsx'), 'utf8')
+  const layer = readFileSync(resolve(__dirname, '../src/features/ui/UILayer.tsx'), 'utf8')
 
   it('moves Tab through a navigated menu and keeps it there', () => {
     expect(layer).toContain('onKeyDown={handleKeyDown}')

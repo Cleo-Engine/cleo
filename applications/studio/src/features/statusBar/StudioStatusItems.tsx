@@ -72,7 +72,7 @@ export function SaveStatus() {
 
 // --- Play ----------------------------------------------------------------------------------------------
 
-/** The game Studio runs: Playing, Simulating or Paused in the viewport (with its time scale), or in its own window. */
+/** The application Studio runs: Playing, Simulating or Paused in the viewport (with its time scale), or in its own window. */
 export function PlayStatus() {
   const { isPlayMode, isSimulating } = usePlayback()
   const { instance, eventEmitter } = useEngineHost()

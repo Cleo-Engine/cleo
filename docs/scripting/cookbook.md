@@ -33,7 +33,7 @@ path).
   `other.isInGroup('player')`; `this.scene.nodesInGroup('enemies')` finds them all.
 - **Talking between scripts:** a direct call through a typed field when one thing drives another; an event
   dispatched at a node (it bubbles to its ancestors) for "something happened here"; an event on a channel
-  (`Events.emit('game:Scored', 10)`, heard by `@onEvent('game:Scored')`) for the whole application. See
+  (`Events.emit('app:Scored', 10)`, heard by `@onEvent('app:Scored')`) for the whole application. See
   [Events](events.md).
 
 ## Start a game mode from a prefab
@@ -182,7 +182,7 @@ export default class CollectibleNode extends TriggerNode {
     if (this.taken || !other.isInGroup('player')) return
     this.taken = true
     this.give(other)
-    Events.emit('game:Collected', this.name)
+    Events.emit('app:Collected', this.name)
     this.despawn()
   }
 
@@ -200,7 +200,7 @@ import CollectibleNode from '@/Props/Collectible/Scripts/Collectible'
 /** A gem: worth points. */
 export default class GemNode extends CollectibleNode {
   @attribute points = 10
-  protected give(_taker: Node) { Events.emit('game:Scored', this.points) }
+  protected give(_taker: Node) { Events.emit('app:Scored', this.points) }
 }
 ```
 
@@ -213,15 +213,15 @@ The score is kept by one node and shown by another; neither knows the gems.
 import { Node, Events } from 'cleo'
 import { onEvent, save } from 'cleo/decorators'
 
-/** The score: kept in saves, and announced on the game channel whenever it changes. */
+/** The score: kept in saves, and announced on the app channel whenever it changes. */
 export default class ScoreKeeperNode extends Node {
   @save score = 0
 
-  onStart() { Events.emit('game:ScoreChanged', this.score) }
+  onStart() { Events.emit('app:ScoreChanged', this.score) }
 
-  @onEvent('game:Scored') add(points: number) {
+  @onEvent('app:Scored') add(points: number) {
     this.score += points
-    Events.emit('game:ScoreChanged', this.score)
+    Events.emit('app:ScoreChanged', this.score)
   }
 }
 ```
@@ -234,7 +234,7 @@ import { attribute, onEvent } from 'cleo/decorators'
 /** A HUD line showing the score. */
 export default class ScoreTextNode extends UITextNode {
   @attribute label = 'Score'
-  @onEvent('game:ScoreChanged') show(score: number) { this.text = `${this.label}: ${score}` }
+  @onEvent('app:ScoreChanged') show(score: number) { this.text = `${this.label}: ${score}` }
 }
 ```
 
@@ -317,23 +317,23 @@ export default class PressurePlateNode extends TriggerNode {
 
 ```ts
 // @/Props/Checkpoint/Scripts/Checkpoint
-import { Node, TriggerNode, SaveGame, Logger } from 'cleo'
+import { Node, TriggerNode, Saves, Logger } from 'cleo'
 
-/** Saves the game when the player reaches it (fields marked @save, and SaveGame values, go in the save). */
+/** Saves the game when the player reaches it (fields marked @save, and Saves values, go in the save). */
 export default class CheckpointNode extends TriggerNode {
   private reached = false
 
   async onTriggerEnter(other: Node) {
     if (this.reached || !other.isInGroup('player')) return
     this.reached = true
-    SaveGame.set('checkpoint', this.name)
-    await SaveGame.save('auto')
+    Saves.set('checkpoint', this.name)
+    await Saves.save('auto')
     Logger.log(`Checkpoint ${this.name} saved`)
   }
 }
 ```
 
-`SaveGame.load('auto')` brings it back, from a menu's Continue button. [Saving and loading](save-game.md) has the
+`Saves.load('auto')` brings it back, from a menu's Continue button. [Saving and loading](saves.md) has the
 rest.
 
 ## Scene flow
@@ -406,7 +406,7 @@ export default class EnemyNode extends Node {
   @attribute reward = 10
 
   @eventListener('Died') died() {
-    Events.emit('game:Scored', this.reward)
+    Events.emit('app:Scored', this.reward)
     this.after(1, () => this.despawn())
   }
 }

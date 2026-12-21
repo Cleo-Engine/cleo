@@ -142,7 +142,7 @@ describe('the precipitation system', () => {
         }
     });
 
-    it('ships its programs with a published game whose weather makes it fall', () => {
+    it('ships its programs with a published application whose weather makes it fall', () => {
         const use = createProgramUsage();
         usageFromSceneJson({ type: 'node', children: [
             { type: 'weather', weather: { precipitation: 'rain', precipitationRate: 0.6 } },

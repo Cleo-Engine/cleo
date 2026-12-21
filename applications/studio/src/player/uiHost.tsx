@@ -1,6 +1,6 @@
 import ReactDOM from 'react-dom/client';
 import { featureFactory, type Scene } from 'cleo';
-import UILayer from '../features/gameUi/UILayer';
+import UILayer from '../features/ui/UILayer';
 
 // The application's UI layer (its UI nodes, drawn as DOM over the canvas), a part of the published player of its own
 // (vite.player.config.ts `ui-host`): React and the UI layer ship only with an application built with the UI feature.

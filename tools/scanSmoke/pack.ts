@@ -8,7 +8,7 @@
 // Run through vite-node with Studio's vitest config (its aliases): see scanSmoke.mjs.
 import { closeSync, existsSync, mkdirSync, openAsBlob, openSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
-import { packGameBinForPlay } from '../../applications/studio/src/features/publish/pack';
+import { packDataBinForPlay } from '../../applications/studio/src/features/publish/pack';
 import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/studio/src/features/publish/playerManifest';
 import { selectShaders } from '../../applications/studio/src/features/publish/shaderSelection';
 import { probeScan } from '../../applications/studio/src/utils/scans/probe';
@@ -21,7 +21,7 @@ import { Geometry } from '../../src/core/geometry';
 import { Material } from '../../src/graphics/material';
 import { serializeGeometry } from '../../src/graphics/model';
 import { SH_C0 } from '../../src/splats/sh';
-import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage } from '../../src/core/screens/cleoPage';
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillAppPage } from '../../src/core/screens/cleoPage';
 
 const ROOT = path.resolve(__dirname, '../..');
 const PLAYER = path.join(ROOT, 'applications/studio/public/player');
@@ -162,7 +162,7 @@ const DRIVER = `function(__cleoImport, __cleoExports) {
   };
 }`;
 
-/** Write the game into `out/game`; `points` in millions, `splats` in thousands. Returns what it made. */
+/** Write the application into `out/app`; `points` in millions, `splats` in thousands. Returns what it made. */
 export async function writeScanSmoke(out: string, points: number, splats: number, backend?: 'webgl2' | 'webgpu') {
     mkdirSync(out, { recursive: true });
     const timings: Record<string, number> = {};
@@ -186,7 +186,7 @@ export async function writeScanSmoke(out: string, points: number, splats: number
 
     const build: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'));
     const library = JSON.parse(readFileSync(path.join(PLAYER, build.shaders!.file), 'utf8')).modules;
-    const dir = path.join(out, 'game');
+    const dir = path.join(out, 'app');
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const model = (material: any, geometry = Geometry.Cube(1, 1, 1)) => ({ geometry: serializeGeometry(geometry), material: material.serialize() });
@@ -223,20 +223,20 @@ export async function writeScanSmoke(out: string, points: number, splats: number
         mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
         writeFileSync(path.join(dir, f), readFileSync(path.join(PLAYER, f)));
     }
-    writeFileSync(path.join(dir, 'index.html'), fillGamePage(withModulePreloads(readFileSync(path.join(PLAYER, 'index.html'), 'utf8'), build, files), { name: 'Scan Smoke', version: '1.0.0' }));
+    writeFileSync(path.join(dir, 'index.html'), fillAppPage(withModulePreloads(readFileSync(path.join(PLAYER, 'index.html'), 'utf8'), build, files), { name: 'Scan Smoke', version: '1.0.0' }));
     mkdirSync(path.join(dir, 'cleo'), { recursive: true });
     writeFileSync(path.join(dir, CLEO_LOGO_FILES.logo), readFileSync(path.join(BRAND, 'logo.png')));
     writeFileSync(path.join(dir, CLEO_LOGO_FILES.logoPixels), readFileSync(path.join(BRAND, 'logo-pixel.png')));
     writeFileSync(path.join(dir, CLEO_BRAND_FONT.font), readFileSync(path.join(BRAND, 'outfit.ttf')));
-    const packed = await timed('pack', () => packGameBinForPlay(data));
-    writeFileSync(path.join(dir, 'game.bin'), new Uint8Array(packed.buffer));
-    writeFileSync(path.join(dir, 'game.scripts.js'), `window.CLEO_GAME_SCRIPTS = { driver: ${DRIVER} };\nwindow.CLEO_GAME_MODULES = {};\n`);
+    const packed = await timed('pack', () => packDataBinForPlay(data));
+    writeFileSync(path.join(dir, 'data.bin'), new Uint8Array(packed.buffer));
+    writeFileSync(path.join(dir, 'app.scripts.js'), `window.CLEO_APP_SCRIPTS = { driver: ${DRIVER} };\nwindow.CLEO_APP_MODULES = {};\n`);
     const header = site.header;
     return {
         survey: { count: siteProbe.count, fileMB: Math.round(statSync(las).size / 1e6), origin: header.origin, up: siteProbe.defaultUp, nodes: header.nodes.count.length,
                   largest: Math.max(...header.nodes.count), storedMB: Math.round(site.blob.size / 1e6), classes: header.classes, checks: scanChecks(siteProbe, siteChoice) },
         capture: { count: room.header.count, degree: room.header.shDegree, up: roomProbe.defaultUp, storedMB: Math.round(room.blob.size / 1e6), checks: scanChecks(roomProbe, roomChoice) },
-        gameMB: Math.round(packed.buffer.byteLength / 1e6), timings, peakMB: Math.round(process.memoryUsage().rss / 1e6),
+        dataMB: Math.round(packed.buffer.byteLength / 1e6), timings, peakMB: Math.round(process.memoryUsage().rss / 1e6),
     };
 }
 

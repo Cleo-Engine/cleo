@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { packGameBin } from '../src/features/publish/pack'
-import { unpackGameBin, inflateSceneGeometry, readGameHeader, readChunkSet, collectSceneRefs } from '../src/player/unpack'
-import { bufferSource } from '../src/player/gameSource'
+import { packDataBin } from '../src/features/publish/pack'
+import { unpackDataBin, inflateSceneGeometry, readDataHeader, readChunkSet, collectSceneRefs } from '../src/player/unpack'
+import { bufferSource } from '../src/player/dataBinSource'
 import { elementModelDataOf } from '../src/features/elements/useIfcImport'
 import type { IfcReadResult } from '../src/utils/ifcRead'
 
-// An Element Model in a published application: its batches' geometry interned into game.bin's geometry table like any
+// An Element Model in a published application: its batches' geometry interned into data.bin's geometry table like any
 // model's (pack.ts), and put back by the player (unpack.ts), its element table and ranges riding as they went in.
 
 const read = (): IfcReadResult => ({
@@ -19,7 +19,7 @@ const read = (): IfcReadResult => ({
   triangles: 3,
 })
 
-const gameWith = (children: any[]) => ({
+const appWith = (children: any[]) => ({
   version: 2, entry: 'main',
   scenes: { main: { name: 'Main', scene: { name: 'root', children } } },
   config: { graphics: { clearColor: [0, 0, 0, 1] } },
@@ -28,7 +28,7 @@ const gameWith = (children: any[]) => ({
 
 const elementNode = () => ({ type: 'elementModel', name: 'Plant', id: 'plant', children: [], elementModel: elementModelDataOf(read(), 'plant.ifc') })
 
-describe('an Element Model in game.bin', () => {
+describe('an Element Model in data.bin', () => {
   it('makes a model of each batch, the glass one transparent', () => {
     const data = elementModelDataOf(read(), 'plant.ifc')
     expect(data.models).toHaveLength(2)
@@ -40,13 +40,13 @@ describe('an Element Model in game.bin', () => {
     const live = elementNode()
     const data = live.elementModel
     const before = data.models[0].geometry
-    const game = unpackGameBin(packGameBin(gameWith([live])).buffer)
-    expect(JSON.stringify(game.manifest.scenes).includes('"positions"')).toBe(false)
+    const app = unpackDataBin(packDataBin(appWith([live])).buffer)
+    expect(JSON.stringify(app.manifest.scenes).includes('"positions"')).toBe(false)
     // The data it was given keeps its geometry (the node serializes it by reference): the packer interns a copy.
     expect(data.models[0].geometry).toBe(before)
 
-    const scene = game.manifest.scenes.main.scene as any
-    inflateSceneGeometry(scene, game)
+    const scene = app.manifest.scenes.main.scene as any
+    inflateSceneGeometry(scene, app)
     const em = scene.children[0].elementModel
     expect(Array.from(em.models[0].geometry.positions)).toEqual(Array.from(read().batches[0].positions))
     expect(Array.from(em.models[1].geometry.indices)).toEqual([0, 1, 2])
@@ -56,11 +56,11 @@ describe('an Element Model in game.bin', () => {
   })
 
   it('names its chunks among the scene\'s, so a game read by range inflates it', async () => {
-    const source = bufferSource(packGameBin(gameWith([elementNode()])).buffer)
-    const header = await readGameHeader(source)
+    const source = bufferSource(packDataBin(appWith([elementNode()])).buffer)
+    const header = await readDataHeader(source)
     const scene = header.manifest.scenes.main.scene as any
-    const game = await readChunkSet(source, header, collectSceneRefs(scene, header.manifest))
-    inflateSceneGeometry(scene, game)
+    const app = await readChunkSet(source, header, collectSceneRefs(scene, header.manifest))
+    inflateSceneGeometry(scene, app)
     expect(scene.children[0].elementModel.models[0].geometry.positions.length).toBe(18)
   })
 })

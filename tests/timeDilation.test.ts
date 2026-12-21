@@ -6,9 +6,9 @@ import { TimeDilation } from '../src/core/timeDilation';
 
 /** Run `frames` frames of `dt` real seconds; the application time they add up to. */
 function run(d: TimeDilation, frames: number, dt = 1 / 60): number {
-    let game = 0;
-    for (let i = 0; i < frames; i++) game += dt * d.update(dt);
-    return game;
+    let app = 0;
+    for (let i = 0; i < frames; i++) app += dt * d.update(dt);
+    return app;
 }
 
 describe('time dilation', () => {

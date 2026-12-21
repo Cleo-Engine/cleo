@@ -5,7 +5,7 @@ import {
   addChildRefusal, copyAround, copyIdsDerived, copyLockApplies, hasEditableChildren, isLockedInCopy, isTemplateNode, lockedCopiesAround, pickTarget,
   restructureRefusal, setEditableChildren, EDITABLE_CHILDREN_VAR,
 } from '../src/utils/copyEditing'
-import { buildGameData } from '../src/features/publish/buildGameData'
+import { buildAppData } from '../src/features/publish/buildAppData'
 import { compactSceneJson, expandSceneJson, isCopyStub } from '../src/utils/templateInstances'
 import { CopyBases } from '../src/utils/templateBase'
 import { parseCopy } from '../src/utils/copyCapture'
@@ -134,7 +134,7 @@ describe('an edited copy, saved and read back', () => {
       pole.setPosition([0, 3, 0])
       pole.addChild(new Node('Sticker', 'node', 'my-sticker'))
 
-      const saved = await buildGameData({ scene, scripts, useCache: true })
+      const saved = await buildAppData({ scene, scripts, useCache: true })
       const result = await compactSceneJson(saved.scene, new CopyBases({ libs: libs(lamp()) }).baseFor)
       expect(result.stubs).toBe(1)
       const stub = saved.scene.children.find(isCopyStub)

@@ -12,7 +12,7 @@ import { isUnder } from './vfs'
 // same rules.
 
 /** The application's root. */
-export const GAME_ROOT = '/'
+export const APP_ROOT = '/'
 
 /** A root's display name: '/Poly Haven' -> 'Poly Haven'. */
 export const rootName = (root: string): string => root.slice(1)
@@ -38,7 +38,7 @@ export function externalRootOf(path: string, roots: readonly string[]): string |
   return roots.find(root => isUnder(path, root)) ?? null
 }
 
-export const isGamePath = (path: string, roots: readonly string[]): boolean => !externalRootOf(path, roots)
+export const isAppPath = (path: string, roots: readonly string[]): boolean => !externalRootOf(path, roots)
 
 /** What an external root holds, for the explanations below. */
 function holds(root: string): string {
@@ -54,7 +54,7 @@ const closedRoot = (verb: string, root: string): string =>
  * anything into an external root -- from the application, from another root, or within the same one.
  */
 export function moveRefusal(from: string, to: string, roots: readonly string[]): string | null {
-  if (from === GAME_ROOT || roots.includes(from)) return `${from === GAME_ROOT ? 'The root' : rootName(from)} stays where it is: move what is inside it.`
+  if (from === APP_ROOT || roots.includes(from)) return `${from === APP_ROOT ? 'The root' : rootName(from)} stays where it is: move what is inside it.`
   const into = externalRootOf(to, roots)
   return into ? closedRoot('moved', into) : null
 }
@@ -84,7 +84,7 @@ export const creatorManaged = (what: string): string =>
  * sit outside /Creator once moved into the application's folders. Poly Haven's downloads can be renamed.
  */
 export function renameRefusal(path: string, roots: readonly string[], linked = false): string | null {
-  if (path === GAME_ROOT) return 'The root keeps its name.'
+  if (path === APP_ROOT) return 'The root keeps its name.'
   if (roots.includes(path)) return `${rootName(path)} keeps its name.`
   if (isUnder(path, CREATOR_ROOT) || linked) return creatorManaged('Renaming')
   return null
@@ -95,13 +95,13 @@ export function renameRefusal(path: string, roots: readonly string[], linked = f
  * The roots stay (empty or not); what Poly Haven downloaded can be deleted.
  */
 export function deleteRefusal(paths: readonly string[], roots: readonly string[], linkedUnder: (path: string) => boolean): string | null {
-  const root = paths.find(p => p === GAME_ROOT || roots.includes(p))
-  if (root) return `${root === GAME_ROOT ? 'The root' : rootName(root)} stays: delete what is inside it.`
+  const root = paths.find(p => p === APP_ROOT || roots.includes(p))
+  if (root) return `${root === APP_ROOT ? 'The root' : rootName(root)} stays: delete what is inside it.`
   if (paths.some(p => isUnder(p, CREATOR_ROOT) || linkedUnder(p))) return creatorManaged('Deleting')
   return null
 }
 
 /** Where assets created while browsing `folder` land: there, unless it is inside an external root. */
 export function landingFolderFor(folder: string, roots: readonly string[]): string {
-  return isGamePath(folder, roots) ? folder : GAME_ROOT
+  return isAppPath(folder, roots) ? folder : APP_ROOT
 }

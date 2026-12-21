@@ -1,6 +1,6 @@
 # System requirements
 
-What it takes to run Cleo on every platform: the engine, Cleo Studio, Cleo Creator, a published game (and what a
+What it takes to run Cleo on every platform: the engine, Cleo Studio, Cleo Creator, a published application (and what a
 minimum-spec game needs), the multiplayer host, the Companion, and a development checkout.
 
 Each section tells apart three kinds of statement:
@@ -48,7 +48,7 @@ floating-point render targets**, or **WebGPU**. See [Graphics](#2-graphics-what-
 ## 2. Graphics: what every part needs
 
 The engine draws with **WebGPU** or **WebGL 2**, and everything Cleo makes runs on the engine: Studio, the Creator and
-every published game.
+every published application.
 
 ### Required
 
@@ -74,18 +74,18 @@ every published game.
 | **Foliage culling** | On the GPU | On the CPU |
 | **Creator: erosion, fluids, liquids** | Compute shaders | The same method on the CPU, in a worker: slower |
 | **Shader compiles on Windows** | DXC, through Direct3D 12 | ANGLE, through Direct3D 11 |
-| **Compressed textures** (a published game's, when it has them) | `texture-compression-bc`, `-etc2` and `-astc`, as the adapter offers | `WEBGL_compressed_texture_s3tc`, `EXT_texture_compression_bptc` and `_rgtc`, `WEBGL_compressed_texture_etc` and `_astc`, as present |
+| **Compressed textures** (a published application's, when it has them) | `texture-compression-bc`, `-etc2` and `-astc`, as the adapter offers | `WEBGL_compressed_texture_s3tc`, `EXT_texture_compression_bptc` and `_rgtc`, `WEBGL_compressed_texture_etc` and `_astc`, as present |
 | **Optional extras** | `float32-filterable`, `timestamp-query`, `depth32float-stencil8` when the adapter has them | `OES_texture_float_linear`, anisotropic filtering, GPU timers and parallel shader compiles when present |
 
 - **Without float filtering** (WebGL 2 with no `OES_texture_float_linear`, common on phones), the HDR buffers become
   8-bit. The game still runs, but bloom and tonemapping lose their headroom (light is clipped to 0–1).
-- **Compressed textures are never required.** A published game ships its textures as KTX2 (Basis Universal) and
+- **Compressed textures are never required.** A published application ships its textures as KTX2 (Basis Universal) and
   converts each on load to a format the GPU samples, trying ASTC, BC7, ETC2, then BC1/BC3 (BC first on Linux).
   Desktops have BC, phones and Apple GPUs ASTC or ETC2. A GPU with none of these gets RGBA8, uncompressed, as every
   texture was before: the game draws the same, with 4 to 8 times the texture memory.
 - **Which API runs first:** Studio and the Creator start on WebGL 2 until you choose WebGPU (in Studio: Options ▸
   Engine ▸ Renderer ▸ Graphics API; the Creator has its own switch). The choice belongs to the machine (each
-  website, or the desktop app) and takes effect on the next reload. A published game uses the API its project
+  website, or the desktop app) and takes effect on the next reload. A published application uses the API its project
   picked.
 
 ### Per platform
@@ -101,7 +101,7 @@ every published game.
 
 ## 3. Cleo Engine
 
-The engine (`src/`) is the runtime inside Studio, the Creator and every published game. It has no requirements of its
+The engine (`src/`) is the runtime inside Studio, the Creator and every published application. It has no requirements of its
 own beyond these:
 
 - **Graphics:** see [section 2](#2-graphics-what-every-part-needs).
@@ -115,9 +115,9 @@ own beyond these:
   it they come back as messages, which work the same, a little later.
 - **Memory:**
   - Jolt's WebAssembly heap is a fixed 128 MB, at most 16,384 bodies. A 2 km landscape scene uses about 36 MB of it.
-  - Studio's textures, and a published game's left as images (UI images, the splash, colour-grading LUTs, any set to
+  - Studio's textures, and a published application's left as images (UI images, the splash, colour-grading LUTs, any set to
     Compression Off), are uploaded uncompressed: width × height × 4 bytes, plus a third for their mipmaps.
-  - A published game's other textures are block-compressed on the GPU: 1 byte a texel (BC7, ASTC 4×4) or half a byte
+  - A published application's other textures are block-compressed on the GPU: 1 byte a texel (BC7, ASTC 4×4) or half a byte
     (BC1, ETC2 RGB), plus a third for the mipmaps. They are streamed under a budget of 512 MB on desktops and 192 MB
     on phones and tablets (Renderer ▸ Texture budget), each read at the size it is drawn on screen.
   - Converting them takes a worker or two running the Basis Universal transcoder (about 1.5 MB, downloaded only by a
@@ -228,13 +228,13 @@ The procedural asset tool (World Creator and FX Creator).
 | **Phones and tablets** | A mobile browser with WebGL 2 float render targets, or WebGPU. On-screen controls appear when the device reports touch. | — |
 | **Graphics** | [Section 2](#2-graphics-what-every-part-needs) | [Section 2](#2-graphics-what-every-part-needs). On Windows, WebGPU shaders compile with DXC, which ships with the game. |
 
-- **A game marked WebGPU-only** (Options ▸ Project ▸ Published game ▸ *WebGL 2 fallback* off) needs WebGPU. Without
+- **A game marked WebGPU-only** (Options ▸ Project ▸ Publishing ▸ *WebGL 2 fallback* off) needs WebGPU. Without
   it the game shows *"This game needs WebGPU…"*. With the fallback on (the default), it runs on WebGL 2 instead.
 - **Hosting a web game:**
   - Serve it over HTTP. Opened from disk (`file://`) it explains that it can't run.
   - Use HTTPS (or `localhost`) for WebGPU.
   - The cross-origin isolation headers in the `_headers` file publish writes are optional.
-  - Range requests are optional. With them, a game reads only what it needs of its data (`game.bin` and the
+  - Range requests are optional. With them, a game reads only what it needs of its data (`data.bin` and the
     pack files in `packs/`): each scene's meshes, textures and sounds as it loads, each compressed texture's small
     levels at start-up and its larger ones as they are needed. Without them it reads each pack file whole, the first
     time something in it is needed.

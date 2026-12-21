@@ -15,7 +15,7 @@ export interface FeatureUse {
 /** Uses by feature id; a feature nothing uses is absent. */
 export type FeatureUsage = Map<string, FeatureUse[]>;
 
-/** The parts of an application the scan reads: what buildMultiSceneGameData produces, scripts still on their nodes. */
+/** The parts of an application the scan reads: what buildMultiSceneAppData produces, scripts still on their nodes. */
 export interface UsageSource {
   /** `dimension`: a 2D scene draws through the flat 2D frame, which runs none of the 3D render settings. */
   scenes: Record<string, { name: string; scene: any; render?: any; dimension?: '2D' | '3D' }>;
@@ -84,8 +84,8 @@ function scriptUses(source: string): { feature: FeatureDef; name: string }[] {
   return out
 }
 
-/** Every use of a feature in `game`. */
-export function featureUsage(game: UsageSource): FeatureUsage {
+/** Every use of a feature in `app`. */
+export function featureUsage(app: UsageSource): FeatureUsage {
   const usage: FeatureUsage = new Map()
   const add = (f: FeatureDef, where: string, what: string) => {
     let list = usage.get(f.id)
@@ -125,16 +125,16 @@ export function featureUsage(game: UsageSource): FeatureUsage {
     }
   }
 
-  for (const entry of Object.values(game.scenes ?? {})) {
+  for (const entry of Object.values(app.scenes ?? {})) {
     const dimension = entry.dimension ?? (entry.scene?.dimension === '2D' ? '2D' : undefined)
     walk(entry.scene, p => p ? `${entry.name} ▸ ${p}` : entry.name, [], dimension, true)
     settings(entry.render, `${entry.name} render settings`, dimension)
   }
   // A template can land in a scene of either dimension: its triggers are not counted as 2D areas.
-  for (const t of game.templates ?? []) walk(t.node, p => `template ${t.name ?? p}${t.name && p && p !== t.name ? ' ▸ ' + p : ''}`, [], undefined)
-  for (const [id, source] of Object.entries(game.modules ?? {}))
+  for (const t of app.templates ?? []) walk(t.node, p => `template ${t.name ?? p}${t.name && p && p !== t.name ? ' ▸ ' + p : ''}`, [], undefined)
+  for (const [id, source] of Object.entries(app.modules ?? {}))
     for (const { feature, name } of scriptUses(source)) add(feature, `script ${id}`, `uses ${name}`)
-  settings(game.config?.render, 'render settings')
+  settings(app.config?.render, 'render settings')
   return usage
 }
 

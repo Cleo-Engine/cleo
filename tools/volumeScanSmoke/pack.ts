@@ -9,7 +9,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { packGameBinForPlay } from '../../applications/studio/src/features/publish/pack';
+import { packDataBinForPlay } from '../../applications/studio/src/features/publish/pack';
 import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/studio/src/features/publish/playerManifest';
 import { selectShaders } from '../../applications/studio/src/features/publish/shaderSelection';
 import { buildVolume, probeVolumes } from '../../applications/studio/src/utils/scans/volume/volumeImport';
@@ -18,7 +18,7 @@ import { enabledFeatures } from '../../src/modules/catalog';
 import { Geometry } from '../../src/core/geometry';
 import { Material } from '../../src/graphics/material';
 import { serializeGeometry } from '../../src/graphics/model';
-import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage } from '../../src/core/screens/cleoPage';
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillAppPage } from '../../src/core/screens/cleoPage';
 
 const ROOT = path.resolve(__dirname, '../..');
 const PLAYER = path.join(ROOT, 'applications/studio/public/player');
@@ -104,7 +104,7 @@ const DRIVER = `function(__cleoImport, __cleoExports) {
   };
 }`;
 
-/** Write the application into `out/game`, the phantom `n` voxels a side. Returns what it made. */
+/** Write the application into `out/app`, the phantom `n` voxels a side. Returns what it made. */
 export async function writeVolumeSmoke(out: string, n: number, backend?: 'webgl2' | 'webgpu') {
     mkdirSync(out, { recursive: true });
     const spacing = 300 / n;
@@ -127,7 +127,7 @@ export async function writeVolumeSmoke(out: string, n: number, backend?: 'webgl2
 
     const build: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'));
     const library = JSON.parse(readFileSync(path.join(PLAYER, build.shaders!.file), 'utf8')).modules;
-    const dir = path.join(out, 'game');
+    const dir = path.join(out, 'app');
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const model = (material: any, geometry = Geometry.Cube(1, 1, 1)) => ({ geometry: serializeGeometry(geometry), material: material.serialize() });
@@ -158,17 +158,17 @@ export async function writeVolumeSmoke(out: string, n: number, backend?: 'webgl2
         mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
         writeFileSync(path.join(dir, f), readFileSync(path.join(PLAYER, f)));
     }
-    writeFileSync(path.join(dir, 'index.html'), fillGamePage(withModulePreloads(readFileSync(path.join(PLAYER, 'index.html'), 'utf8'), build, shipped), { name: 'Volume Smoke', version: '1.0.0' }));
+    writeFileSync(path.join(dir, 'index.html'), fillAppPage(withModulePreloads(readFileSync(path.join(PLAYER, 'index.html'), 'utf8'), build, shipped), { name: 'Volume Smoke', version: '1.0.0' }));
     mkdirSync(path.join(dir, 'cleo'), { recursive: true });
     writeFileSync(path.join(dir, CLEO_LOGO_FILES.logo), readFileSync(path.join(BRAND, 'logo.png')));
     writeFileSync(path.join(dir, CLEO_LOGO_FILES.logoPixels), readFileSync(path.join(BRAND, 'logo-pixel.png')));
     writeFileSync(path.join(dir, CLEO_BRAND_FONT.font), readFileSync(path.join(BRAND, 'outfit.ttf')));
-    const packed = await packGameBinForPlay(data);
-    writeFileSync(path.join(dir, 'game.bin'), new Uint8Array(packed.buffer));
-    writeFileSync(path.join(dir, 'game.scripts.js'), `window.CLEO_GAME_SCRIPTS = { driver: ${DRIVER} };\nwindow.CLEO_GAME_MODULES = {};\n`);
+    const packed = await packDataBinForPlay(data);
+    writeFileSync(path.join(dir, 'data.bin'), new Uint8Array(packed.buffer));
+    writeFileSync(path.join(dir, 'app.scripts.js'), `window.CLEO_APP_SCRIPTS = { driver: ${DRIVER} };\nwindow.CLEO_APP_MODULES = {};\n`);
     return {
         dims: built.header.dims, labels: built.header.labels.map(l => l.name), labelSource: probe.labelSource, window: built.header.defaultWindow,
-        storedMB: +(built.blob.size / 1e6).toFixed(1), gameMB: +(packed.buffer.byteLength / 1e6).toFixed(1), buildS: +buildS.toFixed(1),
+        storedMB: +(built.blob.size / 1e6).toFixed(1), dataMB: +(packed.buffer.byteLength / 1e6).toFixed(1), buildS: +buildS.toFixed(1),
         warnings: probe.warnings, skipped,
     };
 }

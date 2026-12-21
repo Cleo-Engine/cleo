@@ -82,7 +82,7 @@ describe('a released cursor stays released', () => {
         } finally { engine.shutdown(); }
     });
 
-    it('the host letting the cursor go (Escape in a published game) does not hold it', () => {
+    it('the host letting the cursor go (Escape in a published application) does not hold it', () => {
         input().releasePointerLock();
         expect(input().isCursorHeld).toBe(false);
         browser.click();

@@ -50,7 +50,7 @@ describe('stripping the features a game leaves out', () => {
 })
 
 describe('what a game uses of the features', () => {
-  const game = {
+  const app = {
     scenes: {
       main: {
         name: 'Main',
@@ -68,7 +68,7 @@ describe('what a game uses of the features', () => {
   }
 
   it('finds nodes, materials, render settings and the engine names scripts import', () => {
-    const usage = featureUsage(game)
+    const usage = featureUsage(app)
     expect(usage.get('landscape')).toEqual([{ where: 'Main ▸ World/Ground', what: 'Landscape node' }])
     expect(usage.get('celShading')?.[0]).toEqual({ where: 'Main ▸ Statue', what: 'cel material' })
     expect(usage.get('ssr')).toEqual([{ where: 'Main render settings', what: 'ssrEnabled' }])
@@ -127,12 +127,12 @@ describe('what a game uses of the features', () => {
   })
 
   it('does not take a name for the feature in a script that never imports the engine', () => {
-    const usage = featureUsage(game)
+    const usage = featureUsage(app)
     expect(usage.get('landscape')?.some(u => u.where.includes('Plain'))).toBe(false)
   })
 
   it('keeps only the uses of the features left out', () => {
-    const uses = disabledFeatureUses(featureUsage(game), featureStripRules(['landscape', 'gi']).enabled)
+    const uses = disabledFeatureUses(featureUsage(app), featureStripRules(['landscape', 'gi']).enabled)
     expect([...uses.keys()]).toEqual(['landscape'])
   })
 })

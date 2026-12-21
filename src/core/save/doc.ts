@@ -1,4 +1,4 @@
-// The save document: what `SaveGame.save` writes and `SaveGame.load` reads back, as plain JSON (a `.cleosave`
+// The save document: what `Saves.save` writes and `Saves.load` reads back, as plain JSON (a `.cleosave`
 // file). Pure data and pure functions, no engine imports, so stores, Studio's Saves panel and the desktop
 // shell's tests can all read it.
 
@@ -8,7 +8,7 @@ export const SAVE_FORMAT = 'cleo-save';
 /**
  * The document layout's version. Bumped when the ENGINE writes something an older engine cannot read; a
  * newer document is refused rather than half-read. An application's own data has its own version, {@link
- * SaveDocument.gameVersion}.
+ * SaveDocument.appVersion}.
  */
 export const SAVE_FORMAT_VERSION = 1;
 
@@ -73,8 +73,8 @@ export interface SaveDocument {
     formatVersion: number;
     /** The engine build that wrote it, for diagnostics. */
     engine?: string;
-    /** The application's own save version (Project ▸ General ▸ Saves), which `SaveGame.onMigrate` upgrades from. */
-    gameVersion: number;
+    /** The application's own save version (Project ▸ General ▸ Saves), which `Saves.onMigrate` upgrades from. */
+    appVersion: number;
     slot: string;
     /** A caption for a slot menu. */
     label: string;
@@ -84,7 +84,7 @@ export interface SaveDocument {
     playTime: number;
     /** The scene it was saved in, by its id in the application's scene table and its name. */
     scene: { id: string; name: string };
-    /** `SaveGame.set` values. */
+    /** `Saves.set` values. */
     globals: Record<string, unknown>;
     /** Every scene's state, by scene id: the one it was saved in, and every other one visited. */
     scenes: Record<string, SceneMemory>;
@@ -97,7 +97,7 @@ export interface SaveSlotInfo {
     savedAt: string;
     playTime: number;
     scene: { id: string; name: string };
-    gameVersion: number;
+    appVersion: number;
     /** The stored document's size, in bytes (UTF-16 code units of its JSON). */
     size: number;
 }
@@ -128,7 +128,7 @@ export function slotInfoOf(doc: SaveDocument, size: number): SaveSlotInfo {
         savedAt: doc.savedAt,
         playTime: doc.playTime,
         scene: { id: doc.scene.id, name: doc.scene.name },
-        gameVersion: doc.gameVersion,
+        appVersion: doc.appVersion,
         size,
     };
 }
@@ -165,7 +165,7 @@ export function validateSaveDocument(raw: unknown): SaveDocument {
         format: SAVE_FORMAT,
         formatVersion: version,
         engine: typeof raw.engine === 'string' ? raw.engine : undefined,
-        gameVersion: typeof raw.gameVersion === 'number' && Number.isFinite(raw.gameVersion) ? raw.gameVersion : 0,
+        appVersion: typeof raw.appVersion === 'number' && Number.isFinite(raw.appVersion) ? raw.appVersion : 0,
         slot: typeof raw.slot === 'string' ? raw.slot : 'auto',
         label: typeof raw.label === 'string' ? raw.label : '',
         savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : new Date(0).toISOString(),
@@ -185,13 +185,13 @@ export type SaveMigrator = (doc: SaveDocument, fromVersion: number) => SaveDocum
  * place or return a replacement. A document from a NEWER application version is read as it is.
  */
 export function migrateSaveDocument(doc: SaveDocument, current: number, migrators: readonly SaveMigrator[]): SaveDocument {
-    const from = doc.gameVersion;
+    const from = doc.appVersion;
     if (from >= current || migrators.length === 0) return doc;
     let out = doc;
     for (const migrate of migrators) {
         const next = migrate(out, from);
         if (next && typeof next === 'object') out = next;
     }
-    out.gameVersion = current;
+    out.appVersion = current;
     return out;
 }

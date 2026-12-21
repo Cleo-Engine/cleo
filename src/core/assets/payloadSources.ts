@@ -1,6 +1,6 @@
 // Large binary payloads a node reads in parts, on demand, while the scene runs: where an asset's bytes come from is
 // the host's business, and the node only asks for a part by number. Studio reads its own stored copy a slice at a
-// time; a published application reads game.bin by range; a test hands bytes over from memory.
+// time; a published application reads data.bin by range; a test hands bytes over from memory.
 //
 // One resolver per kind ('pointCloud', 'splats', ...), set by the host. A source, once resolved for an id, is
 // kept until it is reset: its header was read once and every part read after goes through it.

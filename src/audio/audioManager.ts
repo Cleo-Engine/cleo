@@ -46,8 +46,8 @@ export class AudioManager {
     /** The audio clock at the last {@link frame}, so several scenes driving it in one frame advance it once. */
     private _lastFrame = -1;
     /** Whether the application was paused at the last frame, and the voices that pause paused (sample id -> voice ids). */
-    private _gamePaused = false;
-    private readonly _pausedByGame = new Map<string, number[]>();
+    private _appPaused = false;
+    private readonly _pausedByApp = new Map<string, number[]>();
     /** The place's reverb on the live context (environment.ts), made when first needed. */
     private _environment: Environment | null = null;
     /** Audio-clock time the environment fell silent (it leaves the graph a moment later), or -1. */
@@ -219,7 +219,7 @@ export class AudioManager {
 
     /**
      * Register a sample from a Blob of its compressed bytes, keeping no copy of them: howler decodes it and
-     * the blob: URL is let go. What a published application does with the sounds it reads from game.bin; such a
+     * the blob: URL is let go. What a published application does with the sounds it reads from data.bin; such a
      * sample has no {@link Sound.source}, so it cannot be saved or published again.
      */
     public addSoundFromBlob(blob: Blob, mime: string, settings?: SoundSettings, id?: string): string | undefined {
@@ -393,24 +393,24 @@ export class AudioManager {
      * own motion run without any): voices on buses that pause with the application pause and resume with it. Called by
      * every scene's audio pass; a second call in the same frame does nothing.
      */
-    public frame(gamePaused: boolean, scene?: Scene | null): void {
+    public frame(appPaused: boolean, scene?: Scene | null): void {
         const now = audioNow();
         if (Math.abs(now - this._lastFrame) < 0.001) return;
         const dt = this._lastFrame < 0 ? 0 : Math.min(0.25, Math.max(0, now - this._lastFrame));
         this._lastFrame = now;
-        if (gamePaused !== this._gamePaused) {
-            this._gamePaused = gamePaused;
-            if (gamePaused) this._pauseWithGame(); else this._resumeWithGame();
+        if (appPaused !== this._appPaused) {
+            this._appPaused = appPaused;
+            if (appPaused) this._pauseWithApp(); else this._resumeWithApp();
         }
         this._updatePlace(scene ?? null, now);
         this._mixer.frame(now, dt, this._mixer.config.ducking.some(r => r.enabled) ? this._voiceLevels() : undefined);
     }
 
     /** Whether the application is paused, as the last audio pass saw it (what pauses the buses that pause with it). */
-    public get gamePaused(): boolean { return this._gamePaused; }
+    public get appPaused(): boolean { return this._appPaused; }
 
     /** Whether what plays on `bus` pauses with the application: its chain to master has a bus marked to. */
-    public busPausesWithGame(bus: string): boolean {
+    public busPausesWithApp(bus: string): boolean {
         return this._mixer.pausingBuses().has(this._mixer.routeOf(bus));
     }
 
@@ -478,7 +478,7 @@ export class AudioManager {
         return out;
     }
 
-    private _pauseWithGame(): void {
+    private _pauseWithApp(): void {
         const buses = this._mixer.pausingBuses();
         if (buses.size === 0) return;
         for (const [id, sound] of this._sounds) {
@@ -486,16 +486,16 @@ export class AudioManager {
             const voices = sound.playingVoices();
             if (voices.length === 0) continue;
             for (const voice of voices) sound.pause(voice);
-            this._pausedByGame.set(id, voices);
+            this._pausedByApp.set(id, voices);
         }
     }
 
-    private _resumeWithGame(): void {
-        for (const [id, voices] of this._pausedByGame) {
+    private _resumeWithApp(): void {
+        for (const [id, voices] of this._pausedByApp) {
             const sound = this._sounds.get(id);
             if (sound) for (const voice of voices) sound.resume(voice);
         }
-        this._pausedByGame.clear();
+        this._pausedByApp.clear();
     }
 
     /**
@@ -532,7 +532,7 @@ export class AudioManager {
     /** Stop every voice of every sample. What leaving play mode calls. */
     public stopAll(): void {
         for (const sound of this._sounds.values()) sound.stop();
-        this._pausedByGame.clear();
+        this._pausedByApp.clear();
     }
 
     /** Silence everything without stopping it — the tab lost focus, or Studio paused. */

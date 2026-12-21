@@ -317,7 +317,7 @@ export default class HudNode extends UIRootNode {
   togglePause() {
     const menu = this.scene.findNode('Pause Menu') as UIRootNode
     if (UI.screens.has(menu)) UI.screens.remove(menu)
-    else UI.screens.push(menu, { pausesGame: true, closeOnCancel: true })
+    else UI.screens.push(menu, { pausesApp: true, closeOnCancel: true })
   }
 }
 ```
@@ -340,8 +340,8 @@ What a screen does while it is open comes from its root's **Screen stack** setti
 
 | Option | Default | While open |
 |---|---|---|
-| `pausesGame` | `false` | The application is paused. It resumes when the last screen that paused it closes; an application paused already stays paused. |
-| `blocksGameInput` | `true` | The application's input maps are off, all but `UI`. |
+| `pausesApp` | `false` | The application is paused. It resumes when the last screen that paused it closes; an application paused already stays paused. |
+| `blocksAppInput` | `true` | The application's input maps are off, all but `UI`. |
 | `freesCursor` | `true` | The mouse is free; it is captured again afterwards if it was. |
 | `blocksBelow` | `true` | It takes every click over it, nothing under it is clicked, `Input.mouse.overUI` is true over it, and the touch controls hide. |
 | `closeOnCancel` | `false` | Cancel (Escape, pad B) closes it, unless a `ui:Cancel` listener calls `Events.current.cancel()`. |
@@ -398,8 +398,8 @@ drawn that way now (the page can draw its elements, and it is not clamped to the
 
 ## Menus and pausing
 
-The simplest pause menu is a [screen](#screens) with `pausesGame`: `UI.screens.push(menu, {
-pausesGame: true })` does all of the below, and `UI.screens.pop()` undoes it. To build one by hand:
+The simplest pause menu is a [screen](#screens) with `pausesApp`: `UI.screens.push(menu, {
+pausesApp: true })` does all of the below, and `UI.screens.pop()` undoes it. To build one by hand:
 UI layout still solves while paused, and buttons still respond to clicks. Three things make a menu
 behave:
 

@@ -28,7 +28,7 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   volumeScans: ['volumeScan'],
   elements: ['boundElementModel'],
   ai: ['navMesh'],
-  gameUi: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton',
+  ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton',
            'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
            'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
   sequencer: ['sequence'],
@@ -47,7 +47,7 @@ export const FEATURE_NEW_ASSETS: Readonly<Record<string, readonly string[]>> = {
 export const FEATURE_MODES: Readonly<Record<string, readonly string[]>> = {
   landscape: ['landscape'],
   world2d: ['tilemap'],
-  gameUi: ['ui'],
+  ui: ['ui'],
 }
 
 const owner = (table: Readonly<Record<string, readonly string[]>>, key: string): string | undefined =>

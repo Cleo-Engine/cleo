@@ -9,7 +9,7 @@ import type { BundleData } from '../src/utils/bundle'
 import { edgesOfAsset, walkRefs } from '../src/utils/assetEdges'
 import type { EdgeSpec } from '../src/utils/assetEdges'
 import { collectReferencedSurfaceIds } from '../src/utils/references'
-import { projectGameData } from '../src/features/publish/projectGameData'
+import { projectAppData } from '../src/features/publish/projectAppData'
 
 /**
  * The `.surface` asset kind in Studio: its file kind, the samples it plays, a bundle merge re-minting a colliding
@@ -108,7 +108,7 @@ describe('a scene naming surfaces', () => {
 
 describe('the game data', () => {
   it('ships every surface and the default with the audio settings', () => {
-    const data = projectGameData({
+    const data = projectAppData({
       manifest: { sceneMetas: [{ id: 's1', name: 'Main' }], mainSceneId: 's1' },
       scenes: { s1: { scene: { name: 'root', children: [] } } },
       libraries: { surfaces: [wood()], audioSettings: { defaultSurface: 'wood' } },

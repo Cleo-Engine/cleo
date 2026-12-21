@@ -13,7 +13,7 @@ import { token } from '../utils/cssTokens';
  * cannot mark the project dirty or land in an undo snapshot.
  *
  * The component never re-renders during a drag. `draw()` writes attributes on a pooled set of elements,
- * the same imperative-per-frame approach `gameUi/uiSync.ts` uses, so a 60 Hz drag costs no reconciliation.
+ * the same imperative-per-frame approach `ui/uiSync.ts` uses, so a 60 Hz drag costs no reconciliation.
  */
 
 export interface GizmoOverlayView {

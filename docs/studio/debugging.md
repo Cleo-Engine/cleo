@@ -165,9 +165,9 @@ In the desktop app, VS Code's debugger can attach to an application playing in a
    `.vscode/launch.json` has two configurations. If you replaced it with your own, **Copy launch configuration**
    (in Options or the Debugger panel) and add it back.
 3. In VS Code, set breakpoints in your scripts and press **F5**:
-   - **Debug Cleo game** runs `npm run debug`, which turns on VS Code debugging for this session and plays the
+   - **Debug Cleo app** runs `npm run debug`, which turns on VS Code debugging for this session and plays the
      application in a window (opening the project in Cleo first if it is not open), then attaches;
-   - **Attach to the Cleo game** only attaches: press Play in Cleo yourself.
+   - **Attach to the Cleo app** only attaches: press Play in Cleo yourself.
 
    The Debugger panel shows *VS Code is attached*.
 4. The application plays in a window and stops at VS Code's breakpoints; step and inspect there. Cleo's top bar reads

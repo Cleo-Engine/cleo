@@ -1,4 +1,4 @@
-// The binary-container primitives shared by publishing's `game.bin` (features/publish/pack.ts) and the
+// The binary-container primitives shared by publishing's `data.bin` (features/publish/pack.ts) and the
 // project export's `assets.bin` (utils/bundleAssets.ts): a JSON side describing the data plus a blob of
 // concatenated chunks that IS the data. Three properties both formats require:
 //
@@ -10,7 +10,7 @@
 // Must stay free of DOM, WebGL and `cleo` imports: this is pulled into projectWorker.ts.
 
 /**
- * How a chunk's bytes were compressed (a published game.bin, features/publish/chunkCodec.ts): DEFLATE, or a
+ * How a chunk's bytes were compressed (a published data.bin, features/publish/chunkCodec.ts): DEFLATE, or a
  * meshoptimizer codec (index sequence, vertex buffer) followed by DEFLATE. Absent: the bytes as they are.
  */
 export type ChunkCodec = 'z' | 'mi' | 'mv';

@@ -74,7 +74,7 @@ function runSharer(): (run: KeyRun) => KeyRun {
  *
  * Only memory changes. The values are the same numbers exactly (`narrowestKeys`), an asset hashes the same either way
  * (assetHash.ts digests both forms alike), and every container still writes the keys as plain numbers (payloads.ts
- * packs clip keys without the typed flag), so neither the folder's files nor a bundle or a published game change.
+ * packs clip keys without the typed flag), so neither the folder's files nor a bundle or a published application change.
  * Sharing is safe because nothing writes into a clip's keys: every edit makes new arrays (clipEdit.ts copies first).
  * Morph curves stay plain arrays, unboxed: they are short, and the face editors edit them with array methods.
  */

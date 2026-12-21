@@ -17,13 +17,13 @@
 
 import type { LogEntry } from 'cleo';
 import {
-  type GameState, type PlayMessage, type EditorCommand, type GameEvent, type RemoteLogEntry, type ChangedScript,
+  type AppState, type PlayMessage, type EditorCommand, type AppEvent, type RemoteLogEntry, type ChangedScript,
   type LiveEdit,
   isMessageFor,
 } from './protocol';
 
-/** What the application says to Studio's Application tree (liveGame.ts). */
-export type LiveEvent = Extract<GameEvent, { type: 'live-tree' | 'live-node' }>;
+/** What the application says to Studio's Application tree (liveApp.ts). */
+export type LiveEvent = Extract<AppEvent, { type: 'live-tree' | 'live-node' }>;
 
 export type WindowPlayStatus = 'idle' | 'building' | 'starting' | 'running' | 'paused' | 'failed';
 
@@ -43,7 +43,7 @@ export interface WindowPlaySnapshot {
 export interface WindowSize { width: number; height: number; title: string }
 
 /** Builds the application data (EngineContext.buildWindowPlayData). */
-export type BuildGame = () => Promise<any>;
+export type BuildApp = () => Promise<any>;
 
 /**
  * The script debugger's part in a session (scriptDebugger/debugSession.ts). It drives the application window over
@@ -84,7 +84,7 @@ export interface WindowPlayEnv {
   /** Hold the owner lock until the returned release is called. Null without Web Locks. */
   holdOwnerLock(sessionId: string): (() => void) | null;
   /** Call `gone` once the application page holding the session's lock is gone. False without Web Locks. */
-  watchGameLock(sessionId: string, gone: () => void): boolean;
+  watchAppLock(sessionId: string, gone: () => void): boolean;
   /** Platform window events (the desktop shell), or null. */
   onWindowEvent(cb: (sessionId: string, event: 'closed' | 'crashed', detail?: string) => void): (() => void) | null;
   emitLog(kind: 'add' | 'update', entry: LogEntry): void;
@@ -133,13 +133,13 @@ export class WindowPlayController {
   private session: Session | null = null;
   private snapshot: WindowPlaySnapshot = IDLE;
   private readonly listeners = new Set<() => void>();
-  private build: BuildGame | null = null;
+  private build: BuildApp | null = null;
   private readonly offWindowEvents: (() => void) | null;
   /** What Studio's Application tree watches: kept across sessions and restarts, and told to every new application page. */
   private live: { watch: boolean; inspect: string | null } = { watch: false, inspect: null };
   private readonly liveListeners = new Set<(event: LiveEvent) => void>();
   /** Screenshots asked of the application, by request id. */
-  private readonly captures = new Map<number, (event: Extract<GameEvent, { type: 'capture-result' }>) => void>();
+  private readonly captures = new Map<number, (event: Extract<AppEvent, { type: 'capture-result' }>) => void>();
   private nextCapture = 1;
 
   constructor(private readonly env: WindowPlayEnv) {
@@ -164,14 +164,14 @@ export class WindowPlayController {
 
   private send(command: EditorCommand): void {
     const s = this.session;
-    if (s) s.channel.post({ to: 'game', session: s.id, ...command } as PlayMessage);
+    if (s) s.channel.post({ to: 'app', session: s.id, ...command } as PlayMessage);
   }
 
   /**
    * Play in window. Opens the window first (synchronously — call straight from the click), then builds.
    * With a session already running, brings its window forward instead.
    */
-  start(build: BuildGame, size: WindowSize): void {
+  start(build: BuildApp, size: WindowSize): void {
     if (this.session) {
       this.env.focusWindow(this.session.id);
       this.send({ type: 'focus' });
@@ -204,7 +204,7 @@ export class WindowPlayController {
   }
 
   /** Rebuild from Studio's current state and reload the window. The old application runs until then. */
-  restart(build?: BuildGame): void {
+  restart(build?: BuildApp): void {
     const session = this.session;
     if (!session) return;
     if (build) this.build = build;
@@ -380,7 +380,7 @@ export class WindowPlayController {
     }
   }
 
-  private applyState(state: GameState): void {
+  private applyState(state: AppState): void {
     const status: WindowPlayStatus | null =
       state.phase === 'running' ? 'running'
       : state.phase === 'paused' ? 'paused'
@@ -392,7 +392,7 @@ export class WindowPlayController {
 
   private watch(session: Session): void {
     const token = ++session.watch;
-    this.env.watchGameLock(session.id, () => {
+    this.env.watchAppLock(session.id, () => {
       if (this.session === session && session.watch === token) this.startGrace(session);
     });
   }
@@ -412,12 +412,12 @@ export class WindowPlayController {
   /** A row from the application, with an id and flush key of its own and a scope that says where it came from. */
   private localEntry(sessionId: string, entry: RemoteLogEntry): LogEntry {
     return {
-      id: `game:${sessionId}:${entry.id}`,
+      id: `app:${sessionId}:${entry.id}`,
       method: entry.method,
       data: entry.data as any[],
-      scope: `Game/${entry.scope}`,
+      scope: `App/${entry.scope}`,
       timestamp: entry.timestamp,
-      ...(entry.flushKey !== undefined ? { flushKey: `game:${sessionId}:${entry.flushKey}` } : {}),
+      ...(entry.flushKey !== undefined ? { flushKey: `app:${sessionId}:${entry.flushKey}` } : {}),
       ...(entry.source ? { source: entry.source } : {}),
     };
   }

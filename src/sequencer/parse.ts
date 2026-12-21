@@ -127,7 +127,7 @@ function parseTrack(json: any): SequenceTrack | null {
         case 'property': {
             const path = str(json.path);
             if (!path) return null;
-            const target = json.target === 'renderer' || json.target === 'game' ? json.target : undefined;
+            const target = json.target === 'renderer' || json.target === 'app' ? json.target : undefined;
             if (!target && typeof json.slot !== 'string') return null;
             const valueType: PropertyValueType = VALUE_TYPES.includes(json.valueType) ? json.valueType : 'number';
             return {
@@ -234,7 +234,7 @@ function parseTrack(json: any): SequenceTrack | null {
 }
 
 export function emptySequence(name = 'Sequence'): SequenceData {
-    return { version: SEQUENCE_VERSION, name, duration: 10, fps: 30, clock: 'game', loop: false, slots: [], tracks: [], markers: [] };
+    return { version: SEQUENCE_VERSION, name, duration: 10, fps: 30, clock: 'app', loop: false, slots: [], tracks: [], markers: [] };
 }
 
 export function parseSequence(json: any): SequenceData {
@@ -242,7 +242,7 @@ export function parseSequence(json: any): SequenceData {
     if (!json || typeof json !== 'object') return seq;
     seq.duration = Math.max(0, finiteOr(json.duration, seq.duration));
     seq.fps = Math.min(240, Math.max(1, finiteOr(json.fps, seq.fps)));
-    seq.clock = json.clock === 'real' ? 'real' : 'game';
+    seq.clock = json.clock === 'real' ? 'real' : 'app';
     seq.loop = json.loop === true;
     seq.slots = (Array.isArray(json.slots) ? json.slots : [])
         .filter((s: any) => s && typeof s.id === 'string')

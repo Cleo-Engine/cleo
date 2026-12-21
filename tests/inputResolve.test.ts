@@ -303,24 +303,24 @@ describe('name resolution', () => {
         name: 'UI', enabled: true,
         actions: [{ name: 'Cancel', kind: 'button', bindings: [{ id: 'esc', source: { device: 'key', code: 'Escape' } }] }],
     };
-    const game: InputActionMap = {
+    const app: InputActionMap = {
         name: 'Gameplay', enabled: true,
         actions: [{ name: 'Cancel', kind: 'button', bindings: [{ id: 'q', source: { device: 'key', code: 'KeyQ' } }] }],
     };
 
     it('gives a bare name to the first enabled map that defines it', () => {
-        const result = step([ui, game], ['UI', 'Gameplay'], keys('Escape'), createResolveState());
+        const result = step([ui, app], ['UI', 'Gameplay'], keys('Escape'), createResolveState());
         expect(result.states.get('Cancel')!.pressed).toBe(true);
         expect(result.states.get('Gameplay/Cancel')!.pressed).toBe(false);
     });
 
     it('skips a disabled map when handing out the bare name', () => {
-        const result = step([ui, game], ['Gameplay'], keys('KeyQ'), createResolveState());
+        const result = step([ui, app], ['Gameplay'], keys('KeyQ'), createResolveState());
         expect(result.states.get('Cancel')!.pressed).toBe(true);
     });
 
     it('always keeps the qualified name addressable', () => {
-        const result = step([ui, game], ['UI', 'Gameplay'], keys('KeyQ'), createResolveState());
+        const result = step([ui, app], ['UI', 'Gameplay'], keys('KeyQ'), createResolveState());
         expect(result.states.get('Cancel')!.pressed).toBe(false);
         expect(result.states.get('Gameplay/Cancel')!.pressed).toBe(true);
     });

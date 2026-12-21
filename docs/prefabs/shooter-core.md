@@ -55,7 +55,7 @@ Fire is in every project's input map. Aim, Reload and Switch Weapon are added by
 
 Drag **Shooter Game Manager** into a scene once, anywhere. When the player's Health reaches 0, it waits **Respawn
 Delay** seconds and makes a new player at the Start Point. It counts every Target Dummy and enemy knocked down and
-announces the count on the game channel (`game:Score`), which the Shooter HUD shows. Without it, a player that dies
+announces the count on the app channel (`app:Score`), which the Shooter HUD shows. Without it, a player that dies
 stays down.
 
 ## See also

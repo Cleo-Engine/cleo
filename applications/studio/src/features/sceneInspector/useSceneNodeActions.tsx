@@ -2,7 +2,7 @@ import { addChildRefusal, hasEditableChildren, isLockedInCopy, restructureRefusa
 import { useCallback, useMemo, useRef } from 'react'
 import { Logger, Node, UINode, UIRootNode, isTextEntryEvent, type ColliderNode } from 'cleo'
 import { wrapInPanel, wrapRefusal } from '../../utils/uiWrap'
-import { DUPLICATE_OFFSET, shiftUIElements } from '../gameUi/uiArrange'
+import { DUPLICATE_OFFSET, shiftUIElements } from '../ui/uiArrange'
 
 /** UI elements are grouped in a Panel round them (uiWrap.ts), never under a plain node, which would end their layout. */
 const isUIElement = (n: Node) => n instanceof UINode && !(n instanceof UIRootNode)

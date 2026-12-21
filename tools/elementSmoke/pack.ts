@@ -6,12 +6,12 @@
 // Run through vite-node with Studio's vitest config (its aliases): see elementSmoke.mjs.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { packGameBinForPlay } from '../../applications/studio/src/features/publish/pack';
+import { packDataBinForPlay } from '../../applications/studio/src/features/publish/pack';
 import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/studio/src/features/publish/playerManifest';
 import { selectShaders } from '../../applications/studio/src/features/publish/shaderSelection';
 import { programModules } from '../../src/graphics/render/programs';
 import { enabledFeatures } from '../../src/modules/catalog';
-import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage } from '../../src/core/screens/cleoPage';
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillAppPage } from '../../src/core/screens/cleoPage';
 import { syntheticBuilding, syntheticElementData } from '../../tests/helpers/syntheticBuilding';
 import { batchesOfElementData } from '../../src/elements/fromBatches';
 import { writeElementFile } from '../../src/elements/elementFile';
@@ -96,12 +96,12 @@ const driver = (ids: string[][]) => `function(__cleoImport, __cleoExports) {
   };
 }`;
 
-/** Write the application into `out/game`. */
+/** Write the application into `out/app`. */
 export async function writeElementSmoke(out: string, buildings: number, elements: number, backend?: 'webgl2' | 'webgpu') {
     const t0 = performance.now();
     const build: PlayerBuild = JSON.parse(readFileSync(path.join(PLAYER, 'build.json'), 'utf8'));
     const library = JSON.parse(readFileSync(path.join(PLAYER, build.shaders!.file), 'utf8')).modules;
-    const dir = path.join(out, 'game');
+    const dir = path.join(out, 'app');
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const ids: string[][] = [];
@@ -156,15 +156,15 @@ export async function writeElementSmoke(out: string, buildings: number, elements
         mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
         writeFileSync(path.join(dir, f), readFileSync(path.join(PLAYER, f)));
     }
-    writeFileSync(path.join(dir, 'index.html'), fillGamePage(withModulePreloads(readFileSync(path.join(PLAYER, 'index.html'), 'utf8'), build, files), { name: 'Element Smoke', version: '1.0.0' }));
+    writeFileSync(path.join(dir, 'index.html'), fillAppPage(withModulePreloads(readFileSync(path.join(PLAYER, 'index.html'), 'utf8'), build, files), { name: 'Element Smoke', version: '1.0.0' }));
     mkdirSync(path.join(dir, 'cleo'), { recursive: true });
     writeFileSync(path.join(dir, CLEO_LOGO_FILES.logo), readFileSync(path.join(BRAND, 'logo.png')));
     writeFileSync(path.join(dir, CLEO_LOGO_FILES.logoPixels), readFileSync(path.join(BRAND, 'logo-pixel.png')));
     writeFileSync(path.join(dir, CLEO_BRAND_FONT.font), readFileSync(path.join(BRAND, 'outfit.ttf')));
-    const packed = await packGameBinForPlay(data);
-    writeFileSync(path.join(dir, 'game.bin'), new Uint8Array(packed.buffer));
-    writeFileSync(path.join(dir, 'game.scripts.js'), `window.CLEO_GAME_SCRIPTS = { driver: ${driver(ids)}, streamBinding: ${PROGRESSIVE} };\nwindow.CLEO_GAME_MODULES = {};\n`);
-    return { buildings, elements, batches, vertices, streamedMB: +(file.byteLength / 1e6).toFixed(1), gameMB: +(packed.buffer.byteLength / 1e6).toFixed(1), packS: +((performance.now() - t0) / 1000).toFixed(1) };
+    const packed = await packDataBinForPlay(data);
+    writeFileSync(path.join(dir, 'data.bin'), new Uint8Array(packed.buffer));
+    writeFileSync(path.join(dir, 'app.scripts.js'), `window.CLEO_APP_SCRIPTS = { driver: ${driver(ids)}, streamBinding: ${PROGRESSIVE} };\nwindow.CLEO_APP_MODULES = {};\n`);
+    return { buildings, elements, batches, vertices, streamedMB: +(file.byteLength / 1e6).toFixed(1), dataMB: +(packed.buffer.byteLength / 1e6).toFixed(1), packS: +((performance.now() - t0) / 1000).toFixed(1) };
 }
 
 // vite-node runs this file as the script: <out> <buildings> <elements> <backend>

@@ -323,7 +323,7 @@ export async function playControl(p: any, getHost: GetHost, signal?: AbortSignal
     case 'status':
       return {
         text: `State: ${playState(getHost)}. Play target: ${readPlayTarget()} (play_control always plays in Studio). `
-          + `${win ? 'The application window\'s logs arrive scoped "Game/<scope>"; play_control stop or pause reach it. ' : ''}Log cursor: ${logCursor()}.`,
+          + `${win ? 'The application window\'s logs arrive scoped "App/<scope>"; play_control stop or pause reach it. ' : ''}Log cursor: ${logCursor()}.`,
       }
     case 'play':
     case 'simulate': {

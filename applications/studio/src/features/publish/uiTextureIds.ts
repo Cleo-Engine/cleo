@@ -12,7 +12,7 @@ export function collectUiTextureIds(node: any, out: Set<string> = new Set()): Se
 }
 
 /**
- * Every texture a page shows as an image anywhere in a game's data: a UI image's in its scenes and templates, and the
+ * Every texture a page shows as an image anywhere in an application's data: a UI image's in its scenes and templates, and the
  * splash's (its spec names its pictures by texture id: every string in it is taken, which can only keep too many).
  */
 export function uiTextureIdsOf(data: any): Set<string> {

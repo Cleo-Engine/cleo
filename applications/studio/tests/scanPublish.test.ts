@@ -1,21 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { encodeContainer, payloadSource, resetPayloadSources } from 'cleo'
-import { packGameBinForPlay, PLAYER_CONTRACT } from '../src/features/publish/pack'
-import { collectScanIds } from '../src/features/publish/buildMultiSceneGameData'
-import { blobSource, bufferSource } from '../src/player/gameSource'
-import { readGameHeader } from '../src/player/unpack'
-import { installScanSources } from '../src/player/gameContent'
+import { packDataBinForPlay, PLAYER_CONTRACT } from '../src/features/publish/pack'
+import { collectScanIds } from '../src/features/publish/buildMultiSceneAppData'
+import { blobSource, bufferSource } from '../src/player/dataBinSource'
+import { readDataHeader } from '../src/player/unpack'
+import { installScanSources } from '../src/player/appContent'
 import { runUpload } from '../src/features/assets/uploadRouter'
 import { groupImportFiles } from '../src/utils/importGrouping'
 import { defaultScanChoice, viewOf, type ScanImportItem } from '../src/features/scans/scanImport'
 
-// Scans on their way through the app: from a dropped file to the review, and from the scan store into game.bin, where
+// Scans on their way through the app: from a dropped file to the review, and from the scan store into data.bin, where
 // the player reads them a part at a time while the scene runs.
 
 const parts = [new Uint8Array([1, 2, 3, 4]), new Uint8Array([5, 6, 7, 8, 9, 10, 11, 12]), new Uint8Array(0)]
 const stored = () => new Blob(encodeContainer('CLEOPTS1', { version: 1, count: 1, nodes: { mask: [0], count: [1] } }, parts) as BlobPart[])
 
-describe('scans in a published game', () => {
+describe('scans in a published application', () => {
   beforeEach(() => resetPayloadSources())
 
   it('finds the scans scenes and templates show, however deep', () => {
@@ -41,9 +41,9 @@ describe('scans in a published game', () => {
 
   for (const kind of ['blob', 'buffer'] as const) {
     it(`packs a stored scan and reads its parts one at a time from a ${kind} source`, async () => {
-      const { buffer } = await packGameBinForPlay({ scenes: {}, scans: [{ kind: 'pointCloud', id: 'site', blob: stored() }] })
+      const { buffer } = await packDataBinForPlay({ scenes: {}, scans: [{ kind: 'pointCloud', id: 'site', blob: stored() }] })
       const source = kind === 'blob' ? blobSource(new Blob([buffer])) : bufferSource(buffer)
-      const header = await readGameHeader(source)
+      const header = await readDataHeader(source)
       expect(header.manifest.contract).toBe(PLAYER_CONTRACT)
       const scan = header.manifest.scans![0]
       expect(scan).toMatchObject({ kind: 'pointCloud', id: 'site', header: { version: 1, count: 1 } })
@@ -63,7 +63,7 @@ describe('scans in a published game', () => {
   }
 
   it('refuses a stored payload that is not what its record says', async () => {
-    await expect(packGameBinForPlay({ scenes: {}, scans: [{ kind: 'splats', id: 'x', blob: stored() }] })).rejects.toThrow(/CLEOSPL1/)
+    await expect(packDataBinForPlay({ scenes: {}, scans: [{ kind: 'splats', id: 'x', blob: stored() }] })).rejects.toThrow(/CLEOSPL1/)
   })
 })
 

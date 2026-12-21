@@ -258,7 +258,7 @@ export const FEATURES: readonly FeatureDef[] = [
         apiNames: ['NavMeshNode'],
     },
     {
-        id: 'gameUi', label: 'UI', group: 'gameplay',
+        id: 'ui', label: 'UI', group: 'gameplay',
         description: 'UI nodes: menus, HUDs and their widgets.',
         nodeTypes: ['uiRoot', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiStack', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture'],
         apiNames: ['UIRootNode', 'UINode'],
@@ -417,7 +417,7 @@ export const FEATURE_PRESETS: readonly FeaturePreset[] = [
     {
         id: 'cinematic', label: 'Cinematic', dimension: '3D',
         description: 'A showcase that plays itself: full 3D rendering and sequences, no input or UI.',
-        disabled: ['input', 'gameUi', 'ai', 'world2d', 'physics2d', ...SHADING_MODELS],
+        disabled: ['input', 'ui', 'ai', 'world2d', 'physics2d', ...SHADING_MODELS],
     },
     {
         id: 'everything', label: 'Everything', dimension: '3D',

@@ -20,7 +20,7 @@ App.sceneNames(): string[]
 
 App.isPaused: boolean
 App.pause() ; App.resume() ; App.togglePause()
-App.time: number                          // milliseconds of UNPAUSED game time (time scale applied)
+App.time: number                          // milliseconds of UNPAUSED application time (time scale applied)
 
 App.timeScale: number                     // get and set: 1 real time, 0.5 half speed, 0 stopped
 App.slowMotion(scale: number, seconds: number, options?: { easeOut?: number }): void
@@ -134,7 +134,7 @@ One scene is held at a time by default: preloading another lets the first go. Ra
 for a room with two exits. Each held scene keeps its own meshes and baked data in memory beside the one being
 played. `App.releasePreload` lets go of a held scene early, for example when the player turns back.
 
-What the player leaves in a scene comes back as they left it (see [Saving and loading](save-game.md)). If
+What the player leaves in a scene comes back as they left it (see [Saving and loading](saves.md)). If
 the player leaves that scene, or a save loads, after the scene was preloaded, it is built again when entered,
 with the loading screen, so its saved state is up to date.
 
@@ -298,7 +298,7 @@ Three things this does deliberately:
 ## The event bus
 
 The engine's own events travel on the `engine` channel of the event system ([Events](events.md));
-`engineEventBus` is a typed view of it. For an application's own events use `Events`, `GameEvents` and the
+`engineEventBus` is a typed view of it. For an application's own events use `Events`, `AppEvents` and the
 event decorators instead.
 
 ```ts

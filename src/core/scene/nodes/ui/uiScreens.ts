@@ -6,15 +6,15 @@ import type { UIRootNode } from "./uiRoot";
 /**
  * The screen stack's data: which UI roots are open as screens in a scene, bottom first. Kept here, beside the focus
  * model that reads it (the focus moves inside the top screen), and free of what a push does to the application (pause,
- * input maps, the cursor), which the UI feature's `UI.screens` applies (src/modules/gameUi/screens.ts).
+ * input maps, the cursor), which the UI feature's `UI.screens` applies (src/modules/ui/screens.ts).
  */
 
 /** How a screen behaves while it is open. Each is authored on its root (the Screen stack card), and push can override it. */
 export interface UIScreenOptions {
     /** Pause the application while it is open. Default false. */
-    pausesGame?: boolean;
+    pausesApp?: boolean;
     /** Turn the application's own input maps off while it is open, all but `UI`. Default true. */
-    blocksGameInput?: boolean;
+    blocksAppInput?: boolean;
     /** Free the mouse while it is open, and capture it again after if it was. Default true. */
     freesCursor?: boolean;
     /** Take every click, so nothing under it (the HUD, the application) is clicked, and hide the touch controls. Default true. */
@@ -26,7 +26,7 @@ export interface UIScreenOptions {
 }
 
 export const SCREEN_DEFAULTS: Readonly<Required<UIScreenOptions>> = Object.freeze({
-    pausesGame: false, blocksGameInput: true, freesCursor: true, blocksBelow: true, closeOnCancel: false, initialFocus: '',
+    pausesApp: false, blocksAppInput: true, freesCursor: true, blocksBelow: true, closeOnCancel: false, initialFocus: '',
 });
 
 export interface UIScreenEntry {

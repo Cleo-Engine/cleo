@@ -48,8 +48,8 @@ export class UIRootNode extends UINode {
     private _focusWrap: boolean = false;
     private _respectSafeArea: boolean = false;
     // How it behaves open as a screen (UI.screens.push): see UIScreenOptions.
-    private _pausesGame: boolean = SCREEN_DEFAULTS.pausesGame;
-    private _blocksGameInput: boolean = SCREEN_DEFAULTS.blocksGameInput;
+    private _pausesApp: boolean = SCREEN_DEFAULTS.pausesApp;
+    private _blocksAppInput: boolean = SCREEN_DEFAULTS.blocksAppInput;
     private _freesCursor: boolean = SCREEN_DEFAULTS.freesCursor;
     private _blocksBelow: boolean = SCREEN_DEFAULTS.blocksBelow;
     private _closeOnCancel: boolean = SCREEN_DEFAULTS.closeOnCancel;
@@ -116,11 +116,11 @@ export class UIRootNode extends UINode {
     public get respectSafeArea(): boolean { return this._respectSafeArea; }
     public set respectSafeArea(v: boolean) { const p = this._respectSafeArea; this._respectSafeArea = !!v; this._touch(); this._notifyChange('component', 'respectSafeArea', p, this._respectSafeArea); }
     /** Opened as a screen, it pauses the application until it closes (UI.screens.push). */
-    public get pausesGame(): boolean { return this._pausesGame; }
-    public set pausesGame(v: boolean) { const p = this._pausesGame; this._pausesGame = !!v; this._touch(); this._notifyChange('component', 'pausesGame', p, this._pausesGame); }
+    public get pausesApp(): boolean { return this._pausesApp; }
+    public set pausesApp(v: boolean) { const p = this._pausesApp; this._pausesApp = !!v; this._touch(); this._notifyChange('component', 'pausesApp', p, this._pausesApp); }
     /** Opened as a screen, it turns the application's own input maps off (all but `UI`) until it closes. */
-    public get blocksGameInput(): boolean { return this._blocksGameInput; }
-    public set blocksGameInput(v: boolean) { const p = this._blocksGameInput; this._blocksGameInput = !!v; this._touch(); this._notifyChange('component', 'blocksGameInput', p, this._blocksGameInput); }
+    public get blocksAppInput(): boolean { return this._blocksAppInput; }
+    public set blocksAppInput(v: boolean) { const p = this._blocksAppInput; this._blocksAppInput = !!v; this._touch(); this._notifyChange('component', 'blocksAppInput', p, this._blocksAppInput); }
     /** Opened as a screen, it frees the mouse until it closes, then captures it again if it was. */
     public get freesCursor(): boolean { return this._freesCursor; }
     public set freesCursor(v: boolean) { const p = this._freesCursor; this._freesCursor = !!v; this._touch(); this._notifyChange('component', 'freesCursor', p, this._freesCursor); }
@@ -137,7 +137,7 @@ export class UIRootNode extends UINode {
     /** Its screen settings, as UI.screens.push reads them. */
     public get screenOptions(): Required<UIScreenOptions> {
         return {
-            pausesGame: this._pausesGame, blocksGameInput: this._blocksGameInput, freesCursor: this._freesCursor,
+            pausesApp: this._pausesApp, blocksAppInput: this._blocksAppInput, freesCursor: this._freesCursor,
             blocksBelow: this._blocksBelow, closeOnCancel: this._closeOnCancel, initialFocus: this._initialFocus,
         };
     }
@@ -147,7 +147,7 @@ export class UIRootNode extends UINode {
     /** Open as a screen that takes every click over it: its whole rect takes the pointer, so nothing below is clicked. */
     public get blocksPointer(): boolean { return this._blocksPointer; }
 
-    /** @internal Set by the screen stack only (src/modules/gameUi/screens.ts). */
+    /** @internal Set by the screen stack only (src/modules/ui/screens.ts). */
     public _setScreenState(order: number, blocksPointer: boolean): void {
         if (order === this._screenOrder && blocksPointer === this._blocksPointer) return;
         this._screenOrder = order;
@@ -551,8 +551,8 @@ export class UIRootNode extends UINode {
         this._respectSafeArea = ui.respectSafeArea === true;
         const screen = ui.screen && typeof ui.screen === 'object' ? ui.screen : {};
         const flag = (v: unknown, fallback: boolean) => typeof v === 'boolean' ? v : fallback;
-        this._pausesGame = flag(screen.pausesGame, SCREEN_DEFAULTS.pausesGame);
-        this._blocksGameInput = flag(screen.blocksGameInput, SCREEN_DEFAULTS.blocksGameInput);
+        this._pausesApp = flag(screen.pausesApp, SCREEN_DEFAULTS.pausesApp);
+        this._blocksAppInput = flag(screen.blocksAppInput, SCREEN_DEFAULTS.blocksAppInput);
         this._freesCursor = flag(screen.freesCursor, SCREEN_DEFAULTS.freesCursor);
         this._blocksBelow = flag(screen.blocksBelow, SCREEN_DEFAULTS.blocksBelow);
         this._closeOnCancel = flag(screen.closeOnCancel, SCREEN_DEFAULTS.closeOnCancel);

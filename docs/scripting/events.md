@@ -28,11 +28,11 @@ export default class ScoreNode extends Node {
 ## Channels
 
 An event belongs to a **channel**, and only that channel's listeners hear it. Write the name as
-`'channel:Name'` to pick a channel; a name without a colon is on the `game` channel.
+`'channel:Name'` to pick a channel; a name without a colon is on the `app` channel.
 
 | Channel | What travels on it |
 |---|---|
-| `game` | What scripts send each other. The default. `GameEvents` is this channel. |
+| `app` | What scripts send each other. The default. `AppEvents` is this channel. |
 | `animation` | What animators fire: clip markers, `StateEnter`, `StateExit`, `ActionFinished`, `ClipFinished`, `TriggerStarted`, `TriggerEnded`. |
 | `animator` | Commands to animators, sent down from a node: `SetTrigger`, `SetParam`, `PlayAction` and the rest (see [Commanding the animator](#commanding-the-animator)). |
 | `engine` | The engine's own traffic: `SCENE_CHANGED`, `LOG`, `NODE_DIRTY` and the rest. `engineEventBus` is this channel. |
@@ -43,7 +43,7 @@ An event belongs to a **channel**, and only that channel's listeners hear it. Wr
 ```ts
 Events.emit('combat:Hit', target, 10)       // the combat channel
 @onEvent('combat:Hit') hit(target, damage) {} // hears it
-@onEvent('Hit') other() {}                   // does not: that is the game channel's Hit
+@onEvent('Hit') other() {}                   // does not: that is the app channel's Hit
 ```
 
 Only the first colon separates, so `'hud:menu:open'` is `menu:open` on `hud`.
@@ -103,7 +103,7 @@ const stop = Events.on(['Won', 'quest:Won'], info => { … })   // stop() ends b
 ```
 
 Both work with every way to listen: `@onEvent`, `@eventListener`, `Events.on`, `Events.once`,
-`Events.off`, `this.listen`, `this.addEventListener` and `GameEvents.on`. In Studio's script editor, the
+`Events.off`, `this.listen`, `this.addEventListener` and `AppEvents.on`. In Studio's script editor, the
 completion list inside the quotes offers the events the scene fires, each channel's `channel:*` included (see
 [Scripting workflow](../studio/scripting-workflow.md)).
 
@@ -277,9 +277,9 @@ See [Music](../studio/music.md) and [Dialogue](../studio/dialogue.md).
 | `this.sendEvent(name, args, options)` | Dispatch at this node with every option. |
 | `this.addEventListener(name, fn, options?)` | Listen at this node. Kept through despawns, as a web page element keeps its listeners. |
 | `this.listen(name, fn, options?)` | `Events.on`, released for you when the node despawns or is removed, as `this.after` timers are. |
-| `GameEvents.emit / on / off` | The original one-payload form of the `game` channel. It hears and sends the same events. |
+| `AppEvents.emit / on / off` | The original one-payload form of the `app` channel. It hears and sends the same events. |
 
-A listener added with `Events.on` or `GameEvents.on` stays until it is removed. It does not stop when
+A listener added with `Events.on` or `AppEvents.on` stays until it is removed. It does not stop when
 your node despawns. Prefer `this.listen` or a decorator. Every listener an application added is dropped when
 the application stops, and when it starts again.
 
@@ -432,6 +432,6 @@ is made only if a listener returns something. Only the argument list you pass is
 Memory is let go with the node. When a scene is disposed, its nodes' decorated listeners, their
 `this.listen` subscriptions, the listeners added at them, and any deferred event still queued about
 them are all released, and the scene is collected. The engine before this kept every disposed scene
-whose scripts used `@onEvent`, and kept calling their handlers. `Events.on` and `GameEvents.on`
+whose scripts used `@onEvent`, and kept calling their handlers. `Events.on` and `AppEvents.on`
 listeners added by hand are dropped when the application stops or starts. The deferred queue holds at most
 50,000 events per channel. The cache of resolved event names holds at most 4,096.

@@ -91,8 +91,8 @@ no result (a *late* frame). On a **cross-origin isolated** page the worker write
 Studio's and the Creator's dev servers send the headers that isolate the page
 (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`, from
 `crossOriginIsolationPlugin` in `applications/app-kit/vite.preset.ts`). So does the desktop shell: the
-packaged Studio is served over `app://` and a published desktop game over `game://`, each with the same
-two headers (`applications/app-kit/desktop/main.js`, `gameTemplates.js`). A published web application is isolated
+packaged Studio is served over `app://` and a published desktop application over `app://`, each with the same
+two headers (`applications/app-kit/desktop/main.js`, `appTemplates.js`). A published web application is isolated
 where its host sends them; Publish writes them into a `_headers` file for the hosts that read one. A page
 served without them falls back to messages, which work the same, just later. Performance ▸ Workers shows
 which: *replies · shared memory* or *messages*.

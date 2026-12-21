@@ -183,7 +183,7 @@ describe("a left-out feature's names in scripts", () => {
         expect(cleo.SequenceNode).toBeDefined();
     });
 
-    it("throw for the names a published game was told about, of a feature its player never installed", () => {
+    it("throw for the names a published application was told about, of a feature its player never installed", () => {
         // What a player gets: no restriction, the feature simply absent, its names from config.absentApi.
         setAbsentFeatureNames({ ProbeWidget: 'Light probes+' });
         const cleo = resolveScriptModule('cleo');

@@ -1,29 +1,29 @@
-import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef, adoptResidentMeshes, uploadSceneMeshes, setDataSourceConfig, setWorkerFactory, setRenderLayerNames } from 'cleo';
+import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setAppHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setAppIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions, faceLibrary, parseFaceDef, adoptResidentMeshes, uploadSceneMeshes, setDataSourceConfig, setWorkerFactory, setRenderLayerNames } from 'cleo';
 import { REMOTE_CONTENT_WORKER, installRawScanBuilders } from './remote/rawScans';
 import { installRemoteModels } from './remote/remoteModels';
 import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard, FaceDef, PreparedScene } from 'cleo';
-import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type AppPageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
-import { collectUiTextureIds, bootDeps, sceneDeps, type GameHeader } from './unpack';
-import { buildGameScene, installGameContent, releaseSceneContent } from './gameContent';
+import { collectUiTextureIds, bootDeps, sceneDeps, type DataHeader } from './unpack';
+import { buildAppScene, installAppContent, releaseSceneContent } from './appContent';
 import { Residency } from './assetResidency';
 import { installVideoSources } from './videoSources';
-import type { GameSource } from './gameSource';
+import type { DataBinSource } from './dataBinSource';
 import { showError, setLoadingText, setBootProgress, setStartupView } from './pageStatus';
 // The page status helpers, for the pages that import them from here (session.tsx).
 export { showError, setLoadingText, hideLoadingWhenSmooth } from './pageStatus';
 import { PLAYER_CONTRACT, type PackManifest } from '../features/publish/pack';
 import { physicsBackendOverride, physicsWorkerOverride } from '../features/options/projectSettings';
 
-// The data-driven runtime for a packed Cleo game (game.bin: every scene, mesh and texture), shared by the
-// two pages that run one. game.bin is read a range at a time from a GameSource (gameSource.ts): the header and
+// The data-driven runtime for a packed Cleo application (data.bin: every scene, mesh and texture), shared by the
+// two pages that run one. data.bin is read a range at a time from a DataBinSource (dataBinSource.ts): the header and
 // manifest before boot, then what the boot set needs (its textures, sounds and clips), then each scene's chunks,
 // textures, sounds and clips as it loads, let go of again once a scene that does not need them has taken its place
 // (assetResidency.ts). Nothing here holds the whole file, and what is read is let go once the engine has it
-// (TextureManager.setRetention, a fresh copy of a scene's JSON per visit). A game.bin before version 3 lists no
+// (TextureManager.setRetention, a fresh copy of a scene's JSON per visit). A data.bin before version 3 lists no
 // scene's needs: its boot set is everything, as it always was (unpack.ts normalizeLegacy).
 //
-//   - index.tsx, the PUBLISHED player (public/player/game.js), silent, its scripts precompiled;
+//   - index.tsx, the PUBLISHED player (public/player/app.js), silent, its scripts precompiled;
 //   - session.tsx, Play in window (play.html), which runs Studio's application in a process of its own, with
 //     the Logger on and scripts compiled from source.
 // It mirrors Studio's play lifecycle (Scene.parse -> setScene -> run -> scene.start). The UI is scene
@@ -33,10 +33,10 @@ import { physicsBackendOverride, physicsWorkerOverride } from '../features/optio
 // second entry, and Studio's play window Studio's own worker module. Each page passes its factory.
 
 export interface PlayerBootOptions {
-  /** Where game.bin is read from. */
-  source: GameSource;
+  /** Where data.bin is read from. */
+  source: DataBinSource;
   /** Its header and manifest, read before the engine loads (the shaders are installed from it). */
-  header: GameHeader;
+  header: DataHeader;
   /** Keep the engine Logger on. A shipped application runs silent; Play in window forwards it to Studio. */
   logging?: boolean;
   /** The graphics API to ask for, over the pack's. Play in window passes Studio's own preference. */
@@ -148,7 +148,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // later reader copies (readChunkSet). Owning sources start afresh per read and ignore it.
   const claimed = new Set<string>();
 
-  // Refuse a game.bin from a packer newer than this bundle. Only a NEWER pack is fatal; an older one
+  // Refuse a data.bin from a packer newer than this bundle. Only a NEWER pack is fatal; an older one
   // carries no `contract` field at all. A throw, not Logger: Logger is off by now in a shipped application.
   if (typeof data.contract === 'number' && data.contract > PLAYER_CONTRACT)
     throw new Error(
@@ -160,7 +160,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // shaderLibrary.ts), and they are read from the moment the engine starts. Play in window's are inline.
   if (data.shaders) installShaderLibrary(data.shaders);
   else if (shadersAreLibraryHandles())
-    throw new Error('This game.bin carries no shaders: it was packed for another player. Publish it again.');
+    throw new Error('This data.bin carries no shaders: it was packed for another player. Publish it again.');
   // An application published without its WebGL 2 shaders (Options ▸ Project ▸ WebGL 2 fallback off) needs WebGPU:
   // said here, before the engine would fall back to a WebGL 2 it has no shaders for.
   if (data?.config?.graphics?.webgl2 === false) await requireWebGPU();
@@ -178,17 +178,17 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
 
   // The loading screens and intro cards (src/core/screens): the application's name and version, the project's Splash
   // and loading settings (from the page Publish wrote, else the pack's), Cleo's logo, and texture images read from
-  // game.bin. Then the startup script, which may restyle or replace all of it, and the start-up screen, opened over
+  // data.bin. Then the startup script, which may restyle or replace all of it, and the start-up screen, opened over
   // the one the page shows (#cleo-loading) so the two are one element where they look alike.
   const packedTextures = new Map((data.textures ?? []).map(t => [t.id, t]));
   const readTexture = (t: { o: number; l: number; mime: string }) => source.readBlob(header.blobStart + t.o, t.l, t.mime);
-  const pageInfo = (window as any).CLEO_GAME_INFO as GamePageInfo | undefined;
+  const pageInfo = (window as any).CLEO_APP_INFO as AppPageInfo | undefined;
   const packSplash = ((data as any).splash ?? {}) as { style?: LoadingScreenStyle; cards?: SplashCard[]; madeWithCleo?: boolean };
   const splash = pageInfo ?? packSplash;
-  const gameInfo = ((data as any).game ?? {}) as { name?: string; version?: string };
-  setGameIdentity({
-    name: pageInfo?.name || gameInfo.name || data?.config?.window?.title || document.title,
-    version: pageInfo?.version ?? gameInfo.version ?? '',
+  const appInfo = ((data as any).app ?? {}) as { name?: string; version?: string };
+  setAppIdentity({
+    name: pageInfo?.name || appInfo.name || data?.config?.window?.title || document.title,
+    version: pageInfo?.version ?? appInfo.version ?? '',
   });
   setScreenAssets(options.screenAssets ?? { ...CLEO_LOGO_FILES, font: CLEO_BRAND_FONT.font });
   setBaseScreenStyle((splash.style ?? null) as LoadingScreenStyle | null);
@@ -208,7 +208,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // Script modules (shared code scripts import), keyed by module id: a published application's precompiled, a pack that
   // kept its sources' (Play in window) registered too. Evaluated lazily on first import and kept for the whole
   // session, so a module's state survives App.loadScene. Set here, before anything imports one: the startup script.
-  setScriptModuleProvider(id => ((window as any).CLEO_GAME_MODULES ?? {})[id]);
+  setScriptModuleProvider(id => ((window as any).CLEO_APP_MODULES ?? {})[id]);
   addScriptModuleSources(data.modules);
   const startupScript = (data as any).startupScript;
   if (typeof startupScript === 'string' && startupScript) {
@@ -265,15 +265,15 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   const title = data?.config?.window?.title;
   if (typeof title === 'string' && title.trim()) document.title = title.trim();
 
-  // Where SaveGame writes (Options ▸ Project ▸ General ▸ Saves). A desktop application's shell lends it a folder of
+  // Where Saves writes (Options ▸ Project ▸ General ▸ Saves). A desktop application's shell lends it a folder of
   // files; a web application keeps them on its origin, under its own namespace, so two applications served from one
   // site do not read each other's.
   const saves = data?.config?.saves ?? {};
   const bridge = (window as any).cleoSaves;
   const saveStore = options.saveStore ?? (bridge
     ? createBridgeSaveStore(bridge)
-    : createIndexedDbSaveStore({ dbName: 'cleo-saves', namespace: String(saves.namespace || title || 'game') }));
-  setSaveStore(saveStore, { gameVersion: typeof saves.version === 'number' ? saves.version : 0 });
+    : createIndexedDbSaveStore({ dbName: 'cleo-saves', namespace: String(saves.namespace || title || 'app') }));
+  setSaveStore(saveStore, { appVersion: typeof saves.version === 'number' ? saves.version : 0 });
   // The player's own preferences (captions, today), kept in the same storage: read before anything shows.
   await loadPlayerPrefs();
 
@@ -300,8 +300,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   const takesInput = !Array.isArray(data?.config?.features) || data.config.features.includes('input');
   if (!takesInput) for (const map of InputSystem.instance.map.maps) InputSystem.instance.disableMap(map.name);
 
-  const viewport = document.getElementById('game-viewport');
-  if (!viewport) throw new Error('Missing #game-viewport element');
+  const viewport = document.getElementById('app-viewport');
+  if (!viewport) throw new Error('Missing #app-viewport element');
   engine.setViewport(viewport);
   engine.input.preventDefault = true;
   // As Studio's Play does: a click on the application captures the mouse (mouse-look is gated on the lock),
@@ -319,7 +319,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     // The application's UI nodes, drawn by React: a part of the player of its own, loaded only by an application built
     // with the UI feature (or an older one, which lists no features). This file holds no JSX, or the JSX runtime would
     // bring React back into every application.
-    if (!features || features.includes('gameUi')) (await import('./uiHost')).mountUILayer(uiRoot, () => engine.scene ?? null);
+    if (!features || features.includes('ui')) (await import('./uiHost')).mountUILayer(uiRoot, () => engine.scene ?? null);
     // The touch controls (plain DOM), on a device with a touch screen.
     mountVirtualControls(uiRoot, takesInput ? InputSystem.instance.map.virtualControls : []);
     // The captions (plain DOM): what is said and heard, when the player has them on.
@@ -336,12 +336,12 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   engine.isPaused = false;
   engine.run();
 
-  // Where the application's chunks are, for the scenes and templates (gameContent.ts, shared with the NetSync host).
+  // Where the application's chunks are, for the scenes and templates (appContent.ts, shared with the NetSync host).
   const content = { source, header, claimed };
   // What a texture keeps once its image is on the GPU: neither its encoded bytes nor, mostly, its decoded image.
   // Kept: the images something reads after upload — a UI image shows its texture's (as an <img>), the colour
   // grading pass reads a LUT strip's. Anything else asked for later (a script pointing a UI image elsewhere)
-  // is read from game.bin and decoded again (TextureManager.ensureImage).
+  // is read from data.bin and decoded again (TextureManager.ensureImage).
   const uiTextures = new Set<string>(data.uiTextures ?? []);
   if (!data.uiTextures) {
     // Before version 3 the scenes are in the manifest to find them in.
@@ -356,7 +356,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // Textures and sounds are referenced by id. Each is loaded when the boot set or a scene that needs it does
   // (assetResidency.ts), a few reads at a time, and let go of once no scene alive needs it. A KTX2 texture is streamed
   // (TextureManager.addStreamedTexture): allocated from its index in the manifest, its preview read as one range of
-  // game.bin (from disk on desktop, by HTTP Range on the web), its finer levels after the scene starts, as the
+  // data.bin (from disk on desktop, by HTTP Range on the web), its finer levels after the scene starts, as the
   // streamer's budget allows. Until the entry scene has started, previews alone: the finer levels would share the
   // connection with the scene.
   TextureManager.Instance.streamer.previewsOnly = true;
@@ -407,7 +407,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     sounds.adopt(currentOwner, id, loaded);
     return loaded.then(() => AudioManager.Instance.hasSound(id));
   });
-  // For the browser's console and automated checks, beside window.CLEO_GAME_SOURCE: what the streamer holds and reads,
+  // For the browser's console and automated checks, beside window.CLEO_DATA_BIN: what the streamer holds and reads,
   // and which textures and sounds are loaded.
   (window as any).CLEO_TEXTURE_STREAM = () => TextureManager.Instance.streamer.stats();
   (window as any).CLEO_RESIDENT = () => ({
@@ -445,10 +445,10 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   let builds = 0;
   const ownerFor = (id: string) => `scene:${id}#${++builds}`;
 
-  // Templates and script module sources, once for the session (gameContent.ts, shared with the NetSync host).
+  // Templates and script module sources, once for the session (appContent.ts, shared with the NetSync host).
   // A template's GI bakes stay registered for the session; a scene's come and go with it (startScene).
-  const permanentBakes = await installGameContent(content);
-  // The videos stay where they are in game.bin until one plays (videoSources.ts).
+  const permanentBakes = await installAppContent(content);
+  // The videos stay where they are in data.bin until one plays (videoSources.ts).
   installVideoSources(content, header.manifest as PackManifest);
   let sceneBakes: string[] = [];
   /** The GI bakes of each scene built ahead of time (App.preloadScene), kept until it is entered or let go. */
@@ -501,7 +501,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // How the engine finds a node's precompiled script: consulted whenever a node has no `script`
   // source, including nodes created later by scene.instantiate (matched through their __sourceId). (The script
   // modules' provider was set before the startup script ran.)
-  setScriptProvider(id => ((window as any).CLEO_GAME_SCRIPTS ?? {})[id]);
+  setScriptProvider(id => ((window as any).CLEO_APP_SCRIPTS ?? {})[id]);
 
   const table = data.scenes ?? {};
   let currentId = data.entry in table ? data.entry : Object.keys(table)[0];
@@ -546,7 +546,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
       const assets = holdAssets(owner, sceneDeps(header, id), started === 0);
       await assets.sounds;
       held = assets.textures;
-      built = await buildGameScene(content, id, stage, json => { options.prepareScene?.(json); prepare?.(json); }, { owner });
+      built = await buildAppScene(content, id, stage, json => { options.prepareScene?.(json); prepare?.(json); }, { owner });
     }
     if (!built) { dropOwner(owner); return; }
     const { scene } = built;
@@ -625,7 +625,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     const assets = holdAssets(owner, sceneDeps(header, id));
     await assets.sounds;
     // Sliced: a preload runs while the application plays, so no step of it may hold a frame up for long.
-    const built = await buildGameScene(content, id, stage, json => options.prepareScene?.(json), { signal, sliced: true, owner });
+    const built = await buildAppScene(content, id, stage, json => options.prepareScene?.(json), { signal, sliced: true, owner });
     if (!built) { dropOwner(owner); return null; }
     const { scene } = built;
     preparedBakes.set(scene, built.giBakeIds);
@@ -657,7 +657,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     return prepared;
   };
 
-  setGameHost({
+  setAppHost({
     loadScene: (nameOrId: string, loadOptions?: { onProgress?: LoadProgressListener; prepared?: PreparedScene }) => {
       const id = resolve(nameOrId);
       const ready = loadOptions?.prepared;
@@ -675,7 +675,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     prepareScene,
   });
 
-  const scriptCount = Object.keys((window as any).CLEO_GAME_SCRIPTS || {}).length;
+  const scriptCount = Object.keys((window as any).CLEO_APP_SCRIPTS || {}).length;
   const moduleCount = Object.keys(data.modules ?? {}).length;
   Logger.info(`scenes=${Object.keys(table).length} textures=${data.textures?.length ?? 0} sounds=${data.sounds?.length ?? 0} geometries=${Object.keys(data.geometries ?? {}).length} scriptsInFile=${scriptCount} moduleSources=${moduleCount} source=${source.kind}`, 'Player');
 
@@ -697,7 +697,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     const net = options.netsync;
     const contentHash = (data as any).contentHash;
     if (typeof contentHash !== 'string')
-      throw new Error('This game.bin carries no content hash, which a NetSync host checks players against. Publish it again.');
+      throw new Error('This data.bin carries no content hash, which a NetSync host checks players against. Publish it again.');
     setLoadingText('Joining…');
     const { NetSyncClient } = await import('cleo/netsync/index');
     let client: Awaited<ReturnType<typeof NetSyncClient.join>>;

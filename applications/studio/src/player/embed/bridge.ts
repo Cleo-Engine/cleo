@@ -15,7 +15,7 @@ import type { PlayerHandle } from '../boot';
 import { EmbedError, createEmbedCommands, pickAt, wireValue, type EmbedHost } from './commands';
 import {
   EMBED_PROTOCOL, isPageMessage, originAllowed, parseEmbedConfig,
-  type EmbedConfig, type GameMessage, type Notice, type PageMessage, type PickHit,
+  type EmbedConfig, type AppMessage, type Notice, type PageMessage, type PickHit,
 } from './protocol';
 
 /** The channel the page and the application's scripts share. */
@@ -57,7 +57,7 @@ export function startEmbedBridge(handle: PlayerHandle, rawConfig: unknown, optio
    */
   let echo: { name: string; payload: unknown } | null = null;
 
-  const send = (message: GameMessage) => {
+  const send = (message: AppMessage) => {
     if (hostOrigin) parent.postMessage(message, hostOrigin);
   };
   const notify = (notice: Notice) => send({ cleo: EMBED_PROTOCOL, type: 'notice', notice });
@@ -120,7 +120,7 @@ export function startEmbedBridge(handle: PlayerHandle, rawConfig: unknown, optio
         parent.postMessage({
           cleo: EMBED_PROTOCOL, type: 'refused',
           reason: `This application does not let ${event.origin} drive it: add the origin in Options ▸ Project ▸ Publishing ▸ Embedding and publish again.`,
-        } satisfies GameMessage, event.origin);
+        } satisfies AppMessage, event.origin);
       }
       return;
     }

@@ -37,7 +37,7 @@ type Provenanced = { readonly id: string; readonly provenance?: AssetProvenance 
 const withProvenance = <T extends Provenanced>(list: readonly T[]) => list.filter(a => !!a.provenance)
 
 /**
- * The downloaded assets a built application's data (buildMultiSceneGameData's output) names: every string in its
+ * The downloaded assets a built application's data (buildMultiSceneAppData's output) names: every string in its
  * scenes, templates and asset table that is the id of a library model or material with a provenance (a JSON list in a
  * string, `__materialIds`, read too), and the textures whose bytes it carries.
  */
@@ -146,10 +146,10 @@ export function creditEntry(p: AssetProvenance): string {
 }
 
 /**
- * CREDITS.txt for `game`: the credits that ship, grouped by source under the line each source asks for. Empty
+ * CREDITS.txt for `app`: the credits that ship, grouped by source under the line each source asks for. Empty
  * when nothing downloaded ships (and then no file is written).
  */
-export function creditsText(credits: readonly SourceCredit[], game: { name: string }): string {
+export function creditsText(credits: readonly SourceCredit[], app: { name: string }): string {
   const shipped = credits.filter(c => c.ships)
   if (!shipped.length) return ''
   const groups = new Map<string, SourceCredit[]>()
@@ -159,7 +159,7 @@ export function creditsText(credits: readonly SourceCredit[], game: { name: stri
     groups.set(c.provenance.sourceName, list)
   }
   const out = [
-    `Credits: ${game.name}`,
+    `Credits: ${app.name}`,
     '',
     'Assets made by others that this application uses, who made them, and the licenses they are used under.',
   ]

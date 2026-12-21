@@ -1,5 +1,5 @@
 // The saved form of a GI Volume's baked occlusion maps: the `.cgao` bytes a bake stores with the project (the
-// `giBakes` store, beside the volume's probe bake) and a published application carries in game.bin. Pure.
+// `giBakes` store, beside the volume's probe bake) and a published application carries in data.bin. Pure.
 //
 // LAYOUT, little-endian:
 //

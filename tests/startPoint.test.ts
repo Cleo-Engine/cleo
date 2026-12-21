@@ -8,7 +8,7 @@ import { CharacterNode } from '../src/core/scene/nodes/characterNode';
 import { StartPointNode } from '../src/core/scene/nodes/startPointNode';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { CleoEngine } from '../src/core/engine';
-import { setGameHost, App } from '../src/core/app';
+import { setAppHost, App } from '../src/core/app';
 import { registerTemplates, clearTemplates } from '../src/core/scene/templates';
 import { parseRuntimeScene, resetSaveSession, setSaveStore, createMemorySaveStore } from '../src/core/save';
 import { isPlayerTemplate, playerControlIn, playerTemplateProblem } from '../src/core/scene/playerTemplate';
@@ -241,7 +241,7 @@ describe('a Start Point', () => {
 });
 
 describe('a Start Point and the save game', () => {
-    function makeGame(scenes: Record<string, any>) {
+    function makeApp(scenes: Record<string, any>) {
         const engine: any = { scene: null, timeSinceStart: 0 };
         (CleoEngine as any)._instance = engine;
         let current = '';
@@ -255,7 +255,7 @@ describe('a Start Point and the save game', () => {
             scene.start();
             return scene;
         };
-        setGameHost({
+        setAppHost({
             loadScene: (nameOrId: string) => { enter(names().find(n => n === nameOrId || scenes[n].name === nameOrId)!); },
             currentSceneName: () => scenes[current]?.name ?? current,
             sceneNames: () => names(),
@@ -265,38 +265,38 @@ describe('a Start Point and the save game', () => {
 
     beforeEach(() => {
         resetSaveSession();
-        setSaveStore(createMemorySaveStore(), { gameVersion: 1 });
+        setSaveStore(createMemorySaveStore(), { appVersion: 1 });
     });
     afterEach(() => {
-        setGameHost(null);
+        setAppHost(null);
         setSaveStore(null);
         (CleoEngine as any)._instance = null;
     });
 
     it('adopts a Saved player a revisit brought back instead of making a second', async () => {
         registerTemplates([{ id: 'tpl-player', name: 'Player', node: playerTemplate({ saved: true }) }]);
-        const game = makeGame({ A: root([spawnJson('Start')]), B: root([]) });
-        game.enter('A');
-        expect(players(game.scene)).toHaveLength(1);
-        const id = players(game.scene)[0].id;
-        players(game.scene)[0].setPosition([7, 0, 3]);
+        const app = makeApp({ A: root([spawnJson('Start')]), B: root([]) });
+        app.enter('A');
+        expect(players(app.scene)).toHaveLength(1);
+        const id = players(app.scene)[0].id;
+        players(app.scene)[0].setPosition([7, 0, 3]);
         await App.loadScene('B');
         await App.loadScene('A');
-        const back = players(game.scene);
+        const back = players(app.scene);
         expect(back).toHaveLength(1);
         expect(back[0].id).toBe(id);
         expect(Array.from(back[0].position)).toEqual([7, 0, 3]);
-        expect((game.scene.findNode('Start') as StartPointNode).player).toBe(back[0]);
-        expect(game.scene.activeCamera?.parent).toBe(back[0]);
+        expect((app.scene.findNode('Start') as StartPointNode).player).toBe(back[0]);
+        expect(app.scene.activeCamera?.parent).toBe(back[0]);
     });
 
     it('makes a fresh one when the player is not Saved', async () => {
-        const game = makeGame({ A: root([spawnJson('Start')]), B: root([]) });
-        game.enter('A');
-        players(game.scene)[0].setPosition([7, 0, 3]);
+        const app = makeApp({ A: root([spawnJson('Start')]), B: root([]) });
+        app.enter('A');
+        players(app.scene)[0].setPosition([7, 0, 3]);
         await App.loadScene('B');
         await App.loadScene('A');
-        const back = players(game.scene);
+        const back = players(app.scene);
         expect(back).toHaveLength(1);
         expect(Array.from(back[0].position)).toEqual([0, 0, 0]);
     });

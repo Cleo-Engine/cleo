@@ -3,7 +3,7 @@ import {
     Events, EventChannel, ValueSubject, Subject, getChannel, splitEventName, resetScriptChannels, setEventErrorReporter,
     flushAllChannels, MAX_EVENT_DEPTH, hasScriptListeners, sendEvent, setEventTransportResolver,
 } from '../src/core/events';
-import { GameEvents } from '../src/core/scripting/scriptEvents';
+import { AppEvents } from '../src/core/scripting/scriptEvents';
 
 // The event system's core (src/core/events): channels on a hub, delivered sync, async or deferred. No scene here —
 // node targets and the engine's use of it are in nodeEvents.test.ts, the decorators in eventDecorators.test.ts.
@@ -271,36 +271,36 @@ describe('subjects', () => {
 });
 
 describe('the hub', () => {
-    it("splits 'channel:Name', with the game channel by default", () => {
-        expect(splitEventName('Died')).toEqual(['game', 'Died']);
+    it("splits 'channel:Name', with the app channel by default", () => {
+        expect(splitEventName('Died')).toEqual(['app', 'Died']);
         expect(splitEventName('combat:Hit')).toEqual(['combat', 'Hit']);
         expect(splitEventName('ui:menu:open')).toEqual(['ui', 'menu:open']);
-        expect(splitEventName(':odd')).toEqual(['game', ':odd']);
-        expect(splitEventName('trailing:')).toEqual(['game', 'trailing:']);
-        expect(splitEventName('two words:x')).toEqual(['game', 'two words:x']);
+        expect(splitEventName(':odd')).toEqual(['app', ':odd']);
+        expect(splitEventName('trailing:')).toEqual(['app', 'trailing:']);
+        expect(splitEventName('two words:x')).toEqual(['app', 'two words:x']);
         expect(splitEventName('footstep', 'animation')).toEqual(['animation', 'footstep']);
     });
 
-    it('keeps channels apart, and GameEvents is the game channel', () => {
+    it('keeps channels apart, and AppEvents is the app channel', () => {
         const got: string[] = [];
-        Events.on('Hit', () => got.push('game'));
+        Events.on('Hit', () => got.push('app'));
         Events.on('combat:Hit', () => got.push('combat'));
-        GameEvents.emit('Hit', 1);
+        AppEvents.emit('Hit', 1);
         Events.emit('combat:Hit');
-        GameEvents.emit('combat:Hit', 2);
-        expect(got).toEqual(['game', 'combat', 'combat']);
+        AppEvents.emit('combat:Hit', 2);
+        expect(got).toEqual(['app', 'combat', 'combat']);
         expect(getChannel('combat')).toBe(Events.channel('combat'));
     });
 
-    it('GameEvents.emit isolates a throwing listener now, as its comment always said', () => {
+    it('AppEvents.emit isolates a throwing listener now, as its comment always said', () => {
         const previous = setEventErrorReporter(() => {});
         try {
             const got: number[] = [];
-            GameEvents.on('E', () => { throw new Error('x'); });
-            GameEvents.on('E', (p) => got.push(p));
-            expect(GameEvents.emit('E', 4)).toBe(true);
+            AppEvents.on('E', () => { throw new Error('x'); });
+            AppEvents.on('E', (p) => got.push(p));
+            expect(AppEvents.emit('E', 4)).toBe(true);
             expect(got).toEqual([4]);
-            expect(GameEvents.emit('Nobody', 1)).toBe(false);
+            expect(AppEvents.emit('Nobody', 1)).toBe(false);
         } finally { setEventErrorReporter(previous); }
     });
 
@@ -338,7 +338,7 @@ describe('the hub', () => {
             sendEvent('Ping', [1], null, { to: 'all' });
             sendEvent('Ping', [2], null, { to: 'host' });
             sendEvent('Ping', [3], null);
-            expect(sent).toEqual(['game:Ping>all:1', 'game:Ping>host:2']);
+            expect(sent).toEqual(['app:Ping>all:1', 'app:Ping>host:2']);
             expect(got).toEqual(['ping 1', 'ping 3']);
         } finally { setEventTransportResolver(previous); }
         // Offline (no transport) everything is delivered here.
