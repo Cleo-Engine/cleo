@@ -18,6 +18,7 @@ export function textureImage(id: string): HTMLImageElement | null {
 function isReady(id: string): boolean {
   const tex = TextureManager.Instance.getTexture(id)
   if (!tex) return true // unknown id — nothing to wait for
+  if (TextureManager.Instance.renderTexture(id)) return true // a camera draws it: no image to wait for
   const data: any = (tex as any).data
   if (!data) return false // still loading (image not attached yet)
   if (data instanceof HTMLImageElement) return data.complete && data.naturalWidth > 0

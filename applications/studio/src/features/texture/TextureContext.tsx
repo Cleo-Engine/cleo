@@ -96,9 +96,14 @@ export function TextureProvider({ children }: { children: React.ReactNode }) {
   const setSource = useCallback((source: TextureSource) => {
     // withSource, not a spread: the duplicated `textureIds`/`imageIds` the reference walkers scan have to
     // be re-derived, or a bundle ships the bytes of the image this texture no longer reads.
-    setAsset(prev => (prev ? withSource(prev, source) : prev))
+    setAsset(prev => {
+      if (!prev) return prev
+      const next = withSource(prev, source)
+      if (source.kind === 'renderTarget') previewTextureSettings(next)
+      return next
+    })
     if (tabId) markTabDirty(tabId, 'texture-edit')
-  }, [tabId, markTabDirty])
+  }, [tabId, markTabDirty, previewTextureSettings])
 
   const save = useCallback(() => { if (asset) saveTexture(asset) }, [asset, saveTexture])
 

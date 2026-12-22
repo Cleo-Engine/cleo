@@ -17,6 +17,7 @@ import type { PointCloudPasses } from './pointClouds';
 import type { SplatPasses } from './splats';
 import type { VolumeScanPasses } from './volumeScans';
 import type { ElementEdgePasses } from './elementEdges';
+import type { RibbonPasses } from './ribbons';
 import { TemporalHistory } from './temporalHistory';
 
 /** A screen-sized target matched to the render resolution, made on first use. */
@@ -40,6 +41,7 @@ export const RENDER_FACTORY = {
     splats: 'render.splats',
     volumeScans: 'render.volumeScans',
     elementEdges: 'render.elementEdges',
+    ribbons: 'render.ribbons',
 } as const;
 
 // --- Decals (feature `decals`) ------------------------------------------------------------------------------------
@@ -80,28 +82,37 @@ export function createNullPointClouds(): PointCloudSubsystem {
 // --- Gaussian splats (feature `splats`) ----------------------------------------------------------------------------
 
 /** What the renderer and the transparents use of the splat passes (render/splats.ts). */
-export type SplatSubsystem = Pick<SplatPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'compositeExact' | 'exactDrawn' | 'pendingPipelines' | 'releaseAll'>;
+export type SplatSubsystem = Pick<SplatPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'compositeExact' | 'exactDrawn' | 'viewTargets' | 'beginView' | 'pendingPipelines' | 'releaseAll'>;
 
 export function createNullSplats(): SplatSubsystem {
-    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, compositeExact() {}, exactDrawn: false, pendingPipelines: 0, releaseAll() {} };
+    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, compositeExact() {}, exactDrawn: false, viewTargets: [], beginView() {}, pendingPipelines: 0, releaseAll() {} };
 }
 
 // --- Volume scans (feature `volumeScans`) --------------------------------------------------------------------------
 
 /** What the renderer, the transparents and the post graph use of the volume passes (render/volumeScans.ts). */
-export type VolumeScanSubsystem = Pick<VolumeScanPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'compositeExact' | 'exactDrawn' | 'pendingPipelines' | 'releaseAll'>;
+export type VolumeScanSubsystem = Pick<VolumeScanPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'compositeExact' | 'exactDrawn' | 'viewTargets' | 'beginView' | 'pendingPipelines' | 'releaseAll'>;
 
 export function createNullVolumeScans(): VolumeScanSubsystem {
-    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, compositeExact() {}, exactDrawn: false, pendingPipelines: 0, releaseAll() {} };
+    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, compositeExact() {}, exactDrawn: false, viewTargets: [], beginView() {}, pendingPipelines: 0, releaseAll() {} };
 }
 
 // --- Element Model edges (feature `elements`) -----------------------------------------------------------------------
 
 /** What the forward pass uses of the element edge passes (render/elementEdges.ts). */
-export type ElementEdgeSubsystem = Pick<ElementEdgePasses, 'render' | 'drawnNodes' | 'releaseAll'>;
+export type ElementEdgeSubsystem = Pick<ElementEdgePasses, 'viewTargets' | 'render' | 'drawnNodes' | 'releaseAll'>;
 
 export function createNullElementEdges(): ElementEdgeSubsystem {
-    return { render() {}, drawnNodes: 0, releaseAll() {} };
+    return { viewTargets: [], render() {}, drawnNodes: 0, releaseAll() {} };
+}
+
+// --- Lines, trails and 2D shapes (feature `ribbons`) -----------------------------------------------------------------
+
+/** What the renderer, the transparents and the 2D pass use of the ribbon pass (render/ribbons.ts). */
+export type RibbonSubsystem = Pick<RibbonPasses, 'prepare' | 'visibleNodes' | 'drawNodes' | 'drawable' | 'drawParts' | 'releaseAll'>;
+
+export function createNullRibbons(): RibbonSubsystem {
+    return { prepare() {}, visibleNodes: () => [], drawNodes() {}, drawable: () => false, drawParts() {}, releaseAll() {} };
 }
 
 // --- Water surfaces (feature `water`) ------------------------------------------------------------------------------
@@ -136,7 +147,7 @@ export function createNullClouds(): CloudSubsystem {
 /** What the renderer, its passes, Studio (Renderer.gi) and the GI bake tool use of the GI Volumes. */
 export type GiSubsystem = Pick<GiSystem,
     'producedThisFrame' | 'enabled' | 'resolutionScale' | 'raysPerFrame' | 'sunThreshold' | 'shadowTexel' |
-    'shadowMaxSize' | 'fillDrawsPerFrame' | 'multiBounce' | 'texture' | 'targetWidth' | 'targetHeight' | 'supported' |
+    'shadowMaxSize' | 'fillDrawsPerFrame' | 'multiBounce' | 'texture' | 'viewTargets' | 'targetWidth' | 'targetHeight' | 'supported' |
     'settled' | 'staleBakes' | 'outdatedBakes' | 'update' | 'resolve' | 'drawProbeOverlay' | 'lightingAt' | 'ambientAt' |
     'isCaptured' | 'exportBake' | 'bakeStatus' | 'describe' | 'releaseAll' | 'occlusionTexture' | 'occlusionStatus'
     | 'bakedLightingTexture' | 'lightInputs' | 'gatherLightmap' | 'cancelLightmapGathers' | 'resolveProbeFace' | 'lightSignature' | 'lightSettled'>;
@@ -147,7 +158,7 @@ export function createNullGi(): GiSubsystem {
         producedThisFrame: false, enabled: true, multiBounce: true,
         resolutionScale: t.giResolutionScale, raysPerFrame: t.giRaysPerFrame, sunThreshold: t.giSunThreshold,
         shadowTexel: t.giShadowTexel, shadowMaxSize: t.giShadowMaxSize, fillDrawsPerFrame: t.giFillDrawsPerFrame,
-        texture: null, targetWidth: 0, targetHeight: 0, supported: false, settled: true,
+        texture: null, viewTargets: [], targetWidth: 0, targetHeight: 0, supported: false, settled: true,
         staleBakes: new Set(), outdatedBakes: new Set(),
         update() {}, resolve: () => false, drawProbeOverlay() {}, lightingAt: () => 0, ambientAt: () => 0,
         isCaptured: () => false, exportBake: async () => null, bakeStatus: () => 'none', describe: () => [], releaseAll() {},

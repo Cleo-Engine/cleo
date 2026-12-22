@@ -50,13 +50,16 @@ export interface TextureSlotPickerProps {
   accept?: string
   /** Shown on the tile while an upload is in flight. */
   busy?: boolean
+  /** Which textures the slot takes, by id: the others are neither listed nor dropped, and nothing is uploaded. */
+  accepts?: (id: string) => boolean
 }
 
 export default function TextureSlotPicker({
-  value, onChange, onUpload, clearable = true, fit = 'cover', pixelated = false, accept = 'image/*', busy = false,
+  value, onChange, onUpload, clearable = true, fit = 'cover', pixelated = false, accept = 'image/*', busy = false, accepts: takes,
 }: TextureSlotPickerProps) {
-  const { bus: eventEmitter, upload: hostUpload, videos } = useMaterialEditorHost()
-  const canUpload = !!onUpload || !!hostUpload
+  const { bus: eventEmitter, upload: hostUpload, videos: hostVideos } = useMaterialEditorHost()
+  const videos = takes ? undefined : hostVideos
+  const canUpload = !takes && (!!onUpload || !!hostUpload)
   const [ids, setIds] = useState<string[]>(assignableIds)
   const [src, setSrc] = useState<string | undefined>(() => (value ? thumbSrc(value) : undefined))
   const [missing, setMissing] = useState(false)
@@ -174,10 +177,10 @@ export default function TextureSlotPicker({
       } catch { /* fall through to the plain-text id */ }
     }
     if (!id) id = e.dataTransfer.getData('text/plain') || null
-    if (id && TextureManager.Instance.getTexture(id)) select(id)
+    if (id && TextureManager.Instance.getTexture(id) && (!takes || takes(id))) select(id)
   }
 
-  const filtered = ids.filter(id => id.toLowerCase().includes(query.toLowerCase()))
+  const filtered = ids.filter(id => (!takes || takes(id)) && id.toLowerCase().includes(query.toLowerCase()))
   const filteredVideos = (videos ?? []).filter(v => v.name.toLowerCase().includes(query.toLowerCase()))
   const working = busy || uploading
 
@@ -201,7 +204,7 @@ export default function TextureSlotPicker({
           : (
             <div className={cn('h-full w-full rounded border border-dashed grid place-items-center text-ui text-muted text-center px-1',
               dragOver ? 'border-primary' : 'border-border')}>
-              {working ? 'Importing…' : dragOver ? 'Release to assign' : missing ? 'Missing' : 'No texture'}
+              {working ? 'Importing…' : dragOver ? 'Release to assign' : missing ? 'Missing' : value ? value : 'No texture'}
             </div>
           )}
 
@@ -303,7 +306,7 @@ export default function TextureSlotPicker({
             })}
             {filtered.length === 0 && filteredVideos.length === 0 && <div className='px-2 py-3 text-ui text-muted'>No matches</div>}
           </div>
-          <Button className='w-full' disabled={working} onClick={() => fileRef.current?.click()}>Upload…</Button>
+          {!takes && <Button className='w-full' disabled={working} onClick={() => fileRef.current?.click()}>Upload…</Button>}
         </div>,
         document.body,
       )}

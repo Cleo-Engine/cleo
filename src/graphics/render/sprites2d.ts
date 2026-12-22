@@ -39,6 +39,7 @@ import type { ParticleSubsystem } from './featureSubsystems';
 import { ShaderManager } from '../systems/shaderManager';
 import { ModelDraw } from './modelDraw';
 import type { RenderSubsystems } from './subsystems';
+import type { RibbonSceneNode } from './ribbons';
 import { gatherParticleLocalLight } from '../particles/particleLighting';
 
 import type { Material } from '../material';
@@ -186,7 +187,7 @@ export function planIconStacks(icons: readonly StackedScreenIcon[], groups: read
  * of Renderer.
  */
 /** What an item of the 2D pass's draw list is. */
-const KIND_SPRITE = 0, KIND_PARTICLES = 1, KIND_TILE = 2;
+const KIND_SPRITE = 0, KIND_PARTICLES = 1, KIND_TILE = 2, KIND_RIBBON = 3;
 /** How a sprite composites, as a digit of its batch key: scene alpha, scene additive, editor overlay. */
 const BLEND_ALPHA = 0, BLEND_ADDITIVE = 1, BLEND_OVERLAY = 2;
 /** The batch key of a draw that is never merged: particles, tile bands, a lit sprite (for now). */
@@ -525,6 +526,7 @@ export class Sprite2DPasses {
         this._unsortedCount = 0;
         this._litGridState = -1;
         this._particleNodes.length = 0;
+        this._ribbonNodes.length = 0;
         this._tileCount = 0;
         const cam = this._view.camera;
         mat4.copy(this._rasterProj, this._projection.rasterProjection(cam.projectionMatrix));
@@ -664,7 +666,18 @@ export class Sprite2DPasses {
             this._pushUnsorted(KIND_PARTICLES, this._particleNodes.length, emitterOrder(node), sign * node.worldPosition[2]);
             this._particleNodes.push(node);
         }
+        this._collectRibbons(scene, node => node.sortingOrder, node => sign * node.worldPosition[2]);
         this._sortUnsorted();
+    }
+
+    /** A 2D scene's lines, trails and shapes this view shows, into the unsorted list. A 3D scene's draw with its transparents. */
+    private _collectRibbons(scene: Scene, band: (node: RibbonSceneNode) => number, depth: (node: RibbonSceneNode) => number): void {
+        if (scene.dimension !== '2D' || scene.ribbons.size === 0) return;
+        for (const node of scene.ribbons) {
+            if (!this._sys.ribbons.drawable(node)) continue;
+            this._pushUnsorted(KIND_RIBBON, this._ribbonNodes.length, band(node), depth(node));
+            this._ribbonNodes.push(node);
+        }
     }
 
     /** The collected list in (band, depth) order, stable, into the draw list. */
@@ -715,6 +728,10 @@ export class Sprite2DPasses {
             this._pushUnsorted(KIND_PARTICLES, this._particleNodes.length, entityBand + emitterOrder(node), depth);
             this._particleNodes.push(node);
         }
+
+        // Lines, trails and shapes likewise, by where their node stands.
+        this._collectRibbons(scene, node => entityBand + node.sortingOrder,
+            node => sideView ? SIDE_VIEW_DEPTH + zSign * node.worldPosition[2] : -node.worldPosition[1]);
 
         for (const node of tilemaps) {
             const tilemap = node.tilemap;
@@ -845,6 +862,9 @@ export class Sprite2DPasses {
                 record += n;
             } else if (kind === KIND_PARTICLES) {
                 this._particlePasses.draw2D(this._particleNodes[ref], scene!, pass, this._passTarget ?? this._targets.scene.renderTarget);
+            } else if (kind === KIND_RIBBON) {
+                // No fog in the flat frame; a 2D scene in the full pipeline fogs its world, not its sprites.
+                this._sys.ribbons.drawParts(this._ribbonNodes[ref], pass, false);
             } else {
                 this._drawTileBand(this._tileNodes[ref], this._tileLayers[ref], this._tileChunks[ref],
                                    this._tileOffsets[ref], this._tileCounts[ref], pass);
@@ -1076,6 +1096,7 @@ export class Sprite2DPasses {
     private readonly _litAmbientOut: number[] = [0, 0, 0];
     // Particle systems and tile draws, by slot.
     private readonly _particleNodes: ParticleSystemNode[] = [];
+    private readonly _ribbonNodes: RibbonSceneNode[] = [];
     private _tileCount = 0;
     private readonly _tileNodes: TilemapNode[] = [];
     private readonly _tileLayers: TilemapLayer[] = [];

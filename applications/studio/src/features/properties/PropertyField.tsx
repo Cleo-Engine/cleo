@@ -50,6 +50,8 @@ export interface PropertyFieldProps {
   display?: 'db'
   /** Which nodes a node field may name, beyond its type (an engine node's declaration narrows it). */
   nodeFilter?: (node: Node) => boolean
+  /** Which assets a texture field takes, by id (PropertyDeclaration.acceptsAsset). */
+  acceptsAsset?: (id: string) => boolean
   title?: string
 }
 
@@ -145,7 +147,7 @@ function LibraryAssetField(props: { kind: 'sound' | 'tileset' | 'spriteEffect'; 
   )
 }
 
-function AssetField(props: { kind: AssetFieldKind; value: unknown; onChange: (v: unknown) => void; node: Node | null }) {
+function AssetField(props: { kind: AssetFieldKind; value: unknown; onChange: (v: unknown) => void; node: Node | null; accepts?: (id: string) => boolean }) {
   const id = isAssetRef(props.value) && props.value.$asset === props.kind ? props.value.id : null
   if (props.kind === 'material')
     return (
@@ -159,7 +161,7 @@ function AssetField(props: { kind: AssetFieldKind; value: unknown; onChange: (v:
       </div>
     )
   if (props.kind === 'texture')
-    return <TextureSlotPicker value={id} onChange={next => props.onChange(next ? assetRef('texture', next) : null)} />
+    return <TextureSlotPicker value={id} accepts={props.accepts} onChange={next => props.onChange(next ? assetRef('texture', next) : null)} />
   return <LibraryAssetField kind={props.kind} value={props.value} onChange={props.onChange} />
 }
 
@@ -254,7 +256,7 @@ export default function PropertyField(props: PropertyFieldProps) {
       if (type.name === 'surface') return <SurfacePicker value={typeof value === 'string' ? value : ''} onChange={onChange} />
       return <NamePicker kind={type.name} value={typeof value === 'string' ? value : ''} onChange={onChange} node={node} ctx={ctx} />
     case 'asset':
-      return <AssetField kind={type.asset} value={value} onChange={onChange} node={node} />
+      return <AssetField kind={type.asset} value={value} onChange={onChange} node={node} accepts={props.acceptsAsset} />
     case 'node':
       return <NodeField type={type} value={value} onChange={onChange} node={node} accepts={props.nodeFilter} />
     case 'layers': {

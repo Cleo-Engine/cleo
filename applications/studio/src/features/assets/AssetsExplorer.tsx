@@ -92,7 +92,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, enterTilesetEditor, importAnimationFiles,
     enterAiBrainEditor, enterParticleSystemEditor, enterSpriteEffectEditor, enterSequenceEditor, enterSurfaceEditor, enterFaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
-    createMaterialInstance, viewDimension, assetLibs,
+    createMaterialInstance, viewDimension, assetLibs, createRenderTexture, enterTextureEditor,
   } = useCleoEngine()
   // In the 2D view an image is asked about (texture, sprite or sheet) on its way in, as a model is.
   const importImages = useImageImport()
@@ -538,6 +538,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     { label: 'Script Module', icon: <img src={iconFor('script')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => createScriptModule(), title: 'Create shared code other scripts import, e.g. import { clamp01 } from \'@/Shared/Math\'' },
     // Made empty and opened at once: its atlas is any image, picked or uploaded in its Atlas slot, which slices it.
     { label: 'Tileset', icon: <img src={iconFor('tileset')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterTilesetEditor(), title: 'Create a tileset for tilemap layers and sprites, then give it any image as its atlas' },
+    // No image: a camera draws it (its Output section), and anything that takes a texture shows the picture.
+    { label: 'Render Texture', icon: <img src={iconFor('texture')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterTextureEditor(createRenderTexture().id), title: 'Create a texture a camera draws into: a security monitor, a portal, a minimap' },
     // Two entries for ONE kind: a brain is either a machine or a goal graph, and the choice is made at
     // creation because it decides which canvas the asset opens on. Asking afterwards would mean a modal.
     { label: 'AI Brain (Machine)', icon: <img src={iconFor('aiBrain')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => enterAiBrainEditor(undefined, 'behavior'), title: 'Create a behaviour state machine an AI controller can run' },

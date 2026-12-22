@@ -32,7 +32,8 @@ export default function TextureTabView() {
       <div className='h-[30px] shrink-0 flex items-center gap-2 px-2 border-b border-border bg-surface-raised'>
         <TextInput className='w-44' value={asset.name} onChange={rename} title='Texture name' />
         <span className='text-ui-sm text-muted'>
-          {image ? `${image.width || '?'} x ${image.height || '?'}` : 'no image'}
+          {asset.source.kind === 'renderTarget' ? `${asset.source.width} x ${asset.source.height} · drawn by a camera`
+            : image ? `${image.width || '?'} x ${image.height || '?'}` : 'no image'}
           {image?.mime ? ` · ${image.mime.replace('image/', '')}` : ''}
         </span>
 

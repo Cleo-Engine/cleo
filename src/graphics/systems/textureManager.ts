@@ -119,6 +119,85 @@ export class TextureManager {
         return identifier;
     }
 
+    /** Render Textures: textures cameras draw into (CameraNode.output), by id, with their config. See {@link addRenderTexture}. */
+    private readonly _renderTextures = new Map<string, string>();
+
+    /**
+     * Register an empty texture of `width` x `height` for a camera to draw into (CameraNode.output) and anything to
+     * show, as it would any other. Black until a camera has drawn. Registering an id again resizes it, keeping the
+     * texture whoever shows it holds. `config` is its wrapping, filtering and mipmaps.
+     */
+    public addRenderTexture(width: number, height: number, config?: TextureConfig, id?: string): string {
+        const identifier = id || uuidv4();
+        const side = (v: number) => Math.min(4096, Math.max(1, Math.round(Number.isFinite(v) ? v : 512)));
+        const w = side(width), h = side(height);
+        const key = JSON.stringify(config ?? {});
+        const existing = this.renderTexture(identifier);
+        if (existing && this._renderTextures.get(identifier) === key) {
+            if (existing.width !== w || existing.height !== h) existing.create(null, w, h);
+            return identifier;
+        }
+        // Eight bits a channel: the picture as the screen would show it, and what a readback takes.
+        const texture = new Texture({ ...config, format: undefined, precision: 'low', usage: 'color', target: 'texture2D' });
+        texture.create(null, w, h);
+        this.removeTexture(identifier);
+        this._textures.set(identifier, texture);
+        this._renderTextures.set(identifier, key);
+        return identifier;
+    }
+
+    /** The Render Texture registered as `id`, or null when there is none or `id` is an image. */
+    public renderTexture(id: string): Texture | null {
+        return this._renderTextures.has(id) ? this._textures.get(id) ?? null : null;
+    }
+
+    /** Every Render Texture registered: what a published application registers again at its start. */
+    public renderTextures(): { id: string; width: number; height: number; config: TextureConfig }[] {
+        return [...this._renderTextures].flatMap(([id, config]) => {
+            const texture = this._textures.get(id);
+            return texture ? [{ id, width: texture.width, height: texture.height, config: JSON.parse(config) }] : [];
+        });
+    }
+
+    private readonly _pictureReads = new Map<string, { promise: Promise<ImageData | null>; settle: (picture: ImageData | null) => void }>();
+
+    /**
+     * The picture a Render Texture holds, for the page (a UI image, a thumbnail): read back at the end of the next
+     * frame drawn, without stalling it. Counts as something showing it, so a camera that draws only while it is seen
+     * draws. Null when `id` is no Render Texture.
+     */
+    public readRenderTexture(id: string): Promise<ImageData | null> {
+        if (!this.renderTexture(id)) return Promise.resolve(null);
+        const asked = this._pictureReads.get(id);
+        if (asked) return asked.promise;
+        let settle!: (picture: ImageData | null) => void;
+        const promise = new Promise<ImageData | null>(resolve => { settle = resolve; });
+        this._pictureReads.set(id, { promise, settle });
+        return promise;
+    }
+
+    /** @internal The Render Textures {@link readRenderTexture} waits on, for the renderer. */
+    public pictureReads(): Iterable<string> { return this._pictureReads.keys(); }
+
+    /** @internal Read back what was asked for. Only where nothing recorded is still to be submitted. */
+    public servePictureReads(): void {
+        for (const [id, { settle }] of this._pictureReads) {
+            const texture = this.renderTexture(id);
+            if (!texture) { settle(null); continue; }
+            const width = texture.width, height = texture.height;
+            // Rows bottom-up on both backends: a texture holds its picture as an image's upload does (flipped).
+            void device.readPixels(texture.attachmentView, 0, 0, width, height).then(rows => {
+                const picture = new ImageData(width, height);
+                const stride = width * 4;
+                for (let y = 0; y < height; y++) picture.data.set(rows.subarray((height - 1 - y) * stride, (height - y) * stride), y * stride);
+                // Over anything it sits on: what the camera drew is opaque.
+                for (let i = 3; i < picture.data.length; i += 4) picture.data[i] = 255;
+                settle(picture);
+            }, () => settle(null));
+        }
+        this._pictureReads.clear();
+    }
+
     /**
      * Textures registered whose image has not arrived yet: they draw as nothing (or their fallback) until it
      * does. A movie render waits for none before each frame ({@link whenLoaded}).
@@ -634,6 +713,7 @@ export class TextureManager {
         if (!texture) return;
         this.streamer.remove(texture);
         this._textures.delete(id);
+        this._renderTextures.delete(id);
         this._ktx2Flipped.delete(id);
         this._awaitingBytes.delete(id);
         texture.delete();
@@ -792,6 +872,7 @@ export class TextureManager {
         texture?.revokeObjectUrl();
         if (texture) this.streamer.remove(texture);
         this._textures.delete(id);
+        this._renderTextures.delete(id);
         this._ktx2Flipped.delete(id);
     }
 
@@ -805,6 +886,7 @@ export class TextureManager {
             if (keep.has(id)) continue;
             this.streamer.remove(texture);
             this._textures.delete(id);
+            this._renderTextures.delete(id);
             this._ktx2Flipped.delete(id);
             texture.delete();
         }

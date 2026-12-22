@@ -41,7 +41,7 @@ icons, the node's card in the inspector, the [Assets](assets.md) panel and the d
 
 | Colour | Category | Nodes | Assets |
 |---|---|---|---|
-| Pink | Audio | Sound, Reverb Zone, Footsteps, Music, Dialogue | Audio source, Sound, Music, Dialogue, Surface |
+| Pink | Audio | Sound, Reverb Zone, Listener, Footsteps, Music, Dialogue | Audio source, Sound, Music, Dialogue, Surface |
 | Blue | Environment | Sky Light, Light Probe, GI, Exposure and Occlusion Volumes, Volumetric Fog, Skybox, Sky Atmosphere, Clouds, Landscape, Wind, Weather, Water, Fluid | Landscape Geometry, Landscape Material |
 | The light's own | Lights | Lights (warm white in the Add palette) | — |
 | Mint | Geometry & materials | Models and shapes | Model, Material, Material Instance, Texture, Image |
@@ -185,6 +185,7 @@ What the application is seen through. The first active camera a scene starts wit
 | **Perspective** | A camera that sees in perspective, as an eye does: far things are smaller. Field of view, clip planes and depth of field are in its [Camera](node-inspector.md#camera) card. |
 | **Orthographic** | A camera with no perspective: things keep their size however far they are. For top-down, isometric and side views. |
 | **Physical** | A camera set as a real one is: a full-frame sensor and a 35 mm lens, with a manual exposure for a sunny day (f/8, 1/500 s, ISO 100). Its angle of view, exposure, depth of field and motion blur follow from its sensor, lens, aperture, shutter and ISO. See [Physical Camera](node-inspector.md#physical-camera). |
+| **Wide** | A camera that sees more than a flat picture holds: a 180° fisheye to start with, or a panorama or the whole 360°. It draws the scene several times over. See [Wide Camera](node-inspector.md#wide-camera). |
 | **Camera Rig** | A third-person camera boom, with its perspective camera child already attached: it follows a target, orbits it, and keeps out of walls. See [Camera Rig](node-inspector.md#camera-rig). |
 
 ### Lights
@@ -210,6 +211,7 @@ Sound in the world, the music and the spoken lines, and video. See [Audio](audio
 | **Video Screen** | A screen 1 m tall, 16:9, standing where you drop it: a quad whose glow is a video, with a Video under it that plays it and whose sound comes from the screen. Pick its video in the Video card, or drop a video from the Assets panel to make one already playing it. See [Video screens](video.md#video-screens). |
 | **Video** | A video playing on its own: its picture a texture any material can show, its sound heard the same everywhere (a cutscene's soundtrack). Not placed. See [The Video card](video.md#the-video-card). |
 | **Reverb Zone** | A `10 × 4 × 10` box whose echo every sound heard inside takes on: a room, a cave, a hall. See [Reverb zones](audio.md#reverb-zones). |
+| **Listener** | Where sounds are heard from, instead of the camera. See [Listener](audio.md#listener). |
 | **Footsteps** | Plays the steps of the characters under it, the sound picked by the surface each foot lands on. See [Footsteps](surfaces.md#footsteps-node). |
 | **Music** | Plays a music asset's tracks and moves between them as the application asks. Scene-wide, so it is not placed. See [The Music node](music.md#the-music-node). |
 | **Dialogue** | Plays a dialogue asset's lines, with captions. See [The Dialogue node](dialogue.md#the-dialogue-node). |
@@ -230,6 +232,7 @@ shows this category first. In the 3D view it holds the sprites and tilemaps a 3D
 | **Character Body 2D** | A 2D character's box and its walking, jumping and falling. 2D view only. See [Character Body 2D](tilemap-2d.md#character-body-2d). |
 | **Collider 2D** | A 2D box: static, or falling onto the tilemaps and other colliders when it has mass. 2D view only. See [Collider 2D](tilemap-2d.md#collider-2d). |
 | **Light Occluder 2D** | A shape that blocks 2D lights that Cast Shadows: put one over a wall, a pillar or a ledge. Draws nothing in the application. 2D view only. See [Light Occluder 2D](tilemap-2d.md#light-occluder-2d). |
+| **Rectangle**, **Rounded Rectangle**, **Ellipse**, **Capsule 2D**, **Ring 2D**, **Star 2D**, **Regular Polygon**, **Free Polygon** | A flat shape with a fill, an outline, 2D light and collision. 2D view only. See [Shape 2D](lines-trails-shapes.md#shape-2d). |
 
 The **Trigger** is here in the 2D view as well, a 1 × 1 box there (see [Trigger 2D](tilemap-2d.md#trigger-2d)); in
 the 3D view it is in [Simulation](#simulation).
@@ -321,6 +324,9 @@ effects, and the force fields that push particles around.
 | **Particle System** | Starts with the default effect (soft rising puffs) so it is visibly doing something; **Create asset** on its slot turns that into a reusable `.vfx`. |
 | **Sprite Effect** | Plays a [sprite effect](sprite-effects.md) where it stands: pick one in its slot, or drag one from the Assets panel onto the viewport instead. |
 | **Force Field** | A spherical vortex that pushes the particles of emitters with the Force Fields module. |
+| **Line** | A line through points you drag in the viewport. See [Line](lines-trails-shapes.md#line). |
+| **Engine Trail**, **Blade Trail** | A ribbon left behind by the node it is under, and the surface a blade sweeps. 3D view only. See [Trail](lines-trails-shapes.md#trail). |
+| **Dash Trail**, **Projectile Trail** | The same, for a 2D scene. 2D view only. |
 
 > **Decals land on PBR surfaces.** A decal's colour, normal and roughness only reach deferred-shaded
 > surfaces: PBR meshes (every freshly added primitive and complex geometry among them), landscapes,

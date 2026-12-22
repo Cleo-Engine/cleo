@@ -5,6 +5,7 @@ import { useDocument } from '../../DocumentContext'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, valueClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { ShapeIcon } from '../sectionIcons'
+import { builtinShapeOf } from '../../sceneInspector/builtinShapes'
 import { modelIdOf, ownModelNodeOf } from '../../../utils/models'
 
 // The way into the model editor from the selected model. Adopts the subtree into the library on the way
@@ -20,7 +21,10 @@ export default function ModelSlot(props: { node: Node }) {
   // The node ITSELF, or the holder it is the root of — not any ancestor that happens to have a mesh
   // somewhere beneath it. That looser reading is what put a Model section on cameras (their frustum
   // gizmo is a ModelNode child), on spatial sounds, and on every Character above a rigged model.
-  if (!ownModelNodeOf(props.node)) return null
+  const modelNode = ownModelNodeOf(props.node)
+  if (!modelNode) return null
+  // A shape the engine makes itself (a cube, a ramp) is no model of the project's: there is nothing to edit.
+  if (builtinShapeOf(modelNode.model.geometry)) return null
 
   const asset = models.find(m => m.id === modelIdOf(props.node))
 

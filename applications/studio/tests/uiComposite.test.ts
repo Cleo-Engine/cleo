@@ -38,7 +38,7 @@ function fakePage() {
 
 /** A panel's element: its copies are plain records of their style. */
 function fakeBox() {
-  return { cloneNode: () => ({ style: {} as Record<string, string>, inert: false, querySelectorAll: () => [], removeAttribute() {} }) } as unknown as HTMLElement
+  return { querySelectorAll: () => [], cloneNode: () => ({ style: {} as Record<string, string>, inert: false, querySelectorAll: () => [], removeAttribute() {} }) } as unknown as HTMLElement
 }
 
 function worldRoot() {

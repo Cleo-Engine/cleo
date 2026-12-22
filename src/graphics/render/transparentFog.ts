@@ -79,8 +79,6 @@ export const TRANSPARENT_FOG_PROGRAMS: readonly string[] = [
 export class TransparentFogPasses {
     private readonly _shaderManager = ShaderManager.Instance;
     private _atlas: Framebuffer | null = null;
-    private _atlasW = 0;
-    private _atlasH = 0;
     /** The atlas's W, H, N, slices per row, near and far, as the shaders read it. */
     private readonly _grid: [number, number, number, number] = [1, 1, SLICES, ATLAS_COLUMNS];
     private _near = 0.1;
@@ -138,11 +136,8 @@ export class TransparentFogPasses {
         const h = Math.max(1, Math.ceil(this._host.renderHeight / tile));
         const atlasW = w * ATLAS_COLUMNS, atlasH = h * (SLICES / ATLAS_COLUMNS);
         if (!this._atlas) this._atlas = new Framebuffer({ colorTextureOptions: { mipMap: false, precision: 'high' }, depth: false });
-        if (atlasW !== this._atlasW || atlasH !== this._atlasH) {
-            this._atlas.create(atlasW, atlasH);
-            this._atlasW = atlasW;
-            this._atlasH = atlasH;
-        }
+        // Asked of the target, not remembered: a camera output swaps in an atlas of its own size.
+        if (atlasW !== this._atlas.width || atlasH !== this._atlas.height) this._atlas.create(atlasW, atlasH);
         this._grid[0] = w;
         this._grid[1] = h;
         this._near = fog.froxels?.near ?? froxelNearOf(camera.near);

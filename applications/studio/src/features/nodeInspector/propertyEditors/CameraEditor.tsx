@@ -36,7 +36,7 @@ const BUILTIN_ICONS: Record<string, (props: React.SVGProps<SVGSVGElement>) => Re
 };
 
 export default function CameraEditor(props: { node: CameraNode }) {
-  useNodeTick(props.node);
+  const bump = useNodeTick(props.node);
   // A rig that controls the FOV owns it: the field shows the rig's value instead (a slider that did nothing would
   // read as a bug).
   const rig = rigOfCamera(props.node);
@@ -52,11 +52,32 @@ export default function CameraEditor(props: { node: CameraNode }) {
             </PropertyRow>
           </PropertyTable>}
           <DeclaredSections node={props.node} of={CameraNode} />
+          <CameraOutputNotes node={props.node} onChange={bump} />
         </div>
       </Collapsable>
       <PostChainList node={props.node} />
     </>
   );
+}
+
+/** Under a camera's Output rows: a Render Texture made for it, and what drawing into one leaves the screen with. */
+export function CameraOutputNotes(props: { node: CameraNode; onChange: () => void; /** The new texture's, when the camera asks for a shape. */ size?: [number, number] }) {
+  const { node } = props;
+  const { createRenderTexture } = useAssetLibrary();
+  const eventEmitter = useEventBus();
+  if (!node.output)
+    return (
+      <Button size='sm' className='mt-1' title='Create a Render Texture and draw this camera into it instead of the screen'
+        onClick={() => {
+          node.output = createRenderTexture(`${node.name} Picture`, ...(props.size ?? [])).id;
+          eventEmitter.emit('SCENE_CHANGED', { kind: 'component', node });
+          props.onChange();
+        }}>
+        New Render Texture
+      </Button>
+    );
+  const onScreen = node.scene ? [...node.scene.cameras].some(c => c !== node && c.active && !c.output) : true;
+  return onScreen ? null : <Hint className='mt-1'>No active camera is left to draw the screen: every one draws into a texture.</Hint>;
 }
 
 /** The camera's post chain: built-in effects and screen materials, reorderable. Shared with the Physical Camera's card. */

@@ -76,6 +76,10 @@ import { createNullPrecipitation, type ScenePrecipitation } from "./scenePrecipi
 import { createNullWaterSpray, type SceneWaterSpray } from "./sceneWaterSpray";
 import type { SequenceNode } from "./nodes/sequenceNode";
 import type { ReverbZoneNode } from "./nodes/reverbZoneNode";
+import type { ListenerNode } from "./nodes/listenerNode";
+import type { TrailNode } from "./nodes/trailNode";
+import type { DrawnShape2DNode } from "./nodes/drawnShape2DNode";
+import type { RibbonDrawable } from "../ribbon";
 import type { MusicNode } from "./nodes/musicNode";
 import type { DialogueNode } from "./nodes/dialogueNode";
 import type { Camera2DNode } from "./nodes/camera2DNode";
@@ -319,6 +323,11 @@ export class Scene {
     private _sequences: Set<SequenceNode> = new Set();
     /** Reverb zones, kept by `nodeType` (the kind mask is full): see reverbZonesAt. */
     private _reverbZones: Set<ReverbZoneNode> = new Set();
+    private _listeners: Set<ListenerNode> = new Set();
+    /** Lines, trails and 2D shapes (render/ribbons.ts), and the trails among them. */
+    private _ribbons: Set<Node & RibbonDrawable> = new Set();
+    private _trails: Set<TrailNode> = new Set();
+    private _shapes2D: Set<DrawnShape2DNode> = new Set();
     private _musics: Set<MusicNode> = new Set();
     private _dialogues: Set<DialogueNode> = new Set();
     // The 2D cameras (a CameraNode kind, told apart by node type) and the rooms they confine to, likewise.
@@ -992,6 +1001,7 @@ export class Scene {
             // the cameras follow: 2D colliders with mass fall, 2D character bodies move through the tilemaps
             // and 2D colliders, and 2D triggers report who came and went. Only while the application plays.
             // An application built without the 2D physics feature has no world to step (`physics2D` is null).
+            // Shapes alone need no physics step: nothing they collide with is there to move.
             const world2D = (this._bodies2D.size > 0 || this._areas2D.size > 0 || this._colliders2D.size > 0)
                 && this._hasStarted && !paused && !CleoEngine.authoringMode && this._physics2DEnabled ? this.physics2D : null;
             if (world2D) {
@@ -1082,6 +1092,13 @@ export class Scene {
                 } finally {
                     authoring.derived--;
                 }
+            }
+
+            // The trails, from where everything now is: what carries them has moved, sockets and rigs included.
+            if (live && this._trails.size > 0) {
+                authoring.derived++;
+                try { for (const trail of this._trails) if (runs(trail)) trail.advanceTrail(delta); }
+                finally { authoring.derived--; }
             }
 
             // The rain and snow, once the camera has moved for good: they fall round where it looks from.
@@ -1176,10 +1193,14 @@ export class Scene {
         // The listener first: the reverb zones, the environment and occlusion are all worked out from where it is.
         // The camera looks down its own +Z (see CameraNode.update, which aims `eye` that way), and its up axis is the
         // Y column of its world orientation.
+        // A Listener node stands in for it: its place, and its own facing or the camera's.
         const camera = this.activeCamera;
-        if (this._soundsEnabled && camera) {
-            const up = vec3.transformQuat(this._listenerUp, UP_AXIS, camera.worldQuaternion);
-            AudioManager.Instance.setListener(camera.worldPosition, camera.worldForward, up);
+        const ears = this.audioListener;
+        const at = ears ?? camera;
+        if (this._soundsEnabled && at) {
+            const facing = ears?.facing === 'camera' && camera ? camera : at;
+            const up = vec3.transformQuat(this._listenerUp, UP_AXIS, facing.worldQuaternion);
+            AudioManager.Instance.setListener(at.worldPosition, facing.worldForward, up);
         }
         // Always, sound nodes or not, and in Studio's authoring scene too (a sample previewed there still ducks music):
         // the mixer, the environment, music and dialogue have work of their own every frame.
@@ -1289,7 +1310,7 @@ export class Scene {
                 // A screen root nested in other UI is solved by its parent's walk, inside the parent's rect;
                 // solving it here as well would place it twice. World roots are always solved here.
                 if (!root.isTopLevelRoot) continue;
-                root.solveRoot(width, height, dpr, viewProj, orthographic, orthoVerticalExtent);
+                root.solveRoot(width, height, dpr, viewProj, orthographic, orthoVerticalExtent, camera?.wide ? camera : null);
             }
         } finally {
             CleoEngine.authoringMode = authoring;
@@ -1478,6 +1499,10 @@ export class Scene {
         this._particleSystems = new Set();
         this._sequences = new Set();
         this._reverbZones = new Set();
+        this._listeners = new Set();
+        this._ribbons = new Set();
+        this._trails = new Set();
+        this._shapes2D = new Set();
         this._musics = new Set();
         this._dialogues = new Set();
         this._cameras2D = new Set();
@@ -1507,6 +1532,15 @@ export class Scene {
             const kinds = kindsOf(node.constructor as Function);
             if (kinds === 0 && node.nodeType === 'sequence') { this._sequences.add(node as SequenceNode); continue; }
             if (kinds === 0 && node.nodeType === 'reverbZone') { this._reverbZones.add(node as ReverbZoneNode); continue; }
+            // Not `continue`d: ears can ride a socket (a head).
+            if (kinds === 0 && node.nodeType === 'listener') this._listeners.add(node as ListenerNode);
+            // Lines, trails and shapes: they can ride a socket too (a trail on a sword's tip). A node of a feature that is
+            // not installed is a plain one, and draws nothing.
+            if (kinds === 0 && (node as Partial<RibbonDrawable>).isRibbon) {
+                this._ribbons.add(node as unknown as Node & RibbonDrawable);
+                if (node.nodeType === 'trail') this._trails.add(node as TrailNode);
+                else if (node.nodeType === 'shape2D') this._shapes2D.add(node as DrawnShape2DNode);
+            }
             if (kinds === 0 && node.nodeType === 'music') { this._musics.add(node as MusicNode); continue; }
             if (kinds === 0 && node.nodeType === 'dialogue') { this._dialogues.add(node as DialogueNode); continue; }
             if (kinds === 0 && node.nodeType === 'room2D') { this._rooms2D.add(node as Room2DNode); continue; }
@@ -1874,7 +1908,7 @@ export class Scene {
 
     /**
      * The pinned camera (see `setActiveCamera`) when there is one, else the first camera in the scene
-     * marked active, or `undefined` if there is none — an empty scene, or one whose cameras are all
+     * marked active that draws to the screen ({@link CameraNode.output}), or `undefined` if there is none — an empty scene, or one whose cameras are all
      * inactive. Callers must handle the absence.
      */
     public get activeCamera(): CameraNode | undefined {
@@ -1884,8 +1918,9 @@ export class Scene {
         // blanking the view — removing the pinned node must not leave the scene uncameraed.
         if (this._pinnedCamera && this._pinnedCamera.active && this._cameras.has(this._pinnedCamera))
             return this._pinnedCamera;
+        // One drawing into a Render Texture is not the screen's, unless something pinned it.
         for (const camera of this._cameras)
-            if (camera.active)
+            if (camera.active && !camera.output)
                 return camera;
         return undefined;
     }
@@ -1957,6 +1992,22 @@ export class Scene {
             ? [color[0], color[1], color[2]] : null;
     }
 
+    /**
+     * The Listener node the scene is heard from: the one a script chose (`Audio.listener`) while it is active and here,
+     * else the first active one in the tree; null when there is none, and the active camera is heard from.
+     */
+    public get audioListener(): ListenerNode | null {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        const chosen = AudioManager.Instance.chosenListener;
+        if (chosen && chosen.active && this._listeners.has(chosen)) return chosen;
+        for (const listener of this._listeners) if (listener.active) return listener;
+        return null;
+    }
+
+    /** Hear the scene from `listener` whichever Listener comes first in the tree, or from that first one again (null). */
+    public hearFrom(listener: ListenerNode | null): void { AudioManager.Instance.chosenListener = listener; }
+
     /** Every reverb zone in the scene. */
     public get reverbZones(): Set<ReverbZoneNode> {
         if (this._dirty)
@@ -2011,6 +2062,20 @@ export class Scene {
         if (this._dirty)
             this._breadthFirstTraversal();
         return this._splatNodes;
+    }
+
+    /** Every Line, Trail and Shape 2D in the scene: what the ribbon pass draws. */
+    public get ribbons(): Set<Node & RibbonDrawable> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._ribbons;
+    }
+
+    /** Every Shape 2D ({@link DrawnShape2DNode}) in the scene: drawn, and solid to 2D bodies where it is set to be. */
+    public get shapes2D(): Set<DrawnShape2DNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._shapes2D;
     }
 
     /** Every Volume Scan ({@link VolumeScanNode}) in the scene. */

@@ -5,7 +5,7 @@ import type { ShaderResource, BlendState, DepthStencilState, CullMode, Primitive
 import type { RenderPipeline, RenderTarget, ShaderModule } from '../rhi/resources';
 import type { RenderPipelineDescriptor } from '../rhi/device';
 import type { ShaderProgramDescriptor } from '../rhi/shaderProgram';
-import { modelVertexLayout, instanceMatrixLayout, boneLayouts, lightmapUvLayout, elementStateLayout, screenQuadLayout, TILE_VERTEX_LAYOUT, morphLayouts, quantizedElementLayout, QUANTIZED_ELEMENT_VERTEX } from '../rhi/vertexLayouts';
+import { modelVertexLayout, instanceMatrixLayout, boneLayouts, lightmapUvLayout, elementStateLayout, screenQuadLayout, TILE_VERTEX_LAYOUT, RIBBON_VERTEX_LAYOUT, morphLayouts, quantizedElementLayout, QUANTIZED_ELEMENT_VERTEX } from '../rhi/vertexLayouts';
 import { ShaderManager } from '../systems/shaderManager';
 import { EXTRA_LOGICAL_NAMES, type ShadowFilter } from '../programVariants';
 import { serializeRecipe, recordStall, shaderOptimizerStats } from '../shaderOptimizer';
@@ -64,7 +64,7 @@ export interface PipelineOptions {
     cullMode?: CullMode;
     targets?: number;
     topology?: PrimitiveTopology;
-    vertex?: false | 'model' | 'model+instance' | 'model+skin' | 'tile';
+    vertex?: false | 'model' | 'model+instance' | 'model+skin' | 'tile' | 'ribbon';
     builtFor?: string | null;
     /**
      * The target this pipeline will draw into, required only when it is built BEFORE the pass is
@@ -591,12 +591,13 @@ export class PipelineCache {
      * Vertex layouts for a program, by the shape of mesh it will draw. Slot 0 is always the interleaved
      * model vertex; slot 1 is the per-instance matrix or the bone indices, slot 2 the bone weights.
      */
-    public vertexLayoutsFor(program: string, shape: 'model' | 'model+instance' | 'model+skin' | 'tile',
+    public vertexLayoutsFor(program: string, shape: 'model' | 'model+instance' | 'model+skin' | 'tile' | 'ribbon',
                               builtFor?: string | null): VertexBufferLayout[] {
         // The tile vertex is genuinely its own format — position.xy | uv.xy | colour.rgba | frame | shadow, 40 bytes —
         // and its locations are declared in the shader rather than reflected, so it needs none of the
         // model-attribute machinery below.
         if (shape === 'tile') return [TILE_VERTEX_LAYOUT];
+        if (shape === 'ribbon') return [RIBBON_VERTEX_LAYOUT];
         const attributes = this._shaderManager.getShader(program).attributes;
         // Offsets and stride come from the program the BUFFER was written for, locations from the one
         // about to draw it — `initializeModel` packs every vertex, skinned included, to its material

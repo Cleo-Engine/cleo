@@ -291,3 +291,20 @@ export const TILE_VERTEX_LAYOUT: VertexBufferLayout = {
         { name: 'a_shadow',   shaderLocation: 4, offset: 36, format: 'float32' },
     ],
 };
+
+/**
+ * A line's, trail's or 2D shape's vertex (src/core/ribbon.ts RIBBON_VERTEX_FLOATS), at the locations
+ * chunks/ribbonVertex.wgsl declares: the path's point, its direction there, (across, along, half-width), the colour, and
+ * (metres along, fraction of the whole, v).
+ */
+export const RIBBON_VERTEX_LAYOUT: VertexBufferLayout = {
+    arrayStride: 64,
+    stepMode: 'vertex',
+    attributes: [
+        { name: 'a_centre',    shaderLocation: 0, offset: 0,  format: 'float32x3' },
+        { name: 'a_direction', shaderLocation: 1, offset: 12, format: 'float32x3' },
+        { name: 'a_offset',    shaderLocation: 2, offset: 24, format: 'float32x3' },
+        { name: 'a_color',     shaderLocation: 3, offset: 36, format: 'float32x4' },
+        { name: 'a_uv',        shaderLocation: 4, offset: 52, format: 'float32x3' },
+    ],
+};

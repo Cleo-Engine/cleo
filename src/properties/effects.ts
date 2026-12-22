@@ -4,6 +4,7 @@ import { CollisionMask, ColorAlpha, SliceName, SurfaceName, Vec3 } from '../core
 import { Choice, Integer } from '../core/properties/types';
 import { MIN_SOUND_AREA_SIZE, RANDOM_SLICE, SoundNode } from '../core/scene/nodes/soundNode';
 import { FootstepsNode } from '../core/scene/nodes/footstepsNode';
+import { ListenerNode } from '../core/scene/nodes/listenerNode';
 import { MusicNode } from '../core/scene/nodes/musicNode';
 import { DialogueNode } from '../core/scene/nodes/dialogueNode';
 import { ParticleSystemNode } from '../core/scene/nodes/particleSystemNode';
@@ -75,6 +76,14 @@ declareProperties(ReverbZoneNode, 'Reverb Zone', [
         { key: 'priority', type: Number, step: 1 },
     ] },
 ], { docs: 'studio/audio', section: 'reverb-zones' });
+
+// Documented in Audio › Listener.
+declareProperties(ListenerNode, 'Listener', [
+    { title: '', props: [
+        { key: 'active', type: Boolean, divider: true },
+        { key: 'facing', type: Choice(['node', 'camera'], ['As the node', 'As the camera']) },
+    ] },
+], { docs: 'studio/audio', section: 'listener' });
 
 // Documented in Surfaces › Footsteps. The card draws the pace's level beside these rows.
 declareProperties(FootstepsNode, 'Footsteps', [

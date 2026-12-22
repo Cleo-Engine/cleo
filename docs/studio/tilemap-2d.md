@@ -808,6 +808,15 @@ and size its dead zone (see [Rect grips](#rect-grips)).
 | **Look ahead** | How far ahead of a moving target the camera looks, in world units. |
 | **Room transition** | How long the slide into the next room takes, in seconds. 0 cuts. |
 
+**Output** — the screen, or a [Render Texture](assets.md#render-textures) the camera draws into: a minimap on a UI Image.
+See [any camera's Output](node-inspector.md#camera).
+
+| Field | Meaning |
+|---|---|
+| **Render To** | The Render Texture it draws into. Empty: the screen. |
+| **Update** | While its picture is seen, every frame, every few frames, or only from a script (`camera.capture()`). |
+| **Every (frames)** | How many frames from one picture to the next. |
+
 ### Room
 
 A **Room** (**2D ▸ Room**) is one screen of a 2D world: a rectangle, **size** wide and high, centred

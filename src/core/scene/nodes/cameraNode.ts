@@ -22,6 +22,14 @@ export interface CameraSeeThrough {
 }
 
 /**
+ * When a camera with an {@link CameraNode.output} draws its picture: `seen` while something on screen shows it, `always`
+ * every frame, `interval` every {@link CameraNode.outputInterval} frames, `manual` only when a script calls
+ * {@link CameraNode.capture}.
+ */
+export type CameraOutputUpdate = 'seen' | 'always' | 'interval' | 'manual';
+export const CAMERA_OUTPUT_UPDATES: readonly CameraOutputUpdate[] = ['seen', 'always', 'interval', 'manual'];
+
+/**
  * A `Camera` in the scene graph, plus its ordered screen-space post passes.
  */
 
@@ -62,6 +70,11 @@ export class CameraNode extends Node {
      */
     public readonly seeThrough: CameraSeeThrough = { active: false, layers: 0, pivot: vec3.create(), radius: 1, strength: 0.85 };
 
+    private _output: string | null = null;
+    private _outputUpdate: CameraOutputUpdate = 'seen';
+    private _outputInterval = 2;
+    private _captureRequested = false;
+
     constructor(name: string, camera: Camera, id: string = uuidv4(), nodeType: NodeType = 'camera') {
         super(name, nodeType, id);
         this._camera = camera;
@@ -70,9 +83,51 @@ export class CameraNode extends Node {
 
     public update(delta: number, time: number): void {
         super.update(delta, time);
+        this.aim();
+    }
+
+    /** Point the lens from where the node stands. Every update does; the renderer does for a camera nothing updates. */
+    public aim(): void {
         this._camera.position = this.worldPosition;
         this._camera.eye = vec3.add(vec3.create(), this.worldPosition, this.worldForward);
     }
+
+    /**
+     * The Render Texture this camera draws into, by its asset id; null draws to the screen. A camera with one is never
+     * picked as the camera the screen shows, though a script or a camera cut may still look through it.
+     *
+     *   this.output = this.screen.on ? this.feed : null
+     */
+    public get output(): string | null { return this._output; }
+    public set output(id: string | null) {
+        const prev = this._output;
+        this._output = typeof id === 'string' && id && id !== 'Null' ? id : null;
+        this._notifyChange('component', 'output', prev, this._output);
+    }
+
+    /** When it draws into its {@link output}. */
+    public get outputUpdate(): CameraOutputUpdate { return this._outputUpdate; }
+    public set outputUpdate(v: CameraOutputUpdate) {
+        const prev = this._outputUpdate;
+        this._outputUpdate = CAMERA_OUTPUT_UPDATES.includes(v) ? v : 'seen';
+        this._notifyChange('component', 'outputUpdate', prev, this._outputUpdate);
+    }
+
+    /** Frames from one picture to the next when {@link outputUpdate} is `interval`. */
+    public get outputInterval(): number { return this._outputInterval; }
+    public set outputInterval(v: number) {
+        const prev = this._outputInterval;
+        this._outputInterval = Math.max(1, Math.round(Number.isFinite(+v) ? +v : 2));
+        this._notifyChange('component', 'outputInterval', prev, this._outputInterval);
+    }
+
+    /** Draw one picture into {@link output} this frame, whenever it updates: all a `manual` camera ever draws. */
+    public capture(): void { this._captureRequested = true; }
+
+    /** @internal Whether {@link capture} was called since its last picture. */
+    public get captureRequested(): boolean { return this._captureRequested; }
+    /** @internal The renderer has drawn it. */
+    public captured(): void { this._captureRequested = false; }
 
     public static parse(parent: Node, json: any) {
         const node = new CameraNode(json.name, new Camera({
@@ -105,6 +160,12 @@ export class CameraNode extends Node {
         this.screenMaterials = (Array.isArray(json.screenMaterials) ? json.screenMaterials : [])
             .map((m: any) => Material.parse(m))
             .filter((m: Material): m is CustomMaterial => m instanceof CustomMaterial && m.renderMode === 'screen');
+        const output = json.output;
+        if (output && typeof output === 'object') {
+            if (typeof output.textureId === 'string') this.output = output.textureId;
+            if (output.update !== undefined) this.outputUpdate = output.update;
+            if (output.interval !== undefined) this.outputInterval = output.interval;
+        }
         // Shape only. What an entry MEANS — an effect this build knows, a material that still exists —
         // is `resolvePostChain`'s question, and it is asked every frame rather than once on load.
         // Stored raw and resolved lazily: parse is depth-first over the JSON tree, so the focus
@@ -144,6 +205,11 @@ export class CameraNode extends Node {
                     // Omitted when unset, for the same reason `postChain` is: a camera nobody has
                     // pointed at anything must serialize what it did before this field existed.
                     ...(this._focusTargetId ? { focusTargetId: this._focusTargetId } : {}),
+                    ...(this._output || this._outputUpdate !== 'seen' || this._outputInterval !== 2 ? { output: {
+                        ...(this._output ? { textureId: this._output } : {}),
+                        ...(this._outputUpdate !== 'seen' ? { update: this._outputUpdate } : {}),
+                        ...(this._outputInterval !== 2 ? { interval: this._outputInterval } : {}),
+                    } } : {}),
         };
     }
 

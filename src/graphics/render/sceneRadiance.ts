@@ -84,6 +84,8 @@ export class SceneRadianceCopy {
     public ensure(): Framebuffer {
         if (!this.fbo)
             this.fbo = new Framebuffer({ colorTextureOptions: { mipMap: false, precision: 'high' }, depth: false });
+        // An application's view beside the frame's (FrameView.feed) reads no history, whatever its size: the frame's stays.
+        if (this._view.feed && this._width > 0) return this.fbo;
         const [w, h] = this._size();
         if (w !== this._width || h !== this._height) {
             this.fbo.resize(w, h);

@@ -160,6 +160,10 @@ export class SplatPasses {
 
     /** Whether an Exact node drew into its layer this frame: the post graph composites it then. */
     public get exactDrawn(): boolean { return this._exactDrawn; }
+    /** Its buffers of the view's size, for a view of another size to swap (render/cameraOutputs.ts). */
+    public get viewTargets(): Framebuffer[] { return this._exactLayer ? [this._exactLayer] : []; }
+    /** Another view of the frame starts: its Exact layer is its own. */
+    public beginView(): void { this._exactDrawn = false; }
 
     /** Whether this device sorts splats on the GPU (compute and indirect draws, and the sorter allows it). */
     private static get _gpuSorts(): boolean {
@@ -271,7 +275,7 @@ export class SplatPasses {
      */
     public drawNodes(nodes: readonly SplatNode[]): void {
         if (nodes.length === 0 || this._failed) return;
-        const exactAllowed = !this._host.movieActive && !this._host.thumbnailMode && !this._view.capturing;
+        const exactAllowed = !this._view.wide && !this._host.movieActive && !this._host.thumbnailMode && !this._view.capturing;
         const inScene: SplatNode[] = [], exact: SplatNode[] = [];
         for (const node of nodes) (node.colours === 'exact' && exactAllowed ? exact : inScene).push(node);
         if (inScene.length > 0) this._draw(inScene, this._targets.scene.renderTarget, false);

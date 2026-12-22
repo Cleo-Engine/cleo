@@ -245,6 +245,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const [frustumCulling, setFrustumCulling] = useState<boolean>(() => renderer?.frustumCulling ?? true);
   const [occlusionCulling, setOcclusionCulling] = useState<'off' | 'terrain' | 'all'>(() => renderer?.occlusionCulling ?? 'all');
   const [occlusionQueries, setOcclusionQueries] = useState<boolean>(() => renderer?.occlusionQueries ?? true);
+  const [cameraOutputs, setCameraOutputs] = useState<number>(() => renderer?.cameraOutputsPerFrame ?? 2);
   const [lightOcclusion, setLightOcclusion] = useState<boolean>(() => renderer?.lightOcclusionCulling ?? true);
   const [foliageShadowDistance, setFoliageShadowDistance] = useState<number>(() => renderer?.foliageShadowDistance ?? 0);
   const [foliagePrepass, setFoliagePrepass] = useState<boolean>(() => renderer?.foliagePrepass ?? false);
@@ -398,6 +399,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
     setFrustumCulling(renderer.frustumCulling);
     setOcclusionCulling(renderer.occlusionCulling);
     setOcclusionQueries(renderer.occlusionQueries);
+    setCameraOutputs(renderer.cameraOutputsPerFrame);
     setLightOcclusion(renderer.lightOcclusionCulling);
     setFoliageShadowDistance(renderer.foliageShadowDistance);
     setFoliagePrepass(renderer.foliagePrepass);
@@ -573,6 +575,11 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
           disabled={occlusionCulling === 'off' || !occlusionQueries}
           title='Leave out every point and spot light whose whole reach is hidden behind what was drawn — the torch in the next room — so it takes no lighting work and no shadow map. Like the queries, a light can come back a frame late.'
           onChange={(c) => { renderer.lightOcclusionCulling = c; setLightOcclusion(c); touch(); }} />
+        <Field labelClassName={LABEL_W} label='Camera Textures'>
+          <NumberInput value={cameraOutputs} min={0} max={16} step={1} className='flex-1 text-right px-1 py-0.5'
+            title='Pictures cameras draw into Render Textures at most in a frame. The rest wait for the next frames, the longest waiting first.'
+            onChange={(v) => { renderer.cameraOutputsPerFrame = v; setCameraOutputs(renderer.cameraOutputsPerFrame); touch(); }} />
+        </Field>
         <Field labelClassName={LABEL_W} label='Foliage Dist'>
           <NumberInput value={foliageCullDistance} min={0} step={5} className='flex-1 text-right px-1 py-0.5'
             onChange={(v) => { renderer.foliageCullDistance = v; setFoliageCullDistance(v); touch(); }} />

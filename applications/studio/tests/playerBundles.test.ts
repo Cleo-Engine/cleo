@@ -32,6 +32,7 @@ const FEATURE_ROOTS: Record<string, string[]> = {
   physics2d: ['src/physics2d/world2d.ts', 'src/core/scene/nodes/characterBody2DNode.ts'],
   particles: ['src/graphics/particles/particleRenderer.ts', 'src/graphics/render/particlePasses.ts', 'src/particles/particleRuntime.ts'],
   weather: ['src/core/scene/nodes/weatherNode.ts', 'src/core/scene/precipitationRig.ts'],
+  ribbons: ['src/core/scene/nodes/lineNode.ts', 'src/core/scene/nodes/trailNode.ts', 'src/core/scene/nodes/drawnShape2DNode.ts', 'src/graphics/render/ribbons.ts'],
   landscape: ['src/core/scene/nodes/landscapeNode.ts', 'src/terrain/terrain.ts'],
   // The foliage renderer, which a landscape's plants draw through too (Landscape depends on it).
   instancing: ['src/core/scene/nodes/instancedModelNode.ts', 'src/terrain/foliage.ts', 'src/graphics/render/foliage.ts'],

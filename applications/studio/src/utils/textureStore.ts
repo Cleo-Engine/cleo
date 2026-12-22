@@ -12,6 +12,7 @@ import { folderStoreListener } from './folderStoreEvents'
 import { libKey } from './storageKeys'
 import { toTextureConfig } from './textureAssets'
 import type { TextureAsset } from './textureAssets'
+import { syncRenderTextures } from './renderTextures'
 
 export type StoredTexture = {
   id: string
@@ -287,6 +288,8 @@ export async function preloadTextures(onProgress?: (done: number, total: number)
   // paths synchronous.
   const textures = (await idbGet<TextureAsset[]>(libKey('textures'))) ?? []
   const consumed = new Set<string>()
+  // Those with no image at all: a camera draws them.
+  syncRenderTextures(textures)
 
   // Decided up front, so a loading screen knows the total before the first upload.
   const imageOf = (asset: TextureAsset): string | undefined =>

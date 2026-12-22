@@ -73,7 +73,7 @@ describe('asset icons', () => {
 
 describe('node icons', () => {
   it('puts the audio nodes in pink, the environment in blue, a light in its own colour', () => {
-    for (const t of ['sound', 'reverbZone', 'footsteps', 'music', 'dialogue']) expect(nodeCategoryOf(t), t).toBe('audio')
+    for (const t of ['sound', 'reverbZone', 'listener', 'footsteps', 'music', 'dialogue']) expect(nodeCategoryOf(t), t).toBe('audio')
     for (const t of ['skyLight', 'lightProbe', 'giVolume', 'volumetricFog', 'skybox', 'skyAtmosphere', 'volumetricClouds',
       'landscape', 'wind', 'weather', 'waterVolume', 'exposureVolume', 'occlusionVolume', 'fluidVolume']) {
       expect(nodeCategoryOf(t), t).toBe('environment')

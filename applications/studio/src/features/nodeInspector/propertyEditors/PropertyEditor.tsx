@@ -1,4 +1,4 @@
-import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, PhysicalCameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, StartPointNode, InstancedModelNode, JointNode, DataBindingNode, ElementModelNode, PointCloudNode, SplatNode, ModelNode } from 'cleo'
+import { Node, type DrawnShape2DNode, type LineNode, type TrailNode, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, PhysicalCameraNode, WideCameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, StartPointNode, InstancedModelNode, JointNode, DataBindingNode, ElementModelNode, PointCloudNode, SplatNode, ModelNode } from 'cleo'
 import type { VolumeScanNode, VideoNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
@@ -15,6 +15,7 @@ import { nodeSupportsMaterial } from '../../../utils/materials'
 import NodeInfo from './NodeInfo'
 import CameraEditor from './CameraEditor'
 import PhysicalCameraEditor from './PhysicalCameraEditor'
+import WideCameraEditor from './WideCameraEditor'
 import SpriteEditor from './SpriteEditor'
 import AnimatedSpriteEditor from './SpriteSheetEditor'
 import VolumetricCloudsEditor from './VolumetricCloudsEditor'
@@ -46,6 +47,8 @@ import InstancedModelEditor from '../../instancedModels/InstancedModelEditor'
 import ExposureVolumeEditor from './ExposureVolumeEditor'
 import ReverbZoneEditor from './ReverbZoneEditor'
 import FootstepsEditor from './FootstepsEditor'
+import { ListenerEditor } from './DeclaredNodeCard'
+import { LineEditor, Shape2DEditor, TrailEditor } from '../../ribbons/RibbonEditors'
 import MusicNodeEditor from './MusicNodeEditor'
 import DialogueNodeEditor from './DialogueNodeEditor'
 import GIVolumeEditor from './GIVolumeEditor'
@@ -137,6 +140,10 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'lightProbe' && <LightProbeEditor node={props.node as LightProbeNode} /> }
           { props.node.nodeType === 'exposureVolume' && <ExposureVolumeEditor key={props.node.id} node={props.node as ExposureVolumeNode} /> }
           { props.node.nodeType === 'reverbZone' && <ReverbZoneEditor key={props.node.id} node={props.node as ReverbZoneNode} /> }
+          { props.node.nodeType === 'listener' && <ListenerEditor key={props.node.id} node={props.node} /> }
+          { props.node.nodeType === 'line' && <LineEditor key={props.node.id} node={props.node as LineNode} /> }
+          { props.node.nodeType === 'trail' && <TrailEditor key={props.node.id} node={props.node as TrailNode} /> }
+          { props.node.nodeType === 'shape2D' && <Shape2DEditor key={props.node.id} node={props.node as DrawnShape2DNode} /> }
           { props.node.nodeType === 'footsteps' && <FootstepsEditor key={props.node.id} node={props.node as FootstepsNode} /> }
           { props.node.nodeType === 'face' && <FaceNodeEditor key={props.node.id} node={props.node as FaceNode} /> }
           { props.node.nodeType === 'music' && <MusicNodeEditor key={props.node.id} node={props.node as MusicNode} /> }
@@ -150,6 +157,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'skybox' && <SkyboxEditor node={props.node as SkyboxNode} /> }
           { props.node.nodeType === 'camera' && <CameraEditor node={props.node as CameraNode} /> }
           { props.node.nodeType === 'physicalCamera' && <PhysicalCameraEditor key={props.node.id} node={props.node as PhysicalCameraNode} /> }
+          { props.node.nodeType === 'wideCamera' && <WideCameraEditor key={props.node.id} node={props.node as WideCameraNode} /> }
           { props.node.nodeType === 'cameraRig' && <CameraRigEditor node={props.node as CameraRigNode} /> }
           { props.node.nodeType === 'character' && <CharacterEditor node={props.node as CharacterNode} /> }
           { props.node.nodeType === 'controller' && <ControllerEditor node={props.node as ControllerNode} /> }

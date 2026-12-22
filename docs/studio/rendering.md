@@ -88,6 +88,7 @@ buckets draw indirectly. On WebGL2 the toggle is disabled and foliage is packed 
 
 | Setting | What it does |
 |---|---|
+| **Camera Textures** | Pictures cameras draw into [Render Textures](assets.md#render-textures) at most in a frame; the rest take the next frames, the longest waiting first. 0 draws none. A movie render draws every one. |
 | **Foliage Dist** | How far grass draws, and the least distance any foliage draws. A tree with LOD levels or an impostor draws on past its last band (half as far again) unless its model sets its own cull distance. 0 = no limit. |
 | **Foliage Shadow** | How far terrain foliage casts shadows (0 = as far as it draws). Past it the foliage still draws, only not into the shadow map — a distant tree's shadow is a few texels. |
 | **Cell Size** | The foliage grid's cell size. Layers re-bucket to match on the next frame. |

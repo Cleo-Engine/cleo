@@ -21,14 +21,14 @@ export const SCRIPT_ID_VAR = '__scriptId'
 
 // The node types a script may extend from (`class X extends <Base>Node`). Matches the engine's NodeType.
 export type ScriptBaseType =
-  | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'physicalCamera' | 'cameraRig'
+  | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'physicalCamera' | 'wideCamera' | 'cameraRig'
   | 'sprite' | 'animatedSprite' | 'landscape' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'sound' | 'character' | 'controller'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'collider' | 'trigger'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer' | 'uiGrid' | 'uiScroll' | 'uiList'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiKeyCapture'
   | 'tilemap' | 'navMesh' | 'decal' | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume'
-  | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps'
+  | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'listener' | 'line' | 'trail' | 'shape2D' | 'footsteps'
   | 'music' | 'dialogue' | 'face' | 'sequence' | 'vehicle' | 'wheel' | 'startPoint' | 'video' | 'uiVideo'
 
 /** The exported base class name for each script base type (what the generated class extends). */
@@ -41,6 +41,7 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
   skybox: 'SkyboxNode',
   camera: 'CameraNode',
   physicalCamera: 'PhysicalCameraNode',
+  wideCamera: 'WideCameraNode',
   cameraRig: 'CameraRigNode',
   sprite: 'SpriteNode',
   animatedSprite: 'AnimatedSpriteNode',
@@ -90,6 +91,10 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
   cloth: 'ClothNode',
   giVolume: 'GIVolumeNode',
   reverbZone: 'ReverbZoneNode',
+  listener: 'ListenerNode',
+  line: 'LineNode',
+  trail: 'TrailNode',
+  shape2D: 'DrawnShape2DNode',
   footsteps: 'FootstepsNode',
   face: 'FaceNode',
   music: 'MusicNode',
@@ -104,7 +109,7 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
 
 export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
   node: 'Node', model: 'Model', instancedModel: 'Instanced Model', light: 'Light', lightProbe: 'Light Probe', skybox: 'Skybox',
-  camera: 'Camera', physicalCamera: 'Physical Camera', cameraRig: 'Camera Rig', sprite: 'Sprite', animatedSprite: 'Animated Sprite', landscape: 'Landscape',
+  camera: 'Camera', physicalCamera: 'Physical Camera', wideCamera: 'Wide Camera', cameraRig: 'Camera Rig', sprite: 'Sprite', animatedSprite: 'Animated Sprite', landscape: 'Landscape',
   volumetricClouds: 'Volumetric Clouds', skyAtmosphere: 'Sky Atmosphere', skyLight: 'Sky Light', wind: 'Wind', weather: 'Weather',
   lodGroup: 'LOD Group', sound: 'Sound', character: 'Character', controller: 'Controller',
   camera2D: 'Camera 2D', room2D: 'Room', parallaxLayer: 'Parallax Layer',
@@ -117,7 +122,7 @@ export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
   tilemap: 'Tilemap', navMesh: 'Nav Mesh', decal: 'Decal', particleSystem: 'Particle System', forceField: 'Force Field',
   waterVolume: 'Water', occlusionVolume: 'Occlusion Volume', exposureVolume: 'Exposure Volume',
   volumetricFog: 'Volumetric Fog', fluidVolume: 'Fluid Volume', cloth: 'Cloth', giVolume: 'GI Volume',
-  reverbZone: 'Reverb Zone', footsteps: 'Footsteps', face: 'Face', music: 'Music', dialogue: 'Dialogue', sequence: 'Sequence',
+  reverbZone: 'Reverb Zone', listener: 'Listener', line: 'Line', trail: 'Trail', shape2D: 'Shape 2D', footsteps: 'Footsteps', face: 'Face', music: 'Music', dialogue: 'Dialogue', sequence: 'Sequence',
   vehicle: 'Vehicle', wheel: 'Wheel', startPoint: 'Start Point', video: 'Video', uiVideo: 'UI Video',
 }
 

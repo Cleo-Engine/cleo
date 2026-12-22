@@ -8,11 +8,12 @@ import { Room2DNode } from '../core/scene/nodes/room2DNode';
 import { ParallaxLayerNode } from '../core/scene/nodes/parallaxLayerNode';
 import { Choice } from '../core/properties/types';
 import { TRANSITION_EASINGS } from '../core/math';
+import { OUTPUT_ROWS } from './cameras';
 import { declareProperties } from './declare';
 
 const DOCS = 'studio/tilemap-2d';
 
-declareProperties(Camera2DNode, 'Camera 2D', [
+declareProperties<Camera2DNode>(Camera2DNode, 'Camera 2D', [
     { title: '', props: [
         { key: 'active', type: Boolean },
         { key: 'pixelsPerUnit', label: 'Pixels per unit', type: Number, min: 1, step: 1 },
@@ -27,6 +28,7 @@ declareProperties(Camera2DNode, 'Camera 2D', [
         { key: 'confineToRooms', label: 'Confine to rooms', type: Boolean },
         { key: 'roomTransitionSeconds', label: 'Room transition', type: Number, min: 0, step: 0.05 },
     ] },
+    { title: 'Output', props: OUTPUT_ROWS },
 ], { docs: DOCS, replaces: [CameraNode] });
 
 declareProperties<Room2DNode>(Room2DNode, 'Room', [

@@ -12,6 +12,20 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Lines and trails, in 2D and 3D.** A Line runs through points dragged in the viewport: straight or smooth, open or
+  closed, its width in the scene's units or in pixels, with a gradient, dashes or a texture. A Trail leaves a ribbon
+  behind the node it is under, or the surface a blade sweeps, with presets for engines, swords, dashes and projectiles.
+  A script can bend, recolour or widen a trail as it is drawn (`onTrailUpdate`). See
+  [Lines, trails and 2D shapes](docs/studio/lines-trails-shapes.md).
+- **2D shapes.** Rectangles, ellipses, capsules, rings, stars, regular polygons and free polygons, with a colour,
+  gradient or texture and an outline, edited with handles. They can take the 2D scene's lights, and be solid.
+- **A camera can draw into a texture.** Every kind of camera has **Render To**: the screen, or a Render Texture, a new
+  kind of texture asset that materials, sprites, shapes and UI images show like any other. It draws while its picture is
+  seen, every frame, every few frames, or when a script asks (`camera.capture()`).
+- **Wide Camera.** A fisheye of up to 360 degrees, a panorama, or a whole 360 degree picture, on the screen or into a
+  texture. Clicks and world-space UI follow the bent picture.
+- **Listener.** Where sounds are heard from, in place of the camera: on the character of a third-person game, say. A
+  script chooses between several with `Audio.listener`. Player contract 120.
 - **An agent builds with the engine's systems before it scripts.** The agent tools have `engine_systems`: asked for "a cpu
   opponent" or "sparks on a goal", it names the engine system that does it and the calls that make one. An agent's first
   look at the project lists those systems, and a script, scene or brain that does one's work by hand (a pool of meshes
@@ -31,6 +45,8 @@ Sections written before that are generated commit lists.
 
 ### Fixes
 
+- **A shape from the Add menu has no Model card.** A Cube, Sphere and the rest are made by the engine, so there is no
+  model to edit; imported models and those made in the Creator keep the card.
 - **An Element Model saves each property set once.** An IFC file gives most elements the same few sets (their type's,
   a standard's), and a model saved every element's copy of each: the Dental Clinic example's 2,586 elements wrote 5.1 MB
   of property sets that are 2,438 distinct ones, 0.3 MB written once. A model now saves its table's `propertySets`: each

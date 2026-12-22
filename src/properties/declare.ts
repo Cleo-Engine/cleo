@@ -56,6 +56,8 @@ export interface PropertyDeclaration<N = any> {
     divider?: boolean;
     /** For a node property: which nodes it may name (not the node itself, nor what is under it, for a rig). */
     accepts?: (node: N, candidate: any) => boolean;
+    /** For an asset property: which assets of its kind it may name, by id (a camera's output: Render Textures alone). */
+    acceptsAsset?: (id: string) => boolean;
 }
 
 /** A titled group of rows (an empty title: rows straight in the card). */

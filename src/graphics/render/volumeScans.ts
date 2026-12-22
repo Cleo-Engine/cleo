@@ -121,6 +121,10 @@ export class VolumeScanPasses {
     public get pendingPipelines(): number { return this._building.size; }
     /** Whether an Exact node drew into its layer this frame: the post graph composites it then. */
     public get exactDrawn(): boolean { return this._exactDrawn; }
+    /** Its buffers of the view's size, for a view of another size to swap (render/cameraOutputs.ts). */
+    public get viewTargets(): Framebuffer[] { return this._exactLayer ? [this._exactLayer] : []; }
+    /** Another view of the frame starts: its Exact layer is its own. */
+    public beginView(): void { this._exactDrawn = false; }
 
     /** The Volume Scans this frame can draw, for the transparent plan (after {@link prepare}). */
     public visibleNodes(scene: Scene): VolumeScanNode[] {
@@ -172,7 +176,7 @@ export class VolumeScanPasses {
     /** Draw `nodes` (far to near): those in the scene's light over the scene colour, the Exact ones into their layer. */
     public drawNodes(nodes: readonly VolumeScanNode[]): void {
         if (nodes.length === 0 || this._failed) return;
-        const exactAllowed = !this._host.movieActive && !this._host.thumbnailMode && !this._view.capturing;
+        const exactAllowed = !this._view.wide && !this._host.movieActive && !this._host.thumbnailMode && !this._view.capturing;
         const inScene: VolumeScanNode[] = [], exact: VolumeScanNode[] = [];
         for (const node of nodes) (node.colours === 'exact' && exactAllowed ? exact : inScene).push(node);
         const camera = this._view.camera;

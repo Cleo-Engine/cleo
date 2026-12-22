@@ -106,6 +106,13 @@ export function collectSceneTextureIds(
       const sprite = w.precipitationSprite?.textureId
       if (sprite && !isBuiltinTextureId(sprite)) set.add(sprite)
     }
+    // The Render Texture a camera draws into. A publish ships every one, so only this walk asks.
+    for (const camera of scene.cameras ?? []) if (camera.output && !camera.isEditorOwned) set.add(camera.output)
+    // A Line's, a Trail's and a Shape 2D's texture: a bare id.
+    for (const ribbon of scene.ribbons ?? []) {
+      const id = (ribbon as { textureId?: string | null }).textureId
+      if (id) set.add(id)
+    }
     // Live tilemaps: each layer's tileset draws from one atlas texture, and a lit layer bends its light with the
     // tileset's normal map, so its lighting maps ship too.
     for (const tn of scene.tilemaps)
@@ -184,6 +191,8 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
     // A uiImage's texture id sits on its `ui` payload, not in a `textures` map. Missing it packs no
     // texture and the published application's UI images come back blank with nothing logged.
     if (typeof n?.ui?.textureId === 'string' && n.ui.textureId) set.add(n.ui.textureId)
+    // A Line's, a Trail's and a Shape 2D's, likewise.
+    for (const own of [n?.line, n?.trail, n?.shape2D]) if (typeof own?.textureId === 'string' && own.textureId) set.add(own.textureId)
     // A particle node's sprite textures sit on each embedded emitter's renderer, not in a `textures` map.
     // Missing them ships an effect whose billboards sample nothing — silently, in the published application only.
     for (const e of n?.particleSystem?.system?.emitters ?? []) {

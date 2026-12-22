@@ -14,13 +14,13 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   // Logic (the `gameplay` category)
   node: 'gameplay', character: 'gameplay', controller: 'gameplay', startPoint: 'gameplay', navMesh: 'gameplay',
   // Cameras & cinematics
-  camera: 'cinematics', physicalCamera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics', video: 'cinematics',
+  camera: 'cinematics', physicalCamera: 'cinematics', wideCamera: 'cinematics', cameraRig: 'cinematics', sequence: 'cinematics', video: 'cinematics',
   // Lights
   light: 'light',
   // Animation
   face: 'animation',
   // Audio
-  sound: 'audio', reverbZone: 'audio', footsteps: 'audio', music: 'audio', dialogue: 'audio',
+  sound: 'audio', reverbZone: 'audio', listener: 'audio', footsteps: 'audio', music: 'audio', dialogue: 'audio',
   // Environment: the sky and its light, probes and volumes, the ground, the weather, water
   skyLight: 'environment', lightProbe: 'environment', giVolume: 'environment', exposureVolume: 'environment',
   occlusionVolume: 'environment', volumetricFog: 'environment', skybox: 'environment', skyAtmosphere: 'environment',
@@ -32,14 +32,14 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   pointCloud: 'geometry', splats: 'geometry',
   volumeScan: 'geometry',
   // Effects
-  decal: 'effects', particleSystem: 'effects', spriteEffect: 'effects', forceField: 'effects',
+  decal: 'effects', particleSystem: 'effects', spriteEffect: 'effects', forceField: 'effects', line: 'effects', trail: 'effects',
   // Physics
   collider: 'physics', trigger: 'physics', cloth: 'physics', vehicle: 'physics', wheel: 'physics', joint: 'physics',
   // Live data: logic, as scripts are
   dataBinding: 'gameplay',
   // 2D
   sprite: 'twoD', animatedSprite: 'twoD', tilemap: 'twoD', tileStamp: 'twoD', camera2D: 'twoD', room2D: 'twoD', parallaxLayer: 'twoD',
-  characterBody2D: 'twoD', body2D: 'twoD', lightOccluder2D: 'twoD', area2D: 'twoD',
+  characterBody2D: 'twoD', body2D: 'twoD', lightOccluder2D: 'twoD', shape2D: 'twoD', area2D: 'twoD',
   // UI
   uiRoot: 'ui', uiPanel: 'ui', uiText: 'ui', uiImage: 'ui', uiButton: 'ui', uiStack: 'ui', uiSpacer: 'ui', uiGrid: 'ui',
   uiScroll: 'ui', uiList: 'ui', uiProgressBar: 'ui', uiSlider: 'ui', uiToggle: 'ui', uiTextInput: 'ui', uiKeyCapture: 'ui',

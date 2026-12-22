@@ -1,0 +1,203 @@
+// The scenes tools/viewSmoke.mjs takes a picture of: lines, trails, 2D shapes, cameras drawing into textures, and wide
+// cameras. Each is a scene's JSON, as Studio saves one; `script` runs once a frame on its `driver` node.
+
+export interface SmokeScene {
+    name: string;
+    dimension?: '2D';
+    children: any[];
+    /** `function (cleo, scene, time, first)`'s body. `first` on the scene's first frame. */
+    script?: string;
+    /** Seconds before its picture. */
+    settle?: number;
+}
+
+export const node = (type: string, id: string, extra: any = {}) =>
+    ({ type, name: id, id, position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [], variables: {}, ...extra });
+
+const camera = (extra: any = {}) => node('camera', 'camera', { position: [0, 2.5, 9], rotation: [12, 180, 0], active: true,
+    camera: { type: 'perspective', fov: 50, near: 0.1, far: 500 }, ...extra });
+const camera2D = () => node('camera2D', 'camera', { position: [0, 0, 10], rotation: [0, 180, 0], active: true, camera2D: { pixelsPerUnit: 32, referenceResolution: [480, 270], zoom: 1 } });
+const sun = node('light', 'sun', { rotation: [50, 150, 0], lightType: 'directional', castShadows: true,
+    light: { unit: 'photometric', color: [1, 1, 1], intensity: 20000 } });
+/** Boxes to be drawn against: made by the script, as their geometry is the engine's. */
+const PROPS = `if (first) {
+  const box = (p, s, c) => { const m = new cleo.ModelNode('box', new cleo.Model(cleo.Geometry.Cube(), cleo.Material.PBR({ baseColor: c, roughness: 0.6 }))); m.setPosition(p); m.setScale(s); scene.addNode(m); return m; };
+  box([0, -0.05, 0], [40, 0.1, 40], [0.5, 0.52, 0.55]);
+  box([-3, 0.75, -2], [1.5, 1.5, 1.5], [0.8, 0.25, 0.2]);
+  box([3, 1, -3], [1, 2, 1], [0.2, 0.45, 0.8]);
+}`;
+/** A checkerboard with an arrow pointing up, so a flipped or turned texture shows. */
+const TEXTURE = `if (first) {
+  const n = 64, px = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    // Row 0 is the picture's top.
+    const arrow = y < 32 ? Math.abs(x - 32) < y : Math.abs(x - 32) < 10, i = (y * n + x) * 4, dark = ((x >> 3) + (y >> 3)) & 1;
+    px.set(arrow ? [255, 220, 60, 255] : dark ? [60, 90, 160, 255] : [120, 160, 230, 255], i);
+  }
+  if (!cleo.TextureManager.Instance.getTexture('arrow')) {
+    const t = new cleo.Texture({ wrapping: 'repeat' });
+    t.createFromPixels(new Uint8ClampedArray(px.buffer), n, n);
+    cleo.TextureManager.Instance.addTexture(t, 'arrow');
+  }
+}`;
+/** Render Textures and screens to show them on: made by the script, as a publish registers a project's. */
+const MONITORS = `if (first) {
+  const T = cleo.TextureManager.Instance;
+  T.addRenderTexture(512, 288, { mipMap: true }, 'feedA');
+  T.addRenderTexture(256, 256, { mipMap: true }, 'feedB');
+  const screen = (texture, p, s, yaw) => { const m = new cleo.ModelNode('screen-' + texture, new cleo.Model(cleo.Geometry.Cube(), cleo.Material.Basic({ color: [1, 1, 1], texture }))); m.setPosition(p); m.setScale(s); m.setRotation([0, yaw, 0]); scene.addNode(m); };
+  screen('feedA', [-1.6, 3, 0.5], [3.2, 1.8, 0.1], 0);
+  screen('feedB', [2.2, 3, 0.5], [1.8, 1.8, 0.1], 0);
+}`;
+/**
+ * Things all round a wide camera at [0, 2, 0]: twelve coloured posts, white ahead (-Z), and a ball over and a slab under
+ * it. Reports how many posts a ray through where each is drawn hits, and labels the one well to the right.
+ */
+const ROUND = `if (first) {
+  const box = (name, p, s, c, g) => { const m = new cleo.ModelNode(name, new cleo.Model(g || cleo.Geometry.Cube(), cleo.Material.PBR({ baseColor: c, roughness: 0.6 }))); m.setPosition(p); m.setScale(s); scene.addNode(m); return m; };
+  box('floor', [0, -0.05, 0], [40, 0.1, 40], [0.5, 0.52, 0.55]);
+  for (let i = -7; i <= 7; i++) { box('lineX', [i * 2, 0.01, 0], [0.05, 0.02, 28], [0.1, 0.1, 0.1]); box('lineZ', [0, 0.01, i * 2], [28, 0.02, 0.05], [0.1, 0.1, 0.1]); }
+  this.posts = [];
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, hue = k => 0.5 + 0.5 * Math.cos(a + k * 2.094);
+    this.posts.push(box('post' + i, [Math.sin(a) * 6, 2, -Math.cos(a) * 6], [0.8, 4, 0.8], i ? [hue(0), hue(1), hue(2)] : [1, 1, 1]));
+  }
+  box('over', [0, 6, -1], [1.5, 1.5, 1.5], [0.9, 0.3, 0.9]);
+  if (cleo.UIRootNode) {
+    const root = new cleo.UIRootNode('label'); root.space = 'world'; root.referenceResolution = [160, 40]; root.referenceDistance = 6; root.setPosition([Math.sin(1.0472) * 5.5, 4.4, -Math.cos(1.0472) * 5.5]);
+    const text = new cleo.UITextNode('text'); text.text = 'post 2'; root.addChild(text); scene.addNode(root);
+  }
+}
+if (time > 1 && !this.report) {
+  const cam = scene.getNodeById('camera').camera, w = 1280, h = 720, at = [0, 0];
+  let shown = 0, hit = 0;
+  if (cam.wide) for (const post of this.posts) {
+    const p = post.worldPosition, v = cam.viewMatrix, e = r => v[r] * p[0] + v[4 + r] * p[1] + v[8 + r] * p[2] + v[12 + r];
+    if (!cleo.wideProject(cleo.wideShape(cam.wide, w / h), e(0), e(1), e(2), at)) continue;
+    shown++;
+    const hits = cleo.Raycaster.raycast(cleo.Raycaster.screenToRay((at[0] + 1) / 2 * w, (1 - at[1]) / 2 * h, w, h, cam), this.posts);
+    if (hits[0] && hits[0].node === post) hit++;
+  }
+  this.report = { shown, hit };
+}`;
+const wideCamera = (lens: any, extra: any = {}) => node('wideCamera', 'camera', { position: [0, 2, 0], rotation: [0, 180, 0], active: true,
+    camera: { type: 'perspective', near: 0.1, far: 200 }, wideCamera: lens, ...extra });
+const gradient = { color: [{ t: 0, c: [1, 0.9, 0.2] }, { t: 1, c: [1, 0.1, 0.3] }], alpha: [{ t: 0, a: 1 }] };
+const L = [-2, -1, 2, -1, 2, 0, -1, 0, -1, 1.5, -2, 1.5];
+
+export const SCENES: SmokeScene[] = [
+    {
+        name: 'lines3d', script: PROPS + TEXTURE, settle: 1.5,
+        children: [camera(), sun,
+            node('line', 'cable', { line: { points: [[-3, 1.5, -2], [0, 0.8, -1], [3, 2, -3]], smooth: true, width: 0.06, color: [0.05, 0.05, 0.05] } }),
+            node('line', 'pixels', { line: { points: [[-5, 0.2, 2], [5, 0.2, 2], [5, 0.2, -8]], width: 6, widthUnits: 'pixels', color: [0.1, 0.9, 0.3], dash: 0.5, gap: 0.3 } }),
+            node('line', 'ring', { position: [0, 0.02, 1], rotation: [-90, 0, 0], line: { facing: 'flat', closed: true, smooth: true, points: [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]], width: 0.25, gradient } }),
+            node('line', 'glow', { line: { points: [[-1, 3, 0], [0, 4, 0], [1, 3, 0]], join: 'miter', width: 0.12, color: [0.2, 0.6, 1], intensity: 6, blend: 'additive' } }),
+            node('line', 'behind', { line: { points: [[-3, 0.6, -4], [3, 0.6, -5]], width: 0.12, color: [1, 0.2, 0.9], onTop: true } }),
+            node('line', 'textured', { line: { points: [[-2, 2.6, 0], [2, 2.6, 0]], width: 0.4, textureId: 'arrow', textureMode: 'tile', tileLength: 0.4 } }),
+        ],
+    },
+    {
+        name: 'trails3d', settle: 2,
+        script: PROPS + `
+  const ship = scene.getNodeById('ship'), sword = scene.getNodeById('sword');
+  ship.setPosition([Math.cos(time * 3) * 2.5, 2.5 + Math.sin(time * 6) * 0.4, Math.sin(time * 3) * 2 - 1]);
+  sword.setRotation([0, 0, Math.sin(time * 9) * 80]);`,
+        children: [camera(), sun,
+            node('node', 'ship', { children: [node('trail', 'engine', { trail: { width: 0.4, lifetime: 1.2, blend: 'additive', intensity: 4, softness: 0.9,
+                widthCurve: { keys: [{ t: 0, v: 1 }, { t: 1, v: 0.1 }] },
+                gradient: { color: [{ t: 0, c: [0.75, 0.95, 1] }, { t: 1, c: [0.1, 0.2, 0.9] }], alpha: [{ t: 0, a: 1 }, { t: 1, a: 0 }] } } })] }),
+            node('node', 'sword', { position: [0, 0.4, 3], children: [node('trail', 'blade', { trail: { shape: 'blade', base: [0, 0.5, 0], tip: [0, 1.6, 0], lifetime: 0.25, minDistance: 0.02, smoothing: 5, color: [1, 0.9, 0.7] } })] }),
+        ],
+    },
+    {
+        name: 'shapes2d', dimension: '2D', script: TEXTURE, settle: 1.5,
+        children: [camera2D(),
+            node('shape2D', 'rect', { position: [-5.5, 2.5, 0], shape2D: { size: [2, 1.2], color: [0.9, 0.3, 0.3], outlineWidth: 0.1, outlineColor: [1, 1, 1] } }),
+            node('shape2D', 'round', { position: [-2.5, 2.5, 0], rotation: [0, 0, 20], shape2D: { form: 'roundedRectangle', cornerRadius: 0.4, size: [2, 1.2], gradient } }),
+            node('shape2D', 'ellipse', { position: [0.5, 2.5, 0], shape2D: { form: 'ellipse', size: [2, 1.4], gradient, gradientType: 'radial' } }),
+            node('shape2D', 'ring', { position: [3, 2.5, 0], shape2D: { form: 'ring', size: [1.6, 1.6], innerRadius: 0.6, color: [0.3, 0.9, 0.5], outlineWidth: 0.05 } }),
+            node('shape2D', 'star', { position: [5.5, 2.5, 0], shape2D: { form: 'star', size: [1.8, 1.8], color: [1, 0.85, 0.2], outlineWidth: 0.08, outlineColor: [0.5, 0.2, 0] } }),
+            node('shape2D', 'stretch', { position: [-5.5, -0.5, 0], shape2D: { size: [2, 2], textureId: 'arrow' } }),
+            node('shape2D', 'poly', { position: [-1.5, -1, 0], shape2D: { form: 'polygon', points: L, size: [1, 1], textureId: 'arrow', textureMode: 'tile', tileSize: 1, outlineWidth: 0.08 } }),
+            node('shape2D', 'under', { position: [3.5, -0.8, 0], shape2D: { form: 'capsule', size: [3, 1.2], color: [0.2, 0.3, 0.9], sortingOrder: 1 } }),
+            node('shape2D', 'over', { position: [4.2, -1.2, 0], shape2D: { form: 'regular', sides: 6, size: [1.6, 1.6], color: [0.9, 0.5, 0.1], opacity: 0.6, sortingOrder: 2 } }),
+            node('line', 'line', { position: [0, -3, 0], line: { points: [[-6, 0, 0], [-3, 0.7, 0], [0, 0, 0], [3, 0.7, 0], [6, 0, 0]], smooth: true, width: 0.15, cap: 'round', color: [1, 1, 1], dash: 0.4, gap: 0.2 } }),
+        ],
+    },
+    {
+        // Two cameras drawn into textures: one from above, one that sees its own screen. The arrow is upright on both.
+        name: 'monitors', settle: 2.5, script: PROPS + TEXTURE + MONITORS,
+        children: [camera(), sun,
+            node('camera', 'above', { position: [0, 9, 1], rotation: [70, 180, 0], active: true, output: { textureId: 'feedA' },
+                camera: { type: 'perspective', fov: 60, near: 0.1, far: 200 } }),
+            node('camera', 'itself', { position: [2, 2.8, 7], rotation: [2, 180, 0], active: true, output: { textureId: 'feedB', update: 'always' },
+                camera: { type: 'perspective', fov: 60, near: 0.1, far: 200 } }),
+            node('line', 'arrow', { line: { points: [[-1, 0.03, 2.5], [1, 0.03, 2.5]], width: 1, textureId: 'arrow', facing: 'camera' } }),
+        ],
+    },
+    {
+        // What a picture costs by its size: one camera drawing 256, 512 and 1024 across in turn, timed as the
+        // `cameraOutput.*` rows of the profiler. The frame's own size is 1280 x 720.
+        name: 'outputCost', settle: 9, script: PROPS + `
+  const T = cleo.TextureManager.Instance, r = cleo.CleoEngine.instance.renderer;
+  const sizes = [256, 512, 1024], step = Math.min(2, Math.floor(time / 3));
+  if (first) { r.gpuProfilingEnabled = true; this.report = {}; }
+  if (this.step !== step) { this.step = step; T.addRenderTexture(sizes[step], sizes[step], {}, 'cost'); }
+  if (time % 3 > 2.5) {
+    const sum = (rows, own) => +rows.filter(p => p.name.startsWith('cameraOutput.') === own).reduce((n, p) => n + p.avgMs, 0).toFixed(2);
+    this.report['gpu' + sizes[step]] = sum(r.gpuProfiler.passes, true);
+    this.report['cpu' + sizes[step]] = sum(cleo.cpuProfiler ? cleo.cpuProfiler.passes : [], true);
+    this.report.frameGpu = sum(r.gpuProfiler.passes, false);
+    this.report.MB = Math.round(r.stats.gpuMemoryMB ?? r.stats.gpuBytes / 1048576);
+  }`,
+        children: [camera(), sun,
+            node('camera', 'above', { position: [0, 9, 1], rotation: [70, 180, 0], active: true, output: { textureId: 'cost', update: 'always' },
+                camera: { type: 'perspective', fov: 60, near: 0.1, far: 200 } }),
+        ],
+    },
+    {
+        name: 'monitor2d', dimension: '2D', settle: 2,
+        script: TEXTURE + `
+  if (first) cleo.TextureManager.Instance.addRenderTexture(320, 180, {}, 'map');
+  // The picture as the page reads it, in the corner: a UI image's way of showing it.
+  if (time > 1 && !this.read) this.read = cleo.TextureManager.Instance.readRenderTexture('map').then(p => {
+    const c = Object.assign(document.createElement('canvas'), { width: p.width, height: p.height });
+    c.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9;border:2px solid red';
+    c.getContext('2d').putImageData(p, 0, 0); document.body.append(c);
+  });`,
+        children: [camera2D(),
+            node('camera2D', 'mapCamera', { position: [0, 0, 10], rotation: [0, 180, 0], active: true, output: { textureId: 'map' },
+                camera2D: { pixelsPerUnit: 32, referenceResolution: [480, 270], zoom: 0.5 } }),
+            node('shape2D', 'a', { position: [-3, -1, 0], shape2D: { size: [2, 2], textureId: 'arrow' } }),
+            node('shape2D', 'b', { position: [0, -1, 0], shape2D: { form: 'star', size: [2, 2], color: [1, 0.8, 0.2] } }),
+            node('shape2D', 'screen', { position: [4, 2, 0], shape2D: { size: [4.8, 2.7], textureId: 'map', outlineWidth: 0.1, outlineColor: [1, 1, 1] } }),
+        ],
+    },
+    {
+        name: 'lit2d', dimension: '2D', settle: 2,
+        script: `scene.getNodeById('mover').setPosition([Math.sin(time * 5) * 3, 2.6 + Math.cos(time * 10) * 0.6, 0]);`,
+        children: [camera2D(),
+            node('shape2D', 'ground', { position: [0, -1.5, 0], shape2D: { size: [13, 4], color: [0.7, 0.7, 0.75], lit: true } }),
+            node('shape2D', 'post', { position: [1.5, -1.2, 0], shape2D: { size: [0.6, 1.4], color: [0.8, 0.5, 0.3], sortingOrder: 1 } }),
+            node('lightOccluder2D', 'block', { position: [1.5, -1.2, 0], lightOccluder2D: { size: [0.6, 1.4] } }),
+            node('light', 'torch', { position: [-1.5, -0.8, 1], lightType: 'point', castShadows: true, light: { unit: 'photometric', color: [1, 0.7, 0.4], intensity: 1500, range: 9 } }),
+            node('node', 'mover', { children: [node('trail', 'dash', { trail: { width: 0.6, lifetime: 0.6, color: [0.5, 0.8, 1] } })] }),
+        ],
+    },
+    { name: 'wideFisheye', settle: 2, script: ROUND, children: [wideCamera({ background: [0.02, 0.02, 0.05] }), sun] },
+    { name: 'wideStereo', settle: 2, script: ROUND, children: [wideCamera({ mapping: 'stereographic', angle: 270, frame: 'full' }), sun] },
+    { name: 'widePanorama', settle: 2, script: ROUND, children: [wideCamera({ projection: 'panoramic', angle: 220 }), sun] },
+    { name: 'wide360', settle: 2, script: ROUND, children: [wideCamera({ projection: 'spherical' }), sun] },
+    {
+        // A 360 camera drawing into a texture on a wall, itself in the picture of an ordinary camera.
+        name: 'wideTexture', settle: 2.5, script: ROUND + `
+  if (first) {
+    cleo.TextureManager.Instance.addRenderTexture(1024, 512, { mipMap: true }, 'round');
+    const m = new cleo.ModelNode('wall', new cleo.Model(cleo.Geometry.Cube(), cleo.Material.Basic({ color: [1, 1, 1], texture: 'round' })));
+    m.setPosition([0, 3, 3]); m.setScale([6, 3, 0.1]); scene.addNode(m);
+  }`,
+        children: [camera(), sun, node('wideCamera', 'eye', { position: [0, 2, 0], rotation: [0, 180, 0], active: true, output: { textureId: 'round', update: 'always' },
+            camera: { type: 'perspective', near: 0.1, far: 200 }, wideCamera: { projection: 'spherical', faceSize: 1024 } })],
+    },
+];

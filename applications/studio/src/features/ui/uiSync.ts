@@ -2,6 +2,7 @@ import { Input, InputSystem, TextureManager } from 'cleo';
 import type { UINode, UIColor, RichRun } from 'cleo';
 import { UI_FONT, buttonOverlay, isUI, measuredByPage, uiStackIndex } from './uiTypes';
 import { uiRuntime } from './uiRuntime';
+import { isLiveTexture, renderTexturePicture } from '../../utils/renderTexturePictures';
 import { compositeCaptureCount, compositeRootOf, stepComposites } from './uiComposite';
 import { clamp } from '@cleo/app-kit/utils/math';
 
@@ -31,6 +32,8 @@ export interface UIBinding {
     lastRevision: number;
     /** An image node whose texture had no image to show at its last sync (loading, or released after upload). */
     waitingImage?: boolean;
+    /** An image node showing a Render Texture: the canvas its picture is drawn in, and the picture it holds. */
+    live?: { id: string; canvas: HTMLCanvasElement; version: number } | null;
     /** The node held the focus (or a text field the keyboard) at the last sync: the page's focus moves on a change only. */
     hadFocus?: boolean;
     hadEditing?: boolean;
@@ -471,28 +474,39 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
     }
 
     if (isUI(node, 'uiImage')) {
-        const src = textureSrc(node.textureId);
-        binding.waitingImage = !!node.textureId && src === '';
+        const live = isLiveTexture(node.textureId);
+        syncLiveCanvas(binding, live ? node.textureId : null);
+        const src = live ? '' : textureSrc(node.textureId);
+        // A Render Texture not registered yet waits as an image still loading does.
+        binding.waitingImage = !!node.textureId && !live && src === '';
         const [u, v, uw, vh] = node.uvRect;
         const region = u !== 0 || v !== 0 || uw !== 1 || vh !== 1;
         const sliced = node.slice.some(s => s > 0);
         // Tiled, a region of a sheet, or nine-sliced: drawn by the box's own background (or border image), which can
         // repeat, crop and slice; otherwise by the <img>, which fits.
-        const onBox = node.fit === 'tile' || region || sliced;
+        // A camera's picture is drawn in a canvas, which fits as an <img> does and shows the region itself.
+        const onBox = !live && (node.fit === 'tile' || region || sliced);
         const rendering = imageRendering(node.textureId);
         style.imageRendering = rendering;
         if (binding.image) {
             binding.image.style.imageRendering = rendering;
             if (binding.image.getAttribute('src') !== src) binding.image.setAttribute('src', src);
-            binding.image.style.display = onBox ? 'none' : '';
+            binding.image.style.display = onBox || live ? 'none' : '';
             binding.image.style.objectFit = node.fit === 'tile' ? 'fill' : node.fit;
             binding.image.style.width = '100%';
             binding.image.style.height = '100%';
             // An image's tint contributes its alpha only; CSS cannot multiply by an arbitrary colour.
             binding.image.style.opacity = String(node.tint[3]);
         }
+        if (binding.live) {
+            const s = binding.live.canvas.style;
+            s.imageRendering = rendering;
+            s.objectFit = node.fit === 'tile' ? 'fill' : node.fit;
+            s.opacity = String(node.tint[3]);
+            s.borderRadius = radiusCss(look);
+        }
         const url = src ? `url(${JSON.stringify(src)})` : '';
-        if (sliced) {
+        if (sliced && !live) {
             const [l, t, r, b] = node.slice;
             style.background = '';
             style.borderStyle = 'solid';
@@ -821,6 +835,31 @@ const worldRoots = new Map<string, { node: any; box: HTMLElement }>();
 const changedRoots = new Set<string>();
 
 /** The TextureManager.imageRevision each registry last synced against. */
+/** Give an image node the canvas a Render Texture's picture is drawn in, beside its <img>; or take it away (null). */
+function syncLiveCanvas(binding: UIBinding, id: string | null): void {
+    if (binding.live && binding.live.id !== id) { binding.live.canvas.remove(); binding.live = null; }
+    if (!id || binding.live || !binding.image) return;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none;';
+    binding.image.after(canvas);
+    binding.live = { id, canvas, version: 0 };
+}
+
+/** Draw the latest picture of the Render Texture an image node shows, when there is a newer one. Whether it did. */
+function paintLive(binding: UIBinding): boolean {
+    const live = binding.live;
+    if (!live || !isUI(binding.node, 'uiImage')) return false;
+    const picture = renderTexturePicture(live.id);
+    if (!picture || !picture.version || picture.version === live.version) return false;
+    live.version = picture.version;
+    const [u, v, w, h] = binding.node.uvRect;
+    const from = picture.canvas;
+    const width = Math.max(1, Math.round(from.width * w)), height = Math.max(1, Math.round(from.height * h));
+    if (live.canvas.width !== width || live.canvas.height !== height) { live.canvas.width = width; live.canvas.height = height; }
+    live.canvas.getContext('2d')?.drawImage(from, from.width * u, from.height * v, from.width * w, from.height * h, 0, 0, width, height);
+    return true;
+}
+
 const seenImageRevision = new WeakMap<UIRegistry, number>();
 
 /**
@@ -914,6 +953,12 @@ export function syncUI(
             binding.lastRevision = revision;
         } else if (imagesMoved && binding.waitingImage) {
             syncContent(binding, view);
+        }
+
+        // A camera's picture moves with no change to the node.
+        if (binding.live && node.resolvedVisible && node.onScreen && paintLive(binding) && interactive) {
+            const root = compositeRootOf(node);
+            if (root) changedRoots.add(root.id);
         }
 
         if (needsMeasure(node, authored, layoutMoved, fontsMoved)) pendingMeasure.push(binding);

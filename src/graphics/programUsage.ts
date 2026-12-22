@@ -253,6 +253,8 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
             break;
         // A pixel-perfect 2D camera draws its frame at art resolution and scales it up (render/frame2d.ts).
         case 'camera2D': if (node.camera2D?.pixelPerfect !== false) add('pixelUpscale'); break;
+        // A Wide Camera joins its picture from the views round it (render/wideView.ts).
+        case 'wideCamera': add('wideResolve'); break;
         // A physical camera's lens always has its depth of field, vignetting and sensor noise, and its light meter
         // reads the scene, whatever the render settings (render/physicalView.ts).
         case 'physicalCamera':
@@ -263,6 +265,8 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
         case 'pointCloud': add('pointCloud'); add('pointCloudForward'); add('pointCloudEdl'); break;
         case 'splats': add('splatDraw'); add('splatColor'); break;
         case 'volumeScan': add('volumeScan'); break;
+        case 'line': case 'trail': add('ribbon'); break;
+        case 'shape2D': add('ribbon'); if (node.shape2D?.lit === true) add('ribbonLit'); break;
         // Its ghosts and its Flat with edges look draw their edges through these (render/elementEdges.ts).
         case 'elementModel':
             // Its batches draw through the element programs (graphics/elementStates.ts), its edges through the edge pass.

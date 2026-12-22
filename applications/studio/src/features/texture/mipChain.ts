@@ -33,9 +33,9 @@ function halve(source: CanvasImageSource, width: number, height: number): HTMLCa
  * image size; doing it lazily per level would mean re-deriving every level above the one asked for,
  * because each depends on its predecessor.
  */
-export function buildMipChain(image: HTMLImageElement): HTMLCanvasElement[] {
-  const w = image.naturalWidth || image.width
-  const h = image.naturalHeight || image.height
+export function buildMipChain(image: HTMLImageElement | HTMLCanvasElement): HTMLCanvasElement[] {
+  const w = ('naturalWidth' in image && image.naturalWidth) || image.width
+  const h = ('naturalHeight' in image && image.naturalHeight) || image.height
   if (!w || !h) return []
 
   const levels: HTMLCanvasElement[] = [halve(image, w, h)]

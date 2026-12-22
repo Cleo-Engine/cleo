@@ -2,6 +2,7 @@ import { Logger, TextureManager } from 'cleo';
 import { cryptoRandomId } from '../../utils/ids';
 import { toTextureConfig } from '../../utils/textureAssets';
 import type { TextureAsset } from '../../utils/textureAssets';
+import { isRenderTexture, registerRenderTexture } from '../../utils/renderTextures';
 import type { EditorTab } from '../engineContextTypes';
 
 /**
@@ -28,7 +29,8 @@ export function useTextureEditor(deps: {
    * Open, or focus, a texture's edit tab.
    *
    * There is no "create a new texture" path here, unlike the tileset editor's atlas-less start: a texture
-   * with no bytes has nothing to sample and nothing to show. Textures come into being by importing an
+   * with no bytes has nothing to sample and nothing to show. (A Render Texture is made by `createRenderTexture`,
+   * which a camera then draws into.) Textures come into being by importing an
    * image or by duplicating one — both of which mint the record through the asset reconciler.
    */
   const enterTextureEditor = (textureId?: string, adoptTabId?: string) => {
@@ -66,6 +68,7 @@ export function useTextureEditor(deps: {
    * control is being dragged, so the viewport tracks the slider instead of jumping on save.
    */
   const previewTextureSettings = (asset: TextureAsset) => {
+    if (isRenderTexture(asset)) registerRenderTexture(asset);   // its size too
     TextureManager.Instance.getTexture(asset.id)?.applySettings(toTextureConfig(asset.settings));
   };
 

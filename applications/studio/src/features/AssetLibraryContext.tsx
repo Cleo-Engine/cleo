@@ -38,7 +38,7 @@ export type AssetLibraryContextValue = Pick<EngineValue,
   | 'boneMasks' | 'addBoneMask' | 'removeBoneMask' | 'updateBoneMask'
   | 'poseAssets' | 'addPoseAsset' | 'removePoseAsset' | 'updatePoseAsset'
   | 'images' | 'addImage' | 'removeImage' | 'updateImage'
-  | 'textures' | 'addTextureAsset' | 'removeTextureAsset' | 'updateTextureAsset'
+  | 'textures' | 'addTextureAsset' | 'createRenderTexture' | 'removeTextureAsset' | 'updateTextureAsset'
   | 'audioSources' | 'addAudioSource' | 'removeAudioSource' | 'updateAudioSource'
   | 'soundSamples' | 'addSoundSample' | 'removeSoundSample' | 'updateSoundSample'
   | 'assetsLoaded'

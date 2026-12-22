@@ -1,3 +1,4 @@
+import { wideDirection, wideShape } from "./wideProjection";
 import { vec3, mat4 } from "gl-matrix";
 import { Node } from "./scene/nodes/node";
 import { isUINodeType } from "./scene/nodes/nodeType";
@@ -41,7 +42,10 @@ export class Raycaster {
         const rayOrigin = vec3.create();
         const rayDirection = vec3.create();
         
-        if (camera.type === 'perspective') {
+        if (camera.wide) {
+            // Outside a fisheye's circle: the direction at its rim.
+            wideDirection(wideShape(camera.wide, screenWidth / screenHeight), x, y, rayDirection as Float32Array);
+        } else if (camera.type === 'perspective') {
             rayOrigin[0] = 0;
             rayOrigin[1] = 0;
             rayOrigin[2] = 0;

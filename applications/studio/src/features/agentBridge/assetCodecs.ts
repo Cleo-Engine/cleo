@@ -14,7 +14,8 @@ import { buildTerrainMaterialAsset, parseTerrainMaterialAsset, type TerrainMater
 import { buildControllerAsset, controllerMachineOf, instantiateController, type AnimControllerAsset } from '../../utils/animationControllers'
 import { buildAnimationFieldAsset, type AnimationFieldAsset } from '../../utils/animationFields'
 import { buildMotionDatabaseAsset, type MotionDatabaseAsset } from '../../utils/motionDatabases'
-import { DEFAULT_TEXTURE_SETTINGS, fromTextureConfig, toTextureConfig, type TextureAsset, type TextureSettings } from '../../utils/textureAssets'
+import { DEFAULT_TEXTURE_SETTINGS, fromTextureConfig, toTextureConfig, withSource, type TextureAsset, type TextureSettings } from '../../utils/textureAssets'
+import { buildRenderTextureAsset, freeTextureId, isRenderTexture, registerRenderTexture, renderTextureSide } from '../../utils/renderTextures'
 import type { SoundSampleAsset } from '../../utils/soundSamples'
 import { atlasTileSize } from '../tileset/atlasGrid'
 import { byName, notFound, type BridgeHost } from './bridgeHost'
@@ -57,6 +58,8 @@ export interface AssetCodec<A extends { id: string; name: string } = any> {
   remove(e: Engine, id: string): void
   /** Assets of this kind are made only by importing (texture, sound): asset_write edits their settings. */
   importOnly?: boolean
+  /** Of an `importOnly` kind, data that makes one all the same (a Render Texture has no file). */
+  makes?(data: unknown): boolean
 }
 
 const clone = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)))
@@ -489,6 +492,12 @@ function textureSettingsWith(a: TextureAsset, raw: unknown): TextureAsset {
   return { ...a, settings: { ...round, colorSpace: next.colorSpace === 'linear' ? 'linear' : 'srgb', precision: next.precision === 'high' ? 'high' : 'low' } }
 }
 
+/** The size `data` asks a Render Texture for (`renderTexture: [width, height]`), or null when it names none. */
+function renderTextureSize(data: unknown): [number, number] | null {
+  const size = obj(data).renderTexture
+  return Array.isArray(size) && size.length === 2 && size.every(v => typeof v === 'number' && v > 0) ? [renderTextureSide(size[0]), renderTextureSide(size[1])] : null
+}
+
 export const CODECS: Record<string, AssetCodec> = {
   music: {
     label: 'music',
@@ -754,12 +763,26 @@ export const CODECS: Record<string, AssetCodec> = {
     label: 'texture',
     importOnly: true,
     list: e => e.textures,
-    data: (_e, a: TextureAsset) => clone(a.settings),
+    data: (_e, a: TextureAsset) => ({ ...(isRenderTexture(a) ? { renderTexture: [a.source.width, a.source.height] } : {}), ...clone(a.settings) }),
     example: () => clone(DEFAULT_TEXTURE_SETTINGS),
-    build: () => { throw new Error('A texture comes from an image: bring one in with asset_import, then asset_write its settings.') },
-    with: (_e, a: TextureAsset, data) => textureSettingsWith(a, data),
+    guide: () => 'A Render Texture (what a camera with an `output` draws into) is made with data {"renderTexture": [512, 512]}: a width and height in pixels.',
+    makes: data => renderTextureSize(data) !== null,
+    build: (e, name, data) => {
+      const size = renderTextureSize(data)
+      if (!size) throw new Error('A texture comes from an image: bring one in with asset_import, then asset_write its settings. A Render Texture is made with data {"renderTexture": [512, 512]}.')
+      const id = freeTextureId(name, t => !!cleo.TextureManager.Instance.getTexture(t) || e.textures.some(x => x.id === t))
+      const { renderTexture: _size, ...settings } = obj(data)
+      return textureSettingsWith(buildRenderTextureAsset(id, name, ...size), settings)
+    },
+    with: (_e, a: TextureAsset, data) => {
+      const { renderTexture, ...settings } = obj(data)
+      if (renderTexture === undefined) return textureSettingsWith(a, settings)
+      const size = renderTextureSize(data)
+      if (!isRenderTexture(a) || !size) throw new Error('renderTexture is a Render Texture\'s [width, height]; a texture made from an image has the image\'s size.')
+      return textureSettingsWith(withSource(a, { kind: 'renderTarget', width: size[0], height: size[1] }), settings)
+    },
     rename: (a, name) => ({ ...a, name }),
-    add: () => {},
+    add: (e, a) => { if (isRenderTexture(a)) registerRenderTexture(a); e.addTextureAsset(a) },
     save: (e, a) => e.saveTexture(a),
     remove: () => {},
   } satisfies AssetCodec<TextureAsset>,

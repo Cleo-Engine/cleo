@@ -17,6 +17,7 @@ import type { FoliageSubsystem } from './featureSubsystems';
 import type { PointCloudSubsystem, SplatSubsystem } from './featureSubsystems';
 import type { VolumeScanSubsystem } from './featureSubsystems';
 import type { ElementEdgeSubsystem } from './featureSubsystems';
+import type { RibbonSubsystem } from './featureSubsystems';
 import type { TransparentFogPasses } from './transparentFog';
 import type { SubsurfacePasses } from './subsurface';
 
@@ -62,4 +63,6 @@ export interface RenderSubsystems {
     readonly volumeScans: VolumeScanSubsystem;
     /** Element Models' edges (render/elementEdges.ts), or the stand-in. */
     readonly elementEdges: ElementEdgeSubsystem;
+    /** Lines, trails and 2D shapes (render/ribbons.ts), or the stand-in. */
+    readonly ribbons: RibbonSubsystem;
 }

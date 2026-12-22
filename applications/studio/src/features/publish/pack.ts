@@ -267,6 +267,8 @@ export interface PackManifest {
   startupScript?: string;
   geometries: Record<string, PackedGeometry>;
   textures: PackedTexture[];
+  /** The textures cameras draw into (the engine's CameraNode.output): a size and sampling, no bytes. Player contract 120. */
+  renderTextures?: { id: string; width: number; height: number; config: any }[];
   /** Absent on applications published before audio existed, which read back as applications with no sound. */
   sounds?: PackedSound[];
   /** GI Volume bakes (`.cgib`), by bake id. Absent on older applications and on applications with none. */
@@ -1271,6 +1273,7 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     ...(typeof data?.startupScript === 'string' && data.startupScript ? { startupScript: data.startupScript } : {}),
     geometries,
     textures,
+    ...(data?.renderTextures?.length ? { renderTextures: data.renderTextures } : {}),
     sounds,
     ...(giBakes.length ? { giBakes } : {}),
     ...(scans.length ? { scans } : {}),

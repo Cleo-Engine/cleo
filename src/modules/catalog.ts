@@ -200,6 +200,13 @@ export const FEATURES: readonly FeatureDef[] = [
         apiNames: ['FluidVolumeNode'],
     },
     {
+        id: 'ribbons', label: 'Lines, trails & shapes', group: 'effects',
+        description: 'Line, Trail and Shape 2D nodes: lines and dashes in the world, the trails moving things leave, and flat 2D shapes that take light and collide.',
+        nodeTypes: ['line', 'trail', 'shape2D'],
+        shaderModules: wgsl('ribbon', 'ribbonLit'),
+        apiNames: ['LineNode', 'TrailNode', 'DrawnShape2DNode'],
+    },
+    {
         id: 'weather', label: 'Weather', group: 'effects',
         description: 'Weather volumes: rain, snow, wetness and puddles.',
         dependsOn: ['particles'],

@@ -6,6 +6,7 @@ import { routeTrigger } from '../core/scene/nodes/nodeScripting';
 import { SpriteNode } from '../core/scene/nodes/spriteNode';
 import { CharacterBody2DNode } from '../core/scene/nodes/characterBody2DNode';
 import type { Body2DNode } from '../core/scene/nodes/body2DNode';
+import type { DrawnShape2DNode } from '../core/scene/nodes/drawnShape2DNode';
 import type { TriggerNode } from '../core/scene/nodes/triggerNode';
 import type { TilemapNode } from '../core/scene/nodes/tilemapNode';
 import { createMoveResult, floorBetween, moveAndSlide, overlapsSolid, raycast2D } from './collide2d';
@@ -22,6 +23,8 @@ export interface World2DSceneView {
     readonly tilemaps: ReadonlySet<TilemapNode>;
     readonly bodies2D: ReadonlySet<CharacterBody2DNode>;
     readonly colliders2D: ReadonlySet<Body2DNode>;
+    /** Its Shape 2Ds: those that are solid collide as colliders do. */
+    readonly shapes2D?: ReadonlySet<DrawnShape2DNode>;
     /** The scene's 2D triggers (Trigger nodes in a 2D scene). */
     readonly areas2D: ReadonlySet<TriggerNode>;
 }
@@ -150,6 +153,8 @@ export class World2D {
     private readonly _gridOf = new WeakMap<TilemapNode, TilemapGrid2D>();
     /** Each shaped collider's polygon, with the outline version it was built from. */
     private readonly _shapeOf = new WeakMap<Body2DNode, { shape: ConvexShape2D, version: number }>();
+    /** Each solid Shape 2D's convex pieces, likewise. */
+    private readonly _piecesOf = new WeakMap<DrawnShape2DNode, { shapes: ConvexShape2D[], version: number }>();
     private readonly _index = new ShapeIndex2D();
     /** The shapes the index was built over, to tell when it must be built again. */
     private readonly _indexed: ConvexShape2D[] = [];
@@ -232,6 +237,21 @@ export class World2D {
             boxes.push(box);
             this._groundByOwner.set(node, box);
         }
+        for (const node of view.shapes2D ?? []) {
+            const p = node.worldPosition;
+            const dx = carry && Number.isFinite(node.lastX) ? p[0] - node.lastX : 0;
+            const dy = carry && Number.isFinite(node.lastY) ? p[1] - node.lastY : 0;
+            if (carry) { node.lastX = p[0]; node.lastY = p[1]; }
+            if (!node.enabled || !node.visible) continue;
+            const oneWay = node.kind === 'oneWay';
+            for (const s of this._piecesFor(node)) {
+                if (s.count === 0) continue;
+                s.dx = dx; s.dy = dy; s.oneWay = oneWay;
+                shapes.push(s);
+                // Any one of them carries what stands on it: they move together.
+                if (!this._groundByOwner.has(node)) this._groundByOwner.set(node, s);
+            }
+        }
         // The index, over many shapes, rebuilt when one moved or the list changed.
         if (shapes.length > SHAPE_INDEX_MIN) {
             const changed = this._shapesMoved || shapes.length !== shapeCount || this._world.shapeIndex !== this._index
@@ -256,6 +276,21 @@ export class World2D {
             this._shapesMoved = true;
         }
         return entry.shape;
+    }
+
+    /** A solid Shape 2D's convex pieces, rebuilt when it moved or its outline changed. */
+    private _piecesFor(node: DrawnShape2DNode): ConvexShape2D[] {
+        let entry = this._piecesOf.get(node);
+        if (!entry) { entry = { shapes: [], version: -1 }; this._piecesOf.set(node, entry); }
+        const { pieces, version } = node.solidPieces();
+        if (version !== entry.version) {
+            entry.version = version;
+            while (entry.shapes.length < pieces.length) entry.shapes.push(createConvexShape2D(node));
+            entry.shapes.length = pieces.length;
+            pieces.forEach((verts, i) => setConvexShape2D(entry!.shapes[i], verts, verts.length / 2));
+            this._shapesMoved = true;
+        }
+        return entry.shapes;
     }
 
     /** One frame of `dt` seconds of application time. */
@@ -416,6 +451,10 @@ export class World2D {
                 for (const collider of view.colliders2D) {
                     if (!collider.enabled || !collider.visible || collider.markForRemoval || !(area.mask & collider.layer)) continue;
                     if (rects2DIntersect(this._areaRect, collider.bounds(this._otherRect))) now.add(collider);
+                }
+                for (const shape of view.shapes2D ?? []) {
+                    if (!shape.enabled || !shape.visible || shape.markForRemoval || !(area.mask & shape.layer)) continue;
+                    if (rects2DIntersect(this._areaRect, shape.bounds(this._otherRect))) now.add(shape);
                 }
                 if (area.detectAreas) {
                     for (const other of view.areas2D) {

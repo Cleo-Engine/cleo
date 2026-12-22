@@ -38,6 +38,12 @@ export class PassEncoder {
 
     /** The shared fullscreen quad, built once the device exists (Renderer initialisation). */
     public screenQuad!: Mesh;
+    /**
+     * The same quad with its V turned over, for a picture written into a texture things show as they show an image
+     * (a Render Texture): images are uploaded with v = 0 at their bottom row, and a WebGPU target has it at the top.
+     * The screen quad itself where the two agree (WebGL2).
+     */
+    public imageQuad!: Mesh;
 
     private _shadowDrawMark = 0;
     private _shadowTriangleMark = 0;
@@ -78,6 +84,13 @@ export class PassEncoder {
     public drawFullscreen(pass: RenderPassEncoder): void {
         countFullscreenPass();
         this.recordDraw(pass, this.screenQuad, 0, 0);
+    }
+
+    /** Copy the texture bound for `pass` into an image (see {@link imageQuad}), and close the pass. */
+    public drawImageAndEnd(pass: RenderPassEncoder): void {
+        countFullscreenPass();
+        this.recordDraw(pass, this.imageQuad, 0, 0);
+        this.endFullscreenPass(pass);
     }
 
     /**

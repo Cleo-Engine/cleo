@@ -396,6 +396,11 @@ export interface RenderSettings {
      * then takes no cluster slot and no shadow map. Needs `occlusionQueries`.
      */
     lightOcclusionCulling?: boolean;
+    /**
+     * Pictures cameras draw into their Render Textures at most in a frame (CameraNode.output), the longest waiting
+     * first; the rest take the next frames. 0 draws none. A movie render draws every one. Absent = 2.
+     */
+    cameraOutputsPerFrame?: number;
     foliageCullDistance: number;
     /**
      * Multiplies every particle system's LOD distances and cull distance (each `.vfx` authors its own;

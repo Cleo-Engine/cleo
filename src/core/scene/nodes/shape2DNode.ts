@@ -70,10 +70,14 @@ export class Shape2DNode extends Node {
     private _builtW = NaN;
     private _builtH = NaN;
     private readonly _builtPoints: number[] = [];
+    private _builtExtra = '';
+
+    /** What a subclass's {@link outline} depends on beside the fields here, as one string: its outline is rebuilt when it changes. */
+    protected _outlineExtra(): string { return ''; }
 
     private _outlineCurrent(): boolean {
         if (this._builtTransform !== this.transformVersion || this._builtShape !== this.shape || this._builtRadius !== this.radius
-            || this._builtW !== this.size[0] || this._builtH !== this.size[1]) return false;
+            || this._builtW !== this.size[0] || this._builtH !== this.size[1] || this._builtExtra !== this._outlineExtra()) return false;
         if (this.shape !== 'polygon') return true;
         const pts = this.points, built = this._builtPoints;
         if (built.length !== pts.length) return false;
@@ -104,6 +108,7 @@ export class Shape2DNode extends Node {
         this._builtRadius = this.radius;
         this._builtW = this.size[0];
         this._builtH = this.size[1];
+        this._builtExtra = this._outlineExtra();
         this._builtPoints.length = 0;
         if (this.shape === 'polygon') for (const v of this.points) this._builtPoints.push(v);
         return w;

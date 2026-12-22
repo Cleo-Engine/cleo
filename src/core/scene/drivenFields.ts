@@ -23,7 +23,7 @@ export function drivenNodeJsonKeys(json: any, parent?: any): readonly string[] {
     if (parent && typeof parent === 'object' && parent.type === 'cameraRig') {
         // The rig's camera: the one it names, or (named none) the camera among its children.
         const named = typeof parent.cameraNodeId === 'string' && parent.cameraNodeId;
-        if (named ? parent.cameraNodeId === json.id : json.type === 'camera' || json.type === 'physicalCamera') return POSE;
+        if (named ? parent.cameraNodeId === json.id : json.type === 'camera' || json.type === 'physicalCamera' || json.type === 'wideCamera') return POSE;
     }
     return NONE;
 }

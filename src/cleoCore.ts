@@ -109,6 +109,8 @@ export { GiBakeRegistry, newGiBakeId } from "./graphics/render/gi/giBakeRegistry
 export { ExposureVolumeNode, EXPOSURE_OVERRIDE_KEYS, MIN_EXPOSURE_VOLUME_SIZE } from "./core/scene/nodes/exposureVolumeNode";
 export { ReverbZoneNode, MIN_REVERB_ZONE_SIZE, REVERB_ZONE_PRESETS } from "./core/scene/nodes/reverbZoneNode";
 export type { ReverbZoneOptions } from "./core/scene/nodes/reverbZoneNode";
+export { ListenerNode } from "./core/scene/nodes/listenerNode";
+export type { ListenerOptions, ListenerFacing } from "./core/scene/nodes/listenerNode";
 export { FootstepsNode } from "./core/scene/nodes/footstepsNode";
 export { FaceNode, FaceControlValues } from "./core/scene/nodes/faceNode";
 export type { FaceNodeOptions } from "./core/scene/nodes/faceNode";
@@ -191,8 +193,14 @@ export { OcclusionVolumeNode, OCCLUSION_VOLUME_CULL_KEYS, defaultOcclusionVolume
 export { OcclusionBuffer } from "./graphics/occlusion/occlusionBuffer";
 export { TerrainOccluder } from "./graphics/occlusion/terrainOccluder";
 export type { SkyLightOptions } from "./core/scene/nodes/skyLightNode";
-export { CameraNode } from "./core/scene/nodes/cameraNode";
+export { CameraNode, CAMERA_OUTPUT_UPDATES } from "./core/scene/nodes/cameraNode";
+export type { CameraOutputUpdate } from "./core/scene/nodes/cameraNode";
 export { PhysicalCameraNode, PHYSICAL_CAMERA_DEFAULTS } from "./core/scene/nodes/physicalCameraNode";
+export { WideCameraNode, WIDE_FACE_SIZES } from "./core/scene/nodes/wideCameraNode";
+export {
+    WIDE_PROJECTIONS, FISHEYE_MAPPINGS, FISHEYE_FRAMES, wideShape, wideDirection, wideProject,
+    type WideProjectionKind, type FisheyeMapping, type FisheyeFrame, type WideLens, type WideShape,
+} from "./core/wideProjection";
 export {
     SENSOR_FORMATS, GATE_FITS, NOISE_REDUCTIONS, sensorFormatOf, lensFrame, focalLengthForFov, filmHeightFor, ev100,
     acceptableCoc, hyperfocalDistance, depthOfFieldLimits, apertureShape, apertureBoundary, shutterFraction,

@@ -1200,12 +1200,18 @@ export class Spline3 {
     private readonly _segments: number;
     private readonly _scratch: Vec3Tuple = [0, 0, 0];
 
-    constructor(points: readonly (readonly number[])[]) {
+    /** `closed`: the last point runs on to the first, as smoothly as any other. */
+    constructor(points: readonly (readonly number[])[], private readonly _closed = false) {
         const pts = points.filter(p => p && p.length >= 3 && p.every(Number.isFinite))
             .map(p => [p[0], p[1], p[2]] as Vec3Tuple);
         // Drop consecutive duplicates: a zero-length segment has no direction to look along.
         this._points = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]) > 1e-6);
-        this._segments = Math.max(0, this._points.length - 1);
+        if (_closed && this._points.length > 2) {
+            const a = this._points[0], b = this._points[this._points.length - 1];
+            if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 1e-6) this._points.pop();
+        }
+        if (this._points.length < 3) this._closed = false;
+        this._segments = this._closed ? this._points.length : Math.max(0, this._points.length - 1);
         this._lut = new Float64Array(this._segments * SPLINE_SAMPLES_PER_SEGMENT + 1);
         const prev: Vec3Tuple = [0, 0, 0], here: Vec3Tuple = [0, 0, 0];
         let total = 0;
@@ -1225,9 +1231,13 @@ export class Spline3 {
 
     public get pointCount(): number { return this._points.length; }
 
+    /** Pieces of the path, one between each two neighbouring points. */
+    public get segmentCount(): number { return this._segments; }
+
     /** Control point `i`, with the ends reflected so the first and last segments have a neighbour. */
     private _control(i: number): Vec3Tuple {
         const pts = this._points, n = pts.length;
+        if (this._closed) return pts[((i % n) + n) % n];
         if (i >= 0 && i < n) return pts[i];
         if (n === 1) return pts[0];
         if (i < 0) {
@@ -2598,6 +2608,81 @@ export function polygonArea2x2D(pts: ArrayLike<number>, count: number): number {
         a += pts[i * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[i * 2 + 1];
     }
     return a;
+}
+
+/**
+ * A polygon that does not cross itself (flat xy pairs, counter-clockwise, folding inward or not) as triangles: three
+ * corner indices each, counter-clockwise. By clipping ears. An outline that does cross itself still gives triangles,
+ * though not all of them right.
+ */
+export function triangulatePolygon2D(pts: ArrayLike<number>): number[] {
+    const left: number[] = [], out: number[] = [];
+    for (let i = 0; i < Math.floor(pts.length / 2); i++) left.push(i);
+    const turn = (a: number, b: number, c: number) =>
+        (pts[b * 2] - pts[a * 2]) * (pts[c * 2 + 1] - pts[a * 2 + 1]) - (pts[b * 2 + 1] - pts[a * 2 + 1]) * (pts[c * 2] - pts[a * 2]);
+    const same = (a: number, b: number) => pts[a * 2] === pts[b * 2] && pts[a * 2 + 1] === pts[b * 2 + 1];
+    while (left.length > 3) {
+        const n = left.length;
+        let ear = -1, flat = -1;
+        for (let i = 0; i < n && ear < 0; i++) {
+            const a = left[(i + n - 1) % n], b = left[i], c = left[(i + 1) % n], area = turn(a, b, c);
+            if (area <= 0) { if (area === 0 && flat < 0) flat = i; continue; }
+            // An ear: no other corner is inside it. One in the same place as one of its own is not in the way.
+            let clear = true;
+            for (const p of left) {
+                if (p === a || p === b || p === c || same(p, a) || same(p, b) || same(p, c)) continue;
+                if (turn(a, b, p) >= 0 && turn(b, c, p) >= 0 && turn(c, a, p) >= 0) { clear = false; break; }
+            }
+            if (clear) ear = i;
+        }
+        // Nothing to clip: a corner on a straight run goes for nothing, else the outline crosses itself.
+        const at = ear >= 0 ? ear : flat >= 0 ? flat : 0;
+        if (ear >= 0 || flat < 0) out.push(left[(at + n - 1) % n], left[at], left[(at + 1) % n]);
+        left.splice(at, 1);
+    }
+    if (left.length === 3 && turn(left[0], left[1], left[2]) > 0) out.push(left[0], left[1], left[2]);
+    return out;
+}
+
+/**
+ * A polygon that does not cross itself (flat xy pairs, counter-clockwise) as convex ones covering it, flat xy pairs,
+ * counter-clockwise: itself when it does not fold inward, else its triangles joined wherever two make a convex piece.
+ */
+export function convexPieces2D(pts: ArrayLike<number>): number[][] {
+    const n = Math.floor(pts.length / 2);
+    if (n < 3) return [];
+    const corner = (loop: readonly number[], i: number) => {
+        const a = loop[(i + loop.length - 1) % loop.length], b = loop[i % loop.length], c = loop[(i + 1) % loop.length];
+        return (pts[b * 2] - pts[a * 2]) * (pts[c * 2 + 1] - pts[b * 2 + 1]) - (pts[b * 2 + 1] - pts[a * 2 + 1]) * (pts[c * 2] - pts[b * 2]);
+    };
+    const convex = (loop: readonly number[]) => loop.every((_, i) => corner(loop, i) >= -1e-12);
+    const whole = Array.from({ length: n }, (_, i) => i);
+    let loops: number[][];
+    if (convex(whole)) loops = [whole];
+    else {
+        loops = [];
+        const tris = triangulatePolygon2D(pts);
+        for (let i = 0; i < tris.length; i += 3) loops.push([tris[i], tris[i + 1], tris[i + 2]]);
+        for (let merged = true; merged;) {
+            merged = false;
+            for (let i = 0; i < loops.length && !merged; i++) for (let j = i + 1; j < loops.length && !merged; j++) {
+                const a = loops[i], b = loops[j];
+                for (let e = 0; e < a.length && !merged; e++) {
+                    // The edge e to e + 1 of one, run the other way by the other.
+                    const from = a[e], to = a[(e + 1) % a.length], k = b.indexOf(to);
+                    if (k < 0 || b[(k + 1) % b.length] !== from) continue;
+                    const joined: number[] = [];
+                    for (let s = 1; s <= a.length; s++) joined.push(a[(e + s) % a.length]);
+                    for (let s = 2; s < b.length; s++) joined.push(b[(k + s) % b.length]);
+                    if (!convex(joined)) continue;
+                    loops[i] = joined;
+                    loops.splice(j, 1);
+                    merged = true;
+                }
+            }
+        }
+    }
+    return loops.map(loop => loop.flatMap(i => [pts[i * 2], pts[i * 2 + 1]]));
 }
 
 /** Whether (x, y) is inside a convex polygon (flat xy pairs, counter-clockwise, `count` corners), its edges included. */

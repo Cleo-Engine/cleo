@@ -135,6 +135,11 @@ import VolumeScanProgram from '../shaders/wgsl/volumeScan.wgsl';
 // An Element Model's edges, found in the image (render/elementEdges.ts).
 import ElementEdgesProgram from '../shaders/wgsl/elementEdges.wgsl';
 import ElementEdgesPostProgram from '../shaders/wgsl/elementEdgesPost.wgsl';
+// Lines, trails and 2D shapes (render/ribbons.ts).
+import RibbonProgram from '../shaders/wgsl/ribbon.wgsl';
+import RibbonLitProgram from '../shaders/wgsl/ribbonLit.wgsl';
+// A Wide Camera's picture (render/wideView.ts).
+import WideResolveProgram from '../shaders/wgsl/wideResolve.wgsl';
 import GeometryBasicProgram from '../shaders/wgsl/geometryBasic.wgsl';
 import GeometryBasicSkinnedProgram from '../shaders/wgsl/geometryBasicSkinned.wgsl';
 import DeferredLightingProgram from '../shaders/wgsl/deferredLighting.wgsl';
@@ -182,7 +187,7 @@ import MovieAccumulateProgram from '../shaders/wgsl/movieAccumulate.wgsl';
 import SpriteProgram from '../shaders/wgsl/sprite.wgsl';
 
 export {
-    ElementEdgesProgram, ElementEdgesPostProgram,
+    ElementEdgesProgram, ElementEdgesPostProgram, RibbonProgram, RibbonLitProgram, WideResolveProgram,
     BasicProgram, BasicInstancedProgram, BasicSkinnedProgram, BlinnPhongProgram,
     BlinnPhongSkinnedProgram, CelProgram, CelSkinnedProgram, CelInstancedProgram, OutlineProgram,
     ShadowMapProgram, ShadowMapSkinnedProgram, ShadowMapInstancedProgram, ShadowMapInstancedCutoutProgram,
@@ -450,6 +455,11 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['elementEdgesPost',             ElementEdgesPostProgram],
         // The selection outline's first half: each mask row's nearest silhouette texels (render/postEffects.ts). APPENDED.
         ['outlineDistance',              OutlineDistanceProgram],
+        // Lines, trails and 2D shapes, and the shapes that take a 2D scene's lights (render/ribbons.ts). APPENDED.
+        ['ribbon',                       RibbonProgram],
+        ['ribbonLit',                    RibbonLitProgram],
+        // A Wide Camera's picture, joined from the views round it (render/wideView.ts). APPENDED.
+        ['wideResolve',                  WideResolveProgram],
     ];
 }
 

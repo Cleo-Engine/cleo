@@ -20,6 +20,7 @@ import CollisionShapeMenu from "./gizmo/CollisionShapeMenu";
 import BoxVolumeGizmo from "./gizmo/BoxVolumeGizmo";
 import WaterGizmo from "./gizmo/WaterGizmo";
 import Rect2DGizmo from "./gizmo/Rect2DGizmo";
+import LineGizmo from "./ribbons/LineGizmo";
 import { useCollisionShapeSelection } from "./gizmo/collisionSelection";
 import SocketPreviews from "./sockets/SocketPreviews";
 import SocketGizmo from "./sockets/SocketGizmo";
@@ -1325,6 +1326,13 @@ export default function EngineViewport() {
             {/* The 2D view's rects: a room's, a 2D collider's, body's and trigger's, a Camera 2D's frame and dead zone,
                 and a sprite's quad in Scale mode. */}
             {collisionShapes && !editingShape && <Rect2DGizmo
+                selectedNodeId={selectedNode}
+                viewportRef={viewportRef}
+                snapFor={snap2DFor}
+                twoD={viewDimension === '2D'}
+            />}
+            {/* A Line's points, and a blade Trail's two ends, in either view. */}
+            {collisionShapes && !editingShape && <LineGizmo
                 selectedNodeId={selectedNode}
                 viewportRef={viewportRef}
                 snapFor={snap2DFor}

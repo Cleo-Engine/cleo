@@ -1,3 +1,5 @@
+import type { Camera } from './camera';
+import { wideProject, wideShape } from './wideProjection';
 import { mat4, vec3 } from "gl-matrix";
 import { clamp, lerp, RAD2DEG } from "./math";
 
@@ -137,6 +139,18 @@ export function projectToScreen(
         y: (1 - (ndcY * 0.5 + 0.5)) * viewportHeight,  // NDC is bottom-up, UI space is top-down
         distance: cw,
         inFront: true,
+    };
+}
+
+/** {@link projectToScreen} through a Wide Camera, whose picture is no flat projection: `distance` is along the line to the point. */
+export function projectWideToScreen(camera: Camera, world: vec3, viewportWidth: number, viewportHeight: number): ScreenProjection {
+    const v = camera.viewMatrix, x = world[0], y = world[1], z = world[2];
+    const vx = v[0] * x + v[4] * y + v[8] * z + v[12], vy = v[1] * x + v[5] * y + v[9] * z + v[13], vz = v[2] * x + v[6] * y + v[10] * z + v[14];
+    const at = [0, 0];
+    const inFront = wideProject(wideShape(camera.wide!, viewportWidth / viewportHeight), vx, vy, vz, at);
+    return {
+        x: (at[0] * 0.5 + 0.5) * viewportWidth, y: (1 - (at[1] * 0.5 + 0.5)) * viewportHeight,
+        distance: Math.hypot(vx, vy, vz), inFront,
     };
 }
 

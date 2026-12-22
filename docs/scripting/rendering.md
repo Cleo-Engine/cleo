@@ -328,6 +328,31 @@ cam.postChain = [...]
 A camera that names a focus target measures the distance to that node and ignores
 `dofFocusDistance`.
 
+### Drawing into a texture
+
+Every kind of camera can draw into a [Render Texture](../studio/assets.md#render-textures) instead of the screen, and
+anything that takes a texture shows the picture:
+
+```ts
+@property({ type: Texture }) feed!: Texture      // a Render Texture
+
+const cam = this.findNode('Security Camera') as CameraNode
+cam.output = this.feed.id          // null: back to the screen
+cam.outputUpdate = 'interval'      // 'seen' (while its picture is on screen), 'always', 'interval', 'manual'
+cam.outputInterval = 4
+```
+
+`'manual'` draws only when asked, once per call, for a photograph or a map that seldom changes:
+
+```ts
+cam.outputUpdate = 'manual'
+cam.capture()
+```
+
+A script can make the texture too: `TextureManager.Instance.addRenderTexture(width, height, config?, id?)` returns its
+id, and `await TextureManager.Instance.readRenderTexture(id)` gives the picture's pixels as an `ImageData`. At most
+`cameraOutputsPerFrame` pictures (two) are drawn in a frame.
+
 ### Physical cameras
 
 A [`PhysicalCameraNode`](../reference/node-types.md#physicalcameranode--physicalcamera) is set as a real camera is.
@@ -350,6 +375,28 @@ by moving ISO, the shutter or the aperture:
 
 ```ts
 if (Number.isFinite(cam.meteredEv100)) cam.iso *= Math.pow(2, -cam.exposureLevel)
+```
+
+### Wide cameras
+
+A [`WideCameraNode`](../reference/node-types.md#widecameranode--widecamera) sees as a fisheye, a panorama or all round:
+
+```ts
+const cam = this.findNode('Dome Camera') as WideCameraNode
+cam.projection = 'fisheye'
+cam.angle = 220
+```
+
+A 360° photograph is one drawn into a texture twice as wide as it is high:
+
+```ts
+cam.projection = 'spherical'
+cam.output = TextureManager.Instance.addRenderTexture(4096, 2048)
+cam.outputUpdate = 'manual'
+cam.faceSize = 2048
+cam.capture()
+// a frame later
+const picture = await TextureManager.Instance.readRenderTexture(cam.output!)
 ```
 
 ### Post-processing chain

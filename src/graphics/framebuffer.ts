@@ -102,6 +102,17 @@ export class Framebuffer {
         });
     }
 
+    /**
+     * Swap attachments and size with `other`: whoever holds this object then draws at the other's size
+     * (render/cameraOutputs.ts ViewBuffers). What {@link create} allocates next is still this one's formats.
+     */
+    public exchange(other: Framebuffer): void {
+        [this._width, other._width] = [other._width, this._width];
+        [this._height, other._height] = [other._height, this._height];
+        [this._colors, other._colors] = [other._colors, this._colors];
+        [this._depth, other._depth] = [other._depth, this._depth];
+    }
+
     /** Release every attachment this target owns; the framebuffer object goes with them. */
     public destroy(): void {
         for (const color of this._colors) color.delete();

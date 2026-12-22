@@ -32,8 +32,9 @@ export interface Frame2DHost {
  * Whether `scene` shows anything lit in 2D: a visible lit sprite (not one of Studio's icons) or a visible lit layer
  * of a visible tilemap. What turns the flat frame's light grid on.
  */
-export function hasLit2D(scene: Pick<Scene, 'sprites' | 'tilemaps'>): boolean {
+export function hasLit2D(scene: Pick<Scene, 'sprites' | 'tilemaps'> & Partial<Pick<Scene, 'ribbons'>>): boolean {
     for (const node of scene.sprites) if (node.visible && !node.editorIcon && node.sprite?.lit) return true;
+    for (const node of scene.ribbons ?? []) if (node.visible && node.ribbonParts().some(p => p.lit)) return true;
     for (const node of scene.tilemaps) {
         if (!node.visible) continue;
         for (const layer of node.tilemap.layers) if (layer.cfg.lit && layer.cfg.visible) return true;
@@ -152,6 +153,9 @@ export class Frame2DPasses {
             if (this._passes.beginPass('2d')) this._sprites.render2DPass(scene);
         }
 
+        // An application's view (a camera output) draws none of Studio's.
+        if (this._view.feed) return;
+
         // Editor chrome, into the overlay layer the post chain never sees.
         this._overlays.renderEditorOverlay(scene, helpers, gizmos);
 
@@ -236,6 +240,9 @@ export class Frame2DPasses {
         if (this._lowRes.width !== w || this._lowRes.height !== h) this._lowRes.create(w, h);
         return this._lowRes;
     }
+
+    /** Its buffers of the view's size, for a view of another size to swap (render/cameraOutputs.ts). */
+    public get viewTargets(): Framebuffer[] { return this._lowRes ? [this._lowRes] : []; }
 
     /** Free the art-resolution target (a resize past it, a device loss). */
     public dispose(): void {

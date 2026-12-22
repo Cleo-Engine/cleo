@@ -106,6 +106,7 @@ import type { ImageAsset } from "../utils/images";
 import type { AudioSourceAsset } from "../utils/audioSources";
 import type { SoundSampleAsset } from "../utils/soundSamples";
 import { toTextureConfig, carryTextureAssetFields } from "../utils/textureAssets";
+import { buildRenderTextureAsset, freeTextureId, isRenderTexture, registerRenderTexture, syncRenderTextures } from "../utils/renderTextures";
 import { childFolderNames, folderOfAsset, landingFolder, normalizeFolder, placeAssetsIn, relocateAssets, uniqueChildFolder } from "../utils/vfsPlacements";
 import { removeModelParts } from "../utils/modelParts";
 import { buildPartIndex } from "./models/partIndex";
@@ -563,6 +564,8 @@ const EngineContext = createContext<{
    */
   textures: TextureAsset[];
   addTextureAsset: (t: TextureAsset) => void;
+  /** A new Render Texture, registered at once so a camera can take it. Returns its record. */
+  createRenderTexture: (name?: string, width?: number, height?: number) => TextureAsset;
   removeTextureAsset: (id: string) => void;
   /** Writes the record AND retunes the live GPU texture, so the viewport follows the inspector. */
   updateTextureAsset: (id: string, t: TextureAsset) => void;
@@ -1100,6 +1103,7 @@ const EngineContext = createContext<{
     updateImage: () => {},
     textures: [],
     addTextureAsset: () => {},
+    createRenderTexture: () => { throw new Error('No project is open'); },
     removeTextureAsset: () => {},
     audioSources: [],
     addAudioSource: () => {},
@@ -3004,6 +3008,20 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     eventEmitter.current.emit('TEXTURES_CHANGED');
   };
   const removeTextureAsset = (id: string) => setTextures(prev => prev.filter(x => x.id !== id));
+  const createRenderTexture = (name = 'Render Texture', width?: number, height?: number): TextureAsset => {
+    const id = freeTextureId(name, t => !!TextureManager.Instance.getTexture(t) || texturesRef.current.some(x => x.id === t));
+    const asset = buildRenderTextureAsset(id, id, width, height);
+    if (isRenderTexture(asset)) registerRenderTexture(asset);
+    texturesRef.current = [...texturesRef.current, asset];
+    addTextureAsset(asset);
+    eventEmitter.current.emit('TEXTURES_CHANGED');
+    return asset;
+  };
+
+  // The live Render Textures follow their records: a resize, an undo, one a prefab or a folder change brought.
+  useEffect(() => {
+    if (texturesPreloaded && syncRenderTextures(textures)) eventEmitter.current.emit('TEXTURES_CHANGED');
+  }, [textures, texturesPreloaded]);
 
   // The two halves of the audio-source/sound-sample split, the exact twin of the pair above. An
   // AudioSourceAsset is metadata over bytes in the `audio` IndexedDB store; a SoundSampleAsset is a byte
@@ -9909,7 +9927,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
     addImage, removeImage, updateImage,
-    addTextureAsset, removeTextureAsset, updateTextureAsset,
+    addTextureAsset, createRenderTexture, removeTextureAsset, updateTextureAsset,
     addAudioSource, removeAudioSource, updateAudioSource,
     addSoundSample, removeSoundSample, updateSoundSample,
   });
@@ -10174,6 +10192,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       updateImage,
       textures,
       addTextureAsset,
+      createRenderTexture,
       removeTextureAsset,
       updateTextureAsset,
       audioSources,

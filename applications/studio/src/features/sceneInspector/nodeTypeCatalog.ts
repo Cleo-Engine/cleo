@@ -1,7 +1,7 @@
 import type React from 'react'
 import type { NodeType } from 'cleo'
 import {
-  EmptyIcon, ModelIcon, DirectionalLightIcon, LightProbeIcon, CameraIcon, CameraRigIcon,
+  EmptyIcon, ModelIcon, DirectionalLightIcon, LightProbeIcon, CameraIcon, WideCameraIcon, CameraRigIcon,
   CharacterAddIcon, ControllerAddIcon, NavMeshIcon, SpriteIcon, AnimatedSpriteIcon, SoundIcon, ColliderIcon, TriggerIcon, StartPointIcon,
 } from './nodeIcons'
 
@@ -47,6 +47,7 @@ export const CONVERTIBLE_NODE_TYPES: NodeTypeOption[] = [
   { nodeType: 'startPoint', label: 'Start Point', icon: StartPointIcon, defaultFrom: 'startPoint' },
   { nodeType: 'camera', label: 'Camera', icon: CameraIcon, defaultFrom: 'perspectiveCamera' },
   { nodeType: 'physicalCamera', label: 'Physical Camera', icon: CameraIcon, defaultFrom: 'physicalCamera' },
+  { nodeType: 'wideCamera', label: 'Wide Camera', icon: WideCameraIcon, defaultFrom: 'wideCamera' },
   { nodeType: 'cameraRig', label: 'Camera Rig', icon: CameraRigIcon, defaultFrom: 'cameraRig' },
   { nodeType: 'light', label: 'Light', icon: DirectionalLightIcon, defaultFrom: 'directionalLight' },
   { nodeType: 'lightProbe', label: 'Light Probe', icon: LightProbeIcon, defaultFrom: 'lightProbe' },

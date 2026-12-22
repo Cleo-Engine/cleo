@@ -83,6 +83,8 @@ export const RENDER_PASSES = [
     'splats',
     // Volume Scans, drawn among the transparents (render/volumeScans.ts).
     'volumeScans',
+    // Lines and trails, drawn among the transparents (render/ribbons.ts).
+    'ribbons',
     // Element Models' edges, over the transparents (render/elementEdges.ts).
     'elementEdges',
     'particles',
@@ -191,6 +193,7 @@ export const PASS_LABEL_TO_SCOPE: Readonly<Record<string, RenderPass>> = {
     'pointClouds.edl': 'pointClouds.edl',
     splats: 'splats',
     volumeScans: 'volumeScans',
+    ribbons: 'ribbons',
     // Exact volume scans' layer, and its composite after the display resolve.
     'volumeScans.exact': 'volumeScans',
     elementEdges: 'elementEdges',
@@ -261,9 +264,10 @@ export const PASS_LABEL_TO_SCOPE: Readonly<Record<string, RenderPass>> = {
 /**
  * The views whose passes report apart from the main view's, by the prefix their labels and scopes carry while they
  * render (Device.timedPassPrefix, PassEncoder.setViewScope): `preview:geometry` is the `preview.geometry` row. `preview`
- * is a split viewport's panes, `cameraPreview` Studio's camera preview card.
+ * is a split viewport's panes, `cameraPreview` Studio's camera preview card, `cameraOutput` the
+ * cameras drawing into Render Textures.
  */
-export const VIEW_SCOPES = ['preview', 'cameraPreview'] as const;
+export const VIEW_SCOPES = ['preview', 'cameraPreview', 'cameraOutput'] as const;
 export type ViewScope = typeof VIEW_SCOPES[number];
 
 /** The scope a pass label reports under, or a `pass:` row of its own when there is no honest scope. */

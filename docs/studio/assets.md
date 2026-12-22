@@ -141,6 +141,23 @@ Where the texture's pixels come from: an image, shown with its file size, or a *
 gathered from the channels of other textures. A texture the engine provides itself has no stored
 image, but its sampling is still yours to set.
 
+### Render Textures
+
+A texture with no image: a camera draws it. **New ▸ Render Texture** makes one, and so does **New Render Texture** in a
+camera's **Output**. Pick it as the camera's **Render To**, then use it like any texture: on a material, a sprite, a 2D
+shape or a UI Image. Its tab shows the picture as the camera draws it.
+
+A screen that glows by itself wants a **Basic** (unlit) material, or the texture as **Emissive**. A UI Image shows it
+about 15 times a second, fitted by **Fill**, **Contain** or **Cover** and by its UV rect; **Tile** and nine-slices do
+not apply.
+
+### Size
+
+A Render Texture's size in pixels, from 16 to 4096. It is the shape of the camera's picture as well as its sharpness
+and its cost.
+
+- **Width**, **Height** — give it the shape of the screen that shows it, or the picture stretches.
+
 ### Wrapping
 
 What a lookup past the edge of the image returns, per axis.

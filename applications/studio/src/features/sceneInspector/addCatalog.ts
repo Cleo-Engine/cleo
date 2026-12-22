@@ -9,6 +9,14 @@ import {
   LightProbeNode,
   ExposureVolumeNode,
   ReverbZoneNode,
+  ListenerNode,
+  LineNode,
+  TrailNode,
+  TRAIL_PRESETS,
+  DrawnShape2DNode,
+  type DrawnShape2DForm,
+  type DrawnShape2DOptions,
+  type TrailPresetId,
   FootstepsNode,
   FaceNode,
   MusicNode,
@@ -24,6 +32,7 @@ import {
   SoundNode,
   CameraNode,
   PhysicalCameraNode,
+  WideCameraNode,
   CameraRigNode,
   Camera,
   Spotlight,
@@ -102,14 +111,15 @@ import {
   SpringIcon, TorusKnotIcon, GearIcon, StarIcon,
 } from './primitiveIcons'
 import {
-  EmptyIcon, TriggerIcon, StartPointIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
-  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
+  EmptyIcon, TriggerIcon, StartPointIcon, CameraIcon, WideCameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
+  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, ListenerIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
   InstancedModelIcon, SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, JointIcon, DataBindingIcon, PointCloudIcon, SplatsIcon, VolumeScanIcon, ModelIcon, ElementModelIcon,
-  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
+  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, Shape2DIcon, LineIcon, TrailIcon, ColliderIcon,
   VideoIcon, VideoScreenIcon,
 } from './nodeIcons'
+import { BUILTIN_SHAPES, type BuiltinShapeId } from './builtinShapes'
 import { uiVideoFor, videoNodeFor, videoScreenFor } from '../video/videoNodes'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
 import { isLockedInCopy } from '../../utils/copyEditing'
@@ -186,8 +196,8 @@ const spriteFacing = (ctx: AddContext): 'free' | 'spherical' => (addDimensionOf(
  * A primitive or complex geometry's node: the shape with the default material (`Material.Default`, which is PBR),
  * drawn on both sides when it is flat so it does not vanish when orbited past.
  */
-const shapeNode = (name: string, geometry: Geometry, doubleSided = false): ModelNode =>
-  new ModelNode(name, new Model(geometry, Material.Default({}, doubleSided ? { side: 'double' } : undefined)));
+const shapeNode = (id: BuiltinShapeId): ModelNode =>
+  new ModelNode(id, new Model(BUILTIN_SHAPES[id].geometry(), Material.Default({}, BUILTIN_SHAPES[id].flat ? { side: 'double' } : undefined)));
 
 /** How far in front of the art a light added in a 2D view hangs (LightNode.height2D): a torch's pool a few tiles wide. */
 export const LIGHT_HEIGHT_2D = 1.5;
@@ -269,6 +279,29 @@ export function removeExistingSky(ctx: Pick<AddContext, 'editorScene' | 'eventEm
   ctx.eventEmitter.emit('SCENE_CHANGED');
 }
 
+/** One entry a Shape 2D form: the same node, its Shape row changes it after. */
+const shape2DItem = (id: string, label: string, form: DrawnShape2DForm, size: [number, number], options: DrawnShape2DOptions = {}): AddItem => ({
+  id, label, icon: Shape2DIcon, category: 'sprites', dimension: '2D',
+  create: async () => new DrawnShape2DNode(label.toLowerCase(), { form, size, ...options }),
+});
+const SHAPES_2D: AddItem[] = [
+  shape2DItem('rect2D', 'Rectangle', 'rectangle', [2, 1]),
+  shape2DItem('roundRect2D', 'Rounded Rectangle', 'roundedRectangle', [2, 1]),
+  shape2DItem('ellipse2D', 'Ellipse', 'ellipse', [1, 1]),
+  shape2DItem('capsule2D', 'Capsule 2D', 'capsule', [2, 1]),
+  shape2DItem('ring2D', 'Ring 2D', 'ring', [1, 1], { innerRadius: 0.7 }),
+  shape2DItem('star2D', 'Star 2D', 'star', [1, 1]),
+  shape2DItem('polygon2D', 'Regular Polygon', 'regular', [1, 1], { sides: 6 }),
+  // Drawn corner by corner in the viewport; starts as a hill.
+  shape2DItem('freeform2D', 'Free Polygon', 'polygon', [1, 1], { points: [-2, -0.5, 2, -0.5, 2, 0, 1, 0.5, 0, 0.7, -1, 0.5, -2, 0] }),
+];
+
+/** One entry a trail preset: the same node, every row free to change after. */
+const trailItem = (id: string, preset: TrailPresetId): AddItem => {
+  const { label, dimension, options } = TRAIL_PRESETS[preset];
+  return { id, label, icon: TrailIcon, category: 'effects', dimension, create: async () => new TrailNode(label.toLowerCase(), options) };
+};
+
 export const ADD_ITEMS: AddItem[] = [
   {
     id: 'empty', label: 'Empty', icon: EmptyIcon, category: 'gameplay',
@@ -297,6 +330,15 @@ export const ADD_ITEMS: AddItem[] = [
     id: 'physicalCamera', label: 'Physical', icon: CameraIcon, category: 'cameras', dimension: '3D',
     create: async () => {
       const cameraNode = new PhysicalCameraNode('physical camera');
+      cameraNode.active = true;
+      return cameraNode;
+    },
+  },
+  // A 180 degree fisheye; its other projections are a row in its card.
+  {
+    id: 'wideCamera', label: 'Wide', icon: WideCameraIcon, category: 'cameras', dimension: '3D',
+    create: async () => {
+      const cameraNode = new WideCameraNode('wide camera');
       cameraNode.active = true;
       return cameraNode;
     },
@@ -412,16 +454,16 @@ export const ADD_ITEMS: AddItem[] = [
   // authored at unit size with an identity transform.
   {
     id: 'cube', label: 'Cube', icon: CubeIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('cube', Geometry.Cube()),
+    create: async () => shapeNode('cube'),
   },
   {
     id: 'roundedCube', label: 'Rounded Cube', icon: RoundedCubeIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('roundedCube', Geometry.RoundedCube(1, 1, 1, 0.1, 4)),
+    create: async () => shapeNode('roundedCube'),
   },
   {
     id: 'sphere', label: 'Sphere', icon: SphereIcon, category: 'primitives', dimension: '3D',
     create: async () => {
-      const sphereNode = shapeNode('sphere', Geometry.Sphere());
+      const sphereNode = shapeNode('sphere');
       sphereNode.setUniformScale(0.5);
       return sphereNode;
     },
@@ -429,82 +471,82 @@ export const ADD_ITEMS: AddItem[] = [
   {
     // Near-equal triangles everywhere, where a UV sphere's crowd at its poles.
     id: 'geodesicSphere', label: 'Geodesic Sphere', icon: GeodesicSphereIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('geodesicSphere', Geometry.Icosphere(3, 0.5)),
+    create: async () => shapeNode('geodesicSphere'),
   },
   {
     id: 'hemisphere', label: 'Hemisphere', icon: HemisphereIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('hemisphere', Geometry.Hemisphere(32, 0.5)),
+    create: async () => shapeNode('hemisphere'),
   },
   {
     id: 'capsule', label: 'Capsule', icon: CapsuleIcon, category: 'primitives', dimension: '3D',
     // radius 0.25 + a 0.5 straight section = 1 unit tall overall (Capsule's height argument is the
     // straight section only, matching Shape.Capsule).
-    create: async () => shapeNode('capsule', Geometry.Capsule(24, 0.25, 0.5)),
+    create: async () => shapeNode('capsule'),
   },
   {
     id: 'cylinder', label: 'Cylinder', icon: CylinderIcon, category: 'primitives', dimension: '3D',
     create: async () => {
-      const cylinderNode = shapeNode('cylinder', Geometry.Cylinder(16));
+      const cylinderNode = shapeNode('cylinder');
       cylinderNode.setScale([0.5, 1, 0.5]);
       return cylinderNode;
     },
   },
   {
     id: 'cone', label: 'Cone', icon: ConeIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('cone', Geometry.Cone(24, 0.5, 1)),
+    create: async () => shapeNode('cone'),
   },
   {
     id: 'frustum', label: 'Frustum', icon: FrustumIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('frustum', Geometry.Frustum(24, 0.25, 0.5, 1)),
+    create: async () => shapeNode('frustum'),
   },
   {
     id: 'torus', label: 'Torus', icon: TorusIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('torus', Geometry.Torus(32, 16, 0.35, 0.15)),
+    create: async () => shapeNode('torus'),
   },
   {
     id: 'pyramid', label: 'Pyramid', icon: PyramidIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('pyramid', Geometry.Pyramid(1, 1)),
+    create: async () => shapeNode('pyramid'),
   },
   {
     // Sides 1 m long: a circumradius of 1/sqrt(3).
     id: 'triangularPrism', label: 'Triangular Prism', icon: TriangularPrismIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('triangularPrism', Geometry.Prism(3, 1 / Math.sqrt(3), 1)),
+    create: async () => shapeNode('triangularPrism'),
   },
   {
     id: 'hexagonalPrism', label: 'Hexagonal Prism', icon: HexagonalPrismIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('hexagonalPrism', Geometry.Prism(6, 0.5, 1)),
+    create: async () => shapeNode('hexagonalPrism'),
   },
   {
     id: 'tetrahedron', label: 'Tetrahedron', icon: TetrahedronIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('tetrahedron', Geometry.Tetrahedron(0.5)),
+    create: async () => shapeNode('tetrahedron'),
   },
   {
     id: 'octahedron', label: 'Octahedron', icon: OctahedronIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('octahedron', Geometry.Octahedron(0.5)),
+    create: async () => shapeNode('octahedron'),
   },
   {
     id: 'dodecahedron', label: 'Dodecahedron', icon: DodecahedronIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('dodecahedron', Geometry.Dodecahedron(0.5)),
+    create: async () => shapeNode('dodecahedron'),
   },
   {
     id: 'icosahedron', label: 'Icosahedron', icon: IcosahedronIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('icosahedron', Geometry.Icosahedron(0.5)),
+    create: async () => shapeNode('icosahedron'),
   },
   {
     id: 'quad', label: 'Quad', icon: QuadIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('quad', Geometry.Quad(), true),
+    create: async () => shapeNode('quad'),
   },
   {
     id: 'circle', label: 'Circle', icon: CircleIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('circle', Geometry.Circle(1, 32), true),
+    create: async () => shapeNode('circle'),
   },
   {
     id: 'ring', label: 'Ring', icon: RingIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('ring', Geometry.Ring(1, 0.5, 32), true),
+    create: async () => shapeNode('ring'),
   },
   {
     id: 'triangle', label: 'Triangle', icon: TriangleIcon, category: 'primitives', dimension: '3D',
-    create: async () => shapeNode('triangle', Geometry.Triangle(), true),
+    create: async () => shapeNode('triangle'),
   },
 
   // Many copies of one model, placed by hand and drawn instanced (features/instancedModels): made empty, its card
@@ -519,80 +561,80 @@ export const ADD_ITEMS: AddItem[] = [
   // space. Bare ModelNodes: put one under a Collider and fit its shapes to make it solid.
   {
     id: 'ramp', label: 'Ramp', icon: RampIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('ramp', Geometry.Ramp(1, 1, 1)),
+    create: async () => shapeNode('ramp'),
   },
   {
     id: 'cornerRamp', label: 'Corner Ramp', icon: CornerRampIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('cornerRamp', Geometry.CornerRamp(1, 1, 1)),
+    create: async () => shapeNode('cornerRamp'),
   },
   {
     id: 'stairs', label: 'Stairs', icon: StairsIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('stairs', Geometry.Stairs(8, 1, 1, 1)),
+    create: async () => shapeNode('stairs'),
   },
   {
     id: 'spiralStairs', label: 'Spiral Stairs', icon: SpiralStairsIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('spiralStairs', Geometry.SpiralStairs(12, 0.12, 0.5, 1)),
+    create: async () => shapeNode('spiralStairs'),
   },
   {
     // 1 m wide and deep, 0.8 m tall: a 0.8 m curve under a 0.2 m deck.
     id: 'quarterPipe', label: 'Quarter Pipe', icon: QuarterPipeIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('quarterPipe', Geometry.QuarterPipe(16, 1, 0.8, 0.2)),
+    create: async () => shapeNode('quarterPipe'),
   },
   {
     id: 'arch', label: 'Arch', icon: ArchIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('arch', Geometry.Arch(24, 0.5, 0.15, 0.3)),
+    create: async () => shapeNode('arch'),
   },
   {
     id: 'doorway', label: 'Doorway', icon: DoorwayIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('doorway', Geometry.Wall(1, 1, 0.1, { width: 0.4, height: 0.8, bottom: 0 })),
+    create: async () => shapeNode('doorway'),
   },
   {
     id: 'windowWall', label: 'Window Wall', icon: WindowWallIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('windowWall', Geometry.Wall(1, 1, 0.1, { width: 0.5, height: 0.4, bottom: 0.35 })),
+    create: async () => shapeNode('windowWall'),
   },
   {
     id: 'curvedWall', label: 'Curved Wall', icon: CurvedWallIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('curvedWall', Geometry.CurvedWall(16, 1, 0.1, 1)),
+    create: async () => shapeNode('curvedWall'),
   },
   {
     id: 'column', label: 'Column', icon: ColumnIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('column', Geometry.Column(16, 0.15, 1, 0.1, 0.4)),
+    create: async () => shapeNode('column'),
   },
   {
     id: 'hollowBox', label: 'Hollow Box', icon: HollowBoxIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('hollowBox', Geometry.HollowBox(1, 1, 1, 0.1)),
+    create: async () => shapeNode('hollowBox'),
   },
   {
     id: 'tube', label: 'Tube', icon: TubeIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('tube', Geometry.Tube(32, 0.5, 0.35, 1)),
+    create: async () => shapeNode('tube'),
   },
   {
     id: 'pipeBend', label: 'Pipe Bend', icon: PipeBendIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('pipeBend', Geometry.PipeBend(16, 16, 0.5, 0.15)),
+    create: async () => shapeNode('pipeBend'),
   },
   {
     id: 'ladder', label: 'Ladder', icon: LadderIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('ladder', Geometry.Ladder(6, 0.5, 1, 0.05, 0.05)),
+    create: async () => shapeNode('ladder'),
   },
   {
     id: 'railing', label: 'Railing', icon: RailingIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('railing', Geometry.Railing(3, 1, 1, 0.06, 0.06)),
+    create: async () => shapeNode('railing'),
   },
   {
     id: 'spring', label: 'Spring', icon: SpringIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('spring', Geometry.Spring(4, 0.35, 0.05, 1)),
+    create: async () => shapeNode('spring'),
   },
   {
     id: 'torusKnot', label: 'Torus Knot', icon: TorusKnotIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('torusKnot', Geometry.TorusKnot(128, 12, 0.35, 0.08)),
+    create: async () => shapeNode('torusKnot'),
   },
   {
     id: 'gear', label: 'Gear', icon: GearIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('gear', Geometry.Gear(12, 0.5, 0.4, 0.2, 0.1)),
+    create: async () => shapeNode('gear'),
   },
   {
     id: 'star', label: 'Star', icon: StarIcon, category: 'complex', dimension: '3D',
-    create: async () => shapeNode('star', Geometry.Star(5, 0.5, 0.2, 0.2)),
+    create: async () => shapeNode('star'),
   },
 
   {
@@ -675,6 +717,15 @@ export const ADD_ITEMS: AddItem[] = [
     id: 'forceField', label: 'Force Field', icon: ForceFieldIcon, category: 'effects', dimension: '3D',
     create: async () => new ForceFieldNode('force field', { kind: 'vortex', shape: 'sphere' }),
   },
+  {
+    // A line through points dragged in the viewport: a cable, a border, a graph.
+    id: 'line', label: 'Line', icon: LineIcon, category: 'effects',
+    create: async () => new LineNode('line'),
+  },
+  trailItem('engineTrail', 'engine'),
+  trailItem('bladeTrail', 'blade'),
+  trailItem('dashTrail', 'dash'),
+  trailItem('shotTrail', 'projectile'),
   // Two menu entries, ONE node class, exactly like the three lights above: ambient and spatial differ in
   // how a sound is heard, not in what it is, so the mode lives in the node's payload.
   {
@@ -704,6 +755,11 @@ export const ADD_ITEMS: AddItem[] = [
     // sized with the box gizmo's face handles, like an exposure volume; starts as a room.
     id: 'reverbZone', label: 'Reverb Zone', icon: ReverbZoneIcon, category: 'audio',
     create: async () => new ReverbZoneNode('reverb zone', { size: [10, 4, 10], preset: 'room' }),
+  },
+  {
+    // Ears in the scene, heard from instead of the camera: on a character, sounds are as loud as they are far from it.
+    id: 'listener', label: 'Listener', icon: ListenerIcon, category: 'audio',
+    create: async () => new ListenerNode('listener'),
   },
   {
     // A character's face: put under the character (its root), it drives the morphs and face bones of every model
@@ -815,6 +871,7 @@ export const ADD_ITEMS: AddItem[] = [
     id: 'lightOccluder2D', label: 'Light Occluder 2D', icon: LightOccluder2DIcon, category: 'sprites', dimension: '2D',
     create: async () => new LightOccluder2DNode('light occluder 2D', [2, 1]),
   },
+  ...SHAPES_2D,
   {
     // A sensor: a 1 m sphere in a 3D scene, a 1 x 1 box in a 2D one (the node is the same; the scene's
     // dimension decides which it acts as).

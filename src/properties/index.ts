@@ -13,6 +13,7 @@ import './cameras';
 import './decals';
 import './water';
 import './sprites';
+import './ribbons';
 import './effects';
 import './gameplay';
 import './physics';

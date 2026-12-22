@@ -20,6 +20,7 @@ import { surfaceLibrary } from "./surfaces";
 import type { MusicPlayerHost } from "./music/musicPlayer";
 import { configureCaptions } from "./captionsApi";
 import { AudioClock } from "./audioClock";
+import type { ListenerNode } from "../core/scene/nodes/listenerNode";
 
 /**
  * The runtime registry of playable samples, and the audio stack's single entry point.
@@ -370,6 +371,9 @@ export class AudioManager {
     public get listenerPosition(): Readonly<vec3> { return this._listenerPosition; }
     /** Where the listener faces (world). */
     public get listenerForward(): Readonly<vec3> { return this._listenerForward; }
+
+    /** The Listener node a script chose to be heard from (`Audio.listener`), or null. The scene asks for it each frame. */
+    public chosenListener: ListenerNode | null = null;
 
     public setListener(position: vec3, forward: vec3, up: vec3): void {
         const moved = !this._listenerSet

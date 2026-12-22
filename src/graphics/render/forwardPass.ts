@@ -38,13 +38,14 @@ import { MAX_SCENE_SNAPSHOTS, planTransparentSteps, type PlanFaces, type PlanIte
 import type { FluidVolumeNode } from '../../core/scene/nodes/fluidVolumeNode';
 import type { SplatNode } from '../../core/scene/nodes/splatNode';
 import type { VolumeScanNode } from '../../core/scene/nodes/volumeScanNode';
+import type { RibbonSceneNode } from './ribbons';
 import { ForwardOpaqueSort } from './forwardSort';
 import type { FrameFroxels } from './volumetricFog';
 import type { UnderwaterFog } from './water';
 
-/** Which kind of transparency extra an entry is (a smoke volume, a splat capture, a volume scan): a run draws one kind. */
+/** Which kind of transparency extra an entry is (a smoke volume, a splat capture, a volume scan, a line): a run draws one kind. */
 function extraKind(e: { volume?: unknown; splats?: unknown; volumeScan?: unknown }): number {
-    return e.volume ? 0 : e.splats ? 1 : 2;
+    return e.volume ? 0 : e.splats ? 1 : e.volumeScan ? 2 : 3;
 }
 
 /** The skinned twin of each forward program that has one. */
@@ -329,7 +330,7 @@ export class ForwardPass {
         const splats = this._host.passEnabled['splats'] !== false ? this._sys.splats.visibleNodes(scene) : [];
         // Volume Scans among them too (render/volumeScans.ts).
         const volumeScans = this._host.passEnabled['volumeScans'] !== false ? this._sys.volumeScans.visibleNodes(scene) : [];
-        this._runTransparents(scene, this._host.passEnabled['transparent'] !== false ? transparentQueue : [], fluidVolumes, splats, volumeScans);
+        this._runTransparents(scene, this._host.passEnabled['transparent'] !== false ? transparentQueue : [], fluidVolumes, splats, volumeScans, this._visibleRibbons(scene));
         this.forwardDepthWrite = true;
         this.sceneBuffersLive = false;
 
@@ -486,7 +487,7 @@ export class ForwardPass {
         // smoke volumes.
         this._buildTransparentFog({ sky: null, froxels, underwater: null });
         this._runTransparents(scene, transparentDrawQueue, [], this._host.passEnabled['splats'] !== false ? this._sys.splats.visibleNodes(scene) : [],
-                              this._host.passEnabled['volumeScans'] !== false ? this._sys.volumeScans.visibleNodes(scene) : []);
+                              this._host.passEnabled['volumeScans'] !== false ? this._sys.volumeScans.visibleNodes(scene) : [], this._visibleRibbons(scene));
         this.sceneBuffersLive = false;
 
         // GPU particles, as in the deferred overlay.
@@ -517,13 +518,27 @@ export class ForwardPass {
         transparentFog.build(fog);
     }
 
+    /** The Lines and Trails a 3D view draws among its transparents. */
+    private _visibleRibbons(scene: Scene): readonly RibbonSceneNode[] {
+        return this._host.passEnabled['ribbons'] !== false ? this._sys.ribbons.visibleNodes(scene) : [];
+    }
+
+    /** How far off a line or a trail sorts: its box's middle (squared). One drawn over everything goes last. */
+    private static _ribbonDistance(eye: vec3, node: RibbonSceneNode): number {
+        if (node.ribbonParts().some(p => p.onTop)) return -1;
+        const b = node.getBoundingBox();
+        const x = (b.min[0] + b.max[0]) / 2 - eye[0], y = (b.min[1] + b.max[1]) / 2 - eye[1], z = (b.min[2] + b.max[2]) / 2 - eye[2];
+        return x * x + y * y + z * z;
+    }
+
     /**
      * The transparent models and the smoke volumes among them, back to front, with the scene-colour copies the
      * refracting ones read (render/transparentPlan.ts). Each model fogs itself with this frame's fog
      * (render/transparentFog.ts). `queue` is sorted here; `volumes` come far to near (FluidVolumePasses.visibleVolumes).
      */
     private _runTransparents(scene: Scene, queue: ModelNode[], volumes: readonly FluidVolumeNode[],
-                             splats: readonly SplatNode[] = [], volumeScans: readonly VolumeScanNode[] = []): void {
+                             splats: readonly SplatNode[] = [], volumeScans: readonly VolumeScanNode[] = [],
+                             ribbons: readonly RibbonSceneNode[] = []): void {
         const camPos = this._view.camera.position;
         const depthKey = new Map<ModelNode, number>();
         // By the centre of what each one draws, as the opaque G-buffer sorts (GeometryPass), not by its origin: an
@@ -542,13 +557,14 @@ export class ForwardPass {
         });
         // The smoke volumes and the splat captures are one list for the plan, far to near: each is drawn whole, between
         // the transparent models in front of it and behind it.
-        const extras: { distance: number; volume?: FluidVolumeNode; splats?: SplatNode; volumeScan?: VolumeScanNode }[] = [
+        const extras: { distance: number; volume?: FluidVolumeNode; splats?: SplatNode; volumeScan?: VolumeScanNode; ribbon?: RibbonSceneNode }[] = [
             ...volumes.map(v => ({ distance: vec3.squaredDistance(camPos, v.worldPosition), volume: v })),
             ...splats.map(s => ({ distance: vec3.squaredDistance(camPos, s.getBoundingSphere().center), splats: s })),
             ...volumeScans.map(s => ({ distance: vec3.squaredDistance(camPos, s.getBoundingSphere().center), volumeScan: s })),
+            ...ribbons.map(r => ({ distance: ForwardPass._ribbonDistance(camPos, r), ribbon: r })),
         ];
         // Stable: two volumes at one distance keep the order FluidVolumePasses gave them.
-        if (splats.length > 0 || volumeScans.length > 0) extras.sort((a, b) => b.distance - a.distance);
+        if (splats.length > 0 || volumeScans.length > 0 || ribbons.length > 0) extras.sort((a, b) => b.distance - a.distance);
         const volumeItems: PlanVolume[] = extras.map(e => ({ distance: e.distance }));
         const steps = planTransparentSteps(items, volumeItems, this._host.thumbnailMode ? 0 : MAX_SCENE_SNAPSHOTS);
 
@@ -572,6 +588,9 @@ export class ForwardPass {
                     } else if (extras[run[0]].volumeScan) {
                         this._passes.scope('volumeScans');
                         this._sys.volumeScans.drawNodes(run.map(i => extras[i].volumeScan!));
+                    } else if (extras[run[0]].ribbon) {
+                        this._passes.scope('ribbons');
+                        this._sys.ribbons.drawNodes(run.map(i => extras[i].ribbon!));
                     } else {
                         this._passes.scope('splats');
                         this._sys.splats.drawNodes(run.map(i => extras[i].splats!));

@@ -203,8 +203,9 @@ export function sceneGlb(input: SceneGlbInput): Uint8Array {
       extensions.add('KHR_lights_punctual');
     }
 
-    // A physical camera saves the vertical angle its lens gives, as any camera's `camera.fov`.
-    const camera = n.type === 'camera' || n.type === 'physicalCamera' ? cameraOf(n) : null;
+    // A physical camera saves the vertical angle its lens gives, as any camera's `camera.fov`. A wide
+    // camera, which glTF has no form for, is the 90 degrees ahead of it.
+    const camera = n.type === 'camera' || n.type === 'physicalCamera' || n.type === 'wideCamera' ? cameraOf(n) : null;
     if (camera) {
       (g.json.cameras ??= []).push(camera);
       children.push(nodes.length);

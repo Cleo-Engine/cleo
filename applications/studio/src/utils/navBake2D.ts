@@ -35,7 +35,7 @@ export function agentMatchesBody(agent: NavAgent2D, body: CharacterBody2DNode): 
  * The box round everything a 2D level is walked on: its tilemaps' painted cells and its 2D colliders, with room at the
  * sides and above for jumps. Null for a scene with neither.
  */
-export function levelBounds2D(scene: Pick<Scene, 'tilemaps' | 'colliders2D'>): NavBounds2D | null {
+export function levelBounds2D(scene: Pick<Scene, 'tilemaps' | 'colliders2D'> & Partial<Pick<Scene, 'shapes2D'>>): NavBounds2D | null {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
   const grow = (x0: number, y0: number, x1: number, y1: number) => {
     if (![x0, y0, x1, y1].every(Number.isFinite)) return
@@ -48,6 +48,12 @@ export function levelBounds2D(scene: Pick<Scene, 'tilemaps' | 'colliders2D'>): N
   }
   for (const body of scene.colliders2D) {
     const b = body.bounds()
+    grow(b[0], b[1], b[2], b[3])
+  }
+  // Solid Shape 2Ds too: ground drawn as a shape.
+  for (const shape of scene.shapes2D ?? []) {
+    if (!shape.enabled) continue
+    const b = shape.bounds()
     grow(b[0], b[1], b[2], b[3])
   }
   if (!Number.isFinite(minX)) return null

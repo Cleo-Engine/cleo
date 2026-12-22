@@ -97,6 +97,7 @@ function Rows(props: { node: DeclaredOwner; props: PropertyDeclaration[]; kind: 
         min={p.min} max={p.max} step={p.step} multiline={p.multiline} readout={p.readout}
         scale={p.scale} unit={p.unit} display={p.display}
         nodeFilter={p.accepts ? (n => p.accepts!(props.node, n)) : undefined}
+        acceptsAsset={p.acceptsAsset}
         onChange={value => write(decl, value)} />
     )
   }

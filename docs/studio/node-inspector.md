@@ -143,6 +143,23 @@ layer alone, and turns its Baked and Sky Lighting down, so the moonlit bounce do
 | **Baked Lighting** | 0 to 1, how much of the baked light it sees: the light probes' light and reflections, the GI Volumes' and the baked lightmaps'. Only Default-layer lights bake, so a camera lit by other layers turns this down. |
 | **Sky Lighting** | 0 to 1, how much of the sky's light it sees: the sky light and the scene's ambient fill. |
 
+**Output** — where the camera draws. Empty, it draws to the screen, as a camera does. With a
+[Render Texture](assets.md#render-textures) it draws into that instead: a security monitor, a rear-view screen, a minimap, a portal.
+Anything that takes a texture then shows its picture: a material, a sprite, a shape, a decal, a UI Image. **New Render
+Texture** makes one for it. The camera is then never the one the screen shows, so keep another active for that.
+
+| Field | Meaning |
+|---|---|
+| **Render To** | The Render Texture it draws into. Empty: the screen. |
+| **Update** | When it draws. **While it is seen**: in the frames something on screen shows its picture, which costs nothing while the monitor is out of view. **Every frame**. **Every few frames**. **Only from a script**: when one calls `camera.capture()`. |
+| **Every (frames)** | How many frames from one picture to the next. |
+
+A picture costs about what a small view of the scene costs, by the texture's size: 512 × 512 is a good monitor. At most
+two are drawn in a frame, the longest waiting first (**Camera Textures**, [Culling](rendering.md)). It has the camera's
+own exposure, post effects and render layers. It differs from the screen in what a view needs a history for: no
+temporal antialiasing, motion blur, clouds, volumetric fog or screen-space reflections; and objects show at the detail
+the screen's camera gives them. A camera may see the screen that shows it: the picture in the picture is a frame older.
+
 **Post-Processing** — the camera's post chain: the built-in effects and its screen materials, run top
 to bottom. Each pass switches on or off and moves up or down; a built-in can only be switched off,
 never removed, so there is always a row to switch it back on from. **Add screen material…** (or a
@@ -258,6 +275,68 @@ Its Studio camera preview card shows all of this as Play will.
 | **Sky Lighting** | 0 to 1, how much of the sky's light it sees. |
 
 **Post-Processing** — the camera's post chain, as on a Camera.
+
+**Output** — the screen, or a [Render Texture](assets.md#render-textures) the camera draws into, as [any camera's](#camera).
+
+| Field | Meaning |
+|---|---|
+| **Render To** | The Render Texture it draws into. Empty: the screen. |
+| **Update** | While its picture is seen, every frame, every few frames, or only from a script (`camera.capture()`). |
+| **Every (frames)** | How many frames from one picture to the next. |
+
+#### Wide Camera
+
+A camera that sees more than a flat picture can hold: a fisheye, a panorama, or everything round it. It is for 3D
+scenes. The picture is joined from views of 90 degrees drawn round the camera, one for each direction it shows any of:
+five for a 180° fisheye, six for a 360° picture. A click, a ray from the screen and a world-space UI land where the
+picture shows things.
+
+The scene is drawn once for each view, so it costs up to six times what an ordinary camera does. Lower **Face Size**
+first when it is too slow.
+
+Some of the picture is made differently from other cameras':
+
+- Depth of field, god rays, lens flares, motion blur and TAA are left out. FXAA smooths the picture.
+- Screen-space reflections and ambient occlusion, clouds, volumetric fog and fluid volumes are left out too.
+- The sun's shadow is one map round the camera, coarser than the cascades another camera draws.
+- Particles and sprites that turn to the camera turn to each view, so a large one can show a crease where two views meet.
+- A flat panel of world-space UI keeps straight edges, laid between where its corners are.
+
+**Lens** — what the picture holds, and how it is bent.
+
+| Field | Meaning |
+|---|---|
+| **Projection** | **Fisheye**, a round lens. **Panoramic**, a strip round the camera with its verticals straight. **360°**, every direction, for a picture twice as wide as it is high: the form panorama viewers and headsets read. |
+| **Mapping** | How a fisheye spreads its angles. **Even angles** spaces them evenly from the centre. **Even areas** gives equal parts of the world equal parts of the picture. **Keep shapes** bends things least, and enlarges them towards the rim. |
+| **Frame** | **Whole circle** shows the round picture with the background round it. **Fill the picture** crops it, so the angle is from corner to corner. |
+| **Angle** | Degrees across the fisheye's circle, or the panorama's width, up to 360. Keep shapes stops at 340. |
+| **Vertical Angle** | Degrees a panorama sees from bottom to top, up to 170. Auto keeps the proportions of what is ahead. |
+| **Background** | The colour round a whole circle. |
+| **Face Size** | Pixels on a side of each view. Larger is sharper and slower. 1024 suits a 1080p screen. |
+
+**Clipping** — the planes the camera draws between.
+
+| Field | Meaning |
+|---|---|
+| **Near** / **Far** | The nearest and furthest distances drawn, in metres. |
+
+**Layers** — what the camera draws and is lit by, as on a [Camera](#camera).
+
+| Field | Meaning |
+|---|---|
+| **Renders** | The render layers this camera draws. All layers by default. |
+| **Lit by** | The render layers whose lights light its view. All layers by default. |
+| **Baked Lighting** | 0 to 1, how much of the baked light it sees. |
+| **Sky Lighting** | 0 to 1, how much of the sky's light it sees. |
+
+**Output** — the screen, or a [Render Texture](assets.md#render-textures) the camera draws into, as [any camera's](#camera).
+**New Render Texture** makes one twice as wide as it is high for a 360° picture.
+
+| Field | Meaning |
+|---|---|
+| **Render To** | The Render Texture it draws into. Empty: the screen. |
+| **Update** | While its picture is seen, every frame, every few frames, or only from a script (`camera.capture()`). |
+| **Every (frames)** | How many frames from one picture to the next. |
 
 #### Camera Rig
 

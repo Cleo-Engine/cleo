@@ -16,6 +16,8 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   instancing: ['instancedModel'],
   water: ['waterVolume'],
   particles: ['particleSystem', 'forceField'],
+  ribbons: ['line', 'engineTrail', 'bladeTrail', 'dashTrail', 'shotTrail',
+            'rect2D', 'roundRect2D', 'ellipse2D', 'capsule2D', 'ring2D', 'star2D', 'polygon2D', 'freeform2D'],
   weather: ['weather'],
   world2d: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'lightOccluder2D'],
   physics2d: ['characterBody2D', 'body2D'],

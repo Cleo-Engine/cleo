@@ -317,6 +317,8 @@ export class GiSystem {
     public occlusionStatus(volume: GIVolumeNode): OcclusionStatus | null { return this._occlusion?.status.get(volume) ?? null; }
     public get targetWidth(): number { return this._target?.width ?? 0; }
     public get targetHeight(): number { return this._target?.height ?? 0; }
+    /** Its buffers of the view's size, for a view of another size to swap (render/cameraOutputs.ts). */
+    public get viewTargets(): Framebuffer[] { return this._target ? [this._target] : []; }
 
     /** False when the device cannot render or filter half floats: GI is then off (warned once). */
     public get supported(): boolean {

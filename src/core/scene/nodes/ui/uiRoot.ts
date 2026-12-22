@@ -1,5 +1,7 @@
+import type { Camera } from "../../../camera";
+import { Raycaster } from "../../../raycaster";
 import { clamp, quadFromCornersInto, unprojectScreenInto } from "../../../math";
-import { UIRect, UIScaleMode, UISpace, copyRect, edgeClamp, projectToScreen, quadHomography, rectOffscreen, rectsEqual, rootScale, setRect, worldUIScale } from "../../../uiLayout";
+import { UIRect, UIScaleMode, UISpace, copyRect, edgeClamp, projectToScreen, projectWideToScreen, quadHomography, rectOffscreen, rectsEqual, rootScale, setRect, worldUIScale } from "../../../uiLayout";
 import { mat4, vec3 } from "gl-matrix";
 import { Node } from "../node";
 import { UINode, emptyRect, numTuple } from "./uiNode";
@@ -296,6 +298,7 @@ export class UIRootNode extends UINode {
      *
      * @param viewProj `projection * view` for the active camera, or null when there is no camera — world
      *                 roots then do not resolve.
+     * @param wide     The active camera when it is a Wide Camera, whose picture `viewProj` does not describe.
      */
     public solveRoot(
         viewportWidth: number,
@@ -304,7 +307,9 @@ export class UIRootNode extends UINode {
         viewProj: mat4 | null,
         cameraOrthographic: boolean,
         orthoVerticalExtent: number,
+        wide: Camera | null = null,
     ): void {
+        this._wide = wide;
         copyRect(this._prevRootRect, this._rect);
 
         if (this._space === 'world')
@@ -359,6 +364,18 @@ export class UIRootNode extends UINode {
         this._onScreen = viewportWidth > 0 && viewportHeight > 0;
     }
 
+    /** The Wide Camera the last solve was seen through, or null. */
+    private _wide: Camera | null = null;
+    private _project(viewProj: mat4, world: vec3, width: number, height: number) {
+        return this._wide?.wide ? projectWideToScreen(this._wide, world, width, height) : projectToScreen(viewProj, world, width, height);
+    }
+
+    /** The point `distance` away in the direction a Wide Camera shows at a screen position. */
+    private _wideAt(camera: Camera, x: number, y: number, width: number, height: number, distance: number, out: vec3): vec3 {
+        const ray = Raycaster.screenToRay(x, y, width, height, camera);
+        return vec3.scaleAndAdd(out, ray.origin, ray.direction, distance);
+    }
+
     private _solveWorldRoot(
         viewportWidth: number,
         viewportHeight: number,
@@ -382,7 +399,7 @@ export class UIRootNode extends UINode {
 
         const anchorNode = this._uiTargetId ? this._scene?.getNodeById(this._uiTargetId) ?? null : null;
         const world = anchorNode ? anchorNode.worldPosition : this.worldPosition;
-        const p = projectToScreen(viewProj, world, viewportWidth, viewportHeight);
+        const p = this._project(viewProj, world, viewportWidth, viewportHeight);
 
         this._scaleFactor = worldUIScale(orthographic, p.distance, this._referenceDistance,
             this._minScale, this._maxScale, viewportHeight, orthoVerticalExtent);
@@ -443,7 +460,7 @@ export class UIRootNode extends UINode {
             const lx = (cx - this._pivot[0] * w) * s;
             const ly = -(cy - this._pivot[1] * h) * s;
             const wp = vec3.transformMat4(vec3.create(), vec3.fromValues(lx, ly, 0), world);
-            const p = projectToScreen(viewProj, wp, viewportWidth, viewportHeight);
+            const p = this._project(viewProj, wp, viewportWidth, viewportHeight);
             corners.push(p.inFront ? [p.x, p.y] : null);
         }
 
@@ -484,13 +501,20 @@ export class UIRootNode extends UINode {
             } else {
                 const anchorNode = this._uiTargetId ? this._scene?.getNodeById(this._uiTargetId) ?? null : null;
                 const p = anchorNode ? anchorNode.worldPosition : this.worldPosition;
+                const wide = this._wide?.wide ? this._wide : null;
+                const away = wide ? vec3.distance(wide.position, p) : 0;
                 const cz = viewProj![2] * p[0] + viewProj![6] * p[1] + viewProj![10] * p[2] + viewProj![14];
                 const cw = viewProj![3] * p[0] + viewProj![7] * p[1] + viewProj![11] * p[2] + viewProj![15];
                 const ndcZ = cz / cw;
                 const sw = w * this._scaleFactor, sh = h * this._scaleFactor;
                 const ox = this._origin.x, oy = this._origin.y;
                 mat4.invert(_invViewProj, viewProj!);
-                const ok = unprojectScreenInto(_tl, _invViewProj, ox, oy, ndcZ, viewportWidth, viewportHeight)
+                if (wide) {
+                    this._wideAt(wide, ox, oy, viewportWidth, viewportHeight, away, _tl);
+                    this._wideAt(wide, ox + sw, oy, viewportWidth, viewportHeight, away, _tr);
+                    this._wideAt(wide, ox, oy + sh, viewportWidth, viewportHeight, away, _bl);
+                }
+                const ok = !!wide || unprojectScreenInto(_tl, _invViewProj, ox, oy, ndcZ, viewportWidth, viewportHeight)
                     && unprojectScreenInto(_tr, _invViewProj, ox + sw, oy, ndcZ, viewportWidth, viewportHeight)
                     && unprojectScreenInto(_bl, _invViewProj, ox, oy + sh, ndcZ, viewportWidth, viewportHeight);
                 if (ok) quadFromCornersInto(sprite.quad, _tl, _tr, _bl);

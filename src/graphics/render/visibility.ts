@@ -340,7 +340,7 @@ export class Visibility {
      */
     public beginGpuOcclusion(): void {
         const active = this.occlusionQueriesEnabled && this.occlusionMode !== 'off' && this.frustumCulling
-            && !this._host.thumbnailMode && !this._view.capturing && !this._view.cubeFace
+            && !this._view.camera.wide && !this._host.thumbnailMode && !this._view.capturing && !this._view.cubeFace
             && !!device.capabilities.hasOcclusionQuery && !!device.createOcclusionQuerySet;
         if (active && !this._occlusionQueries)
             this._occlusionQueries = device.createOcclusionQuerySet!(GPU_OCCLUSION_BUDGET, 'occlusionQueries');
@@ -455,7 +455,7 @@ export class Visibility {
         this._occlusionActive = false;
         this.occlusionFrameStats.triangles = 0;
         this.occlusionFrameStats.ms = 0;
-        if (this.occlusionMode === 'off' || !this.frustumCulling || this._host.thumbnailMode) return;
+        if (this.occlusionMode === 'off' || !this.frustumCulling || this._host.thumbnailMode || this._view.camera.wide) return;
         // A view in which nothing is hidden — Studio's high overview, open ground — would pay for the
         // buffer every frame for nothing. After a run of such frames it is built only every few frames, as
         // a probe, until one hides something again. Not building is always safe: it only culls less.
@@ -557,7 +557,7 @@ export class Visibility {
         s.tested = s.hidden = s.culledNodes = 0;
         this._volumesActive = false;
         if (this.occlusionMode !== 'all' || !this.frustumCulling || this._host.thumbnailMode
-            || this._view.capturing || this._view.cubeFace || scene.occlusionVolumes.size === 0) {
+            || this._view.capturing || this._view.cubeFace || this._view.camera.wide || scene.occlusionVolumes.size === 0) {
             this.volumes.clear();
             return;
         }

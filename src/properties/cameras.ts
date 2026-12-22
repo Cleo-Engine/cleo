@@ -1,13 +1,17 @@
 // The cameras' declared properties (see declare.ts): Camera, Physical Camera and Camera Rig.
 
-import { Vec3, CollisionMask, RenderLayerMask } from '../core/scripting/fieldTypes';
+import { Vec3, CollisionMask, Color, RenderLayerMask } from '../core/scripting/fieldTypes';
 import { Choice } from '../core/properties/types';
 import { Node } from '../core/scene/nodes/node';
-import { CameraNode } from '../core/scene/nodes/cameraNode';
+import { CameraNode, CAMERA_OUTPUT_UPDATES } from '../core/scene/nodes/cameraNode';
 import { CameraRigNode } from '../core/scene/nodes/cameraRigNode';
 import { PhysicalCameraNode } from '../core/scene/nodes/physicalCameraNode';
+import { WideCameraNode, WIDE_FACE_SIZES } from '../core/scene/nodes/wideCameraNode';
+import { FISHEYE_FRAMES, FISHEYE_MAPPINGS, WIDE_PROJECTIONS } from '../core/wideProjection';
 import { GATE_FITS, NOISE_REDUCTIONS, SENSOR_FORMATS } from '../core/physicalCamera';
-import { declareProperties, nodeIdAccess } from './declare';
+import { Texture } from '../graphics/texture';
+import { TextureManager } from '../graphics/systems/textureManager';
+import { assetIdAccess, declareProperties, nodeIdAccess } from './declare';
 
 /** The nearest Camera Rig above a camera, if any: the rig drives its transform, and maybe its FOV. */
 export function rigOfCamera(node: Node): CameraRigNode | null {
@@ -28,6 +32,16 @@ const LAYER_ROWS = [
     { key: 'skyLighting', label: 'Sky Lighting', type: Number, min: 0, max: 1, step: 0.01 },
 ];
 
+/** Where a camera draws, and when: every kind of camera's. */
+export const OUTPUT_ROWS = [
+    { key: 'output', label: 'Render To', type: Texture, acceptsAsset: (id: string) => !!TextureManager.Instance.renderTexture(id),
+      ...assetIdAccess<CameraNode>('texture', 'output') },
+    { key: 'outputUpdate', label: 'Update', when: (n: CameraNode) => !!n.output,
+      type: Choice([...CAMERA_OUTPUT_UPDATES], ['While it is seen', 'Every frame', 'Every few frames', 'Only from a script']) },
+    { key: 'outputInterval', label: 'Every (frames)', type: Number, min: 1, max: 120, step: 1,
+      when: (n: CameraNode) => !!n.output && n.outputUpdate === 'interval' },
+];
+
 declareProperties(CameraNode, 'Camera', [
     { title: '', props: [
         { key: 'camera.type', label: 'Type', type: Choice(['perspective', 'orthographic'], ['Perspective', 'Orthographic']) },
@@ -44,6 +58,7 @@ declareProperties(CameraNode, 'Camera', [
     ] },
     // What this camera draws and is lit by (src/core/renderLayers.ts), and how much baked and sky light it sees.
     { title: 'Layers', props: LAYER_ROWS },
+    { title: 'Output', props: OUTPUT_ROWS },
 ], 'camera');
 
 // ---- Physical Camera ---------------------------------------------------------------------------------------
@@ -52,7 +67,7 @@ declareProperties(CameraNode, 'Camera', [
 const metres = (m: number) => (!Number.isFinite(m) ? '∞' : m < 10 ? `${m.toFixed(2)} m` : `${m.toFixed(1)} m`);
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
 
-declareProperties(PhysicalCameraNode, 'Physical Camera', [
+declareProperties<PhysicalCameraNode>(PhysicalCameraNode, 'Physical Camera', [
     { title: 'Sensor', props: [
         { key: 'sensorFormat', label: 'Sensor', type: Choice([...SENSOR_FORMATS.map(f => f.id), 'custom'],
             [...SENSOR_FORMATS.map(f => `${f.label} (${f.width} × ${f.height} mm)`), 'Custom']) },
@@ -100,6 +115,31 @@ declareProperties(PhysicalCameraNode, 'Physical Camera', [
         { key: 'camera.far', label: 'Far', type: Number },
     ] },
     { title: 'Layers', props: LAYER_ROWS },
+    { title: 'Output', props: OUTPUT_ROWS },
+], { kind: 'camera', replaces: [CameraNode] });
+
+// ---- Wide Camera -------------------------------------------------------------------------------------------
+
+const fisheye = (n: WideCameraNode) => n.projection === 'fisheye';
+
+declareProperties<WideCameraNode>(WideCameraNode, 'Wide Camera', [
+    { title: 'Lens', props: [
+        { key: 'projection', label: 'Projection', type: Choice([...WIDE_PROJECTIONS], ['Fisheye', 'Panoramic', '360°']) },
+        { key: 'mapping', label: 'Mapping', type: Choice([...FISHEYE_MAPPINGS], ['Even angles', 'Even areas', 'Keep shapes']), when: fisheye },
+        { key: 'frame', label: 'Frame', type: Choice([...FISHEYE_FRAMES], ['Whole circle', 'Fill the picture']), when: fisheye },
+        { key: 'angle', label: 'Angle', type: Number, min: 10, max: 360, step: 1, when: n => n.projection !== 'spherical' },
+        { key: 'verticalAngle', label: 'Vertical Angle', type: Number, min: 0, max: 170, step: 1,
+          readout: v => (v > 0 ? `${Math.round(v)}` : 'Auto'), when: n => n.projection === 'panoramic' },
+        { key: 'background', label: 'Background', type: Color, when: n => fisheye(n) && n.frame === 'circle' },
+        { key: 'faceSize', label: 'Face Size', type: Choice(WIDE_FACE_SIZES.map(String), WIDE_FACE_SIZES.map(s => `${s} px`)),
+          get: n => String(n.faceSize), set: (n, v) => { n.faceSize = Number(v); } },
+    ] },
+    { title: 'Clipping', props: [
+        { key: 'camera.near', label: 'Near', type: Number },
+        { key: 'camera.far', label: 'Far', type: Number },
+    ] },
+    { title: 'Layers', props: LAYER_ROWS },
+    { title: 'Output', props: OUTPUT_ROWS },
 ], { kind: 'camera', replaces: [CameraNode] });
 
 const yawLimited = (n: CameraRigNode) => isFinite(n.yawMin) || isFinite(n.yawMax);

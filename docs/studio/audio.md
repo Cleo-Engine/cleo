@@ -258,6 +258,20 @@ speaker for a spatial emitter, a waveform for an ambient one), and are picked by
 spatial emitter's falloff sphere (drawn at **Max**) and an ambient one's area appear only while that
 emitter is selected.
 
+## Listener
+
+Sounds are heard from the camera, until a **Listener** (**Audio ▸ Listener**) is in the scene: spatial sounds, reverb
+zones and occlusion are then heard from where it stands. On a third-person character it makes a sound as loud as it is
+far from the character, not from the camera behind it.
+
+| Setting | Meaning |
+|---|---|
+| **Active** | Off, it is never heard from. |
+| **Facing** | What decides left and right: **As the node** is turned, or **As the camera** is, which keeps a sound on the side of the screen it is seen on. |
+
+With several, the first active one in the scene tree is heard from. A script can choose another:
+`Audio.listener = node` (see [Audio in scripts](../scripting/audio.md#the-listener)).
+
 ## Reverb zones
 
 A **Reverb Zone** (**Audio ▸ Reverb Zone**) gives a region a sound of its own: while the LISTENER is inside its box,

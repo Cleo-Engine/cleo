@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
 import ProvenanceSection from '../assetSources/ProvenanceSection'
-import { Button, DocScope, Field, Section, SegmentedControl, TextInput, Toggle, hintClass } from '@cleo/app-kit/ui'
+import { Button, DocScope, Field, NumberInput, Section, SegmentedControl, TextInput, Toggle, hintClass } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useTexture } from './TextureContext'
 import { useMissingSourceTextures, useSourceRepair } from '../assetSources/useSourceRepair'
 import { missingFor } from '../assetSources/repair'
+import { RENDER_TEXTURE_MAX, RENDER_TEXTURE_MIN, isRenderTexture, renderTextureSide } from '../../utils/renderTextures'
 import type { FilterMode, WrapMode, TextureSettings } from '../../utils/textureAssets'
 import { estimateCompression, formatBytes, resolveCompression, textureRole } from '../../utils/textureCompression'
 
@@ -34,7 +35,7 @@ const ANISO = [1, 2, 4, 8, 16].map(n => ({ value: n, label: n === 1 ? 'Off' : `$
 const DATA_SLOTS = ['normalMap', 'metallicMap', 'roughnessMap', 'occlusionMap', 'displacementMap', 'maskMap']
 
 export default function TextureSettingsPanel() {
-  const { asset, image, patch, rename } = useTexture()
+  const { asset, image, patch, rename, setSource } = useTexture()
   const { materials } = useCleoEngine()
   // Downloaded, and its image is gone: it can be downloaded again (assetSources/repair.ts).
   const missingSource = useMissingSourceTextures()
@@ -74,6 +75,7 @@ export default function TextureSettingsPanel() {
 
   if (!asset) return null
   const s = asset.settings
+  const source = asset.source.kind === 'renderTarget' ? asset.source : null
   const anisoIgnored = s.anisotropy > 1
     && (s.minFilter !== 'linear' || s.magFilter !== 'linear' || s.mipMapFilter !== 'linear')
 
@@ -87,7 +89,21 @@ export default function TextureSettingsPanel() {
 
         <ProvenanceSection provenance={asset.provenance} className='mb-0' />
 
-        <Section title='Source' className='mb-0'>
+        {isRenderTexture(asset) && (
+          <Section title='Size' className='mb-0'>
+            {(['width', 'height'] as const).map(side => (
+              <Field key={side} label={side === 'width' ? 'Width' : 'Height'}>
+                <NumberInput value={source?.[side] ?? 0} min={RENDER_TEXTURE_MIN} max={RENDER_TEXTURE_MAX} step={64}
+                  onChange={v => { if (source) setSource({ ...source, [side]: renderTextureSide(v) }) }} />
+              </Field>
+            ))}
+            <div className={hintClass}>
+              A camera draws this picture: pick it as Render To in the camera's Output, then use it wherever a texture goes.
+            </div>
+          </Section>
+        )}
+
+        {!isRenderTexture(asset) && <Section title='Source' className='mb-0'>
           <div className={hintClass}>
             {asset.source.kind === 'image'
               ? `${image?.name ?? asset.source.imageId}${image?.byteSize ? ` · ${Math.round(image.byteSize / 1024)} KB` : ''}`
@@ -103,7 +119,7 @@ export default function TextureSettingsPanel() {
               Download again from {missing[0].sourceName}
             </Button>
           )}
-        </Section>
+        </Section>}
 
         <Section title='Wrapping' className='mb-0'>
           <Field label='U'>
@@ -145,7 +161,7 @@ export default function TextureSettingsPanel() {
           )}
         </Section>
 
-        <Section title='Interpretation' className='mb-0'>
+        {!isRenderTexture(asset) && <><Section title='Interpretation' className='mb-0'>
           <Field label='Contents'>
             <SegmentedControl
               value={s.colorSpace}
@@ -198,7 +214,7 @@ export default function TextureSettingsPanel() {
                   'Studio keeps showing the original.'}
             </div>
           )}
-        </Section>
+        </Section></>}
       </div>
     </DocScope>
   )

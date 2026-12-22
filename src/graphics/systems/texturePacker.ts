@@ -231,8 +231,8 @@ export class TexturePacker {
         const base = material.textures.get('baseColorTexture');
         const mask = masksCutout(material) ? material.textures.get('maskMap') : undefined;
         const cutoff = Number(material.properties.get('alphaCutoff') ?? 0);
-        // A video's picture changes every frame: a padded copy baked once would freeze it, so it draws as it is.
-        if (!base || !(cutoff > 0) || isDerivedTextureId(base) || isVideoTextureId(base)) {
+        // A picture that changes (a video, a camera's Render Texture): a padded copy baked once would freeze it, so it draws as it is.
+        if (!base || !(cutoff > 0) || isDerivedTextureId(base) || isVideoTextureId(base) || TextureManager.Instance.renderTexture(base)) {
             if (this._dilations.has(material) || material.textures.has(DILATED_BASE_SLOT)) {
                 this._dilations.delete(material);
                 material.textures.delete(DILATED_BASE_SLOT);

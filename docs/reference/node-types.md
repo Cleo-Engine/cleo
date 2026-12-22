@@ -11,8 +11,8 @@ type NodeType =
   | 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'sprite' | 'animatedSprite'
   | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
-  | 'particleSystem' | 'spriteEffect' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
-  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
+  | 'particleSystem' | 'spriteEffect' | 'forceField' | 'line' | 'trail' | 'shape2D' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
+  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'listener' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'startPoint' | 'video'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
@@ -303,9 +303,14 @@ get/set postChain: readonly PostChainEntry[] | null    // per-camera post-proces
 get/set screenMaterials: CustomMaterial[]
 get/set focusTarget: Node | null
 focusTargetId: string | null                            // depth of field focuses on this node
+get/set output: string | null                           // the Render Texture it draws into; null, the screen
+get/set outputUpdate: 'seen' | 'always' | 'interval' | 'manual'   // when it does ('seen')
+get/set outputInterval: number                          // frames between pictures, for 'interval' (2)
+capture(): void                                         // draw one picture this frame, whatever the update
 ```
 
-The camera looks down its own **+Z**.
+The camera looks down its own **+Z**. One with an `output` is never picked as the camera the screen shows. See
+[Drawing into a texture](../scripting/rendering.md#drawing-into-a-texture).
 
 ### PhysicalCameraNode — `'physicalCamera'`
 
@@ -354,6 +359,25 @@ blur, whose length is the shutter's. A script can expose by the meter:
 const cam = this.scene.activeCamera as PhysicalCameraNode
 if (Number.isFinite(cam.meteredEv100)) cam.iso *= Math.pow(2, -cam.exposureLevel)   // auto ISO, in a line
 ```
+
+### WideCameraNode — `'wideCamera'`
+
+A `CameraNode` whose picture is a fisheye, a panorama or the whole 360 degrees, joined from up to six views of 90
+degrees. 3D scenes only. See [Wide Camera](../studio/node-inspector.md#wide-camera).
+
+```ts
+projection: 'fisheye' | 'panoramic' | 'spherical'           // ('fisheye')
+mapping: 'equidistant' | 'equalArea' | 'stereographic'      // a fisheye's ('equidistant')
+frame: 'circle' | 'full'                                    // a fisheye's ('circle')
+angle: number                    // degrees across, 10..360 (180)
+verticalAngle: number            // a panorama's, 0..170; 0 keeps the proportions ahead (0)
+faceSize: number                 // pixels on a side of each view, 64..4096 (1024)
+background: [r, g, b]            // round a whole circle, linear ([0, 0, 0])
+```
+
+Its `camera.fov` and `camera.projectionMatrix` are only the view ahead. `Raycaster.screenToRay` and the mouse follow the
+real picture; to do it yourself, `wideDirection(wideShape(cam.camera.wide, aspect), x, y, out)` gives the view-space
+direction at a point of the picture (-1 to 1, y up) and `wideProject` the point a direction is drawn at.
 
 ### CameraRigNode — `'cameraRig'`
 
@@ -1251,6 +1275,19 @@ get environment: EnvironmentParams   // what it plays
 weightAt(p: vec3): number            // 0..1, 0 when disabled
 ```
 
+### ListenerNode — `'listener'`
+
+Ears in the scene: while one is active, spatial sounds, reverb zones and occlusion are heard from where it stands
+instead of from the camera. `scene.audioListener` is the one heard from: the one a script chose
+(`Audio.listener`), else the first active one in the tree, else null (the camera).
+
+```ts
+active: boolean                 // true; off, it is never heard from
+facing: 'node' | 'camera'       // what turns the ears: the node, or the active camera
+get isCurrent: boolean
+makeCurrent()                   // Audio.listener = this
+```
+
 ### DialogueNode — `'dialogue'`
 
 Dialogue (audio/dialogue): plays its lines (`dialogue`, an embedded copy; `dialogueId` the `.dialogue` asset) one at a
@@ -1360,6 +1397,74 @@ fifth of the size, turbulence the speed of divergence-free eddies carried by the
 fraction of the wind it blocks (a shelter). The first 8 such fields count; particle passes list them
 first, so foliage, particles and the CPU see the same ones. The Wind presets (`gustCorridor`,
 `whirlwind`, `windBlast`, `windEddies`, `windShelter`) set it.
+
+### LineNode — `'line'`
+
+A line through points, in a 2D or a 3D scene. See [Line](../studio/lines-trails-shapes.md#line) for what each setting
+does.
+
+```ts
+points: [x, y, z][]              // copies, in the node's space: assign the list, or use the methods
+setPoint(index, point)  addPoint(point, index?)  removePoint(index)
+get pointCount: number  get length: number
+pointAt(t)  worldPointAt(t)      // t from 0 (its start) to 1, by distance along it
+closed  smooth  join: 'round' | 'miter' | 'bevel'  cap: 'butt' | 'square' | 'round'
+dash  gap  dashOffset            // dash 0 draws it whole
+```
+
+What a Line and a Trail share: `width`, `widthUnits` (`'world' | 'pixels'`), `widthCurve`, `color`, `opacity`,
+`gradient`, `textureId`, `textureMode` (`'stretch' | 'tile'`), `tileLength`, `textureScroll`, `blend`
+(`'alpha' | 'additive'`), `intensity`, `softness`, `facing` (`'camera' | 'flat'`), `sortingOrder`, `onTop`. A curve and
+a gradient are replaced, not changed in place.
+
+```ts
+const cable = new LineNode('cable', { points: [[0, 3, 0], [2, 2.2, 0], [4, 3, 0]], smooth: true, width: 0.03 })
+this.scene.addNode(cable)
+```
+
+### TrailNode — `'trail'`
+
+A ribbon left in the world by what carries it, or the surface a blade sweeps. See
+[Trail](../studio/lines-trails-shapes.md#trail). Everything a Line and a Trail share, and:
+
+```ts
+emitting: boolean                // off, it leaves nothing new
+shape: 'ribbon' | 'blade'  base  tip      // a blade's two points, in the node's space
+lifetime  maxLength  minDistance  smoothing  breakDistance
+clear()                          // remove what it left
+breakTrail()                     // the next point is not joined to the last
+get points: readonly TrailPoint[]         // oldest first
+```
+
+Two methods to override, in a script on the trail or a class that extends it. `onTrailPoint(point)` runs as each point
+is left; `onTrailUpdate(points, delta)` runs every frame before the trail is drawn. A `TrailPoint` has `position` and
+`tip` (a blade's other side), in the world, `age` in seconds, and `width`, `color` and `alpha`, which multiply the
+trail's own.
+
+```ts
+import { TrailNode, type TrailPoint } from 'cleo'
+
+export default class SmokeNode extends TrailNode {
+  onTrailUpdate(points: readonly TrailPoint[], delta: number) {
+    for (const p of points) { p.position[1] += 0.6 * delta; p.width = 1 + p.age * 2 }
+  }
+}
+```
+
+### DrawnShape2DNode — `'shape2D'`
+
+A flat shape in a 2D scene (**Shape 2D** in Studio). See [Shape 2D](../studio/lines-trails-shapes.md#shape-2d).
+
+```ts
+form: 'rectangle' | 'roundedRectangle' | 'ellipse' | 'capsule' | 'ring' | 'star' | 'regular' | 'polygon'
+size: [w, h]  cornerRadius  sides  innerRadius
+points: number[]                 // a polygon's corners, flat xy pairs; it may fold inward
+fill  color  gradient  gradientType: 'linear' | 'radial'  gradientAngle
+textureId  textureMode: 'stretch' | 'tile'  tileSize
+outlineWidth  outlineColor  opacity  intensity  blend  sortingOrder  lit  shadowIntensity
+solid: 'none' | 'solid' | 'oneWay'  layer  mask
+bounds()  worldOutline()
+```
 
 ### ClothNode — `'cloth'` *(experimental)*
 

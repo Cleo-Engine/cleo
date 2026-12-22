@@ -1,5 +1,6 @@
 import { mat4, vec3 } from "gl-matrix";
 import { enclosingFrustum, lensFrame, focalLengthForFov, type LensGeometry, type LensFrame } from "./physicalCamera";
+import type { WideLens } from "./wideProjection";
 
 interface CameraProperties {
     type?: 'perspective' | 'orthographic';
@@ -73,6 +74,12 @@ export class Camera {
   public bakedLighting: number = 1;
   /** 0..1, how much of the sky's light (the sky light and the scene's ambient fill) this view sees. 1, the default, is all of it. */
   public skyLighting: number = 1;
+  /**
+   * A Wide Camera's lens (WideCameraNode), or null for a flat picture. While one is set the picture is joined from up to
+   * six views (graphics/render/wideView.ts) and {@link projectionMatrix} is only the view ahead: what turns a point of
+   * the picture into a direction, or back, asks core/wideProjection.ts.
+   */
+  public wide: WideLens | null = null;
   private readonly _viewmodelMatrix: mat4 = mat4.create();
 
   /**

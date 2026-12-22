@@ -28,6 +28,11 @@ export type TextureSource =
    * are still authorable. Only ever minted by the reconciler, never by the UI.
    */
   | { kind: 'runtime' }
+  /**
+   * A Render Texture: no bytes, a size. A camera draws into it (CameraNode.output) and anything that shows a texture
+   * shows its picture. Registered by renderTextures.ts.
+   */
+  | { kind: 'renderTarget'; width: number; height: number }
 
 export type WrapMode = 'clamp' | 'repeat' | 'mirror'
 export type FilterMode = 'nearest' | 'linear'

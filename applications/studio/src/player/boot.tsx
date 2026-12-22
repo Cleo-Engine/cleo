@@ -353,6 +353,9 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     reload: async id => { const t = packedTextures.get(id); return t ? readTexture(t) : null; },
   });
 
+  // The textures cameras draw into have no file: registered here, before any scene names one, and kept.
+  for (const t of data.renderTextures ?? []) TextureManager.Instance.addRenderTexture(t.width, t.height, t.config, t.id);
+
   // Textures and sounds are referenced by id. Each is loaded when the boot set or a scene that needs it does
   // (assetResidency.ts), a few reads at a time, and let go of once no scene alive needs it. A KTX2 texture is streamed
   // (TextureManager.addStreamedTexture): allocated from its index in the manifest, its preview read as one range of

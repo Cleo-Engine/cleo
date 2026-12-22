@@ -13,7 +13,8 @@ const ids = (items: { id: string }[]) => items.map(i => i.id)
 describe('the Add catalog by dimension', () => {
   it('offers exactly the 2D pieces in the 2D category of the 2D view, in order', () => {
     expect(ids(addItemsIn('sprites', undefined, '2D'))).toEqual([
-      'sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'lightOccluder2D', 'trigger',
+      'sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'lightOccluder2D',
+      'rect2D', 'roundRect2D', 'ellipse2D', 'capsule2D', 'ring2D', 'star2D', 'polygon2D', 'freeform2D', 'trigger',
     ])
   })
 

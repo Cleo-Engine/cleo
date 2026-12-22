@@ -10,6 +10,8 @@
 // "No cached paint record"); the canvas's CSS size maps onto its bitmap, so a layer laid out at the application's size
 // draws scaled to the frame's pixels; a draw costs well under a millisecond after the first.
 
+import { copyCanvasPictures } from '../../utils/renderTexturePictures'
+
 /** The UI layer's root element: what a capture copies. */
 export const UI_LAYER_SELECTOR = '[data-cleo-ui-layer]'
 
@@ -60,6 +62,7 @@ export async function drawUILayerOver(
 
   // A copy of the layer as it is now: the sync pass writes every style inline, so the copy looks the same.
   const copy = layer.cloneNode(true) as HTMLElement
+  copyCanvasPictures(layer, copy)
   copy.style.position = 'absolute'
   copy.style.left = '0'
   copy.style.top = '0'

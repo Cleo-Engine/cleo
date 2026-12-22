@@ -61,6 +61,8 @@ import type { DebugView, OcclusionMode, QualityPreset, ToneMapper, RenderSetting
 import { TemporalPasses } from './render/temporal';
 import { AutoExposure, ExposureViewState } from './render/autoExposure';
 import { cameraPreviewShadowSphere, cameraPreviewTargetSize, type CameraPreviewSpec } from './render/cameraPreview';
+import { CameraOutputs } from './render/cameraOutputs';
+import { WideView } from './render/wideView';
 import { PostEffects, type PostStage } from './render/postEffects';
 import type { VolumetricCloudPasses } from './render/clouds';
 import type { DecalPasses } from './render/decals';
@@ -68,8 +70,9 @@ import { createNullClouds, createNullDecals, createNullFluids, createNullFog, cr
 import type { PointCloudPasses } from './render/pointClouds';
 import type { SplatPasses } from './render/splats';
 import type { VolumeScanPasses } from './render/volumeScans';
-import { createNullVolumeScans, createNullElementEdges } from './render/featureSubsystems';
+import { createNullVolumeScans, createNullElementEdges, createNullRibbons } from './render/featureSubsystems';
 import type { ElementEdgePasses } from './render/elementEdges';
+import type { RibbonPasses } from './render/ribbons';
 import type { CloudSubsystem, DecalSubsystem, FluidSubsystem, FogSubsystem, FoliageSubsystem, GiSubsystem, ParticleSubsystem } from './render/featureSubsystems';
 import { featureFactory } from '../core/features/registry';
 import type { FluidVolumePasses } from './render/fluids';
@@ -582,6 +585,7 @@ export class Renderer {
             get renderHeight() { return renderer._renderHeight; },
             get renderWidth() { return renderer._renderWidth; },
         }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._projection, this._radiance, this._fullscreen);
+        this._wideView = new WideView(this._view, this._targets, this._passes, this._pipelines, this._bindGroups);
         this._subsurface = new SubsurfacePasses({
             get jitteredCameraProj() { return renderer._jitteredCameraProj; },
         }, this._view, this._targets, this._passes, this._fullscreen, this._subsystems);
@@ -715,6 +719,10 @@ export class Renderer {
                 get thumbnailMode() { return renderer._thumbnailMode; },
             }, this._view, this._targets, this._passes, this._pipelines, this._projection, this._fullscreen, this._visibility)
                 ?? createNullElementEdges(),
+            ribbons: featureFactory<(...a: ConstructorParameters<typeof RibbonPasses>) => RibbonPasses>(RENDER_FACTORY.ribbons)?.({
+                get viewCssHeight() { return renderer._viewCssHeight; },
+            }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._projection, this._subsystems)
+                ?? createNullRibbons(),
         } satisfies RenderSubsystems);
         this._ssil.ssaoEnabled = config.ssao !== false; // default: SSAO on
         this._shadows.shadowDistance = config.shadowDistance ?? 100;
@@ -999,6 +1007,8 @@ export class Renderer {
         const v1 = 1 - v0;
         this._passes.screenQuad.create([-1, -1, 0, 0, v0,  1, -1, 0, 1, v0,
                                   1,  1, 0, 1, v1, -1,  1, 0, 0, v1], 12, [0, 1, 2, 0, 2, 3]);
+        this._passes.imageQuad = v0 === 0 ? this._passes.screenQuad : new Mesh().create(
+            [-1, -1, 0, 0, 0,  1, -1, 0, 1, 0,  1, 1, 0, 1, 1,  -1, 1, 0, 0, 1], 12, [0, 1, 2, 0, 2, 3]);
 
         // IBL setup (BRDF LUT is rendered on the screen quad, so this must run after it exists).
         this._sky.initializeIBL();
@@ -1299,6 +1309,8 @@ export class Renderer {
         this._view.skySun = resolveSkySun(scene.lights);
         this._applyViewLayers(scene, this._view.camera);
         this._updateLodEye();
+        // A Wide Camera's picture is joined from views of its own (`_renderWideView`); this frame only prepares for them.
+        const wide = !!this._view.camera.wide && !this._thumbnailMode;
         this._materials.updateCameraHole(scene);
         // Kept for per-draw lookups (forward light-probe selection) that don't receive the scene.
         this._view.scene = scene;
@@ -1347,7 +1359,7 @@ export class Renderer {
         // because the resolve reprojects through that buffer: switching that pass off in the profiler
         // would otherwise leave the frame jittered with nothing to resolve it, which is strictly worse
         // than no TAA at all.
-        this._view.taaJitterActive = this._temporal.taaEnabled && this._temporal.taaSupported && !this._thumbnailMode
+        this._view.taaJitterActive = this._temporal.taaEnabled && this._temporal.taaSupported && !this._thumbnailMode && !wide
                                 && this._passEnabled['taa'] && this._passEnabled['velocity'];
         this._projection.updateJitter();
 
@@ -1360,7 +1372,7 @@ export class Renderer {
         // both sides of every motion-vector subtraction, where a jitter present on one side and absent
         // on the other is indistinguishable from real motion.
         mat4.multiply(this._view.viewProj, proj, view);
-        this._visibility.frustum.setFromViewProjection(this._view.viewProj);
+        this._visibility.frustum.setFromViewProjection(wide ? this._everywhere(this._view.camera) : this._view.viewProj);
         if (!this._thumbnailMode) this._visibility.stampAnimationView(scene);
         // Before the shadows: every pass this frame draws the same morphed vertices.
         this._morphs.update(scene);
@@ -1422,7 +1434,7 @@ export class Renderer {
         // Its tile buffers are made at boot, so this allocates nothing.
         // Last, once it would run: its pipelines, built off the main thread the first time it does (WebGPU); the
         // chain keeps its plain head until they are in.
-        this._temporal.motionBlurWillRun = this._view.hasPrevViewProj && this._passEnabled['motionBlur'] && !this._thumbnailMode
+        this._temporal.motionBlurWillRun = this._view.hasPrevViewProj && this._passEnabled['motionBlur'] && !this._thumbnailMode && !wide
                                   && (this._sweepForces('motionBlur')
                                       || (this._temporal.motionBlurEnabled && this._temporal.shutterIntensity() > 0.0
                                           && (this._temporal.cameraMoved() || this._temporal.anyObjectMoved)))
@@ -1491,11 +1503,12 @@ export class Renderer {
         this._subsystems.pointClouds.prepare(scene);
         this._subsystems.splats.prepare(scene);
         this._subsystems.volumeScans.prepare(scene);
+        this._subsystems.ribbons.prepare(scene);
         this._passes.endScope();
         this._stats.checkGLErrors('framePrologue');
 
         this._shadows.shadowsActive = false;
-        if (shadowLight && this._shadows.shadowsEnabled) {
+        if (shadowLight && this._shadows.shadowsEnabled && !wide) {
             if (this._passes.beginPass('shadows.cascades')) {
                 this._shadows.renderCascades(scene, shadowLight!);
                 this._shadows.shadowsActive = true;
@@ -1522,34 +1535,39 @@ export class Renderer {
         // volumes and die under its shelter. Collision still reads the PREVIOUS frame's depth.
         this._particlePasses.simulateParticles(scene, weatherPreview ? null : this._weather.particleWeather());
 
-        // AFTER the shadow passes and before anything shades: the passes above are what hand out the
-        // spot atlas layers and point cube slots, and each light's slot travels inside its record.
-        this._passes.scope('lightGrid');
-        this._lighting.buildLightGrid(scene);
-        this._passes.endScope();
+        if (wide) {
+            this._renderWideFrame(scene);
+        } else {
+            // AFTER the shadow passes and before anything shades: the passes above are what hand out the
+            // spot atlas layers and point cube slots, and each light's slot travels inside its record.
+            this._passes.scope('lightGrid');
+            this._lighting.buildLightGrid(scene);
+            this._passes.endScope();
 
-        // Decals, once per frame for both pipelines: which ones draw where, and — inside the jittered
-        // phase, so it matches the depth it is compared against — the landscape-only receiver depth.
-        this._decals.collectDecals(scene);
-        this._decals.decalReceiverPass(scene);
+            // Decals, once per frame for both pipelines: which ones draw where, and — inside the jittered
+            // phase, so it matches the depth it is compared against — the landscape-only receiver depth.
+            this._decals.collectDecals(scene);
+            this._decals.decalReceiverPass(scene);
 
-        if (this._deferred) this._renderDeferred(scene, shadowLight);
-        else this._renderForward(scene, shadowLight);
-        this._stats.checkGLErrors('scene');
+            if (this._deferred) this._renderDeferred(scene, shadowLight);
+            else this._renderForward(scene, shadowLight);
+            this._stats.checkGLErrors('scene');
 
-        // Apply post processing
-        this._applyPostProcessing(scene);
+            // Apply post processing
+            this._applyPostProcessing(scene);
+        }
         this._stats.checkGLErrors('post');
 
         // Remember this frame's camera transform so next frame's motion blur can reproject against it.
         mat4.copy(this._view.prevViewProj, this._view.viewProj);
         mat4.copy(this._view.prevView, this._view.camera.viewMatrix);
-        this._view.hasPrevViewProj = true;
+        this._view.hasPrevViewProj = !wide;
 
         // And the camera behind this frame's depth snapshot, for next frame's particle collision. Not
         // from an offscreen capture: those resize the depth buffer and render from somewhere else.
         if (!this._thumbnailMode && !this._view.capturing) {
-            this._particlePasses.rememberCollisionCamera(this._view);
+            if (wide) this._particlePasses.invalidateCollision();
+            else this._particlePasses.rememberCollisionCamera(this._view);
         }
 
         // Same for every model's world matrix and bone pose. Here rather than in `updateTransforms`:
@@ -1562,6 +1580,8 @@ export class Renderer {
         this._renderPreviews(scene);
         // Studio's camera preview card, the same way, and over the panes.
         this._renderCameraPreview(scene);
+        // The cameras drawing into Render Textures, for the next frame's screens to show.
+        this._renderCameraOutputs(scene);
 
         // Sacrificial trailing scope: whichever query is LAST in a frame absorbs the driver's
         // end-of-frame drain, which would otherwise be charged to `present`.
@@ -1571,6 +1591,9 @@ export class Renderer {
         // The camera preview card's meter, into its own exposure.
         if (this._cameraPreviewDrawn)
             this._autoExposure.withViewState(this._cameraPreviewExposure, () => this._autoExposure.readExposureSample());
+        for (const output of this._outputs.drawn)
+            this._autoExposure.withViewState(output.exposure, () => this._autoExposure.readExposureSample());
+        this._servePictureReads();
 
         // Close the last open GPU scope and read back whichever earlier frames have resolved. Must be
         // the final thing in the frame: results are collected from frames already retired, never waited
@@ -1636,6 +1659,7 @@ export class Renderer {
         // Particles step with no weather and no depth to collide against (no snapshot is taken in 2D).
         this._particlePasses.invalidateCollision();
         this._particlePasses.simulateParticles(scene, null);
+        this._subsystems.ribbons.prepare(scene);
         // Pixel-perfect when the application's 2D camera asks for it, and never for a capture, a thumbnail or a movie,
         // which draw at their own size.
         const camera2D = isCamera2D(scene.activeCamera) ? scene.activeCamera : null;
@@ -1650,7 +1674,10 @@ export class Renderer {
         // No previous view a 3D pass could reproject through: the next 3D frame starts its histories afresh.
         this._view.hasPrevViewProj = false;
 
+        this._renderCameraOutputs(scene);
+
         this._passes.scope('frameEnd');
+        this._servePictureReads();
         gpuProfiler.endFrame();
         cpuProfiler.endFrame();
         this._view.frameIndex++;
@@ -1693,6 +1720,8 @@ export class Renderer {
         this._subsystems.splats.releaseAll();
         this._subsystems.volumeScans.releaseAll();
         this._subsystems.elementEdges.releaseAll();
+        this._subsystems.ribbons.releaseAll();
+        this._outputs.releaseAll();
     }
 
     /**
@@ -1734,6 +1763,7 @@ export class Renderer {
         if (screenMats) for (const mat of screenMats) ensureCustomShader(mat);
         const cardMats = this._cameraPreview?.camera.screenMaterials;
         if (cardMats) for (const mat of cardMats) ensureCustomShader(mat);
+        for (const camera of scene.cameras) if (camera.output) for (const mat of camera.screenMaterials) ensureCustomShader(mat);
     }
 
     private _ensurePackedTextures(scene: Scene): void {
@@ -1780,6 +1810,7 @@ export class Renderer {
         if (screenMats) for (const mat of screenMats) this._ensurePanoramaCubes(mat);
         const cardMats = this._cameraPreview?.camera.screenMaterials;
         if (cardMats) for (const mat of cardMats) this._ensurePanoramaCubes(mat);
+        for (const camera of scene.cameras) if (camera.output) for (const mat of camera.screenMaterials) this._ensurePanoramaCubes(mat);
         // A Skybox showing a panorama (its own, or a Data Binding's): its cube, wrapped before the sky draws.
         const sky = (scene.skybox as SkyboxNode | null)?.shownPanoramaId;
         if (sky) this._sky.panoramas.ensure(sky, this._view.frameIndex);
@@ -1826,7 +1857,7 @@ export class Renderer {
         }
         // 1b. Screen-space ambient occlusion and bounce light from the G-buffer and last frame's light.
         this._ssil.ssaoProducedThisFrame = false;
-        if (this._ssil.ssaoEnabled && gBufferHasGeometry && this._passes.beginPass('ssao')) {
+        if (this._ssil.ssaoEnabled && !this._view.wide && gBufferHasGeometry && this._passes.beginPass('ssao')) {
             this._ssil.ssilPass();
             this._ssil.ssaoProducedThisFrame = true;
         }
@@ -2039,12 +2070,14 @@ export class Renderer {
     // than the canvas, or a capture would be framed for the viewport it is deliberately bypassing.
     // In a split layout, one pane: every view of the frame renders at the pane's size.
     private get _renderWidth(): number {
+        if (this._outputSize) return this._outputSize[0];
         if (this._capture.presentTarget) return this._capture.presentTarget.width;
         if (this._movie.active) return this._movie.width;
         if (this._panesLive) return Math.max(1, Math.round(this._paneRects[0].w * this._renderScale));
         return Math.max(1, Math.round(this._canvas.width * this._renderScale));
     }
     private get _renderHeight(): number {
+        if (this._outputSize) return this._outputSize[1];
         if (this._capture.presentTarget) return this._capture.presentTarget.height;
         if (this._movie.active) return this._movie.height;
         if (this._panesLive) return Math.max(1, Math.round(this._paneRects[0].h * this._renderScale));
@@ -2056,6 +2089,7 @@ export class Renderer {
      * size caps (Studio's icons) measure against. Canvas pixels are CSS pixels (`resize`).
      */
     private get _viewCssHeight(): number {
+        if (this._outputSize) return this._outputSize[1];
         return this._panesLive ? this._paneRects[0].h : this._canvas.clientHeight;
     }
 
@@ -2141,8 +2175,10 @@ export class Renderer {
         this._passes.flushFrameEncoder(true);
         this._passes.setViewScope('cameraPreview');
         try {
+            this._feedView = { width: spec.width, height: spec.height, exposure: this._cameraPreviewExposure, pool: this._cameraPreviewPostPool };
             this._withPreviewState(scene, node.camera, target, null, false, () => this._renderPreviewView(scene), node);
         } finally {
+            this._feedView = null;
             this._passes.endScope();
             this._passes.setViewScope(null);
         }
@@ -2247,10 +2283,10 @@ export class Renderer {
 
     /**
      * What the split viewport's own buffers hold, for the memory estimate: the pane images and the previews' post pool;
-     * and the camera preview card's image, post pool and shadow map.
+     * the camera preview card's image, post pool and shadow map; and the camera outputs' buffers.
      */
     private _viewBytes(): number {
-        let bytes = this._previewPostPool.byteSize + this._cameraPreviewPostPool.byteSize;
+        let bytes = this._previewPostPool.byteSize + this._cameraPreviewPostPool.byteSize + this._outputs.byteSize;
         if (this._cameraPreviewTarget) for (const c of this._cameraPreviewTarget.colors) bytes += c.byteSize;
         const cardShadow = this._shadows.viewShadowFBO;
         if (cardShadow) bytes += cardShadow.texture.byteSize;
@@ -2382,7 +2418,7 @@ export class Renderer {
      * node Studio's camera preview card shows (FrameView.feed), drawn as the application will draw it: its own exposure
      * (`_cameraPreviewExposure`, metered and adapted apart from the editing view's), its detail eye, its sun shadow.
      */
-    private _withPreviewState(scene: Scene, camera: Camera, target: Framebuffer, culling: PaneCulling | null, main: boolean, body: () => void,
+    private _withPreviewState(scene: Scene, camera: Camera, target: Framebuffer | null, culling: PaneCulling | null, main: boolean, body: () => void,
                               feed: CameraNode | null = null): void {
         const view = this._view, saved = this._previewSaved;
         const editingCamera = view.camera, editingMain = view.mainPane;
@@ -2409,9 +2445,9 @@ export class Renderer {
         this._applyViewLayers(scene, camera);
         this._previewTarget = target;
         try {
-            if (feed) {
+            const state = this._feedView?.exposure;
+            if (feed && state) {
                 // Its exposure: where it last stood, or the editing view's the first time, until its own meter reads.
-                const state = this._cameraPreviewExposure;
                 if (state.exposureFBOs.length === 0) {
                     state.exposureFBOs = [new Framebuffer({ colorTextureOptions: { mipMap: false } }),
                                           new Framebuffer({ colorTextureOptions: { mipMap: false } })];
@@ -2457,22 +2493,17 @@ export class Renderer {
      */
     private _renderPreviewView(scene: Scene): void {
         const camera = this._view.camera;
+        if (this._view.feed && camera.wide) { this._renderWideView(scene); return; }
         // The card is drawn at its own aspect (the application's), into the frame's buffers: its present resizes it.
-        const card = this._view.feed ? this._cameraPreview : null;
+        const card = this._view.feed ? this._feedView : null;
         if (card) camera.resize(card.width, card.height);
         else camera.resize(this._renderWidth, this._renderHeight);
         // No TAA phase (`taaJitterActive` is off), so the jitter is the identity and the raster matrices
         // are the camera's own.
         this._projection.updateJitter();
-        const view = camera.viewMatrix, proj = camera.projectionMatrix;
-        mat4.multiply(this._view.viewProj, proj, view);
-        this._visibility.frustum.setFromViewProjection(this._view.viewProj);
-        mat4.copy(this._jitteredCameraProj, proj);
-        mat4.multiply(this._jitteredViewProj, this._jitteredCameraProj, view);
-        mat4.invert(this._view.invViewProj, this._jitteredViewProj);
-        this._projection.uvConsuming(this._view.invViewProj, this._view.invViewProj);
-        mat4.invert(this._view.invViewProjStable, this._view.viewProj);
-        this._projection.uvConsuming(this._view.invViewProjStable, this._view.invViewProjStable);
+        this._setPreviewMatrices(camera);
+        this._subsystems.splats.beginView();
+        this._subsystems.volumeScans.beginView();
 
         // The editing view's per-pass flags, reset for this view: no camera hole, no velocity or blur, and
         // an overlay buffer this view clears on its own first draw.
@@ -2512,6 +2543,223 @@ export class Renderer {
         if (this._deferred) this._renderDeferred(scene, shadowLight);
         else this._renderForward(scene, shadowLight);
         this._applyPostProcessing(scene);
+    }
+
+    /** The frame view's matrices and culling frustum for `camera`, unjittered: a view drawn beside the frame's own. */
+    private _setPreviewMatrices(camera: Camera): void {
+        const view = camera.viewMatrix, proj = camera.projectionMatrix;
+        mat4.multiply(this._view.viewProj, proj, view);
+        this._visibility.frustum.setFromViewProjection(this._view.viewProj);
+        mat4.copy(this._jitteredCameraProj, proj);
+        mat4.multiply(this._jitteredViewProj, this._jitteredCameraProj, view);
+        mat4.invert(this._view.invViewProj, this._jitteredViewProj);
+        this._projection.uvConsuming(this._view.invViewProj, this._view.invViewProj);
+        mat4.invert(this._view.invViewProjStable, this._view.viewProj);
+        this._projection.uvConsuming(this._view.invViewProjStable, this._view.invViewProjStable);
+    }
+
+    // --- Wide Cameras (render/wideView.ts) -----------------------------------------------------------
+
+    private readonly _wideView: WideView;
+    /** Which of a Wide Camera's views is being drawn, counting from the one ahead. */
+    private _wideIndex = 0;
+    private readonly _everywhereView = mat4.create();
+
+    /** A view-projection holding everything within `camera`'s reach, whichever way it lies: what a Wide Camera's frame prepares. */
+    private _everywhere(camera: Camera): mat4 {
+        const r = camera.far, p = camera.position, m = this._everywhereView;
+        mat4.ortho(m, -r, r, -r, r, -r, r);
+        return mat4.translate(m, m, [-p[0], -p[1], -p[2]]);
+    }
+
+    /** The screen's picture while the active camera is a Wide Camera, in place of the flat view's scene and post chain. */
+    private _renderWideFrame(scene: Scene): void {
+        const node = scene.activeCamera!, movieJitter = this._view.movieJitter;
+        this._view.movieJitter = null;
+        this._feedView = { width: this._renderWidth, height: this._renderHeight, exposure: null, pool: this._postPool };
+        try {
+            this._withPreviewState(scene, node.camera, null, null, true, () => this._renderWideView(scene), node);
+        } finally {
+            this._feedView = null;
+            this._view.movieJitter = movieJitter;
+        }
+    }
+
+    /**
+     * A Wide Camera's picture, under `_withPreviewState`: the scene once for each direction the picture needs, each
+     * through buffers of the camera's Face Size, joined into the live scene buffer, and one post chain over the whole.
+     * The views share an exposure (metered ahead) and one sun shadow map round the camera, so no seam shows between them.
+     */
+    private _renderWideView(scene: Scene): void {
+        const view = this._view, camera = view.camera, feed = this._feedView!;
+        const lens = camera.wide!, size = Math.min(lens.faceSize, device.capabilities.maxTextureSize);
+        const outer = this._outputSize, width = this._renderWidth, height = this._renderHeight;
+        camera.resize(feed.width, feed.height);
+        this._projection.updateJitter();
+        this._setPreviewMatrices(camera);
+        this._temporal.motionBlurWillRun = false;
+        this._temporal.velocityProducedThisFrame = false;
+        this._overlays.overlayDrawn = false;
+        this._updateLodEye();
+
+        const shadowLight = this._viewShadowLight();
+        this._shadows.shadowLight = shadowLight;
+        this._shadows.shadowsActive = false;
+        if (shadowLight && this._shadows.shadowsEnabled && this._passes.beginPass('shadows.cascades'))
+            this._shadows.beginViewShadows(scene, shadowLight, camera.position, Math.min(camera.far, this._shadows.shadowDistance));
+
+        const buffers = this._outputs.buffers(size, size, view.frameIndex, true);
+        view.wide = 'face';
+        try {
+            this._wideView.faces(lens, feed.width / feed.height).forEach((face, index) => {
+                // As before a pane: this view's queue writes land after the draws of the one before.
+                this._passes.flushFrameEncoder(true);
+                const live = this._viewTargets();
+                let color: Texture, depth: Texture;
+                buffers.exchange(live);
+                this._outputSize = [size, size];
+                this._wideIndex = index;
+                try {
+                    this._passes.setViewport(size, size);
+                    if (!buffers.sized) { this._sizeTargets(size, size); buffers.sized = true; }
+                    view.camera = this._wideView.faceCamera(camera, face, size);
+                    this._projection.updateJitter();
+                    this._setPreviewMatrices(view.camera);
+                    this._subsystems.splats.beginView();
+                    this._subsystems.volumeScans.beginView();
+                    this._materials.updateCameraHole(scene);
+                    this._foliage.preparePreview(scene);
+                    this._passes.scope('lightGrid');
+                    this._lighting.buildLightGrid(scene);
+                    this._passes.endScope();
+                    this._decals.collectDecals(scene);
+                    this._decals.decalReceiverPass(scene);
+                    if (this._deferred) this._renderDeferred(scene, shadowLight);
+                    else this._renderForward(scene, shadowLight);
+                    color = this._targets.scene.colors[0];
+                    depth = this._targets.scene.depth;
+                } finally {
+                    view.camera = camera;
+                    this._outputSize = outer;
+                    buffers.exchange(live);
+                    this._passes.setViewport(width, height);
+                }
+                this._wideView.join(camera, face, size, color, depth, index === 0);
+            });
+            view.wide = 'joined';
+            this._projection.updateJitter();
+            this._setPreviewMatrices(camera);
+            this._forward.copySceneDepth();
+            this._applyPostProcessing(scene);
+        } finally {
+            view.wide = null;
+        }
+    }
+
+    // --- Cameras that draw into Render Textures (render/cameraOutputs.ts) ----------------------------
+
+    private readonly _outputs = new CameraOutputs();
+    /** The size of the picture being drawn into a Render Texture, or null: what every pass then draws at. */
+    private _outputSize: readonly [number, number] | null = null;
+    /** The view `FrameView.feed` is drawn as: its aspect, its exposure (null: the frame's own) and its post chain's buffers. */
+    private _feedView: { width: number; height: number; exposure: ExposureViewState | null; pool: FramebufferPool } | null = null;
+
+    /**
+     * Draw the cameras whose Render Texture is due a picture (CameraNode.output), each as the application would show it
+     * on screen (FrameView.feed): its layers, post chain, own exposure and own sun shadow, without what keeps history
+     * (TAA, motion blur, volumetric clouds and fog, screen-space reflections). After every view of the frame, at the
+     * texture's size, through buffers of that size, so what it costs is what the picture's size costs; and through an
+     * image of its own, so a camera may see the screen that shows it, a frame late.
+     */
+    private _renderCameraOutputs(scene: Scene): void {
+        this._outputs.drawn.length = 0;
+        if (this._thumbnailMode || this._view.capturing || this._capture.presentTarget) return;
+        const frame = this._view.frameIndex;
+        // Read for the page (a UI image showing it): seen as much as anything drawn with it.
+        for (const id of TextureManager.Instance.pictureReads()) {
+            const read = TextureManager.Instance.renderTexture(id);
+            if (read) read.lastDrawn = frame;
+        }
+        const due = this._outputs.choose(scene, frame, this._movie.active);
+        if (due.length === 0) { this._outputs.sweep(frame); return; }
+        const movieJitter = this._view.movieJitter;
+        this._view.movieJitter = null;
+        this._passes.setViewScope('cameraOutput');
+        try {
+            for (const { node, texture, state } of due) {
+                const width = texture.width, height = texture.height;
+                // As before a pane: what was recorded goes first, so this view's queue writes land after its draws.
+                this._passes.flushFrameEncoder(true);
+                const buffers = this._outputs.buffers(width, height, frame);
+                // Drawn into itself: that is not something on screen showing it.
+                const seen = texture.lastDrawn;
+                const live = this._viewTargets();
+                buffers.exchange(live);
+                this._outputSize = [width, height];
+                this._feedView = { width, height, exposure: state.exposure, pool: buffers.postPool };
+                try {
+                    this._passes.setViewport(width, height);
+                    if (!buffers.sized) { this._sizeTargets(width, height); buffers.sized = true; }
+                    node.aim();
+                    if (isCamera2D(node)) node.fitView(width, height);
+                    this._withPreviewState(scene, node.camera, buffers.picture, null, false,
+                        () => this._view.flat2D ? this._renderFlatOutput(scene, node) : this._renderPreviewView(scene), node);
+                } finally {
+                    this._outputSize = null;
+                    this._feedView = null;
+                    buffers.exchange(live);
+                    this._passes.setViewport(this._renderWidth, this._renderHeight);
+                }
+                const target = device.createRenderTarget({ label: 'cameraOutput', colorViews: [texture.attachmentView] });
+                const pass = this._passes.beginFullscreenPass(target, 'present', true, undefined, false);
+                this._fullscreen.bind(pass, 'screen', ScreenProgram, [buffers.picture.colors[0]]);
+                this._passes.drawImageAndEnd(pass);
+                this._passes.generateMipsAfterRender(texture);
+                texture.lastDrawn = seen;
+                node.captured();
+                state.drawnAt = frame;
+                this._outputs.drawn.push(state);
+            }
+        } finally {
+            this._passes.endScope();
+            this._passes.setViewScope(null);
+            this._view.movieJitter = movieJitter;
+        }
+        this._outputs.sweep(frame);
+    }
+
+    /** The Render Textures the page asked for (TextureManager.readRenderTexture), read back once their pictures are submitted. */
+    private _servePictureReads(): void {
+        if (this._thumbnailMode || [...TextureManager.Instance.pictureReads()].length === 0) return;
+        this._passes.flushFrameEncoder(true);
+        TextureManager.Instance.servePictureReads();
+    }
+
+    /** One output of a flat 2D scene, under `_withPreviewState`: the 2D frame's per-camera half (`_renderFrame2D`). */
+    private _renderFlatOutput(scene: Scene, node: CameraNode): void {
+        const camera = this._view.camera;
+        camera.resize(this._renderWidth, this._renderHeight);
+        this._projection.updateJitter();
+        this._setPreviewMatrices(camera);
+        this._temporal.motionBlurWillRun = false;
+        this._overlays.overlayDrawn = false;
+        this._frame2D.render(scene, isCamera2D(node) && node.pixelPerfect ? node : null);
+        this._applyPostProcessing(scene);
+    }
+
+    /**
+     * Every buffer of the view's size a view beside the frame's writes, for it to swap for its own (`ViewBuffers`).
+     * Not those only the frame's own view writes: the temporal histories, the velocity, reflection, cloud and fluid
+     * buffers.
+     */
+    private _viewTargets(): Framebuffer[] {
+        const t = this._targets, d = this._decals, s = this._subsystems;
+        const each = [t.scene, t.sceneDepth, t.gBuffer, t.overlay, t.refraction, this._ssil.ssaoFBO, this._ssil.ssaoBlurFBO,
+            ...this._post.bloomMips, this._post.outlineMaskFBO, this._post.outlineRowsFBO, ...this._post.localExposure.targets,
+            d.dBufferFBO, d.gBufferCopyFBO, d.decalReceiverFBO, d.decalExclusionFBO, this._subsurface.split, this._subsurface.temp,
+            ...s.transparentFog.targets, ...s.splats.viewTargets, ...s.volumeScans.viewTargets, ...s.elementEdges.viewTargets,
+            ...this._gi.viewTargets, ...this._frame2D.viewTargets];
+        return each.filter((fbo): fbo is Framebuffer => !!fbo);
     }
 
     /**
@@ -2728,16 +2976,7 @@ export class Renderer {
     private _resizeBuffers(width: number, height: number): void {
         this._passes.setViewport(width, height);
 
-        this._targets.scene.resize(width, height);
-        this._targets.sceneDepth.resize(width, height);
-        this._targets.gBuffer.resize(width, height);
-        const aw = Math.max(1, Math.round(width * this._ssil.ssaoResolutionScale));
-        const ah = Math.max(1, Math.round(height * this._ssil.ssaoResolutionScale));
-        this._ssil.ssaoFBO.resize(aw, ah);
-        this._ssil.ssaoBlurFBO.resize(aw, ah);
-        this._post.createBloomMips(width, height);
-        this._post.outlineMaskFBO.resize(width, height);
-        this._targets.overlay.resize(width, height);   // in lockstep with the scene target; see EditorOverlays._overlayTarget
+        this._sizeTargets(width, height);
         // Only once allocated; `_decals.decalTarget` sizes them on first use.
         this._decals.dBufferFBO?.resize(width, height);
         this._decals.gBufferCopyFBO?.resize(width, height);
@@ -2759,8 +2998,24 @@ export class Renderer {
         this._postPool.destroy();
         this._previewPostPool.destroy();
         this._cameraPreviewPostPool.destroy();
+        // A quality change comes through here too, and resizes the ambient occlusion's buffers against the view's.
+        if (!this._capture.presentTarget) this._outputs.dropBuffers();
         // Every pane's image is now framed for the old size; redraw them all.
         this.markViewsDirty();
+    }
+
+    /** The buffers every view of the scene needs, at `width` x `height`: the frame's, or a camera output's own set. */
+    private _sizeTargets(width: number, height: number): void {
+        this._targets.scene.resize(width, height);
+        this._targets.sceneDepth.resize(width, height);
+        this._targets.gBuffer.resize(width, height);
+        const aw = Math.max(1, Math.round(width * this._ssil.ssaoResolutionScale));
+        const ah = Math.max(1, Math.round(height * this._ssil.ssaoResolutionScale));
+        this._ssil.ssaoFBO.resize(aw, ah);
+        this._ssil.ssaoBlurFBO.resize(aw, ah);
+        this._post.createBloomMips(width, height);
+        this._post.outlineMaskFBO.resize(width, height);
+        this._targets.overlay.resize(width, height);   // in lockstep with the scene target; see EditorOverlays._overlayTarget
     }
 
     public set viewport(viewport: HTMLElement) {
@@ -2949,7 +3204,7 @@ export class Renderer {
         // A preview pane runs its chain from a pool of its own: sharing the editing view's would reshape
         // its slots every frame, and trimming it could destroy buffers that view's commands still use.
         // The camera preview card has one of its own too: its chain is its camera's, unlike the panes'.
-        const pool = this._view.feed ? this._cameraPreviewPostPool : this._view.preview ? this._previewPostPool : this._postPool;
+        const pool = this._view.feed ? this._feedView!.pool : this._view.preview ? this._previewPostPool : this._postPool;
         graph.execute(pool, scope => this._passes.beginPass(scope as RenderPass));
         // Whatever the chain stopped asking for is released rather than left resident — the point of
         // pooling these instead of allocating one buffer per effect up front.
@@ -3083,7 +3338,7 @@ export class Renderer {
                 // In place: the shafts are composited ADDITIVELY into the buffer they are read against,
                 // so this neither consumes nor produces a chain stage. `readWrites` is what tells the
                 // pool it may not lend that buffer to anything live at the same moment.
-                if (!this._passEnabled['godRays'] || !scene.skyAtmosphere?.godRaysEnabled || this._view.flat2D) continue;
+                if (this._view.wide || !this._passEnabled['godRays'] || !scene.skyAtmosphere?.godRaysEnabled || this._view.flat2D) continue;
                 const inPlace = src;
                 // Half res, and its own resource rather than a standing buffer. It used to borrow
                 // `_blur_FBOs[0]` under the argument that bloom "runs after god rays and overwrites
@@ -3138,6 +3393,7 @@ export class Renderer {
                 // bypassed for `_capture.presentTarget` before this runs, so there is no stale-depth path here.
                 // Not in a flat 2D frame, which takes no depth snapshot to focus by. A physical camera's lens has its
                 // depth of field whatever the scene's switch (PostEffects.depthOfFieldWanted).
+                if (this._view.wide) continue;
                 if ((!this._post.depthOfFieldWanted(scene) && !forced('depthOfField')) || !this._passEnabled['dof.coc'] || this._view.flat2D) continue;
                 if (!ready('depthOfField')) continue;
                 const from = src, to = flip();
@@ -3156,7 +3412,7 @@ export class Renderer {
             if (entry.effect === 'lensFlare') {
                 // The god-rays shape: composited additively INTO the stage it reads, so it consumes no
                 // chain stage. `readWrites` is what tells the pool it may not lend that buffer out.
-                if ((this._post.lensFlareIntensity <= 0 && !forced('lensFlare')) || !this._passEnabled['lensFlare'] || !ready('lensFlare')) continue;
+                if ((this._post.lensFlareIntensity <= 0 && !forced('lensFlare')) || !this._passEnabled['lensFlare'] || this._view.wide || !ready('lensFlare')) continue;
                 const inPlace = src;
                 const scratch = graph.declare({
                     ...hdr, name: 'lensFlare.scratch', size: { kind: 'scaled', scale: 0.5 },
@@ -3227,7 +3483,7 @@ export class Renderer {
             id: 'present', scope: 'present', reads: [result],
             execute: ctx => {
                 // A movie folds the frame into its sample mean and resolves into its own target.
-                if (this._movie.active) { this._movie.present(ctx.read(result)); return; }
+                if (this._movie.active && !paneTarget) { this._movie.present(ctx.read(result)); return; }
                 // A flat 2D frame fills none of the internal buffers a debug channel shows: always the image.
                 // A preview pane always shows the image too: the channels are the editing view's tool.
                 if (!paneTarget && this._debugViews.debugView !== 'final' && !this._view.flat2D) {
@@ -3739,6 +3995,8 @@ export class Renderer {
     private _meterScene(): void {
         // Nor a preview pane, which borrows the editing view's exposure. The camera preview card meters, into its own.
         if (this._thumbnailMode || this._subsystems.capture.presentTarget || (this._view.preview && !this._view.feed)) return;
+        // One view of a Wide Camera's meters for them all: the one ahead.
+        if (this._view.wide && this._wideIndex > 0) return;
         if (!this._autoExposure.meteringActive()) return;
         if (!this._passes.beginPass('exposure')) return;
         this._autoExposure.meterPass();
@@ -3785,6 +4043,9 @@ export class Renderer {
     /** See RenderSettings.lightOcclusionCulling. */
     public get lightOcclusionCulling(): boolean { return this._visibility.lightOcclusionCulling; }
     public set lightOcclusionCulling(on: boolean) { this._visibility.lightOcclusionCulling = !!on; }
+    /** See RenderSettings.cameraOutputsPerFrame. */
+    public get cameraOutputsPerFrame(): number { return this._outputs.perFrame; }
+    public set cameraOutputsPerFrame(n: number) { this._outputs.perFrame = Number.isFinite(n) ? Math.min(16, Math.max(0, Math.round(n))) : 2; }
     /** Point and spot lights left out last frame because their whole reach was hidden. */
     public get occludedLights(): number { return this._visibility.gpuOcclusion.hiddenLightsThisFrame; }
     /** See RenderSettings.foliageGpuCulling. */
@@ -4304,6 +4565,7 @@ export class Renderer {
             effectsFollowTimeScale: this._wind.effectsFollowTimeScale,
             occlusionQueries: this._visibility.occlusionQueriesEnabled,
             lightOcclusionCulling: this._visibility.lightOcclusionCulling,
+            cameraOutputsPerFrame: this._outputs.perFrame,
             foliageCullDistance: this._foliage.foliageCullDistance,
             particleLodDistanceScale: this._particlePasses.particleLodDistanceScale,
             textureDetailBias: this.textureDetailBias,
@@ -4477,6 +4739,7 @@ export class Renderer {
         if (s.effectsFollowTimeScale !== undefined) this.effectsFollowTimeScale = s.effectsFollowTimeScale;
         if (s.occlusionQueries !== undefined) this.occlusionQueries = s.occlusionQueries;
         if (s.lightOcclusionCulling !== undefined) this.lightOcclusionCulling = s.lightOcclusionCulling;
+        if (s.cameraOutputsPerFrame !== undefined) this.cameraOutputsPerFrame = s.cameraOutputsPerFrame;
         if (s.foliageCullDistance !== undefined) this.foliageCullDistance = s.foliageCullDistance;
         if (s.particleLodDistanceScale !== undefined) this.particleLodDistanceScale = s.particleLodDistanceScale;
         if (s.textureDetailBias !== undefined) this.textureDetailBias = s.textureDetailBias;

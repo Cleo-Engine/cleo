@@ -124,7 +124,7 @@ export async function assetWrite(p: any, getHost: GetHost, signal?: AbortSignal)
 
   const list = codec.list(e)
   const existing = list.find(a => a.id === name) ?? byName(list, name)
-  if (!existing && codec.importOnly) throw notFound(`${codec.label} (one comes from asset_import)`, name, list)
+  if (!existing && codec.importOnly && !codec.makes?.(p.data)) throw notFound(`${codec.label} (one comes from asset_import)`, name, list)
   if (existing && p.folder === undefined && p.data === undefined && p.preset === undefined && !p.set && !p.rename && !p.assignTo?.length)
     throw new Error(`Nothing to change: give data, set, rename, folder or assignTo (asset_read {kind:"${kind}", name:"${existing.name}"} shows its data).`)
 

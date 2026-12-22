@@ -49,6 +49,11 @@ export interface FrameView {
      */
     feed: CameraNode | null;
     /**
+     * While a Wide Camera's picture is drawn (render/wideView.ts): `face` through one of the views it is joined from,
+     * `joined` while the post chain runs on the whole of it, whose pixels no one matrix describes. Null otherwise.
+     */
+    wide: 'face' | 'joined' | null;
+    /**
      * The point this frame measures detail from (LOD, draw distance, foliage admission and dissolve): the
      * camera, or for an orthographic one `Camera.detailDistance` ahead of it. Set by the frame for the
      * editing view only, so a preview pane inherits the editing view's detail choices along with it.
@@ -200,6 +205,7 @@ export function createFrameView(): FrameView {
         mainPane: true,
         previewCulling: null,
         feed: null,
+        wide: null,
         lodEye: vec3.create(),
         cubeFace: false,
         taaJitterActive: false,

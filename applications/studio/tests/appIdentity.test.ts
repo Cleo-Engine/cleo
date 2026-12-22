@@ -121,7 +121,7 @@ describe('the game in data.bin', () => {
     // embed's `app.*` messages, `ui`, `pausesApp`, `blocksAppInput`, `pausesWithApp`, the `app` channel and clock); 117 an
     // Element Model's property sets each saved once (`propertySets`); 118 those sets and its long ranges and colours as
     // payloads (`$json`, `$b64`). The application's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(119);
+    expect(PLAYER_CONTRACT).toBe(120);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

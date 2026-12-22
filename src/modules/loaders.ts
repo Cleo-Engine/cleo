@@ -29,4 +29,5 @@ export const FEATURE_LOADERS: Readonly<Record<string, () => Promise<{ default: F
     splats: () => import("./splats/index"),
     volumeScans: () => import("./volumeScans/index"),
     video: () => import("./video/index"),
+    ribbons: () => import("./ribbons/index"),
 };

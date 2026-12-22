@@ -151,7 +151,7 @@ export class NetSyncClient {
         const stack: Node[] = [root];
         while (stack.length) {
             const n = stack.pop()!;
-            if (isCameraType(n.nodeType)) { scene.setActiveCamera(n as any); this._looking = true; return; }
+            if (isCameraType(n.nodeType) && !(n as any).output) { scene.setActiveCamera(n as any); this._looking = true; return; }
             stack.push(...n.children);
         }
         this._looking = true; // a character with no camera of its own: the scene's stays

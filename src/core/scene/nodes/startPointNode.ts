@@ -145,7 +145,7 @@ export class StartPointNode extends Node {
         const scene = this._scene;
         if (!scene || scene.pinnedCamera) return;
         const find = (n: Node): Node | null => {
-            if (isCameraType(n.nodeType) && (n as unknown as { active: boolean }).active) return n;
+            if (isCameraType(n.nodeType) && (n as CameraNode).active && !(n as CameraNode).output) return n;
             for (const c of n.children) { const hit = find(c); if (hit) return hit; }
             return null;
         };

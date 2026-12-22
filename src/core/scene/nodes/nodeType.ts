@@ -7,12 +7,13 @@
  */
 
 
-export type NodeType = 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'physicalCamera' | 'sprite' | 'animatedSprite' | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup' | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
+export type NodeType = 'node' | 'model' | 'instancedModel' | 'light' | 'lightProbe' | 'skybox' | 'camera' | 'physicalCamera' | 'wideCamera' | 'sprite' | 'animatedSprite' | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup' | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'spriteEffect' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume'
-  | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'face'
+  | 'reverbZone' | 'listener' | 'footsteps' | 'music' | 'dialogue' | 'face'
   | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D' | 'tileStamp'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'startPoint'
+  | 'line' | 'trail' | 'shape2D'
   | 'dataBinding' | 'elementModel' | 'pointCloud' | 'splats' | 'volumeScan' | 'video'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer' | 'uiGrid' | 'uiScroll' | 'uiList'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiKeyCapture' | 'uiVideo';
@@ -27,10 +28,10 @@ const UI_NODE_TYPES: ReadonlySet<string> = new Set<NodeType>([
 export function isUINodeType(type: string): boolean { return UI_NODE_TYPES.has(type); }
 
 /**
- * Whether a node `type` is a 3D camera a scene renders through: a Camera or a Physical Camera (which extends it).
+ * Whether a node `type` is a 3D camera a scene renders through: a Camera, or a Physical Camera or a Wide Camera (which extend it).
  * Not a Camera 2D, which has its own type and its own rules.
  */
-export function isCameraType(type: unknown): boolean { return type === 'camera' || type === 'physicalCamera'; }
+export function isCameraType(type: unknown): boolean { return type === 'camera' || type === 'physicalCamera' || type === 'wideCamera'; }
 
 // Guards for node classes that live in optional features (src/modules/<id>): the core asks by type rather than with
 // `instanceof`, which would import the class and so the feature into every application.

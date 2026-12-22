@@ -19,7 +19,7 @@
 import type { BlendState, CullMode, DepthStencilState, PrimitiveTopology } from '../rhi/types';
 
 /** The vertex shapes the renderer's pipelines take (see Renderer._pipelineFor). */
-export type RecipeVertexShape = false | 'model' | 'model+instance' | 'model+skin' | 'tile';
+export type RecipeVertexShape = false | 'model' | 'model+instance' | 'model+skin' | 'tile' | 'ribbon';
 
 export interface PipelineRecipe {
     /** The PHYSICAL program name the pipeline was built for (`pbrGeometry~opaque`, `deferredLighting`). */
@@ -96,7 +96,8 @@ export function parseRecipe(raw: unknown): PipelineRecipe | null {
     if (typeof o.targets !== 'number' || !Array.isArray(o.colorFormats)) return null;
     if (typeof o.topology !== 'string') return null;
     const vertex = o.vertex;
-    if (vertex !== false && vertex !== 'model' && vertex !== 'model+instance' && vertex !== 'model+skin' && vertex !== 'tile')
+    if (vertex !== false && vertex !== 'model' && vertex !== 'model+instance' && vertex !== 'model+skin' && vertex !== 'tile'
+        && vertex !== 'ribbon')
         return null;
     return {
         program: o.program,

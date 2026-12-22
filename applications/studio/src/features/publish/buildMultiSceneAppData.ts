@@ -274,6 +274,9 @@ export async function buildMultiSceneAppData(src: MultiSceneSources): Promise<an
     templates,
     textureBytes,
   }
+  // The Render Textures: a size each, so all of them, whether a scene names one or a script will.
+  const renderTextures = TextureManager.Instance.renderTextures()
+  if (renderTextures.length) out.renderTextures = renderTextures
   if (modules) out.modules = modules
   if (assets) out.assets = assets
   // The library's Element Models, when a binding shows one in an Element Model: a record may name any, so all ship, each

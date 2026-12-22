@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TextureManager } from 'cleo'
 import { buildMipChain, isolateChannel, texelAt, type Channel } from './mipChain'
+import { isLiveTexture, renderTexturePicture } from '../../utils/renderTexturePictures'
 import type { TextureSettings, WrapMode } from '../../utils/textureAssets'
 
 // The 2D viewer. Draws the decoded image itself rather than the GPU texture, so it works with no render
@@ -38,6 +39,21 @@ export default function TextureCanvas(props: Props) {
   const [probe, setProbe] = useState<{ x: number; y: number; rgba: [number, number, number, number] } | null>(null)
   const [generation, setGeneration] = useState(0)
 
+  // A Render Texture has no image: its picture is read back while the tab shows it.
+  const [frame, setFrame] = useState<{ canvas: HTMLCanvasElement; version: number } | null>(null)
+  useEffect(() => {
+    setFrame(null)
+    if (!isLiveTexture(textureId)) return
+    let raf = 0, seen = 0
+    const step = () => {
+      const picture = renderTexturePicture(textureId)
+      if (picture && picture.version !== seen) { seen = picture.version; setFrame({ canvas: picture.canvas, version: seen }) }
+      raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [textureId])
+
   // The decoded image lives on the live Texture. It arrives asynchronously with no callback, so a texture
   // opened before its bytes have decoded is polled for rather than missed entirely.
   const image = useMemo(() => {
@@ -46,12 +62,15 @@ export default function TextureCanvas(props: Props) {
   }, [textureId, generation])
 
   useEffect(() => {
-    if (image) return
+    if (image || isLiveTexture(textureId)) return
     const timer = window.setInterval(() => setGeneration(g => g + 1), 120)
     return () => window.clearInterval(timer)
-  }, [image])
+  }, [image, textureId])
 
-  const chain = useMemo(() => (image ? buildMipChain(image) : []), [image])
+  const chain = useMemo(() => {
+    const picture = image ?? frame?.canvas
+    return picture ? buildMipChain(picture) : []
+  }, [image, frame])
   useEffect(() => { onLevels(chain.length) }, [chain.length, onLevels])
 
   const shown = useMemo(() => {
@@ -106,10 +125,10 @@ export default function TextureCanvas(props: Props) {
     }
   }, [shown, chain, zoom, tile, settings.magFilter, settings.wrapU, settings.wrapV])
 
-  if (!image) {
+  if (!image && !frame) {
     return (
       <div className='flex-1 flex items-center justify-center text-ui text-muted'>
-        Decoding image…
+        {isLiveTexture(textureId) ? 'Reading the picture…' : 'Decoding image…'}
       </div>
     )
   }

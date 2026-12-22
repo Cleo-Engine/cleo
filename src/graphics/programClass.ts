@@ -30,6 +30,10 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     volumeScan: 'feature',
     // Element Models' edges (render/elementEdges.ts): with an Element Model.
     elementEdges: 'feature', elementEdgesPost: 'feature',
+    // Lines, trails and 2D shapes (render/ribbons.ts): with a node of theirs.
+    ribbon: 'feature', ribbonLit: 'feature',
+    // The pass that joins a Wide Camera's picture (render/wideView.ts): with one in the scene.
+    wideResolve: 'feature',
     tilemap: 'feature',
     ssil: 'feature', ssilTemporal: 'feature', ssilBlur: 'feature', ssilHistory: 'feature',
     ssr: 'feature', ssrResolve: 'feature', ssrTemporal: 'feature',

@@ -29,10 +29,12 @@ test('the whole catalog stays within budget', () => {
     // Videos (asset_import's video files and their captions, the video asset kind): 41,200.
     // 0.15 (engine_systems; material_write's custom shaders; presets in scene_edit and asset_write; bone masks, the water
     // bake, six more project sections): 42,900.
-    assert.ok(total < 42_900, `catalog: ${total} characters`);
+    // Listeners, lines, trails, 2D shapes and the wide camera in scene_edit's type list: 43,100.
+    assert.ok(total < 43_100, `catalog: ${total} characters`);
     // And again (8,000 -> 8,100) with the point cloud and Gaussian splats nodes in it.
     // 0.15: `preset`.
-    assert.ok(size(tool('scene_edit')) < 8_400, `scene_edit: ${size(tool('scene_edit'))} characters`);
+    // Again (8,400 -> 8,500) with listeners, lines, trails, 2D shapes and the wide camera.
+    assert.ok(size(tool('scene_edit')) < 8_500, `scene_edit: ${size(tool('scene_edit'))} characters`);
     // Claude Code cuts up-front descriptions at 4,096 characters.
     for (const d of defs) assert.ok(d.config.description.length < 4096, d.name);
 });

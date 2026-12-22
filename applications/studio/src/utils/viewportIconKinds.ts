@@ -16,8 +16,8 @@ const KINDS = [
   'lightProbe', 'giVolume', 'exposureVolume', 'occlusionVolume', 'waterVolume', 'fluidVolume',
   'volumetricFog', 'skyAtmosphere', 'skybox', 'skyLight', 'volumetricClouds', 'wind', 'weather',
   'navMesh', 'trigger',
-  'sound', 'ambientSound', 'reverbZone', 'footsteps', 'music', 'dialogue',
-  'particleSystem', 'spriteEffect', 'forceField', 'decal',
+  'sound', 'ambientSound', 'reverbZone', 'listener', 'footsteps', 'music', 'dialogue',
+  'particleSystem', 'spriteEffect', 'forceField', 'trail', 'decal',
   // At its origin: a handle on the whole set (an empty one draws nothing at all), its instances picked as drawn.
   'instancedModel',
 ] as const

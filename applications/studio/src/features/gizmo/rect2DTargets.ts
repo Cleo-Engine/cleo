@@ -1,5 +1,5 @@
 import {
-  Camera2DNode, CharacterBody2DNode, LightOccluder2DNode, MathUtils, NavMeshNode, Room2DNode, Shape2DNode, SpriteNode,
+  Camera2DNode, CharacterBody2DNode, DrawnShape2DNode, LightOccluder2DNode, MathUtils, NavMeshNode, Room2DNode, Shape2DNode, SpriteNode,
   TriggerNode, type Node,
 } from 'cleo'
 import type { RectTarget } from '@cleo/app-kit/gizmo/RectGizmo'
@@ -23,6 +23,7 @@ export const RECT_COLORS = {
   camera: '#f2d959',
   sprite: '#c4b5fd',
   nav: '#1ad9bf',
+  shape: '#fb923c',
 } as const
 
 /** The smallest side a dragged size keeps, world units. */
@@ -87,6 +88,7 @@ const scaleXY = (node: Node): [number, number] => [Math.abs(node.worldScale[0]) 
 
 /** What a shaped node's grips are called and coloured: a Collider 2D's, or a Light Occluder 2D's. */
 function shapeLook(node: Shape2DNode): { name: string; color: string } {
+  if (node instanceof DrawnShape2DNode) return { name: 'Shape 2D', color: RECT_COLORS.shape }
   return node instanceof LightOccluder2DNode
     ? { name: 'Light Occluder 2D', color: RECT_COLORS.occluder }
     : { name: 'Collider 2D', color: RECT_COLORS.collider }
@@ -119,7 +121,7 @@ function capsuleTarget(body: Shape2DNode): RectTarget {
   const angle = () => zAngle(body)
   const look = shapeLook(body)
   return {
-    label: `${look.name} capsule`, color: look.color,
+    label: body instanceof DrawnShape2DNode ? look.name : `${look.name} capsule`, color: look.color,
     angle,
     rect: () => {
       const [sx, sy] = scaleXY(body)
@@ -218,7 +220,8 @@ export function polygonPointsTarget(node: Node | null | undefined): PointsTarget
     z: () => body.worldPosition[2],
     capture: () => { const saved = [...body.points]; return () => { body.points = saved } },
     minPoints: 3,
-    folded: () => body.points.length >= 6 && !MathUtils.isConvexPolygon(body.points),
+    // A Shape 2D may fold inward.
+    folded: () => !(body instanceof DrawnShape2DNode) && body.points.length >= 6 && !MathUtils.isConvexPolygon(body.points),
   }
 }
 

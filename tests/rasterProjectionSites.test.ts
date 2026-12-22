@@ -125,6 +125,8 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             'renderSelectionMask',
             // Element Models' edge buffer (ElementEdgePasses.render), over the transparents, after the resolve.
             'render',
+            // Lines, trails and 2D shapes (RibbonPasses), among the transparents or in the 2D pass, after the resolve.
+            '_drawPart',
             // Volume Scans (VolumeScanPasses.drawNodes), among the transparents, after the resolve.
             'drawNodes',
             // Gaussian splat captures (SplatPasses._draw: in the scene's light, or into their Exact layer), among the

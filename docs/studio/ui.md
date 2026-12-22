@@ -210,7 +210,7 @@ application's own sprites show it.
 
 | Field | Meaning |
 |---|---|
-| **Texture** | The image it shows, from the Assets panel. |
+| **Texture** | The image it shows, from the Assets panel. A [Render Texture](assets.md#render-textures) shows what its camera sees. |
 | **Fit** | How the image fills its rect: **Fill** stretches, **Contain** fits inside, **Cover** fills and crops, **Tile** repeats it at its own size. |
 | **UV rect** | The part of the image it shows, `x`, `y`, `width`, `height` from `0` to `1`: one frame of a sheet. `0, 0, 1, 1` is all of it. |
 | **Slice** | Nine-slice borders in the image's pixels, left, top, right, bottom: the corners keep their size and the edges and middle stretch (or repeat, with **Tile**), so one small frame image makes a panel of any size. All `0`: none. |

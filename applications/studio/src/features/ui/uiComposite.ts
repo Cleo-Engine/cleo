@@ -1,6 +1,7 @@
 import type { UINode, UIRootNode } from 'cleo'
 import { elementCaptureSupported } from './uiElementCapture'
 import { UI_FONT, isUI } from './uiTypes'
+import { copyCanvasPictures } from '../../utils/renderTexturePictures'
 
 // World panels drawn INTO the application's frame (UIRootNode.depthComposite), so the world in front of them hides
 // them: a nameplate behind a wall. The page draws a copy of the panel's elements into a canvas of its own
@@ -80,6 +81,7 @@ function copyOf(box: HTMLElement, width: number, height: number): HTMLElement {
   s.display = 'block'
   s.width = `${width}px`
   s.height = `${height}px`
+  copyCanvasPictures(box, copy)
   return copy
 }
 

@@ -70,6 +70,10 @@ export const AmbientSoundIcon = () => (
 export const CameraIcon = () => (
   <S><rect x="2.5" y="7" width="12" height="10" rx="2" /><path d="M14.5 11.5 21.5 7.5v9l-7-4z" /></S>
 );
+/** A wide camera: a round lens with the grid it bends. */
+export const WideCameraIcon = () => (
+  <S><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3v18M6.2 5.2c3 4.2 3 9.4 0 13.6M17.8 5.2c-3 4.2-3 9.4 0 13.6" /></S>
+);
 /** A 2D camera: a screen frame with its pixel grid corner. */
 export const Camera2DIcon = () => (
   <S><rect x="3" y="5" width="18" height="14" rx="1.6" /><path d="M3 9h4V5M17 19v-4h4" /><path d="M10 12h4" /></S>
@@ -237,6 +241,22 @@ export const FaceIcon = () => (
 /** Footsteps: two footprints on the ground. */
 export const FootstepsIcon = () => (
   <S><path d="M8 3.5c1.8 0 2.7 1.9 2.7 4.1s-1 3.6-2.7 3.6-2.7-1.5-2.7-3.6S6.2 3.5 8 3.5z" /><path d="M15.5 10.5c1.6 0 2.4 1.7 2.4 3.6s-.8 3.2-2.4 3.2-2.4-1.3-2.4-3.2.8-3.6 2.4-3.6z" /><path d="M3.5 20.5h17" strokeOpacity="0.55" /></S>
+);
+/** Line: a bent line through its points. */
+export const LineIcon = () => (
+  <S><path d="M4 18l6-9 5 5 5-8" /><circle cx="4" cy="18" r="1.5" fill="currentColor" stroke="none" /><circle cx="10" cy="9" r="1.5" fill="currentColor" stroke="none" /><circle cx="15" cy="14" r="1.5" fill="currentColor" stroke="none" /><circle cx="20" cy="6" r="1.5" fill="currentColor" stroke="none" /></S>
+);
+/** Trail: something moving, and the ribbon narrowing behind it. */
+export const TrailIcon = () => (
+  <S><circle cx="18.5" cy="7" r="2.3" /><path d="M16.8 5.2C10.500 5 6 9.500 3.500 19c3.500-6 8-9 13.800-9.700" /></S>
+);
+/** Shape 2D: a square and a circle, one over the other. */
+export const Shape2DIcon = () => (
+  <S><path d="M4 9.500h10.500V20H4Z" /><circle cx="15.500" cy="8.500" r="5" /></S>
+);
+/** Listener: an ear, and the sound coming to it. */
+export const ListenerIcon = () => (
+  <S><path d="M6 9.5a5 5 0 0 1 10 0c0 3-2.6 3.8-3.2 6.1-.5 2-1.4 3.9-3.4 3.9-1.8 0-2.9-1.2-2.9-2.8" /><path d="M8.8 9.6a2.2 2.2 0 0 1 4.4 0c0 1.5-1.7 1.6-1.7 3.1" /><path d="M18.5 5.5a6 6 0 0 1 0 8" /></S>
 );
 /** Reverb zone: a dashed box with a sound ringing off its wall. */
 export const ReverbZoneIcon = () => (

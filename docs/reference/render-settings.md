@@ -42,6 +42,7 @@ App.updateRenderSettings(settings: Partial<RenderSettings>): void
 | `occlusionCulling` | `'off' \| 'terrain' \| 'all'` | `'all'` | Skip models and foliage cells hidden behind the landscape (`'terrain'`) — a conservative CPU depth buffer, built the same frame — and, with `'all'`, everything inside an [occlusion volume](node-types.md#occlusionvolumenode--occlusionvolume) the camera cannot see. Neither ever hides something visible. Needs `frustumCulling`. |
 | `occlusionQueries` | `boolean` | `true` | Occlusion culling's second stage: GPU occlusion queries against what was actually drawn, for large or heavy models hidden behind buildings, cliffs or rocks. Results arrive a frame or two late, so only a fresh "hidden" is acted on and a camera cut forgets them. Needs `occlusionCulling` on. |
 | `lightOcclusionCulling` | `boolean` | `true` | Leave out every point and spot light whose whole reach is hidden behind what was drawn, using the GPU occlusion queries: it takes no cluster slot and no shadow map. Needs `occlusionQueries` on. |
+| `cameraOutputsPerFrame` | `number` | `2` | Pictures cameras draw into their [Render Textures](../studio/assets.md#render-textures) at most in a frame, `0`–`16`: those asked for by script first, then the longest waiting. A movie render draws every one. |
 
 **What each preset sets:**
 

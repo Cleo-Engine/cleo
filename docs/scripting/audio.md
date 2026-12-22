@@ -256,6 +256,20 @@ onStart() { Audio.mixer.snapshot('Combat', 2) }
 onUpdate() { Audio.mixer.overlay('Underwater', this.depth / 10, 0.2) }
 ```
 
+### The listener
+
+The scene is heard from its first active [Listener](../studio/audio.md#listener) node, else from the active camera.
+`Audio.listener` chooses which Listener:
+
+```ts
+Audio.listener = this.findNode('Drone ears')   // hear the scene from there
+Audio.listener = null                          // back to the first active one, else the camera
+listener.makeCurrent()                         // the same, from the node
+this.scene.audioListener                       // the Listener heard from now, or null (the camera)
+```
+
+A chosen Listener that is removed or turned off is passed over.
+
 ### The place
 
 The reverb the listener hears is the project's environment with the reverb zones that reach the listener blended over
