@@ -10,7 +10,6 @@
 //
 // Nothing is allocated, and no pass runs, in a frame with nothing marked.
 
-import { mat4 } from 'gl-matrix';
 import type { Scene } from '../../core/scene/scene';
 import type { ModelNode } from '../../core/scene/nodes/modelNode';
 import type { Submesh } from '../model';
@@ -71,7 +70,6 @@ export class ElementEdgePasses {
 
     private _buffer: Framebuffer | null = null;
     private readonly _marked: ModelNode[] = [];
-    private readonly _scratch = mat4.create();
     /** How many nodes the last frame drew edges for. */
     public drawnNodes = 0;
 
@@ -93,6 +91,9 @@ export class ElementEdgePasses {
         }
         return out;
     }
+
+    /** Its buffers of the view's size, for a view of another size to swap (render/cameraOutputs.ts). */
+    public get viewTargets(): Framebuffer[] { return this._buffer ? [this._buffer] : []; }
 
     /** Draw the marked nodes' edges over the scene colour. */
     public render(scene: Scene): void {
@@ -117,7 +118,7 @@ export class ElementEdgePasses {
                 depthStencil: DEPTH_WRITE, vertex: 'model', builtFor: model.vertexProgram, targets: 2, cullMode: 'none',
             });
             pass.setPipeline(pipeline);
-            shaders.setUniform('u_model', node.drawnTransform(this._scratch));
+            shaders.setUniform('u_model', node.vertexTransform);
             shaders.setUniform('u_edgeColor', [mark.color[0], mark.color[1], mark.color[2], mark.color[3]]);
             shaders.setUniform('u_edgeClass', [mark.kind === 'ghost' ? 1 : 0.5, 0, 0, 0]);
             shaders.setUniform('u_edgePass', [mark.kind === 'ghost' ? 2 : 1, 0, 0, 0]);

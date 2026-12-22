@@ -504,7 +504,7 @@ export class EditorOverlays {
             // armature had its outline a hundred times its size, far off.
             const drawModel = (node: ModelNode, only: readonly number[] | undefined) => {
                 const model = node.model;
-                const transform = node.drawnTransform(this._maskModelScratch);
+                const transform = model.geometry.quantizedFrame ? node.vertexTransform : node.drawnTransform(this._maskModelScratch);
                 if (!only && !node.hiddenSubmeshes) { drawWith(model.mesh, model.vertexProgram, transform); return; }
                 const ranges = drawRanges(model);
                 pipelineFor(model.vertexProgram);

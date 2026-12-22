@@ -258,6 +258,23 @@ export function modelVertexLayout(drawnBy: readonly ReflectedAttribute[],
 }
 
 /**
+ * What an Element Model batch's quantized vertex buffer is `builtFor` (Model.vertexProgram): no program's name, since no
+ * program's attributes say how it is packed. Written by elements/quantizedVertices.ts.
+ */
+export const QUANTIZED_ELEMENT_VERTEX = 'pbrElement:quantized';
+
+/** The quantized element vertex at the locations a program declares: whatever it reads as floats arrives as floats. */
+export function quantizedElementLayout(drawnBy: readonly ReflectedAttribute[]): VertexBufferLayout {
+    const attributes: VertexAttribute[] = [];
+    for (const { name, location } of drawnBy) {
+        const canonical = BY_NAME.get(name)?.name;
+        if (canonical === 'a_position') attributes.push({ name: canonical, shaderLocation: location, offset: 0, format: 'unorm16x4' });
+        else if (canonical === 'a_normal') attributes.push({ name: canonical, shaderLocation: location, offset: 8, format: 'snorm8x4' });
+    }
+    return { arrayStride: 12, stepMode: 'vertex', attributes };
+}
+
+/**
  * The tilemap chunk vertex: position.xy | uv.xy | colour.rgba | frame | shadow, 40-byte stride. Locations are fixed
  * here rather than reflected, matching the explicit `@location`s in tilemap.wgsl and tilemapLit.wgsl. `a_frame`
  * is the cell's turn (TileMesh `frameCode`) and `a_shadow` how much 2D shadows darken it (TileMeta.shadowIntensity),

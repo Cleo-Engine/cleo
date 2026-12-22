@@ -129,6 +129,8 @@ export interface ShadowCasterState {
     epoch: number;
     shaderType: string;
     cullMode: CullMode;
+    /** The vertex buffer the pipeline reads (Model.vertexProgram). */
+    builtFor: string;
     pipeline: RenderPipeline;
     skinned: boolean;
     anyCutout: boolean;
@@ -1008,7 +1010,7 @@ export class ShadowPasses {
             // A program reading the object table takes the matrix from the record; the others (skinned)
             // get u_model, only when it differs from the last draw's.
             const row = objectData ? record.row : 0;
-            const world = node.worldTransform;
+            const world = node.vertexTransform;
             if (!objectData && (!modelSet || !ShadowPasses._sameMatrix(lastModel, world))) {
                 this._shaderManager.setUniform('u_model', world);
                 lastModel.set(world);
@@ -1335,7 +1337,7 @@ export class ShadowPasses {
 
         let state = this._shadowCasterStates.get(node);
         if (!state || state.model !== model || state.material !== material || state.shaderType !== shaderType
-            || state.cullMode !== cullMode || state.epoch !== epoch) {
+            || state.cullMode !== cullMode || state.epoch !== epoch || state.builtFor !== model.vertexProgram) {
             const pipeline = this._pipelines.get(shaderType, SHADOW_PROGRAMS[shaderType], {
                 cullMode,
                 depthStencil: ShadowPasses.shadowDepthFor(cullMode),
@@ -1349,7 +1351,7 @@ export class ShadowPasses {
                 target: this.shadowCascadeFBO.renderTarget,
             });
             state = { model, material, epoch, shaderType, cullMode, pipeline, skinned, anyCutout, wholeBuffer,
-                      tintAny: false, tintAll: false, receiverPipeline: null, id: this._sys.modelDraw.objectId(node), key: 0, pipelineId: this._sys.modelDraw.objectId(pipeline),
+                      builtFor: model.vertexProgram, tintAny: false, tintAll: false, receiverPipeline: null, id: this._sys.modelDraw.objectId(node), key: 0, pipelineId: this._sys.modelDraw.objectId(pipeline),
                       reach: 0, reachKey: -1, reachX: NaN, reachY: NaN, reachZ: NaN, reachR: NaN };
             this._shadowCasterStates.set(node, state);
         }

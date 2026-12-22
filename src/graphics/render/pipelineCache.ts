@@ -5,7 +5,7 @@ import type { ShaderResource, BlendState, DepthStencilState, CullMode, Primitive
 import type { RenderPipeline, RenderTarget, ShaderModule } from '../rhi/resources';
 import type { RenderPipelineDescriptor } from '../rhi/device';
 import type { ShaderProgramDescriptor } from '../rhi/shaderProgram';
-import { modelVertexLayout, instanceMatrixLayout, boneLayouts, lightmapUvLayout, elementStateLayout, screenQuadLayout, TILE_VERTEX_LAYOUT, morphLayouts } from '../rhi/vertexLayouts';
+import { modelVertexLayout, instanceMatrixLayout, boneLayouts, lightmapUvLayout, elementStateLayout, screenQuadLayout, TILE_VERTEX_LAYOUT, morphLayouts, quantizedElementLayout, QUANTIZED_ELEMENT_VERTEX } from '../rhi/vertexLayouts';
 import { ShaderManager } from '../systems/shaderManager';
 import { EXTRA_LOGICAL_NAMES, type ShadowFilter } from '../programVariants';
 import { serializeRecipe, recordStall, shaderOptimizerStats } from '../shaderOptimizer';
@@ -601,7 +601,7 @@ export class PipelineCache {
         // Offsets and stride come from the program the BUFFER was written for, locations from the one
         // about to draw it — `initializeModel` packs every vertex, skinned included, to its material
         // program's attributes. `builtFor: null` has no correct caller today.
-        const model = modelVertexLayout(attributes,
+        const model = builtFor === QUANTIZED_ELEMENT_VERTEX ? quantizedElementLayout(attributes) : modelVertexLayout(attributes,
             builtFor ? this._shaderManager.getShader(builtFor).attributes : null);
         if (shape === 'model+skin') {
             // Slots 3 (and the velocity programs' 4): the morph results, bound for every animated mesh (zeros

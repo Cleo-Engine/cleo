@@ -15,6 +15,7 @@ import { elementAlignment, parseElementGeoref, type ElementAlignment, type Eleme
 import { groupRangesBy, windWithNormals, type IndexBlock } from "../../../elements/batchIndices";
 import type { Submesh } from "../../../graphics/model";
 import { shareElementProperties } from "../../../elements/elementProperties";
+import { QUANTIZED_VERTEX_BYTES, quantizedFrameOf } from "../../../elements/quantizedVertices";
 
 /** The prefix of the child nodes an Element Model draws its batches with: never saved, never in the tree. */
 export const ELEMENT_CHUNK_PREFIX = '__element_chunk__';
@@ -769,6 +770,9 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         const geometry = { positions: g.positions, normals: g.normals, indices: indicesCopy ?? g.indices, noTangents: true };
         const model = Model.parse({ ...modelJson, material: baseJson, geometry, geometryKey });
         model.geometry.zeroAttributes = ELEMENT_ZERO_ATTRIBUTES;
+        // Twelve bytes a vertex on the GPU where its box is small enough for them to hold half a millimetre.
+        const box = model.geometry.boundingBox;
+        model.geometry.quantizedFrame = quantizedFrameOf(box.min, box.max);
         windWithNormals(model.geometry.positions, model.geometry.normals, model.geometry.indices);
         // Each element type's triangles together, so a material per type is a range each (vertices do not move).
         const grouped = groupRangesBy(model.geometry.indices, decodeRanges(rangesData), e => this._typeGroupOfElement(e));
@@ -841,8 +845,8 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
     }
 
     /**
-     * What its batches hold on the GPU, in bytes: each batch's vertices as its program packs them (its position and
-     * normal: Model.vertexProgram), its indices (16-bit where they fit, as Mesh writes them) and its element states. The
+     * What its batches hold on the GPU, in bytes: each batch's vertices as they are packed (its position and
+     * normal, quantized or in floats: Model.vertexProgram), its indices (16-bit where they fit, as Mesh writes them) and its element states. The
      * renderer's own estimate (render/stats.ts) leaves vertex buffers out; the scale tools report this.
      */
     public get gpuBytes(): number {
@@ -850,7 +854,7 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         for (const c of this._elementChunks) {
             const g = c.model.geometry;
             const attributes = c.node.vertexAttributes.length ? c.node.vertexAttributes : ELEMENT_GEOMETRY_ATTRIBUTES;
-            bytes += g.vertexCount * g.packedFloats(attributes) * 4;
+            bytes += g.vertexCount * (g.quantizedFrame ? QUANTIZED_VERTEX_BYTES : g.packedFloats(attributes) * 4);
             bytes += g.indices.length * (g.vertexCount <= 0xffff ? 2 : 4);
             bytes += c.states.bytes.byteLength;
         }

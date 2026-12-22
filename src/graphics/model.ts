@@ -6,6 +6,7 @@ import type { ImportTransform } from './utils/gltfLoader';
 import type { AnimatedModel } from '../animation/animatedModel';
 import { Logger } from '../core/logger';
 import { SharedGeometry } from './sharedGeometry';
+import { QUANTIZED_ELEMENT_VERTEX } from './rhi/vertexLayouts';
 
 interface FromPathptions {
     filePaths: string[];
@@ -134,10 +135,12 @@ export class Model {
     /**
      * The program its vertex buffer is written for: what `ModelNode.initializeModel` packs it to, and every pass that
      * draws it names as the buffer's (`builtFor`), whichever program draws. Its material's, except an Element Model
-     * batch's: the element programs' vertex, its position and normal alone (24 bytes where the PBR vertex is 56).
+     * batch's: the element programs' vertex, its position and normal alone (24 bytes where the PBR vertex is 56), or
+     * those quantized (12: Geometry.quantizedFrame), which is a layout's name and not a program's.
      */
     public get vertexProgram(): string {
-        return this.elementDraw ? ELEMENT_VERTEX_PROGRAM : this.material.type;
+        if (!this.elementDraw) return this.material.type;
+        return this._geometry.quantizedFrame ? QUANTIZED_ELEMENT_VERTEX : ELEMENT_VERTEX_PROGRAM;
     }
 
     constructor(geometry: Geometry, material: Material | Material[], submeshes: Submesh[] = []) {

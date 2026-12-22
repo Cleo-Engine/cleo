@@ -4,7 +4,12 @@
 // (`colors`), and the element programs draw it from its vertices' look (graphics/elementStates.ts). Only how
 // see-through a piece is still splits batches — glass draws in its own pass, with the batch material's opacity.
 //
+// A batch is also no wider than its vertices can be quantized over (quantizedVertices.ts), except one of the pieces that
+// are wider themselves: those are batched apart, so one long rail does not cost its neighbours their precision.
+//
 // Pure: no engine, no GL. Used by the IFC import (Studio, and a bound element model read at runtime) and by tests.
+
+import { MAX_QUANTIZED_EXTENT } from './quantizedVertices';
 
 /** One piece of an element: its triangles in model space (metres, Y up), and the colour its source gives it. */
 export interface ElementPiece {
@@ -38,10 +43,14 @@ export interface BatchOptions {
     maxVertices?: number;
     /** Elements a batch holds at most. Default 65 536. */
     maxElements?: number;
+    /** The widest a batch is, in metres, of pieces no wider themselves. Default MAX_QUANTIZED_EXTENT. */
+    maxExtent?: number;
 }
 
 /** A piece placed for batching; `piece` is let go of once its batch holds a copy. */
-interface Placed { piece: ElementPiece | null; element: number; color: number; cx: number; cy: number; cz: number; vertices: number }
+interface Placed { piece: ElementPiece | null; element: number; color: number; cx: number; cy: number; cz: number; box: Box; vertices: number }
+/** x0, y0, z0, x1, y1, z1. */
+type Box = readonly [number, number, number, number, number, number];
 
 /** A piece's colour as four bytes in memory order (r, g, b, a), one little-endian word. */
 export function packColor(c: readonly number[]): number {
@@ -123,6 +132,7 @@ export function batchElements(pieces: readonly ElementPiece[], options: BatchOpt
 export class ElementBatcher {
     private readonly maxVertices: number;
     private readonly maxElements: number;
+    private readonly maxExtent: number;
     private groups = new Map<number, Placed[]>();
     private _pieces = 0;
     private _vertices = 0;
@@ -130,6 +140,7 @@ export class ElementBatcher {
     constructor(options: BatchOptions = {}) {
         this.maxVertices = Math.max(1, options.maxVertices ?? 262_144);
         this.maxElements = Math.max(1, options.maxElements ?? 65_536);
+        this.maxExtent = options.maxExtent ?? MAX_QUANTIZED_EXTENT;
     }
 
     /** Pieces and vertices taken so far. */
@@ -152,10 +163,13 @@ export class ElementBatcher {
             if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1];
             if (p[i + 2] < z0) z0 = p[i + 2]; if (p[i + 2] > z1) z1 = p[i + 2];
         }
-        const key = glassClass(piece.color[3]);
+        // See-through ones by opacity; the ones too wide to share a batch's quantized box, apart (the odd keys).
+        const wide = Math.max(x1 - x0, y1 - y0, z1 - z0) > this.maxExtent;
+        const key = glassClass(piece.color[3]) * 2 + (wide ? 1 : 0);
         let group = this.groups.get(key);
         if (!group) this.groups.set(key, group = []);
-        group.push({ piece, element: piece.element, color: packColor(piece.color), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, cz: (z0 + z1) / 2, vertices: n });
+        group.push({ piece, element: piece.element, color: packColor(piece.color), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, cz: (z0 + z1) / 2,
+                     box: [x0, y0, z0, x1, y1, z1], vertices: n });
         this._pieces++;
         this._vertices += n;
     }
@@ -169,17 +183,23 @@ export class ElementBatcher {
         for (const key of [...groups.keys()].sort((a, b) => a - b)) {
             const group = groups.get(key)!;
             groups.delete(key);
-            split(group, this.maxVertices, this.maxElements, out);
+            split(group, this.maxVertices, this.maxElements, key % 2 ? Infinity : this.maxExtent, out);
         }
         return out;
     }
 }
 
-function split(placed: Placed[], maxVertices: number, maxElements: number, out: ElementBatch[]): void {
+function split(placed: Placed[], maxVertices: number, maxElements: number, maxExtent: number, out: ElementBatch[]): void {
     let vertices = 0;
     const elements = new Set<number>();
-    for (const p of placed) { vertices += p.vertices; elements.add(p.element); }
-    if (placed.length <= 1 || (vertices <= maxVertices && elements.size <= maxElements)) { out.push(build(placed)); return; }
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const p of placed) {
+        vertices += p.vertices;
+        elements.add(p.element);
+        for (let a = 0; a < 3; a++) { if (p.box[a] < lo[a]) lo[a] = p.box[a]; if (p.box[a + 3] > hi[a]) hi[a] = p.box[a + 3]; }
+    }
+    const extent = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+    if (placed.length <= 1 || (vertices <= maxVertices && elements.size <= maxElements && extent <= maxExtent)) { out.push(build(placed)); return; }
     // Along the longest side of the pieces' centres, at the median: two halves of about the same size.
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     for (const p of placed) {
@@ -196,8 +216,8 @@ function split(placed: Placed[], maxVertices: number, maxElements: number, out: 
     while (at < placed.length - 1 && half + placed[at].vertices <= vertices / 2) half += placed[at++].vertices;
     at = Math.max(1, at);
     const rest = placed.splice(at);
-    split(placed, maxVertices, maxElements, out);
-    split(rest, maxVertices, maxElements, out);
+    split(placed, maxVertices, maxElements, maxExtent, out);
+    split(rest, maxVertices, maxElements, maxExtent, out);
 }
 
 function build(placed: Placed[]): ElementBatch {

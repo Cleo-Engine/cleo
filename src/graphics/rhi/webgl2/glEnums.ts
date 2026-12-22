@@ -241,6 +241,8 @@ const VERTEX_FORMAT: Readonly<Record<VertexFormat, GlVertexFormat>> = {
     'float32x4': { size: 4, type: GL.FLOAT,          normalized: false, integer: false },
     'uint8x4':   { size: 4, type: GL.UNSIGNED_BYTE,  normalized: false, integer: true  },
     'unorm8x4':  { size: 4, type: GL.UNSIGNED_BYTE,  normalized: true,  integer: false },
+    'snorm8x4':  { size: 4, type: GL.BYTE,           normalized: true,  integer: false },
+    'unorm16x4': { size: 4, type: GL.UNSIGNED_SHORT, normalized: true,  integer: false },
     'uint16x2':  { size: 2, type: GL.UNSIGNED_SHORT, normalized: false, integer: true  },
     'uint16x4':  { size: 4, type: GL.UNSIGNED_SHORT, normalized: false, integer: true  },
     'sint32':    { size: 1, type: GL.INT,            normalized: false, integer: true  },

@@ -220,7 +220,7 @@ export class TemporalPasses {
         if (node.isTerrainChunk) return !!node.parent && this._landscapeHistory.moved(node.parent, this._view.frameIndex);
         const prev = this._prevXform.get(node);
         if (prev === undefined || prev.frame !== this._view.frameIndex - 1) return false;
-        if (!mat4.exactEquals(prev.world, node.worldTransform)) return true;
+        if (!mat4.exactEquals(prev.world, node.vertexTransform)) return true;
         // A morph result written this frame (its last frame's buffer differs) moves vertices too: a talking face.
         const mesh = node.model.mesh;
         if (mesh.morphBuffer && mesh.prevMorphBuffer !== mesh.morphBuffer) return true;
@@ -295,7 +295,7 @@ export class TemporalPasses {
                 entry = { world: mat4.create(), bones: null, boneCount: 0, frame: this._view.frameIndex };
                 this._prevXform.set(node, entry);
             }
-            mat4.copy(entry.world, node.worldTransform);
+            mat4.copy(entry.world, node.vertexTransform);
             entry.frame = this._view.frameIndex;
 
             const skin = TemporalPasses._skinOf(node);
@@ -617,7 +617,7 @@ export class TemporalPasses {
                 mat4.multiply(this._vmViewProj, vmProj, this._view.camera.viewMatrix);
                 mat4.copy(this._uvVmViewProjScratch, this._projection.uvProducing(this._vmViewProj));
             }
-            this._shaderManager.setUniform('u_model', node.worldTransform);
+            this._shaderManager.setUniform('u_model', node.vertexTransform);
             this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
             this._shaderManager.setUniform('u_projection', vm
                 ? this._projection.viewmodelProjection(this._view.camera, TemporalPasses.VIEWMODEL_VELOCITY_NUDGE)
@@ -630,7 +630,7 @@ export class TemporalPasses {
             this._shaderManager.setUniform('u_uvPrevViewProj',
                 vm ? this._uvVmViewProjScratch : mode === 'objectOnly' ? this._uvViewProjScratch : this._uvPrevViewProjScratch);
             // No usable history means no motion: previous == current, and the object writes zeros.
-            this._shaderManager.setUniform('u_prevModel', vm ? node.worldTransform : prevWorld ?? node.worldTransform);
+            this._shaderManager.setUniform('u_prevModel', vm ? node.vertexTransform : prevWorld ?? node.vertexTransform);
             // A motion-blur opt-out, and only that. The velocity written is still the true one, so TAA
             // can reproject the object rather than ghost it — see `encodeVelocity`.
             this._shaderManager.setUniform('u_noBlur', mode === 'none' ? 1 : 0);

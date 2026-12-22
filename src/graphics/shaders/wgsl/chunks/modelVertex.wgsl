@@ -85,6 +85,12 @@ fn vs_main(
     let bitangent = vec3<f32>(0.0);
 #endif
     fillVarying(&out, model, position, texCoord, normal, tangent, bitangent);
+#if CLEO_ELEMENT
+    // A batch's vertices start at its own corner when they are quantized (elements/quantizedVertices.ts): measured from
+    // the model's origin again, so a projected texture runs on from one batch to the next. Zero for one of floats.
+    out.objPos = (position + objectVertexOrigin(objectIndex))
+               * vec3<f32>(length(model[0].xyz), length(model[1].xyz), length(model[2].xyz));
+#endif
 #if CLEO_LIGHTMAP_UV
     let lightmap = objectLightmap(objectIndex);
     out.lightmapUv = vec3<f32>(texCoord1 * lightmap.xy + lightmap.zw, objectLightmapLayer(objectIndex));

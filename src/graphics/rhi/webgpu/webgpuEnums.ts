@@ -209,6 +209,8 @@ const VERTEX_FORMAT: Readonly<Record<VertexFormat, GPUVertexFormat>> = {
     'float32x4': 'float32x4',
     'uint8x4': 'uint8x4',
     'unorm8x4': 'unorm8x4',
+    'snorm8x4': 'snorm8x4',
+    'unorm16x4': 'unorm16x4',
     'uint16x2': 'uint16x2',
     'uint16x4': 'uint16x4',
     'sint32': 'sint32',

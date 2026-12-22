@@ -305,18 +305,18 @@ export interface ShaderResource {
     readonly glslName: string;
 }
 
-/** Vertex attribute formats. The engine's own layouts are float32 throughout, bone indices included. */
+/** Vertex attribute formats. The engine's own layouts are 32-bit throughout, an Element Model batch's (12 bytes) aside. */
 export type VertexFormat =
     | 'float32' | 'float32x2' | 'float32x3' | 'float32x4'
-    | 'uint8x4' | 'unorm8x4'
-    | 'uint16x2' | 'uint16x4'
+    | 'uint8x4' | 'unorm8x4' | 'snorm8x4'
+    | 'uint16x2' | 'uint16x4' | 'unorm16x4'
     | 'sint32' | 'sint32x2' | 'sint32x3' | 'sint32x4'
     | 'uint32' | 'uint32x2' | 'uint32x3' | 'uint32x4';
 
 const VERTEX_FORMAT_SIZE: Readonly<Record<VertexFormat, number>> = {
     'float32': 4, 'float32x2': 8, 'float32x3': 12, 'float32x4': 16,
-    'uint8x4': 4, 'unorm8x4': 4,
-    'uint16x2': 4, 'uint16x4': 8,
+    'uint8x4': 4, 'unorm8x4': 4, 'snorm8x4': 4,
+    'uint16x2': 4, 'uint16x4': 8, 'unorm16x4': 8,
     'sint32': 4, 'sint32x2': 8, 'sint32x3': 12, 'sint32x4': 16,
     'uint32': 4, 'uint32x2': 8, 'uint32x3': 12, 'uint32x4': 16,
 };

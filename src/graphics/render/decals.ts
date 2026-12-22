@@ -299,7 +299,7 @@ export class DecalPasses {
                     boundGeneration = objects.generation;
                 }
             } else {
-                this._shaderManager.setUniform('u_model', node.worldTransform);
+                this._shaderManager.setUniform('u_model', node.vertexTransform);
             }
             // The submeshes that opt out, or the whole buffer when it has none.
             if (!model.hasSubmeshes) this._passes.recordDraw(pass, model.mesh, 0, 0, -1, row);

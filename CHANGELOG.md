@@ -54,6 +54,12 @@ Sections written before that are generated commit lists.
   was written for (`Model.vertexProgram`). The six example models take 59 MB of GPU buffers instead of 119 MB; a hundred
   thousand synthetic elements as large as real ones 650 MB instead of 1.13 GB, and draw a third faster (16.7 ms where
   they took 25, 50 ms in X-ray where they took 67). Every view looks as it did, on WebGPU and WebGL 2.
+- **An Element Model's vertex is 12 bytes on the GPU, half of that again.** A batch's positions are uploaded as 16 bits
+  across its box and its normals as 8, a step of a millimetre or less, and elements are batched into boxes of at most
+  64 m so that they fit; an element wider than that keeps 32-bit floats. Measuring and picking read the 32-bit
+  positions, as before. A hospital's ductwork and pipes (19,670 elements, 4.8M vertices) take 108 MB of GPU buffers
+  instead of 166 MB, and the six example models 49 MB instead of 59 MB: some of their batches, made by an earlier
+  import, are wider than 64 m, and importing the IFC file again fits them too.
 - **An imported element's duplicate vertices are made one.** Some readers hand an element over with every triangle's
   corners its own; the import welds exact duplicates (the same position and normal) within each element: 2 to 37% fewer
   vertices in the six example models, the Digital Hub's 37%.

@@ -29,6 +29,9 @@ fn objectParams(i: u32) -> vec4<f32> { return objectTexel((i << OBJECT_RECORD_SH
 /** A Basic material's UV transform: (scale.xy, offset.xy). (1, 1, 0, 0) for every other material. */
 fn objectUvTransform(i: u32) -> vec4<f32> { return objectTexel((i << OBJECT_RECORD_SHIFT) + 5u); }
 
+/** Where an Element Model batch's vertices start, in vertex units: t5 again, which its material has no use for. */
+fn objectVertexOrigin(i: u32) -> vec3<f32> { return objectTexel((i << OBJECT_RECORD_SHIFT) + 5u).xyz; }
+
 /** A sprite's (tint r, g, b as authored in sRGB, opacity): objectData.ts `packSpriteRecord`. Zero for a model. */
 fn objectSpriteLook(i: u32) -> vec4<f32> { return objectTexel((i << OBJECT_RECORD_SHIFT) + 6u); }
 

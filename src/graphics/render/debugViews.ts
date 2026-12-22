@@ -117,7 +117,7 @@ export class DebugViews {
                 cullMode: 'none', vertex: 'model', builtFor: node.model.vertexProgram,
             });
             pass.setPipeline(pipeline);
-            this._shaderManager.setUniform('u_model', node.worldTransform);
+            this._shaderManager.setUniform('u_model', node.vertexTransform);
             this._passes.recordDraw(pass, node.model.mesh, 0, 0);
         }
 

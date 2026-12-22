@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { quantizeVertices } from '../src/elements/quantizedVertices';
 import './helpers/features';
 import { setGLContext } from '../src/graphics/rhi/webgl2/glContext';
 import { WebGL2Device } from '../src/graphics/rhi/webgl2/webgl2Device';
@@ -285,8 +286,12 @@ describe('an Element Model', () => {
         expect(g.tangents.length).toBe(0);
         expect(g.bitangents.length).toBe(0);
         // Its buffer is written for the element programs' vertex, which every pass drawing it names (Model.vertexProgram).
-        expect(a.vertexProgram).toBe('pbrElement');
-        expect(ghost.vertexProgram).toBe('pbrElement');
+        expect(a.vertexProgram).toBe('pbrElement:quantized');
+        expect(ghost.vertexProgram).toBe('pbrElement:quantized');
+        // One too wide for 16 bits to hold half a millimetre keeps its floats.
+        const wide = building(undefined, m => { m.geometry.positions[0] = -80; }).node;
+        expect(chunkModels(wide)[0].geometry.quantizedFrame).toBeNull();
+        expect(chunkModels(wide)[0].vertexProgram).toBe('pbrElement');
         expect(g.packedFloats(['position', 'normal'])).toBe(6);
         // An element program from an older shader library still declares a uv and a tangent frame: zeros fill their place.
         expect(g.getData(['position', 'normal', 'uv', 'tangent', 'bitangent']).length).toBe(g.vertexCount * 14);
@@ -297,10 +302,27 @@ describe('an Element Model', () => {
 
     it('says what its batches hold on the GPU: their position and normal, indices and element states', () => {
         const { node } = building();
-        // Two batches of 12 and 6 vertices, one triangle an element: a position and a normal are 6 floats a vertex,
+        // Two batches of 12 and 6 vertices, one triangle an element: a quantized position and normal are 12 bytes a vertex,
         // 16-bit indices, 4 bytes of element state a vertex.
-        const batchBytes = (vertices: number) => vertices * 6 * 4 + vertices * 2 + vertices * 4;
+        const batchBytes = (vertices: number) => vertices * 12 + vertices * 2 + vertices * 4;
         expect(node.gpuBytes).toBe(batchBytes(12) + batchBytes(6));
+    });
+
+    it('carries its quantized vertices where its floats are: the matrix its draws are given undoes them', () => {
+        const { scene, node } = building();
+        node.setPosition([100, 5, -30]); node.setScale([2, 2, 2]);
+        scene.root.updateTransforms();
+        const batch = chunkNodes(node)[1] as ModelNode, g = batch.model.geometry;
+        const words = new Uint16Array(quantizeVertices(g.positions, g.normals, g.quantizedFrame!).buffer);
+        for (let v = 0; v < g.vertexCount; v++) {
+            const want = vec3.transformMat4(vec3.create(), g.positions.subarray(v * 3, v * 3 + 3) as any, batch.worldTransform);
+            const got = vec3.transformMat4(vec3.create(), [words[v * 6] / 65535, words[v * 6 + 1] / 65535, words[v * 6 + 2] / 65535], batch.vertexTransform);
+            expect(vec3.distance(want, got)).toBeLessThan(1e-3);
+        }
+        // What is on the CPU (a pick, its box) is in the arrays' own space, which this leaves alone.
+        expect(batch.vertexTransform).not.toEqual(batch.worldTransform);
+        g.quantizedFrame = null;
+        expect(batch.vertexTransform).toBe(batch.worldTransform);
     });
 });
 

@@ -2,7 +2,8 @@ import { AnimatedModel, type Skin } from "../../../animation/animatedModel";
 import { MorphState, MorphWeights } from "../../../animation/morphState";
 import { morphBoundsGrowth } from "../../../animation/morphTargets";
 import { AnimationMapping, AnimationStateMachine, Animator } from "../../../animation/animator";
-import { Model, submeshOfTriangle, type Submesh } from "../../../graphics/model";
+import { ELEMENT_VERTEX_PROGRAM, Model, submeshOfTriangle, type Submesh } from "../../../graphics/model";
+import { quantizeVertices } from "../../../elements/quantizedVertices";
 import type { Mesh } from "../../../graphics/mesh";
 import { drawRanges, rangeBounds } from "../../../graphics/modelSplit";
 import { ShaderManager } from "../../../graphics/systems/shaderManager";
@@ -148,21 +149,27 @@ export class ModelNode extends Node implements BoundAssetTarget {
 
     public initializeModel(): void {
         // The program the buffer is written for (Model.vertexProgram): its material's, or an Element Model batch's own.
-        const shader = ShaderManager.Instance.getShader(this._model.vertexProgram);
+        const element = this._model.elementDraw !== null;
+        const shader = ShaderManager.Instance.getShader(element ? ELEMENT_VERTEX_PROGRAM : this._model.vertexProgram);
         // Extracted rather than inline so the packing rule has one home: the stride is not constant —
         // a position-and-uv program packs to 20 bytes and a full PBR one to 56.
         const attributes = geometryAttributesFor(shader.attributes);
 
         const geometry = this._model.geometry;
         this._vertexAttributes = attributes;
+        // A shader library from before whose element programs ask for more than a quantized vertex holds: floats, with
+        // zeros where it has none (Geometry.zeroAttributes).
+        if (attributes.some(a => a !== 'position' && a !== 'normal')) geometry.quantizedFrame = null;
+        const frame = geometry.quantizedFrame;
         const upload = (mesh: Mesh) => {
-            mesh.create(geometry.getData(attributes), geometry.vertexCount, geometry.indices);
+            mesh.create(frame ? quantizeVertices(geometry.positions, geometry.normals, frame) : geometry.getData(attributes),
+                        geometry.vertexCount, geometry.indices);
             // The lightmap uvs in a buffer of their own (Mesh.lightmapBuffer): read by the static G-buffer only.
             mesh.setLightmapUVs(geometry.hasLightmapUVs ? geometry.lightmapUVs : null);
         };
         // A shared geometry (SharedGeometry) is uploaded once per vertex layout, by the first model to draw it.
         const model = this._model;
-        if (!(model instanceof Model && model.bindSharedMesh(attributes.join(','), upload))) upload(model.mesh);
+        if (!(model instanceof Model && model.bindSharedMesh(frame ? 'quantized' : attributes.join(','), upload))) upload(model.mesh);
         this._initialized = true;
         this._initializedType = this._model.material.type;
         this._initializedGeometry = this._model.geometryVersion;
@@ -494,12 +501,29 @@ export class ModelNode extends Node implements BoundAssetTarget {
         return (triangle: number) => !hidden.has(submeshOfTriangle(ranges, triangle));
     }
 
+    private _vertexTransform: mat4 | null = null;
+
+    /**
+     * The model matrix a draw of this node's mesh is given: the world matrix, and for a mesh whose vertices are uploaded
+     * quantized (Geometry.quantizedFrame) the world matrix with where they lie folded in. Every pass that draws a
+     * model's buffer uses it; anything on the CPU, whose positions are never quantized, uses {@link worldTransform}.
+     * Worked out at each read, into a matrix of the node's own: copy it to keep it.
+     */
+    public get vertexTransform(): mat4 {
+        const frame = this._model.geometry.quantizedFrame;
+        if (!frame) return this.worldTransform;
+        const out = this._vertexTransform ??= mat4.create();
+        mat4.translate(out, this.worldTransform, frame.origin as [number, number, number]);
+        return mat4.scale(out, out, [frame.size, frame.size, frame.size]);
+    }
+
     /**
      * The transform the GPU carries this model's raw vertices by: the world matrix, and for a skinned model the
      * skin's matrix as the animator holds it -- that of the joint carrying most of the mesh
      * ({@link AnimatedModel.restJoint}; at rest every joint a vertex follows holds the same one, an unweighted
      * root need not). Exact for a static model and for a skinned one at rest or unposed -- the pose a model tab
-     * shows -- and a rigid approximation of a posed one.
+     * shows -- and a rigid approximation of a posed one. In the units of the geometry's own arrays: what a pass gives a
+     * draw is {@link vertexTransform}.
      */
     public drawnTransform(out: mat4 = mat4.create()): mat4 {
         const model = this._model;

@@ -97,9 +97,24 @@ export class ModelDraw {
      */
     public rowForNode(node: ModelNode): number {
         const palette = this._paletteOf(node);
-        return this._objects.rowFor(node, node.worldTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette,
-                                    1, 1, 0, 0, BakedOcclusion.get(node));
+        const t = this._vertexSpaceOf(node);
+        return this._objects.rowFor(node, node.vertexTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette,
+                                    t[0], t[1], t[2], t[3], BakedOcclusion.get(node));
     }
+
+    /**
+     * What a record's t5 holds for `node`: a Basic material's UV transform, which a model leaves at one repeat, or for an
+     * Element Model batch where its vertices' space starts, in vertex units (modelVertex.wgsl adds it before the
+     * object-space projection, so a texture runs on from batch to batch): zero for one drawn from floats.
+     */
+    private _vertexSpaceOf(node: ModelNode): readonly number[] {
+        if (!node.model.elementDraw) return ModelDraw._ONE_REPEAT;
+        const frame = node.model.geometry.quantizedFrame, out = this._vertexSpace;
+        for (let i = 0; i < 3; i++) out[i] = frame ? frame.origin[i] / frame.size : 0;
+        return out;
+    }
+    private static readonly _ONE_REPEAT: readonly number[] = [1, 1, 0, 0];
+    private readonly _vertexSpace = [0, 0, 0, 0];
 
     /** A skinned node's bone palette in the table (its first texel), 0 for a static one. */
     private _paletteOf(node: ModelNode): number {
@@ -152,8 +167,9 @@ export class ModelDraw {
     /** `node`'s record, appended if needed but NOT uploaded — see {@link flushRows}. */
     public ensureRow(node: ModelNode): number {
         const palette = this._paletteOf(node);
-        return this._objects.ensure(node, node.worldTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette,
-                                    1, 1, 0, 0, BakedOcclusion.get(node));
+        const t = this._vertexSpaceOf(node);
+        return this._objects.ensure(node, node.vertexTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette,
+                                    t[0], t[1], t[2], t[3], BakedOcclusion.get(node));
     }
 
     /** Upload the records {@link ensureRow} appended. */
@@ -302,7 +318,7 @@ export class ModelDraw {
             : node.viewmodel && !this._view.cubeFace
                 ? this._projection.viewmodelProjection(this._view.camera)
                 : this._projection.rasterProjection(this._view.camera.projectionMatrix));
-        if (declares.model) this._shaderManager.setUniform('u_model', node.worldTransform);
+        if (declares.model) this._shaderManager.setUniform('u_model', node.vertexTransform);
         // A model shows its whole texture: the Basic family's UV transform is a sprite-sheet tile, and
         // a uniform keeps the last sprite's. This used to be written only in the forward pass, and only
         // where `hasUniform` saw it — which on WebGL2 never saw a block member — so a Basic model there,

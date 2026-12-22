@@ -1,5 +1,6 @@
 import { vec3 } from "gl-matrix";
 import { BVH } from "./bvh";
+import type { QuantizedFrame } from "../elements/quantizedVertices";
 import { add3, cross3, dot3, normalize3, scale3, sub3 } from "./math";
 // A leaf: decoding an image needs nothing else from graphics (see imageLoad.ts).
 import { imageToArray } from "../graphics/imageLoad";
@@ -296,6 +297,13 @@ export class Geometry {
      * other geometry: an absent attribute is left out.
      */
     public zeroAttributes: ReadonlySet<string> = NO_ATTRIBUTES;
+
+    /**
+     * Set on an Element Model batch whose vertices are uploaded quantized (elements/quantizedVertices.ts): where they
+     * lie. The arrays here stay floats in model space; only the GPU's copy is in this frame, and a draw carries it by
+     * ModelNode.vertexTransform. Null for every other geometry.
+     */
+    public quantizedFrame: QuantizedFrame | null = null;
 
     /** Floats a vertex takes in {@link getData}'s array for `attributes`: those asked for and present, as it packs them. */
     public packedFloats(attributes: readonly string[]): number {
