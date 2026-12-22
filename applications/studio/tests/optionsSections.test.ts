@@ -33,12 +33,13 @@ describe('Options sections', () => {
       }
   })
 
-  it('show Embedding as a part of Publishing, which the publish window shows too', () => {
+  it('show Embedding as a part of Publishing, which the publish window shows for a web publish only', () => {
     expect(sectionsOf('ProjectOptionsPanel.tsx').find(s => s.value === 'publish'))
       .toEqual({ value: 'publish', label: 'Publishing', doc: 'studio/options#publishing' })
-    expect(read('features', 'options', 'PublishingOptions.tsx')).toMatch(/<SplashOptions projectName=\{name\} \/>\s+<EmbedOptions \/>/)
+    expect(read('features', 'options', 'PublishingOptions.tsx')).toMatch(/<SplashOptions projectName=\{name\} \/>\s+\{\(!target \|\| target === 'web'\) && <EmbedOptions \/>\}/)
     expect(read('features', 'options', 'EmbedOptions.tsx')).not.toContain('OptionsPageBody')
-    expect(read('features', 'publish', 'PublishSettingsModal.tsx')).toContain("<DocScope page='studio/options' section='publishing'>")
+    expect(read('features', 'options', 'ProjectOptionsPanel.tsx')).toContain('render: () => <PublishingOptions />')
+    expect(read('features', 'publish', 'PublishSettingsModal.tsx')).toMatch(/<DocScope page='studio\/options' section='publishing'>\s+<PublishingOptions target=\{target\} \/>/)
   })
 
   it('keep each panel\'s page-store key, so setOptionsPage still brings a section up', () => {

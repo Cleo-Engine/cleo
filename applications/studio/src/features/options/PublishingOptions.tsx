@@ -15,9 +15,11 @@ import { useAssetLibrary } from '../AssetLibraryContext'
 import AppIdentityRows from './AppIdentityRows'
 import SplashOptions from './SplashOptions'
 import EmbedOptions from './EmbedOptions'
+import type { PublishTarget } from '../publish/publishChecks'
 
 // Options ▸ Project ▸ Publishing, on its own so the publish window (publish/PublishSettingsModal.tsx) shows the same
-// page the Options panel does: one set of controls over the one project settings store.
+// page the Options panel does: one set of controls over the one project settings store. For a desktop publish the window
+// leaves Embedding out, which only a web application has a use for.
 
 /** The project's name, as the project record has it (machine-local metadata, not project storage). */
 export function useProjectName(): string {
@@ -35,9 +37,10 @@ export function useProjectName(): string {
 /**
  * Options ▸ Project ▸ Publishing: everything a publish (web, desktop, desktop installer) makes the application from
  * that is not its content. The scene it starts in and the scenes it carries; the graphics API and the physics it runs
- * on; how its window and its installer present it; whether a web page may embed it and drive it.
+ * on; how its window and its installer present it; whether a web page may embed it and drive it. `target` is what the
+ * publish window is about to publish; without one (the Options panel) every section shows.
  */
-export default function PublishingOptions() {
+export default function PublishingOptions({ target }: { target?: PublishTarget }) {
   const { sceneList, mainSceneId, setMainScene, projectSettings, setProjectSettings, instance } = useCleoEngine()
   const { templates } = useAssetLibrary()
   const autoloads = projectSettings.autoloads ?? []
@@ -187,7 +190,7 @@ export default function PublishingOptions() {
 
       <SplashOptions projectName={name} />
 
-      <EmbedOptions />
+      {(!target || target === 'web') && <EmbedOptions />}
 
       <Button size='sm' variant='ghost' onClick={() => setWindow({ ...d })}>
         Reset publish options

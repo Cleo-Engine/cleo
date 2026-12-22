@@ -330,7 +330,8 @@ describe('desktop updater: what the installers must keep', () => {
     expect(PKG.devDependencies['electron-builder']).toBeUndefined();
     expect(PKG.scripts.dist).toContain('ALLOW_ELECTRON_BUILDER_AS_PRODUCTION_DEPENDENCY=true');
     expect(build.asarUnpack).toContain('node_modules/**');
-    expect(MAIN).toMatch(/app\.asar\.unpacked', 'node_modules', 'electron-builder'/);
+    expect(MAIN).toMatch(/app\.asar\.unpacked', 'node_modules', name\)/);
+    expect(MAIN).toContain("loadBuildModule('electron-builder')");
     // electron is a devDependency, absent from the packaged app: the running shell's version is used instead.
     expect(MAIN).not.toMatch(/require\('electron\/package\.json'\)/);
   });

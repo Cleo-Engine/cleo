@@ -12,9 +12,9 @@ import {
 } from './publishChecks'
 
 // Every publish (Project ▸ Publish ▸ Web, Desktop or Desktop installer) opens on this window first: the project's
-// Publishing options, the same page as Options ▸ Project ▸ Publishing, with what the application
-// will be made of checked above them. Publish goes ahead with the settings as they stand when it is pressed; an error
-// keeps it off. MenuBar awaits the answer (confirmPublishSettings).
+// Publishing options, the same page as Options ▸ Project ▸ Publishing (less Embedding, for a desktop publish), with
+// what the application will be made of checked above them. Publish goes ahead with the settings as they stand when it
+// is pressed; an error keeps it off. MenuBar awaits the answer (confirmPublishSettings).
 
 const TITLES: Record<PublishTarget, string> = {
   web: 'Publish for the web',
@@ -102,7 +102,7 @@ export default function PublishSettingsModal({ target, onAnswer }: PublishSettin
         )}
         <div className='min-h-0 max-h-[62vh] overflow-y-auto'>
           <DocScope page='studio/options' section='publishing'>
-            <PublishingOptions />
+            <PublishingOptions target={target} />
           </DocScope>
         </div>
         <ModalFooter>

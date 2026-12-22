@@ -74,6 +74,8 @@ else the project name) inside the location you pick.
   Start Menu shortcuts (`APP_INSTALLER_NSH` in `appTemplates.js`)
   (needs network access to download Electron). The application runs on Studio's own Electron version. On Windows its
   build checks that `dxcompiler.dll` is beside the application's exe and copies Studio's in if not (see below).
+  Before it, Studio puts electron-builder's `winCodeSign` tools in electron-builder's cache (`winCodeSign.js`): left to
+  itself, electron-builder needs administrator rights or Windows' Developer Mode to unpack them.
 
 The published application reuses the prebuilt player bundle in `applications/studio/public/player/`, so run
 `npm --prefix applications/studio run build:player` before publishing.

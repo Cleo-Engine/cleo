@@ -23,6 +23,7 @@ const desktopUpdater = require('./desktopUpdater');
 const dataLocation = require('./dataLocation');
 const { createDialogFolders } = require('./dialogFolders');
 const { ensureDxcompiler } = require('./dxcompiler');
+const { ensureWinCodeSign } = require('./winCodeSign');
 
 const isDev = process.env.CLEO_DEV === '1';
 
@@ -731,11 +732,27 @@ ipcMain.handle('publish:web', async (event, files, options) => {
 
 // electron-builder packs an application's installer from inside this process, so it is one of the shell's dependencies
 // rather than a build tool. Packaged Studio keeps its dependencies unpacked beside app.asar (`asarUnpack` in
-// package.json), and loads this one from there: the build runs with `process.noAsar` set (see below), under which
-// nothing inside the archive can be read -- electron-builder's own lazily required modules included.
-function loadElectronBuilder() {
-  if (!app.isPackaged) return require('electron-builder');
-  return require(path.join(process.resourcesPath, 'app.asar.unpacked', 'node_modules', 'electron-builder'));
+// package.json), and loads it, and the tools it brings, from there: the build runs with `process.noAsar` set (see below),
+// under which nothing inside the archive can be read -- electron-builder's own lazily required modules included.
+function loadBuildModule(name) {
+  if (!app.isPackaged) return require(name);
+  return require(path.join(process.resourcesPath, 'app.asar.unpacked', 'node_modules', name));
+}
+
+/**
+ * Windows: put electron-builder's winCodeSign tools in its cache, which it cannot do itself for a user who may not make
+ * symbolic links (winCodeSign.js). Failing is only said: electron-builder then tries, and its error is the publish's.
+ */
+async function prepareWinCodeSign() {
+  if (process.platform !== 'win32') return;
+  try {
+    const result = await ensureWinCodeSign({
+      appBuilder: loadBuildModule('app-builder-bin').appBuilderPath, sevenZip: loadBuildModule('7zip-bin').path7za,
+    });
+    console.log(`[publish] winCodeSign: ${result}`);
+  } catch (e) {
+    console.warn(`[publish] winCodeSign: ${e && e.message ? e.message : e}`);
+  }
 }
 
 ipcMain.handle('publish:desktop', async (event, files, options) => {
@@ -789,7 +806,8 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
       const prevNoAsar = process.noAsar;
       process.noAsar = true;
       try {
-        const builder = loadElectronBuilder();
+        const builder = loadBuildModule('electron-builder');
+        await prepareWinCodeSign();
         const hasIcon = (file) => fs.existsSync(path.join(stage, file));
         const winIcon = hasIcon('icon.ico') ? path.join(stage, 'icon.ico') : undefined;
         const pngIcon = hasIcon('icon.png') ? path.join(stage, 'icon.png') : undefined;

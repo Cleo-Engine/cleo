@@ -366,7 +366,7 @@ screen with made-up progress, then the cards; **Reset splash** goes back to Cleo
 Whether a web page may put the published web application in a frame and drive it: a dashboard that shows a building, moves
 its camera, colours a room when a reading comes in and hears which part the user clicked. The page loads
 `cleo-embed.js`, which Publish writes beside the application; [Embedding](../scripting/embedding.md) shows the page's side
-and how an application's scripts talk to it.
+and how an application's scripts talk to it. The publish window shows this section only when publishing for the web.
 
 - **Embedding** — answer the page around the application. Off, the application ignores every page, as always, and ships none of the
   code that answers one.

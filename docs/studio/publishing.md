@@ -14,8 +14,8 @@
 
 Every publish, whatever its target, first opens the **publish window**: the project's Publishing options,
 the same page as Options ▸ Project ▸ [Publishing](options.md#publishing), with what the application will be
-made of checked above them. Change anything there and **Publish** builds with it; **Cancel** (or Esc) publishes
-nothing.
+made of checked above them. Its Embedding section shows only when publishing for the web. Change anything there and
+**Publish** builds with it; **Cancel** (or Esc) publishes nothing.
 
 The checks say what the build will do, not only what is wrong:
 

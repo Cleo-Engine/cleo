@@ -60,6 +60,12 @@ Sections written before that are generated commit lists.
 
 ### Fixes
 
+- **A desktop installer builds on Windows without administrator rights.** Publishing one stopped at "Installer packaging
+  failed: ... ERR_ELECTRON_BUILDER_CANNOT_EXECUTE" for anyone who is not an administrator or in Developer Mode: the
+  tools electron-builder downloads hold two macOS symbolic links, which Windows does not let others make. Studio now
+  unpacks those tools itself, without the macOS ones.
+- **The publish window shows Embedding only when publishing for the web.** A desktop application or installer has no page
+  around it. Options ▸ Project ▸ Publishing still has the section.
 - **A number field keeps what you type until you leave it or press Enter.** A field with a smallest value rewrote the
   "0" of "0.5", or an emptied box, as that smallest value, and the rest of the number landed after it.
 - **A shape from the Add menu has no Model card.** A Cube, Sphere and the rest are made by the engine, so there is no

@@ -39,6 +39,7 @@
       "sourceTokens.js",
       "sourceFetch.js",
       "dxcompiler.js",
+      "winCodeSign.js",
       "icons/**",
       "!node_modules/app-builder-bin/!(${os})/**",
       "!node_modules/7zip-bin/!(${os})/**"
