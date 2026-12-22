@@ -290,6 +290,11 @@ A video in a packed data.bin plays from the stretches it lies in, through
 `cleo-media/<length>/<name>?parts=<url>@<offset>-<length>,…`: the web build's media worker and the desktop protocol
 both answer it by range.
 
+A model made from a built-in shape saves `shape` beside its `geometry`: the `kind` (`sphere`, `stairs`, …) and every
+parameter it has, by the names `ModelNode.setShape` takes. The vertices are saved as well, so a reader that ignores `shape`
+draws the same mesh. A model without one is a mesh of its own, or a shape saved before contract 121, which Cleo knows by
+its triangles.
+
 A mesh's geometry may carry `lightmapUVs`, its lightmap uv set (2 floats a vertex), packed like the other
 attributes. A GI Volume's `occlusion` names its baked occlusion maps by `bakeId`, a `.cgao` in the `giBakes`
 chunks beside its probe bake:

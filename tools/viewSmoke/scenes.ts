@@ -1,5 +1,5 @@
-// The scenes tools/viewSmoke.mjs takes a picture of: lines, trails, 2D shapes, cameras drawing into textures, and wide
-// cameras. Each is a scene's JSON, as Studio saves one; `script` runs once a frame on its `driver` node.
+// The scenes tools/viewSmoke.mjs takes a picture of: lines, trails, 2D shapes, built-in 3D shapes, cameras drawing into
+// textures, and wide cameras. Each is a scene's JSON, as Studio saves one; `script` runs once a frame on its `driver` node.
 
 export interface SmokeScene {
     name: string;
@@ -80,6 +80,45 @@ if (time > 1 && !this.report) {
   }
   this.report = { shown, hit };
 }`;
+/** Every built-in shape as the Add palette makes it, given other parameters once it has been drawn. */
+const SHAPES_3D = `if (first) {
+  const changed = {
+    cube: { width: 0.7, height: 1.3 }, roundedCube: { edgeRadius: 0.3, depth: 0.6 }, sphere: { sweep: 250, topCut: 0.2 }, geodesicSphere: { detail: 1, shading: 'flat' },
+    hemisphere: { sweep: 200 }, capsule: { radius: 0.35, height: 1.2, sweep: 270 }, cylinder: { sweep: 120, segments: 24 }, cone: { base: false, sweep: 300, segments: 40 },
+    frustum: { topRadius: 0.5, bottomRadius: 0.2, sweep: 280 }, torus: { sweep: 220, tubeRadius: 0.2 }, pyramid: { width: 1.2, depth: 0.6, topSize: 0.4 }, triangularPrism: { topSize: 0.3 },
+    hexagonalPrism: { sides: 8, topSize: 0.6 }, tetrahedron: { detail: 3 }, octahedron: { detail: 1, shading: 'flat' }, dodecahedron: { detail: 1, shading: 'flat' }, icosahedron: { radius: 0.6 },
+    quad: { width: 1.2, height: 0.6 }, circle: { sweep: 270 }, ring: { innerRadius: 0.4, sweep: 300 }, triangle: { tipOffset: 1 }, ramp: { lowHeight: 0.3 }, cornerRamp: { inside: true },
+    stairs: { steps: 6, underside: 'sloped' }, spiralStairs: { steps: 14, sweep: 540, treadThickness: 0.04, columnRadius: 0.1, clockwise: true }, quarterPipe: { sweep: 60, deck: 0.4 },
+    arch: { legHeight: 0.5, shading: 'smooth', sweep: 180 }, doorway: { width: 1.4, openings: 3, openingWidth: 0.25, openingHeight: 0.6 }, windowWall: { openings: 2, openingWidth: 0.3, openingOffset: 0.05 },
+    curvedWall: { radius: 0.6, sweep: 200 }, column: { topRadius: 0.1, bottomRadius: 0.2, capitalWidth: 0.3 }, hollowBox: { ceiling: true, front: false }, tube: { sweep: 250, shading: 'smooth' },
+    pipeBend: { innerRadius: 0.1, sweep: 150 }, ladder: { rungs: 9, rungThickness: 0.02 }, railing: { midRails: 4, midRailThickness: 0.02, posts: 4 }, spring: { topRadius: 0.12, turns: 6 },
+    torusKnot: { turnsRound: 3, turnsThrough: 4, tubeRadius: 0.05 }, gear: { teeth: 9, toothTaper: 0.9, holeRadius: 0.2 }, star: { points: 7, centerHeight: 0.15, depth: 0.05 },
+  };
+  this.shapes = cleo.MESH_SHAPES.map((kind, i) => {
+    const m = new cleo.ModelNode(kind, cleo.Model.fromShape(cleo.meshShape(kind)));
+    m.setPosition([(i % 8 - 3.5) * 1.55, (2 - Math.floor(i / 8)) * 1.5, 0]); m.setRotation([25, 35, 0]);
+    m.model.material = cleo.Material.PBR({ baseColor: [0.35 + 0.5 * Math.abs(Math.sin(i)), 0.45, 0.35 + 0.5 * Math.abs(Math.cos(i))], roughness: 0.5 }, m.model.material.config);
+    scene.addNode(m);
+    return m;
+  });
+  this.changed = changed;
+}
+if (time > 0.7 && !this.report) {
+  for (const m of this.shapes) m.setShape(this.changed[m.name]);
+  this.report = { changed: this.shapes.filter(m => Object.entries(this.changed[m.name]).every(([k, v]) => m.shape[k] === v)).length };
+}`;
+/** One trail a preset, each going round a flat loop of its own; a blade's two points are across its way. */
+const TRAIL_LOOKS = `if (first) {
+  this.trails = cleo.TRAIL_PRESETS.map((preset, i) => {
+    const trail = new cleo.TrailNode(preset.id, { base: [0, -0.4, 0], tip: [0, 0.4, 0] });
+    trail.applyPreset(preset.id); scene.addNode(trail);
+    return trail;
+  });
+}
+this.trails.forEach((trail, i) => {
+  const x = (i % 4 - 1.5) * 3.6, y = 2.6 - Math.floor(i / 4) * 1.75;
+  trail.setPosition([x + Math.cos(time * 4) * 1.3, y + Math.sin(time * 4) * 0.45, 0]);
+});`;
 const wideCamera = (lens: any, extra: any = {}) => node('wideCamera', 'camera', { position: [0, 2, 0], rotation: [0, 180, 0], active: true,
     camera: { type: 'perspective', near: 0.1, far: 200 }, wideCamera: lens, ...extra });
 const gradient = { color: [{ t: 0, c: [1, 0.9, 0.2] }, { t: 1, c: [1, 0.1, 0.3] }], alpha: [{ t: 0, a: 1 }] };
@@ -109,6 +148,14 @@ export const SCENES: SmokeScene[] = [
                 gradient: { color: [{ t: 0, c: [0.75, 0.95, 1] }, { t: 1, c: [0.1, 0.2, 0.9] }], alpha: [{ t: 0, a: 1 }, { t: 1, a: 0 }] } } })] }),
             node('node', 'sword', { position: [0, 0.4, 3], children: [node('trail', 'blade', { trail: { shape: 'blade', base: [0, 0.5, 0], tip: [0, 1.6, 0], lifetime: 0.25, minDistance: 0.02, smoothing: 5, color: [1, 0.9, 0.7] } })] }),
         ],
+    },
+    {
+        name: 'shapes3d', settle: 2, script: SHAPES_3D,
+        children: [camera({ position: [0, 0, 10], rotation: [0, 180, 0] }), sun],
+    },
+    {
+        name: 'trailPresets', settle: 1.5, script: TRAIL_LOOKS,
+        children: [camera({ position: [0, 0, 9], rotation: [0, 180, 0] }), sun, node('trail', 'one')],
     },
     {
         name: 'shapes2d', dimension: '2D', script: TEXTURE, settle: 1.5,

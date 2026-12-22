@@ -1018,13 +1018,14 @@ export class Scene {
             // full-tree transform pass is what makes the targets' world positions current.
             //
             // Socket followers share that pass and run BEFORE the rigs: a camera that follows a held
-            // item must see the item where the hand put it this frame.
+            // item must see the item where the hand put it this frame. A trail reads where it is after them all.
             const rigs = this.cameraRigs;
             const followers = this._socketFollowers;
             const cloths = this._cloths;
             const skinnedCloths = this._skinnedCloths;
             const cameras2D = this._cameras2D;
-            if (rigs.size > 0 || followers.size > 0 || cloths.size > 0 || skinnedCloths.size > 0 || cameras2D.size > 0) {
+            const trails = live && this._trails.size > 0;
+            if (rigs.size > 0 || followers.size > 0 || cloths.size > 0 || skinnedCloths.size > 0 || cameras2D.size > 0 || trails) {
                 // Counted as transform cost, not rig cost: it is a second full-tree pass.
                 const rigTransformStart = performance.now();
                 this._root.updateTransforms();
@@ -1095,7 +1096,7 @@ export class Scene {
             }
 
             // The trails, from where everything now is: what carries them has moved, sockets and rigs included.
-            if (live && this._trails.size > 0) {
+            if (trails) {
                 authoring.derived++;
                 try { for (const trail of this._trails) if (runs(trail)) trail.advanceTrail(delta); }
                 finally { authoring.derived--; }

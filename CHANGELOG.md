@@ -14,9 +14,15 @@ Sections written before that are generated commit lists.
 
 - **Lines and trails, in 2D and 3D.** A Line runs through points dragged in the viewport: straight or smooth, open or
   closed, its width in the scene's units or in pixels, with a gradient, dashes or a texture. A Trail leaves a ribbon
-  behind the node it is under, or the surface a blade sweeps, with presets for engines, swords, dashes and projectiles.
+  behind the node it is under, or the surface a blade sweeps, with fourteen presets: engine, rocket, smoke, contrail,
+  blade, comet, rainbow and more.
   A script can bend, recolour or widen a trail as it is drawn (`onTrailUpdate`). See
   [Lines, trails and 2D shapes](docs/studio/lines-trails-shapes.md).
+- **A shape from the Add menu has parameters.** A Sphere's radius, a staircase's steps, a ring's two radii, a wall's
+  doors: every one of the forty Primitive and Complex Geometries has a Shape section where a model has its Model section,
+  and a script changes them with `node.setShape({ steps: 12 })`. Round shapes can stop part way round or be sliced, and
+  every shape can stand on its bottom. Shapes already in a project have it too, and look as they did. See
+  [Shape](docs/studio/node-inspector.md#shape). Player contract 121.
 - **2D shapes.** Rectangles, ellipses, capsules, rings, stars, regular polygons and free polygons, with a colour,
   gradient or texture and an outline, edited with handles. They can take the 2D scene's lights, and be solid.
 - **A camera can draw into a texture.** Every kind of camera has **Render To**: the screen, or a Render Texture, a new
@@ -45,6 +51,8 @@ Sections written before that are generated commit lists.
 
 ### Fixes
 
+- **A number field keeps what you type until you leave it or press Enter.** A field with a smallest value rewrote the
+  "0" of "0.5", or an emptied box, as that smallest value, and the rest of the number landed after it.
 - **A shape from the Add menu has no Model card.** A Cube, Sphere and the rest are made by the engine, so there is no
   model to edit; imported models and those made in the Creator keep the card.
 - **An Element Model saves each property set once.** An IFC file gives most elements the same few sets (their type's,

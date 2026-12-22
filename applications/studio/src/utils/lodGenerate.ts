@@ -177,6 +177,8 @@ export async function generateLodLevel(
         const swapped: any = { ...target.model, geometry: serializeGeometry(reducedGeometry), material: materials[0] }
         if (keptRanges.length > 1) { swapped.materials = materials; swapped.submeshes = keptRanges }
         else { delete swapped.materials; delete swapped.submeshes }
+        // A reduced mesh is no longer the shape it was made from.
+        delete swapped.shape
         target.model = swapped
 
         // The library links, carried as LEVEL links (see the header), parallel to the kept materials. The

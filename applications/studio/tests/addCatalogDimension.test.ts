@@ -14,7 +14,7 @@ describe('the Add catalog by dimension', () => {
   it('offers exactly the 2D pieces in the 2D category of the 2D view, in order', () => {
     expect(ids(addItemsIn('sprites', undefined, '2D'))).toEqual([
       'sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'lightOccluder2D',
-      'rect2D', 'roundRect2D', 'ellipse2D', 'capsule2D', 'ring2D', 'star2D', 'polygon2D', 'freeform2D', 'trigger',
+      'rect2D', 'roundRect2D', 'ellipse2D', 'capsule2D', 'ring2D', 'star2D', 'polygon2D', 'freeform2D', 'line', 'trigger',
     ])
   })
 
@@ -29,6 +29,7 @@ describe('the Add catalog by dimension', () => {
     const scene = addMenuCategories('scene', undefined, '3D')
     for (const { items } of scene) for (const item of items) expect(item.dimension).not.toBe('2D')
     expect(ids(addItemsIn('sprites', undefined, '3D'))).toEqual(['sprite', 'animatedSprite', 'tilemap'])
+    expect(ids(addItemsIn('primitives', undefined, '3D')).at(-1)).toBe('line')
     expect(addItemCategory(findAddItem('trigger')!, '3D')).toBe('simulation')
     expect(addItemCategory(findAddItem('trigger')!, '2D')).toBe('sprites')
   })

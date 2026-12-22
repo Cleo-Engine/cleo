@@ -14,11 +14,11 @@ export const ADD_TYPES = {
         'rect2D', 'roundRect2D', 'ellipse2D', 'capsule2D', 'ring2D', 'star2D', 'polygon2D', 'freeform2D'],
     primitives: ['cube', 'roundedCube', 'sphere', 'geodesicSphere', 'hemisphere', 'capsule', 'cylinder', 'cone', 'frustum', 'torus',
         'pyramid', 'triangularPrism', 'hexagonalPrism', 'tetrahedron', 'octahedron', 'dodecahedron', 'icosahedron',
-        'quad', 'circle', 'ring', 'triangle'],
+        'quad', 'circle', 'ring', 'triangle', 'line'],
     complex: ['instancedModel', 'ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'quarterPipe', 'arch', 'doorway', 'windowWall', 'curvedWall', 'column',
         'hollowBox', 'tube', 'pipeBend', 'ladder', 'railing', 'spring', 'torusKnot', 'gear', 'star'],
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
-    effects: ['decal', 'particleSystem', 'spriteEffect', 'forceField', 'line', 'engineTrail', 'bladeTrail', 'dashTrail', 'shotTrail'],
+    effects: ['decal', 'particleSystem', 'spriteEffect', 'forceField', 'trail'],
     simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'joint', 'cloth'],
     data: ['dataBinding', 'pointCloud', 'splats', 'boundModel', 'boundElementModel', 'boundSkybox', 'volumeScan'],
     ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
@@ -33,7 +33,7 @@ export const EXPERIMENTAL_TYPES = ['waterVolume', 'cloth', 'videoScreen', 'video
 
 /** The types a 2D scene is built from (its physics, camera and world). 3D meshes are not drawn there; lights light its lit sprites and layers. */
 export const TYPES_2D = ['camera2D', 'sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'body2D', 'lightOccluder2D', 'room2D', 'parallaxLayer', 'trigger',
-    'pointLight', 'spotlight', 'directionalLight'];
+    'pointLight', 'spotlight', 'directionalLight', 'line', 'trail'];
 
 /** Every id, flat. */
 export const ALL_ADD_TYPES = Object.values(ADD_TYPES).flat();

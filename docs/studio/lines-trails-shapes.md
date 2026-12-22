@@ -6,7 +6,7 @@ it, and a **Shape 2D**, a flat shape for 2D scenes. They are the **Lines, trails
 
 ## Line
 
-A cable, a border, a path on a map, a graph. **Effects ▸ Line**, in the 2D view and the 3D one.
+A cable, a border, a path on a map, a graph. **Primitive Geometries ▸ Line** in the 3D view, **2D ▸ Line** in the 2D one.
 
 Its points have handles in the viewport while it is selected:
 
@@ -52,9 +52,30 @@ Lines and trails take no light and cast no shadow.
 
 ## Trail
 
-A ribbon left in space by whatever moves it. Put it under the node that moves: a ship's engine, a sword, an arrow. The
-Add palette has starting points: **Engine Trail** and **Blade Trail** in the 3D view, **Dash Trail** and **Projectile
-Trail** in the 2D one. They are the same node, so every setting can be changed after.
+A ribbon left in space by whatever moves it. **Effects ▸ Trail**, in the 2D view and the 3D one. Put it under the node
+that moves: a ship's engine, a sword, an arrow.
+
+**Presets**, at the top of its card, sets how it looks and how long it lasts; every setting can be changed after.
+
+| Preset | What it looks like |
+|---|---|
+| **Plain** | A white ribbon that fades out. |
+| **Engine** | A blue glow that narrows as it fades. |
+| **Rocket** | A white-hot core that cools through orange. |
+| **Smoke** | Grey, widening as it thins out. |
+| **Contrail** | A long, thin, white line high in the sky. |
+| **Light Wall** | A band of light between the blade's two points, that ends sharply. |
+| **Blade** | The sheet of light behind a sword's edge. |
+| **Dash** | A short streak behind a character. |
+| **Projectile** | A thin, bright line behind a shot. |
+| **Speed Streak** | Thin and pale, gone at once. |
+| **Ghost** | Wide and faint, slow to fade. |
+| **Comet** | A bright head and a long blue tail. |
+| **Silk Ribbon** | A solid band of cloth. |
+| **Rainbow** | Every colour along its length. |
+
+A preset leaves alone what belongs to your scene: whether it is emitting, a blade's two points, its longest length, its
+break distance, its texture and its sorting order.
 
 A trail follows application time: it stops while the application is paused. In Studio, dragging the node shows its trail,
 without Play. What a trail has left is never saved.
@@ -63,7 +84,7 @@ without Play. What a trail has left is never saved.
 |---|---|
 | **Emitting** | Off, it leaves nothing new, and what it left fades. |
 | **Shape** | **Ribbon** faces the camera. **Blade** is the surface swept between two points: a sword's hilt and tip. |
-| **Width**, **Width in** | A ribbon's, as a [Line](#line)'s. |
+| **Width**, **Width in** | A ribbon's, as a [Line](#line)'s. In a turn tighter than half its width it folds over itself. |
 | **Blade base**, **Blade tip** | A blade's two points, in the node's space. They have handles in the viewport. |
 | **Lifetime** | Seconds each part of it lasts. Without a gradient it fades out over them. |
 | **Max length** | The longest it gets; 0 leaves it to Lifetime. |
@@ -76,7 +97,7 @@ without Play. What a trail has left is never saved.
 ### A sword's trail
 
 1. Put the sword in the character's hand with a [socket](animation.md).
-2. Add a **Blade Trail** under the sword, and drag its two handles to the hilt and the tip.
+2. Add a **Trail** under the sword, pick its **Blade** preset, and drag its two handles to the hilt and the tip.
 3. Turn **Emitting** off, and on only during the swing, from a script:
 
 ```ts

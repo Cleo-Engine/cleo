@@ -5,8 +5,7 @@ import { useDocument } from '../../DocumentContext'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, valueClass, ICON_CATEGORY_TEXT } from '@cleo/app-kit/ui'
 import { ShapeIcon } from '../sectionIcons'
-import { builtinShapeOf } from '../../sceneInspector/builtinShapes'
-import { modelIdOf, ownModelNodeOf } from '../../../utils/models'
+import { hasOwnShape, modelIdOf, ownModelNodeOf } from '../../../utils/models'
 
 // The way into the model editor from the selected model. Adopts the subtree into the library on the way
 // in when it has no asset yet.
@@ -23,8 +22,8 @@ export default function ModelSlot(props: { node: Node }) {
   // gizmo is a ModelNode child), on spatial sounds, and on every Character above a rigged model.
   const modelNode = ownModelNodeOf(props.node)
   if (!modelNode) return null
-  // A shape the engine makes itself (a cube, a ramp) is no model of the project's: there is nothing to edit.
-  if (builtinShapeOf(modelNode.model.geometry)) return null
+  // A shape the engine makes itself (a cube, a ramp) is no model of the project's: its parameters are its Shape section.
+  if (hasOwnShape(modelNode)) return null
 
   const asset = models.find(m => m.id === modelIdOf(props.node))
 

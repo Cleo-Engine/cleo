@@ -162,6 +162,21 @@ describe('the Trail node', () => {
         expect(trail.ribbonMesh().empty).toBe(true);
     });
 
+    it('starts where a script put it, and is never a frame behind what carries it', () => {
+        const { scene, ship, trail } = moving();
+        const spawned = new TrailNode('spawned', { minDistance: 0.05 });
+        let x = 0;
+        (ship as any).onUpdate = () => {
+            ship.setPosition([++x, 0, 0]);
+            if (x === 3) { scene.addNode(spawned); spawned.setPosition([40, 2, 0]); }
+        };
+        for (let i = 0; i < 5; i++) scene.update(0.1, 0, false);
+        expect(x).toBe(5);
+        expect(trail.points[trail.points.length - 1].position[0]).toBe(5);
+        expect(spawned.points.length).toBeGreaterThan(0);
+        for (const p of spawned.points) expect(p.position).toEqual([40, 2, 0]);
+    });
+
     it('holds still while the application is paused', () => {
         const { trail, step } = moving();
         for (let i = 0; i < 5; i++) step(0.5);
@@ -217,8 +232,31 @@ describe('the Trail node', () => {
         expect(trail.points.length).toBeGreaterThan(3);
     });
 
+    it('takes a preset on whole, over any other, and leaves what belongs to the scene', () => {
+        const own = { emitting: false, base: [0, 0.2, 0], tip: [0, 1.4, 0], maxLength: 7, breakDistance: 9, textureId: 'tex', sortingOrder: -4 };
+        const look = (t: TrailNode) => (t as any)._serializePayload().trail;
+        for (const preset of TRAIL_PRESETS) {
+            const fresh = new TrailNode('trail', own);
+            expect(fresh.applyPreset(preset.id)).toBe(true);
+            for (const before of TRAIL_PRESETS) {
+                const trail = new TrailNode('trail', own);
+                trail.applyPreset(before);
+                trail.applyPreset(preset);
+                expect(look(trail), `${preset.id} after ${before.id}`).toEqual(look(fresh));
+            }
+            expect(look(fresh)).toMatchObject(own);
+        }
+        const plain = new TrailNode('trail');
+        plain.applyPreset('comet');
+        plain.applyPreset('plain');
+        expect(look(plain)).toEqual({});
+        expect(plain.applyPreset('nothing')).toBe(false);
+        // Editing one trail never reaches the table.
+        expect(new Set(TRAIL_PRESETS.map(p => p.id)).size).toBe(TRAIL_PRESETS.length);
+    });
+
     it('never saves its points', () => {
-        const { trail, step } = moving(TRAIL_PRESETS.engine.options);
+        const { trail, step } = moving(TRAIL_PRESETS.find(p => p.id === 'engine')!.options);
         for (let i = 0; i < 6; i++) step(0.5);
         const json: any = (trail as any)._serializePayload();
         expect(Object.keys(json.trail)).not.toContain('points');

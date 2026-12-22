@@ -48,6 +48,15 @@ export function stepValue(value: number, dir: 1 | -1, step?: number, min?: numbe
   return next;
 }
 
+/**
+ * The number typed so far. Text that is not one (an emptied box, "-", "1." where decimals take a comma) is 0, or nothing
+ * where `min` / `max` leave 0 out: 0 would then be a value nobody typed, clamped to the limit.
+ */
+export function typedNumber(text: string, min = -Infinity, max = Infinity): number | undefined {
+  const v = parseFloat(text);
+  return Number.isFinite(v) ? v : min <= 0 && max >= 0 ? 0 : undefined;
+}
+
 // Classes that place or size a field's box (its width, flex and grid placement, margins) rather than style its text.
 const LAYOUT_CLASS = /^-?(?:w|min-w|max-w|flex|grow|shrink|basis|self|order|col|row|justify-self|place-self|m|mx|my|mt|mr|mb|ml|ms|me)(?:-|$)/;
 

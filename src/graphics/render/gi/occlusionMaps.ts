@@ -218,7 +218,7 @@ export class OcclusionMaps {
                     if (key === undefined) { key = geometryKey(source.positions, source.indices); this._keys.set(source, key); }
                     if (key === unwrap.key) { applied = applyLightmapUnwrap(source, unwrap); this._unwrapped.set(source, applied); }
                 }
-                if (applied) node.model.setGeometry(applied);
+                if (applied) node.model.setGeometry(applied, node.model.shape);
             }
             const g = node.model.geometry;
             if (!g.hasLightmapUVs || occlusionSignature(node.worldTransform, g.vertexCount, g.indices.length, g.lightmapUVs) !== entry.signature) {

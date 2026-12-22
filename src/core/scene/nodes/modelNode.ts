@@ -23,6 +23,8 @@ import { ContentReveal } from "./contentSource";
 import { boundTextureSlot, type BoundAssetAccess, type BoundAssetRequest, type BoundAssetState, type BoundAssetTarget, type BoundModelOptions } from "../boundAsset";
 import { BoundTextureSlots } from "../boundTextureSlots";
 import type { Material } from "../../../graphics/material";
+import { buildMeshShape, recognizeMeshShape, meshShape, type MeshShape } from "../../shapes/shapes";
+import type { MeshShapeParams } from "../../shapes/shapeParams";
 
 /** What the parts a Data Binding shows in a Model node are named (runtime children: never saved, not listed in Studio's tree). */
 export const URL_PART_PREFIX = '__content_part__';
@@ -217,6 +219,31 @@ export class ModelNode extends Node implements BoundAssetTarget {
     }
 
     public get model(): Model | AnimatedModel { return this._model; }
+
+    /**
+     * The engine shape this node is, with its parameters (`{ kind: 'stairs', steps: 8, ... }`), or null for a mesh of its
+     * own. Lengths are metres, angles degrees. Change them with {@link setShape}.
+     */
+    public get shape(): Readonly<MeshShape> | null {
+        const model = this._model;
+        return model instanceof Model && !model.hasSubmeshes ? model.shape ?? recognizeMeshShape(model.geometry) : null;
+    }
+
+    /**
+     * Change parameters of the engine shape this node is, and make its mesh again. The rest, its material, its place and
+     * its children stay. Does nothing on a mesh of its own. A Collider does not follow: fit it again.
+     *
+     *   this.node.setShape({ steps: 12, height: 3 })
+     */
+    public setShape(patch: MeshShapeParams): void {
+        const shape = this.shape;
+        if (!shape) return;
+        const next = meshShape(shape.kind, { ...shape, ...patch });
+        if ((Object.keys(next) as (keyof MeshShape)[]).every(key => next[key] === shape[key])) return;
+        (this._model as Model).setGeometry(buildMeshShape(next), next);
+        this.markDirty('bounds');
+        this._notifyChange('component', 'shape');
+    }
 
     // ---- Morphs ------------------------------------------------------------------------------------------------
     // Weights by NAME (see animation/morphState.ts for what wins over what). Drawn by the renderer's morph pass,

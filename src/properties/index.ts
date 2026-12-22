@@ -14,6 +14,7 @@ import './decals';
 import './water';
 import './sprites';
 import './ribbons';
+import './shapes';
 import './effects';
 import './gameplay';
 import './physics';

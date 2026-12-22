@@ -58,8 +58,8 @@ export const SYSTEMS = [
     {
         id: 'ribbons', title: 'Lines, trails and 2D shapes',
         find: ['line', 'cable', 'rope', 'laser', 'beam', 'polyline', 'trail', 'ribbon', 'sword trail', 'slash', 'streak', 'exhaust', '2d shape', 'draw shape', 'polygon'],
-        features: ['ribbons'], nodes: ['line', 'engineTrail', 'bladeTrail', 'dashTrail', 'shotTrail', 'rect2D', 'star2D', 'freeform2D'],
-        use: ['scene_edit create line, its points in props; a script moves them (setPoint)', 'a trail goes under the node that moves, a blade trail under the sword'],
+        features: ['ribbons'], nodes: ['line', 'trail', 'rect2D', 'star2D', 'freeform2D'],
+        use: ['scene_edit create line, its points in props; a script moves them (setPoint)', 'a trail goes under the node that moves, its look a preset (engine, blade, smoke, comet)', 'a sword: preset blade, its base and tip at the hilt and the point'],
         api: ['LineNode.setPoint', 'TrailNode.onTrailUpdate', 'DrawnShape2DNode'],
         docs: ['studio/lines-trails-shapes.md'],
         avoid: 'a stretched box for a line, or a mesh rebuilt each frame for a trail', script: 'where a line ends, and when a trail emits',

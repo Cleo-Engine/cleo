@@ -166,7 +166,24 @@ dispose(): void
 get/set ragdollConfig: RagdollOptions | null
 get/set movementDirection: vec3
 get boundsMargin: number
+
+get shape: MeshShape | null              // an engine shape's kind and parameters; null for a mesh of its own
+setShape(patch: MeshShapeParams): void   // change some of them, and make the mesh again
 ```
+
+A shape the engine makes (Studio's Primitive and Complex Geometries) keeps the parameters it was made from. Lengths are
+metres and angles degrees; [Shape](../studio/node-inspector.md#shape) says what each does. `setShape` keeps the node's
+material, place and children, holds each value to its range, and does nothing on a mesh of its own.
+
+```ts
+stairs.setShape({ steps: 12, height: 3, underside: 'sloped' })
+
+const gear = new ModelNode('Gear', Model.fromShape(meshShape('gear', { teeth: 20 })))
+this.scene.addNode(gear)
+```
+
+`MESH_SHAPES` lists every kind, and `meshShape(kind)` gives its parameters at their defaults. Each `setShape` builds a new
+mesh, so change a shape on events, and use `scale` for one that grows every frame. A Collider does not follow.
 
 Overrides `getBoundingBox()`, `getBoundingSphere()` and `getBVH()`. A skinned mesh inflates its
 bounds by **1.75×** (an animated pose leaves the bind-pose box) and returns `null` from `getBVH()` —
@@ -1433,6 +1450,7 @@ shape: 'ribbon' | 'blade'  base  tip      // a blade's two points, in the node's
 lifetime  maxLength  minDistance  smoothing  breakDistance
 clear()                          // remove what it left
 breakTrail()                     // the next point is not joined to the last
+applyPreset(idOrPreset)          // one of TRAIL_PRESETS: 'engine', 'smoke', 'blade', ...
 get points: readonly TrailPoint[]         // oldest first
 ```
 

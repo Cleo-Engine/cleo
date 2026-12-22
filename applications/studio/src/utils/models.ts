@@ -137,6 +137,14 @@ export function ownModelNodeOf(node: Node | null | undefined): ModelNode | null 
   return modelInstanceRootOf(node) === node ? modelNodeOf(node) : null
 }
 
+/**
+ * Whether `node` is a built-in shape (a cube, a staircase) whose parameters are its own to change: not one of a model
+ * asset, whose mesh the asset keeps and hands out again.
+ */
+export function hasOwnShape(node: Node | null | undefined): node is ModelNode {
+  return node instanceof ModelNode && !!node.shape && !modelIdOf(node)
+}
+
 /** {@link ownModelNodeOf} for skinned models — what the Skeleton section (and its character rows) applies to. */
 export function ownSkinnedModelNodeOf(node: Node | null | undefined): ModelNode | null {
   if (!node) return null

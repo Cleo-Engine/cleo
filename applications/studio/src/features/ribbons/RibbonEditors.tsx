@@ -1,5 +1,5 @@
-import { DrawnShape2DNode, LineNode, TrailNode, type Curve, type Gradient } from 'cleo'
-import { Button, CurveInput, GradientInput, Hint, SectionTitle, Toggle } from '@cleo/app-kit/ui'
+import { DrawnShape2DNode, LineNode, TRAIL_PRESETS, TrailNode, type Curve, type Gradient } from 'cleo'
+import { Button, CurveInput, GradientInput, Hint, PresetMenu, SectionTitle, Toggle } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { DeclaredNodeCard } from '../nodeInspector/propertyEditors/DeclaredNodeCard'
 import { LineIcon, Shape2DIcon, TrailIcon } from '../sceneInspector/nodeIcons'
@@ -63,8 +63,11 @@ export function LineEditor({ node }: { node: LineNode }) {
 }
 
 export function TrailEditor({ node }: { node: TrailNode }) {
+  const changed = useChanged(node)
   return (
-    <DeclaredNodeCard node={node} title='Trail' page={PAGE} section='trail' icon={TrailIcon}>
+    <DeclaredNodeCard node={node} title='Trail' page={PAGE} section='trail' icon={TrailIcon}
+      right={<PresetMenu presets={TRAIL_PRESETS} onApply={p => { node.applyPreset(p); changed() }}
+        title='Trail looks: shape, width, colours and lifetime. The blade’s points, texture and lengths stay yours' />}>
       {node.shape !== 'blade' && <WidthCurveRow node={node} from='the node' to='its far end' />}
       <GradientRow node={node} hint='The colour from the node (left) to its far end (right), over Colour' start={FADE} />
       <div className='flex items-center justify-between gap-2'>

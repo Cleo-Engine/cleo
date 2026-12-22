@@ -43,6 +43,8 @@ const SKIP = new Set([
     'cameraVisible', 'cameraDistance', 'angularVelocity', 'movementDirection', 'markForRemoval',
     // A Sequence node's own data is edited in the Sequencer, never keyed by another sequence.
     'sequence', 'bindings', 'previewCuts', 'autoplay',
+    // A built-in shape's parameters: each change makes its mesh again.
+    'shape',
 ]);
 
 /** Longest string worth keying (a UI label, an enum); a data URL or a script body is not. */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fitNumber, splitLayoutClasses, stepValue } from '../src/ui/fitNumber';
+import { fitNumber, splitLayoutClasses, stepValue, typedNumber } from '../src/ui/fitNumber';
 
 // Number fields: a value too long for its box is shortened rather than cut off, an arrow step lands on a clean number,
 // and a caller's classes still size the box once it also holds the arrows.
@@ -29,6 +29,17 @@ describe('stepValue', () => {
     expect(stepValue(0.95, 1, 0.1, 0, 1)).toBe(1);
     expect(stepValue(0, -1, 1, 0)).toBe(0);
     expect(stepValue(NaN, 1, 2)).toBe(2);
+  });
+});
+
+describe('typedNumber', () => {
+  it('reads what is typed so far, and an emptied box as 0 only where 0 is allowed', () => {
+    expect(typedNumber('1.5')).toBe(1.5);
+    expect(typedNumber('0', 0.001)).toBe(0);
+    expect(typedNumber('')).toBe(0);
+    expect(typedNumber('', 0, 10)).toBe(0);
+    expect(typedNumber('', 0.001)).toBeUndefined();
+    expect(typedNumber('', undefined, -1)).toBeUndefined();
   });
 });
 

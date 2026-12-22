@@ -2,6 +2,8 @@ import {
   Geometry,
   Material,
   Model,
+  meshShape,
+  type MeshShapeKind,
   Node,
   StartPointNode,
   ModelNode,
@@ -12,11 +14,9 @@ import {
   ListenerNode,
   LineNode,
   TrailNode,
-  TRAIL_PRESETS,
   DrawnShape2DNode,
   type DrawnShape2DForm,
   type DrawnShape2DOptions,
-  type TrailPresetId,
   FootstepsNode,
   FaceNode,
   MusicNode,
@@ -119,7 +119,6 @@ import {
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, Shape2DIcon, LineIcon, TrailIcon, ColliderIcon,
   VideoIcon, VideoScreenIcon,
 } from './nodeIcons'
-import { BUILTIN_SHAPES, type BuiltinShapeId } from './builtinShapes'
 import { uiVideoFor, videoNodeFor, videoScreenFor } from '../video/videoNodes'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
 import { isLockedInCopy } from '../../utils/copyEditing'
@@ -196,8 +195,7 @@ const spriteFacing = (ctx: AddContext): 'free' | 'spherical' => (addDimensionOf(
  * A primitive or complex geometry's node: the shape with the default material (`Material.Default`, which is PBR),
  * drawn on both sides when it is flat so it does not vanish when orbited past.
  */
-const shapeNode = (id: BuiltinShapeId): ModelNode =>
-  new ModelNode(id, new Model(BUILTIN_SHAPES[id].geometry(), Material.Default({}, BUILTIN_SHAPES[id].flat ? { side: 'double' } : undefined)));
+const shapeNode = (kind: MeshShapeKind): ModelNode => new ModelNode(kind, Model.fromShape(meshShape(kind)));
 
 /** How far in front of the art a light added in a 2D view hangs (LightNode.height2D): a torch's pool a few tiles wide. */
 export const LIGHT_HEIGHT_2D = 1.5;
@@ -295,12 +293,6 @@ const SHAPES_2D: AddItem[] = [
   // Drawn corner by corner in the viewport; starts as a hill.
   shape2DItem('freeform2D', 'Free Polygon', 'polygon', [1, 1], { points: [-2, -0.5, 2, -0.5, 2, 0, 1, 0.5, 0, 0.7, -1, 0.5, -2, 0] }),
 ];
-
-/** One entry a trail preset: the same node, every row free to change after. */
-const trailItem = (id: string, preset: TrailPresetId): AddItem => {
-  const { label, dimension, options } = TRAIL_PRESETS[preset];
-  return { id, label, icon: TrailIcon, category: 'effects', dimension, create: async () => new TrailNode(label.toLowerCase(), options) };
-};
 
 export const ADD_ITEMS: AddItem[] = [
   {
@@ -450,8 +442,8 @@ export const ADD_ITEMS: AddItem[] = [
 
   // Primitives. Solids first, then the flat shapes, which are double-sided so they do not vanish when
   // orbited past. Every one starts with the default material (Material.Default: PBR, roughness 0.5).
-  // Cube/Sphere/Cylinder keep their original geometry arguments and node scales; the later additions are
-  // authored at unit size with an identity transform.
+  // Each is authored at unit size with an identity transform, from the engine's table of shapes (Model.fromShape),
+  // whose parameters its Shape section changes.
   {
     id: 'cube', label: 'Cube', icon: CubeIcon, category: 'primitives', dimension: '3D',
     create: async () => shapeNode('cube'),
@@ -462,11 +454,7 @@ export const ADD_ITEMS: AddItem[] = [
   },
   {
     id: 'sphere', label: 'Sphere', icon: SphereIcon, category: 'primitives', dimension: '3D',
-    create: async () => {
-      const sphereNode = shapeNode('sphere');
-      sphereNode.setUniformScale(0.5);
-      return sphereNode;
-    },
+    create: async () => shapeNode('sphere'),
   },
   {
     // Near-equal triangles everywhere, where a UV sphere's crowd at its poles.
@@ -485,11 +473,7 @@ export const ADD_ITEMS: AddItem[] = [
   },
   {
     id: 'cylinder', label: 'Cylinder', icon: CylinderIcon, category: 'primitives', dimension: '3D',
-    create: async () => {
-      const cylinderNode = shapeNode('cylinder');
-      cylinderNode.setScale([0.5, 1, 0.5]);
-      return cylinderNode;
-    },
+    create: async () => shapeNode('cylinder'),
   },
   {
     id: 'cone', label: 'Cone', icon: ConeIcon, category: 'primitives', dimension: '3D',
@@ -718,14 +702,10 @@ export const ADD_ITEMS: AddItem[] = [
     create: async () => new ForceFieldNode('force field', { kind: 'vortex', shape: 'sphere' }),
   },
   {
-    // A line through points dragged in the viewport: a cable, a border, a graph.
-    id: 'line', label: 'Line', icon: LineIcon, category: 'effects',
-    create: async () => new LineNode('line'),
+    // Its looks (an engine's, a blade's, a dash's) are the presets of its card. In 2D it starts behind the sprites.
+    id: 'trail', label: 'Trail', icon: TrailIcon, category: 'effects',
+    create: async ctx => new TrailNode('trail', addDimensionOf(ctx) === '2D' ? { sortingOrder: -1 } : {}),
   },
-  trailItem('engineTrail', 'engine'),
-  trailItem('bladeTrail', 'blade'),
-  trailItem('dashTrail', 'dash'),
-  trailItem('shotTrail', 'projectile'),
   // Two menu entries, ONE node class, exactly like the three lights above: ambient and spatial differ in
   // how a sound is heard, not in what it is, so the mode lives in the node's payload.
   {
@@ -872,6 +852,11 @@ export const ADD_ITEMS: AddItem[] = [
     create: async () => new LightOccluder2DNode('light occluder 2D', [2, 1]),
   },
   ...SHAPES_2D,
+  {
+    // A line through points dragged in the viewport: a cable, a border, a graph. In 2D it sits with the 2D shapes.
+    id: 'line', label: 'Line', icon: LineIcon, category: 'primitives', category2D: 'sprites',
+    create: async () => new LineNode('line'),
+  },
   {
     // A sensor: a 1 m sphere in a 3D scene, a 1 x 1 box in a 2D one (the node is the same; the scene's
     // dimension decides which it acts as).

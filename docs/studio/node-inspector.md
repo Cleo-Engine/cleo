@@ -40,7 +40,8 @@ for its box is shown shorter (fewer decimals, then `1.2e6`); point at it for the
 
 | Section | Appears on | What it does |
 |---|---|---|
-| **Model** | Nodes with geometry | Which model asset it came from, and a jump into the model editor. |
+| **Model** | Imported models, and those made in the Creator | Which model asset it came from, and a jump into the model editor. |
+| **Shape** | Primitive and Complex Geometries | What the shape is made from: its sizes, its steps, its segments. See [Shape](#shape). |
 | **Material** | Model nodes, decals | Linked material thumbnail, edit / unlink / create. **One slot per submesh** on a merged import. A decal takes **PBR materials only**: linking any other kind is refused with a message. |
 | **Skeleton** | Nodes that are, or contain, a skinned model | The skeleton asset the character's clips, animators and blend spaces come from, with a ✎ into the rig editor. The list holds only the character's own skeleton and the skeletons it has been retargeted to. **Retarget skeleton…** adds another: pick a skeleton that has clips, check the mapping (**Map bones…** drags bones between the two), and **Use skeleton** saves the mapping on the character's own skeleton and switches it over. Sockets, foot IK and the ragdoll keep following the character's own bones. Under it, **This character** holds the little the character decides for itself; see [This character](#this-character). |
 | **Save** | Any non-UI node | What the application's saves keep of this node. **Saved** keeps its transform, whether it is spawned, its body's motion and its variables, and remembers when it is removed; on a template's root it makes every copy a script instantiates a Saved one. **Saved fields** lists its script's `@save` fields, which are kept whether or not it is Saved. **Custom state** shows when its script has an `onSave`. See [Saving and loading](../scripting/saves.md). |
@@ -73,6 +74,75 @@ application's camera. In Simulate it works, and like any edit made then it lasts
 | **World Position** | Read-only: where it is in the world. |
 | **Quaternion** | Read-only: its rotation from the parent, as a quaternion (x, y, z, w). |
 | **World Quaternion** | Read-only: its rotation in the world. |
+
+### Shape
+
+The parameters of a shape from the Add palette's [Primitive](scene-authoring.md#primitive-geometries) and
+[Complex Geometries](scene-authoring.md#complex-geometries). Changing one makes the mesh again and keeps the node's
+material, place and children. Each shape shows the ones it has.
+
+Sizes are in metres, before the node's scale. A size that cannot be, such as a hole wider than its ring, is held to the
+nearest that can.
+
+A **Collider** over the shape does not follow it: press its shape's **Fit** again. A shape kept as a model asset shows
+the Model section instead, as its mesh belongs to the asset. From a script, `node.setShape({ steps: 12 })` does the same:
+see [ModelNode](../reference/node-types.md#modelnode--model).
+
+| Field | Meaning |
+|---|---|
+| **Steps**, **Rungs**, **Posts** | How many it has, spread evenly over its size. |
+| **Sides** | The sides of a prism: 3 is a triangle, 8 an octagon. |
+| **Teeth**, **Points** | How many a gear or a star has. |
+| **Turns** | How many times a spring winds round. |
+| **Turns round**, **Turns through** | How many times a knot goes round its middle, and through its hole. Numbers that share a factor (2 and 4) make the simpler knot (1 and 2). |
+| **Length**, **Width**, **Height**, **Depth** | Its size from side to side, up and front to back. A capsule's height includes its round ends. |
+| **Radius** | From its middle to its edge. A torus's and a knot's is to the middle of the tube; a solid's with flat faces, to its corners. |
+| **Outer radius**, **Inner radius** | To the outside, and to the hole or the inner edge. A pipe bend's inner radius is its bore: 0 closes its ends. A star's is to the notches between its points. |
+| **Root radius** | To the foot of a gear's teeth. |
+| **Hole radius** | A gear's axle hole; 0 for none. |
+| **Tube radius**, **Pipe radius**, **Wire radius** | How thick the tube, pipe or wire is, from its middle. |
+| **Bend radius** | From the middle of the turn to the middle of the pipe. |
+| **Top radius**, **Bottom radius** | The two ends of a shape that narrows. 0 makes a frustum's end a point. |
+| **Thickness** | How thick its walls are, or how thick a gear is. |
+| **Center height** | How far the middle of each face stands out, which gives a star raised points. |
+| **Edge radius** | How round the edges are. |
+| **Top size** | How large the top is beside the bottom: 0 is a point, 1 as large. |
+| **Tip offset** | Where the tip is: 0 over the middle, -1 and 1 over a corner, for a right triangle. |
+| **Low edge height** | How high the low edge of a ramp stands; 0 comes down to the floor. |
+| **Deck** | How deep the flat top behind a quarter pipe's curve is. |
+| **Leg height** | How far an arch's sides run straight down. |
+| **Base width**, **Base height**, **Capital width**, **Capital height** | A column's blocks at its foot and its head. A height of 0 leaves one out. |
+| **Openings** | How many doors or windows the wall has, side by side. |
+| **Opening width**, **Opening height** | Each one's size. |
+| **Opening bottom** | How far above the floor it starts: 0 for a door. |
+| **Opening offset** | How far they are moved along the wall from its middle. |
+| **Spacing** | The wall between two of them. |
+| **Post size** | How thick a railing's posts are. |
+| **Rail width**, **Rail depth** | How thick a ladder's sides are, across and front to back. |
+| **Rung thickness** | How thick a ladder's rungs are. |
+| **Top rail height** | How tall the rail along the top is. |
+| **Middle rails**, **Middle rail thickness** | How many rails run between the posts, and how thick they are. |
+| **Underside** | **Solid** down to the floor, **Sloped** along the steps, or **Open**: the steps alone. |
+| **Tread thickness** | How thick the steps are. On spiral stairs 0 fills the height of each. |
+| **Column radius** | A post up the middle of spiral stairs; 0 for none. |
+| **Tooth width** | How much of the room for each tooth it takes at its foot. |
+| **Tooth taper** | How much narrower a tooth is at its tip: 0 is square, 1 is pointed. |
+| **Sweep** | How far round it goes: 360 is a whole turn, less leaves a slice out and closes the cut. Spiral stairs can go round more than once. |
+| **Curve angle** | How far a quarter pipe curves up: 90 ends upright. |
+| **Clockwise** | Which way spiral stairs wind going up, seen from above. |
+| **Top cut**, **Bottom cut** | How much of the ball's height is sliced off flat, 0 to 1. A bottom cut of 0.5 is a dome. |
+| **Segments** | How many flat pieces its curve is made of. More is rounder and heavier. |
+| **Tube segments**, **Pipe segments**, **Wire segments** | The same, round the tube, pipe or wire. |
+| **Segments per turn** | The same, along each turn of a spring. |
+| **Rings**, **Cap rings** | How many bands it has from top to bottom, from edge to edge of a flat ring, or over each round end of a capsule. |
+| **Edge segments** | How many pieces each rounded edge has. |
+| **Width segments**, **Height segments**, **Depth segments** | How many pieces each side is split into, for a material or a script that bends the mesh. |
+| **Detail** | How many times each face is split toward a ball. 0 keeps a solid's flat faces. |
+| **Caps**, **Base** | Whether its ends are closed. Off, it is a skin with nothing inside, seen from outside only unless its material is double-sided. |
+| **Inside corner** | Fills the inside of a corner between two ramps, not the outside. |
+| **Floor**, **Ceiling**, **Front wall**, **Back wall**, **Left wall**, **Right wall** | Which sides of the box are there. |
+| **Shading** | **Smooth** hides the segments, **Flat** shows each as a face. |
+| **Origin** | Where the node's position is on it: its **Center**, or its **Bottom**, so that a taller one grows up from the floor. |
 
 ### This character
 

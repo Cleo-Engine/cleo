@@ -1,14 +1,24 @@
 import {
   LightNode, DirectionalLight, PointLight, Spotlight, AreaLight, CameraNode, Camera, Sprite, SpriteNode, AnimatedSpriteNode,
-  ParallaxLayerNode, TilemapNode, Tilemap, ControllerNode, VehicleNode, WheelNode, UIRootNode, JointNode, JOINT_TYPES,
+  ParallaxLayerNode, TilemapNode, Tilemap, ControllerNode, VehicleNode, WheelNode, UIRootNode, JointNode, JOINT_TYPES, ModelNode, Model, meshShape, MESH_SHAPES,
+  setGLContext, setDevice, WebGL2Device,
 } from 'cleo'
 
 // Nodes of each class that declares its inspector properties (src/properties), for the tests that read, write
 // and draw them: one of each kind where a node comes in kinds (a light, a camera), else `new Class(name)`.
 
+/** A model makes its GPU buffers as it is made: here on a context that does nothing. */
+function noGpu(): void {
+  const gl = new Proxy({}, { get: (_t, key: string) => (/^[A-Z]/.test(key) ? 1 : key.startsWith('create') ? () => ({}) : () => undefined) })
+  setGLContext(gl as any)
+  setDevice(new WebGL2Device(gl as unknown as WebGL2RenderingContext))
+}
+
 const SAMPLES = new Map<Function, () => any[]>([
   [LightNode, () => [DirectionalLight, PointLight, Spotlight, AreaLight].map(L => new LightNode('probe', new (L as any)({})))],
   [CameraNode, () => (['perspective', 'orthographic'] as const).map(type => new CameraNode('probe', new Camera({ type })))],
+  // Its rows follow the shape: one of each kind.
+  [ModelNode, () => { noGpu(); return MESH_SHAPES.map(kind => new ModelNode('probe', Model.fromShape(meshShape(kind)))) }],
   [SpriteNode, () => [new SpriteNode('probe', new Sprite())]],
   [AnimatedSpriteNode, () => [new AnimatedSpriteNode('probe', new Sprite())]],
   [ParallaxLayerNode, () => [new ParallaxLayerNode('probe', new Sprite())]],

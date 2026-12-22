@@ -22,6 +22,7 @@ export function presetsOf(node: Node, dimension: '2D' | '3D'): Entry[] {
   if (node instanceof cleo.ExposureVolumeNode) return own(node, cleo.AUTO_EXPOSURE_PRESETS)
   if (node instanceof cleo.ForceFieldNode) return own(node, cleo.FORCE_FIELD_PRESETS)
   if (node instanceof cleo.SkyAtmosphereNode) return own(node, cleo.SKY_ATMOSPHERE_PRESETS)
+  if (node instanceof cleo.TrailNode) return own(node, cleo.TRAIL_PRESETS)
   if (node instanceof cleo.VehicleNode) return own(node, cleo.VEHICLE_PRESETS)
   if (node instanceof cleo.VolumetricCloudsNode) return own(node, cleo.VOLUMETRIC_CLOUDS_PRESETS)
   if (node instanceof cleo.VolumetricFogNode) return own(node, cleo.VOLUMETRIC_FOG_PRESETS)

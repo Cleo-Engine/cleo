@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from './cn';
 import { StepArrows } from './StepArrows';
-import { splitLayoutClasses, stepValue } from './fitNumber';
+import { splitLayoutClasses, stepValue, typedNumber } from './fitNumber';
 
 // Shared control chrome. It carries its own type (type-value) so a control is the same size wherever
 // it is hosted, including in a bare table cell.
@@ -37,22 +37,29 @@ function NumberBox({ className, disabled, onStep, children }: {
   );
 }
 
-/** Styled numeric input. Emits a finite number (falls back to 0 on empty/invalid). */
-export function NumberInput({ value, onChange, className, disabled, step, min, max, ...rest }: NumberInputProps) {
+/**
+ * Styled numeric input. Emits a finite number as it is typed (0 on empty/invalid, unless min / max leave 0 out). The box
+ * keeps the text as typed until Enter or until it is left, so an owner that clamps does not rewrite the "0" of "0.5".
+ */
+export function NumberInput({ value, onChange, className, disabled, step, min, max, onBlur, onKeyDown, ...rest }: NumberInputProps) {
+  const [draft, setDraft] = React.useState<string | null>(null);
   return (
     <NumberBox className={className} disabled={disabled}
-      onStep={(dir) => onChange(stepValue(value, dir, num(step), num(min), num(max)))}>
+      onStep={(dir) => { setDraft(null); onChange(stepValue(value, dir, num(step), num(min), num(max))); }}>
       {(inputClass) => (
         <input
           type='number'
-          value={Number.isFinite(value) ? value : ''}
+          value={draft ?? (Number.isFinite(value) ? value : '')}
           disabled={disabled}
           step={step}
           min={min}
           max={max}
+          onKeyDown={(e) => { if (e.key === 'Enter') setDraft(null); onKeyDown?.(e); }}
+          onBlur={(e) => { setDraft(null); onBlur?.(e); }}
           onChange={(e) => {
-            const v = parseFloat(e.target.value);
-            onChange(Number.isFinite(v) ? v : 0);
+            setDraft(e.target.value);
+            const v = typedNumber(e.target.value, num(min), num(max));
+            if (v !== undefined) onChange(v);
           }}
           className={inputClass}
           {...rest}

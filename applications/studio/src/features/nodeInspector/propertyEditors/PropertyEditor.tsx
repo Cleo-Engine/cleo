@@ -5,6 +5,7 @@ import RigSlot from './RigSlot';
 import MorphsSlot from '../../morphs/MorphsSlot'
 import FaceNodeEditor from '../../face/FaceNodeEditor'
 import ModelSlot from './ModelSlot'
+import ShapeSection from './ShapeSection'
 import SocketAttachSlot from './SocketAttachSlot'
 import SkyboxEditor from './SkyboxEditor'
 import TransformEditor from './TransformEditor'
@@ -115,6 +116,8 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
             and a navigation button, not an edit, and jumping to the asset is exactly what you want from a
             read-only template instance. Renders itself away for anything not placed from a model. */}
         {!root && <ModelSlot node={props.node} />}
+        {/* In its place on a built-in shape: the parameters its mesh is made from. */}
+        {!root && <fieldset disabled={ro} className={`${ro ? 'opacity-60' : ''} border-0 m-0 p-0 min-w-0`}><ShapeSection node={props.node} /></fieldset>}
 
         {/* A placed template copy's root: what its template exposes, set on this copy (outside the fieldset below,
             which locks the rest of the copy). */}

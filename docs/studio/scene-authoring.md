@@ -240,7 +240,7 @@ the 3D view it is in [Simulation](#simulation).
 ### Primitive Geometries
 
 Simple shapes to build and test with, each a model with the default material: PBR, white, roughness 0.5. The
-flat ones are drawn on both sides.
+flat ones are drawn on both sides. Their sizes, segments and more are in their [Shape](node-inspector.md#shape) section.
 
 | Entry | What you get |
 |---|---|
@@ -265,11 +265,12 @@ flat ones are drawn on both sides.
 | **Circle** | A flat disc 1 m across. |
 | **Ring** | A flat disc 1 m across with a hole half as wide. |
 | **Triangle** | A flat triangle. |
+| **Line** | A line through points you drag in the viewport. In a 2D view it is with the 2D shapes. See [Line](lines-trails-shapes.md#line). |
 
 ### Complex Geometries
 
-Unit-size blockout shells for laying a level out, and a few shapes to dress it with. Scale one to fit the
-space; put it under a Collider to make it solid.
+Unit-size blockout shells for laying a level out, and a few shapes to dress it with. Set one's size, steps or openings
+in its [Shape](node-inspector.md#shape) section to fit the space; put it under a Collider to make it solid.
 
 | Entry | What you get |
 |---|---|
@@ -324,9 +325,7 @@ effects, and the force fields that push particles around.
 | **Particle System** | Starts with the default effect (soft rising puffs) so it is visibly doing something; **Create asset** on its slot turns that into a reusable `.vfx`. |
 | **Sprite Effect** | Plays a [sprite effect](sprite-effects.md) where it stands: pick one in its slot, or drag one from the Assets panel onto the viewport instead. |
 | **Force Field** | A spherical vortex that pushes the particles of emitters with the Force Fields module. |
-| **Line** | A line through points you drag in the viewport. See [Line](lines-trails-shapes.md#line). |
-| **Engine Trail**, **Blade Trail** | A ribbon left behind by the node it is under, and the surface a blade sweeps. 3D view only. See [Trail](lines-trails-shapes.md#trail). |
-| **Dash Trail**, **Projectile Trail** | The same, for a 2D scene. 2D view only. |
+| **Trail** | A ribbon left behind by the node it is under, or the surface a blade sweeps, with presets for engines, swords, smoke and more. See [Trail](lines-trails-shapes.md#trail). |
 
 > **Decals land on PBR surfaces.** A decal's colour, normal and roughness only reach deferred-shaded
 > surfaces: PBR meshes (every freshly added primitive and complex geometry among them), landscapes,

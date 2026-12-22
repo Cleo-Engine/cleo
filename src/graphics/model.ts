@@ -8,6 +8,7 @@ import type { AnimatedModel } from '../animation/animatedModel';
 import { Logger } from '../core/logger';
 import { SharedGeometry } from './sharedGeometry';
 import { QUANTIZED_ELEMENT_VERTEX } from './rhi/vertexLayouts';
+import { buildMeshShape, isFlatShape, parseMeshShape, type MeshShape } from '../core/shapes/shapes';
 
 interface FromPathptions {
     filePaths: string[];
@@ -115,6 +116,7 @@ export class Model {
     private _geometry: Geometry;
     // Bumped on every swap; `ModelNode` compares it to decide whether the upload is still valid.
     private _geometryVersion: number = 0;
+    private _shape: Readonly<MeshShape> | null = null;
     // Its own, or, for a model whose geometry is shared (`_sharedKey`), the mesh every model drawing that geometry in
     // the same vertex layout uses (bindSharedMesh).
     private _mesh: Mesh;
@@ -156,6 +158,16 @@ export class Model {
             Logger.warn(`Model: ${submeshes.length} submeshes vs ${this._materials.length} materials — submeshes dropped`, 'Model');
 
         this._mesh = new Mesh();
+    }
+
+    /**
+     * A shape the engine makes itself, keeping its parameters ({@link shape}). With no `material` it has the default one,
+     * drawn on both sides when the shape is flat.
+     */
+    public static fromShape(shape: MeshShape, material: Material = Material.Default({}, isFlatShape(shape.kind) ? { side: 'double' } : undefined)): Model {
+        const model = new Model(buildMeshShape(shape), material);
+        model._shape = shape;
+        return model;
     }
 
     public static fromPath(config: FromPathptions): Promise<{name: string, model: Model, transform?: ImportTransform}[]> {
@@ -209,6 +221,7 @@ export class Model {
 
         const model = new Model(geometry, materials, Array.isArray(data.submeshes) ? data.submeshes : []);
         if (shared) model._sharedKey = key;
+        model._shape = parseMeshShape(data.shape);
         return model;
     }
 
@@ -222,12 +235,18 @@ export class Model {
             out.materials = this._materials.map(m => m.serialize());
             out.submeshes = this._submeshes.map(s => ({ start: s.start, count: s.count }));
         }
+        if (this._shape) out.shape = { ...this._shape };
         return out;
     }
 
     public get geometry(): Geometry { return this._geometry; }
     /** Identity of the current geometry, for `ModelNode`'s re-upload check. */
     public get geometryVersion(): number { return this._geometryVersion; }
+    /**
+     * The shape the geometry was made from, with its parameters, or null when nobody said: a mesh of its own, or a shape
+     * in a project saved before they were kept (`ModelNode.shape` knows those too).
+     */
+    public get shape(): Readonly<MeshShape> | null { return this._shape; }
     /** The key this model's geometry is shared under (see SharedGeometry), or null when it is the model's own. */
     public get sharedGeometryKey(): string | null { return this._sharedKey; }
 
@@ -264,21 +283,23 @@ export class Model {
 
 
     /**
-     * Replace this model's geometry. Three callers, all of which own their mesh outright and never
-     * serialize it: `Terrain._rebuildChunksIfDensityChanged`, Studio's transform gizmo, which
-     * swaps a handle between a resting and a thicker hover shape (`gizmoHandles.thickenHandles`), and
-     * `ClothNode`, whose panel is rebuilt when its size or resolution changes.
+     * Replace this model's geometry, by default with one that is no shape's: pass the `shape` it was made from, or the
+     * one the model had when only its vertices were re-indexed. Its callers own their mesh outright:
+     * `Terrain._rebuildChunksIfDensityChanged`, Studio's transform gizmo, which
+     * swaps a handle between a resting and a thicker hover shape (`gizmoHandles.thickenHandles`),
+     * `ClothNode`, whose panel is rebuilt when its size or resolution changes, and `ModelNode.setShape`.
      *
      * Chunks are built in the terrain's constructor, before any layer exists, so the first `setLayer` is
      * when the real vertex density becomes knowable and every chunk has to be rebuilt at it. That
      * changes the vertex COUNT, and `Mesh.updateVertexData` is a fixed-size write. Bumping the version
      * makes
      * `ModelNode.initialized` go false, which re-runs `initializeModel` and therefore `Mesh.create`,
-     * which reallocates. Nothing beyond those two should call it: an ordinary model's geometry is the
+     * which reallocates. Little else should call it: an ordinary model's geometry is the
      * authored asset, and `serialize()` writes it. The bar is ownership — a model whose geometry is a
      * shared asset, or that anything else may serialize, must not be swapped under its users.
      */
-    public setGeometry(geometry: Geometry): void {
+    public setGeometry(geometry: Geometry, shape: Readonly<MeshShape> | null = null): void {
+        this._shape = shape;
         if (this._geometry === geometry) return;
         // A shared geometry is not this model's to swap: it takes a mesh of its own from here on.
         this._leaveShared();

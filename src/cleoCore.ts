@@ -30,6 +30,8 @@ export type { MotionBlurMode, SocketAttachment, ProcessMode } from "./core/scene
 export { PROCESS_MODES } from "./core/scene/nodes/node";
 export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, isEditorOwnedName, EDITOR_NODE_MARKERS } from "./core/scene/editorNodes";
 export type { NodeType } from "./core/scene/nodes/nodeType";
+export { buildMeshShape, meshShape, meshShapeParam, MESH_SHAPES, type MeshShape, type MeshShapeKind } from "./core/shapes/shapes";
+export type { MeshShapeParam, MeshShapeParams, MeshShapeValue } from "./core/shapes/shapeParams";
 export { ModelNode, disposeModelSubtree, setMorphs, URL_PART_PREFIX } from "./core/scene/nodes/modelNode";
 export { adoptResidentMeshes, uploadSceneMeshes } from "./core/scene/meshResidency";
 export { BoundAssetCancelled, isBoundAssetTarget, isAssetAddress, boundTextureSlot } from "./core/scene/boundAsset";

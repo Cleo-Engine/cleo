@@ -205,7 +205,7 @@ export function bakeVolumeMaps(volume: GIVolumeNode, scene: Scene, gi: BakeGi,
       // Another model sharing this mesh was unwrapped already.
       const already = convertedFrom.get(g)
       if (already) {
-        model.setGeometry(already)
+        model.setGeometry(already, model.shape)
         const u = appliedLightmapUnwrap(already)
         keep.push({ node, ...(u ? { unwrap: recordUnwrap(u) } : {}) })
         continue
@@ -236,7 +236,7 @@ export function bakeVolumeMaps(volume: GIVolumeNode, scene: Scene, gi: BakeGi,
       const keyed: OcclusionUnwrap = { key: geometryKey(original.positions, original.indices), ...unwrap }
       g = applyLightmapUnwrap(original, keyed)
       convertedFrom.set(original, g)
-      model.setGeometry(g)
+      model.setGeometry(g, model.shape)
       unwrapped++
       keep.push({ node, unwrap: recordUnwrap(keyed) })
     }

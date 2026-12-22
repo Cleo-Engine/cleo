@@ -27,12 +27,12 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   volumetricClouds: 'environment', landscape: 'environment', wind: 'environment', weather: 'environment',
   waterVolume: 'environment', fluidVolume: 'environment',
   // Geometry
-  model: 'geometry', instancedModel: 'geometry', lodGroup: 'geometry', elementModel: 'geometry',
+  model: 'geometry', instancedModel: 'geometry', lodGroup: 'geometry', elementModel: 'geometry', line: 'geometry',
   // Scans: drawn things, as an Element Model is, whatever palette group adds them
   pointCloud: 'geometry', splats: 'geometry',
   volumeScan: 'geometry',
   // Effects
-  decal: 'effects', particleSystem: 'effects', spriteEffect: 'effects', forceField: 'effects', line: 'effects', trail: 'effects',
+  decal: 'effects', particleSystem: 'effects', spriteEffect: 'effects', forceField: 'effects', trail: 'effects',
   // Physics
   collider: 'physics', trigger: 'physics', cloth: 'physics', vehicle: 'physics', wheel: 'physics', joint: 'physics',
   // Live data: logic, as scripts are

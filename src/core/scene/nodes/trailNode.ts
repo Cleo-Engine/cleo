@@ -5,6 +5,8 @@ import { RibbonNode, type RibbonOptions } from "./ribbonNode";
 import { catmullRomWeights, evaluateCurve, evaluateGradient, type Vec3Tuple } from "../../math";
 import { addRibbonStrip, type RibbonMesh } from "../../ribbon";
 import { logScriptError } from "../../scripting/scriptErrors";
+import { applyPreset } from "../../presets";
+import { TRAIL_PRESETS, type TrailPreset } from "./trailPresets";
 import type { Scene } from "../scene";
 
 /** A trail's shape: a ribbon that faces the camera, or the surface a blade sweeps between two points of the node. */
@@ -133,6 +135,11 @@ export class TrailNode extends RibbonNode {
 
     /** The points it has now, oldest first, in the world. */
     public get points(): readonly TrailPoint[] { return this._trail; }
+
+    /** Take on a look by id (see TRAIL_PRESETS), or a preset object. Returns false for an unknown id. */
+    public applyPreset(idOrPreset: string | TrailPreset): boolean {
+        return applyPreset(this, TRAIL_PRESETS, idOrPreset);
+    }
 
     /** Take the whole trail away at once. */
     public clear(): void {

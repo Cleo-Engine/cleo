@@ -1,9 +1,10 @@
 import {
-  Camera2DNode, Node, declarationOf, declarationsOf, isAssetRef, isNodePathRef, propertyTypeLabel, readProperty,
+  Camera2DNode, ModelNode, Node, declarationOf, declarationsOf, isAssetRef, isNodePathRef, propertyTypeLabel, readProperty,
   resolveProperty, shownProperties, storedValueFits, writeProperty,
   type PropertyDeclaration, type PropertyType, type Scene,
 } from 'cleo'
 import { nodePath, userChildren, walkUserNodes } from './nodeRefs'
+import { hasOwnShape } from '../../utils/models'
 
 // Turning live engine objects into text an agent can read cheaply, and agent input back into assignments.
 // Pure (no editor state) so it is unit-tested against real nodes.
@@ -102,7 +103,9 @@ function rowValue(v: unknown): unknown {
 /** The declared rows of the node's own cards: every node's Transform has op fields of its own. */
 function ownRows(node: Node) {
   const transform = declarationOf(null, Node)
-  return shownProperties(node).filter(r => r.decl !== transform)
+  // A model asset's shape is the asset's to change (models.ts hasOwnShape).
+  const shape = hasOwnShape(node) ? null : declarationOf(null, ModelNode)
+  return shownProperties(node).filter(r => r.decl !== transform && r.decl !== shape)
 }
 
 /** One row of a node's inspector: what it is called there, its type, its value. */
@@ -203,6 +206,14 @@ const LINK_HINTS: Record<string, string> = {
  * nearest property names for a miss. With `dryRun` it only checks, so a batch can be validated before any
  * of it is applied.
  */
+/** Throw when a built-in shape's parameter cannot be set on `node`: ModelNode.setShape would pass it over in silence. */
+function checkShapeRow(node: Node, prop: PropertyDeclaration, what: string): void {
+  const shape = (node as ModelNode).shape
+  if (!shape) throw new Error(`${what}: this model is a mesh of its own, not one of the engine's shapes.`)
+  if (readProperty(node, prop) === undefined) throw new Error(`${what}: a ${shape.kind} has no such parameter. It has: ${Object.keys(shape).filter(k => k !== 'kind').join(', ')}.`)
+  if (!hasOwnShape(node)) throw new Error(`${what}: its mesh is its model asset's. Change it in the model, or place a shape of its own.`)
+}
+
 /** Properties a node keeps behind a method instead of a setter: a list of names written as Studio's row writes it. */
 const METHOD_PROPS: Record<string, string> = { groups: 'setGroups' }
 
@@ -214,6 +225,7 @@ export function applyProp(node: Node, path: string, value: unknown, dryRun = fal
     const { prop, type } = row
     const what = `"${path}" on ${node.nodeType} "${node.name}"`
     if (prop.readonly) throw new Error(`${what} is read-only.`)
+    if (path.startsWith('shape.')) checkShapeRow(node, prop, what)
     const fits = storedValueFits(type, value)
       && (type.kind !== 'number' || Number.isFinite(value as number))
       && (type.kind !== 'choice' || type.values.includes(value as string))
