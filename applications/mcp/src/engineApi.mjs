@@ -17,9 +17,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import ts from 'typescript';
+import { UNOFFERED_EXAMPLES } from './catalog.mjs';
 
 /** Bumped when the index's shape changes: an old cache is then rebuilt. */
-const FORMAT = 4;
+const FORMAT = 5;
 const SIG_MAX = 300;
 /**
  * Between an overload's signatures (and a get/set pair's) in an entry's `sig`. Not " | ", which a signature's own
@@ -73,7 +74,7 @@ function walk(dir, keep, skipDirs = new Set(['node_modules', 'media'])) {
 }
 
 /** Folders of an example project that hold no scripts of its own: the engine copy, binaries, bakes, tests. */
-const EXAMPLE_SKIP = new Set(['node_modules', 'media', '.cleo', 'Blobs', 'Baked', 'Derived', 'dist', 'tests', '.git']);
+const EXAMPLE_SKIP = new Set([...UNOFFERED_EXAMPLES, 'node_modules', 'media', '.cleo', 'Blobs', 'Baked', 'Derived', 'dist', 'tests', '.git']);
 
 /** The example scripts: every .ts under examples/ that is not a declaration or a test. @param {string} engineRoot */
 function exampleFiles(engineRoot) {

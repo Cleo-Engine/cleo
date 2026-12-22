@@ -40,6 +40,10 @@ step) while the user watches the viewport.
 
 ## Work from the tools, not from these files
 
+- **The engine's systems first:** Cleo is a framework, not a renderer with scripts. \`engine_systems
+  {"need":["cpu opponent","sparks","camera shake"]}\` says which system does each part of a request (AI brains,
+  particles, camera rigs, physics, animators, sequences, UI, audio, saves...) and the calls that make it. Script only
+  the rules that are the application's own.
 - **The project first:** \`editor_status {"brief":true}\` gives the whole project in one call: its scenes, its
   scripts (base, fields, handlers, the actions they read, where they are used), templates, input actions and
   layers. Then \`scene_tree\` and \`node_get\` for the scene you change.

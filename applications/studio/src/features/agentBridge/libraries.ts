@@ -20,6 +20,16 @@ const noTab = (label: string, type: string, field: string) => () => {
   throw new Error(`A ${label} has no tab of its own: a ${type} node shows it (its ${field} is the asset's id; asset_list {"kind":"${type}","ids":true} lists them).`)
 }
 
+/** Open the skeleton (or, for face poses, the face) an asset is edited on. */
+function openOnRig(e: Engine, kind: 'boneMask' | 'pose', label: string, asset: { id: string; name: string; rigId?: string; faceId?: string } | undefined) {
+  if (asset?.rigId) {
+    e.enterRigEditor(asset.rigId, undefined, 'skeleton')
+    e.eventEmitter.emit('FOCUS_RIG_ASSET', { kind, id: asset.id })
+  }
+  else if (asset?.faceId) e.enterFaceEditor(asset.faceId)
+  else throw new Error(`The ${label} "${asset?.name ?? ''}" names no skeleton to open it on.`)
+}
+
 export const LIBRARIES: Record<string, (e: Engine) => LibraryItem[]> = {
   template: e => e.templates.map(t => ({ id: t.id, name: t.name, note: t.variant ? 'variant' : undefined })),
   model: e => e.models.map(m => ({ id: m.id, name: m.name, note: m.rigId ? 'rigged' : undefined })),
@@ -31,6 +41,8 @@ export const LIBRARIES: Record<string, (e: Engine) => LibraryItem[]> = {
   motionDatabase: e => e.motionDatabases.map(d => ({ id: d.id, name: d.name, note: `${d.database.entries.length} clip${d.database.entries.length === 1 ? '' : 's'}` })),
   animController: e => e.animControllers.map(c => ({ id: c.id, name: c.name })),
   rig: e => e.rigs.map(r => ({ id: r.id, name: r.name })),
+  boneMask: e => e.boneMasks.map(m => ({ id: m.id, name: m.name, note: `${Object.keys(m.weights).length} bones${m.rigId ? ` of ${e.rigs.find(r => r.id === m.rigId)?.name ?? m.rigId}` : ''}` })),
+  pose: e => e.poseAssets.map(p => ({ id: p.id, name: p.name, note: `${p.poses.length} pose${p.poses.length === 1 ? '' : 's'}: ${p.poses.slice(0, 6).map(x => x.name).join(', ')}` })),
   aiBrain: e => e.aiBrains.map(b => ({ id: b.id, name: b.name, note: b.kind })),
   particleSystem: e => e.particleSystems.map(s => ({ id: s.id, name: s.name })),
   spriteEffect: e => e.spriteEffects.map(s => ({ id: s.id, name: s.name, note: [s.effect.lighting === 'sixWay' ? 'six-way lit' : s.effect.lighting, s.effect.loop ? 'loops' : 'once', s.effect.stain && 'stain', s.creatorDefaults && 'from Cleo Creator'].filter(Boolean).join(', ') })),
@@ -64,6 +76,9 @@ export const OPENERS: Record<string, (e: Engine, id: string) => void> = {
   motionDatabase: (e, id) => e.enterMotionDatabaseEditor(id),
   animController: (e, id) => e.openAnimController(id),
   rig: (e, id) => e.enterRigEditor(id),
+  // Both are edited in the tab of the skeleton (or face) they are made for.
+  boneMask: (e, id) => openOnRig(e, 'boneMask', 'bone mask', e.boneMasks.find(m => m.id === id)),
+  pose: (e, id) => openOnRig(e, 'pose', 'pose asset', e.poseAssets.find(p => p.id === id)),
   aiBrain: (e, id) => e.enterAiBrainEditor(id),
   particleSystem: (e, id) => e.enterParticleSystemEditor(id),
   spriteEffect: (e, id) => e.enterSpriteEffectEditor(id),

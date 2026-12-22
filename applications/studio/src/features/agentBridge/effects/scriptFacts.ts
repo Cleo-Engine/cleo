@@ -5,7 +5,7 @@
 
 /** The lifecycle and physics handlers the engine calls on a script, in the order a reader expects them. */
 export const HANDLERS = [
-  'onStart', 'onUpdate', 'onFixedUpdate', 'onLateUpdate', 'onCollision', 'onCollisionEnd', 'onTriggerEnter', 'onTriggerExit',
+  'onStart', 'onUpdate', 'onThink', 'onFixedUpdate', 'onLateUpdate', 'onCollision', 'onCollisionEnd', 'onTriggerEnter', 'onTriggerExit',
   'onSpawn', 'onDespawn', 'onDestroy', 'onEnable', 'onDisable',
 ] as const
 
@@ -32,7 +32,7 @@ function strings(source: string, pattern: RegExp): string[] {
 }
 
 /** Comments out: a name in a comment is not one the script uses. Strings stay (they ARE the names). */
-function withoutComments(source: string): string {
+export function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
 }
 

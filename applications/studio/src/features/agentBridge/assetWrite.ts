@@ -9,10 +9,12 @@ import { describeMaterial, formatMaterial } from './materials'
 import { LIBRARIES, OPENERS } from './libraries'
 import { isLockedInCopy } from '../../utils/copyEditing'
 import { captureBefore, withCapture } from './shots'
+import { isCustomJson, shaderExample } from './customShader'
 import { CODECS, LINKS, applySet, droppedFields, type AssetCodec } from './assetCodecs'
 import { filedNote, folderFor, moveTo, pathOf, placeNew } from './placement'
 import { effectsBlock } from './effects/effects'
 import { assetUseEffects } from './effects/assetEffects'
+import { brainSystemEffects } from './effects/systemEffects'
 import { sceneEffects, sceneEffectsInput } from './effects/sceneEffects'
 
 // asset_read and asset_write: any of the project's assets as data. asset_write makes or changes the data-backed
@@ -57,7 +59,7 @@ function readOther(h: BridgeHost, kind: string, name: string): CommandResult {
   const lists: Record<string, { id: string; name: string }[]> = {
     template: e.templates, model: e.models, material: e.materials, animation: e.animations,
     animationField: e.animationFields, rig: e.rigs, pointCloud: e.pointClouds, splats: e.splatAssets, volumeScan: e.volumeScanAssets,
-    video: e.videoAssets,
+    video: e.videoAssets, pose: e.poseAssets,
   }
   const list = lists[kind]
   if (!list) throw new Error(`asset_read cannot read a ${kind}.`)
@@ -65,7 +67,8 @@ function readOther(h: BridgeHost, kind: string, name: string): CommandResult {
   if (!asset) throw notFound(kind, name, list)
   if (kind === 'material') {
     const m = asset as any
-    return { text: `Material "${m.name}"\n${formatMaterial(describeMaterial(m, e.textures, e.materials))}` }
+    return { text: `Material "${m.name}"\n${formatMaterial(describeMaterial(m, e.textures, e.materials))}`
+      + (isCustomJson(m.material) ? `\nuniforms: ${(m.material.uniforms ?? []).map((u: any) => `${u.type} ${u.name}`).join(', ') || 'none'}\n\n${m.material.fragmentSource}` : '') }
   }
   const { thumbnail: _t, ...rest } = asset as any
   return { text: `${kind} "${asset.name}" (#${asset.id})`, data: elide(rest) }
@@ -81,6 +84,7 @@ export async function assetRead(p: any, getHost: GetHost): Promise<CommandResult
   }
   const codec = CODECS[kind]
   if (!codec) {
+    if (p.example && kind === 'material') return { text: `The usual materials take material_write's own fields. A custom shader: ${shaderExample()}` }
     if (p.example) throw new Error(`${kind} has no example data: asset_write makes ${Object.keys(CODECS).join(', ')}.`)
     if (!p.name) throw new Error(`asset_read needs a name (asset_list {kind:"${kind}"} lists them).`)
     return readOther(h, kind, String(p.name))
@@ -88,7 +92,8 @@ export async function assetRead(p: any, getHost: GetHost): Promise<CommandResult
   if (p.example) {
     return {
       text: `A new ${codec.label}'s data (asset_write {kind:"${kind}", name, data} takes this shape; set:{"path": value} patches it). `
-        + 'Every format: engine_api {"doc":"reference/file-formats.md"}.',
+        + 'Every format: engine_api {"doc":"reference/file-formats.md"}.'
+        + (codec.guide ? `\n${codec.guide(e)}` : ''),
       data: codec.example(e),
     }
   }
@@ -114,10 +119,13 @@ export async function assetWrite(p: any, getHost: GetHost, signal?: AbortSignal)
   if (!name) throw new Error('asset_write needs the asset\'s name.')
   if (p.data !== undefined && p.set) throw new Error('Give data (the whole content) or set (paths to change), not both.')
 
+  if (p.preset !== undefined && !codec.preset) throw new Error(`A ${codec.label} has no presets: ${Object.keys(CODECS).filter(k => CODECS[k].preset).join(', ')} have.`)
+  if (p.preset !== undefined && p.data !== undefined) throw new Error('Give preset (a starting point; set changes it) or data (the whole content), not both.')
+
   const list = codec.list(e)
   const existing = list.find(a => a.id === name) ?? byName(list, name)
   if (!existing && codec.importOnly) throw notFound(`${codec.label} (one comes from asset_import)`, name, list)
-  if (existing && p.folder === undefined && !p.data && !p.set && !p.rename && !p.assignTo?.length)
+  if (existing && p.folder === undefined && p.data === undefined && p.preset === undefined && !p.set && !p.rename && !p.assignTo?.length)
     throw new Error(`Nothing to change: give data, set, rename, folder or assignTo (asset_read {kind:"${kind}", name:"${existing.name}"} shows its data).`)
 
   // An open tab holds a working copy, which its next save would write over this: refuse while it has unsaved edits.
@@ -126,7 +134,7 @@ export async function assetWrite(p: any, getHost: GetHost, signal?: AbortSignal)
   if (dirty) throw new Error(`The ${codec.label} "${existing!.name}" has unsaved edits in its tab "${dirty.title}": save or close it first (workspace {action:"closeTab", tab:"${dirty.title}", unsaved:"save"}).`)
 
   // The new content, checked by the kind's parser before anything changes.
-  const before = existing ? codec.data(e, existing) : codec.example(e)
+  const before = p.preset !== undefined ? codec.preset!(e, String(p.preset), p.set ?? {}) : existing ? codec.data(e, existing) : codec.example(e)
   const input = p.set ? applySet(before, p.set) : p.data !== undefined ? p.data : before
   let next = existing ? codec.with(e, existing, input) : codec.build(e, name, input)
   if (p.data !== undefined || p.set) {
@@ -196,6 +204,7 @@ export async function assetWrite(p: any, getHost: GetHost, signal?: AbortSignal)
   // What the change reaches: the scenes using it, and the nodes it was linked to.
   try {
     const block = effectsBlock([
+      ...(kind === 'aiBrain' ? brainSystemEffects(asset as any) : []),
       ...assetUseEffects(kind, asset.id, !!existing, getHost().engine.sceneList as any),
       ...(scene && targets.length ? sceneEffects(sceneEffectsInput(getHost, scene, targets)) : []),
     ])

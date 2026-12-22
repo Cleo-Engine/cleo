@@ -6,6 +6,7 @@ import { nodePath, userChildren, walkUserNodes } from '../nodeRefs'
 import type { GetHost } from '../bridgeHost'
 import { count, note, warn, type Effect } from './effects'
 import { scriptFacts } from './scriptFacts'
+import { copiesEffects } from './systemEffects'
 
 // What a scene change does to the application, for the Effects of scene_edit (and of a material or asset linked to
 // nodes): bodies that will fall, shapes that touch nothing, what the application camera will not see, a scene nothing
@@ -141,7 +142,7 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
     if (n.nodeType === 'collider') {
       if (!any.shapes?.length) out.push(warn(`${path(n)}: a Collider with no shapes touches nothing. Give it shapes (scene_edit update shapes:"fit" boxes its meshes).`))
       if (any.mask === 0) out.push(warn(`${path(n)}: its mask is empty, so it collides with nothing.`))
-      if (isDynamic(n) && dimension === '3D' && fallsChecked++ < FALLS_MAX) {
+      if (isDynamic(n) && any.linearConstraints?.[1] !== 0 && dimension === '3D' && fallsChecked++ < FALLS_MAX) {
         const b = subtreeBounds(n)
         if (b) {
           supports ??= supportsOf(scene)
@@ -160,6 +161,8 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
     const sc = n.scale
     if (sc && (sc[0] === 0 || sc[1] === 0 || sc[2] === 0)) out.push(warn(`${path(n)} has a scale of 0: it is invisible and its shapes are flat.`))
   }
+
+  out.push(...copiesEffects(input.touched, path))
 
   // The application camera: what of the touched nodes it will not see, or that the scene has none.
   if (dimension === '3D') {
@@ -205,7 +208,8 @@ export function sceneEffects(input: SceneEffectsInput): Effect[] {
     const empty = asset.variables.filter(v => !v.hidden).filter(v => {
       const t = upgradeScriptVar(v).type as any
       if (t?.kind !== 'node' && t?.kind !== 'asset') return false
-      const value = n.getVariable(v.name)
+      // A script's fields are properties of its node (scene_edit scriptFields and the inspector write them there).
+      const value = (n as any)[v.name] ?? n.getVariable(v.name)
       return value === null || value === undefined || value === ''
     }).map(v => v.name)
     if (empty.length) out.push(warn(`${asset.name} on ${path(n)}: ${empty.join(', ')} ${empty.length === 1 ? 'is' : 'are'} empty (scene_edit scriptFields sets ${empty.length === 1 ? 'it' : 'them'}).`))

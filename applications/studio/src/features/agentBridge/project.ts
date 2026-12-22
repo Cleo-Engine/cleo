@@ -1,5 +1,5 @@
 import * as cleo from 'cleo'
-import { parseProjectSettings, type ProjectSettings } from '../options/projectSettings'
+import { dataSourcesOf, embedOf, parseProjectSettings, renderLayersOf, type ProjectSettings } from '../options/projectSettings'
 import { checkPublishSettings, type PublishIconState, type PublishTarget } from '../publish/publishChecks'
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
 import { editScene, readScene, ready, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
@@ -9,6 +9,7 @@ import { applySet, droppedFields } from './assetCodecs'
 import { applyActions, type ActionSpec } from './inputBinds'
 import { elide } from './inspect'
 import { projectInfo } from './status'
+import { cryptoRandomId } from '../../utils/ids'
 
 // project: the project's own settings, a section at a time, read or changed as data, each change one undo step:
 // its input actions (with a short binding grammar, inputBinds.ts), collision layers, physics, audio, the open
@@ -30,10 +31,10 @@ interface Section {
 }
 
 /** A key of ProjectSettings as a section, checked by parseProjectSettings with the rest of the settings. */
-function settingsKey(key: keyof ProjectSettings, about: string, note?: string): Section {
+function settingsKey(key: keyof ProjectSettings, about: string, note?: string, read?: (s: ProjectSettings) => unknown): Section {
   return {
     about, note,
-    get: h => (h.engine.projectSettings as any)[key] ?? null,
+    get: h => (read ? read(h.engine.projectSettings) : (h.engine.projectSettings as any)[key]) ?? null,
     parse: (h, input) => (parseProjectSettings({ ...h.engine.projectSettings, [key]: input }) as any)[key] ?? null,
     put: (h, value) => h.engine.setProjectSettings(prev => {
       const next = { ...prev } as any
@@ -42,6 +43,37 @@ function settingsKey(key: keyof ProjectSettings, about: string, note?: string): 
       return next
     }),
   }
+}
+
+/** The live data sources as they would be stored: each parsed whole by the engine, one with no id given its own. */
+function dataSources(h: BridgeHost, input: unknown): unknown {
+  const list = (input as any)?.sources
+  if (!Array.isArray(list)) throw new Error('data is {"sources":[{"name","transport","url","fields":[{"name","path","type"}],...}]}.')
+  const now = dataSourcesOf(h.engine.projectSettings)
+  const sources = list.map((s: any) => {
+    const name = String(s?.name ?? '').trim()
+    if (!name) throw new Error('Every data source has a name.')
+    for (const [key, all] of [['transport', cleo.DATA_TRANSPORTS], ['auth', cleo.DATA_AUTH_KINDS]] as const)
+      if (s[key] !== undefined && !(all as readonly string[]).includes(s[key])) throw new Error(`Source "${name}": ${key} is ${all.join(', ')}; got "${s[key]}".`)
+    for (const f of Array.isArray(s.fields) ? s.fields : [])
+      if (f?.type !== undefined && !(cleo.DATA_FIELD_TYPES as readonly string[]).includes(f.type)) throw new Error(`Source "${name}", field "${f.name}": type is ${cleo.DATA_FIELD_TYPES.join(', ')}; got "${f.type}".`)
+    const id = s.id ?? now.find(x => x.name.toLowerCase() === name.toLowerCase())?.id ?? cryptoRandomId()
+    // A recording is kept as it is: what the parse rounds of it is not a field the agent got wrong.
+    return cleo.parseDataSourceDef({ ...s, id })
+  })
+  if (new Set(sources.map(s => s!.name.toLowerCase())).size !== sources.length) throw new Error('Two data sources have the same name.')
+  return parseProjectSettings({ ...h.engine.projectSettings, data: { sources } } as any).data
+}
+
+/** The engine features a project leaves out, each one the catalog has. */
+function leftOut(h: BridgeHost, input: unknown): unknown {
+  const ids = (input as any)?.disabled
+  if (!Array.isArray(ids)) throw new Error('features is {"disabled":["weather",...]}: the ids the published application leaves out.')
+  for (const id of ids) {
+    if (id === 'webgl2') throw new Error('The WebGL2 fallback is the publish section\'s: project {"section":"publish","set":{"webgl2Fallback":false}}.')
+    if (!cleo.featureById(id)) throw new Error(`No feature "${id}": ${cleo.FEATURES.map(f => f.id).filter(x => x !== 'webgl2').join(', ')}.`)
+  }
+  return parseProjectSettings({ ...h.engine.projectSettings, features: { disabled: ids } }).features
 }
 
 const templatesNamed = (e: Engine, names: unknown): string[] => {
@@ -106,6 +138,21 @@ export const SECTIONS: Record<string, Section> = {
   twoD: settingsKey('twoD', 'how the project\'s 2D art is made: pixels per unit, pixel art, sprite order'),
   splash: settingsKey('splash', 'the published application\'s splash, loading screens and intro cards'),
   identity: settingsKey('identity', 'the application\'s version, app id, icon and cover'),
+  data: {
+    ...settingsKey('data', 'live data sources (WebSocket, SSE, HTTP, MQTT, the page): url, records, key, time, fields; Data Binding nodes and Data.get read them. A token is never kept',
+      'A dataBinding node writes readings into nodes; scripts read Data.get (docs: scripting/data.md).', s => ({ sources: dataSourcesOf(s) })),
+    parse: dataSources,
+  },
+  saves: settingsKey('saves', 'player saves: the version written into each (Saves.onMigrate upgrades older ones) and the folder they are kept in',
+    'Changing the folder of a released application loses its players\' saves.'),
+  renderLayers: settingsKey('renderLayers', 'the 32 render layer names (index 0 is Default): a node is on some, a camera draws some',
+    'A node\'s layers and a camera\'s are props of theirs.', s => renderLayersOf(s)),
+  netsync: settingsKey('netsync', 'online play: enabled, playerTemplate (by name), maxPeers, tickRate, spawn, trust (coop or versus)'),
+  features: {
+    ...settingsKey('features', 'engine features the published application leaves out (`disabled`), to be smaller'),
+    parse: leftOut,
+  },
+  embed: settingsKey('embed', 'whether a web page may embed and drive the published application: enabled, allowedOrigins, permissions', undefined, s => embedOf(s)),
   publish: settingsKey('publish', 'the published application\'s title, window, graphics and left-out scenes; reading it runs the Publish window\'s checks'),
 }
 

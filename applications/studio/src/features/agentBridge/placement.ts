@@ -36,6 +36,8 @@ export const DEFAULT_FOLDERS: Record<string, string> = {
   animationField: '/Animation',
   motionDatabase: '/Animation',
   animation: '/Animation',
+  boneMask: '/Animation',
+  pose: '/Animation',
   face: '/Animation/Faces',
   pointCloud: '/Scans',
   splats: '/Scans',

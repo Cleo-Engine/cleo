@@ -1,4 +1,4 @@
-import { Material, type Node } from 'cleo'
+import { CameraNode, Material, type Node } from 'cleo'
 import { buildMaterialAsset, type MaterialAsset } from '../../utils/materials'
 import { buildInstanceAsset, isMaterialInstance } from '../../utils/materialInstances'
 import { renderMaterialAssetThumbnail } from '../../utils/modelThumbnails'
@@ -7,6 +7,8 @@ import { byName, notFound, type BridgeHost, type GetHost } from './bridgeHost'
 import { nearestNames, round, simpleValue } from './inspect'
 import { isLockedInCopy } from '../../utils/copyEditing'
 import { folderFor, placeNew } from './placement'
+import { applyCustomValues, describeCustom, isCustomJson, type ShaderSpec } from './customShader'
+import { applyScreenMaterials, getScreenMaterialIds, isScreenMaterialAsset } from '../../utils/screenMaterials'
 
 // Materials as the agent writes them: a spec (a shading model, colours, texture slots by texture NAME, any
 // other property) applied to the asset's SERIALIZED form and read back through Material.parse, so exactly
@@ -15,8 +17,8 @@ import { folderFor, placeNew } from './placement'
 
 export type { MaterialAsset }
 
-/** The shading models the agent can ask for. */
-export type MaterialKind = 'pbr' | 'cel' | 'foliage' | 'unlit'
+/** The shading models the agent can ask for; custom is a shader of its own (customShader.ts). */
+export type MaterialKind = 'pbr' | 'cel' | 'foliage' | 'unlit' | 'custom'
 
 export interface MaterialSpec {
   name?: string
@@ -31,6 +33,8 @@ export interface MaterialSpec {
   /** Slot -> texture asset name; null clears the slot. */
   textures?: Record<string, string | null>
   props?: Record<string, unknown>
+  /** material_write only: the custom shader, compiled by the command before the material is written. */
+  shader?: ShaderSpec
 }
 
 /**
@@ -41,6 +45,7 @@ export type MadeMaterials = Map<string, MaterialAsset>
 
 /** What a serialized material is, by the names the tools use: pbr, foliage, cel, unlit, or its own type. */
 export function materialKind(json: any): string {
+  if (isCustomJson(json)) return 'custom'
   switch (json?.type) {
     case 'pbr': return 'pbr'
     case 'foliage': return 'foliage'
@@ -57,6 +62,7 @@ function freshJson(kind: MaterialKind): any {
     case 'foliage': return Material.Foliage({ factorsScaleMaps: true }).serialize()
     case 'cel': return Material.Cel().serialize()
     case 'unlit': return Material.Basic({}).serialize()
+    case 'custom': throw new Error('A custom material needs its shader: material_write {"type":"custom","shader":{"source":...,"uniforms":[...]}}.')
   }
 }
 
@@ -129,6 +135,10 @@ export function materialTextures(json: any, textures: readonly TextureAsset[]): 
 
 /** A material as node_get and material_write show it: model, properties, textures by name. */
 export function describeMaterial(asset: MaterialAsset, textures: readonly TextureAsset[], materials?: readonly MaterialAsset[]): Record<string, unknown> {
+  if (isCustomJson(asset.material)) {
+    const of = isMaterialInstance(asset) ? materials?.find(m => m.id === asset.instance.parentMaterialId) : undefined
+    return { name: asset.name, type: 'custom', ...(of ? { instanceOf: of.name } : {}), ...describeCustom(asset.material, textures) }
+  }
   const tex = materialTextures(asset.material, textures)
   // An instance names the material it comes from and what it changes of it (utils/materialInstances.ts).
   const parent = isMaterialInstance(asset) ? materials?.find(m => m.id === asset.instance.parentMaterialId) : undefined
@@ -150,6 +160,14 @@ export function describeMaterial(asset: MaterialAsset, textures: readonly Textur
 export function linkMaterialForAgent(h: BridgeHost, getHost: GetHost, node: Node, asset: MaterialAsset, label: string, inScene: boolean): MaterialAsset {
   if (inScene && isLockedInCopy(node))
     throw new Error(`Cannot change the material of "${node.name}": it is inside a placed template instance. Edit the template itself, or turn on the copy's Editable Children.`)
+  // A screen material is a pass of a camera: added to the ones it runs, or its new version in place.
+  if (isScreenMaterialAsset(asset)) {
+    if (!(node instanceof CameraNode)) throw new Error(`"${asset.name}" is a screen shader, a pass over a camera's picture: assign it to a camera, not to "${node.name}" (${node.nodeType}).`)
+    const ids = getScreenMaterialIds(node)
+    const passes = [...ids.filter(id => id !== asset.id), asset.id].map(id => (id === asset.id ? asset : h.engine.materials.find(m => m.id === id)))
+    applyScreenMaterials(node, passes.filter((m): m is MaterialAsset => !!m))
+    return asset
+  }
   const linked = h.engine.linkMaterialToNode(node, asset)
   if (!linked) throw new Error(`"${node.name}" cannot take material "${asset.name}".`)
   if (linked.id !== asset.id) {
@@ -195,6 +213,12 @@ const getPath = (json: any, path: string) => path.split('.').reduce((o, k) => (o
 export function applySpec(json: any, spec: MaterialSpec, textures: readonly TextureAsset[]): void {
   const t = String(json.type)
   const kind = materialKind(json)
+  if (kind === 'custom') {
+    const stray = (['baseColor', 'metallic', 'roughness', 'emissive', 'emissiveIntensity', 'opacity'] as const).find(f => spec[f] !== undefined)
+    if (stray) throw new Error(`A custom material has no ${stray} of its own: its colour is what the shader returns. Declare a uniform and set it with props.`)
+    applyCustomValues(json, spec, textures)
+    return
+  }
   const lacks = (field: string, hint = '') => new Error(`A ${kind} material has no ${field}.${hint}`)
   if (spec.baseColor) {
     if (!COLOR_KEY[t]) throw lacks('colour')
@@ -241,6 +265,8 @@ export function applySpec(json: any, spec: MaterialSpec, textures: readonly Text
 export function buildChecked(json: any, spec: MaterialSpec): { material: Material; stored: any } {
   const material = Material.parse(json)
   const stored = material.serialize()
+  // A custom material's props are its uniforms, checked as they were set.
+  if (isCustomJson(json)) return { material, stored }
   for (const [path, value] of Object.entries(spec.props ?? {})) {
     const got = getPath(stored, path)
     if (sameValue(got, value)) continue
@@ -269,15 +295,16 @@ export function uniqueMaterialName(h: BridgeHost, base: string, made?: MadeMater
  * everywhere the material is used. With `label`, it is an undo entry of the open transaction, under the
  * call's node changes (pushFirst): undone after them, redone before them. Its thumbnail follows later.
  */
-export function upsertMaterial(h: BridgeHost, getHost: GetHost, name: string, spec: MaterialSpec, opts: { made?: MadeMaterials; label?: string; folder?: string } = {}): { asset: MaterialAsset; created: boolean; retyped: boolean; filed?: string } {
+export function upsertMaterial(h: BridgeHost, getHost: GetHost, name: string, spec: MaterialSpec, opts: { made?: MadeMaterials; label?: string; folder?: string; compiled?: any } = {}): { asset: MaterialAsset; created: boolean; retyped: boolean; filed?: string } {
   const existing = findMaterial(h, name, opts.made)
   const existingKind = existing ? materialKind(existing.material) : null
-  if (existing && !['pbr', 'foliage', 'cel', 'unlit'].includes(existingKind!) && !spec.type)
+  if (existing && !['pbr', 'foliage', 'cel', 'unlit', 'custom'].includes(existingKind!) && !spec.type)
     throw new Error(`"${existing.name}" is a ${existingKind} material, which the agent cannot edit property by property. `
       + 'Pass type to replace it with a pbr, cel, foliage or unlit one, or edit it in its material tab.')
   const retyped = !!existing && !!spec.type && spec.type !== existingKind
   let json: any
-  if (existing && !retyped) json = JSON.parse(JSON.stringify(existing.material))
+  if (opts.compiled) json = JSON.parse(JSON.stringify(opts.compiled))
+  else if (existing && !retyped) json = JSON.parse(JSON.stringify(existing.material))
   else {
     json = freshJson(spec.type ?? 'pbr')
     // A change of model keeps the colour, so "make it toon" does not also make it white.
@@ -328,6 +355,7 @@ export function upsertInstance(h: BridgeHost, getHost: GetHost, name: string, pa
   if (!parent) throw notFound('material to make an instance of', parentName, h.engine.materials.filter(m => !isMaterialInstance(m)))
   if (isMaterialInstance(parent)) throw new Error(`"${parent.name}" is an instance itself: make the instance of its parent material.`)
   if (spec.type && spec.type !== materialKind(parent.material)) throw new Error(`An instance keeps its parent's type (${materialKind(parent.material)}).`)
+  if (spec.shader) throw new Error('An instance runs its parent\'s shader: change the shader on the parent, and here only props and textures.')
   const existing = findMaterial(h, name)
   if (existing && !(isMaterialInstance(existing) && existing.instance.parentMaterialId === parent.id))
     throw new Error(`A material named "${name}" exists already and is not an instance of "${parent.name}": pass another name.`)

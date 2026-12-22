@@ -16,6 +16,7 @@ import { BridgeError } from './bridge.mjs';
 import { discoveryFilePath } from './discovery.mjs';
 import { BATCH_MAX, EngineApi } from './engineApi.mjs';
 import { readImport } from './importFiles.mjs';
+import { SYSTEMS_DIGEST, answerSystems, systemsHint } from './systems.mjs';
 import { ASSET_KINDS, LINK_KINDS, PROJECT_SECTIONS, WRITABLE_KINDS, addTypesBrief } from './catalog.mjs';
 
 /** This checkout's root: applications/mcp/src -> the engine repo. */
@@ -253,18 +254,42 @@ export function toolDefinitions(bridge, opts = {}) {
         }
     } });
 
+    // First in the list, and a tool of its own: an agent reads the tools' names before anything else.
+    local('engine_systems', {
+        title: 'What the engine already has',
+        description: 'Before any script: the engine systems that do what a request needs (AI brains, particles, camera rigs and shake, physics, '
+            + 'animators, sequences, UI, audio, saves, weather, 2D, live data...), each with the calls that make it and what is left '
+            + 'for a script. need: each part of the request in a few words: ["cpu opponent","sparks on a goal","camera shake"]; '
+            + 'system: one by id; nothing: them all.',
+        inputSchema: {
+            need: z.array(z.string().min(1)).min(1).max(12).optional(),
+            system: z.string().optional(),
+        },
+        annotations: READ,
+    }, async args => answerSystems(args));
+
+    // The first status of a session carries the systems map: it is the first call agents make, and the one text
+    // all of them read. Later ones say only where it is.
+    let mapGiven = false;
     relay('editor_status', 'status', {
         title: 'Studio status',
         description: 'Whether a Cleo Studio is connected and what it has open: the project, its scenes (open, main), the active '
             + 'tab and editor mode, the scene\'s dimension (2D/3D), play state (and an application running in its own window), the '
-            + 'viewport\'s panes, unsaved changes, the selected node, the renderer. Cheap. Other tools already say when no '
-            + 'editor is connected, so call this when you need those facts. brief: the whole project in one answer, before '
+            + 'viewport\'s panes, unsaved changes, the selected node, the renderer. '
+            + 'brief: the whole project in one answer, before '
             + 'exploring: scenes, scripts (base, fields, handlers, actions, users), templates, input actions, layers, autoloads.',
         inputSchema: {
             brief: z.boolean().optional(),
         },
         annotations: READ,
-    }, { timeoutMs: a => (a?.brief ? 30000 : 10000) });
+    }, {
+        timeoutMs: a => (a?.brief ? 30000 : 10000),
+        after: async result => {
+            const systems = mapGiven ? 'Engine systems: engine_systems {"need":["..."]} before a script.' : SYSTEMS_DIGEST;
+            mapGiven = true;
+            return { ...result, text: [result?.text, systems].filter(Boolean).join('\n\n') };
+        },
+    });
 
     relay('scene_tree', 'scene.tree', {
         title: 'Scene tree',
@@ -319,6 +344,7 @@ export function toolDefinitions(bridge, opts = {}) {
         rotation: vec3.optional().describe('Local Euler DEGREES.'),
         scale: vec3.optional(),
         visible: z.boolean().optional(),
+        preset: z.string().optional().describe('A ready setup by id, before props (node_get lists a node\'s): cameraRig, character, controller, lights, weather, wind, water...'),
         props: z.record(z.string(), z.any()).optional().describe('By node_get `props` names, e.g. {"light.intensity": 800, "groups": ["player"]}; an `inspector` row keeps the inspector clamps. Asset rows take a name or id, node rows a node ref.'),
         scriptFields: z.record(z.string(), z.any()).optional().describe('The attached script\'s public fields: asset fields take a name or id, node fields (Node, LightNode, ...) a node ref, a Color [r, g, b] (0..1).'),
         material: z.union([z.string(), z.strictObject({ name: z.string().optional(), ...materialFields })]).optional()
@@ -358,7 +384,8 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('script_write', 'script.write', {
         title: 'Write script',
-        description: 'Create or replace a script asset (by name) with TypeScript, or patch it with `edits`, file it, optionally attach it, '
+        description: 'For the rules no engine system has (engine_systems first). Create or replace a script asset (by name) with TypeScript, '
+            + 'or patch it with `edits`, file it, attach it, '
             + 'and check it: the runtime compile and Studio\'s type-check against the engine API and the other scripts. Returns '
             + 'diagnostics (line:col message), the public fields and its import path. A script with errors is still saved: fix it '
             + 'and call again. The class extends the type of the node it attaches to (Node attaches anywhere), or another script\'s '
@@ -384,7 +411,7 @@ export function toolDefinitions(bridge, opts = {}) {
     local('engine_api', {
         title: 'Engine API and docs',
         description: 'The Cleo scripting API (what \'cleo\' gives a script, from the engine\'s declarations), the documentation and '
-            + 'the example scripts, in small answers, cheaper than reading files. One of: query: words -> classes, members, doc '
+            + 'the example scripts, in small answers. One of: query: words -> classes, members, doc '
             + 'sections, examples. docs: words -> the documentation alone (scripting guide, cookbook, Studio manual, reference), '
             + 'passages that match and the best section whole; area: "studio", "scripting", "reference"... symbol: "Animator" '
             + '(members) or "Animator.playAction" (signature, doc); symbols: several. doc: a section '
@@ -401,7 +428,12 @@ export function toolDefinitions(bridge, opts = {}) {
             limit: z.number().int().min(1).max(40).optional().describe('query: most symbols (default 12); docs: most sections (default 8).'),
         },
         annotations: READ,
-    }, args => engineApi.answer(args));
+    }, async args => {
+        const answer = await engineApi.answer(args);
+        // Words that name a system: said before the API's own hits, which are the parts to build another one from.
+        const hint = systemsHint(String(args.query ?? args.docs ?? args.example ?? ''));
+        return hint ? { ...answer, text: `${hint}\n\n${answer.text}` } : answer;
+    });
 
     relay('asset_read', 'asset.read', {
         title: 'Read asset',
@@ -420,17 +452,19 @@ export function toolDefinitions(bridge, opts = {}) {
         title: 'Write asset',
         description: 'Make or change a data asset by kind and name, checked by the engine\'s parser, filed in `folder`, saved '
             + 'into every node linking it, and linked to nodes (`assignTo`): one undo step. data replaces the content; set patches '
-            + 'paths ({"tempo":140, "sections.0.bars":16, "eventTracks.-":{...}}; null deletes). A field the format lacks is an '
-            + 'error naming the nearest. asset_read {kind, example:true} shows the shape. Textures, sounds: settings only '
+            + 'paths ({"tempo":140, "sections.0.bars":16, "eventTracks.-":{...}}; null deletes). An unknown field is an error. '
+            + 'preset starts from a ready one (particleSystem: sparks, fire, smoke, magic, fountain, rain, snow). asset_read '
+            + '{kind, example:true} shows the shape. Textures, sounds: settings only '
             + '(asset_import brings them). An animator state plays a blend space by name: {fieldId, fieldInputs:{x:"speed"}}.',
         inputSchema: {
             kind: z.enum(/** @type {[string, ...string[]]} */ (WRITABLE_KINDS)),
             name: z.string().min(1),
             data: z.any().optional(),
+            preset: z.string().optional(),
             set: z.record(z.string(), z.any()).optional(),
             rename: z.string().optional(),
             folder,
-            assignTo: z.array(ref).optional().describe('Nodes that link it (a Music node a piece of music, a Controller a brain...).'),
+            assignTo: z.array(ref).optional().describe('Nodes that link it (a Controller a brain, a Particle System node an effect...).'),
             capture,
         },
         annotations: WRITE,
@@ -442,11 +476,20 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'bands), foliage (PBR that sways in the wind), unlit; an existing material keeps its type unless one is given. '
             + 'Colours are linear RGB 0..1; opacity below 1 needs transparent: true. textures: slot -> texture asset name (null '
             + 'clears): pbr baseColor, normal, metallicRoughness, metallic, roughness, occlusion, emissive, displacement, mask; '
-            + 'cel base, ramp, emissive, normal. props: any other property by name. Answers with every property and its value. '
+            + 'cel base, ramp, emissive, normal. props: any other property by name. type custom: shader {source: GLSL vec4 fragment(), '
+            + 'uniforms [{name, type, value}] read as u_<name>, mode}, compiled, errors by line (asset_read {kind:"material", '
+            + 'example:true}); props and textures set its uniforms; a screen shader is assigned to a camera. Answers with every property and its value. '
             + 'Updating a material re-applies it everywhere it is used.',
         inputSchema: {
             name: z.string().min(1),
             ...materialFields,
+            type: z.enum(['pbr', 'cel', 'foliage', 'unlit', 'custom']).optional(),
+            shader: z.strictObject({
+                source: z.string().optional(),
+                uniforms: z.array(z.strictObject({ name: z.string(), type: z.string().optional(), value: z.any().optional() })).optional(),
+                mode: z.enum(['forward', 'deferred', 'screen']).optional(),
+                base: z.enum(['basic', 'blinn_phong', 'pbr']).nullable().optional(),
+            }).optional(),
             instanceOf: z.string().optional().describe('Make (or update) an instance of this material: only what changes is kept, so the parent\'s later changes reach it.'),
             folder,
             assignTo: z.array(ref).optional(),
@@ -460,7 +503,7 @@ export function toolDefinitions(bridge, opts = {}) {
         description: 'The project\'s settings by section, read or changed as data, each change one undo step. input: actions '
             + '[{name, kind?: button|axis|vector, map?, bind: ["key:Space","pad:a","mouse:left","wasd","stick:left","key:KeyQ>negative"], '
             + 'remove?}]. layers: 16 names (set {"4":"Enemies"}; the first 4 are fixed). physics, audio, render (the open scene\'s: '
-            + 'exposure, tone mapping, bloom...), uiTheme, strings, autoloads (template names), twoD, splash, identity, publish '
+            + 'exposure, tone mapping, bloom...), uiTheme, strings, autoloads (template names), twoD, splash, identity, data (live sources), saves, renderLayers, netsync, features, embed, publish '
             + '(reading it runs the publish checks; build opens the Publish window for the user to accept: only when asked). No '
             + 'section: the list; a section alone: its data; set patches paths, data replaces it; a field it lacks is named.',
         inputSchema: {
@@ -485,18 +528,18 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'smooth|flatten|setHeight|ramp|noise|terrace|erode|hydro, at:[x,z], radius, amount?, target? (flatten/setHeight), '
             + 'times?}], paint [{layer, at, radius, amount?, target?}], foliage [{at, radius, erase?}] (grows what the materials '
             + 'there allow). bake: navmesh (a Nav Mesh node, 2D or 3D), probes (light probes at or under node), gi (a GI Volume\'s '
-            + 'capture, saved).',
+            + 'capture, saved), water (a Water node\'s flow, minutes).',
         inputSchema: {
             node: ref,
             // Shapes in the description; Studio checks every field (worldEdit.ts, tilePlan.ts) and names what is wrong.
             tiles: z.record(z.string(), z.any()).optional(),
             terrain: z.record(z.string(), z.any()).optional(),
-            bake: z.enum(['navmesh', 'probes', 'gi']).optional(),
+            bake: z.enum(['navmesh', 'probes', 'gi', 'water']).optional(),
             label: z.string().optional(),
             capture,
         },
         annotations: WRITE,
-    }, { timeoutMs: a => (a?.bake === 'gi' ? 150_000 : 60_000) + extraMs(a) });
+    }, { timeoutMs: a => (a?.bake === 'gi' ? 150_000 : a?.bake === 'water' ? 600_000 : 60_000) + extraMs(a) });
 
     relay('asset_import', 'asset.import', {
         title: 'Import assets',
@@ -730,12 +773,12 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('execute_js', 'execute', {
         title: 'Execute JavaScript in Studio',
-        description: 'Escape hatch: run an async JavaScript function body inside the Studio page, for anything the other tools do '
-            + 'not cover. In scope: `cleo` (the whole engine module: Node, Material, Logger, Input...), `engine` (the CleoEngine), '
+        description: 'Escape hatch, for what no other tool does (materials, shaders, effects and brains have theirs): run an async JavaScript '
+            + 'function body inside the Studio page. In scope: `cleo` (the whole engine module: Node, Material, Logger, Input...), `engine` (the CleoEngine), '
             + '`scene` (the open scene, or the play scene during Play), `editor` (the Studio context: libraries, the scripts '
             + 'map, actions), `find(ref)` (resolve a node ref), `track(node)` (await it before changing a node, and the change '
             + 'is undoable), `log(...args)`. `return` a JSON-serialisable value. The run is one undo step; adds and removes are '
-            + 'always recorded. Plain JavaScript, not TypeScript. Prefer the dedicated tools when they fit.',
+            + 'always recorded. Plain JavaScript, not TypeScript.',
         inputSchema: {
             code: z.string().min(1).describe('Function body, e.g. `const n = find("/Player"); await track(n); n.setPosition([0, 1, 0]); return n.position;`'),
             timeoutMs: z.number().int().min(100).max(120000).optional(),

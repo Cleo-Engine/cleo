@@ -423,6 +423,132 @@ export default class GoblinNode extends EnemyNode {
 }
 ```
 
+## An opponent that follows something
+
+A rival bat, a goalkeeper, a turret that tracks: the brain steers and the script only says where to. A controller
+sees characters by itself; anything else (a ball) it is told, through `goalPoint` and a state whose `targetKey` is
+`point`. `arrive` slows to a stop there. The bat is a Character, so its speed is its `walkSpeed` and it cannot pass
+through a wall.
+
+```text
+scene_edit  {"ops":[
+  {"op":"create","type":"character","name":"Rival","as":"$r","position":[6,0,0],"props":{"mass":80}},
+  {"op":"create","type":"cube","parent":"$r","name":"Bat","position":[0,0.5,0],"scale":[0.4,1,2]},
+  {"op":"update","node":"$r","shapes":"fit"},
+  {"op":"update","node":"/Rival/character","props":{"walkSpeed":6}},
+  {"op":"create","type":"controller","parent":"$r","name":"Brain","props":{"controlSource":"ai","controlledId":"/Rival/character","steering.maxSpeed":6}}]}
+asset_write {"kind":"aiBrain","name":"Rival","folder":"/Characters/Rival/AI","assignTo":["/Rival/Brain"],"data":{"kind":"behavior","machine":{
+  "parameters":[],"transitions":[],"states":[{"name":"Track","goal":"arrive","targetKey":"point","isEntry":true}]}}}
+```
+
+```ts
+// @/Characters/Rival/Scripts/Rival Controller
+import { ControllerNode, Node } from 'cleo'
+import { attribute } from 'cleo/decorators'
+
+/** Tells the rival's brain where the ball is, on the line it guards; the brain's Track state does the moving. */
+export default class RivalControllerNode extends ControllerNode {
+  @attribute ball!: Node
+  @attribute lineX = 6
+
+  onThink(delta: number) {
+    this.goalPoint = [this.lineX, 0, this.ball.worldPosition[2]]
+  }
+}
+```
+
+An easier rival is a slower `walkSpeed`. One that waits in the middle while the ball goes away is a second state and
+a transition, in the brain. The ball itself is a Collider the physics bounces: `restitution` 1, `friction` 0,
+`linearDamping` 0, `linearConstraints` `[1, 0, 1]`, and a script that sets its `velocity` once, to serve. Each wall
+is its own static Collider: `shapes:"fit"` makes one box round everything under a node.
+
+## A burst when something happens
+
+Sparks on a goal, dust on a landing: a particle system asset that plays once, one node of it, and a script that says
+when and where.
+
+```text
+asset_write {"kind":"particleSystem","name":"Goal Sparks","folder":"/Effects","preset":"sparks","set":{
+  "emitters.0.looping":false,"emitters.0.spawn.1.params.bursts.0.cycles":1,"emitters.0.init.4.params.colorA":[1,1,1,1]}}
+scene_edit  {"ops":[{"op":"create","type":"particleSystem","name":"Goal Sparks","props":{"playOnStart":false},"assets":{"particleSystem":"Goal Sparks"}}]}
+```
+
+The white colour lets the node's `tint` give it; leave that line out to keep the preset's own.
+
+```ts
+// @/Effects/Scripts/Goal Effects
+import { Node, ParticleSystemNode } from 'cleo'
+import { attribute, onEvent } from 'cleo/decorators'
+
+/** Bursts where a goal was scored, in the colour of who scored it. */
+export default class GoalEffectsNode extends Node {
+  @attribute sparks!: ParticleSystemNode
+
+  @onEvent('app:Goal') goal(at: [number, number, number], tint: [number, number, number, number]) {
+    this.sparks.setWorldPosition(at)
+    this.sparks.tint = tint
+    this.sparks.restart()
+  }
+}
+```
+
+The one who sees the goal sends it: `Events.emit('app:Goal', this.worldPosition, [1, 0.3, 0.1, 1])`.
+
+## Camera shake
+
+A Camera Rig shakes itself, and fades the shake out: `shake(0..1)` adds to it, so two hits shake harder than one.
+
+```text
+scene_edit {"ops":[{"op":"create","type":"cameraRig","name":"Rig","preset":"topDown","props":{"armLength":16}}]}
+```
+
+```ts
+// @/Camera/Scripts/Shake On Goal
+import { CameraRigNode } from 'cleo'
+import { attribute, onEvent } from 'cleo/decorators'
+
+/** The rig, shaken by a goal. How far and how fast are the rig's own Shake settings. */
+export default class ShakeOnGoalNode extends CameraRigNode {
+  @attribute strength = 0.5
+
+  @onEvent('app:Goal') goal() {
+    this.shake(this.strength)
+  }
+}
+```
+
+## A custom shader driven by a script
+
+The shader is a material asset with its inputs declared as uniforms; a script sets one by its bare name.
+`mode:"deferred"` fills the surface and the engine lights it; `asset_read {"kind":"material","example":true}` shows
+the other modes.
+
+```text
+material_write {"name":"Bat Glow","type":"custom","folder":"/Characters/Rival/Materials","assignTo":["/Rival/Bat"],"shader":{"mode":"deferred",
+  "source":"void surface(inout Surface s) {\n  s.albedo = u_tint;\n  s.metallic = 0.0;\n  s.roughness = 0.6;\n  s.emissive = u_tint * u_glow;\n}",
+  "uniforms":[{"name":"tint","type":"vec3","value":[0.1,0.5,1]},{"name":"glow","type":"float","value":0}]}}
+```
+
+```ts
+// @/Characters/Rival/Scripts/Glow On Hit
+import { ModelNode } from 'cleo'
+import { attribute, eventListener } from 'cleo/decorators'
+
+/** Lights up when its body is hit, and fades. */
+export default class GlowOnHitNode extends ModelNode {
+  @attribute fade = 4
+  private glow = 0
+
+  @eventListener('Hit') hit() { this.glow = 3 }
+
+  onUpdate(delta: number) {
+    if (this.glow <= 0) return
+    this.glow = Math.max(0, this.glow - this.fade * delta)
+    this.model.material.properties.set('glow', this.glow)
+  }
+}
+```
+
 ## Music that drives the application
 
 A piece of music's event tracks fire on channels of their own as the music is heard passing them: waves on the beat, a boss

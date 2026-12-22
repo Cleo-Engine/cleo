@@ -15,7 +15,9 @@ import { elide, inspectorRows, outline, round, settableProps, simpleValue } from
 import { subtreeBounds } from '../viewport/frameNode'
 import { formatLogs, logCursor, readLogs } from './agentLogs'
 import { typecheckScript, warmTypecheck } from './scriptCheck'
-import { describeMaterial, formatMaterial, linkMaterialForAgent, materialKind, upsertInstance, upsertMaterial } from './materials'
+import { compileShader } from './customShader'
+import { presetsOf } from './nodePresets'
+import { describeMaterial, findMaterial, formatMaterial, linkMaterialForAgent, materialKind, upsertInstance, upsertMaterial } from './materials'
 import { filedNote } from './placement'
 import type { MaterialAsset } from '../../utils/materials'
 import { captureBefore, takeCapture, withCapture } from './shots'
@@ -37,7 +39,7 @@ import { assetImport } from './imports'
 import { assetSearch } from './sources'
 import { startPointStatus } from '../../utils/startPointStatus'
 import { describeLayer } from './tilemapLayers'
-import { effectsBlock } from './effects/effects'
+import { effectsBlock, warn } from './effects/effects'
 import { assetUseEffects } from './effects/assetEffects'
 import { sceneEffects, sceneEffectsInput } from './effects/sceneEffects'
 
@@ -185,7 +187,11 @@ async function describeNode(h: BridgeHost, node: Node, fields: ReadonlySet<strin
     // Straight from the node: serializing it would walk (and copy the buffers of) its whole subtree.
     data.variables = Object.fromEntries([...node.variables].filter(([k]) => !k.startsWith('__')).map(([k, v]) => [k, simpleValue(v?.value) ?? toSafe(v?.value, scene.root)]))
   }
-  if (fields.has('props')) data.props = settableProps(node)
+  if (fields.has('props')) {
+    data.props = settableProps(node)
+    const presets = presetsOf(node, h.engine.sceneDimension === '2D' ? '2D' : '3D').map(x => x.id)
+    if (presets.length) data.presets = presets
+  }
   if (fields.has('inspector')) { const rows = inspectorRows(node); if (Object.keys(rows).length) data.inspector = rows }
   if (json) {
     const j = await node.serialize()
@@ -272,11 +278,18 @@ const commands: Record<string, Command> = {
     const assigned: string[] = []
     const assignedNodes: Node[] = []
     const { name: _n, assignTo: _a, capture: _c, folder: _f, instanceOf: _i, ...spec } = p
+    // A custom shader is compiled before anything changes: one that does not is an error, and nothing is written.
+    let compiled: Awaited<ReturnType<typeof compileShader>> | null = null
+    if (spec.shader && !p.instanceOf) {
+      if (spec.type && spec.type !== 'custom') throw new Error(`shader is for type "custom", not "${spec.type}".`)
+      spec.type = 'custom'
+      compiled = await compileShader(findMaterial(h, p.name)?.material ?? null, spec.shader)
+    }
     const before = await captureBefore(getHost, p.capture)
     await h.history.transaction(label, async track => {
       res = p.instanceOf
         ? upsertInstance(h, getHost, p.name, p.instanceOf, spec, { label, folder: p.folder })
-        : upsertMaterial(h, getHost, p.name, spec, { label, folder: p.folder })
+        : upsertMaterial(h, getHost, p.name, spec, { label, folder: p.folder, compiled: compiled?.json })
       for (const ref of p.assignTo ?? []) {
         const node = refIn(h, scene!, ref)
         await track(node)
@@ -291,6 +304,7 @@ const commands: Record<string, Command> = {
     let effects = ''
     try {
       effects = effectsBlock([
+        ...(compiled?.warning ? [warn(compiled.warning)] : []),
         ...assetUseEffects('material', res.asset.id, !res.created, h.engine.sceneList as any),
         ...(scene && assignedNodes.length ? sceneEffects(sceneEffectsInput(getHost, scene, assignedNodes)) : []),
       ])

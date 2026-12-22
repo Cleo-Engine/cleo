@@ -20,6 +20,9 @@ import { atlasTileSize } from '../tileset/atlasGrid'
 import { byName, notFound, type BridgeHost } from './bridgeHost'
 import { setInstancedModelAsset } from '../instancedModels/instancedModelOps'
 import { nearestNames } from './inspect'
+import { buildBoneMaskAsset, presetMask, type BoneMaskAsset, type BoneTree } from '../../utils/boneMasks'
+import type { StoredSkin } from '../../utils/animationAssets'
+import { brainVocabulary, checkMachine, exampleMachine, particlePreset, particleVocabulary } from './assetVocabulary'
 
 // The data-backed asset kinds an agent writes with asset_write, each as Studio's own code makes, saves and links
 // it: a piece of music is built by buildMusicAsset, checked by the engine's parseMusic, saved by saveMusicAsset (which pushes
@@ -39,6 +42,10 @@ export interface AssetCodec<A extends { id: string; name: string } = any> {
   data(e: Engine, a: A): unknown
   /** Data for a new asset when the call gives none: the kind's own default (asset_read `example`). */
   example(e: Engine): unknown
+  /** What its data is written with, said with the example: names no shape shows (goals, senses, modules). */
+  guide?(e: Engine): string
+  /** Data to start a new asset from, by a preset's id (asset_write `preset`). Throws, naming them, on another. */
+  preset?(e: Engine, id: string, set: Record<string, unknown>): unknown
   /** A new asset from data, checked by the kind's parser. Throws when the data cannot make one. */
   build(e: Engine, name: string, data: unknown): A
   /** The asset with new data, checked by the kind's parser. */
@@ -78,6 +85,7 @@ const brainData = (a: AiBrainAsset) => a.kind === 'goals'
 function brainWith(a: AiBrainAsset, raw: unknown): AiBrainAsset {
   const d = obj(raw)
   const kind = d.kind === 'goals' ? 'goals' : d.kind === undefined || d.kind === 'behavior' ? (d.kind ?? a.kind) : null
+  if (kind === 'behavior' && d.machine !== undefined) checkMachine(d.machine)
   if (!kind) throw new Error('An AI brain\'s kind is "behavior" (a behaviour machine: states and transitions) or "goals" (a goal graph).')
   return {
     ...a, kind,
@@ -108,6 +116,45 @@ function rigRef(e: Engine, ref: unknown): string {
   const rig = e.rigs.find(r => r.id === ref) ?? byName(e.rigs, String(ref))
   if (!rig) throw notFound('rig', String(ref), e.rigs)
   return rig.id
+}
+
+/** A stored skeleton's bones as names and parents, each bone before the ones under it. */
+export function boneTreeOf(skin: StoredSkin | null | undefined): BoneTree {
+  const names = new Map(skin?.nodeNames ?? [])
+  const parents = new Map(skin?.nodeParents ?? [])
+  const joints = new Set((skin?.joints ?? []).map(j => j.nodeIndex))
+  // The nearest joint above: a skeleton may have plain nodes between two of its joints.
+  const above = (n: number): number | null => {
+    for (let at = parents.get(n), i = 0; at !== undefined && i < 1000; at = parents.get(at), i++) if (joints.has(at)) return at
+    return null
+  }
+  const under = new Map<number | null, number[]>()
+  for (const j of joints) { const p = above(j); under.set(p, [...(under.get(p) ?? []), j]) }
+  const out: BoneTree = []
+  const visit = (j: number) => {
+    const name = names.get(j), p = above(j)
+    if (name) out.push({ name, parent: p === null ? null : names.get(p) ?? null })
+    for (const c of under.get(j) ?? []) visit(c)
+  }
+  for (const root of under.get(null) ?? []) visit(root)
+  return out
+}
+
+const MASK_PRESETS = ['upperBody', 'lowerBody', 'leftArm', 'rightArm', 'head'] as const
+
+function maskWith(e: Engine, a: BoneMaskAsset, raw: unknown): BoneMaskAsset {
+  const d = obj(raw)
+  const rigId = d.rig === undefined ? a.rigId : d.rig === null ? undefined : rigRef(e, d.rig)
+  const rig = e.rigs.find(r => r.id === rigId)
+  if (!rig) throw new Error(`A bone mask is of a skeleton: give rig, one of ${e.rigs.map(r => r.name).join(', ') || 'none (import a character first)'}.`)
+  const bones = boneTreeOf(rig.skin).map(b => b.name)
+  const weights: Record<string, number> = {}
+  for (const [bone, w] of Object.entries(obj(d.weights ?? a.weights))) {
+    if (!bones.includes(bone)) throw new Error(`"${rig.name}" has no bone "${bone}"${nearestNames(bone, bones, 3).length ? ` (did you mean ${nearestNames(bone, bones, 3).join(', ')}?)` : ''}.`)
+    if (typeof w !== 'number' || !(w >= 0 && w <= 1)) throw new Error(`weights.${bone} is 0 to 1; got ${JSON.stringify(w)}.`)
+    weights[bone] = w
+  }
+  return buildBoneMaskAsset(a.name, rig.id, weights, a.id)
 }
 
 /** Every layer's states, the base first, as the machine has them. */
@@ -471,7 +518,8 @@ export const CODECS: Record<string, AssetCodec> = {
     label: 'AI brain',
     list: e => e.aiBrains,
     data: (_e, a: AiBrainAsset) => brainData(a),
-    example: () => brainData(buildAiBrainAsset('Brain', 'behavior')),
+    example: () => brainData({ ...buildAiBrainAsset('Brain', 'behavior'), machine: exampleMachine() }),
+    guide: () => brainVocabulary(),
     build: (_e, name, data) => brainWith(buildAiBrainAsset(name, obj(data).kind === 'goals' ? 'goals' : 'behavior'), data),
     with: (_e, a: AiBrainAsset, data) => brainWith(a, data),
     rename: (a, name) => ({ ...a, name }),
@@ -479,11 +527,35 @@ export const CODECS: Record<string, AssetCodec> = {
     save: (e, a) => e.saveAiBrain(a),
     remove: (e, id) => e.removeAiBrain(id),
   } satisfies AssetCodec<AiBrainAsset>,
+  boneMask: {
+    label: 'bone mask',
+    list: e => e.boneMasks,
+    data: (e, a: BoneMaskAsset) => ({ rig: e.rigs.find(r => r.id === a.rigId)?.name ?? a.rigId ?? null, weights: clone(a.weights) }),
+    example: e => ({ rig: e.rigs[0]?.name ?? null, weights: {} }),
+    guide: e => `preset, with set {"rig":...}: ${MASK_PRESETS.join(', ')}. weights: bone name to 0..1, a bone left out is 0. An animator's layer or action slot names the mask. Rigs: ${e.rigs.map(r => r.name).join(', ') || 'none'}.`,
+    preset: (e, id, set) => {
+      const name = MASK_PRESETS.find(p => p.toLowerCase() === id.toLowerCase())
+      if (!name) throw new Error(`No bone mask preset "${id}": ${MASK_PRESETS.join(', ')}.`)
+      if (set.rig === undefined && e.rigs.length !== 1) throw new Error(`Say which skeleton: set {"rig":...}, one of ${e.rigs.map(r => r.name).join(', ') || 'none (import a character first)'}.`)
+      const rig = e.rigs.find(r => r.id === rigRef(e, set.rig ?? e.rigs[0].name))!
+      const weights = presetMask(boneTreeOf(rig.skin), name)
+      if (!weights) throw new Error(`No bones of "${rig.name}" are named as its ${name} would be: give weights by bone name (${boneTreeOf(rig.skin).slice(0, 12).map(b => b.name).join(', ')}...).`)
+      return { rig: rig.name, weights }
+    },
+    build: (e, name, data) => maskWith(e, buildBoneMaskAsset(name), data),
+    with: (e, a: BoneMaskAsset, data) => maskWith(e, a, data),
+    rename: (a, name) => ({ ...a, name }),
+    add: (e, a) => e.addBoneMask(a),
+    save: (e, a) => e.updateBoneMask(a.id, a),
+    remove: (e, id) => e.removeBoneMask(id),
+  } satisfies AssetCodec<BoneMaskAsset>,
   particleSystem: {
     label: 'particle system',
     list: e => e.particleSystems,
     data: (_e, a: ParticleSystemAsset) => clone(a.system),
     example: () => cleo.defaultParticleSystem(),
+    guide: () => particleVocabulary(),
+    preset: (_e, id) => particlePreset(id),
     build: (_e, name, data) => ({ ...buildParticleSystemAsset(name), system: cleo.parseParticleSystem(clone(data)) }),
     with: (_e, a: ParticleSystemAsset, data) => ({ ...a, system: cleo.parseParticleSystem(clone(data)) }),
     rename: (a, name) => ({ ...a, name }),

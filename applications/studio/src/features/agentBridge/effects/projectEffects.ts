@@ -1,4 +1,4 @@
-import type { Node } from 'cleo'
+import { enabledFeatures, featureById, featureOfNodeType, type Node } from 'cleo'
 import type { ScriptAsset } from '../../../utils/scripts'
 import { walkUserNodes } from '../nodeRefs'
 import { count, note, warn, type Effect } from './effects'
@@ -111,6 +111,28 @@ export function projectEffects(input: ProjectEffectsInput): Effect[] {
       if (names.length) out.push(note(`Made at the start of every scene: ${names.map(n => input.templates.find(t => t.id === n)?.name ?? n).join(', ')}.`))
       if (missing.length) out.push(warn(`No template named ${missing.map(m => `"${m}"`).join(', ')}: nothing is made for ${missing.length === 1 ? 'it' : 'them'}.`))
       return out
+    }
+    case 'features': {
+      const on = enabledFeatures((input.after as { disabled?: string[] } | null)?.disabled ?? [])
+      const lost = new Map<string, number>()
+      if (input.root) walkUserNodes(input.root, n => {
+        const f = featureOfNodeType(n.nodeType)
+        if (f && !on.has(f.id)) lost.set(f.id, (lost.get(f.id) ?? 0) + 1)
+      })
+      return [
+        ...[...lost].map(([id, n]) => warn(`${input.openScene} uses ${featureById(id)?.label ?? id} (${count(n, 'node')}), which is now left out: the published application will not have ${n === 1 ? 'it' : 'them'}.`)),
+        note(`Left out of the published application: ${['', ...((input.after as { disabled?: string[] } | null)?.disabled ?? [])].filter(Boolean).join(', ') || 'nothing'}. Studio keeps every feature. Only ${input.openScene} was checked for what uses them.`),
+      ]
+    }
+    case 'embed': {
+      const em = input.after as { enabled?: boolean; allowedOrigins?: string[] } | null
+      return em?.enabled && !em.allowedOrigins?.length ? [warn('Embedding is on but allowedOrigins is empty: no page may drive the application. List the pages\' origins ("https://example.com").')] : []
+    }
+    case 'netsync': {
+      const ns = input.after as { enabled?: boolean; playerTemplate?: string } | null
+      if (!ns?.enabled) return []
+      if (!ns.playerTemplate) return [note('No playerTemplate: nothing is made for a player who joins.')]
+      return input.templates.some(t => t.name === ns.playerTemplate) ? [] : [warn(`No template named "${ns.playerTemplate}": a player who joins gets nothing.`)]
     }
     default:
       return []

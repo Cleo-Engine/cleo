@@ -1,0 +1,24 @@
+import { Node, Input } from 'cleo'
+export default class Bat extends Node {
+ private ball!:Node
+ private prev=0
+ private goal=0
+ private think=0
+ onStart(){this.ball=this.findNode('Orb')!}
+ onUpdate(dt:number){
+  let z=this.position[2],move=0
+  if(this.name==='Player'){
+   move=(Number(Input.pressed('Fall'))-Number(Input.pressed('Rise')))*dt*10.8
+  }else{
+   this.think-=dt
+   const [x,,y]=this.ball.position
+   if(this.think<=0){
+    this.goal=x>this.prev&&this.ball.visible?y+Math.sin(x*1.3)*.28:0
+    this.think=.115
+    this.prev=x
+   }
+   move=Math.min(dt*6.35,Math.max(-dt*6.35,this.goal-z))
+  }
+  this.setZ(Math.max(-3.8,Math.min(3.8,z+move)))
+ }
+}

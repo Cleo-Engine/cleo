@@ -85,6 +85,11 @@ export function reportLines(report: WaterBakeReport, group: readonly WaterVolume
   return lines
 }
 
+/** How a bake ended: what it baked and its report in plain words, or why there is none. */
+export type WaterBakeOutcome =
+  | { waters: string[]; cells: [number, number]; lines: { text: string; warn: boolean }[]; error?: undefined }
+  | { error: string }
+
 /** How often a running bake's progress reaches the store and its card. */
 const PROGRESS_MS = 250
 
@@ -92,14 +97,14 @@ const PROGRESS_MS = 250
  * Bake `node` and every water joined to it at `maxRes` cells along the longest side. `changed` is called when the
  * waters' bakes change (the scene is dirty). Does nothing while one of them is baking already.
  */
-export function startWaterBake(node: WaterVolumeNode, maxRes: number, changed: () => void): void {
+export async function startWaterBake(node: WaterVolumeNode, maxRes: number, changed: () => void): Promise<WaterBakeOutcome> {
   // This water, or one joined to it, may be baking already (started from its own inspector).
   const joined = waterBakeGroup(node)
-  if (jobs.some(j => j.ids.has(node.id) || joined.some(n => j.ids.has(n.id)))) return
+  if (jobs.some(j => j.ids.has(node.id) || joined.some(n => j.ids.has(n.id)))) return { error: 'It is baking already.' }
   let prepared
   try { prepared = prepareGroupBake(node, { maxRes }) }
-  catch (e) { Logger.warn(`Water "${node.name}": ${String((e as Error).message ?? e)}`, 'Water'); return }
-  if (!prepared.group.length) return
+  catch (e) { Logger.warn(`Water "${node.name}": ${String((e as Error).message ?? e)}`, 'Water'); return { error: String((e as Error).message ?? e) } }
+  if (!prepared.group.length) return { error: 'There is no water here to bake.' }
   // Signed with what it is baked from, read now.
   forgetWaterBakeContext()
   const signature = waterGroupSignature(node)
@@ -135,12 +140,14 @@ export function startWaterBake(node: WaterVolumeNode, maxRes: number, changed: (
   run = runWaterBake(prepared.setup, progress)
   const result = run.result
 
-  void (async () => {
+  let outcome: WaterBakeOutcome = { error: 'Cancelled: every water keeps what it drew before.' }
+  {
     let output = null
     let failure: string | null = null
     try { output = await result }
     catch (e) {
       failure = String((e as Error).message ?? e)
+      outcome = { error: failure }
       Logger.warn(`Water "${node.name}" bake failed: ${failure}`, 'Water')
       task.setStep(0, { status: 'failed', error: failure })
     }
@@ -160,17 +167,20 @@ export function startWaterBake(node: WaterVolumeNode, maxRes: number, changed: (
         const say = lines.some(l => l.warn) ? Logger.warn : Logger.info
         say.call(Logger, `Water baked (${names}): ${prepared.setup.nx} x ${prepared.setup.nz} cells. ${lines.map(l => l.text).join(' ')}`, 'Water')
         task.setStep(0, { status: 'done', progress: 1, detail: lines[0]?.text ?? 'Baked' })
+        outcome = { cells: [prepared.setup.nx, prepared.setup.nz], lines, waters: prepared.group.map(n => n.name) }
         changed()
       } else {
         task.setStep(0, { status: 'skipped', detail: 'Cancelled: every water keeps what it drew before' })
       }
     } catch (e) {
       const message = String((e as Error).message ?? e)
+      outcome = { error: `The bake could not be saved: ${message}` }
       Logger.warn(`Water "${node.name}": the bake could not be saved: ${message}`, 'Water')
       task.setStep(0, { status: 'failed', error: message })
     } finally {
       task.finish()
       publish(jobs.filter(j => j !== job))
     }
-  })()
+  }
+  return outcome
 }

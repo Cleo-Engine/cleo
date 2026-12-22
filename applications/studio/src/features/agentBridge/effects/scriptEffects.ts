@@ -3,6 +3,7 @@ import { buildScriptGraphCtx, dependentsOf } from '../../../utils/scriptGraph'
 import { getScriptIdOf, type ScriptAsset, type ScriptVarSchema } from '../../../utils/scripts'
 import { walkUserNodes } from '../nodeRefs'
 import { count, note, warn, type Effect } from './effects'
+import { scriptSystemEffects } from './systemEffects'
 import { actionNames, scriptFacts, unsentChannels } from './scriptFacts'
 
 // What writing a script does to the application, for script_write's Effects: who runs it (nodes here, other scenes,
@@ -31,6 +32,9 @@ export function scriptEffects(input: ScriptEffectsInput): Effect[] {
   const { asset } = input
   const out: Effect[] = []
   const facts = scriptFacts(asset.source)
+
+  // What it does by hand that the engine has a system for.
+  out.push(...scriptSystemEffects(asset))
 
   // Who runs it.
   let here = 0

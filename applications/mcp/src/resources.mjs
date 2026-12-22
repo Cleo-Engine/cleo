@@ -6,6 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { UNOFFERED_EXAMPLES } from './catalog.mjs';
 import { ResourceTemplate } from '@modelcontextprotocol/server';
 
 /** @param {string} dir @param {(name: string) => boolean} keep @returns {string[]} paths relative to dir, '/'-separated */
@@ -45,14 +46,15 @@ export function registerResources(server, engineRoot) {
      * @param {string} name @param {string} base the resource URI prefix @param {string} dir
      * @param {(n: string) => boolean} keep @param {string} mimeOf @param {string} description
      */
-    const folder = (name, base, dir, keep, mimeOf, description) => {
+    const folder = (name, base, dir, keep, mimeOf, description, skip = /** @type {string[]} */ ([])) => {
         const inside = (/** @type {string} */ rel) => {
+            if (skip.includes(rel.split(/[\\/]/)[0])) return null;
             const file = path.resolve(dir, rel);
             return file.startsWith(path.resolve(dir) + path.sep) ? file : null;
         };
         server.registerResource(name, new ResourceTemplate(`${base}{+path}`, {
             list: async () => ({
-                resources: walk(dir, keep).map(rel => ({
+                resources: walk(dir, keep).filter(rel => !skip.includes(rel.split('/')[0])).map(rel => ({
                     uri: `${base}${rel}`,
                     name: rel,
                     title: rel.endsWith('.md') ? titleOf(path.join(dir, rel)) : undefined,
@@ -70,5 +72,5 @@ export function registerResources(server, engineRoot) {
     folder('docs', 'cleo://docs/', docsDir, n => n.endsWith('.md'), 'text/markdown',
         'Cleo documentation: scripting guide (scripting/), node types and file formats (reference/), editor manual (editor/).');
     folder('example-scripts', 'cleo://examples/', examplesDir, n => (n.endsWith('.ts') && !n.endsWith('.test.ts')) || n.endsWith('.md'), 'text/x-typescript',
-        'Working scripts from the example projects (each a project folder: <slug>/Assets/…): a BIM viewer (element picking, properties, levels), scientific visualization (volume scans, point clouds, splats, probing, labels), a 2D platformer, UI, AI.');
+        'Working scripts from the example projects (each a project folder: <slug>/Assets/…): a BIM viewer (element picking, properties, levels), scientific visualization (volume scans, point clouds, splats, probing, labels), a 2D platformer, UI, AI.', UNOFFERED_EXAMPLES);
 }

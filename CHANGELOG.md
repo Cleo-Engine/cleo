@@ -12,6 +12,16 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **An agent builds with the engine's systems before it scripts.** The agent tools have `engine_systems`: asked for "a cpu
+  opponent" or "sparks on a goal", it names the engine system that does it and the calls that make one. An agent's first
+  look at the project lists those systems, and a script, scene or brain that does one's work by hand (a pool of meshes
+  moved as particles, an opponent placed with `setPosition`, a camera shaken with random numbers) is answered with a
+  warning that names it. Nothing is refused. The cookbook has four new recipes: an opponent that follows something, a
+  burst when something happens, camera shake, and a custom shader driven by a script.
+- **An agent reaches more of Studio.** Custom shader materials, compiled as they are written, their errors by line; the
+  presets of nodes and particle systems; bone masks; a water volume's flow bake; and the project's live data, saves,
+  render layers, online play, left-out features and embedding settings. A new AI brain's example is a working machine
+  with every goal and sense, and a goal, sense or state that does not exist is refused by name. cleo-mcp 0.15.
 - **Flat with edges is an Element Model's look, and a new model's.** The Edges shading drew each element in its own
   material with a line along every edge; it now draws every element in the Flat colour (Look's **Flat colour**) with
   those lines, so a model's shapes and how they meet read plainly, and an element coloured by data or a script keeps its

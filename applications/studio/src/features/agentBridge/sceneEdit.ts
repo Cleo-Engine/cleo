@@ -26,6 +26,7 @@ import {
 } from './bridgeHost'
 import { nodePath, resolveNodeRef, userChildren } from './nodeRefs'
 import { applyProp, declaredRow, nearestNames } from './inspect'
+import { presetStep } from './nodePresets'
 import { findMaterial, linkMaterialForAgent, uniqueMaterialName, upsertMaterial, type MadeMaterials, type MaterialAsset, type MaterialSpec } from './materials'
 import { captureBefore, withCapture } from './shots'
 import { addChildRefusal, copyAround, isLockedInCopy, isTemplateNode } from '../../utils/copyEditing'
@@ -163,7 +164,7 @@ export function scriptsMapStep(h: BridgeHost, nodeId: string, label: string): ()
 // --- op fields -------------------------------------------------------------------------------------------
 
 /** The fields create and update both take: what a node is and has. */
-const NODE_FIELDS = ['name', 'position', 'rotation', 'scale', 'visible', 'props', 'scriptFields', 'material', 'shapes', 'assets', 'layers']
+const NODE_FIELDS = ['name', 'position', 'rotation', 'scale', 'visible', 'preset', 'props', 'scriptFields', 'material', 'shapes', 'assets', 'layers']
 
 /** Which fields each op takes. The tool schema is one flat object, so the check that a field fits its op is here. */
 export const OP_FIELDS: Record<string, ReadonlySet<string>> = {
@@ -259,6 +260,7 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
         return [k, row ? storedValue(ctx, node, k, row.type, v) : v]
       }))
     : undefined
+  const preset = op.preset ? presetStep(node, String(op.preset), h.engine.sceneDimension === '2D' ? '2D' : '3D') : undefined
   for (const [k, v] of Object.entries(props ?? {})) applyProp(node, k, v, true)
   const sid = getScriptIdOf(node)
   const scriptAsset = sid ? h.engine.scriptAssets.find(a => a.id === sid) : undefined
@@ -299,6 +301,12 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   if (op.rotation) { node.setRotation(op.rotation); did.push('rotation') }
   if (op.scale) { node.setScale(op.scale); did.push('scale') }
   if (op.visible !== undefined && op.visible !== null) { node.visible = op.visible; did.push('visible') }
+  // The preset first: props are what the op changes of it.
+  if (preset) {
+    preset()
+    emitter.emit('SCENE_CHANGED', { kind: 'component', node })
+    did.push(`preset=${op.preset}`)
+  }
   if (props) {
     for (const [k, v] of Object.entries(props)) applyProp(node, k, v)
     emitter.emit('SCENE_CHANGED', { kind: 'component', node })

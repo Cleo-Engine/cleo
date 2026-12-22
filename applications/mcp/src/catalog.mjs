@@ -48,7 +48,9 @@ export function addTypesText() {
 export const ASSET_KINDS = [
     'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'motionDatabase', 'animController',
     'rig', 'aiBrain', 'particleSystem', 'spriteEffect', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
-    'spriteAnim', 'face',
+    'spriteAnim', 'face', 'boneMask',
+    // Poses: listed and read; they are posed by hand in the skeleton's tab.
+    'pose',
     // Scans: listed and read (their summary and size), never written: their points come only from an import.
     'pointCloud', 'splats', 'volumeScan',
     // Videos: listed and read (size, length, codecs, captions), never written: the file comes only from an import.
@@ -61,7 +63,7 @@ export const ASSET_KINDS = [
  */
 export const WRITABLE_KINDS = [
     'music', 'dialogue', 'aiBrain', 'particleSystem', 'spriteEffect', 'sequence', 'spriteAnim', 'surface', 'tileset', 'terrainMaterial',
-    'animController', 'animationField', 'motionDatabase', 'texture', 'sound', 'face',
+    'animController', 'animationField', 'motionDatabase', 'texture', 'sound', 'face', 'boneMask',
 ];
 
 /** What a node links by kind: scene_edit `assets` and asset_write `assignTo` (Studio: assetCodecs.ts LINKS). */
@@ -86,5 +88,12 @@ export function addTypesBrief() {
 
 /** The project tool's sections (Studio: agentBridge/project.ts SECTIONS). */
 export const PROJECT_SECTIONS = [
-    'input', 'layers', 'physics', 'audio', 'render', 'uiTheme', 'strings', 'autoloads', 'twoD', 'splash', 'identity', 'publish',
+    'input', 'layers', 'physics', 'audio', 'render', 'uiTheme', 'strings', 'autoloads', 'twoD', 'splash', 'identity', 'data', 'saves', 'renderLayers', 'netsync', 'features',
+    'embed', 'publish',
 ];
+
+/**
+ * Example projects not offered to agents as code to copy (engine_api and the resources leave them out): Flux moves its
+ * opponent, its ball and its camera shake in scripts, where an application uses the engine's brains, physics and rig.
+ */
+export const UNOFFERED_EXAMPLES = ['flux'];

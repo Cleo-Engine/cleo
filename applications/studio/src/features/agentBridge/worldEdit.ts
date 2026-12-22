@@ -13,6 +13,7 @@ import { findLayer } from './tilemapLayers'
 import { planTiles, type TilesSpec } from './tilePlan'
 import { captureBefore, withCapture } from './shots'
 import { nearestNames } from './inspect'
+import { startWaterBake, waterBakeJobOf, waterBakeJobs } from '../water/waterBakeJobs'
 import { effectsBlock } from './effects/effects'
 import { giBakeEffects, giBakeStates } from './effects/sceneEffects'
 
@@ -195,8 +196,28 @@ async function bake(h: BridgeHost, getHost: GetHost, scene: Scene, node: Node, w
       getHost().engine.eventEmitter.emit('SCENE_CHANGED', { kind: 'environment', node })
       return `GI bake saved for ${node.name} (${((bytes as any).byteLength / 1048576).toFixed(1)} MB): the scene and a published application load it instead of capturing`
     }
+    case 'water': {
+      if (!(node instanceof cleo.WaterVolumeNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a water bake settles a Water node's flow.`)
+      if (!cleo.bakeable(node)) throw new Error('An endless ocean has no flow to settle: bake a river, a lake, or a sea with a shape.')
+      // Everything joined to it is baked with it, as one system.
+      for (const n of cleo.waterBakeGroup(node)) await track(n)
+      const running = () => waterBakeJobOf(waterBakeJobs.getSnapshot(), node)
+      const done = startWaterBake(node, 512, () => getHost().engine.eventEmitter.emit('SCENE_CHANGED', { kind: 'environment', node }))
+      const stop = () => running()?.cancel()
+      signal?.addEventListener('abort', stop)
+      const timer = setInterval(() => { const job = running(); if (job) progress?.({ message: `${Math.round(job.seconds)} s of flow simulated`, progress: job.fraction, total: 1 }) }, 1000)
+      try {
+        const res = await done
+        throwIfAborted(signal)
+        if (res.error !== undefined) throw new Error(`Water bake: ${res.error}`)
+        return `water flow baked (${res.waters.join(', ')}; ${res.cells.join(' x ')} cells). ${res.lines.map(l => `${l.warn ? 'Problem: ' : ''}${l.text}`).join(' ')}`
+      } finally {
+        clearInterval(timer)
+        signal?.removeEventListener('abort', stop)
+      }
+    }
     default:
-      throw new Error(`bake is ${['navmesh', 'probes', 'gi'].join(', ')} (lightmaps and occlusion maps are baked from a GI Volume's inspector).`)
+      throw new Error(`bake is ${['navmesh', 'probes', 'gi', 'water'].join(', ')} (lightmaps and occlusion maps are baked from a GI Volume's inspector).`)
   }
 }
 

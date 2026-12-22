@@ -331,7 +331,7 @@ function WaterBake({ node, changed, emitChanged }: { node: WaterVolumeNode; chan
   const status = bakeStatus(node)
   const canBake = bakeable(node)
   // Not this card's `changed`: the bake may land after the card has gone.
-  const bake = () => { if (!job && group.length) startWaterBake(node, res, emitChanged) }
+  const bake = () => { if (!job && group.length) void startWaterBake(node, res, emitChanged) }
   const others = group.filter(n => n !== node)
   const report = node.bakeId ? BAKE_REPORTS.get(node.bakeId) : undefined
   // A river narrower than a few cells cannot carry a current the bake can see.

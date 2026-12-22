@@ -4,7 +4,8 @@
 // build seen from four sides, a stray field refused, a cel material, an input action bound to keys and a
 // gamepad stick, a script written and patched, Play runs driven by WASD and by the stick and checked by their
 // numbers, a cancelled run, a template made and placed, a piece of music written as data and filed in a folder, a base
-// class and its subclass written in one call, copies placed, a nav mesh baked, an example script looked up --
+// class and its subclass written in one call, copies placed, a nav mesh baked, a particle system and a camera rig from
+// presets, a brain that walks a character, a custom shader (one good, one broken), an example script looked up --
 // undoes it all, and saves what it saw.
 //
 //   1. start Studio:  npm run studio:dev   (open a project you do not mind changing, with the MCP server addon on)
@@ -66,13 +67,14 @@ const none = (/** @type {string} */ text) => /^0 matches/m.test(text);
 const deadline = Date.now() + 180_000;
 for (;;) {
     const res = await client.callTool({ name: 'editor_status', arguments: {} });
-    if (!res.isError && /"loading":false/.test(res.content[0]?.text ?? '')) break;
+    if (!res.isError && res.content.some(c => /"loading":false/.test(c.text ?? ''))) break;
     if (Date.now() > deadline) { console.error('No ready editor within 180 s.'); process.exit(2); }
     await new Promise(r => setTimeout(r, 2000));
 }
 
 const status = await call('editor_status');
-const openScene = JSON.parse(status.text).scenes.find(s => s.open)?.name;
+// The answer opens with the engine's systems (the session's first with all of them, which the wait above took).
+const openScene = JSON.parse(status.text.slice(status.text.indexOf('{"editor"'))).scenes.find(s => s.open)?.name;
 
 // Leftovers from an earlier --keep run would make the bare names below ambiguous.
 // Only top-level ones: deleting a node takes its children with it, and an op naming a child already gone
@@ -190,8 +192,44 @@ if (!nav.res.isError) {
     check(/nav mesh baked: \d+ region/.test(baked.text), 'the nav mesh baked');
 }
 
+// The engine's own systems: sparks from a preset, a rig from a preset, a brain that walks a character to a point.
+const systems = await call('engine_systems', { need: ['cpu opponent', 'sparks on goal', 'camera shake'] });
+check(/^cpu opponent: ai\b/m.test(systems.text) && /^sparks on goal: particles\b/m.test(systems.text) && /^camera shake: camera\b/m.test(systems.text), 'engine_systems names the system for each need');
+await call('asset_write', { kind: 'particleSystem', name: 'Smoke Sparks', folder: '/Smoke/Effects', preset: 'sparks', set: { 'emitters.0.looping': false } });
+const sparks = await call('asset_read', { kind: 'particleSystem', name: 'Smoke Sparks' });
+check(/"looping":false/.test(sparks.text) && /"spawnBurst"/.test(sparks.text), 'a particle system from the sparks preset, changed');
+const walker = await call('scene_edit', {
+    label: 'Smoke: walker',
+    ops: [
+        { op: 'create', type: 'character', name: 'Smoke Walker', as: '$w', position: [-3, 0, -3] },
+        { op: 'create', type: 'controller', parent: '$w', name: 'Smoke Brain', preset: 'guard', props: { controlSource: 'ai', controlledId: '/Smoke Walker/character', goalPoint: [3, 0, -3] } },
+        { op: 'create', type: 'cameraRig', name: 'Smoke Rig', preset: 'topDown' },
+    ],
+});
+check(/preset=guard/.test(walker.text) && /preset=topDown/.test(walker.text), 'node presets applied');
+await call('asset_write', { kind: 'aiBrain', name: 'Smoke Brain', folder: '/Smoke/AI', assignTo: ['/Smoke Walker/Smoke Brain'], data: { kind: 'behavior', machine: { parameters: [], transitions: [], states: [{ name: 'Go', goal: 'arrive', targetKey: 'point', isEntry: true }] } } });
+const badGoal = await call('asset_write', { kind: 'aiBrain', name: 'Smoke Brain', set: { 'machine.states.0.goal': 'arive' } }, { expectError: true });
+check(/arrive/.test(badGoal.text), 'a goal that does not exist is refused with the nearest');
+const walk = await call('play_control', { action: 'play', runSeconds: 3, watch: ['Smoke Walker'], stopAfter: true });
+const walked = Number(/Smoke Walker: moved ([\d.]+) m/.exec(walk.text)?.[1] ?? 0);
+check(walked > 1, `the brain walked its character (${walked} m), with no script`);
+
+// A custom shader, and a broken one: nothing written, the line named.
+const shader = (glow) => ({ mode: 'deferred', source: `void surface(inout Surface s) {\n  s.albedo = u_tint;\n  s.emissive = u_tint * ${glow};\n}`, uniforms: [{ name: 'tint', type: 'vec3', value: [0.1, 0.5, 1] }] });
+const glsl = await call('material_write', { name: 'Smoke Shader', type: 'custom', shader: shader('2.0'), assignTo: ['Smoke Cube Mesh'], capture: { focus: 'Smoke Cube' } });
+check(/\(custom\)/.test(glsl.text), 'a custom shader compiled and assigned');
+const broken = await call('material_write', { name: 'Smoke Broken', type: 'custom', shader: shader('u_nope') }, { expectError: true });
+check(/line 3/.test(broken.text), 'a shader error names the line of the source');
+
+// A project section only this run changes, undone at the end with the rest.
+const savesBefore = (await call('project', { section: 'saves' })).text;
+const saves = await call('project', { section: 'saves', set: { version: 7 } });
+check(/Changed saves/.test(saves.text), 'the saves section changed');
+await call('history', { action: 'undo', steps: 1 });
+check((await call('project', { section: 'saves' })).text === savesBefore, 'and one undo put it back');
+
 // Answered by the server itself: working scripts from the example projects.
-const ex = await call('engine_api', { example: 'enemy patrol' });
+const ex = await call('engine_api', { example: 'guard brain' });
 check(/^Example scripts for/m.test(ex.text) && /\.ts \(\d+ lines\)/.test(ex.text), 'engine_api finds example scripts');
 
 if (WORKSPACE) {
@@ -204,14 +242,14 @@ if (WORKSPACE) {
 
 if (!KEEP && !WORKSPACE) {
     // Undo is per call: walk back one step at a time until nothing this run added is left.
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 48; i++) {
         const tree = (await client.callTool({ name: 'scene_tree', arguments: { name: 'Smoke' } })).content[0].text;
-        if (!/Smoke (Ground|Cube|Lamp|Camera)/.test(tree)) break;
+        if (!/Smoke (Ground|Cube|Lamp|Camera|Walker|Rig)/.test(tree)) break;
         await call('history', { action: 'undo', steps: 1 });
     }
     await call('history', { action: 'status' });
     const left = await call('scene_tree', { name: 'Smoke' });
-    check(!/Smoke (Ground|Cube|Lamp|Camera)/.test(left.text), 'undo removed everything the run added');
+    check(!/Smoke (Ground|Cube|Lamp|Camera|Walker|Rig)/.test(left.text), 'undo removed everything the run added');
     const assets = await call('asset_list', { query: 'Smoke' });
     check(assets.text === assetsBefore, 'undo put the libraries back as they were (materials, scripts, template, music)');
     check((await call('project', { section: 'input' })).text === inputBefore, 'undo put the input actions back as they were');

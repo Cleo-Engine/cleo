@@ -7,17 +7,19 @@ An AI agent such as Claude Code, OpenAI's Codex or Claude Desktop can work in St
 - build scenes, add nodes and change their properties
 - make templates (prefabs) and variants, and place them, one or many at once
 - write scripts, several at once, and attach them to nodes
-- make materials (PBR, cel, foliage or unlit, with textures from the project) and material instances
+- make materials (PBR, cel, foliage or unlit, with textures from the project), custom shaders, and material instances
 - write data assets: pieces of music and their event tracks, dialogue, AI brains, particle effects, sequences, sprite
-  animations, tilesets, sound surfaces, landscape materials, animators and blend spaces
+  animations, tilesets, sound surfaces, landscape materials, animators, blend spaces and bone masks, a particle effect
+  or a node started from one of Studio's presets
 - set up the project: input actions and their bindings, collision layers, physics, audio, render settings,
-  the UI theme and strings, autoloads, and the publish settings, with the publish checks read back
+  the UI theme and strings, autoloads, live data sources, saves, render layers, online play, embedding, and the publish
+  settings, with the publish checks read back
 - import images, sounds and models from this computer or a link; a sound is imported for a use it names (a sound
   effect, a UI sound, music, a voice line), as the import window asks you
 - search the [asset sources](asset-sources.md) the project has on and import from them (models, materials, HDRI skies
   and prefabs), when the project has nothing that fits: see [Asset sources](#asset-sources)
 - paint a tilemap's tiles, sculpt and paint a landscape and grow its foliage
-- bake a nav mesh, light probes and a GI volume
+- bake a nav mesh, light probes, a GI volume and a water volume's flow
 - open and create scenes, and open assets in their tabs
 - organise the Assets explorer: move and rename assets and folders, make folders, delete assets
 - take screenshots of the viewport, from up to four angles at once
@@ -133,6 +135,9 @@ yourself.
   JavaScript in Studio included (Ctrl+Z undoes any of it; the Agent chip can turn the JavaScript off).
 - **This, here.** The agent can work on whatever you have selected: *"make this spin"* means the selected
   node. It can also show you what it did: it takes screenshots of the viewport as part of its changes.
+- **It builds with the engine's systems.** The agent is told what the engine already has (AI brains, particle systems,
+  camera rigs, physics and the rest) before it scripts anything, and when a script does by hand what one of them does,
+  the answer says so and names the system. It is a warning, not a refusal: ask for hand-written code and you get it.
 - **It knows the engine.** Before writing a script, the agent looks up the engine API it needs (classes,
   methods, their documentation) straight from the engine, so its scripts use what the engine really has.
 - **New lines.** Enter sends what you typed. Shift+Enter or Shift+Space starts a new line instead, as in a
