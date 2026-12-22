@@ -646,7 +646,7 @@ export class ForwardPass {
         if (node.model.material.type.startsWith('customScreen:')) {
             if (!this._warnedScreenMaterialMeshes.has(node.id)) {
                 this._warnedScreenMaterialMeshes.add(node.id);
-                Logger.warn(`Model '${node.name}' uses a screen-space custom material; assign it to a camera's Screen-Space Materials list instead. The mesh is skipped.`);
+                Logger.warn(`Model '${node.name}' uses a screen-space custom material; add it to a camera's Post-Processing list instead. The mesh is skipped.`);
             }
             return;
         }

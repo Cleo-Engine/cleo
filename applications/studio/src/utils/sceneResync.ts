@@ -1,4 +1,4 @@
-import { Scene, Node, CameraNode, isCameraType, AnimatedSpriteNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
+import { Scene, Node, CameraNode, AnimatedSpriteNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
 
 import { refreshInstancedPrototypes } from '../features/instancedModels/instancedModelOps'
 import { parseMusic } from 'cleo'
@@ -7,7 +7,7 @@ import { linkDialogueToNode } from './dialogueAssets'
 import { rebaseLinkedLandscapes } from './landscapeGeometry'
 import { parseDialogue } from 'cleo'
 import { getMaterialIdsOf, applyMaterialAsset, unlinkMaterialAt, MaterialAsset } from './materials'
-import { getScreenMaterialIds, setScreenMaterialIds, applyScreenMaterials } from './screenMaterials'
+import { getScreenMaterialIds, setScreenPasses } from './screenMaterials'
 import { MODEL_ID_VAR, instantiateModelAsset, assetIkRig, assetSockets, assetRagdollProfile, assetReactionSets, applyModelTransformDelta, readModelBaseTrs, modelAssetHasLodBehavior, modelInstanceShape, lodLevelMaterialLinks } from './models'
 import { detachForeignChildren, reattachForeignChildren, type ShapeNode } from './foreignChildren'
 import { TEMPLATE_ID_VAR, instantiateTemplate, isWithinTemplateInstance, templateInstanceRootOf } from './templates'
@@ -391,17 +391,18 @@ export function resyncScene(
       if (!asset) { unlinkMaterialAt(node, slot); changed = true }
       else if (changedSince('material', matId, hashOf(asset))) { applyMaterialAsset(node, asset, slot); changed = true }
     }
-    if (isCameraType(node.nodeType)) {
-      const cam = node as CameraNode
+    if (node instanceof CameraNode) {   // a Camera 2D has passes too
+      const cam = node
       const ids = getScreenMaterialIds(cam)
       if (ids.length) {
         const kept = ids.filter(id => materialById.has(id))
-        const assets = kept.map(id => materialById.get(id)).filter((a): a is MaterialAsset => !!a)
-        if (kept.length !== ids.length) { setScreenMaterialIds(cam, kept); changed = true }
         // Re-apply if any referenced material changed, or the list shrank.
         if (kept.length !== ids.length || kept.some(id => changedSince('material', id, hashOf(materialById.get(id)!)))) {
-          applyScreenMaterials(cam, assets)
+          setScreenPasses(cam, kept, id => materialById.get(id))
           changed = true
+        } else {
+          // A scene saved before passes had names: they take their materials', which is no change to save.
+          cam.screenMaterials.forEach((mat, i) => { mat.name = materialById.get(kept[i])?.name ?? mat.name })
         }
       }
     }

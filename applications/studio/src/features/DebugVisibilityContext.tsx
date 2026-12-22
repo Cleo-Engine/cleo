@@ -66,10 +66,10 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   // blend space plays. Animations play only while the application runs, so only its Runtime switch does anything; it
   // can be set beforehand.
   { key: 'animation', label: 'Animation cards', runtimeAvailable: true, only: '3D', whileRunning: true },
-  // A card beside the selected camera showing what it shows, as the application will draw it (CameraPreviewOverlay.tsx,
-  // Renderer.setCameraPreview). On by default in Studio; its Runtime switch is Simulate's, where the view is Studio's
+  // A card beside the selected camera (in the view's corner for a Camera 2D) showing what it shows, as the application
+  // will draw it (CameraPreviewOverlay.tsx, Renderer.setCameraPreview). On by default in Studio; its Runtime switch is Simulate's, where the view is Studio's
   // camera too (in Play the viewport already looks through the application's).
-  { key: 'cameraPreview', label: 'Camera preview', runtimeAvailable: true, only: '3D' },
+  { key: 'cameraPreview', label: 'Camera preview', runtimeAvailable: true },
   // The colliders foliage props get in Play, drawn on the scattered instances near the camera — the same
   // disc and cap the physics uses — so a trunk collider can be checked against the trunks it stands on.
   { key: 'foliageColliders', label: 'Foliage colliders', runtimeAvailable: true, only: '3D' },

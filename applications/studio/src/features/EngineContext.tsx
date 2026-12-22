@@ -24,12 +24,12 @@ import { clearStampPreview, syncStampPreview } from "../utils/tileStamps";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
 import { setRenderLayerNames, setDataSourceConfig, setMapSourceConfig, setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
 import type { SaveDocument, AnimationStateMachine, PreparedScene, ExtractClipOptions, Animation, Skin } from "cleo";
-import { SharedGeometry, adoptResidentMeshes, uploadSceneMeshes, parseRuntimeSceneSliced } from "cleo";
+import { CustomMaterial, SharedGeometry, adoptResidentMeshes, uploadSceneMeshes, parseRuntimeSceneSliced } from "cleo";
 import { keyPlayGeometry } from "../utils/playGeometryKeys";
 import { libraryElementModelResolver } from "../utils/elementModelAssets";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
-import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setAppHost, registerTemplates, registerAssetTable, setElementModelAssetResolver, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType, isCameraType } from "cleo";
+import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setAppHost, registerTemplates, registerAssetTable, setElementModelAssetResolver, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
 import { defaultAudioProjectSettings, surfaceLibrary, faceLibrary, FaceNode, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
@@ -57,7 +57,7 @@ import { MaterialAsset, buildMaterialAsset, materialAssetName, carryMaterialAsse
 import { captureCopyMaterials, replayCopyMaterials, markOwnSlot, clearOwnSlot, copyRootFor, relinkLodLevels } from "../utils/copyMaterials";
 import { migrateLibraries, migrateSceneMaterialLinks, relinkCreatorCopies } from "../utils/materialMigration";
 import { buildInstanceAsset, flattenInstance, instanceName, instancesOf, isMaterialInstance, plainJson, rematerialize, resolveMaterialWrite, sameValue, saveInstance, type MaterialInstanceOwner } from "../utils/materialInstances";
-import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMaterials";
+import { getScreenMaterialIds, renameScreenPass, setScreenPasses } from "../utils/screenMaterials";
 import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial, syncLandscapeMaterialLayers } from "../utils/terrainMaterials";
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
 import { runtimeReactionSets, reactionsUsePose } from '../utils/reactionSets';
@@ -1801,9 +1801,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // downloaded from: carry that over (carryMaterialAssetFields).
   // A writer that rebuilt the record knows nothing of instances either: an instance stays one, and what it wrote
   // becomes overrides of its parent (resolveMaterialWrite).
-  const updateMaterial = (id: string, m: MaterialAsset) => setMaterials(prev => prev.map(x => x.id === id
-    ? resolveMaterialWrite(x, carryMaterialAssetFields(m, x), pid => prev.find(p => p.id === pid))
-    : x));
+  const updateMaterial = (id: string, m: MaterialAsset) => {
+    for (const scene of liveScenes()) renameScreenPass(scene, id, m.name);
+    setMaterials(prev => prev.map(x => x.id === id
+      ? resolveMaterialWrite(x, carryMaterialAssetFields(m, x), pid => prev.find(p => p.id === pid))
+      : x));
+  };
 
   // Reusable terrain-material assets: a Basic/Blinn/PBR surface plus terrain blend + foliage rules,
   // persisted to IndexedDB. Terrain paint layers reference one via the layer's materialId.
@@ -5513,14 +5516,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         }
         // Cameras referencing it in their ordered screen-space pass list: rebuild the list, substituting
         // the freshly saved asset for its id (other slots resolve from the current library).
-        if (!isCameraType(n.nodeType)) continue;
-        const cam = n as CameraNode;
+        if (!(n instanceof CameraNode)) continue;   // a Camera 2D has passes too
+        const cam = n;
         const ids = getScreenMaterialIds(cam);
         if (!ids.includes(materialId)) continue;
-        const assets = ids
-          .map(id => (id === materialId ? asset : materialsRef.current.find(m => m.id === id)))
-          .filter((a): a is MaterialAsset => !!a);
-        applyScreenMaterials(cam, assets);
+        setScreenPasses(cam, ids, id => (id === materialId ? asset : materialsRef.current.find(m => m.id === id)));
         changed = true;
       }
     }
@@ -5537,14 +5537,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let changed = false;
     for (const n of Array.from(scene.nodes)) {
       for (const slot of materialSlotsReferencing(n, id)) { unlinkMaterialAt(n, slot); changed = true; }
-      if (isCameraType(n.nodeType)) {
-        const cam = n as CameraNode;
+      if (n instanceof CameraNode) {
+        const cam = n;
         const ids = getScreenMaterialIds(cam);
         if (ids.includes(id)) {
-          const assets = ids.filter(x => x !== id)
-            .map(x => materials.find(m => m.id === x))
-            .filter((a): a is MaterialAsset => !!a);
-          applyScreenMaterials(cam, assets);
+          setScreenPasses(cam, ids.filter(x => x !== id), x => materials.find(m => m.id === x));
           changed = true;
         }
       }
@@ -7462,7 +7459,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       return;
     }
     try {
-      const thumbnail = await captureMaterialSphere(instance, runtime.scene);
+      // A screen material draws on no sphere: its card and its row on a camera keep the icon.
+      const material = sphere.model.material;
+      const screen = material instanceof CustomMaterial && material.renderMode === 'screen';
+      const thumbnail = screen ? '' : await captureMaterialSphere(instance, runtime.scene);
       const record = tab.materialId ? materialsRef.current.find(m => m.id === tab.materialId) : undefined;
       const parent = isMaterialInstance(record) ? materialsRef.current.find(m => m.id === record.instance.parentMaterialId) : undefined;
       if (isMaterialInstance(record) && parent) {

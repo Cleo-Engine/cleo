@@ -122,8 +122,8 @@ describe('the game in data.bin', () => {
     // Element Model's property sets each saved once (`propertySets`); 118 those sets and its long ranges and colours as
     // payloads (`$json`, `$b64`); 119 its batches' quantized vertices; 120 Render Textures, lines, trails, drawn 2D shapes,
     // the Listener and the Wide Camera; 121 a built-in shape's parameters; 122 Map Tiles and the project's map
-    // sources. The application's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(122);
+    // sources; 123 a Camera 2D's passes on the art's own pixels (`postChain[].resolution`). The application's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(123);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

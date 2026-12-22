@@ -55,6 +55,28 @@ export function cameraPreviewTargetSize(width: number, height: number, renderWid
     return [Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))];
 }
 
+/** Whole multiples of the reference resolution a 2D camera's card may be drawn at, and how wide it may get for one. */
+const CARD_2D_MAX_SCALE = 4;
+const CARD_2D_MAX_WIDTH = 2048;
+
+/**
+ * The size a 2D camera's card is drawn at, for a card of `width` x `height`: the camera's `reference` view at the card's
+ * shape, a whole number of times over, so an art pixel is a whole number of pixels as it is on screen. As many times as
+ * the card's supersampling asks for, or more where that shows `zoom` more nearly: a pixel-perfect camera rounds its
+ * scale down to a whole number, and at 2 times 0.9 would come out as half the application's size, at 4 times as 0.75.
+ */
+export function cameraPreviewSize2D(width: number, height: number, reference: readonly [number, number], zoom: number): [number, number] {
+    const aspect = Math.max(1, width) / Math.max(1, height);
+    const refW = Math.max(1, reference[0]), refH = Math.max(1, reference[1]);
+    const w = Math.round(Math.max(refW, refH * aspect)), h = Math.round(Math.max(refH, refW / aspect));
+    const error = (k: number) => Math.abs(Math.max(1, Math.floor(k * zoom + 1e-6)) / k - zoom);
+    const wanted = Math.min(CARD_2D_MAX_SCALE, Math.max(1, Math.floor(width * CAMERA_PREVIEW_SUPERSAMPLE / w)));
+    let scale = wanted;
+    for (let k = wanted + 1; k <= CARD_2D_MAX_SCALE && w * k <= CARD_2D_MAX_WIDTH; k++)
+        if (error(k) < error(scale) - 1e-6) scale = k;
+    return [w * scale, h * scale];
+}
+
 const _corners = Array.from({ length: 8 }, () => vec3.create());
 const _proj = mat4.create();
 const _inv = mat4.create();

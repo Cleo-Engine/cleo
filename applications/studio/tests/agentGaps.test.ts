@@ -4,8 +4,9 @@ import { presetsOf, presetStep } from '../src/features/agentBridge/nodePresets'
 import { SECTIONS } from '../src/features/agentBridge/project'
 import { projectEffects } from '../src/features/agentBridge/effects/projectEffects'
 import { CODECS, boneTreeOf, droppedFields } from '../src/features/agentBridge/assetCodecs'
-import { applyCustomValues, compileShader, describeCustom, mapErrorLines } from '../src/features/agentBridge/customShader'
-import { applySpec, materialKind } from '../src/features/agentBridge/materials'
+import { applyCustomValues, describeCustom, readyMadeEffect } from '../src/features/agentBridge/customShader'
+import { compileShader, mapErrorLines } from '../src/utils/compileShader'
+import { applySpec, linkMaterialForAgent, materialKind } from '../src/features/agentBridge/materials'
 import { DEFAULT_PROJECT_SETTINGS, type ProjectSettings } from '../src/features/options/projectSettings'
 
 vi.mock('@cleo/app-kit/engine/wgslTranslator', () => ({ ensureWgslTranslator: async () => true }))
@@ -89,6 +90,41 @@ describe('custom shaders', () => {
     await expect(compileShader(null, { source: 'void main() {}' })).rejects.toThrow(/vec4 fragment\(\)/)
     await expect(compileShader(null, { source, uniforms: [{ name: 'u_tint' }] })).rejects.toThrow(/"tint"/)
     await expect(compileShader(null, { source, mode: 'post' })).rejects.toThrow(/screen/)
+  })
+})
+
+describe('ready-made screen effects', () => {
+  it('are a whole shader by name, counting the rows of the camera they are for', async () => {
+    compile.result = { ok: true, wgsl: '// wgsl' }
+    const { shader, resolution } = readyMadeEffect({ effect: 'crt' }, 180)
+    expect(resolution).toBe('screen')
+    const { json } = await compileShader(null, shader)
+    expect(json.renderMode).toBe('screen')
+    expect(json.properties.lines).toBe(180)
+    expect(readyMadeEffect({ effect: 'dither' }).resolution).toBe('art')
+    expect(() => readyMadeEffect({ effect: 'ctr' })).toThrow(/crt, scanlines/)
+    expect(() => readyMadeEffect({ effect: 'crt', source: '' } as any)).toThrow(/takes no source/)
+  })
+
+  it("are assigned to a camera's passes, in place when they are there already, at the size asked for", async () => {
+    const asset = async (id: string, effect: string) =>
+      ({ id, name: id, material: (await compileShader(null, readyMadeEffect({ effect }).shader)).json, textureIds: [], thumbnail: '' })
+    const crt = await asset('CRT', 'crt'), dither = await asset('Dither', 'dither')
+    const h = { engine: { materials: [crt, dither] } } as any
+    const link = (node: any, m: any, pass?: any) => linkMaterialForAgent(h, () => h, node, m, '', false, pass)
+    const size = (c: any, i: number) => cleo.resolvePostChain(c.postChain, 2).find(e => e.effect === `material:${i}`)?.resolution
+    const flat = new cleo.Camera2DNode('Camera 2D')
+    link(flat, crt, { added: 'screen' })
+    link(flat, dither, { added: 'art' })
+    expect([size(flat, 0), size(flat, 1)]).toEqual([undefined, 'art'])
+    link(flat, crt, { added: 'screen' })
+    expect(flat.screenMaterials.map(m => m.name)).toEqual(['CRT', 'Dither'])
+    link(flat, dither, { resolution: 'screen' })
+    expect(size(flat, 1)).toBeUndefined()
+    const deep = new cleo.CameraNode('Camera', new cleo.Camera({ type: 'perspective' }))
+    link(deep, dither, { added: 'art' })
+    expect(size(deep, 0)).toBeUndefined()
+    expect(() => link(deep, dither, { resolution: 'art' })).toThrow(/not a Camera 2D/)
   })
 })
 

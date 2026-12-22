@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CameraNode, Camera, Node } from '../src/cleo';
+import { CameraNode, Camera, CustomMaterial, Node } from '../src/cleo';
 import { NODE_REF_KEYS } from '../src/core/scene/nodeRefs';
 import { resolvePostChain } from '../src/graphics/renderGraph/chain';
 import type { PostChainEntry } from '../src/graphics/renderGraph/chain';
@@ -64,6 +64,29 @@ describe('camera post chain persistence', () => {
         const json = await camera.serialize();
         expect(json.postChain).toEqual(authored);
         expect((await roundTrip(camera)).postChain).toEqual(authored);
+    });
+
+    it("round-trips the resolution of a pass, and a pass's name", async () => {
+        const camera = makeCamera();
+        const wave = CustomMaterial.Create(null, 'screen');
+        wave.name = 'Shockwave';
+        wave.uniforms = [{ name: 'progress', type: 'float', value: 0 }];
+        wave.refreshType();
+        camera.screenMaterials = [CustomMaterial.Create(null, 'screen'), wave];
+        camera.postChain = [{ effect: 'material:1', enabled: true, resolution: 'art' }, { effect: 'material:0', enabled: true }];
+        const json = await camera.serialize();
+        // Nothing for the pass on the screen, or the one with no name: what they saved before there was either.
+        expect(json.postChain.slice(0, 2)).toEqual([{ effect: 'material:1', enabled: true, resolution: 'art' }, { effect: 'material:0', enabled: true }]);
+        expect(json.screenMaterials[0]).not.toHaveProperty('name');
+        const back = await roundTrip(camera);
+        expect(back.postChain?.[0].resolution).toBe('art');
+        expect(back.screenMaterial('Shockwave')).toBe(back.screenMaterials[1]);
+        expect(back.screenMaterial('Ripple')).toBeNull();
+        // The name is not the shader's: two passes of one source share a program whatever they are called.
+        const type = wave.type;
+        wave.name = 'Ripple';
+        wave.refreshType();
+        expect(wave.type).toBe(type);
     });
 
     it('reads a scene with no postChain key back as null, not as an empty chain', async () => {

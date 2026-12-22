@@ -409,7 +409,11 @@ type BuiltinEffectId = 'depthOfField' | 'godRays' | 'bloom' | 'lensFlare'
                      | 'chromatic' | 'vignette' | 'filmGrain'
 type MaterialEffectId = `material:${number}`      // index into CameraNode.screenMaterials
 
-interface PostChainEntry { readonly effect: PostEffectId; readonly enabled: boolean }
+interface PostChainEntry {
+  readonly effect: PostEffectId
+  readonly enabled: boolean
+  readonly resolution?: 'art'      // a Camera 2D's own pass, on the art's pixels; left out, the screen's
+}
 ```
 
 ```ts
@@ -420,7 +424,19 @@ resolvePostChain(...) ; isDefaultChain(...) ; isBuiltinEffect(id) ; materialInde
 `enabled: false` means "present, in this position, not running" — not removed. That distinction
 matters because the position is authored data you do not want to lose by toggling an effect.
 
-Screen materials run in camera order and only for the **active** camera.
+Screen materials run in the chain's order, each for its own camera only.
+
+On a Camera 2D, an entry of a screen material with `resolution: 'art'` runs at the art's resolution, before a
+pixel-perfect frame is scaled up, and ahead of every other entry; `u_resolution` is then the art's size. On a built-in
+effect or a 3D camera it means nothing. See [2D post-processing](../studio/tilemap-2d.md#post-processing).
+
+`screenMaterial(name)` finds one of a camera's own passes by the name of its material asset, or gives null. Its
+properties are that camera's alone, so changing them while the application runs touches no other camera:
+
+```ts
+const cam = this.findNode('Camera') as CameraNode
+cam.screenMaterial('Glitch')?.properties.set('amount', hurt ? 0.8 : 0)
+```
 
 ## Outlining nodes
 

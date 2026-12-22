@@ -339,6 +339,7 @@ get camera: Camera
 get/set active: boolean
 get/set postChain: readonly PostChainEntry[] | null    // per-camera post-processing
 get/set screenMaterials: CustomMaterial[]
+screenMaterial(name: string): CustomMaterial | null     // one of them, by the name of its material asset
 get/set focusTarget: Node | null
 focusTargetId: string | null                            // depth of field focuses on this node
 get/set output: string | null                           // the Render Texture it draws into; null, the screen
@@ -1147,7 +1148,8 @@ snapToTarget(): void                        // jump to the target, no damping or
 fitView(width: number, height: number)      // called by the renderer each frame
 ```
 
-It moves in the scene's late pass, only while the application plays.
+It moves in the scene's late pass, only while the application plays. A `postChain` entry of one of its own passes may
+carry `resolution: 'art'`: see [Post-processing chain](../scripting/rendering.md#post-processing-chain).
 
 ### CharacterBody2DNode — `'characterBody2D'`
 

@@ -1,4 +1,4 @@
-import { vec3 } from 'gl-matrix';
+import { vec3, type mat4 } from 'gl-matrix';
 import { Logger } from '../../core/logger';
 import { Scene } from '../../core/scene/scene';
 import { BUILTIN_LENS_DIRT_MIME, BUILTIN_LENS_DIRT_BASE64 } from '../builtinLensDirt';
@@ -9,7 +9,7 @@ import { RenderPass } from '../gpuProfiler';
 import { CustomMaterial } from '../material';
 import { ADDITIVE_BLEND } from '../rhi/types';
 import type { RenderPipeline, RenderTarget } from '../rhi/resources';
-import { customShaderModules, screenShaderResources, screenUserSamplers, usesSunShadow, usesVelocity } from '../systems/customShaders';
+import { customShaderModules, customShaderReady, ensureCustomShader, screenShaderResources, screenUserSamplers, usesSunShadow, usesVelocity } from '../systems/customShaders';
 import { TextureManager } from '../systems/textureManager';
 import { Texture } from '../texture';
 import { PresentProgram, OutlinePostProgram, OutlineDistanceProgram, BloomProgram, BloomDownsampleProgram, BloomUpsampleProgram, ComposerProgram, DofCocProgram, DofGatherProgram, DofCompositeProgram, LensFlareProgram, LensFlareCompositeProgram, FxaaProgram, VignetteProgram, FilmGrainProgram, ChromaticAberrationProgram } from './programs';
@@ -411,8 +411,26 @@ export class PostEffects {
         return ready;
     }
 
-    public screenMaterialPass(scene: Scene, mat: CustomMaterial,
-                                source: Framebuffer, target: Framebuffer): void {
+    /**
+     * Whether one of a camera's own passes can draw this frame. False leaves it out of the chain, so the passes after it
+     * still compose: a material that is no screen material, one whose program the device could build neither from the
+     * user's source nor as the magenta stand-in, and one whose pipeline is still being built. That is started off the
+     * main thread the first time: compiled on the spot, a large screen shader froze the window -- and Play -- for as
+     * long as the driver took.
+     */
+    public screenMaterialReady(mat: unknown): mat is CustomMaterial {
+        if (!(mat instanceof CustomMaterial) || mat.renderMode !== 'screen') return false;
+        ensureCustomShader(mat); // idempotent; magenta fallback under the key on error
+        return customShaderReady(mat) && this.screenMaterialPipeline(mat, 'defer') !== null;
+    }
+
+    /**
+     * One of a camera's own passes, `source` into `target`. `art` is for a pass that counts in art pixels rather than the
+     * target's: the resolution its shader reads as `u_resolution`, and the clip-to-world matrix of the camera the picture
+     * was drawn through where that is not the view's (a pixel-perfect 2D camera, snapped to the art pixel).
+     */
+    public screenMaterialPass(scene: Scene, mat: CustomMaterial, source: Framebuffer, target: Framebuffer,
+                              art?: { resolution: [number, number]; invViewProj?: mat4 }): void {
         const sun = this._sys.sky.sunScreenInfo(scene);
         const pass = this._passes.beginFullscreenPass(target.renderTarget, 'screenMaterial',
                                                false, undefined, false);
@@ -433,8 +451,8 @@ export class PostEffects {
             source.colors[0], this._targets.sceneDepth.depth,
             ...(velocity ? [this._targets.velocity.colors[0]] : []), ...userTextures,
         ]));
-        this._shaderManager.setUniform('u_resolution', [this._host.renderWidth, this._host.renderHeight]);
-        this._shaderManager.setUniform('u_invViewProj', this._view.invViewProj);
+        this._shaderManager.setUniform('u_resolution', art?.resolution ?? [this._host.renderWidth, this._host.renderHeight]);
+        this._shaderManager.setUniform('u_invViewProj', art?.invViewProj ?? this._view.invViewProj);
         this._shaderManager.setUniform('u_sunDir', sun.dir);
         this._shaderManager.setUniform('u_sunUV', sun.uv);
         this._shaderManager.setUniform('u_sunVisible', sun.visible);

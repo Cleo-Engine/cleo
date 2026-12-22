@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CameraNode } from 'cleo'
+import { Camera2DNode, CameraNode } from 'cleo'
 import type { CameraPreviewView } from 'cleo'
 import { fitOverlayToView, viewRectOf } from '@cleo/app-kit/engine/viewRect'
 import { ensureWgslTranslator } from '@cleo/app-kit/engine/wgslTranslator'
@@ -11,10 +11,10 @@ import { overlayDimensionOf } from '../utils/sceneDimension'
 import { editorCameraOf } from './viewport/cameraBookmarks'
 import { usePlayTarget } from './playWindow/playTarget'
 import { CameraIcon } from './nodeInspector/sectionIcons'
-import { CARD_HEADER, aspectLabel, cardPictureSize, placeCameraCard, projectToView } from './cameraPreviewPlacement'
+import { CARD_EDGE, CARD_EDGE_2D, CARD_HEADER, aspectLabel, cardPictureSize, placeCameraCard, projectToView } from './cameraPreviewPlacement'
 
-// The eye menu's Camera preview: while a camera is selected, a card beside it showing what it shows, drawn as the
-// application will draw it (Renderer.setCameraPreview). The renderer draws the picture on the canvas and calls
+// The eye menu's Camera preview: while a camera is selected, a card beside it (in the view's corner for a Camera 2D)
+// showing what it shows, drawn as the application will draw it (Renderer.setCameraPreview). The renderer draws the picture on the canvas and calls
 // `place` in the same frame, which moves this card's frame to it, so the two stay together while the view moves.
 // The card's picture area is a hole: the canvas shows through it. It takes no clicks.
 
@@ -109,10 +109,12 @@ export default function CameraPreviewOverlay() {
         if (!layer || !card) return null
         const rect = viewRectOf(instance, layer.parentElement)
         if (rect) fitOverlayToView(layer, layer.parentElement, rect)
-        const anchor = projectToView(view.viewProj, camera.worldPosition, view.width, view.height)
+        const flat = overlayDimensionOf(instance.scene, instance.renderer) === '2D'
+        // A Camera 2D stands in the middle of what it shows: beside it the card would cover the level.
+        const anchor = camera instanceof Camera2DNode ? null : projectToView(view.viewProj, camera.worldPosition, view.width, view.height)
         // Clear of the camera's transform gizmo, which is drawn on it while it is selected.
         const ortho = instance.scene?.activeCamera?.camera.type === 'orthographic'
-        const at = placeCameraCard(anchor, picture.width, height, view.width, view.height, gizmoReachPixels(view.height, ortho))
+        const at = placeCameraCard(anchor, picture.width, height, view.width, view.height, gizmoReachPixels(view.height, ortho), flat ? CARD_EDGE_2D : CARD_EDGE)
         if (!at) { card.style.visibility = 'hidden'; return null }
         card.style.visibility = 'visible'
         card.style.transform = `translate(${at.left}px, ${at.top}px)`

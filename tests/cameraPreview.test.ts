@@ -7,7 +7,8 @@ import { CameraNode } from '../src/core/scene/nodes/cameraNode';
 import { createFrameView } from '../src/graphics/render/frameView';
 import { Visibility } from '../src/graphics/render/visibility';
 import { AutoExposure, ExposureViewState } from '../src/graphics/render/autoExposure';
-import { CAMERA_PREVIEW_SUPERSAMPLE, cameraPreviewShadowSphere, cameraPreviewTargetSize } from '../src/graphics/render/cameraPreview';
+import { CAMERA_PREVIEW_SUPERSAMPLE, cameraPreviewShadowSphere, cameraPreviewSize2D, cameraPreviewTargetSize } from '../src/graphics/render/cameraPreview';
+import { Renderer } from '../src/graphics/renderer';
 import { methodBody, rendererSource } from './helpers/rendererSource';
 
 // Studio's camera preview card (Renderer.setCameraPreview, render/cameraPreview.ts): the selected camera drawn after
@@ -23,6 +24,22 @@ describe('the card picture', () => {
         expect(w / h).toBeCloseTo(288 / 162, 2);
         // A frame smaller than the card: the card's own size.
         expect(cameraPreviewTargetSize(288, 162, 200, 100)).toEqual([288, 162]);
+    });
+
+    it("draws a 2D camera a whole number of times its reference resolution, at the card's shape", () => {
+        // 16:9: the reference itself, as many times over as the supersampling has room for.
+        expect(cameraPreviewSize2D(288, 162, [480, 270], 1)).toEqual([960, 540]);
+        // A taller card shows more above and below, never less than the reference.
+        expect(cameraPreviewSize2D(288, 180, [480, 270], 1)).toEqual([960, 600]);
+        // A wider one, more at the sides.
+        expect(cameraPreviewSize2D(288, 144, [480, 270], 1)).toEqual([1080, 540]);
+        // A reference larger than that still draws once over.
+        expect(cameraPreviewSize2D(288, 162, [1920, 1080], 1)).toEqual([1920, 1080]);
+        // A zoom that is a whole scale only further up: 3 screen pixels to an art pixel at 4 times.
+        expect(cameraPreviewSize2D(288, 162, [480, 270], 0.75)).toEqual([1920, 1080]);
+        // One that is none within reach takes the scale that comes nearest: 3 of 4, where 1 of 2 would be half as big.
+        expect(cameraPreviewSize2D(288, 162, [480, 270], 0.9)).toEqual([1920, 1080]);
+        expect(cameraPreviewSize2D(288, 162, [480, 270], 1.5)).toEqual([960, 540]);
     });
 });
 
@@ -88,9 +105,20 @@ describe('what the card draws', () => {
     });
 
     it("runs its camera's post chain and screen materials, not the active camera's", () => {
-        const body = methodBody('_buildPostGraph');
-        expect(body).toContain('const postCamera = this._view.feed ?? (this._view.preview ? null : scene.activeCamera);');
-        expect(body).toContain('resolvePostChain(postCamera.postChain, materials.length)');
+        const active = new CameraNode('Main', new Camera({ type: 'perspective' }));
+        const shown = new CameraNode('Shot', new Camera({ type: 'perspective' }));
+        shown.postChain = [{ effect: 'bloom', enabled: false }];
+        const view = createFrameView();
+        const chainOf = (allowed = true) => (Renderer.prototype as any)._viewChain
+            .call({ _view: view, _postProcessingAllowed: allowed }, { activeCamera: active });
+        expect(chainOf().camera).toBe(active);
+        view.preview = true;             // a pane: no chain of its own
+        expect(chainOf().chain).toEqual([]);
+        view.feed = shown;               // the card, inside the preview path
+        expect(chainOf().camera).toBe(shown);
+        expect(chainOf().chain[0]).toEqual({ effect: 'bloom', enabled: false });
+        expect(chainOf(false).chain).toEqual([]);
+        expect(methodBody('_buildPostGraph')).toContain('chain: authored } = this._viewChain(scene);');
     });
 
     it("never redraws the editing view's cascades: it draws a map of its own", () => {

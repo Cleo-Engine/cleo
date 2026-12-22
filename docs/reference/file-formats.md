@@ -327,7 +327,10 @@ node's `splatBudget` and `detail`, and the splat payload's tree of detail levels
 (the `volumeScans` feature, its payload a `volumeScan` among the manifest's `scans`), contract 98. A Map Tiles node
 (`mapTiles`, the `mapTiles` feature) saves its place, its look and the ids of the map sources it draws; the project's own
 sources are `config.data.maps`, each `{ id, name, url, holds, heights, tileSize, minZoom, maxZoom, rows, bounds,
-attribution, attributionUrl }`, and no tile is ever packed. Contract 122. Contract 99
+attribution, attributionUrl }`, and no tile is ever packed. Contract 122. A Camera 2D's `postChain` entry of one of its
+own screen materials may carry `resolution: 'art'` (it runs at the art's resolution, before the frame is scaled up; left
+out, at the screen's), and a camera's `screenMaterials` each carry the `name` of the material they came from. Contract
+123. Contract 99
 added fields for reading a node's content from a URL (`contentSource`, `contentUrl`, `contentAuth`,
 `showWhileStreaming`, `contentUp`, `contentCentre`); they are retired: read and ignored, and never written. Content
 from an address comes from a Data Binding under the node, at run time only, and saves nothing on the node. A Volume

@@ -1,5 +1,5 @@
 import { CustomMaterial, Material } from "../../../graphics/material";
-import { isDefaultChain } from "../../../graphics/renderGraph/chain";
+import { isDefaultChain, readPostChain } from "../../../graphics/renderGraph/chain";
 import type { PostChainEntry } from "../../../graphics/renderGraph/chain";
 import { Camera } from "../../camera";
 import { unwrapScriptNode } from "./nodeScripting";
@@ -171,10 +171,7 @@ export class CameraNode extends Node {
         // Stored raw and resolved lazily: parse is depth-first over the JSON tree, so the focus
         // target very often does not exist yet at this point.
         this._focusTargetId = typeof json.focusTargetId === 'string' ? json.focusTargetId : null;
-        this._postChain = Array.isArray(json.postChain)
-            ? json.postChain.filter((e: any) => e && typeof e.effect === 'string')
-                            .map((e: any) => ({ effect: e.effect, enabled: e.enabled !== false }))
-            : null;
+        this._postChain = readPostChain(json.postChain);
     }
 
     protected _serializePayload(): any {
@@ -240,8 +237,15 @@ export class CameraNode extends Node {
     public set active(value: boolean) { this._active = value; }
     public get screenMaterials(): CustomMaterial[] { return this._screenMaterials; }
     public set screenMaterials(mats: CustomMaterial[]) { this._screenMaterials = mats; }
+    /**
+     * One of this camera's own passes by the name of its material, or null. Its values are this camera's alone:
+     *
+     *   this.screenMaterial('Shockwave')?.properties.set('progress', t)
+     */
+    public screenMaterial(name: string): CustomMaterial | null {
+        return this._screenMaterials.find(m => m.name === name) ?? null;
+    }
 
-    /** The authored post-process order, or null to follow the renderer's default. */
     /**
      * The node depth of field focuses on, resolved through the scene. Null when unset, and also when
      * the target has been removed — the renderer holds the last focus distance rather than racking to
@@ -269,9 +273,10 @@ export class CameraNode extends Node {
         this._focusTargetNode = null;
     }
 
+    /** The authored post-process order, or null to follow the renderer's default. */
     public get postChain(): readonly PostChainEntry[] | null { return this._postChain; }
     public set postChain(chain: readonly PostChainEntry[] | null) {
-        this._postChain = chain ? chain.map(e => ({ effect: e.effect, enabled: e.enabled })) : null;
+        this._postChain = readPostChain(chain);
     }
 
     /** Selection bounds: a small box around the camera's origin. */

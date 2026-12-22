@@ -5,7 +5,7 @@ import { useEventBus } from '../../EventBusContext'
 import { useNodeTick } from '../../properties/DeclaredSections'
 import { CameraIcon, SpriteIcon } from '../sectionIcons'
 import SpriteEditor from './SpriteEditor'
-import { CameraOutputNotes } from './CameraEditor'
+import { CameraOutputNotes, PostChainList } from './CameraEditor'
 import DeclaredSections from '../../properties/DeclaredSections'
 
 // The inspectors of the 2D nodes: the 2D camera, a room of a 2D world, and a parallax backdrop. Their rows
@@ -16,6 +16,7 @@ export function Camera2DEditor(props: { node: Camera2DNode }) {
   const eventEmitter = useEventBus()
   const bump = useNodeTick(props.node)   // the rows follow a preset
   return (
+    <>
     <DocScope page='studio/tilemap-2d'>
       <Collapsable title='Camera 2D' icon={<CameraIcon />} iconClassName={ICON_CATEGORY_TEXT.twoD} persistKey='node.camera2D' defaultOpen
         right={<PresetMenu presets={CAMERA_2D_PRESETS} onApply={p => {
@@ -25,10 +26,12 @@ export function Camera2DEditor(props: { node: Camera2DNode }) {
         <div className='w-full p-2'>
           <DeclaredSections node={props.node} of={Camera2DNode} />
           <CameraOutputNotes node={props.node} onChange={bump} />
-          <Hint className='mt-1'>It takes over in Play. Studio's view stays your own; the frame drawn here is the reference resolution.</Hint>
+          <Hint className='mt-1'>It takes over in Play. Studio's view stays your own; the frame drawn here is the reference resolution, and the card in the corner is what the camera shows.</Hint>
         </div>
       </Collapsable>
     </DocScope>
+    <PostChainList node={props.node} />
+    </>
   )
 }
 

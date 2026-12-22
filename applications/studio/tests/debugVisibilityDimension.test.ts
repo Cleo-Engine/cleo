@@ -8,11 +8,11 @@ import { overlayDimensionOf } from '../src/utils/sceneDimension';
 import { box2DCategory } from '../src/utils/editorHelpers';
 
 // The viewport's eye menu offers the rows that mean something for the scene on screen. A 2D scene drawn by
-// the flat 2D frame has no skeletons, animation cards, camera preview, foliage or wind; everything else (collision, triggers, icons,
-// bounds, particles, UI, the grid) is shared. A 3D scene has no tile collision
+// the flat 2D frame has no skeletons, animation cards, foliage or wind; everything else (collision, triggers, icons,
+// the camera preview, bounds, particles, UI, the grid) is shared. A 3D scene has no tile collision
 // or light occluders (its tilemaps are drawn by the 3D pipeline and collide in 3D; it has no 2D shadows).
 
-const THREE_D_ONLY: DebugCategory[] = ['skeleton', 'animation', 'cameraPreview', 'foliageColliders', 'windField'];
+const THREE_D_ONLY: DebugCategory[] = ['skeleton', 'animation', 'foliageColliders', 'windField'];
 const TWO_D_ONLY: DebugCategory[] = ['tileCollision', 'lightOccluders'];
 const allOn = (): DebugVisibility => {
     const v = defaultDebugVisibility();
@@ -26,7 +26,7 @@ describe('debug overlay rows by dimension', () => {
         const in3D = DEBUG_CATEGORIES.filter(c => debugCategoryApplies(c.key, '3D')).map(c => c.key);
         expect(DEBUG_CATEGORIES.map(c => c.key).filter(k => !in3D.includes(k))).toEqual(TWO_D_ONLY);
         expect(DEBUG_CATEGORIES.map(c => c.key).filter(k => !in2D.includes(k)).sort()).toEqual([...THREE_D_ONLY].sort());
-        expect(in2D).toEqual(['colliders', 'triggers', 'icons', 'boundingBoxes', 'tileCollision', 'lightOccluders', 'particles', 'ui', 'grid']);
+        expect(in2D).toEqual(['colliders', 'triggers', 'icons', 'boundingBoxes', 'cameraPreview', 'tileCollision', 'lightOccluders', 'particles', 'ui', 'grid']);
     });
 
     it('has no navigation mesh or GI probe rows: a selected Nav Mesh or GI Volume shows its own', () => {
@@ -53,10 +53,10 @@ describe('debug overlay rows by dimension', () => {
         expect(effectiveDebugVisibility(defaults, '3D').lightOccluders).toEqual({ editor: false, runtime: false });
         defaults.lightOccluders = { editor: false, runtime: false };
         expect(effectiveDebugVisibility(defaults, '3D')).toBe(defaults);
-        // The 3D rows on by default (foliage colliders, the camera preview) are off in a flat 2D scene.
-        expect(effectiveDebugVisibility(defaults, '2D').cameraPreview).toEqual({ editor: false, runtime: false });
+        // A 3D row on by default (foliage colliders) is off in a flat 2D scene; the camera preview shows a Camera 2D too.
+        expect(effectiveDebugVisibility(defaults, '2D').foliageColliders).toEqual({ editor: false, runtime: false });
+        expect(effectiveDebugVisibility(defaults, '2D').cameraPreview).toEqual({ editor: true, runtime: false });
         defaults.foliageColliders = { editor: false, runtime: false };
-        defaults.cameraPreview = { editor: false, runtime: false };
         expect(effectiveDebugVisibility(defaults, '2D')).toBe(defaults);
     });
 

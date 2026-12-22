@@ -6,6 +6,10 @@ import { Tilemap } from '../src/graphics/tilemap/tilemap';
 import { RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from '../src/graphics/render/settingsTypes';
 import { methodBody, rendererSource } from './helpers/rendererSource';
 import { hasLit2D } from '../src/graphics/render/frame2d';
+import { createFrameView } from '../src/graphics/render/frameView';
+import { Camera2DNode } from '../src/core/scene/nodes/camera2DNode';
+import { CustomMaterial } from '../src/graphics/material';
+import { Renderer } from '../src/graphics/renderer';
 
 // The flat 2D frame: a 2D scene (Scene.dimension) drawn with none of the 3D passes. These pin what it runs
 // and what it does not, and the data that decides it.
@@ -105,7 +109,7 @@ describe('the flat 2D frame', () => {
         expect(pp).toContain('pixelPerfectTargetSize(this._targets.scene.width, this._targets.scene.height, scale, PIXEL_MARGIN)');
         expect(pp).toMatch(/this\._view\.camera = snapped;\s*try \{ this\._sprites\.render2DPass\(scene, target\.renderTarget\); \}\s*finally \{ this\._view\.camera = logical; \}/);
         expect(pp).toContain("'2d.upscale'");
-        expect(pp).toContain("this._fullscreen.bind(pass, 'pixelUpscale', PixelUpscaleProgram, [target.colors[0]])");
+        expect(pp).toContain("this._fullscreen.bind(pass, 'pixelUpscale', PixelUpscaleProgram, [picture.colors[0]])");
         // Never for a capture, a thumbnail or a movie.
         expect(frame()).toMatch(/camera2D\.pixelPerfect && !this\._thumbnailMode && !this\._subsystems\.capture\.presentTarget\s*&& !this\._movie\.active && !this\._view\.capturing/);
     });
@@ -155,6 +159,61 @@ describe('the flat 2D frame', () => {
         const source = rendererSource();
         expect(source).toMatch(/depth: this\._host\.thumbnailMode \|\| this\._view\.flat2D \? null/);
         expect(source).toMatch(/const live = blendClass !== BLEND_OVERLAY && !this\._host\.thumbnailMode && !this\._view\.flat2D/);
+    });
+});
+
+describe("a 2D camera's own passes", () => {
+    const material = (source = 'vec4 fragment() { return vec4(1.0); }') => {
+        const mat = CustomMaterial.Create(null, 'screen');
+        mat.fragmentSource = source;
+        return mat;
+    };
+    const passesOf = (camera: Camera2DNode, notReady: CustomMaterial[] = [], thumbnail = false) => {
+        const self = { _view: createFrameView(), _postProcessingAllowed: true, _thumbnailMode: thumbnail,
+                       _post: { screenMaterialReady: (m: CustomMaterial) => !notReady.includes(m) },
+                       _viewChain: (Renderer.prototype as any)._viewChain };
+        return (Renderer.prototype as any)._ownPasses2D.call(self, { activeCamera: camera });
+    };
+
+    it('are the enabled ones that ask for the art resolution, in order, once they can draw', () => {
+        const [a, b, c, d] = [material(), material(), material(), material()];
+        const camera = new Camera2DNode('Camera 2D');
+        camera.screenMaterials = [a, b, c, d];
+        camera.postChain = [
+            { effect: 'material:2', enabled: true, resolution: 'art' },
+            { effect: 'material:1', enabled: true },
+            { effect: 'material:0', enabled: true, resolution: 'art' },
+            { effect: 'material:3', enabled: false, resolution: 'art' },
+        ];
+        expect(passesOf(camera).art).toEqual([c, a]);
+        expect(passesOf(camera, [c]).art).toEqual([a]);
+        expect(passesOf(camera, [], true).art).toEqual([]);
+    });
+
+    it('ask for the depth buffer to be cleared only when one reads it', () => {
+        const camera = new Camera2DNode('Camera 2D');
+        camera.screenMaterials = [material()];
+        expect(passesOf(camera).readsDepth).toBe(false);
+        camera.screenMaterials = [material('vec4 fragment() { return vec4(texture(u_depth, fragTexCoord).r); }')];
+        expect(passesOf(camera).readsDepth).toBe(true);
+        camera.postChain = [{ effect: 'material:0', enabled: false }];
+        expect(passesOf(camera).readsDepth).toBe(false);
+        const scene = methodBody('render', readFileSync(join(__dirname, '..', 'src', 'graphics', 'render', 'frame2d.ts'), 'utf-8').replace(/\r\n/g, '\n'));
+        expect(scene).toContain('if (own.readsDepth)');
+    });
+
+    it('run between the 2D pass and the upscale, and not again in the post chain', () => {
+        const source = readFileSync(join(__dirname, '..', 'src', 'graphics', 'render', 'frame2d.ts'), 'utf-8').replace(/\r\n/g, '\n');
+        const pp = methodBody('_renderPixelPerfect', source);
+        const drawn = pp.indexOf('render2DPass'), run = pp.indexOf('_runArtPasses'), up = pp.indexOf("'2d.upscale'");
+        expect(drawn).toBeGreaterThan(-1);
+        expect(run).toBeGreaterThan(drawn);
+        expect(up).toBeGreaterThan(run);
+        const graph = methodBody('_buildPostGraph');
+        expect(graph).toContain('const artDone = this._view.flat2D && this._frame2D.pixelPerfect;');
+        // A frame that is not pixel-perfect still runs them first, counting in art pixels.
+        expect(graph).toContain('...(artDone ? [] : split.art), ...split.screen');
+        expect(graph).toContain('camera2D.layout.virtualWidth, camera2D.layout.virtualHeight');
     });
 });
 

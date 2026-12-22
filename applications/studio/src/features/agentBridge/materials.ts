@@ -1,4 +1,4 @@
-import { CameraNode, Material, type Node } from 'cleo'
+import { Camera2DNode, CameraNode, Material, resolvePostChain, type Node } from 'cleo'
 import { buildMaterialAsset, type MaterialAsset } from '../../utils/materials'
 import { buildInstanceAsset, isMaterialInstance } from '../../utils/materialInstances'
 import { renderMaterialAssetThumbnail } from '../../utils/modelThumbnails'
@@ -7,8 +7,10 @@ import { byName, notFound, type BridgeHost, type GetHost } from './bridgeHost'
 import { nearestNames, round, simpleValue } from './inspect'
 import { isLockedInCopy } from '../../utils/copyEditing'
 import { folderFor, placeNew } from './placement'
-import { applyCustomValues, describeCustom, isCustomJson, type ShaderSpec } from './customShader'
-import { applyScreenMaterials, getScreenMaterialIds, isScreenMaterialAsset } from '../../utils/screenMaterials'
+import { isCustomJson, type ShaderSpec } from '../../utils/compileShader'
+import { applyCustomValues, describeCustom } from './customShader'
+import { getScreenMaterialIds, isScreenMaterialAsset, setScreenPasses } from '../../utils/screenMaterials'
+import { setResolution } from '../../utils/postChain'
 
 // Materials as the agent writes them: a spec (a shading model, colours, texture slots by texture NAME, any
 // other property) applied to the asset's SERIALIZED form and read back through Material.parse, so exactly
@@ -34,7 +36,7 @@ export interface MaterialSpec {
   textures?: Record<string, string | null>
   props?: Record<string, unknown>
   /** material_write only: the custom shader, compiled by the command before the material is written. */
-  shader?: ShaderSpec
+  shader?: ShaderSpec & { effect?: string; resolution?: 'art' | 'screen' }
 }
 
 /**
@@ -157,15 +159,24 @@ export function describeMaterial(asset: MaterialAsset, textures: readonly Textur
  * change, so nothing links it any more). Inside a placed template copy the scene tab refuses, as for every edit
  * there.
  */
-export function linkMaterialForAgent(h: BridgeHost, getHost: GetHost, node: Node, asset: MaterialAsset, label: string, inScene: boolean): MaterialAsset {
+export function linkMaterialForAgent(h: BridgeHost, getHost: GetHost, node: Node, asset: MaterialAsset, label: string, inScene: boolean,
+                                     pass: { resolution?: 'art' | 'screen'; added?: 'art' | 'screen' } = {}): MaterialAsset {
   if (inScene && isLockedInCopy(node))
     throw new Error(`Cannot change the material of "${node.name}": it is inside a placed template instance. Edit the template itself, or turn on the copy's Editable Children.`)
   // A screen material is a pass of a camera: added to the ones it runs, or its new version in place.
   if (isScreenMaterialAsset(asset)) {
     if (!(node instanceof CameraNode)) throw new Error(`"${asset.name}" is a screen shader, a pass over a camera's picture: assign it to a camera, not to "${node.name}" (${node.nodeType}).`)
     const ids = getScreenMaterialIds(node)
-    const passes = [...ids.filter(id => id !== asset.id), asset.id].map(id => (id === asset.id ? asset : h.engine.materials.find(m => m.id === id)))
-    applyScreenMaterials(node, passes.filter((m): m is MaterialAsset => !!m))
+    const assetOf = (id: string) => (id === asset.id ? asset : h.engine.materials.find(m => m.id === id))
+    // Only a Camera 2D has art pixels to run one on: asked for of another camera, that is a mistake to hear about.
+    const camera2D = node instanceof Camera2DNode
+    if (pass.resolution === 'art' && !camera2D) throw new Error(`"${node.name}" is not a Camera 2D: only its passes can run on the art's own pixels. Leave shader.resolution out.`)
+    setScreenPasses(node, ids.includes(asset.id) ? ids : [...ids, asset.id], assetOf, camera2D ? pass.resolution ?? pass.added : undefined)
+    if (camera2D && pass.resolution) {
+      const now = getScreenMaterialIds(node), chain = resolvePostChain(node.postChain, now.length)
+      const at = chain.findIndex(e => e.effect === `material:${now.indexOf(asset.id)}`)
+      if (at >= 0 && (chain[at].resolution ?? 'screen') !== pass.resolution) node.postChain = setResolution(chain, at, pass.resolution)
+    }
     return asset
   }
   const linked = h.engine.linkMaterialToNode(node, asset)

@@ -115,7 +115,9 @@ describe('every chain effect is gated where the ping-pong is decided', () => {
         // un-post-processed one, which is the failure this shape is arranged to avoid.
         expect(GRAPH).toContain('_postProcessingAllowed');
         const gate = GRAPH.slice(GRAPH.indexOf('const chain ='), GRAPH.indexOf('for (const entry of chain)'));
-        expect(gate).toContain('_postProcessingAllowed');
+        expect(gate).toContain('split.art');
+        // The chain it walks is empty there: `_viewChain` answers none (tests/cameraPreview.test.ts runs it).
+        expect(GRAPH).toContain('chain: authored } = this._viewChain(scene);');
         // Motion blur IS the compose step when it runs, so it is gated on the same flag rather than
         // left to the loop that no longer executes.
         const head = GRAPH.slice(GRAPH.indexOf('const blur ='), GRAPH.indexOf("id: 'compose'"));

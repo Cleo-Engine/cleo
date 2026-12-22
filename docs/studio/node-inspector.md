@@ -235,13 +235,18 @@ to bottom. Each pass switches on or off and moves up or down; a built-in can onl
 never removed, so there is always a row to switch it back on from. **Add screen material…** (or a
 screen material dropped from Assets) appends a [Screen-mode material](models-and-materials.md#custom-materials),
 and **Reset to default order** returns to the renderer's order. Motion blur, auto-exposure and the
-final tonemap are fixed: they run before and after this list.
+final tonemap are fixed: they run before and after this list. A Camera 2D's list also has ready-made effects and
+passes that run on the art's own pixels: see [2D post-processing](tilemap-2d.md#post-processing).
 
 **Camera preview** — while a camera is selected, a card beside it in the viewport shows what it sees, drawn as the
 application will draw it. The card sits clear of the camera's gizmo, and while the camera is off screen it waits in
 the view's bottom-right corner. Its title bar names the camera and the shape it is drawn at: the shape of the
 viewport the last time you played, or the Play window's size (Options ▸ Publish) when Play runs in a window of its
 own. Switch it off with the eye menu's **Camera preview** row; its Runtime switch shows it in Simulate too.
+
+A Camera 2D's card stays in the view's corner, as beside the camera it would cover the level. It shows the camera's
+reference resolution at the zoom Play would start with, its [post-processing](tilemap-2d.md#post-processing) included.
+On a screen between whole multiples of the reference resolution, Play shows a little more of the world.
 
 The card has the camera's lens and shape, its render layers and the lights it is lit by, its post chain and screen
 materials, its own exposure (metered from its own picture, with the exposure volumes round the camera) and its own

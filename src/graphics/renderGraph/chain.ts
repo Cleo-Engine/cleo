@@ -42,6 +42,12 @@ export interface PostChainEntry {
      * they come and go with the camera's material list rather than with this flag.
      */
     readonly enabled: boolean;
+    /**
+     * `art` runs a screen material at a Camera 2D's art resolution, ahead of every pass that runs on the screen's
+     * (the upscale lies between them). Left out: the screen's. A built-in effect always runs on the screen, and a 3D
+     * camera has no art resolution, so on either it means nothing ({@link resolvePostChain} drops it from a built-in).
+     */
+    readonly resolution?: 'art';
 }
 
 /**
@@ -80,6 +86,29 @@ export function materialIndexOf(id: string): number | null {
     return Number.isInteger(index) && index >= 0 ? index : null;
 }
 
+/** An entry, with `resolution` only where it says something: a chain without one saves as it always has. */
+function chainEntry(effect: PostEffectId, enabled: boolean, art: boolean): PostChainEntry {
+    return art ? { effect, enabled, resolution: 'art' } : { effect, enabled };
+}
+
+/**
+ * The shape of a stored chain, entry by entry, without judging what an entry means: what `CameraNode` keeps and saves.
+ * Null for anything that is not a list.
+ */
+export function readPostChain(chain: unknown): PostChainEntry[] | null {
+    if (!Array.isArray(chain)) return null;
+    return chain.filter(e => e && typeof e.effect === 'string')
+        .map(e => chainEntry(e.effect, e.enabled !== false, e.resolution === 'art'));
+}
+
+/**
+ * A Camera 2D's resolved chain in the order it runs: the passes at its art resolution, then the others, each group in
+ * the chain's own order. The art passes come first however the list was saved, because the upscale they precede does.
+ */
+export function splitPostChain(chain: readonly PostChainEntry[]): { art: PostChainEntry[]; screen: PostChainEntry[] } {
+    return { art: chain.filter(e => e.resolution === 'art'), screen: chain.filter(e => e.resolution !== 'art') };
+}
+
 /**
  * The chain a camera actually runs.
  *
@@ -109,7 +138,8 @@ export function resolvePostChain(
         if (materialIndex !== null && materialIndex >= screenMaterialCount) continue;
         if (materialIndex === null && !isBuiltinEffect(id)) continue;
         seen.add(id);
-        resolved.push({ effect: id as PostEffectId, enabled: entry.enabled !== false });
+        resolved.push(chainEntry(id as PostEffectId, entry.enabled !== false,
+                                 materialIndex !== null && entry.resolution === 'art'));
     }
 
     for (const id of DEFAULT_POST_CHAIN)
@@ -137,5 +167,6 @@ export function isDefaultChain(
     const fallback = resolvePostChain(null, screenMaterialCount);
     if (resolved.length !== fallback.length) return false;
     return resolved.every((entry, index) =>
-        entry.effect === fallback[index].effect && entry.enabled === fallback[index].enabled);
+        entry.effect === fallback[index].effect && entry.enabled === fallback[index].enabled
+        && entry.resolution === fallback[index].resolution);
 }

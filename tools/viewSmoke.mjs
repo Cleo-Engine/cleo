@@ -6,6 +6,7 @@
 //   node tools/viewSmoke.mjs [outDir]             (run `npm run build:player` first)
 //   SMOKE_BACKEND=webgl2|webgpu   the graphics API to run on (default: the engine's)
 //   SMOKE_VIEWS=a,b               only those scenes
+//   SMOKE_NATIVE=1                no display scaling, so a picture's pixels are the application's own, to count them
 //
 // Exits 1 if the application failed, a script threw, the graphics API complained, or a scene drew nothing.
 import { spawn, spawnSync } from 'node:child_process';
@@ -74,7 +75,7 @@ app.whenReady().then(async () => {
     }
     // A CSS pixel each: the pictures compare across screens.
     const image = await win.webContents.capturePage();
-    fs.writeFileSync(path.join(${JSON.stringify(shots)}, view.name + '.png'), image.resize({ width: 1280 }).toPNG());
+    fs.writeFileSync(path.join(${JSON.stringify(shots)}, view.name + '.png'), ${process.env.SMOKE_NATIVE ? 'image' : 'image.resize({ width: 1280 })'}.toPNG());
     report.views.push({ name: view.name, ...(s.stats ?? {}) });
   }
   done();
@@ -84,7 +85,8 @@ setTimeout(() => { report.error = 'timed out'; done(); }, 300000);
 writeFileSync(path.join(out, 'report.json'), 'null');
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = spawn(electron, [shell, `--user-data-dir=${path.join(out, 'profile')}`, '--disable-features=CalculateNativeWinOcclusion'], { env, stdio: 'ignore' });
+const child = spawn(electron, [shell, `--user-data-dir=${path.join(out, 'profile')}`, '--disable-features=CalculateNativeWinOcclusion',
+  ...(process.env.SMOKE_NATIVE ? ['--force-device-scale-factor=1'] : [])], { env, stdio: 'ignore' });
 await new Promise(r => child.on('exit', r));
 server.close();
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    DEFAULT_POST_CHAIN, isBuiltinEffect, isDefaultChain, materialIndexOf, resolvePostChain,
+    DEFAULT_POST_CHAIN, isBuiltinEffect, isDefaultChain, materialIndexOf, readPostChain, resolvePostChain, splitPostChain,
 } from '../src/graphics/renderGraph/chain';
 import type { PostChainEntry } from '../src/graphics/renderGraph/chain';
 
@@ -151,6 +151,36 @@ describe('authored chain resolution', () => {
         expect(() => resolvePostChain(junk, 0)).not.toThrow();
         // `{ effect: 'bloom' }` with no flag reads as enabled — absent means on, not off.
         expect(resolvePostChain(junk, 0)[0]).toEqual({ effect: 'bloom', enabled: true });
+    });
+});
+
+describe('the resolution a pass runs at', () => {
+    it("is kept on a screen material, and dropped from a built-in, which always runs on the screen's", () => {
+        const resolved = resolvePostChain([
+            { effect: 'bloom', enabled: true, resolution: 'art' },
+            { effect: 'material:0', enabled: true, resolution: 'art' },
+        ], 1);
+        expect(resolved[0]).toEqual({ effect: 'bloom', enabled: true });
+        expect(resolved[1]).toEqual({ effect: 'material:0', enabled: true, resolution: 'art' });
+    });
+
+    it('is an override of its own, and says nothing when it is the screen', () => {
+        const fallback = resolvePostChain(null, 1);
+        expect(isDefaultChain(fallback.map(e => (e.effect === 'material:0' ? { ...e, resolution: 'art' as const } : e)), 1)).toBe(false);
+        expect(readPostChain([{ effect: 'material:0', resolution: 'screen' }])).toEqual([{ effect: 'material:0', enabled: true }]);
+        expect(readPostChain('nothing')).toBeNull();
+    });
+
+    it('puts the art passes first, each group in its own order', () => {
+        const { art, screen } = splitPostChain(resolvePostChain([
+            { effect: 'material:1', enabled: true },
+            { effect: 'material:2', enabled: true, resolution: 'art' },
+            { effect: 'bloom', enabled: true },
+            { effect: 'material:0', enabled: false, resolution: 'art' },
+        ], 3));
+        expect(art.map(e => e.effect)).toEqual(['material:2', 'material:0']);
+        expect(screen.map(e => e.effect).slice(0, 2)).toEqual(['material:1', 'bloom']);
+        expect(art.length + screen.length).toBe(DEFAULT_POST_CHAIN.length + 3);
     });
 });
 

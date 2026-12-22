@@ -944,7 +944,7 @@ animation and template tabs.
 | Bounding boxes | off |
 | Skeletons | off |
 | Animation cards | off — Runtime only: animations play only while the application runs |
-| Camera preview | on — a card beside the selected camera showing what it sees, as the application will draw it (see [Camera preview](node-inspector.md#camera)); its Runtime switch shows it in Simulate |
+| Camera preview | on — a card beside the selected camera (in the view's corner for a Camera 2D) showing what it sees, as the application will draw it (see [Camera preview](node-inspector.md#camera)); its Runtime switch shows it in Simulate |
 | Foliage colliders | on |
 | Wind field | off — listed only in a scene with a Wind node: the scene's wind: arrows of the air round the camera, streaks it carries and the Force Fields that move it; shown anyway while the Wind node or such a field is selected |
 | Tile collision | off — 2D only: each tilemap as the 2D physics reads it, the outline of its solid regions in red, one-way platforms' tops in amber and slopes' floor lines in cyan; it follows the brush as you paint |

@@ -6,6 +6,7 @@ import { buildTerrainPreviewSubject } from '../features/demoScene/previewTerrain
 import { terrainPreviewSphere, applyTerrainPreviewShape, TERRAIN_SPHERE_RADIUS } from '../features/demoScene/previewShapes';
 import { resolveMaterialRefs, type MaterialAsset } from './materials';
 import { ModelAsset } from './models';
+import { isScreenMaterialAsset } from './screenMaterials';
 import { parseByType, regenerateIds } from './nodeSubtree';
 import { TerrainMaterialAsset, parseTerrainMaterialAsset } from './terrainMaterials';
 import { setFoliageFlattenSuppressor } from './foliageRules';
@@ -286,8 +287,9 @@ function restoreEmbeddedTextures(textures: any[] | undefined): string[] {
   return ids;
 }
 
-/** Re-render a saved MaterialAsset's preview sphere. */
+/** Re-render a saved MaterialAsset's preview sphere. A screen material draws on none, so it keeps what it has. */
 export async function renderMaterialAssetThumbnail(engine: CleoEngine, asset: MaterialAsset): Promise<string> {
+  if (isScreenMaterialAsset(asset)) return asset.thumbnail ?? '';
   restoreEmbeddedTextures(asset.textures);
   return renderMaterialThumbnail(engine, Material.parse(asset.material));
 }

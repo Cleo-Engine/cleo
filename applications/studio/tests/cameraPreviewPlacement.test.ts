@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mat4 } from 'gl-matrix'
 import {
-  CARD_EDGE, CARD_GAP, CARD_MARGIN, CARD_PICTURE_WIDTH, aspectLabel, cardPictureSize, placeCameraCard, projectToView,
+  CARD_EDGE, CARD_EDGE_2D, CARD_GAP, CARD_MARGIN, CARD_PICTURE_WIDTH, aspectLabel, cardPictureSize, placeCameraCard, projectToView,
 } from '../src/features/cameraPreviewPlacement'
 
 // The camera preview card (CameraPreviewOverlay.tsx): beside the selected camera on screen, never over it, never out
@@ -40,6 +40,10 @@ describe('where the camera preview card goes', () => {
     expect(placeCameraCard({ x: 300, y: 350, inFront: false }, 288, 184, VIEW.w, VIEW.h)).toEqual(corner)
     expect(placeCameraCard({ x: -40, y: 350, inFront: true }, 288, 184, VIEW.w, VIEW.h)).toEqual(corner)
     expect(placeCameraCard(null, 288, 184, VIEW.w, VIEW.h)).toEqual(corner)
+  })
+
+  it('stands higher in a 2D view, clear of its scale bar and readout', () => {
+    expect(placeCameraCard(null, 288, 184, VIEW.w, VIEW.h, 0, CARD_EDGE_2D)!.top).toBe(VIEW.h - 184 - CARD_EDGE_2D)
   })
 
   it('is left out of a view it does not fit', () => {

@@ -18,7 +18,7 @@ import { LayeredDepthFramebuffer } from './layeredDepthFramebuffer';
 import { RenderGraphBuilder } from './renderGraph/graph';
 import type { CompiledGraph, ResourceId } from './renderGraph/graph';
 import { FramebufferPool } from './renderGraph/pool';
-import { materialIndexOf, resolvePostChain } from './renderGraph/chain';
+import { materialIndexOf, resolvePostChain, splitPostChain, type PostChainEntry } from './renderGraph/chain';
 import type { ResourceDesc } from './renderGraph/resources';
 import { MAX_CASCADES, MAX_POINT_SHADOWS, SHADOW_BIAS_VERSION, migrateShadowBiases } from './shadowMath';
 
@@ -60,7 +60,7 @@ import { QUALITY_TIERS, FXAA_SEARCH_STEPS, clampFinite } from './render/settings
 import type { DebugView, OcclusionMode, QualityPreset, ToneMapper, RenderSettings, TaaHistoryFilter, FxaaQuality, SkeletonOverlay, Pipeline2D, ReferenceBackdrop } from './render/settingsTypes';
 import { TemporalPasses } from './render/temporal';
 import { AutoExposure, ExposureViewState } from './render/autoExposure';
-import { cameraPreviewShadowSphere, cameraPreviewTargetSize, type CameraPreviewSpec } from './render/cameraPreview';
+import { cameraPreviewShadowSphere, cameraPreviewSize2D, cameraPreviewTargetSize, type CameraPreviewSpec } from './render/cameraPreview';
 import { CameraOutputs } from './render/cameraOutputs';
 import { WideView } from './render/wideView';
 import { PostEffects, type PostStage } from './render/postEffects';
@@ -633,7 +633,8 @@ export class Renderer {
             get selectedNodeId() { return renderer._selectedNodeId; },
             get selectedNodeIds() { return renderer._selectedNodeIds; },
             get clearColor() { return renderer.clearColor; },
-        }, this._view, this._targets, this._passes, this._fullscreen, this._projection, this._lighting, this._shadows, this._decals, this._sprites, this._overlays);
+            ownPasses: (scene) => renderer._ownPasses2D(scene),
+        }, this._view, this._targets, this._passes, this._fullscreen, this._projection, this._lighting, this._shadows, this._decals, this._sprites, this._overlays, this._post);
         this._debugViews = new DebugViews({
             get renderHeight() { return renderer._renderHeight; },
             get renderWidth() { return renderer._renderWidth; },
@@ -1646,6 +1647,8 @@ export class Renderer {
         lightFlickerClock.time = this._view.windTime;
         // Streamed levels and live pictures (a video on a sprite), as the 3D frame takes them, before anything binds one.
         this.pumpTextures();
+        this._ensureScreenPanoramas(scene);
+        this._sky.panoramas.sweep(this._view.frameIndex);
 
         this._passes.scope('prepare.view');
         this._view.taaJitterActive = false;
@@ -1689,6 +1692,7 @@ export class Renderer {
         // No previous view a 3D pass could reproject through: the next 3D frame starts its histories afresh.
         this._view.hasPrevViewProj = false;
 
+        this._renderCameraPreview(scene);
         this._renderCameraOutputs(scene);
 
         this._passes.scope('frameEnd');
@@ -1782,6 +1786,15 @@ export class Renderer {
         for (const camera of scene.cameras) if (camera.output) for (const mat of camera.screenMaterials) ensureCustomShader(mat);
     }
 
+    /** The cubes read by the screen passes a frame can run: the view's camera's, the preview card's, every output camera's. */
+    private _ensureScreenPanoramas(scene: Scene): void {
+        const screenMats = scene.activeCamera?.screenMaterials;
+        if (screenMats) for (const mat of screenMats) this._ensurePanoramaCubes(mat);
+        const cardMats = this._cameraPreview?.camera.screenMaterials;
+        if (cardMats) for (const mat of cardMats) this._ensurePanoramaCubes(mat);
+        for (const camera of scene.cameras) if (camera.output) for (const mat of camera.screenMaterials) this._ensurePanoramaCubes(mat);
+    }
+
     private _ensurePackedTextures(scene: Scene): void {
         const packer = TexturePacker.Instance;
         // Per submesh material — a merged model's second range has its own maps to channel-pack. Not the
@@ -1822,11 +1835,7 @@ export class Renderer {
         packer.sweep(this._view.frameIndex);
         // The other custom materials a frame can draw: a landscape's own, and the active camera's screen passes.
         for (const node of scene.landscapes) this._ensurePanoramaCubes(node.terrain.material);
-        const screenMats = scene.activeCamera?.screenMaterials;
-        if (screenMats) for (const mat of screenMats) this._ensurePanoramaCubes(mat);
-        const cardMats = this._cameraPreview?.camera.screenMaterials;
-        if (cardMats) for (const mat of cardMats) this._ensurePanoramaCubes(mat);
-        for (const camera of scene.cameras) if (camera.output) for (const mat of camera.screenMaterials) this._ensurePanoramaCubes(mat);
+        this._ensureScreenPanoramas(scene);
         // A Skybox showing a panorama (its own, or a Data Binding's): its cube, wrapped before the sky draws.
         const sky = (scene.skybox as SkyboxNode | null)?.shownPanoramaId;
         if (sky) this._sky.panoramas.ensure(sky, this._view.frameIndex);
@@ -2187,7 +2196,11 @@ export class Renderer {
         }
         if (!at || width > view.w || height > view.h) return;
 
-        const [tw, th] = cameraPreviewTargetSize(width, height, this._renderWidth, this._renderHeight);
+        // A flat 2D scene's camera is drawn at a size of its own, a whole multiple of its reference resolution, as a
+        // camera output is; a 3D one through the frame's buffers.
+        const camera2D = this._view.flat2D && isCamera2D(node) ? node : null;
+        const [tw, th] = camera2D ? cameraPreviewSize2D(width, height, camera2D.referenceResolution, camera2D.viewZoom)
+            : cameraPreviewTargetSize(width, height, this._renderWidth, this._renderHeight);
         let target = this._cameraPreviewTarget;
         if (!target) target = this._cameraPreviewTarget = new Framebuffer({ colorTextureOptions: { mipMap: true }, depth: false });
         if (target.width !== tw || target.height !== th) target.create(tw, th);
@@ -2196,8 +2209,12 @@ export class Renderer {
         this._passes.flushFrameEncoder(true);
         this._passes.setViewScope('cameraPreview');
         try {
-            this._feedView = { width: spec.width, height: spec.height, exposure: this._cameraPreviewExposure, pool: this._cameraPreviewPostPool };
-            this._withPreviewState(scene, node.camera, target, null, false, () => this._renderPreviewView(scene), node);
+            if (this._view.flat2D) this._renderAtSize(scene, node, tw, th, this._cameraPreviewExposure, target);
+            else {
+                this._feedView = { width: spec.width, height: spec.height, exposure: this._cameraPreviewExposure, pool: this._cameraPreviewPostPool };
+                if (isCamera2D(node)) node.fitView(spec.width, spec.height);
+                this._withPreviewState(scene, node.camera, target, null, false, () => this._renderPreviewView(scene), node);
+            }
         } finally {
             this._feedView = null;
             this._passes.endScope();
@@ -2714,29 +2731,12 @@ export class Renderer {
                 const width = texture.width, height = texture.height;
                 // As before a pane: what was recorded goes first, so this view's queue writes land after its draws.
                 this._passes.flushFrameEncoder(true);
-                const buffers = this._outputs.buffers(width, height, frame);
                 // Drawn into itself: that is not something on screen showing it.
                 const seen = texture.lastDrawn;
-                const live = this._viewTargets();
-                buffers.exchange(live);
-                this._outputSize = [width, height];
-                this._feedView = { width, height, exposure: state.exposure, pool: buffers.postPool };
-                try {
-                    this._passes.setViewport(width, height);
-                    if (!buffers.sized) { this._sizeTargets(width, height); buffers.sized = true; }
-                    node.aim();
-                    if (isCamera2D(node)) node.fitView(width, height);
-                    this._withPreviewState(scene, node.camera, buffers.picture, null, false,
-                        () => this._view.flat2D ? this._renderFlatOutput(scene, node) : this._renderPreviewView(scene), node);
-                } finally {
-                    this._outputSize = null;
-                    this._feedView = null;
-                    buffers.exchange(live);
-                    this._passes.setViewport(this._renderWidth, this._renderHeight);
-                }
+                const picture = this._renderAtSize(scene, node, width, height, state.exposure);
                 const target = device.createRenderTarget({ label: 'cameraOutput', colorViews: [texture.attachmentView] });
                 const pass = this._passes.beginFullscreenPass(target, 'present', true, undefined, false);
-                this._fullscreen.bind(pass, 'screen', ScreenProgram, [buffers.picture.colors[0]]);
+                this._fullscreen.bind(pass, 'screen', ScreenProgram, [picture.colors[0]]);
                 this._passes.drawImageAndEnd(pass);
                 this._passes.generateMipsAfterRender(texture);
                 texture.lastDrawn = seen;
@@ -2750,6 +2750,34 @@ export class Renderer {
             this._view.movieJitter = movieJitter;
         }
         this._outputs.sweep(frame);
+    }
+
+    /**
+     * Draw `node`'s view as the application would show it, at `width` x `height`, through buffers of that size: into
+     * `into`, or into those buffers' own picture. Returns the one drawn. What the frame recorded has to have gone first.
+     */
+    private _renderAtSize(scene: Scene, node: CameraNode, width: number, height: number, exposure: ExposureViewState,
+                          into: Framebuffer | null = null): Framebuffer {
+        const buffers = this._outputs.buffers(width, height, this._view.frameIndex);
+        const picture = into ?? buffers.picture;
+        const live = this._viewTargets();
+        buffers.exchange(live);
+        this._outputSize = [width, height];
+        this._feedView = { width, height, exposure, pool: buffers.postPool };
+        try {
+            this._passes.setViewport(width, height);
+            if (!buffers.sized) { this._sizeTargets(width, height); buffers.sized = true; }
+            node.aim();
+            if (isCamera2D(node)) node.fitView(width, height);
+            this._withPreviewState(scene, node.camera, picture, null, false,
+                () => this._view.flat2D ? this._renderFlatOutput(scene, node) : this._renderPreviewView(scene), node);
+        } finally {
+            this._outputSize = null;
+            this._feedView = null;
+            buffers.exchange(live);
+            this._passes.setViewport(this._renderWidth, this._renderHeight);
+        }
+        return picture;
     }
 
     /** The Render Textures the page asked for (TextureManager.readRenderTexture), read back once their pictures are submitted. */
@@ -3236,6 +3264,33 @@ export class Renderer {
     }
 
     /**
+     * The chain this view runs, resolved, with the camera it is the chain of and the materials its `material:N` entries
+     * name: the active camera's, or the one a camera preview card or a camera output shows. Empty in a preview pane,
+     * whose chain would be the active camera's (and its depth of field keeps a focus memo), and on a preview surface.
+     */
+    private _viewChain(scene: Scene): { camera: CameraNode | null; materials: readonly CustomMaterial[]; chain: PostChainEntry[] } {
+        const camera = this._view.feed ?? (this._view.preview ? null : scene.activeCamera);
+        if (!this._postProcessingAllowed || !camera) return { camera: null, materials: [], chain: [] };
+        const materials = camera.screenMaterials ?? [];
+        return { camera, materials, chain: resolvePostChain(camera.postChain, materials.length) };
+    }
+
+    /** What the flat 2D frame asks of the view's camera's own passes (Frame2DHost.ownPasses). */
+    private _ownPasses2D(scene: Scene): { art: CustomMaterial[]; readsDepth: boolean } {
+        const { materials, chain } = this._viewChain(scene);
+        const art: CustomMaterial[] = [];
+        let readsDepth = false;
+        for (const entry of this._thumbnailMode ? [] : chain) {
+            const index = entry.enabled ? materialIndexOf(entry.effect) : null;
+            const material = index !== null ? materials[index] : null;
+            if (!material) continue;
+            if (/\bu_depth\b/.test(material.fragmentSource)) readsDepth = true;
+            if (entry.resolution === 'art' && this._post.screenMaterialReady(material)) art.push(material);
+        }
+        return { art, readsDepth };
+    }
+
+    /**
      * Build this frame's post chain as a render graph.
      *
      * The ORDER comes from the active camera (`resolvePostChain`), not from the order these statements
@@ -3315,12 +3370,17 @@ export class Renderer {
         // Skipped whole on a preview surface: `src` never advances, so the head the scene was composed
         // into is what `present` resolves, and no effect buffer is ever asked for — the pool allocates
         // nothing rather than allocating and then not drawing into it.
-        // Skipped in a preview pane too: the chain is the ACTIVE camera's, and its DoF keeps a focus memo. The camera
-        // preview card runs ITS camera's chain, as the application will (its DoF focuses at once, PostEffects).
-        const postCamera = this._view.feed ?? (this._view.preview ? null : scene.activeCamera);
-        const materials = this._postProcessingAllowed && postCamera ? (postCamera.screenMaterials ?? []) : [];
-        const chain = this._postProcessingAllowed && postCamera
-            ? resolvePostChain(postCamera.postChain, materials.length) : [];
+        // Skipped in a preview pane too. The camera preview card runs ITS camera's chain, as the application will (its
+        // DoF focuses at once, PostEffects). See `_viewChain`.
+        const { camera: postCamera, materials, chain: authored } = this._viewChain(scene);
+        // A 2D camera's passes at its art resolution come first. A pixel-perfect frame has run them already, on its
+        // small picture; in any other (the option off, a movie, the full 3D pipeline) they run here, counting in the
+        // art pixels the view is fitted to, so a pattern sized by `u_resolution` is as coarse as the art either way.
+        const camera2D = isCamera2D(postCamera) ? postCamera : null;
+        const split = camera2D ? splitPostChain(authored) : null;
+        const artDone = this._view.flat2D && this._frame2D.pixelPerfect;
+        const chain = split ? [...(artDone ? [] : split.art), ...split.screen] : authored;
+        const artSize = camera2D ? { resolution: [camera2D.layout.virtualWidth, camera2D.layout.virtualHeight] as [number, number] } : undefined;
         // A shader sweep frame (prepareShaders) runs the effects the project can switch on whatever their settings,
         // so their pipelines are built before the scene opens: one turned on in play (depth of field when aiming)
         // would otherwise compile on the spot. Any other effect, switched on later, has its pipelines built off the
@@ -3333,26 +3393,19 @@ export class Renderer {
 
             if (materialIndex !== null) {
                 const material = materials[materialIndex];
-                if (!(material instanceof CustomMaterial) || material.renderMode !== 'screen') continue;
-                ensureCustomShader(material); // idempotent; magenta fallback under the key on error
-                // ...unless the device could build neither the user's program nor the magenta one,
-                // which is every custom material on WebGPU until the runtime reflection lands. Not
-                // adding the pass leaves the chain's source buffer as this stage's result, so the
-                // passes that follow still compose.
-                if (!customShaderReady(material)) continue;
                 // Gated here rather than by the profiler switch at execute time, for the reason the
                 // header gives: a skipped material pass would leave the next stage reading a buffer
                 // nothing had written.
                 if (!this._passEnabled['screenMaterials']) continue;
-                // Its pipeline, built off the main thread the first time (PostEffects.screenMaterialPipeline):
-                // compiled on the spot, a large screen shader froze the window -- and Play -- for as long as
-                // the driver took. Until it is ready the stage is left out, like one that did not build.
-                if (!this._post.screenMaterialPipeline(material, 'defer')) continue;
+                // Not adding the pass leaves the chain's source buffer as this stage's result, so the passes
+                // that follow still compose (a program that did not build, a pipeline still being built).
+                if (!this._post.screenMaterialReady(material)) continue;
+                const art = entry.resolution === 'art' ? artSize : undefined;
                 const from = src, to = flip();
                 graph.addPass({
                     id: entry.effect, scope: 'screenMaterials', reads: [from], writes: [to],
                     execute: ctx => this._post.screenMaterialPass(
-                        scene, material, ctx.read(from), ctx.target(to)),
+                        scene, material, ctx.read(from), ctx.target(to), art),
                 });
                 src = to;
                 continue;

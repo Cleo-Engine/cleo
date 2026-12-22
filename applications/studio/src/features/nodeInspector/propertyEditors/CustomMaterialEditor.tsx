@@ -169,7 +169,7 @@ export default function CustomMaterialEditor(props: { node: ModelNode; submesh?:
           ? 'Write vec4 fragment() returning the final lit color. Lights, shadows, the env map and helpers (accumulateLight, shadowCalculation) are available.'
           : mat.renderMode === 'deferred'
             ? 'Write void surface(inout Surface s) filling the G-buffer (albedo/normal/metallic/roughness/emissive); the engine lights it with SSAO/IBL/shadows.'
-            : 'Write vec4 fragment() sampling u_screenTexture at fragTexCoord — runs as a fullscreen pass from a camera’s Screen-Space Materials list (linear HDR, before tonemapping). Built-ins: u_depth, u_time, u_resolution, u_viewPos, u_invViewProj, u_sunDir/u_sunUV/u_sunVisible, reconstructWorldPos(uv, depth).'}
+            : 'Write vec4 fragment() sampling u_screenTexture at fragTexCoord — runs as a fullscreen pass from a camera’s Post-Processing list (linear HDR, before tonemapping). Built-ins: u_depth, u_time, u_resolution, u_viewPos, u_invViewProj, u_sunDir/u_sunUV/u_sunVisible, reconstructWorldPos(uv, depth).'}
       </Hint>
 
       <GlslCodeEditor

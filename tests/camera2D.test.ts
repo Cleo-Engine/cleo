@@ -323,6 +323,23 @@ describe('room camera zoom', () => {
         expect(shownZoom2D(1920, 1080, 480, 270, 0.9, false)).toBe(0.9);
         expect(camera2DFit(1920, 1080, 480, 270)).toBe(4);
     });
+
+    it('while the application does not run, is the one it would start with, and follows an edit', () => {
+        const { scene, camera, right, player } = zoomWorld();
+        CleoEngine.authoringMode = true;
+        const seen = () => { scene.update(FRAME, 0, false); return camera.viewZoom; };
+        expect(seen()).toBe(1);                  // the left room sets none
+        player.setPosition([31, 0, 0]);
+        expect(seen()).toBe(2);                  // at once: nothing is moving into anything
+        expect(camera.inZoomTransition).toBe(false);
+        right.cameraZoom = 1.5;
+        expect(seen()).toBe(1.5);
+        camera.confineToRooms = false;
+        camera.zoom = 0.9;
+        expect(seen()).toBe(0.9);
+        // Where the camera stands is the author's.
+        expect(camera.position[0]).not.toBeCloseTo(31, 1);
+    });
 });
 
 describe('Room2DNode', () => {

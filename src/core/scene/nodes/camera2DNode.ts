@@ -236,6 +236,23 @@ export class Camera2DNode extends CameraNode {
         this.camera.eye = vec3.add(vec3.create(), this.worldPosition, this.worldForward);
     }
 
+    /**
+     * The zoom while the application does not run: the one it would start with, of the room its target stands in or its
+     * own. Read afresh every frame, so what Studio shows of the camera (its preview card, a texture it draws into)
+     * follows a zoom or a room as it is edited, and never keeps the one an earlier run left.
+     */
+    public settleZoom(scene: Camera2DSceneView): void {
+        const target = this.confineToRooms ? this._resolveTarget(scene) : null;
+        let room: Room2DNode | null = null;
+        if (target) {
+            const at = target.worldPosition;
+            for (const r of scene.rooms2D)
+                if (r.visible !== false && r.contains(at[0] + this.followOffset[0], at[1] + 0.001)) { room = r; break; }
+        }
+        this._zoomChange = null;
+        this._viewZoom = this._zoomIn(room);
+    }
+
     /** The zoom `room` asks for: its own when it sets one, else the camera's. */
     private _zoomIn(room: Room2DNode | null): number {
         return room && room.cameraZoomEnabled ? room.cameraZoom : this.zoom;

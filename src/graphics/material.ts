@@ -2066,6 +2066,12 @@ export class CustomMaterial extends Material {
      */
     public compiledWgslHash: string | null = null;
 
+    /**
+     * What a script finds one of a camera's passes by ({@link CameraNode.screenMaterial}): the name of the material
+     * asset it came from, which Studio writes. Empty elsewhere, and not part of the shader's identity.
+     */
+    public name: string = '';
+
     /** Create a bare custom material. Callers (Studio) seed `fragmentSource`/`uniforms` from customShaders' templates, then `refreshType()`. */
     public static Create(baseType: CustomBaseType, renderMode: CustomRenderMode = 'forward', config?: MaterialConfig): CustomMaterial {
         const m = new CustomMaterial(config);
@@ -2097,6 +2103,7 @@ export class CustomMaterial extends Material {
         return {
             type: this.type,
             customMaterial: true,
+            ...(this.name ? { name: this.name } : {}),
             compiledWgsl: this.compiledWgsl,
             compiledWgslType: this.compiledWgslType,
             compiledWgslHash: this.compiledWgslHash,
@@ -2129,6 +2136,7 @@ export class CustomMaterial extends Material {
         });
         cm.renderMode = m.renderMode === 'deferred' ? 'deferred' : m.renderMode === 'screen' ? 'screen' : 'forward';
         cm.baseType = m.baseType ?? null;
+        cm.name = typeof m.name === 'string' ? m.name : '';
         cm.fragmentSource = m.fragmentSource ?? '';
         cm.uniforms = Array.isArray(m.uniforms)
             ? m.uniforms.map((u: any) => ({ name: u.name, type: u.type, value: toPlainValue(u.value) }))

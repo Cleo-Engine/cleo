@@ -30,7 +30,8 @@ test('the whole catalog stays within budget', () => {
     // 0.15 (engine_systems; material_write's custom shaders; presets in scene_edit and asset_write; bone masks, the water
     // bake, six more project sections): 42,900.
     // Listeners, lines, trails, 2D shapes and the wide camera in scene_edit's type list: 43,100.
-    assert.ok(total < 43_100, `catalog: ${total} characters`);
+    // A camera's ready-made screen effects and where a pass runs, in material_write's shader: 43,200.
+    assert.ok(total < 43_200, `catalog: ${total} characters`);
     // And again (8,000 -> 8,100) with the point cloud and Gaussian splats nodes in it.
     // 0.15: `preset`.
     // Again (8,400 -> 8,500) with listeners, lines, trails, 2D shapes and the wide camera.

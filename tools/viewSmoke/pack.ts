@@ -5,6 +5,7 @@
 // Run through vite-node with Studio's vitest config (its aliases): see viewSmoke.mjs.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { packDataBinForPlay } from '../../applications/studio/src/features/publish/pack';
 import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/studio/src/features/publish/playerManifest';
 import { selectShaders } from '../../applications/studio/src/features/publish/shaderSelection';
@@ -12,11 +13,18 @@ import { collectPrograms } from '../../applications/studio/src/features/publish/
 import { programModules } from '../../src/graphics/render/programs';
 import { enabledFeatures } from '../../src/modules/catalog';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillAppPage } from '../../src/core/screens/cleoPage';
-import { SCENES, node, type SmokeScene } from './scenes';
+import { CustomMaterial } from '../../src/graphics/material';
+import { DEFAULT_POST_CHAIN } from '../../src/graphics/renderGraph/chain';
+import { assembleCustomFragment, customWgslHash } from '../../src/graphics/systems/customShaders';
+import { effectShader, screenEffect } from '../../applications/studio/src/features/screenEffects/effects';
+import { SCENES, node, type SmokeEffect, type SmokeScene } from './scenes';
 
 const ROOT = path.resolve(__dirname, '../..');
 const PLAYER = path.join(ROOT, 'applications/studio/public/player');
 const BRAND = path.join(ROOT, 'applications/studio/public/brand');
+
+/** The application's own render settings, which every scene starts from whatever look the one before it had. */
+const RENDER = { exposure: 1, bloom: true, ambient2D: [0.12, 0.13, 0.18] };
 
 const driver = (scene: SmokeScene) => `function(__cleoImport, __cleoExports) {
   const cleo = __cleoImport('cleo');
@@ -25,12 +33,46 @@ const driver = (scene: SmokeScene) => `function(__cleoImport, __cleoExports) {
     try {
       const scene = this.scene, first = frames === 0;
       time += dt; frames++;
+      if (first) cleo.App.updateRenderSettings({ ...cleo.${scene.look2D ? 'RENDER_2D_DEFAULTS' : 'RENDER_3D_DEFAULTS'}, ...${JSON.stringify(RENDER)} });
       ${scene.script ?? ''}
     } catch (e) { window.VIEW_ERROR = String(e && e.stack || e); }
     window.VIEW_STATS = { scene: ${JSON.stringify(scene.name)}, time, frames, draws: cleo.frameStats.drawCalls, cpuMs: cleo.frameStats.frameMs, error: window.VIEW_ERROR || null, ...(this.report || {}) };
     if (window.VIEW && window.VIEW !== ${JSON.stringify(scene.name)} && !this.left) { this.left = true; cleo.App.loadScene(window.VIEW, { loadingScreen: false }); }
   };
 }`;
+
+let toWgsl: ((source: string, stage: string) => string) | null = null;
+async function translator() {
+    if (toWgsl) return toWgsl;
+    const dir = path.join(ROOT, 'src/graphics/rhi/webgpu/naga');
+    const mod: any = await import(/* @vite-ignore */ pathToFileURL(path.join(dir, 'nagaGlsl.js')).href);
+    await mod.default({ module_or_path: readFileSync(path.join(dir, 'nagaGlsl_bg.wasm')) });
+    return toWgsl = mod.glsl_to_wgsl as (source: string, stage: string) => string;
+}
+
+/** A camera's `effects` as the passes Studio saves: the materials, compiled, and the chain with nothing else on it. */
+async function withPasses(json: any): Promise<any> {
+    if (!json.effects) return json;
+    const { effects, ...camera } = json as { effects: SmokeEffect[]; [key: string]: any };
+    const translate = await translator();
+    const screenMaterials = effects.map(({ id, values, textures }) => {
+        const effect = screenEffect(id)!, { source, uniforms } = effectShader(effect, camera.camera2D.referenceResolution[1]);
+        const mat = CustomMaterial.Create(null, 'screen');
+        mat.name = effect.label;
+        mat.fragmentSource = source;
+        mat.uniforms = uniforms as any;
+        for (const u of uniforms) if (u.type !== 'sampler2D') mat.properties.set(u.name, values?.[u.name] ?? u.value as any);
+        for (const [name, texture] of Object.entries(textures ?? {})) mat.textures.set(name, texture);
+        mat.refreshType();
+        mat.compiledWgsl = translate(assembleCustomFragment('screen', source, uniforms as any, 'vulkan'), 'fragment');
+        mat.compiledWgslType = mat.type as string;
+        mat.compiledWgslHash = customWgslHash('screen', source, uniforms as any);
+        return mat.serialize();
+    });
+    const postChain = [...DEFAULT_POST_CHAIN.map(effect => ({ effect, enabled: false })), ...effects.map(({ id, resolution }, i) =>
+        ({ effect: `material:${i}`, enabled: true, ...((resolution ?? screenEffect(id)!.resolution) === 'art' ? { resolution: 'art' } : {}) }))];
+    return { ...camera, screenMaterials, postChain };
+}
 
 /** Write the application into `out/app`. */
 export async function writeViewSmoke(out: string, backend?: 'webgl2' | 'webgpu') {
@@ -42,16 +84,18 @@ export async function writeViewSmoke(out: string, backend?: 'webgl2' | 'webgpu')
     const only = process.env.SMOKE_VIEWS?.split(',');
     const scenes = SCENES.filter(s => !only || only.includes(s.name));
     const scripts: Record<string, string> = {};
+    const children = new Map<SmokeScene, any[]>();
+    for (const s of scenes) children.set(s, await Promise.all(s.children.map(withPasses)));
     const data: any = {
         version: 2, entry: scenes[0].name,
         scenes: Object.fromEntries(scenes.map(s => {
             scripts[`driver-${s.name}`] = driver(s);
             return [s.name, { name: s.name, ...(s.dimension ? { dimension: s.dimension } : {}),
-                scene: node('node', 'root', { ...(s.dimension ? { dimension: s.dimension } : {}), children: [node('node', `driver-${s.name}`), ...s.children] }) }];
+                scene: node('node', 'root', { ...(s.dimension ? { dimension: s.dimension } : {}), children: [node('node', `driver-${s.name}`), ...children.get(s)!] }) }];
         })),
         config: {
             graphics: { clearColor: [0.2, 0.24, 0.3, 1], ...(backend ? { backend } : {}) },
-            render: { exposure: 1, bloom: true, ambient2D: [0.12, 0.13, 0.18] },
+            render: RENDER,
             physics: { gravity: [0, -9.81, 0], backend: 'cannon', worker: 'off' },
             features: [...enabledFeatures([])].sort(),
         },

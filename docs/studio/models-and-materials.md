@@ -973,6 +973,9 @@ post chain. Screen materials run for the **active camera only**. In its material
 over a plain grey stand-in of the preview shape (sphere, plane or box), as the preview camera's only post effect: the
 pass has the shape's depth, normals and shading to work on, and none of the project's own effects run with it.
 
+Ready-made Screen materials (a CRT, a palette, a dither, a shockwave and more) come from a Camera 2D's **Add effect…**:
+see [2D post-processing](tilemap-2d.md#post-processing).
+
 Set uniforms from script through the material's properties — see
 [Rendering (scripting)](../scripting/rendering.md#custom-materials).
 

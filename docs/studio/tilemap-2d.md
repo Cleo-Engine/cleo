@@ -817,6 +817,69 @@ See [any camera's Output](node-inspector.md#camera).
 | **Update** | While its picture is seen, every frame, every few frames, or only from a script (`camera.capture()`). |
 | **Every (frames)** | How many frames from one picture to the next. |
 
+Selected, the camera shows what it sees, effects included, on a card in the view's corner: see
+[Camera preview](node-inspector.md#camera).
+
+### Post-processing
+
+A Camera 2D has its own chain of effects, in its **Post-Processing** section: run top to bottom, each switched on or
+off and moved up or down. **Add effect…** adds a pass of your own:
+
+- **a ready-made effect** from the table below. It is made as an ordinary
+  [Screen material](models-and-materials.md#custom-materials) in the project's Materials folder, so its values and its
+  code are yours to change, and any camera can use it;
+- **a Screen material** the project already has, under **This project**;
+- **New shader…**, which makes one and opens its tab.
+
+Each pass of your own runs at one of two sizes, chosen on its row:
+
+| Size | Runs on | For |
+|---|---|---|
+| **Art pixels** | The picture as it was drawn, one pixel for each pixel of the art, before it is scaled up to the screen. | What should line up with the art: a palette, a dither, a one-pixel outline, a wave. |
+| **Screen** | The full-size picture, after the scaling. | What belongs to the glass in front of it: a television's curve, scanlines. |
+
+Art-pixel passes always run first, since the scaling lies between the two groups. The built-in effects (bloom, lens
+flare, chromatic aberration, vignette, film grain) run at the screen's size. With **Pixel perfect** off, and in the
+Full 3D pipeline, nothing is scaled up: art-pixel passes run at full size, still first, and their `u_resolution` still
+counts art pixels, so a shader that sizes its dots by it looks the same.
+
+How strong the built-in effects are is the scene's, in its [Renderer settings](rendering.md), and every camera shares
+it; the values of a pass of your own are its material's. **Reset to default order** keeps your passes and their sizes.
+Depth of Field and God Rays are not listed: the [2D frame](#the-2d-frame) never runs them. With the Pipeline set to
+Full 3D it does, and they are.
+
+| Effect | Size | What it does | Main values |
+|---|---|---|---|
+| **CRT** | Screen | An old television: curved glass, scanlines, a colour mask, darker corners. | `curvature`, `lines`, `scanlines`, `mask`, `corners`, `brightness` |
+| **Scanlines** | Screen | Dark lines across the picture, still or rolling. | `lines`, `strength`, `speed` |
+| **LCD** | Screen | A handheld's screen: a grid between the pixels, in two shades. | `rows`, `grid`, `tint`, `dark`, `light`, `contrast` |
+| **Palette** | Art pixels | Every pixel in the nearest of up to 8 colours, or of a palette texture's first row (at most 64). | `count`, `color1` to `color8`, `dither`, `fromTexture`, `colors` |
+| **Dither** | Art pixels | A few levels of each colour, the shades between them drawn as dots. | `levels`, `pattern`, `amount` |
+| **Posterize** | Art pixels | A few flat levels of each colour. | `levels`, `amount` |
+| **Heat Haze** | Art pixels | Air shimmering between two heights of the screen. | `strength`, `scale`, `speed`, `bottom`, `top` |
+| **Underwater** | Art pixels | A sway in a tinted light, darker towards the bottom. | `wave`, `scale`, `speed`, `tint`, `amount`, `darkening` |
+| **Shockwave** | Art pixels | A ring that spreads from a point of the world and bends what it passes. | `center`, `progress`, `repeat`, `radius`, `width`, `strength` |
+| **Glitch** | Art pixels | Rows thrown sideways and colours pulled apart, in bursts. | `amount`, `block`, `shift`, `split`, `speed` |
+
+CRT, Scanlines and LCD draw rows of whole screen pixels. They are made with one row for each row of the camera's
+reference resolution, so they sit on the art at every whole scale. **Palette** first turns the picture into the colours
+the screen shows, so what comes out is exactly the palette's; a bloom, a vignette or film grain after it adds shades of
+its own.
+
+A script changes a pass by its material's name. A **Shockwave** repeats by itself every `repeat` seconds; at 0 it
+waits for `progress`, from 0 (not yet) to 1 (gone):
+
+```ts
+const camera = this.findNode('Camera') as CameraNode
+const wave = camera.screenMaterial('Shockwave')
+wave?.properties.set('repeat', 0)
+wave?.properties.set('center', [this.worldPosition[0], this.worldPosition[1]])
+wave?.properties.set('progress', t)      // 0 to 1 over the wave's life
+```
+
+The values a script sets are that camera's alone. See
+[Rendering (scripting)](../scripting/rendering.md#post-processing-chain).
+
 ### Room
 
 A **Room** (**2D ▸ Room**) is one screen of a 2D world: a rectangle, **size** wide and high, centred
@@ -872,7 +935,8 @@ from the scene tree, never by a viewport click.
 ## The 2D frame
 
 A 2D scene draws through the renderer's **flat 2D frame**: the background, then one sorted and batched
-pass of tilemap layers, sprites and particles, then bloom and the rest of the post chain. None of the 3D
+pass of tilemap layers, sprites and particles, then bloom and the rest of the camera's
+[post chain](#post-processing). None of the 3D
 frame runs — no shadow maps ([2D shadows](#2d-shadows) are its own), lighting pass, sky, fog, ambient occlusion, reflections, temporal antialiasing,
 motion blur or exposure meter — so a 2D application spends its frame on its own art. The exposure is fixed at
 1, so a pixel shows as it was drawn.

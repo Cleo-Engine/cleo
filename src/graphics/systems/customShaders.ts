@@ -1927,7 +1927,7 @@ void surface(inout Surface s) {
 }`;
 
 const SCREEN_SCRATCH = `// SCREEN custom material: a fullscreen post-process pass run from the camera's
-// Screen-Space Materials list (in linear HDR, before tonemapping).
+// Post-Processing list (in linear HDR, before tonemapping).
 // Available: fragTexCoord, u_screenTexture (previous pass color), u_depth (opaque scene depth, 1.0 = sky),
 //   screenUV() — the same position with (0,0) at the bottom-left on EVERY backend; use it for your own
 //     textures and for anything asymmetric in y, and keep fragTexCoord for the three below,

@@ -217,9 +217,10 @@ export const SYSTEMS = [
     },
     {
         id: 'world2d', title: '2D: tilemaps, sprites, rooms, 2D physics and lights',
-        find: ['2d', 'tilemap', 'tile', 'sprite', 'pixel art', 'side scroller', 'parallax', 'tileset', 'autotile', '2d light', 'room'],
+        find: ['2d', 'tilemap', 'tile', 'sprite', 'pixel art', 'side scroller', 'parallax', 'tileset', 'autotile', '2d light', 'room', 'crt', 'scanlines', 'palette', 'dither', 'retro'],
         features: ['world2d', 'physics2d'], nodes: ['tilemap', 'sprite', 'animatedSprite', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'lightOccluder2D'], assets: ['tileset', 'spriteAnim'],
-        use: ['workspace newScene with dimension "2D"; asset_write tileset; world_edit tiles draws rows with a legend', 'characterBody2D (preset) with a controller; its physics is the 2D world\'s'],
+        use: ['workspace newScene with dimension "2D"; asset_write tileset; world_edit tiles draws rows with a legend', 'characterBody2D (preset) with a controller; its physics is the 2D world\'s',
+            'a retro or pixel-art look: material_write {"name":"CRT","shader":{"effect":"crt"},"assignTo":["/Camera 2D"]}: crt, scanlines, lcd, palette, dither, posterize, heatHaze, underwater, shockwave, glitch'],
         docs: ['studio/tilemap-2d.md#2d-physics', 'scripting/characters-and-controllers.md#2d-characters', 'scripting/cookbook.md#a-2d-level-from-a-tilemap'],
         avoid: 'quads as tiles', script: 'rules on tiles (doors, crumbling ground)',
     },

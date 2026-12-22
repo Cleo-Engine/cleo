@@ -489,6 +489,8 @@ export function toolDefinitions(bridge, opts = {}) {
                 uniforms: z.array(z.strictObject({ name: z.string(), type: z.string().optional(), value: z.any().optional() })).optional(),
                 mode: z.enum(['forward', 'deferred', 'screen']).optional(),
                 base: z.enum(['basic', 'blinn_phong', 'pbr']).nullable().optional(),
+                effect: z.string().optional().describe('A ready-made screen effect, e.g. crt (engine_systems world2d lists them).'),
+                resolution: z.enum(['art', 'screen']).optional().describe('For a Camera 2D.'),
             }).optional(),
             instanceOf: z.string().optional().describe('Make (or update) an instance of this material: only what changes is kept, so the parent\'s later changes reach it.'),
             folder,

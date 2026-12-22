@@ -1076,7 +1076,10 @@ export class Scene {
                 authoring.derived++;
                 try {
                     for (const cam of cameras2D) {
-                        try { cam.lateUpdate(delta, unscaledDelta, playing, this); }
+                        try {
+                            if (CleoEngine.authoringMode) cam.settleZoom(this);
+                            else cam.lateUpdate(delta, unscaledDelta, playing, this);
+                        }
                         catch (error) { logScriptError(`Error in 2D camera ${cam.name}`, error, 'Scene'); }
                     }
                 } finally {

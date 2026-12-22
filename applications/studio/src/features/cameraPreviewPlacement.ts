@@ -8,6 +8,8 @@ export const CARD_MARGIN = 8
  * scale bar in the bottom-right corner, which stay readable.
  */
 export const CARD_EDGE = 44
+/** The same from the bottom of a 2D view, whose scale bar stands above the pointer's readout. */
+export const CARD_EDGE_2D = 76
 /** The gap between the camera's gizmo on screen and the card beside it. */
 export const CARD_GAP = 16
 /** The height of the card's title bar, above the picture. */
@@ -42,12 +44,12 @@ export function cardPictureSize(aspect: number, viewWidth: number, viewHeight: n
  * centred on it, or left of it when the right has no room; kept {@link CARD_MARGIN} inside the view's sides and
  * {@link CARD_EDGE} inside its top and bottom. `clearance` is
  * how far from the camera its gizmo reaches (app-kit gizmoReachPixels): the card keeps {@link CARD_GAP} past it, so
- * it never covers a handle. Docked in the bottom-right corner when the camera is behind the view or off it. Null when
- * the card does not fit the view at all.
+ * it never covers a handle. `bottom` is what it keeps from the view's bottom instead. Docked in the bottom-right corner
+ * when the camera is behind the view or off it. Null when the card does not fit the view at all.
  */
 export function placeCameraCard(anchor: CardAnchor | null, width: number, height: number,
-  viewWidth: number, viewHeight: number, clearance = 0): CardPlace | null {
-  const maxLeft = viewWidth - width - CARD_MARGIN, maxTop = viewHeight - height - CARD_EDGE
+  viewWidth: number, viewHeight: number, clearance = 0, bottom = CARD_EDGE): CardPlace | null {
+  const maxLeft = viewWidth - width - CARD_MARGIN, maxTop = viewHeight - height - bottom
   if (maxLeft < CARD_MARGIN || maxTop < CARD_EDGE) return null
   const onScreen = !!anchor && anchor.inFront && anchor.x >= 0 && anchor.x <= viewWidth && anchor.y >= 0 && anchor.y <= viewHeight
   if (!onScreen) return { left: Math.round(maxLeft), top: Math.round(maxTop), docked: true }

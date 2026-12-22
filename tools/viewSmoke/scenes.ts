@@ -9,7 +9,12 @@ export interface SmokeScene {
     script?: string;
     /** Seconds before its picture. */
     settle?: number;
+    /** The look a new 2D scene has (RENDER_2D_DEFAULTS): no tone curve, so a colour on screen is the one drawn. */
+    look2D?: boolean;
 }
+
+/** A ready-made screen effect on a camera, compiled into one of its passes by pack.ts. */
+export interface SmokeEffect { id: string; resolution?: 'art' | 'screen'; values?: Record<string, any>; /** The camera's texture values, by uniform. */ textures?: Record<string, string> }
 
 export const node = (type: string, id: string, extra: any = {}) =>
     ({ type, name: id, id, position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [], variables: {}, ...extra });
@@ -124,6 +129,41 @@ const wideCamera = (lens: any, extra: any = {}) => node('wideCamera', 'camera', 
 const gradient = { color: [{ t: 0, c: [1, 0.9, 0.2] }, { t: 1, c: [1, 0.1, 0.3] }], alpha: [{ t: 0, a: 1 }] };
 const L = [-2, -1, 2, -1, 2, 0, -1, 0, -1, 1.5, -2, 1.5];
 
+/**
+ * A small pixel-art level, 32 pixels to a unit, on a 320 x 180 camera: four screen pixels to one of the art's in a
+ * 1280 x 720 window. Its pictures are drawn with hard edges, so a pass that draws finer than the art shows.
+ */
+const PIXEL_ART = `if (first) {
+  const make = (id, w, h, at) => {
+    if (cleo.TextureManager.Instance.getTexture(id)) return;
+    const px = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px.set(at(x, y), (y * w + x) * 4);   // row 0 is the top
+    const t = new cleo.Texture({ wrapping: 'repeat', magFilter: 'nearest', minFilter: 'nearest', mipMap: false });
+    t.createFromPixels(px, w, h);
+    cleo.TextureManager.Instance.addTexture(t, id);
+  };
+  make('sky', 4, 90, (x, y) => [40 + y * 1.6, 50 + y * 1.1, 110 + y * 0.8, 255]);
+  make('brick', 16, 16, (x, y) => y % 8 === 7 || (x + (y >> 3) * 8) % 16 === 15 ? [60, 40, 45, 255] : y % 8 === 0 ? [200, 130, 95, 255] : [165, 95, 75, 255]);
+  make('hero', 16, 16, (x, y) => {
+    const body = x > 4 && x < 11 && y > 5 && y < 13, head = (x - 7.5) ** 2 + (y - 4) ** 2 < 10, leg = y >= 13 && (x === 5 || x === 6 || x === 9 || x === 10);
+    const eye = y === 4 && (x === 8 || x === 10);
+    return eye ? [20, 20, 30, 255] : head ? [245, 205, 160, 255] : body ? [60, 170, 200, 255] : leg ? [50, 50, 80, 255] : [0, 0, 0, 0];
+  });
+  make('fourColours', 4, 1, x => [[15, 56, 15, 255], [48, 98, 48, 255], [139, 172, 15, 255], [155, 188, 15, 255]][x]);
+}`;
+const pixelCamera = (effects: SmokeEffect[], extra: any = {}) => node('camera2D', 'camera', { position: [0, 0, 10], rotation: [0, 180, 0], active: true,
+    camera2D: { pixelsPerUnit: 32, referenceResolution: [320, 180], zoom: 1 }, effects, ...extra });
+const level = () => [
+    node('shape2D', 'sky', { shape2D: { size: [11, 6], textureId: 'sky', textureMode: 'stretch', sortingOrder: -5 } }),
+    node('shape2D', 'moon', { position: [3.2, 1.6, 0], shape2D: { form: 'ellipse', size: [1.4, 1.4], color: [1, 0.95, 0.75], sortingOrder: -4 } }),
+    node('shape2D', 'ground', { position: [0, -2.2, 0], shape2D: { size: [11, 1.5], textureId: 'brick', textureMode: 'tile', tileSize: 0.5 } }),
+    node('shape2D', 'step', { position: [2, -1, 0], shape2D: { size: [2, 1], textureId: 'brick', textureMode: 'tile', tileSize: 0.5 } }),
+    node('shape2D', 'hero', { position: [-1.5, -1.2, 0], shape2D: { size: [0.5, 0.5], textureId: 'hero', sortingOrder: 1 } }),
+    node('shape2D', 'heroNear', { position: [-3, -0.7, 0], shape2D: { size: [1.5, 1.5], textureId: 'hero', sortingOrder: 1 } }),
+];
+const effectScene = (name: string, effects: SmokeEffect[], extra: any = {}): SmokeScene =>
+    ({ name, dimension: '2D', look2D: true, script: PIXEL_ART, children: [pixelCamera(effects), ...level()], ...extra });
+
 export const SCENES: SmokeScene[] = [
     {
         name: 'lines3d', script: PROPS + TEXTURE, settle: 1.5,
@@ -232,6 +272,20 @@ export const SCENES: SmokeScene[] = [
             node('node', 'mover', { children: [node('trail', 'dash', { trail: { width: 0.6, lifetime: 0.6, color: [0.5, 0.8, 1] } })] }),
         ],
     },
+    // The ready-made screen effects, each alone on the small level, at the size it runs at by default.
+    effectScene('fxNone', []),
+    ...['crt', 'scanlines', 'lcd', 'palette', 'dither', 'posterize', 'heatHaze', 'underwater', 'glitch'].map(id =>
+        effectScene(`fx-${id}`, [{ id, values: id === 'glitch' ? { amount: 1 } : {} }])),
+    effectScene('fx-shockwave', [{ id: 'shockwave', values: { repeat: 0, progress: 0.4, center: [-1.5, -1], radius: 5 } }]),
+    // The same dither after the scaling: its dots are a screen pixel, where the art's are four.
+    effectScene('fxDitherScreen', [{ id: 'dither', resolution: 'screen' }]),
+    effectScene('fxPaletteTexture', [{ id: 'palette', values: { fromTexture: true }, textures: { colors: 'fourColours' } }]),
+    // An art pass and a screen pass together, on the screen and on a camera drawing into a texture shown in the level.
+    effectScene('fxTogether', [], { settle: 2, script: PIXEL_ART + `if (first) cleo.TextureManager.Instance.addRenderTexture(320, 180, { magFilter: 'nearest' }, 'fxFeed');`,
+        children: [pixelCamera([{ id: 'crt' }, { id: 'palette' }]), ...level(),
+            node('camera2D', 'feedCamera', { position: [0, 0, 10], rotation: [0, 180, 0], active: true, output: { textureId: 'fxFeed' },
+                camera2D: { pixelsPerUnit: 32, referenceResolution: [320, 180], zoom: 1 }, effects: [{ id: 'dither', values: { levels: 2 } }] }),
+            node('shape2D', 'screen', { position: [0, 1.2, 0], shape2D: { size: [3.2, 1.8], textureId: 'fxFeed', outlineWidth: 0.06, outlineColor: [1, 1, 1], sortingOrder: 3 } })] }),
     { name: 'wideFisheye', settle: 2, script: ROUND, children: [wideCamera({ background: [0.02, 0.02, 0.05] }), sun] },
     { name: 'wideStereo', settle: 2, script: ROUND, children: [wideCamera({ mapping: 'stereographic', angle: 270, frame: 'full' }), sun] },
     { name: 'widePanorama', settle: 2, script: ROUND, children: [wideCamera({ projection: 'panoramic', angle: 220 }), sun] },

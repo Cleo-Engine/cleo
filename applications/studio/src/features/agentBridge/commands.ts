@@ -1,5 +1,5 @@
 import * as cleo from 'cleo'
-import { compileScript, type Node } from 'cleo'
+import { Camera2DNode, compileScript, type Node } from 'cleo'
 import { TEMPLATE_ID_VAR } from '../../utils/templates'
 import { MODEL_ID_VAR } from '../../utils/models'
 import { getMaterialIdOf, MATERIAL_ID_VAR, applyMaterialAsset } from '../../utils/materials'
@@ -15,7 +15,8 @@ import { elide, inspectorRows, outline, round, settableProps, simpleValue } from
 import { subtreeBounds } from '../viewport/frameNode'
 import { formatLogs, logCursor, readLogs } from './agentLogs'
 import { typecheckScript, warmTypecheck } from './scriptCheck'
-import { compileShader } from './customShader'
+import { compileShader } from '../../utils/compileShader'
+import { readyMadeEffect } from './customShader'
 import { presetsOf } from './nodePresets'
 import { describeMaterial, findMaterial, formatMaterial, linkMaterialForAgent, materialKind, upsertInstance, upsertMaterial } from './materials'
 import { filedNote } from './placement'
@@ -280,10 +281,17 @@ const commands: Record<string, Command> = {
     const { name: _n, assignTo: _a, capture: _c, folder: _f, instanceOf: _i, ...spec } = p
     // A custom shader is compiled before anything changes: one that does not is an error, and nothing is written.
     let compiled: Awaited<ReturnType<typeof compileShader>> | null = null
+    const { resolution, ...shader } = spec.shader ?? {}
+    let added: 'art' | 'screen' | undefined   // where a ready-made effect runs on a camera it is new to
     if (spec.shader && !p.instanceOf) {
       if (spec.type && spec.type !== 'custom') throw new Error(`shader is for type "custom", not "${spec.type}".`)
       spec.type = 'custom'
-      compiled = await compileShader(findMaterial(h, p.name)?.material ?? null, spec.shader)
+      const camera = (p.assignTo ?? []).map((ref: any) => refIn(h, scene!, ref)).find((n: Node) => n instanceof Camera2DNode) as Camera2DNode | undefined
+      const ready = shader.effect !== undefined ? readyMadeEffect(shader, camera?.referenceResolution[1]) : null
+      added = ready?.resolution
+      compiled = !ready && !Object.keys(shader).length ? null   // only where it runs
+        : await compileShader(ready ? null : findMaterial(h, p.name)?.material ?? null, ready?.shader ?? shader)
+      spec.shader = shader
     }
     const before = await captureBefore(getHost, p.capture)
     await h.history.transaction(label, async track => {
@@ -293,7 +301,7 @@ const commands: Record<string, Command> = {
       for (const ref of p.assignTo ?? []) {
         const node = refIn(h, scene!, ref)
         await track(node)
-        linkMaterialForAgent(h, getHost, node, res.asset, label, inSceneTab(h))
+        linkMaterialForAgent(h, getHost, node, res.asset, label, inSceneTab(h), { resolution, added })
         h.engine.eventEmitter.emit('SCENE_CHANGED', { kind: 'material', node })
         assigned.push(nodePath(node, scene!.root))
         assignedNodes.push(node)

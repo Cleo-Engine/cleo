@@ -12,6 +12,13 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Post-processing for 2D cameras.** A Camera 2D has a Post-Processing section: switch the built-in effects on or off,
+  reorder them, and add shaders of your own. Each of your passes runs on the art's own pixels, before a pixel-perfect
+  frame is scaled up, or on the screen's. **Add effect…** has ten ready-made ones, all editable: CRT, Scanlines, LCD,
+  Palette, Dither, Posterize, Heat Haze, Underwater, Shockwave and Glitch. A selected Camera 2D shows what it sees,
+  effects included, on the camera preview card, and a script changes a pass with
+  `camera.screenMaterial('Shockwave').properties.set('progress', t)`. See
+  [2D post-processing](docs/studio/tilemap-2d.md#post-processing). Player contract 123.
 - **Map Tiles: a real place in the scene.** A new node in Add ▸ Data puts satellite or aerial pictures on their relief,
   up to 50 km round a latitude and longitude, east along +X and one unit a metre. Tiles are read as the camera needs
   them. Six open sources need no key: Sentinel-2 cloudless, USGS imagery, two of NASA's by date, and two of the world's
@@ -66,6 +73,9 @@ Sections written before that are generated commit lists.
   unpacks those tools itself, without the macOS ones.
 - **The publish window shows Embedding only when publishing for the web.** A desktop application or installer has no page
   around it. Options ▸ Project ▸ Publishing still has the section.
+- **Undo covers a camera's Post-Processing list.** Switching, moving, adding or removing a pass is one step, on every
+  kind of camera. Deleting a screen material a camera uses no longer moves or switches the passes after it.
+- **A screen material keeps its icon.** Saving one from its tab gave its card a picture of a plain grey sphere.
 - **A number field keeps what you type until you leave it or press Enter.** A field with a smallest value rewrote the
   "0" of "0.5", or an emptied box, as that smallest value, and the rest of the number landed after it.
 - **A shape from the Add menu has no Model card.** A Cube, Sphere and the rest are made by the engine, so there is no
