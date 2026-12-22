@@ -29,6 +29,10 @@ export interface GeometryArrays {
   /** The lightmap uv set, on a mesh that has one (Geometry.lightmapUVs). */
   lightmapUVs?: Float32Array;
   indices?: Uint16Array | Uint32Array;
+  /** An Element Model batch's vertices in place of the attributes, and where they lie (pack.ts PackedGeometry). */
+  quantized?: Uint8Array;
+  origin?: [number, number, number];
+  size?: number;
 }
 
 export interface UnpackedTexture {
@@ -309,6 +313,7 @@ export function unpackDataBin(buffer: ArrayBuffer): UnpackedData {
       if (!floats) continue;
       out[name] = first ? floats : floats.slice();
     }
+    if (packed.quantized) Object.assign(out, { quantized: reader.bytes(packed.quantized)!.slice(), origin: packed.origin, size: packed.size });
     if (packed.indices) {
       const indices = packed.indices.bits === 32 ? reader.u32(packed.indices)! : reader.u16(packed.indices)!;
       out.indices = first ? indices : indices.slice();
@@ -515,6 +520,7 @@ function collectModel(model: any, manifest: PackManifest, out: ChunkRef[], resid
     const packed = manifest.geometries?.[model.geometryRef];
     if (packed) {
       for (const name of ATTRS) addRef(out, packed[name]);
+      addRef(out, packed.quantized);
       addRef(out, packed.indices);
     }
   }
@@ -634,6 +640,8 @@ export async function readChunkSet(source: DataBinSource, header: DataHeader, re
       const floats = floatsOf(bytesOf(chunk));
       out[name] = first ? floats : floats.slice();
     }
+    // Never written in place, so every placement may hold the one read; a view onto the whole file is copied out of it.
+    if (packed.quantized) { const b = bytesOf(packed.quantized); Object.assign(out, { quantized: owns ? b : b.slice(), origin: packed.origin, size: packed.size }); }
     if (packed.indices) {
       const b = bytesOf(packed.indices);
       const indices = packed.indices.bits === 32

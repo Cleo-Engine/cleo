@@ -12,10 +12,10 @@ import {
     serializeElementModelData, type ElementInfo, type ElementModelData, type ElementProperties, type ElementPropertyValue, type ElementTable,
 } from "../../../elements/elementData";
 import { elementAlignment, parseElementGeoref, type ElementAlignment, type ElementGeoref } from "../../../elements/georef";
-import { groupRangesBy, windWithNormals, type IndexBlock } from "../../../elements/batchIndices";
+import { groupRangesBy, windQuantized, windWithNormals, type IndexBlock } from "../../../elements/batchIndices";
 import type { Submesh } from "../../../graphics/model";
 import { shareElementProperties } from "../../../elements/elementProperties";
-import { QUANTIZED_VERTEX_BYTES, quantizedFrameOf } from "../../../elements/quantizedVertices";
+import { isQuantizedGeometry, QUANTIZED_VERTEX_BYTES } from "../../../elements/quantizedVertices";
 
 /** The prefix of the child nodes an Element Model draws its batches with: never saved, never in the tree. */
 export const ELEMENT_CHUNK_PREFIX = '__element_chunk__';
@@ -382,10 +382,10 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         for (const span of this._spans) {
             if (span.element !== index) continue;
             const chunk = this._elementChunks[span.chunk];
-            const positions = chunk.model.geometry.positions;
+            const geometry = chunk.model.geometry;
             const m = chunk.node.worldTransform;
             for (let v = span.vertex, end = span.vertex + span.count; v < end; v++) {
-                vec3.set(p, positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+                geometry.readPosition(v, p);
                 vec3.transformMat4(p, p, m);
                 for (let a = 0; a < 3; a++) { if (p[a] < min[a]) min[a] = p[a]; if (p[a] > max[a]) max[a] = p[a]; }
                 found = true;
@@ -765,15 +765,15 @@ export class ElementModelNode extends Node implements BoundAssetTarget {
         // Drawn from both sides: many files face a ceiling's top down as well as its underside, and a slab, a covering or
         // an open shell is seen from both. A back face lights by its flipped normal (pbrGBuffer.wgsl), so it shades right.
         const baseJson = bothSides(modelJson.material ?? Material.parse(undefined).serialize());
-        // Its positions, normals and indices alone, the element programs' vertex (Model.vertexProgram): texture
-        // coordinates a model saved before holds are zeros, and no tangent frame is worked out from them.
-        const geometry = { positions: g.positions, normals: g.normals, indices: indicesCopy ?? g.indices, noTangents: true };
+        // Its vertices as the data holds them, quantized (elements/batchGeometry.ts), or a position and normal in floats for
+        // a batch too wide for that. The element programs' vertex has no more (Model.vertexProgram): no tangent frame.
+        const geometry = isQuantizedGeometry(g) ? { quantized: g.quantized, origin: g.origin, size: g.size, indices: indicesCopy ?? g.indices }
+            : { positions: g.positions, normals: g.normals, indices: indicesCopy ?? g.indices, noTangents: true };
         const model = Model.parse({ ...modelJson, material: baseJson, geometry, geometryKey });
         model.geometry.zeroAttributes = ELEMENT_ZERO_ATTRIBUTES;
-        // Twelve bytes a vertex on the GPU where its box is small enough for them to hold half a millimetre.
-        const box = model.geometry.boundingBox;
-        model.geometry.quantizedFrame = quantizedFrameOf(box.min, box.max);
-        windWithNormals(model.geometry.positions, model.geometry.normals, model.geometry.indices);
+        // Quantized, read as they lie: one scale for the three axes turns no face round.
+        if (isQuantizedGeometry(g)) windQuantized(g.quantized, model.geometry.indices);
+        else windWithNormals(model.geometry.positions, model.geometry.normals, model.geometry.indices);
         // Each element type's triangles together, so a material per type is a range each (vertices do not move).
         const grouped = groupRangesBy(model.geometry.indices, decodeRanges(rangesData), e => this._typeGroupOfElement(e));
         if (grouped.indices !== model.geometry.indices) model.geometry.indices.set(grouped.indices);

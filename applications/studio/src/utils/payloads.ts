@@ -1,6 +1,6 @@
 // The one walker that moves bulk payloads out of editor JSON and puts them back: mesh geometry, joint
 // attributes, skins, animation samplers, terrain height/splat/masks, foliage instances, tilemap cell grids,
-// skybox faces, thumbnails, and an Element Model's ranges, range colours and property sets. Two containers use it,
+// skybox faces, thumbnails, and an Element Model's vertices, ranges, range colours and property sets. Two containers use it,
 // so the shape knowledge exists exactly once:
 //
 //   - the export bundle (utils/bundleAssets.ts): every payload becomes a `{o,l}` chunk of one assets.bin,
@@ -36,6 +36,11 @@ export interface InlineRef { n: number[] }
 
 export const isInlineRef = (ref: any): ref is InlineRef => !!ref && typeof ref === 'object' && Array.isArray(ref.n)
 
+/** A `$bin` payload under the size threshold: its bytes in the JSON, as base64 (four characters for three bytes). */
+export interface InlineBytes { s: string }
+
+const isInlineBytes = (ref: any): ref is InlineBytes => !!ref && typeof ref === 'object' && typeof ref.s === 'string'
+
 /** One mesh's attribute payloads, by reference. The bundle keeps these in a table; the folder inline. */
 export interface GeometryRecord<R> extends Partial<Record<GeometryAttr, (R | InlineRef) & { f64?: 1 }>> {
   /** Absent for an unindexed mesh. */
@@ -55,7 +60,8 @@ export interface GeometryRecord<R> extends Partial<Record<GeometryAttr, (R | Inl
  * What a packed value looks like while it sits in the JSON. Exactly one `$` key each, so recognizing a
  * marker is a single property test: `$geo` is a mesh (a table id or an inline record), `$f32`/`$f64`/`$idx`
  * are number arrays, `$b64` is a base64 string (`z` when the bytes were deflated first), `$url` is a
- * `data:` URI and `$json` a JSON value written out as UTF-8 (an Element Model's property sets).
+ * `data:` URI, `$json` a JSON value written out as UTF-8 (an Element Model's property sets) and `$bin` a typed array kept
+ * bit for bit (a batch's quantized vertices, `as: 'u8'`, and its indices, `'u32'`, written in 16 `bits` when they fit).
  */
 export type Marker<R> =
   | { $geo: string | GeometryRecord<R> }
@@ -65,10 +71,11 @@ export type Marker<R> =
   | { $b64: R; z?: 1 }
   | { $url: R; mime: string }
   | { $json: R }
+  | { $bin: R | InlineBytes; as: 'u8' | 'u32'; bits?: 16 }
 
 export const isMarker = (v: any): v is Marker<unknown> =>
   !!v && typeof v === 'object' &&
-  (v.$geo !== undefined || !!v.$f32 || !!v.$f64 || !!v.$idx || !!v.$b64 || !!v.$url || !!v.$json)
+  (v.$geo !== undefined || !!v.$f32 || !!v.$f64 || !!v.$idx || !!v.$b64 || !!v.$url || !!v.$json || !!v.$bin)
 
 /** Where packed payloads go. The ref it returns is what the marker carries. */
 export interface PayloadSink<R> {
@@ -304,8 +311,29 @@ export async function packPayloads<R>(roots: unknown[], sink: PayloadSink<R>): P
     packJson(table, 'propertySets')
   }
 
+  /** Bytes as they are, inline as base64 under the threshold. */
+  const bytesRef = (view: Uint8Array | Uint16Array | Uint32Array): R | InlineBytes =>
+    view.byteLength < min ? { s: bytesToBase64(new Uint8Array(view.buffer, view.byteOffset, view.byteLength)) } : sink.add(view)
+
+  /**
+   * An Element Model batch's geometry, saved as it is held and uploaded (src/elements/batchGeometry.ts): `quantized`
+   * vertices and `indices`, each a payload of its own beside the frame they lie in. A new object, not written into: the
+   * geometry is one its node still holds.
+   */
+  const packQuantized = (g: any): any => {
+    const index = toIndexArray(g.indices ?? [])
+    return {
+      ...g,
+      quantized: { $bin: bytesRef(g.quantized), as: 'u8' },
+      indices: { $bin: bytesRef(index), as: 'u32', ...(index instanceof Uint16Array ? { bits: 16 } : {}) },
+    }
+  }
+
   const packModel = (model: any): void => {
     if (!model || typeof model !== 'object') return
+    if (model.geometry?.quantized instanceof Uint8Array) { model.geometry = packQuantized(model.geometry); return }
+    // Packed already (an element batch's geometry holds its markers beside its frame).
+    if (isMarker(model.geometry?.quantized)) return
     if (model.geometry && typeof model.geometry === 'object' && !isMarker(model.geometry))
       replace(model, 'geometry', packGeometry(model.geometry))
     if (isNumberArray(model.jointIndices)) replace(model, 'jointIndices', indices(model.jointIndices))
@@ -488,6 +516,12 @@ export async function inflatePayloads<R>(roots: unknown[], source: PayloadSource
       return marker.t ? new Float32Array(array) : plainArray(array)
     }
     if ('$url' in marker) return bytesToDataUrl(need(source.bytes(marker.$url)), marker.mime)
+    if ('$bin' in marker) {
+      // Copied out, so it neither pins the container nor lies on an odd offset.
+      const bytes = isInlineBytes(marker.$bin) ? base64ToBytes(marker.$bin.s) : need(source.bytes(marker.$bin as R)).slice()
+      if (marker.as === 'u8') return bytes
+      return marker.bits === 16 ? new Uint32Array(new Uint16Array(bytes.buffer, 0, bytes.byteLength / 2)) : new Uint32Array(bytes.buffer, 0, bytes.byteLength / 4)
+    }
     if ('$json' in marker) return JSON.parse(new TextDecoder().decode(need(source.bytes(marker.$json))))
     return undefined
   }
@@ -542,8 +576,8 @@ export function collectPayloadRefs<R>(root: unknown, out: R[] = []): R[] {
       const m = value as any
       if (m.$geo !== undefined) { if (typeof m.$geo === 'object') geometryRefs(m.$geo) }
       else {
-        const ref = m.$f32 ?? m.$f64 ?? m.$idx ?? m.$b64 ?? m.$url ?? m.$json
-        if (ref && !isInlineRef(ref)) out.push(ref)
+        const ref = m.$f32 ?? m.$f64 ?? m.$idx ?? m.$b64 ?? m.$url ?? m.$json ?? m.$bin
+        if (ref && !isInlineRef(ref) && !isInlineBytes(ref)) out.push(ref)
       }
       return
     }

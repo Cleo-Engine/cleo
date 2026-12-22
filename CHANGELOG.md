@@ -56,10 +56,16 @@ Sections written before that are generated commit lists.
   they took 25, 50 ms in X-ray where they took 67). Every view looks as it did, on WebGPU and WebGL 2.
 - **An Element Model's vertex is 12 bytes on the GPU, half of that again.** A batch's positions are uploaded as 16 bits
   across its box and its normals as 8, a step of a millimetre or less, and elements are batched into boxes of at most
-  64 m so that they fit; an element wider than that keeps 32-bit floats. Measuring and picking read the 32-bit
-  positions, as before. A hospital's ductwork and pipes (19,670 elements, 4.8M vertices) take 108 MB of GPU buffers
-  instead of 166 MB, and the six example models 49 MB instead of 59 MB: some of their batches, made by an earlier
-  import, are wider than 64 m, and importing the IFC file again fits them too.
+  64 m so that they fit; an element wider than that keeps 32-bit floats. A hospital's ductwork and pipes (19,670 elements, 4.8M vertices) take 108 MB of GPU buffers
+  instead of 166 MB, and the six example models 30 MB instead of 59 MB.
+- **An Element Model is saved and held in memory as it is drawn.** Those 12 bytes are now also what a project saves, a
+  published application ships and memory holds, in place of the 24 bytes of 32-bit positions and normals; an element
+  file (`.cleoelements`) writes the same values, so a model exported and read back does not move. Picking and measuring
+  read them, within half a millimetre on each axis. The six example models are 26 MB in a project instead of 70 MB, the
+  hospital 93 MB instead of 151 MB; an application showing all seven ships 18 MB instead of 32 MB and takes about 255 MB
+  of JavaScript heap instead of 370 MB. A small batch, whose numbers were written out in the project's JSON, is written
+  there as base64. A model saved before opens as it is, turned into this form as it loads (its batches wider than 64 m
+  split, its duplicate vertices made one), and is saved so. Player contract 119.
 - **An imported element's duplicate vertices are made one.** Some readers hand an element over with every triangle's
   corners its own; the import welds exact duplicates (the same position and normal) within each element: 2 to 37% fewer
   vertices in the six example models, the Digital Hub's 37%.
@@ -83,6 +89,9 @@ Sections written before that are generated commit lists.
 
 ### Breaking changes
 
+- **An Element Model saved by this version does not open in an earlier Studio or player**: its batches' `geometry` holds
+  `quantized`, `origin` and `size` in place of `positions` and `normals`. Code that reads that JSON takes the floats from
+  `batchesOfElementData`.
 - **Element Model property sets saved by this version are not read by older ones.** An older Studio or player finds no
   `properties` in a table saved as `propertySets` (and in a project folder, no way to read the `$json` blob it is in)
   and shows every element with none: its card, a Data Binding matching by a property and an IDS check find nothing.

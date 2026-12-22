@@ -162,7 +162,7 @@ export class ModelNode extends Node implements BoundAssetTarget {
         if (attributes.some(a => a !== 'position' && a !== 'normal')) geometry.quantizedFrame = null;
         const frame = geometry.quantizedFrame;
         const upload = (mesh: Mesh) => {
-            mesh.create(frame ? quantizeVertices(geometry.positions, geometry.normals, frame) : geometry.getData(attributes),
+            mesh.create(frame ? geometry.quantizedVertices ?? quantizeVertices(geometry.positions, geometry.normals, frame) : geometry.getData(attributes),
                         geometry.vertexCount, geometry.indices);
             // The lightmap uvs in a buffer of their own (Mesh.lightmapBuffer): read by the static G-buffer only.
             mesh.setLightmapUVs(geometry.hasLightmapUVs ? geometry.lightmapUVs : null);

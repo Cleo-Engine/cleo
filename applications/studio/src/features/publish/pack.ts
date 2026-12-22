@@ -110,6 +110,13 @@ export type AttrName = typeof ATTRS[number];
 export interface PackedGeometry extends Partial<Record<AttrName, ChunkRef>> {
   /** Absent for an unindexed mesh. `bits` is 16 or 32. */
   indices?: ChunkRef & { bits: 16 | 32 };
+  /**
+   * An Element Model batch's vertices (src/elements/batchGeometry.ts), twelve bytes each, in place of the float
+   * attributes, and where they lie. Player contract 119.
+   */
+  quantized?: ChunkRef;
+  origin?: [number, number, number];
+  size?: number;
 }
 
 export interface PackedTexture {
@@ -645,6 +652,7 @@ function plainifyBuffers(value: any, seen = new Set<object>()): void {
 interface GeoArrays {
   attrs: Partial<Record<AttrName, Float32Array>>;
   indices?: Uint16Array | Uint32Array;
+  quantized?: { vertices: Uint8Array; origin: [number, number, number]; size: number };
 }
 
 function sameGeometry(a: GeoArrays, b: GeoArrays): boolean {
@@ -655,6 +663,7 @@ function sameGeometry(a: GeoArrays, b: GeoArrays): boolean {
     return true;
   };
   for (const name of ATTRS) if (!eq(a.attrs[name], b.attrs[name])) return false;
+  if (!eq(a.quantized?.vertices, b.quantized?.vertices) || a.quantized?.size !== b.quantized?.size || !eq(a.quantized?.origin, b.quantized?.origin)) return false;
   if ((a.indices?.BYTES_PER_ELEMENT ?? 0) !== (b.indices?.BYTES_PER_ELEMENT ?? 0)) return false;
   return eq(a.indices, b.indices);
 }
@@ -928,6 +937,7 @@ function geometryRefs(g: PackedGeometry | undefined): ChunkRef[] {
   if (!g) return [];
   const out: ChunkRef[] = [];
   for (const name of ATTRS) if (g[name]) out.push(g[name]!);
+  if (g.quantized) out.push(g.quantized);
   if (g.indices) out.push(g.indices);
   return out;
 }
@@ -1022,6 +1032,10 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
       arrays.attrs[name] = floats;
       h = hashBytes(h, floats);
     }
+    if (raw.quantized instanceof Uint8Array && raw.quantized.length > 0) {
+      arrays.quantized = { vertices: raw.quantized, origin: raw.origin, size: raw.size };
+      h = hashBytes(h, raw.quantized);
+    }
     if (raw.indices && raw.indices.length > 0) {
       arrays.indices = toIndexArray(raw.indices);
       h = hashBytes(h, arrays.indices);
@@ -1044,6 +1058,12 @@ function assemble(data: any): { manifest: PackManifest; writer: PackWriter; fini
     for (const name of ATTRS) {
       const floats = arrays.attrs[name];
       if (floats) packed[name] = addChunk(floats, { kind: 'vertices', stride: ATTR_STRIDE[name] * 4 });
+    }
+    if (arrays.quantized) {
+      const { vertices, origin, size } = arrays.quantized;
+      packed.quantized = addChunk(vertices, { kind: 'vertices', stride: 12 });
+      packed.origin = origin;
+      packed.size = size;
     }
     if (arrays.indices) {
       const bits = arrays.indices instanceof Uint32Array ? 32 : 16;

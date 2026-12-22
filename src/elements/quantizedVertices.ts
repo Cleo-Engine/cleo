@@ -44,6 +44,49 @@ export function quantizedFrameOf(min: ArrayLike<number>, max: ArrayLike<number>)
     return { origin: [at(min[0]), at(min[1]), at(min[2])], size: step * 65535 };
 }
 
+/** A saved batch's geometry with its vertices quantized (batchGeometry.ts). */
+export interface QuantizedBatchGeometry {
+    /** The vertices, twelve bytes each (see the header). */
+    quantized: Uint8Array;
+    /** Where they lie (QuantizedFrame). */
+    origin: [number, number, number];
+    size: number;
+    indices: Uint32Array | Uint16Array;
+}
+
+/** Whether `g` (a saved model's `geometry`) holds quantized vertices. */
+export function isQuantizedGeometry(g: any): g is QuantizedBatchGeometry {
+    return !!g && typeof g === 'object' && g.quantized instanceof Uint8Array && Array.isArray(g.origin) && g.origin.length === 3
+        && typeof g.size === 'number' && g.size > 0;
+}
+
+/** Vertex `v` of quantized `vertices` (their 16-bit words) into `out` at `at`, in model space. */
+export function readQuantizedPosition(words: Uint16Array, frame: QuantizedFrame, v: number, out: { [i: number]: number }, at = 0): void {
+    const step = frame.size / 65535, w = v * 6;
+    out[at] = frame.origin[0] + words[w] * step;
+    out[at + 1] = frame.origin[1] + words[w + 1] * step;
+    out[at + 2] = frame.origin[2] + words[w + 2] * step;
+}
+
+/** The positions of quantized vertices, in model space again. */
+export function dequantizePositions(bytes: Uint8Array, frame: QuantizedFrame): Float32Array {
+    const words = new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
+    const count = bytes.byteLength / QUANTIZED_VERTEX_BYTES, out = new Float32Array(count * 3);
+    for (let v = 0; v < count; v++) readQuantizedPosition(words, frame, v, out, v * 3);
+    return out;
+}
+
+/** Their normals, unit again. */
+export function dequantizeNormals(bytes: Uint8Array): Float32Array {
+    const n = new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const count = bytes.byteLength / QUANTIZED_VERTEX_BYTES, out = new Float32Array(count * 3);
+    for (let i = 0, b = 8; i < out.length; i += 3, b += QUANTIZED_VERTEX_BYTES) {
+        const k = 1 / (Math.hypot(n[b], n[b + 1], n[b + 2]) || 1);
+        out[i] = n[b] * k; out[i + 1] = n[b + 1] * k; out[i + 2] = n[b + 2] * k;
+    }
+    return out;
+}
+
 /** The vertices of a batch, quantized in `frame`, ready to upload (as words: three a vertex). */
 export function quantizeVertices(positions: ArrayLike<number>, normals: ArrayLike<number>, frame: QuantizedFrame): Float32Array {
     const count = positions.length / 3;

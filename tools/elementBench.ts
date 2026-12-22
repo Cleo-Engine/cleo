@@ -23,6 +23,7 @@ import { parseMapping } from '../src/data/mapping';
 import { setDataSourceConfig } from '../src/core/data/dataConfig';
 import { syntheticBuilding, syntheticElementData, syntheticElementDataByColor } from '../tests/helpers/syntheticBuilding';
 import type { ElementModelData } from '../src/elements/elementData';
+import { batchVertexCount } from '../src/elements/batchGeometry';
 import { setDevice } from '../src/graphics/rhi/deviceHandle';
 import { anything } from '../tests/helpers/glb';
 
@@ -76,7 +77,12 @@ function timed(times: number, prepare: (i: number) => void, run: () => void): nu
 // The heap a model takes is only measured after a collection: run with --expose-gc (NODE_OPTIONS) for it, else it is left out.
 const gc = (globalThis as { gc?: () => void }).gc;
 // The JavaScript heap and the typed arrays' memory outside it (a model's vertices are typed arrays).
-const heap = () => { gc?.(); const m = process.memoryUsage(); return m.heapUsed + m.arrayBuffers; };
+// Collected a few times, a task apart: an array's memory, and what a WeakRef was last read for, goes only after the task.
+const heap = async () => {
+    for (let i = 0; gc && i < 4; i++) { gc(); await new Promise(done => setTimeout(done, 20)); }
+    const m = process.memoryUsage();
+    return m.heapUsed + m.arrayBuffers;
+};
 
 interface Result {
     name: string; nodes: number; elements: number; batches: number; vertices: number; triangles: number;
@@ -98,14 +104,15 @@ function synthetic(nodeCount: number, perNode: number): () => Iterable<ElementMo
     };
 }
 
-/** `before`: the heap before the models were read, for models read ahead (a real model's file); else measured here. */
-function run(name: string, models: () => Iterable<ElementModelData>, before = heap()): Result {
+/** `from`: the heap before the models were read, for models read ahead (a real model's file); else measured here. */
+async function run(name: string, models: () => Iterable<ElementModelData>, from?: number): Promise<Result> {
+    const before = from ?? await heap();
     const scene = new Scene();
     const t0 = now();
     const nodes: ElementModelNode[] = [];
     let vertices = 0, triangles = 0;
     for (const data of models()) {
-        for (const m of data.models) { vertices += m.geometry.positions.length / 3; triangles += m.geometry.indices.length / 3; }
+        for (const m of data.models) { vertices += batchVertexCount(m.geometry); triangles += m.geometry.indices.length / 3; }
         const node = new ElementModelNode(`Building ${nodes.length}`);
         node.setElementData(data);
         scene.root.addChild(node);
@@ -116,7 +123,7 @@ function run(name: string, models: () => Iterable<ElementModelData>, before = he
     const nodeCount = nodes.length;
     const total = nodes.reduce((n, node) => n + node.elementCount, 0);
     const perNode = Math.max(1, Math.round(total / Math.max(1, nodeCount)));
-    const heapBytes = gc ? heap() - before : NaN;
+    const heapBytes = gc ? await heap() - before : NaN;
     const heapPerElementB = Math.round(heapBytes / Math.max(1, total));
     const gpuBytes = nodes.reduce((n, node) => n + node.gpuBytes, 0);
     const r = random(42);
@@ -196,16 +203,16 @@ if (modelArg) {
     const { loadElementModel, modelFiles } = await import('./elementSmoke/models');
     for (const file of modelFiles(modelArg)) {
         // Each model is read, measured and let go of before the next one is read.
-        const before = heap();
+        const before = await heap();
         const loaded = await loadElementModel(file);
         const MB = (b: number) => +(b / 1e6).toFixed(2);
-        const res = run(loaded.name, () => [loaded.data], before);
+        const res = await run(loaded.name, () => [loaded.data], before);
         results.push({ ...res, file: { MB: MB(loaded.fileBytes), savedMB: MB(loaded.savedBytes), savedJsonMB: MB(loaded.savedJsonBytes), readS: +loaded.readS.toFixed(2) } });
     }
 } else {
     for (const [n, e] of configs) runs.push({ name: `${n} x ${e.toLocaleString()} elements`, models: synthetic(n, e) });
 }
-for (const { name, models } of runs) results.push(run(name, models));
+for (const { name, models } of runs) results.push(await run(name, models));
 for (const res of results) {
     const { name, file } = res;
     if (!json) {

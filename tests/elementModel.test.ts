@@ -192,7 +192,8 @@ describe('an Element Model', () => {
         const box = node.getBoundingBox();
         expect([...box.min]).toEqual([0, 0, 0]);
         expect([box.max[0], box.max[1], box.max[2]].map(v => Math.round(v * 1000) / 1000)).toEqual([3.9, 1, 0]);
-        expect(node.getBoundingSphere().radius).toBeCloseTo(Math.hypot(3.9, 1) / 2, 5);
+        // Within the half step its positions are quantized to.
+        expect(node.getBoundingSphere().radius).toBeCloseTo(Math.hypot(3.9, 1) / 2, 4);
         node.setPosition([10, 0, 0]);
         scene.root.updateTransforms();
         expect(node.getBoundingBox().min[0]).toBeCloseTo(10, 5);
@@ -289,9 +290,11 @@ describe('an Element Model', () => {
         expect(a.vertexProgram).toBe('pbrElement:quantized');
         expect(ghost.vertexProgram).toBe('pbrElement:quantized');
         // One too wide for 16 bits to hold half a millimetre keeps its floats.
-        const wide = building(undefined, m => { m.geometry.positions[0] = -80; }).node;
-        expect(chunkModels(wide)[0].geometry.quantizedFrame).toBeNull();
-        expect(chunkModels(wide)[0].vertexProgram).toBe('pbrElement');
+        const wide = chunkModels(building(undefined, m => { m.geometry.positions[0] = -80; }).node);
+        expect(wide.map(m => m.vertexProgram).sort()).toEqual(['pbrElement', 'pbrElement:quantized', 'pbrElement:quantized']);
+        const alone = wide.find(m => !m.geometry.quantizedFrame)!;
+        expect(alone.geometry.vertexCount).toBe(3);
+        expect(alone.geometry.positions[0]).toBe(-80);
         expect(g.packedFloats(['position', 'normal'])).toBe(6);
         // An element program from an older shader library still declares a uv and a tangent frame: zeros fill their place.
         expect(g.getData(['position', 'normal', 'uv', 'tangent', 'bitangent']).length).toBe(g.vertexCount * 14);
@@ -605,7 +608,12 @@ describe('an Element Model drawn from both sides', () => {
         // Element 1 (indices 3..5) as a mirrored placement leaves it: wound backwards, its normals still +Z.
         const { scene, node, json } = building(undefined, model => { const i = model.geometry.indices; [i[4], i[5]] = [i[5], i[4]]; });
         const a = chunkModels(node)[0];
-        expect(Array.from(a.geometry.indices.subarray(0, 9))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+        // Every triangle faces +Z, as its normals do.
+        const { positions: P, indices: I } = a.geometry;
+        for (let t = 0; t < 9; t += 3) {
+            const [p, q, r] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3];
+            expect((P[q] - P[p]) * (P[r + 1] - P[p + 1]) - (P[q + 1] - P[p + 1]) * (P[r] - P[p])).toBeGreaterThan(0);
+        }
         // What it saves keeps the file's winding.
         expect(Array.from((json.elementModel.models[0].geometry.indices as Uint32Array).subarray(3, 6))).toEqual([3, 5, 4]);
         scene.root.updateTransforms();

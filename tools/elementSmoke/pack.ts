@@ -18,6 +18,8 @@ import { enabledFeatures } from '../../src/modules/catalog';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillAppPage } from '../../src/core/screens/cleoPage';
 import { syntheticBuilding, syntheticElementData } from '../../tests/helpers/syntheticBuilding';
 import { batchesOfElementData } from '../../src/elements/fromBatches';
+import { batchVertexCount } from '../../src/elements/batchGeometry';
+import { parseGeometry } from '../../src/graphics/model';
 import { writeElementFile } from '../../src/elements/elementFile';
 import { serializeElementModelData, type ElementModelData } from '../../src/elements/elementData';
 import { loadElementModel, modelFiles } from './models';
@@ -45,7 +47,7 @@ const PROGRESSIVE = `function(__cleoImport, __cleoExports) {
 function boundsOf(data: ElementModelData): { min: number[]; max: number[] } {
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     for (const m of data.models) {
-        const p = m.geometry.positions as ArrayLike<number>;
+        const p = parseGeometry({ ...m.geometry, noTangents: true }).positions;
         for (let i = 0; i < p.length; i++) { const a = i % 3; if (p[i] < min[a]) min[a] = p[i]; if (p[i] > max[a]) max[a] = p[i]; }
     }
     return { min, max };
@@ -170,7 +172,7 @@ export async function writeElementSmoke(out: string, buildings: number, elements
     const models = shown.map(({ name, data }, i) => {
         ids.push(data.elements.globalIds);
         batches += data.models.length;
-        for (const m of data.models) { vertices += m.geometry.positions.length / 3; triangles += m.geometry.indices.length / 3; }
+        for (const m of data.models) { vertices += batchVertexCount(m.geometry); triangles += m.geometry.indices.length / 3; }
         return node({
             // Saved as a published application gets it: its property sets each written once.
             type: 'elementModel', name, id: `b${i}`, position: placed[i], elementModel: serializeElementModelData(data),

@@ -218,6 +218,31 @@ describe('codec', () => {
       expect(hashAsset(out)).toBe(hashAsset(record));
     });
 
+    it('writes its batches\' quantized vertices and indices to blobs bit for bit, a small batch\'s beside its frame', async () => {
+      const batch = (vertices: number, wide = false) => ({
+        geometry: {
+          quantized: Uint8Array.from({ length: vertices * 12 }, (_, i) => (i * 37) & 255), origin: [1.5, -2, 0.25], size: 63.9990234375,
+          indices: Uint32Array.from({ length: vertices }, (_, i) => (wide ? i + 60000 : i)),
+        },
+        material: { type: 'pbr' },
+      });
+      const elementModelOf = { ...elementModel('packed'), models: [batch(1000), batch(5), batch(12000, true)] };
+      const record = { id: 'e1', name: 'Plant', nodeJson: { type: 'elementModel', elementModel: elementModelOf } };
+      const { text, encoded, out } = await roundTrip(record);
+      const [large, small, long] = JSON.parse(text).nodeJson.elementModel.models.map((m: any) => m.geometry);
+      expect(large.quantized.as).toBe('u8');
+      expect(large.indices).toMatchObject({ as: 'u32', bits: 16 });
+      expect(long.indices.bits).toBeUndefined();
+      expect(typeof small.quantized.$bin.s).toBe('string');
+      expect(encoded.blobs.size).toBeGreaterThanOrEqual(2);
+      const back = out.nodeJson.elementModel.models;
+      expect(back).toEqual(elementModelOf.models);
+      expect(back[0].geometry.indices).toBeInstanceOf(Uint32Array);
+      // The model it was given is not written into, and hashes as what is read back.
+      expect(record.nodeJson.elementModel.models[0].geometry.quantized).toBeInstanceOf(Uint8Array);
+      expect(hashAsset(out)).toBe(hashAsset(record));
+    });
+
     it('writes a model saved before (a copy of its sets an element) back as it was read', async () => {
       const record = { id: 'e1', name: 'Plant', nodeJson: { type: 'elementModel', elementModel: elementModel('perElement') } };
       const { text, out } = await roundTrip(record);

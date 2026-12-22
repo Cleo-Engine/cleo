@@ -1,6 +1,6 @@
 import { vec3 } from "gl-matrix";
 import { BVH } from "./bvh";
-import type { QuantizedFrame } from "../elements/quantizedVertices";
+import { dequantizeNormals, dequantizePositions, readQuantizedPosition, QUANTIZED_VERTEX_BYTES, type QuantizedFrame } from "../elements/quantizedVertices";
 import { add3, cross3, dot3, normalize3, scale3, sub3 } from "./math";
 // A leaf: decoding an image needs nothing else from graphics (see imageLoad.ts).
 import { imageToArray } from "../graphics/imageLoad";
@@ -61,8 +61,12 @@ const ICOSAHEDRON_FACES: readonly (readonly [number, number, number])[] = [
  * legacy array-of-tuples shape, normalising it to flat on the way in.
  */
 export class Geometry {
-    private _positions: Float32Array;
-    private _normals: Float32Array;
+    // The positions and normals as given, or, of quantized vertices (`fromQuantized`), empty: `_positions` and `_normals`
+    // then read them back out of `_packed`.
+    private _floatPositions: Float32Array = EMPTY_F32;
+    private _floatNormals: Float32Array = EMPTY_F32;
+    private _packed: { bytes: Uint8Array; words: Uint16Array; frame: QuantizedFrame } | null = null;
+    private _unpacked: WeakRef<{ positions: Float32Array; normals: Float32Array }> | null = null;
     private _uvs: Float32Array;
     private _tangents!: Float32Array;
     private _bitangents!: Float32Array;
@@ -95,6 +99,57 @@ export class Geometry {
 
         if ((this._tangents.length === 0 || this._bitangents.length === 0) && calculateTangents)
             this._calculateTangents();
+    }
+
+    /**
+     * A geometry whose vertices are quantized (elements/quantizedVertices.ts): `bytes` is held as it is, and is what is
+     * uploaded. {@link positions} and {@link normals} are read back out of it when asked for, and let go of when nothing
+     * holds them: read one vertex with {@link readPosition}. No other attribute, and no tangent frame.
+     */
+    public static fromQuantized(bytes: Uint8Array, frame: QuantizedFrame, indices: IndexInput): Geometry {
+        const geometry = new Geometry(EMPTY_F32, EMPTY_F32, EMPTY_F32, EMPTY_F32, EMPTY_F32, indices, false);
+        const own = bytes.byteOffset % 4 === 0 ? bytes : bytes.slice();
+        geometry._packed = { bytes: own, words: new Uint16Array(own.buffer, own.byteOffset, own.byteLength >> 1), frame };
+        geometry.quantizedFrame = frame;
+        return geometry;
+    }
+
+    private get _positions(): Float32Array { return this._packed ? this._unpack().positions : this._floatPositions; }
+    private set _positions(v: Float32Array) { this._floatPositions = v; }
+    private get _normals(): Float32Array { return this._packed ? this._unpack().normals : this._floatNormals; }
+    private set _normals(v: Float32Array) { this._floatNormals = v; }
+
+    private _unpack(): { positions: Float32Array; normals: Float32Array } {
+        const known = this._unpacked?.deref();
+        if (known) return known;
+        const { bytes, frame } = this._packed!;
+        const made = { positions: dequantizePositions(bytes, frame), normals: dequantizeNormals(bytes) };
+        this._unpacked = new WeakRef(made);
+        return made;
+    }
+
+    /** Hold floats from now on: before anything writes the vertices in place. */
+    private _unpackForGood(): void {
+        if (!this._packed) return;
+        const { positions, normals } = this._unpack();
+        this._floatPositions = positions;
+        this._floatNormals = normals;
+        this._packed = null;
+        this._unpacked = null;
+        this.quantizedFrame = null;
+    }
+
+    /** The quantized vertices, ready to upload; null when this geometry holds floats. */
+    public get quantizedVertices(): Float32Array | null {
+        const p = this._packed;
+        return p ? new Float32Array(p.bytes.buffer, p.bytes.byteOffset, p.bytes.byteLength >> 2) : null;
+    }
+
+    /** Vertex `v`'s position into `out`, without reading the others back when they are quantized. */
+    public readPosition(v: number, out: { [i: number]: number }): void {
+        if (this._packed) { readQuantizedPosition(this._packed.words, this._packed.frame, v, out); return; }
+        const p = this._floatPositions;
+        out[0] = p[v * 3]; out[1] = p[v * 3 + 1]; out[2] = p[v * 3 + 2];
     }
 
     /**
@@ -192,7 +247,7 @@ export class Geometry {
         return this;
     }
     /** Number of vertices, not the float count. Feeds `Mesh.create`'s unindexed `drawArrays` count. */
-    public get vertexCount(): number { return this._positions.length / 3; }
+    public get vertexCount(): number { return this._packed ? this._packed.bytes.byteLength / QUANTIZED_VERTEX_BYTES : this._floatPositions.length / 3; }
     /**
      * Bounding Volume Hierarchy over this geometry's triangles, built lazily in object space and
      * memoized. Shared across every node that references this geometry.
@@ -205,7 +260,7 @@ export class Geometry {
                 indices = new Uint32Array(this.vertexCount);
                 for (let i = 0; i < indices.length; i++) indices[i] = i;
             }
-            this._bvh = BVH.fromBuffers(this._positions, indices);
+            this._bvh = BVH.fromBuffers(this._positions, indices, this._packed ? (v, out) => this.readPosition(v, out) : undefined);
         }
         return this._bvh;
     }
@@ -250,13 +305,22 @@ export class Geometry {
         const min = vec3.fromValues(Infinity, Infinity, Infinity);
         const max = vec3.fromValues(-Infinity, -Infinity, -Infinity);
 
-        if (this._positions.length === 0) {
+        if (this.vertexCount === 0) {
             vec3.set(min, 0, 0, 0);
             vec3.set(max, 0, 0, 0);
+        } else if (this._packed) {
+            const { words, frame } = this._packed, step = frame.size / 65535;
+            for (let a = 0; a < 3; a++) {
+                let lo = 65535, hi = 0;
+                for (let i = a; i < words.length; i += QUANTIZED_VERTEX_BYTES / 2) { const w = words[i]; if (w < lo) lo = w; if (w > hi) hi = w; }
+                min[a] = frame.origin[a] + lo * step;
+                max[a] = frame.origin[a] + hi * step;
+            }
         } else {
-            for (let i = 0; i < this._positions.length; i += 3)
+            const positions = this._floatPositions;
+            for (let i = 0; i < positions.length; i += 3)
                 for (let a = 0; a < 3; a++) {
-                    const v = this._positions[i + a];
+                    const v = positions[i + a];
                     if (v < min[a]) min[a] = v;
                     if (v > max[a]) max[a] = v;
                 }
@@ -272,6 +336,7 @@ export class Geometry {
      */
     public scale(factor: number): void {
         if (factor === 1) return;
+        this._unpackForGood();
         for (let i = 0; i < this._positions.length; i++) this._positions[i] *= factor;
         this.invalidateBounds();
     }
@@ -300,7 +365,7 @@ export class Geometry {
 
     /**
      * Set on an Element Model batch whose vertices are uploaded quantized (elements/quantizedVertices.ts): where they
-     * lie. The arrays here stay floats in model space; only the GPU's copy is in this frame, and a draw carries it by
+     * lie. {@link positions} are in model space all the same; the GPU's copy is in this frame, and a draw carries it by
      * ModelNode.vertexTransform. Null for every other geometry.
      */
     public quantizedFrame: QuantizedFrame | null = null;
@@ -336,15 +401,16 @@ export class Geometry {
         if (stride === 0) return EMPTY_F32;
 
         const out = new Float32Array(count * stride);
+        const positions = this._positions, normals = this._normals;
         let o = 0;
         for (let i = 0; i < count; i++) {
             const i3 = i * 3, i2 = i * 2;
             if (wantPosition) {
-                out[o++] = this._positions[i3]; out[o++] = this._positions[i3 + 1]; out[o++] = this._positions[i3 + 2];
+                out[o++] = positions[i3]; out[o++] = positions[i3 + 1]; out[o++] = positions[i3 + 2];
             }
             // An attribute it has none of is left at the array's zeros (`zeroAttributes`).
             if (wantNormal) {
-                if (hasNormal) { out[o] = this._normals[i3]; out[o + 1] = this._normals[i3 + 1]; out[o + 2] = this._normals[i3 + 2]; }
+                if (hasNormal) { out[o] = normals[i3]; out[o + 1] = normals[i3 + 1]; out[o + 2] = normals[i3 + 2]; }
                 o += 3;
             }
             if (wantUv) {
@@ -564,6 +630,7 @@ export class Geometry {
         if (this._indices.length === 0) return;
 
         // Sized to the positions, not reused: a geometry loaded without normals has an empty array here.
+        this._unpackForGood();
         if (this._normals.length !== this._positions.length) this._normals = new Float32Array(this._positions.length);
         else this._normals.fill(0);
 

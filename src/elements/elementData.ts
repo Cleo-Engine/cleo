@@ -2,8 +2,9 @@
 // ("elements": walls, doors, pipes, pumps), stored as a few merged batches rather than a node per part. Pure: no
 // engine, no GL.
 //
-// - `models`: the batches, each a Model.serialize() JSON (geometry and material). A batch's index buffer holds its
-//   elements one after another, so an element is one index range of its batch.
+// - `models`: the batches, each a Model.serialize() JSON (geometry and material), its geometry quantized
+//   (batchGeometry.ts; data saved before has floats, read into that form). A batch's index buffer holds its elements one
+//   after another, so an element is one index range of its batch.
 // - `ranges`: per batch, base64 of a Uint32Array of [element, first index, index count] triples, by first index.
 // - `colors` (optional): per batch, base64 of a Uint32Array of each range's own colour, r, g, b, a bytes
 //   (batchElements.ts packColor). Batches made by place hold elements of many colours; without it, an element is
@@ -14,6 +15,7 @@
 // - `origin`: the world point the source's coordinates were moved by at import (metres), so a model kilometres from
 //   its source's zero stays precise in float32. Two models' origins are how far apart they stand (georef.ts).
 
+import { hasOldBatches, upgradeBatches, type SavedBatches } from './batchGeometry';
 import type { ImportReport } from './importReport';
 import type { ElementGeoref } from './georef';
 import { isPackedElementProperties, isSharedElementProperties, packElementProperties, shareElementProperties, unpackElementProperties } from './elementProperties';
@@ -110,19 +112,41 @@ const strings = (v: unknown, n: number): string[] =>
 /**
  * Saved Element Model data (`elementModel` of a node's JSON: a scene's, a template's, a model asset's) as the node shows
  * it, or null when it holds no batches. Its arrays are shared, not copied: the node reads them and never writes them.
+ * Batches saved before, in floats, are read into the form they are saved in now (batchGeometry.ts).
  */
 export function readElementModelData(raw: unknown): ElementModelData | null {
     const d = raw as Record<string, any> | null;
     if (!d || typeof d !== 'object' || !Array.isArray(d.models)) return null;
     const o = d.origin;
     return {
-        models: d.models,
-        ranges: Array.isArray(d.ranges) ? d.ranges : [],
-        ...(Array.isArray(d.colors) ? { colors: d.colors } : {}),
+        ...batchesOf(d),
         elements: parseElementTable(d.elements),
         origin: Array.isArray(o) && o.length === 3 ? [Number(o[0]) || 0, Number(o[1]) || 0, Number(o[2]) || 0] : [0, 0, 0],
         ...(d.source && typeof d.source === 'object' ? { source: d.source } : {}),
     };
+}
+
+type Batches = Pick<ElementModelData, 'models' | 'ranges' | 'colors'>;
+/** Batches read from the form before, by the list they came from: read again (a scene shown again), not made again. */
+const upgraded = new WeakMap<object, Batches>();
+
+function batchesOf(d: Record<string, any>): Batches {
+    const known = upgraded.get(d.models);
+    if (known) return known;
+    const ranges: string[] = Array.isArray(d.ranges) ? d.ranges : [];
+    const colors: string[] | undefined = Array.isArray(d.colors) ? d.colors : undefined;
+    const as: Batches = { models: d.models, ranges, ...(colors ? { colors } : {}) };
+    const saved: SavedBatches = {
+        models: d.models, ranges: d.models.map((_: unknown, i: number) => (ranges[i] ? decodeRanges(ranges[i]) : null)),
+        colors: colors ? d.models.map((_: unknown, i: number) => (colors[i] ? decodeWords(colors[i]) : null)) : null,
+    };
+    if (!hasOldBatches(saved)) return as;
+    const now = upgradeBatches(saved);
+    const empty = new Uint32Array(0);
+    const out: Batches = { models: now.models, ranges: now.ranges.map(r => encodeRanges(r ?? empty)),
+                           ...(now.colors ? { colors: now.colors.map(c => encodeWords(c ?? empty)) } : {}) };
+    upgraded.set(d.models, out);
+    return out;
 }
 
 /** `raw` as an element table: every column `count` long. */

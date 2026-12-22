@@ -45,7 +45,7 @@ Web BIM viewers that handle large models agree on a few techniques. The sources 
 | Property sets | A copy an element, saved and held | Each distinct set saved once (`propertySets`, elementProperties.ts), held as one object the elements share |
 | Sets that arrive late | A new `elementVersion`: a selection let go of | `propertiesVersion`: the same elements; a binding by a property matches again |
 | What a project keeps in JSON | Every element's property sets, each batch's ranges and colours | The property sets (`$json`), long ranges and colours (`$b64`) in `Blobs/`, as the geometry is (utils/payloads.ts) |
-| A batch on the CPU | Positions, normals, zero uvs, and tangents and bitangents worked out from them | Positions and normals |
+| A batch on the CPU, and saved | Positions, normals, zero uvs, and (held) tangents and bitangents worked out from them | The GPU's twelve bytes a vertex (batchGeometry.ts); floats in a batch wider than 64 m |
 | A batch on the GPU | The PBR programs' vertex: position, normal, uv, tangent, bitangent, 56 bytes | Its own, position and normal, 12 bytes quantized (quantizedVertices.ts), 24 as floats in a batch wider than 64 m (`Model.vertexProgram`: every pass that draws a model names it as the buffer's) |
 | An element's vertices | Each triangle's corners as the reader gave them | Exact duplicates in one element made one vertex at import (batchElements.ts weldVertices) |
 | The edge pass | Every marked batch drawn into the edge buffer | Only the batches in view (outside the frustum or occluded: none) |
@@ -121,20 +121,22 @@ application ships (data.bin and its packs, compressed as Publish writes them).
 
 **The six example models** (bench, CPU; the heap includes the model's own data as read):
 
-| Model | Elements | Vertices | Triangles | GPU, v1.4 | GPU now | Heap, v1.4 | Heap now | Saved by v1.4 (JSON) | Saved now (JSON) |
+| Model | Elements | Vertices | Triangles | GPU, v1.4 | GPU now | Heap, v1.4 | Heap, float vertices | Saved by v1.4 (JSON) | Saved now (JSON) |
 |---|---|---|---|---|---|---|---|---|---|
-| Bridge | 165 | 0.26M | 0.11M | 16.9 MB | 8.3 MB | 45 MB | 30 MB | 9.8 MB (0.33) | 9.7 MB (0.12) |
-| Dental Clinic | 2,586 | 0.42M | 0.17M | 27.0 MB | 11.8 MB | 78 MB | 56 MB | 23.7 MB (8.59) | 16.0 MB (0.44) |
-| Digital Hub | 705 | 0.92M | 0.31M | 58.5 MB | 24.2 MB | 110 MB | 99 MB | 33.3 MB (0.44) | 33.0 MB (0.17) |
-| Duplex | 215 | 0.06M | 0.03M | 3.8 MB | 1.1 MB | 14 MB | 5 MB | 2.9 MB (0.83) | 2.3 MB (0.17) |
-| Institute | 702 | 0.09M | 0.04M | 5.5 MB | 1.7 MB | 37 MB | 36 MB | 6.6 MB (3.51) | 4.1 MB (0.12) |
-| Office | 803 | 0.12M | 0.05M | 7.5 MB | 2.2 MB | 47 MB | 41 MB | 7.0 MB (2.87) | 4.4 MB (0.21) |
+| Bridge | 165 | 0.26M | 0.11M | 16.9 MB | 5.2 MB | 45 MB | 30 MB | 9.8 MB (0.33) | 4.3 MB (0.07) |
+| Dental Clinic | 2,586 | 0.42M | 0.17M | 27.0 MB | 7.6 MB | 78 MB | 56 MB | 23.7 MB (8.59) | 6.9 MB (0.41) |
+| Digital Hub | 705 | 0.92M | 0.31M | 58.5 MB | 12.6 MB | 110 MB | 99 MB | 33.3 MB (0.44) | 10.4 MB (0.18) |
+| Duplex | 215 | 0.06M | 0.03M | 3.8 MB | 1.0 MB | 14 MB | 5 MB | 2.9 MB (0.83) | 0.9 MB (0.08) |
+| Institute | 702 | 0.09M | 0.04M | 5.5 MB | 1.4 MB | 37 MB | 36 MB | 6.6 MB (3.51) | 2.1 MB (0.10) |
+| Office | 803 | 0.12M | 0.05M | 7.5 MB | 1.9 MB | 47 MB | 41 MB | 7.0 MB (2.87) | 1.7 MB (0.14) |
 
 "Saved now" is the property sets written once each (elementProperties.ts: the Dental Clinic's 24,395 sets are 2,438
 distinct ones), and those and the long ranges and colours in `Blobs/`. What JSON is left is the element table's names,
-GlobalIds and types, and the small batches' arrays written inline. These models were saved by v1.4: imported again,
-their vertices are welded (2% fewer in the Bridge, 13 to 22% in four of them, 37% in the Digital Hub), and they save no
-texture coordinates (a quarter of the geometry, which "Saved now" still counts).
+GlobalIds and types, and the small batches' vertices and indices, inline as base64. These models were saved by v1.4 and
+are turned into the present form as they load (batchGeometry.ts `upgradeBatches`): batches wider than 64 m split, and
+vertices welded (2% fewer in the Bridge, 13 to 22% in four of them, 37% in the Digital Hub). Reading the largest, that
+included, takes about 0.3 s. The two heap columns were measured after one collection, which leaves garbage in: they
+compare with each other, not with a figure the bench gives now (it collects until arrays are gone).
 
 A batch's vertex cost about 64 bytes on the GPU at v1.4: position, normal, uv, tangent and bitangent as float32 (the
 PBR programs' layout), 4 of element state, and its share of the indices. An Element Model has no texture coordinates and
@@ -150,18 +152,28 @@ batch's box, the normal as `snorm8x4`. The step is a power of two, 1/1024 m at m
 so the batches of one step share a grid and an edge two of them share stays shut. Decoding is an offset and one scale,
 which `ModelNode.vertexTransform` folds into the model matrix: no pass decodes anything, and only the box projection,
 which reads the model's own space, is handed the box's corner (objectData.wgsl `objectVertexOrigin`). The batcher keeps a
-batch within 64 m, and an element wider than that is batched apart, as floats. The CPU's positions stay floats, so
-picking and measuring are as exact as they were. About 20 bytes a vertex, indices and element state included. The
-examples' batches were made by v1.4, some wider than 64 m, and those stay floats until the model is imported again.
+batch within 64 m, and an element wider than that is batched apart, as floats. About 20 bytes a vertex, indices and
+element state included.
+
+**One form for the file, memory and the GPU** (batchGeometry.ts). A batch's saved `geometry` is those same bytes
+(`quantized`, `origin`, `size`, and its `indices`): a project's blob, a published chunk, the array `Geometry` holds and
+the buffer it uploads are one another's copies, and nothing converts. `Geometry.fromQuantized` keeps the bytes;
+`positions` and `normals` are read back out of them when something asks (a WeakRef, so they go when it is done), and a
+pick and an element's bounds read one vertex at a time. A pick is within half a millimetre on each axis. An element file
+writes the same words, so exporting a model and reading it back moves no vertex.
 
 **A large mechanical model** (a hospital's ducts, pipes and equipment, a 79 MB IFC file kept out of the repository):
 19,670 elements, 4.82M vertices, 2.56M triangles in 33 batches. 108 MB of GPU buffers, 166 MB as floats. Drawn
 quantized and as floats in one run, its shaded, edges and X-ray pictures differ by about what two draws of one kind do.
 
-**All six in one published application** (smoke, WebGPU, one GPU, 1280 x 720): 1.9M vertices, 49 MB of GPU buffers
-(119 MB at v1.4; the rest of this paragraph was measured before quantized vertices, at 59 MB), a 160 MB JavaScript heap (236 MB) and a renderer process of about 250 MB (330 to 530 MB); the
-application ships 9.5 MB with the shaders its
-program list names (16.5 MB with every shader). Every view draws at the
+**The six and the hospital in one published application** (smoke, WebGPU), with float vertices in memory and in the file,
+then in the one form: 370 MB of JavaScript heap, then 250 to 260 MB; a renderer process of 518 MB, then 385 MB; the
+application ships 32.1 MB, then 18.4 MB. Every view's picture is the same on WebGPU and WebGL 2, within what two runs of
+one build differ by.
+
+**All six in one published application** (smoke, WebGPU, one GPU, 1280 x 720), measured before quantized vertices: 1.9M
+vertices, 59 MB of GPU buffers (119 MB at v1.4), a 160 MB JavaScript heap (236 MB) and a renderer process of about 250 MB
+(330 to 530 MB); the application ships 9.5 MB with the shaders its program list names (16.5 MB with every shader). Every view draws at the
 display's 8.3 ms. The first model streamed from an element file (3.3 MB) shows its first batch after 0.10 s and is whole
 after 0.13 s.
 
@@ -199,8 +211,8 @@ pack buffer now gets fresh storage for each read (webgl2Device.ts `_takePackBuff
 ## Limits and later work
 
 - **Selection outline.** Studio's selection outline draws a batch whole, hidden elements included.
-- **Memory.** Element states add 4 bytes a vertex. The CPU still holds a batch's positions and
-  normals as float32 (24 bytes a vertex), and a project saves them so; only an element file is quantized on disk.
+- **Memory.** Element states add 4 bytes a vertex. The CPU holds a batch's indices twice, as saved and as drawn (wound
+  and grouped by type), and a BVH once something is picked, whose nodes are objects.
 - **A large real model** (a hundred thousand elements or more) is not among the measured ones yet: the examples have
   165 to 2,586, the hospital above 19,670.
 - **Repeated items** (windows, bolts) are each their own triangles: instancing them, with a cut-off below which they

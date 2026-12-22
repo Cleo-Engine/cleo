@@ -36,7 +36,7 @@ describe('the Element Model file', () => {
         expect(Math.max(...toc.batches.map(b => b.offset))).toBeLessThan(toc.properties.offset);
     });
 
-    it('reads each batch back on its own: positions within half a step, normals close, the rest exact', () => {
+    it('reads each batch back on its own: every vertex and index, bit for bit', () => {
         const { file, toc, batches } = written();
         for (const entry of toc.batches) {
             const back = decodeElementBatch(file.slice(entry.offset, entry.offset + entry.length), entry);
@@ -44,15 +44,37 @@ describe('the Element Model file', () => {
             expect(Array.from(back.indices)).toEqual(Array.from(orig.indices));
             expect(Array.from(back.ranges)).toEqual(Array.from(orig.ranges));
             expect(Array.from(back.colors)).toEqual(Array.from(orig.colors));
-            for (let a = 0; a < 3; a++) {
-                const step = (entry.max[a] - entry.min[a]) / 65535;
-                for (let v = a; v < orig.positions.length; v += 3) expect(Math.abs(back.positions[v] - orig.positions[v])).toBeLessThanOrEqual(step / 2 + 1e-5);
-            }
-            for (let v = 0; v < orig.normals.length; v += 3) {
-                const dot = orig.normals[v] * back.normals[v] + orig.normals[v + 1] * back.normals[v + 1] + orig.normals[v + 2] * back.normals[v + 2];
-                expect(dot).toBeGreaterThan(0.995);
-            }
+            // The data is quantized already, on the same grid: writing it and reading it moves nothing.
+            expect(entry.vertex).toBe('quantized');
+            expect(Array.from(back.positions)).toEqual(Array.from(orig.positions));
+            expect(Array.from(back.normals)).toEqual(Array.from(orig.normals));
         }
+    });
+
+    it('keeps an element too wide to quantize in floats', () => {
+        const { data } = written(1);
+        const wide = { color: [1, 1, 1, 1] as [number, number, number, number], positions: new Float32Array([0, 0, 0, 123.456, 0, 0, 0, 1.23456, 0]), normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+                       indices: new Uint32Array([0, 1, 2]), ranges: new Uint32Array([0, 0, 3]), colors: new Uint32Array([5]), min: [0, 0, 0] as [number, number, number], max: [123.456, 1.23456, 0] as [number, number, number] };
+        const file = writeElementFile([wide], data.elements, [0, 0, 0]);
+        const toc = parseElementToc(file.subarray(ELEMENT_FILE_HEAD, ELEMENT_FILE_HEAD + elementTocLength(file.subarray(0, ELEMENT_FILE_HEAD))));
+        const [entry] = toc.batches;
+        expect(entry.vertex).toBe('float');
+        const back = decodeElementBatch(file.slice(entry.offset, entry.offset + entry.length), entry);
+        expect(Array.from(back.positions)).toEqual(Array.from(wide.positions));
+        expect(Array.from(back.normals)).toEqual(Array.from(wide.normals));
+        expect(Array.from(back.indices)).toEqual([0, 1, 2]);
+    });
+
+    it('still reads a batch written before: positions across its own box, normals on the octahedron', () => {
+        const bytes = new Uint8Array(4 * 5 + 8 + 8 + 12 + 4);
+        new Int16Array(bytes.buffer, 0, 9).set([-32768, -32768, -32768, 32767, -32768, -32768, -32768, 32767, -32768]);
+        new Int8Array(bytes.buffer, 20, 6).set([0, 0, 127, 0, 0, 127]);
+        new Uint16Array(bytes.buffer, 28, 3).set([0, 1, 2]);
+        new Uint32Array(bytes.buffer, 36, 4).set([0, 0, 3, 9]);
+        const back = decodeElementBatch(bytes, { offset: 0, length: bytes.length, vertices: 3, indices: 3, ranges: 1, indexBytes: 2, min: [1, 2, 3], max: [5, 4, 3], color: [1, 1, 1, 1] });
+        expect(Array.from(back.positions)).toEqual([1, 2, 3, 5, 2, 3, 1, 4, 3]);
+        expect(Array.from(back.normals)).toEqual([0, 0, 1, 1, 0, 0, 0, 1, 0]);
+        expect(Array.from(back.colors)).toEqual([9]);
     });
 
     it('holds the element table first and its property sets last', () => {

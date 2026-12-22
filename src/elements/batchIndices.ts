@@ -9,6 +9,8 @@
 //    with that type's material (`groupRangesBy`). Vertices never move, so what reads them by vertex (the element
 //    states, the runs, the ghost sharing the geometry) is unchanged.
 
+import { QUANTIZED_VERTEX_BYTES } from './quantizedVertices';
+
 /**
  * Turn round, in place, every triangle of `indices` whose face (by its corners' order) points away from the sum of its
  * corners' normals. Nothing is done without normals for every vertex; a triangle with no area, or normals that cancel,
@@ -16,16 +18,29 @@
  */
 export function windWithNormals(positions: ArrayLike<number>, normals: ArrayLike<number>, indices: Uint32Array): number {
     if (!normals.length || normals.length !== positions.length) return 0;
+    return wind(positions, 3, normals, 3, indices);
+}
+
+/** {@link windWithNormals} for quantized vertices (quantizedVertices.ts), read where they lie. */
+export function windQuantized(vertices: Uint8Array, indices: Uint32Array): number {
+    if (!vertices.byteLength) return 0;
+    const own = vertices.byteOffset % 2 === 0 ? vertices : vertices.slice();
+    return wind(new Uint16Array(own.buffer, own.byteOffset, own.byteLength >> 1), QUANTIZED_VERTEX_BYTES / 2,
+                new Int8Array(own.buffer, own.byteOffset + 8, own.byteLength - 8), QUANTIZED_VERTEX_BYTES, indices);
+}
+
+/** Vertex `v`'s position is at `v * ps` of `positions`, its normal at `v * ns` of `normals`. */
+function wind(positions: ArrayLike<number>, ps: number, normals: ArrayLike<number>, ns: number, indices: Uint32Array): number {
     let turned = 0;
     for (let t = 0; t + 2 < indices.length; t += 3) {
         const ia = indices[t], ib = indices[t + 1], ic = indices[t + 2];
-        const a = ia * 3, b = ib * 3, c = ic * 3;
+        const a = ia * ps, b = ib * ps, c = ic * ps, na = ia * ns, nb = ib * ns, nc = ic * ns;
         const ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2];
         const vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2];
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        const sx = normals[a] + normals[b] + normals[c];
-        const sy = normals[a + 1] + normals[b + 1] + normals[c + 1];
-        const sz = normals[a + 2] + normals[b + 2] + normals[c + 2];
+        const sx = normals[na] + normals[nb] + normals[nc];
+        const sy = normals[na + 1] + normals[nb + 1] + normals[nc + 1];
+        const sz = normals[na + 2] + normals[nb + 2] + normals[nc + 2];
         if (nx * sx + ny * sy + nz * sz < 0) {
             indices[t + 1] = ic;
             indices[t + 2] = ib;

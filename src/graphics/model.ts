@@ -1,3 +1,4 @@
+import { isQuantizedGeometry } from "../elements/quantizedVertices";
 import { Mesh } from './mesh';
 import type { ElementDraw } from './elementStates';
 import { Material } from './material';
@@ -94,9 +95,11 @@ export function serializeGeometry(geometry: Geometry): any {
 
 /**
  * A {@link Geometry} from {@link serializeGeometry}'s shape (and the lightmap uv set when it has one). `noTangents`
- * (never saved: what an Element Model's batches are read with) works out no tangent frame for a mesh without one.
+ * (never saved: what an Element Model's batches are read with) works out no tangent frame for a mesh without one. An
+ * Element Model's batch saved quantized (elements/batchGeometry.ts) holds its vertices so.
  */
 export function parseGeometry(g: any): Geometry {
+    if (isQuantizedGeometry(g)) return Geometry.fromQuantized(g.quantized, { origin: g.origin, size: g.size }, g.indices);
     const geometry = new Geometry(g.positions, g.normals, g.texCoords, g.tangents, g.bitangents, g.indices, g.noTangents !== true);
     if (g.lightmapUVs && g.lightmapUVs.length) geometry.setLightmapUVs(g.lightmapUVs);
     return geometry;

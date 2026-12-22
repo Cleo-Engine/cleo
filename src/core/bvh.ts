@@ -50,8 +50,12 @@ const _v0 = vec3.create();
 const _v1 = vec3.create();
 const _v2 = vec3.create();
 
+/** Writes vertex `v`'s position into `out`. */
+export type ReadPosition = (v: number, out: vec3) => void;
+
 export class BVH {
-    private _positions: Float32Array;   // xyz per vertex
+    private _positions: Float32Array;   // xyz per vertex; empty when `_read` reads them
+    private _read: ReadPosition | null = null;
     private _indices: Uint32Array;      // 3 vertex indices per triangle
     private _order: Uint32Array;        // triangle permutation grouped by node
     private _centroids: Float32Array;   // xyz per triangle
@@ -72,9 +76,12 @@ export class BVH {
     /**
      * Builds a BVH from a geometry's flat local-space buffers: `positions` as xyz triples, `indices`
      * as a flat triangle index list. Empty `indices` means the positions are a non-indexed soup.
+     * With `read` (vertices held in some other form) `positions` are used for the build alone, and let go of.
      */
-    public static fromBuffers(positions: Float32Array, indices: Uint32Array): BVH {
-        return new BVH(positions, indices);
+    public static fromBuffers(positions: Float32Array, indices: Uint32Array, read?: ReadPosition): BVH {
+        const bvh = new BVH(positions, indices);
+        if (read) { bvh._read = read; bvh._positions = new Float32Array(0); }
+        return bvh;
     }
 
     /** Flatten this tree into transferable buffers. Pair with {@link BVH.fromSerialized}. */
@@ -88,7 +95,7 @@ export class BVH {
             nodes[o + 6] = n.left; nodes[o + 7] = n.right; nodes[o + 8] = n.start; nodes[o + 9] = n.count;
         }
         return {
-            positions: this._positions,
+            positions: this._read ? this._readAll(this._read) : this._positions,
             indices: this._indices,
             order: this._order,
             nodes,
@@ -96,9 +103,18 @@ export class BVH {
         };
     }
 
+    private _readAll(read: ReadPosition): Float32Array {
+        let count = 0;
+        for (const i of this._indices) if (i >= count) count = i + 1;
+        const out = new Float32Array(count * 3);
+        for (let v = 0; v < count; v++) read(v, out.subarray(v * 3, v * 3 + 3) as unknown as vec3);
+        return out;
+    }
+
     /** Rebuild a BVH from {@link BVH.serialize} output. Adopts the buffers as-is — no tree build. */
     public static fromSerialized(data: SerializedBVH): BVH {
         const bvh = Object.create(BVH.prototype) as BVH;
+        bvh._read = null;
         bvh._positions = data.positions;
         bvh._indices = data.indices;
         bvh._order = data.order;
@@ -234,6 +250,13 @@ export class BVH {
     }
 
     private _triangleVerts(tri: number): void {
+        const read = this._read;
+        if (read) {
+            read(this._indices[tri * 3], _v0);
+            read(this._indices[tri * 3 + 1], _v1);
+            read(this._indices[tri * 3 + 2], _v2);
+            return;
+        }
         const p = this._positions;
         const i0 = this._indices[tri * 3] * 3;
         const i1 = this._indices[tri * 3 + 1] * 3;

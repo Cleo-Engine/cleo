@@ -63,14 +63,17 @@ describe('an Element Model in data.bin', () => {
     const data = live.elementModel
     const before = data.models[0].geometry
     const app = unpackDataBin(packDataBin(appWith([live])).buffer)
-    expect(JSON.stringify(app.manifest.scenes).includes('"positions"')).toBe(false)
+    expect(JSON.stringify(app.manifest.scenes).includes('"quantized"')).toBe(false)
     // The data it was given keeps its geometry (the node serializes it by reference): the packer interns a copy.
     expect(data.models[0].geometry).toBe(before)
 
     const scene = app.manifest.scenes.main.scene as any
     inflateSceneGeometry(scene, app)
     const em = scene.children[0].elementModel
-    expect(Array.from(em.models[0].geometry.positions)).toEqual(Array.from(read().batches[0].positions))
+    // Its vertices bit for bit, and where they lie (src/elements/batchGeometry.ts).
+    expect(em.models[0].geometry.quantized).toEqual(before.quantized)
+    expect([em.models[0].geometry.origin, em.models[0].geometry.size]).toEqual([before.origin, before.size])
+    expect(em.models[0].geometry.positions).toBeUndefined()
     expect(Array.from(em.models[1].geometry.indices)).toEqual([0, 1, 2])
     expect(em.ranges).toEqual(data.ranges)
     expect(em.elements.globalIds).toEqual(['A', 'B', 'C'])
@@ -83,6 +86,6 @@ describe('an Element Model in data.bin', () => {
     const scene = header.manifest.scenes.main.scene as any
     const app = await readChunkSet(source, header, collectSceneRefs(scene, header.manifest))
     inflateSceneGeometry(scene, app)
-    expect(scene.children[0].elementModel.models[0].geometry.positions.length).toBe(18)
+    expect(scene.children[0].elementModel.models[0].geometry.quantized.byteLength).toBe(6 * 12)
   })
 })

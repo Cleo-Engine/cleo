@@ -67,9 +67,9 @@ section starts on a four-byte boundary.
 | 0..4 | `CLEL` |
 | 4..8 | The format version (2), u32 |
 | 8..12 | The table of contents' length, u32 |
-| then | The table of contents, JSON: `version`, `elementCount`, `origin` (metres), `source` (`file`, `schema`), `table` and `properties` (`offset`, `length`), and `batches`: each `offset`, `length`, `vertices`, `indices`, `ranges`, `indexBytes` (2 or 4), `min`, `max` (its box) and `color` (its material's colour and opacity) |
+| then | The table of contents, JSON: `version`, `elementCount`, `origin` (metres), `source` (`file`, `schema`), `table` and `properties` (`offset`, `length`), and `batches`: each `offset`, `length`, `vertices`, `indices`, `ranges`, `indexBytes` (2 or 4), `min`, `max` (its box), `color` (its material's colour and opacity), and `vertex` with, when that is `quantized`, `frame` (`origin` and `size`, metres) |
 | `table` | The element table without property sets, JSON: `globalIds`, `names`, `types`, `storey`, `storeys` |
-| each batch | Largest box first: positions (int16 x3, a vertex's place across the batch's box), normals (octahedral, int8 x2), indices (u16 or u32), ranges (u32 `[element, first index, count]` triples), and each range's colour (one r, g, b, a word) |
+| each batch | Largest box first: its vertices, `quantized` (positions uint16 x3, each `origin + value / 65535 * size`, then normals int8 x3), `float` (positions, then normals, float32 x3: one element wider than 64 m), or, written before `vertex` was, positions int16 x3 across the batch's box and normals octahedral int8 x2; then indices (u16 or u32), ranges (u32 `[element, first index, count]` triples), and each range's colour (one r, g, b, a word) |
 | `properties` | Last: the property sets, JSON: `sets`, each distinct set once as `[name, { property: value }]`, and `of`, each element's sets as numbers into `sets` (`null` for an element whose sets are not known). Version 1 wrote one copy an element instead, still read |
 
 A reader takes the head, the table of contents and the element table, then each batch on its own (by range, from a
@@ -79,8 +79,14 @@ An Element Model saved in a project (`elementModel` of its node, in a scene, a t
 property sets the same way, as the table's `propertySets` (`sets` and `of`). One saved before kept them as `properties`,
 one copy an element; it is still read, and saved again the new way. Its bulk is not in the JSON: a project folder writes
 the property sets (a `$json` marker: the value as UTF-8), each batch's ranges and range colours of 4 KB or more (`$b64`)
-and its geometry (`$geo`) to `Blobs/`, as a published application writes them into its manifest's payloads. A model
-saved before, with `properties`, is written back as it was read.
+and its geometry to `Blobs/`, as a published application writes them into its manifest's payloads and geometry table. A
+model saved before, with `properties`, is written back as it was read.
+
+A batch's `geometry` is `quantized` (its vertices as the GPU reads them, twelve bytes each: the position as uint16 x4 over
+`size` metres from `origin`, the fourth unused, and the normal as int8 x4, the fourth unused), `origin`, `size` and
+`indices`. The arrays are written as `$bin` markers: `as` is `u8` for bytes and `u32` for indices (`bits: 16` when stored
+in 16), and `$bin` names the blob or, under 4 KB, holds the bytes as base64 (`s`). An element wider than 64 m has
+`positions`, `normals` and `indices` instead, as every batch had before; those are still read.
 
 ## Project bundle — `.zip`
 
@@ -220,7 +226,7 @@ earlier one keep loading.
 - The bulk payloads that rode inside it as number arrays and data URLs move into one chunk, the manifest's
   `payloads`. This covers animation samplers, skins, foliage instances and asset thumbnails of 64 bytes or more,
   each at an 8-byte boundary, and an Element Model's property sets, ranges and range colours. In the JSON, a payload
-  marker stands in for each one: `$f32`, `$f64`, `$idx`, `$b64`, `$url` or `$json` (a JSON value as UTF-8), the same
+  marker stands in for each one: `$f32`, `$f64`, `$idx`, `$b64`, `$url`, `$json` (a JSON value as UTF-8) or `$bin` (a typed array as it is), the same
   markers a project bundle uses, with the payload's offset and length inside that chunk. The
   player reads the chunk with the manifest, puts every payload back and drops `payloads`.
 - A chunk reference can say how its bytes were compressed: `{ o, l, c, u, s }`. Here `l` is the stored length, `u`

@@ -7,6 +7,7 @@ import { Material } from '../graphics/material';
 import { parseGeometry } from '../graphics/model';
 import { decodeRanges, decodeWords, encodeRanges, encodeWords, type ElementModelData, type ElementTable } from './elementData';
 import { packColor, type ElementBatch } from './batchElements';
+import { batchGeometry } from './batchGeometry';
 
 export function elementModelDataFromBatches(batches: readonly ElementBatch[], elements: ElementTable,
                                             origin: [number, number, number], source?: ElementModelData['source']): ElementModelData {
@@ -17,7 +18,7 @@ export function elementModelDataFromBatches(batches: readonly ElementBatch[], el
             return {
                 // No texture coordinates: an Element Model draws its materials projected by position (uvProjection
                 // 'box'), and its batches are drawn with none (ElementModelNode). Data saved before has zeros there.
-                geometry: { positions: b.positions, normals: b.normals, indices: b.indices },
+                geometry: batchGeometry(b),
                 material: material.serialize(),
             };
         }),

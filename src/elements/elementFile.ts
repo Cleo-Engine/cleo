@@ -8,19 +8,27 @@
 //   then           the table of contents, JSON (ElementFileToc): every section's offset and length, each batch's
 //                  counts, box and colour
 //   then           the element table (JSON: GlobalIds, names, types, storeys), what a binding matches elements by
-//   then           the batches, largest first: each positions as int16 across its box, normals octahedral in two int8,
-//                  indices in 16 bits when they fit, its [element, first index, count] ranges and their colours
+//   then           the batches, largest first: each its vertices (`vertex` in its entry), indices in 16 bits when they
+//                  fit, its [element, first index, count] ranges and their colours. The vertices are
+//                    'quantized': positions as uint16 x3 over the entry's `frame`, then normals as int8 x3: what a batch
+//                                 holds in memory and on the GPU (quantizedVertices.ts), so reading moves no vertex
+//                    'float':     positions, then normals, as float32 x3: one element too wide to quantize
+//                    absent:      (written before) positions as int16 x3 across the batch's box, normals octahedral int8 x2
 //   last           the property sets (JSON), read after the geometry: each distinct set once and each element's sets
 //                  by number (elementProperties.ts); version 1 wrote one copy an element, which is still read
 //
 // Every section starts on a four-byte boundary. Pure: no engine, no GL.
 
 import type { ElementBatch } from './batchElements';
+import { dequantizeNormals, dequantizePositions, quantizedFrameOf, quantizeVertices, QUANTIZED_VERTEX_BYTES, type QuantizedFrame } from './quantizedVertices';
 import type { ElementModelData, ElementProperties, ElementTable } from './elementData';
 import { isPackedElementProperties, packElementProperties, shareElementProperties, unpackElementProperties } from './elementProperties';
 
 export const ELEMENT_FILE_MAGIC = 'CLEL';
-/** 2: the property sets each written once. A reader of 1 refuses it by its number; this one reads both. */
+/**
+ * 2: the property sets each written once, and the vertices as a batch holds them (`vertex`). A reader of 1 refuses it by
+ * its number; this one reads both.
+ */
 export const ELEMENT_FILE_VERSION = 2;
 /** The extension Studio exports with and a binding's address is recognised by. */
 export const ELEMENT_FILE_EXTENSION = '.cleoelements';
@@ -39,6 +47,10 @@ export interface ElementFileBatch extends ElementFileSection {
     min: [number, number, number];
     max: [number, number, number];
     color: [number, number, number, number];
+    /** How its vertices are written (see the header). */
+    vertex?: 'quantized' | 'float';
+    /** Where quantized positions lie. */
+    frame?: QuantizedFrame;
 }
 
 export interface ElementFileToc {
@@ -58,19 +70,6 @@ const align4 = (n: number) => (n + 3) & ~3;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-/** One unit vector as two signed bytes on the octahedron. */
-function octEncode(x: number, y: number, z: number, out: Int8Array, at: number): void {
-    const l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
-    let u = x / l, v = y / l;
-    if (z < 0) {
-        const pu = u, pv = v;
-        u = (1 - Math.abs(pv)) * (pu >= 0 ? 1 : -1);
-        v = (1 - Math.abs(pu)) * (pv >= 0 ? 1 : -1);
-    }
-    out[at] = Math.round(Math.max(-1, Math.min(1, u)) * 127);
-    out[at + 1] = Math.round(Math.max(-1, Math.min(1, v)) * 127);
-}
-
 function octDecode(a: number, b: number, out: Float32Array, at: number): void {
     let x = a / 127, y = b / 127;
     const z = 1 - Math.abs(x) - Math.abs(y);
@@ -83,35 +82,54 @@ function octDecode(a: number, b: number, out: Float32Array, at: number): void {
     out[at] = x / l; out[at + 1] = y / l; out[at + 2] = z / l;
 }
 
-/** A batch's bytes: quantized positions, octahedral normals, indices, ranges and colours, each four-byte aligned. */
-function encodeBatch(b: ElementBatch): { bytes: Uint8Array; indexBytes: 2 | 4 } {
-    const vertices = b.positions.length / 3;
-    const indexBytes: 2 | 4 = vertices <= 65536 ? 2 : 4;
-    const posBytes = align4(vertices * 6), nrmBytes = align4(vertices * 2), idxBytes = align4(b.indices.length * indexBytes);
+/** A batch's bytes: its vertices, indices, ranges and colours, each four-byte aligned. */
+function encodeBatch(b: ElementBatch): { bytes: Uint8Array } & Pick<ElementFileBatch, 'indexBytes' | 'vertex' | 'frame'> {
+    const n = b.positions.length / 3;
+    const frame = quantizedFrameOf(b.min, b.max);
+    const indexBytes: 2 | 4 = n <= 65536 ? 2 : 4;
+    const [posBytes, nrmBytes] = vertexBytes(n, frame ? 'quantized' : 'float');
+    const idxBytes = align4(b.indices.length * indexBytes);
     const out = new Uint8Array(posBytes + nrmBytes + idxBytes + b.ranges.byteLength + b.colors.byteLength);
-    const pos = new Int16Array(out.buffer, 0, vertices * 3);
-    for (let v = 0; v < vertices; v++) for (let a = 0; a < 3; a++) {
-        const extent = b.max[a] - b.min[a];
-        const t = extent > 0 ? (b.positions[v * 3 + a] - b.min[a]) / extent : 0;
-        pos[v * 3 + a] = Math.round(Math.min(1, Math.max(0, t)) * 65535) - 32768;
+    if (frame) {
+        const words = quantizeVertices(b.positions, b.normals, frame).buffer;
+        const from = new Uint16Array(words), fromN = new Int8Array(words);
+        const pos = new Uint16Array(out.buffer, 0, n * 3), nrm = new Int8Array(out.buffer, posBytes, n * 3);
+        for (let v = 0; v < n; v++) for (let a = 0; a < 3; a++) {
+            pos[v * 3 + a] = from[v * 6 + a];
+            nrm[v * 3 + a] = fromN[v * QUANTIZED_VERTEX_BYTES + 8 + a];
+        }
+    } else {
+        new Float32Array(out.buffer, 0, n * 3).set(b.positions);
+        new Float32Array(out.buffer, posBytes, n * 3).set(b.normals);
     }
-    const nrm = new Int8Array(out.buffer, posBytes, vertices * 2);
-    for (let v = 0; v < vertices; v++) octEncode(b.normals[v * 3], b.normals[v * 3 + 1], b.normals[v * 3 + 2], nrm, v * 2);
     const at = posBytes + nrmBytes;
     if (indexBytes === 2) new Uint16Array(out.buffer, at, b.indices.length).set(b.indices);
     else new Uint32Array(out.buffer, at, b.indices.length).set(b.indices);
     new Uint32Array(out.buffer, at + idxBytes, b.ranges.length).set(b.ranges);
     new Uint32Array(out.buffer, at + idxBytes + b.ranges.byteLength, b.colors.length).set(b.colors);
-    return { bytes: out, indexBytes };
+    return { bytes: out, indexBytes, ...(frame ? { vertex: 'quantized' as const, frame } : { vertex: 'float' as const }) };
 }
 
-/** A batch read back from its bytes (`bytes` exactly its section) and its entry in the table of contents. */
-export function decodeElementBatch(bytes: Uint8Array, entry: ElementFileBatch): DecodedElementBatch {
-    // A copy on a four-byte boundary, so the typed views below can sit on it.
-    const own = bytes.byteOffset % 4 === 0 ? bytes : bytes.slice();
-    const buffer = own.buffer, base = own.byteOffset;
+/** Bytes `n` vertices' positions take, and their normals, as `vertex` writes them. */
+function vertexBytes(n: number, vertex: ElementFileBatch['vertex']): [number, number] {
+    if (vertex === 'float') return [n * 12, n * 12];
+    return vertex === 'quantized' ? [align4(n * 6), align4(n * 3)] : [align4(n * 6), align4(n * 2)];
+}
+
+/** The positions and normals of a batch's section, by how its entry says they are written. */
+function decodeVertices(buffer: ArrayBufferLike, base: number, entry: ElementFileBatch, posBytes: number): { positions: Float32Array; normals: Float32Array } {
     const n = entry.vertices;
-    const posBytes = align4(n * 6), nrmBytes = align4(n * 2), idxBytes = align4(entry.indices * entry.indexBytes);
+    if (entry.vertex === 'float') return { positions: new Float32Array(buffer.slice(base, base + n * 12)), normals: new Float32Array(buffer.slice(base + posBytes, base + posBytes + n * 12)) };
+    if (entry.vertex === 'quantized' && entry.frame) {
+        const vertices = new Uint8Array(n * QUANTIZED_VERTEX_BYTES);
+        const words = new Uint16Array(vertices.buffer), bytes = new Int8Array(vertices.buffer);
+        const pos = new Uint16Array(buffer, base, n * 3), nrm = new Int8Array(buffer, base + posBytes, n * 3);
+        for (let v = 0; v < n; v++) for (let a = 0; a < 3; a++) {
+            words[v * 6 + a] = pos[v * 3 + a];
+            bytes[v * QUANTIZED_VERTEX_BYTES + 8 + a] = nrm[v * 3 + a];
+        }
+        return { positions: dequantizePositions(vertices, entry.frame), normals: dequantizeNormals(vertices) };
+    }
     const pos = new Int16Array(buffer, base, n * 3);
     const positions = new Float32Array(n * 3);
     for (let v = 0; v < n; v++) for (let a = 0; a < 3; a++) {
@@ -121,6 +139,17 @@ export function decodeElementBatch(bytes: Uint8Array, entry: ElementFileBatch): 
     const nrm = new Int8Array(buffer, base + posBytes, n * 2);
     const normals = new Float32Array(n * 3);
     for (let v = 0; v < n; v++) octDecode(nrm[v * 2], nrm[v * 2 + 1], normals, v * 3);
+    return { positions, normals };
+}
+
+/** A batch read back from its bytes (`bytes` exactly its section) and its entry in the table of contents. */
+export function decodeElementBatch(bytes: Uint8Array, entry: ElementFileBatch): DecodedElementBatch {
+    // A copy on a four-byte boundary, so the typed views below can sit on it.
+    const own = bytes.byteOffset % 4 === 0 ? bytes : bytes.slice();
+    const buffer = own.buffer, base = own.byteOffset;
+    const idxBytes = align4(entry.indices * entry.indexBytes);
+    const [posBytes, nrmBytes] = vertexBytes(entry.vertices, entry.vertex);
+    const { positions, normals } = decodeVertices(buffer, base, entry, posBytes);
     const at = base + posBytes + nrmBytes;
     const indices = entry.indexBytes === 2 ? Uint32Array.from(new Uint16Array(buffer, at, entry.indices)) : new Uint32Array(buffer.slice(at, at + entry.indices * 4));
     const ranges = new Uint32Array(buffer.slice(at + idxBytes, at + idxBytes + entry.ranges * 12));
@@ -148,6 +177,7 @@ export function writeElementFile(batches: readonly ElementBatch[], elements: Ele
         batches: ordered.map((b, i) => ({
             offset: 0, length: encoded[i].bytes.byteLength, vertices: b.positions.length / 3, indices: b.indices.length,
             ranges: b.ranges.length / 3, indexBytes: encoded[i].indexBytes, min: b.min, max: b.max, color: b.color,
+            vertex: encoded[i].vertex, ...(encoded[i].frame ? { frame: encoded[i].frame } : {}),
         })),
     };
     // The offsets depend on the table of contents' own length, which depends on the offsets' digits: lay it out
