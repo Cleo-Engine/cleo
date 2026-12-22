@@ -28,6 +28,7 @@ export * from "./modules/elements/api";
 export * from "./modules/pointClouds/api";
 export * from "./modules/splats/api";
 export * from "./modules/volumeScans/api";
+export * from "./modules/mapTiles/api";
 export * from "./modules/video/api";
 export * from "./modules/ribbons/api";
 // The particle modules also name a `RenderSettings` (an emitter's draw settings, particles/particleModules.ts);

@@ -1,5 +1,5 @@
 import * as cleo from 'cleo'
-import { dataSourcesOf, embedOf, parseProjectSettings, renderLayersOf, type ProjectSettings } from '../options/projectSettings'
+import { dataSourcesOf, mapSourcesOf, embedOf, parseProjectSettings, renderLayersOf, type ProjectSettings } from '../options/projectSettings'
 import { checkPublishSettings, type PublishIconState, type PublishTarget } from '../publish/publishChecks'
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
 import { editScene, readScene, ready, type BridgeHost, type CommandResult, type GetHost } from './bridgeHost'
@@ -45,12 +45,30 @@ function settingsKey(key: keyof ProjectSettings, about: string, note?: string, r
   }
 }
 
+/** The project's own map sources as they would be stored, likewise. */
+function mapSourcesFrom(h: BridgeHost, list: any[]): unknown[] {
+  const now = mapSourcesOf(h.engine.projectSettings)
+  const maps = list.map((s: any) => {
+    const name = String(s?.name ?? '').trim()
+    if (!name) throw new Error('Every map source has a name.')
+    for (const [key, all] of [['holds', cleo.MAP_SOURCE_HOLDS], ['heights', cleo.MAP_HEIGHT_ENCODINGS], ['rows', cleo.MAP_TILE_ROWS]] as const)
+      if (s[key] !== undefined && !(all as readonly string[]).includes(s[key])) throw new Error(`Map source "${name}": ${key} is ${all.join(', ')}; got "${s[key]}".`)
+    if (!/\{z\}/.test(String(s.url ?? '')) || !/\{x\}/.test(s.url) || !/\{-?y\}/.test(s.url)) throw new Error(`Map source "${name}": url has {z}, {x} and {y} where a tile's numbers go.`)
+    return cleo.parseMapSourceDef({ ...s, id: s.id ?? now.find(x => x.name.toLowerCase() === name.toLowerCase())?.id ?? cryptoRandomId() })
+  })
+  if (new Set(maps.map(s => s!.name.toLowerCase())).size !== maps.length) throw new Error('Two map sources have the same name.')
+  return maps
+}
+
 /** The live data sources as they would be stored: each parsed whole by the engine, one with no id given its own. */
 function dataSources(h: BridgeHost, input: unknown): unknown {
-  const list = (input as any)?.sources
-  if (!Array.isArray(list)) throw new Error('data is {"sources":[{"name","transport","url","fields":[{"name","path","type"}],...}]}.')
+  const given = input as { sources?: unknown; maps?: unknown } | null
+  if (!Array.isArray(given?.sources) && !Array.isArray(given?.maps))
+    throw new Error('data is {"sources":[{"name","transport","url","fields":[{"name","path","type"}],...}],"maps":[{"name","url","holds",...}]}.')
   const now = dataSourcesOf(h.engine.projectSettings)
-  const sources = list.map((s: any) => {
+  // The one of the two lists that is not given stays as it is.
+  const maps = Array.isArray(given.maps) ? mapSourcesFrom(h, given.maps) : mapSourcesOf(h.engine.projectSettings)
+  const sources = (Array.isArray(given.sources) ? given.sources : now).map((s: any) => {
     const name = String(s?.name ?? '').trim()
     if (!name) throw new Error('Every data source has a name.')
     for (const [key, all] of [['transport', cleo.DATA_TRANSPORTS], ['auth', cleo.DATA_AUTH_KINDS]] as const)
@@ -62,7 +80,7 @@ function dataSources(h: BridgeHost, input: unknown): unknown {
     return cleo.parseDataSourceDef({ ...s, id })
   })
   if (new Set(sources.map(s => s!.name.toLowerCase())).size !== sources.length) throw new Error('Two data sources have the same name.')
-  return parseProjectSettings({ ...h.engine.projectSettings, data: { sources } } as any).data
+  return parseProjectSettings({ ...h.engine.projectSettings, data: { sources, maps } } as any).data
 }
 
 /** The engine features a project leaves out, each one the catalog has. */
@@ -139,8 +157,8 @@ export const SECTIONS: Record<string, Section> = {
   splash: settingsKey('splash', 'the published application\'s splash, loading screens and intro cards'),
   identity: settingsKey('identity', 'the application\'s version, app id, icon and cover'),
   data: {
-    ...settingsKey('data', 'live data sources (WebSocket, SSE, HTTP, MQTT, the page): url, records, key, time, fields; Data Binding nodes and Data.get read them. A token is never kept',
-      'A dataBinding node writes readings into nodes; scripts read Data.get (docs: scripting/data.md).', s => ({ sources: dataSourcesOf(s) })),
+    ...settingsKey('data', 'live data sources (WebSocket, SSE, HTTP, MQTT, the page): url, records, key, time, fields; Data Binding nodes and Data.get read them. A token is never kept. maps: the project\'s own map sources for mapTiles nodes (name, url with {z} {x} {y} and {date}, holds imagery or terrain, heights, tileSize, minZoom, maxZoom, rows, bounds, attribution, attributionUrl)',
+      'A dataBinding node writes readings into nodes; scripts read Data.get (docs: scripting/data.md).', s => ({ sources: dataSourcesOf(s), maps: mapSourcesOf(s) })),
     parse: dataSources,
   },
   saves: settingsKey('saves', 'player saves: the version written into each (Saves.onMigrate upgrades older ones) and the folder they are kept in',

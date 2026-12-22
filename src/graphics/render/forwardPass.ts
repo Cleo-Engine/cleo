@@ -462,6 +462,8 @@ export class ForwardPass {
         this._runForwardQueue('forwardOpaque', opaqueDrawQueue);
         // Point clouds, unlit and depth-written like the opaques (no G-buffer here, so no eye-dome lighting).
         if (this._sys.pointClouds.hasPoints && this._passes.beginPass('pointClouds')) this._sys.pointClouds.forwardPass();
+        // Maps' ground, unlit too.
+        if (this._sys.mapTiles.hasTiles && this._passes.beginPass('mapTiles')) this._sys.mapTiles.forwardPass();
 
         // Snapshot the opaque depth for the post-processing passes (god rays, screen materials)
         // that sample it after this pipeline finishes.

@@ -41,6 +41,9 @@ export const RENDER_PASSES = [
     'pointClouds.upload',
     'pointClouds',
     'pointClouds.edl',
+    // Map Tiles (render/mapTiles.ts): the ground into the G-buffer, and the Exact maps' layer and its composite.
+    'mapTiles',
+    'mapTiles.exact',
     // GPU occlusion query boxes against the finished G-buffer depth (graphics/gpuOcclusion.ts).
     'occlusion.queries',
     // Decal volumes: the landscape-only receiver depth, then the DBuffer write + its G-buffer resolve.
@@ -122,7 +125,7 @@ export type RenderPass = typeof RENDER_PASSES[number];
 /** Passes the profiler panel offers as on/off switches. Excludes any pass the image cannot do without. */
 export const TOGGLEABLE_PASSES: RenderPass[] = [
     'shadows.cascades', 'shadows.spot', 'shadows.point', 'weather.shelter', 'foliage', 'decals', 'decals.emissive', 'ssao', 'ssao.temporal', 'ssao.blur', 'ssao.history', 'ssr', 'ssr.temporal', 'subsurface', 'sky', 'clouds', 'skyFog', 'taa', 'grid',
-    'transparent', 'splats', 'pointClouds', 'pointClouds.edl', 'particles', '2d', 'gizmos', 'overlay', 'velocity', 'motionBlur', 'godRays', 'bloom.bright',
+    'transparent', 'splats', 'pointClouds', 'pointClouds.edl', 'mapTiles', 'particles', '2d', 'gizmos', 'overlay', 'velocity', 'motionBlur', 'godRays', 'bloom.bright',
     'bloom.blur', 'bloom.composite', 'chromatic', 'screenMaterials',
     // `dof.coc` switches depth of field as a whole. Its other two passes report their own timings
     // but are deliberately NOT switchable: the gather and the composite are halves of one effect,
@@ -191,6 +194,11 @@ export const PASS_LABEL_TO_SCOPE: Readonly<Record<string, RenderPass>> = {
     particles: 'particles',
     pointClouds: 'pointClouds',
     'pointClouds.edl': 'pointClouds.edl',
+    mapTiles: 'mapTiles',
+    'mapTiles.exact': 'mapTiles.exact',
+    'mapTiles.mask': 'mapTiles.exact',
+    'mapTiles.cover': 'mapTiles.exact',
+    'mapTiles.composite': 'mapTiles.exact',
     splats: 'splats',
     volumeScans: 'volumeScans',
     ribbons: 'ribbons',

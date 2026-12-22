@@ -132,6 +132,10 @@ import PointCloudEdlProgram from '../shaders/wgsl/pointCloudEdl.wgsl';
 import SplatDrawProgram from '../shaders/wgsl/splatDraw.wgsl';
 import SplatColorProgram from '../shaders/wgsl/splatColor.wgsl';
 import VolumeScanProgram from '../shaders/wgsl/volumeScan.wgsl';
+import MapTileProgram from '../shaders/wgsl/mapTile.wgsl';
+import MapTileForwardProgram from '../shaders/wgsl/mapTileForward.wgsl';
+import MapTileCoverProgram from '../shaders/wgsl/mapTileCover.wgsl';
+import MapTileCompositeProgram from '../shaders/wgsl/mapTileComposite.wgsl';
 // An Element Model's edges, found in the image (render/elementEdges.ts).
 import ElementEdgesProgram from '../shaders/wgsl/elementEdges.wgsl';
 import ElementEdgesPostProgram from '../shaders/wgsl/elementEdgesPost.wgsl';
@@ -460,6 +464,12 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['ribbonLit',                    RibbonLitProgram],
         // A Wide Camera's picture, joined from the views round it (render/wideView.ts). APPENDED.
         ['wideResolve',                  WideResolveProgram],
+        // Map Tiles: the ground in the G-buffer, as a colour, and the Exact layer over the image by how much of each pixel
+        // is the map's (render/mapTiles.ts). APPENDED.
+        ['mapTile',                      MapTileProgram],
+        ['mapTileForward',               MapTileForwardProgram],
+        ['mapTileCover',                 MapTileCoverProgram],
+        ['mapTileComposite',             MapTileCompositeProgram],
     ];
 }
 

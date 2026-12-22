@@ -96,6 +96,8 @@ export interface RenderStats {
     pointsDrawn: number;
     /** Gaussian splats drawn (render/splats.ts). */
     splatsDrawn: number;
+    /** Map tiles drawn (render/mapTiles.ts); a map in Exact colours draws each of its own twice. */
+    mapTilesDrawn: number;
     /** Particle simulation steps run (one dispatch or ping-pong draw per emitter per step). */
     particleSteps: number;
     /** Particle systems that ran at least one step this frame. */
@@ -164,6 +166,7 @@ export const frameStats: RenderStats = {
     particlesDrawn: 0,
     pointsDrawn: 0,
     splatsDrawn: 0,
+    mapTilesDrawn: 0,
     particleSteps: 0,
     particleSystems: 0,
     particleSystemsCulled: 0,
@@ -226,6 +229,7 @@ export function resetFrameStats(): void {
     frameStats.particlesDrawn = 0;
     frameStats.pointsDrawn = 0;
     frameStats.splatsDrawn = 0;
+    frameStats.mapTilesDrawn = 0;
     frameStats.particleSteps = 0;
     frameStats.particleSystems = 0;
     frameStats.particleSystemsCulled = 0;

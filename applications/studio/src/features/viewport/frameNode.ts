@@ -59,6 +59,16 @@ export function selectionBounds(nodes: readonly Node[]): SubtreeBounds | null {
 const FRAME_MARGIN = 1.15
 
 /**
+ * How far back a perspective camera stands to fit `radius` in its half-angle `half`. What is too big to fit before the
+ * camera's Far (a map 50 km across) would be framed out of sight, so the camera stops where its middle is well within
+ * view, and the rest runs out of the picture.
+ */
+function frameDistance(cam: CameraNode['camera'], radius: number, half: number): number {
+  const distance = (radius / Math.sin(half)) * FRAME_MARGIN
+  return Math.max(cam.near * 2, Math.min(distance, Math.max(cam.far - radius, cam.far / 2)))
+}
+
+/**
  * Put the Studio camera on an orbit around `node`: `yaw` degrees around it (0 = looking along +Z), `pitch`
  * degrees above the horizon, far enough back to fit its bounds. A camera at yaw θ looks along
  * [sin θ, 0, cos θ] (a node faces +Z), and a positive pitch looks down. An orthographic camera is framed by
@@ -74,7 +84,7 @@ export function frameNode(camera: CameraNode, node: Node, yaw = 35, pitch = 25):
   }
   const radius = b?.radius ?? 1
   const fovY = ((camera.camera as any)?.fov ?? 60) * Math.PI / 180
-  const distance = (radius / Math.sin(Math.max(0.2, fovY / 2))) * FRAME_MARGIN
+  const distance = frameDistance(camera.camera, radius, Math.max(0.2, fovY / 2))
   const yr = yaw * Math.PI / 180, pr = pitch * Math.PI / 180
   // Unit vector from the target back to the camera.
   const back = [-Math.sin(yr) * Math.cos(pr), Math.sin(pr), -Math.cos(yr) * Math.cos(pr)]
@@ -182,7 +192,7 @@ export function frameBoundsKeepingView(camera: CameraNode, b: SubtreeBounds): vo
   const ratio = cam.ratio > 0 ? cam.ratio : 1
   const halfH = Math.atan(Math.tan(halfV) * ratio)
   const half = Math.max(0.1, Math.min(halfV, halfH))
-  const distance = Math.max(cam.near * 2, (radius / Math.sin(half)) * FRAME_MARGIN)
+  const distance = frameDistance(cam, radius, half)
   const f = camera.worldForward
   const pos: [number, number, number] = [center[0] - f[0] * distance, center[1] - f[1] * distance, center[2] - f[2] * distance]
   camera.setPosition(pos)

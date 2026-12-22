@@ -1,5 +1,5 @@
 import { mat3, vec3 } from 'gl-matrix'
-import { ModelNode, Raycaster, isEditorOnlyNode, type Node, type Scene } from 'cleo'
+import { MapTilesNode, ModelNode, Raycaster, isEditorOnlyNode, type Node, type Scene } from 'cleo'
 
 // What a dragged node snaps to: the first surface along a ray (surface snap: the Move gizmo's centre, and End's drop),
 // or the mesh vertex nearest a point on screen (vertex snap: V held while moving). The nodes being moved, the Studio's
@@ -21,7 +21,29 @@ function targetMeshes(scene: Scene, excluded: ReadonlySet<Node>): ModelNode[] {
   return out
 }
 
-/** The first point a ray from `origin` along `direction` (unit) meets on a mesh or a landscape, or null. */
+/** The nearest ground of the scene's maps along a ray (`direction` unit), as they are drawn, nearer than `within`; or null. */
+function mapAlong(scene: Scene, origin: vec3, direction: vec3, excluded: ReadonlySet<Node>, within = Infinity): { point: vec3; distance: number; map: MapTilesNode } | null {
+  let best: { point: vec3; distance: number; map: MapTilesNode } | null = null
+  for (const node of scene.nodes) {
+    if (!(node instanceof MapTilesNode) || !node.visible || isUnder(node, excluded)) continue
+    const hit = node.raycastNode(origin, direction, Math.min(best?.distance ?? within, 1e7))
+    if (hit) best = { point: vec3.scaleAndAdd(vec3.create(), origin, direction, hit.t), distance: hit.t, map: node }
+  }
+  return best
+}
+
+/** The slope of a map's ground at a point of it: from the ground a metre to either side. */
+function mapNormal(map: MapTilesNode, at: vec3): vec3 {
+  const above = 1000
+  const height = (dx: number, dz: number) => {
+    const hit = map.raycastNode([at[0] + dx, at[1] + above, at[2] + dz], [0, -1, 0], above * 2)
+    return hit ? at[1] + above - hit.t : at[1]
+  }
+  const n = vec3.fromValues((height(-1, 0) - height(1, 0)) / 2, 1, (height(0, -1) - height(0, 1)) / 2)
+  return vec3.normalize(n, n)
+}
+
+/** The first point a ray from `origin` along `direction` (unit) meets on a mesh, a landscape or a map's ground, or null. */
 export function surfaceAlong(scene: Scene, origin: ArrayLike<number>, direction: ArrayLike<number>,
                              excluded: ReadonlySet<Node>): vec3 | null {
   const ray = { origin: vec3.fromValues(origin[0], origin[1], origin[2]), direction: vec3.fromValues(direction[0], direction[1], direction[2]) }
@@ -36,12 +58,12 @@ export function surfaceAlong(scene: Scene, origin: ArrayLike<number>, direction:
     const d = vec3.distance(ray.origin, point)
     if (d < bestDistance) { bestDistance = d; best = vec3.clone(point) }
   }
-  return best
+  return mapAlong(scene, ray.origin, ray.direction, excluded, bestDistance)?.point ?? best
 }
 
 /**
  * {@link surfaceAlong} with the surface's normal there (world space, facing back along the ray): a mesh's triangle's,
- * a landscape's ground's. What the Instanced Model tools stand an instance up on.
+ * a landscape's or a map's ground's. What the Instanced Model tools stand an instance up on.
  */
 export function surfaceHitAlong(scene: Scene, origin: ArrayLike<number>, direction: ArrayLike<number>,
                                 excluded: ReadonlySet<Node>): { point: vec3; normal: vec3 } | null {
@@ -64,6 +86,8 @@ export function surfaceHitAlong(scene: Scene, origin: ArrayLike<number>, directi
     const n = terrain.normalAt(point[0] - terrain.origin[0], point[2] - terrain.origin[2])
     best = { point: vec3.clone(point), normal: vec3.normalize(vec3.create(), vec3.fromValues(n[0], n[1], n[2])) }
   }
+  const ground = mapAlong(scene, ray.origin, ray.direction, excluded, bestDistance)
+  if (ground) best = { point: ground.point, normal: mapNormal(ground.map, ground.point) }
   if (best && vec3.dot(best.normal, ray.direction) > 0) vec3.negate(best.normal, best.normal)
   return best
 }

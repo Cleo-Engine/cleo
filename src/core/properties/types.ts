@@ -14,11 +14,11 @@
 export type NameKind =
     | 'clip' | 'sound' | 'socket' | 'template' | 'node' | 'trigger' | 'spriteClip'
     | 'action' | 'scene' | 'layer' | 'param' | 'slice' | 'surface'
-    | 'dataSource' | 'dataField' | 'propertyPath' | 'bus' | 'video';
+    | 'dataSource' | 'dataField' | 'propertyPath' | 'bus' | 'video' | 'mapImagery' | 'mapTerrain';
 
 export const NAME_KINDS: readonly NameKind[] = [
     'clip', 'sound', 'socket', 'template', 'node', 'trigger', 'spriteClip', 'action', 'scene', 'layer', 'param', 'slice',
-    'surface', 'dataSource', 'dataField', 'propertyPath', 'bus', 'video',
+    'surface', 'dataSource', 'dataField', 'propertyPath', 'bus', 'video', 'mapImagery', 'mapTerrain',
 ];
 
 /**
@@ -145,6 +145,7 @@ const NAMED: Record<string, PropertyType> = {
     surfacename: { kind: 'name', name: 'surface' },
     datasourcename: { kind: 'name', name: 'dataSource' }, datafieldname: { kind: 'name', name: 'dataField' },
     propertypath: { kind: 'name', name: 'propertyPath' }, busname: { kind: 'name', name: 'bus' }, videoname: { kind: 'name', name: 'video' },
+    mapimageryname: { kind: 'name', name: 'mapImagery' }, mapterrainname: { kind: 'name', name: 'mapTerrain' },
     collisionlayer: { kind: 'layers' }, collisionmask: { kind: 'layers', mask: true },
     renderlayermask: { kind: 'layers', mask: true, table: 'render' },
     material: { kind: 'asset', asset: 'material' }, texture: { kind: 'asset', asset: 'texture' },
@@ -234,6 +235,7 @@ const NAME_LABEL: Record<NameKind, string> = {
     trigger: 'TriggerName', spriteClip: 'SpriteClipName', action: 'ActionName', scene: 'SceneName',
     layer: 'LayerName', param: 'ParamName', slice: 'SliceName', surface: 'SurfaceName',
     dataSource: 'DataSourceName', dataField: 'DataFieldName', propertyPath: 'PropertyPath', bus: 'BusName', video: 'VideoName',
+    mapImagery: 'MapImageryName', mapTerrain: 'MapTerrainName',
 };
 const ASSET_LABEL: Record<AssetFieldKind, string> = { material: 'Material', texture: 'Texture', sound: 'Sound', tileset: 'Tileset', spriteEffect: 'SpriteEffect' };
 

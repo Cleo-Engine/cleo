@@ -28,6 +28,8 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     splatDraw: 'feature', splatColor: 'feature',
     // Volume Scans (render/volumeScans.ts): with a node of theirs.
     volumeScan: 'feature',
+    // Map Tiles (render/mapTiles.ts): with a node of theirs.
+    mapTile: 'feature', mapTileForward: 'feature', mapTileCover: 'feature', mapTileComposite: 'feature',
     // Element Models' edges (render/elementEdges.ts): with an Element Model.
     elementEdges: 'feature', elementEdgesPost: 'feature',
     // Lines, trails and 2D shapes (render/ribbons.ts): with a node of theirs.

@@ -295,3 +295,31 @@ describe('the desktop game identity', () => {
     expect(main).toContain('isInstallerArtifact(f.name)');
   });
 });
+
+describe('map tiles on this computer', () => {
+  const url = (file: string) => '/cleo-disk/' + file.replace(/\\/g, '/').replace(/^\/+/, '').split('/').map((p, i) => (i === 0 && /^[a-z]:$/i.test(p) ? p : encodeURIComponent(p))).join('/');
+
+  it('serves a tile of a folder outside the application, spaces in its path and all', async () => {
+    const folder = join(dir, 'my maps', '3', '1');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, '2.png'), 'tile');
+    const res: Response = await gp.serveDiskTile(url(join(folder, '2.png')));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('image/png');
+    expect(await res.text()).toBe('tile');
+    expect((await gp.serveDiskTile(url(join(folder, '3.png')))).status).toBe(404);
+  });
+
+  it('serves nothing else on the disk', async () => {
+    writeFileSync(join(dir, 'secret.png'), 'x');
+    for (const path of [
+      url(join(dir, 'secret.png')), url(join(dir, 'data.bin')), url(join(dir, '3', '1', '2.txt')),
+      '/cleo-disk/C:/a/3/1/../secret.png', '/cleo-disk/C:/a/3/1/%2e%2e/%2e%2e/x.png', '/cleo-disk/C:/a%2F3/1/2/x.png',
+      '/cleo-disk//server/share/3/1/2.png', '/cleo-disk/C:/a%00/3/1/2.png', '/cleo-disk/', '/index.html',
+      // A backslash is part of a name off Windows, so it reaches no other folder there.
+      ...(process.platform === 'win32' ? ['/cleo-disk/C:/a%5C..%5C/3/1/2.png', '/cleo-disk/%5C%5Cserver/share/3/1/2.png'] : []),
+    ]) expect([path, (await gp.serveDiskTile(path)).status]).toEqual([path, 403]);
+    // A path through a parent folder is the numbered tile it leads to, and never anything else.
+    expect(gp.diskTile('/cleo-disk/C:/a/../3/1/2.png').file.replace(/\\/g, '/')).toMatch(/C:\/3\/1\/2\.png$/);
+  });
+});

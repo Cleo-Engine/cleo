@@ -284,6 +284,27 @@ cropEnabled: boolean;  cropMin: [x, y, z];  cropMax: [x, y, z]
 get splatCount / loadedSplats: number
 ```
 
+### MapTilesNode — `'mapTiles'`
+
+A real place: satellite or aerial pictures of the ground laid on its relief, up to 50 km round a latitude and longitude,
+read from map sources as the camera needs them. The origin is the place: east +X, up +Y, north -Z, in metres. Part of the
+**Map tiles** feature. See [Map tiles](../studio/map-tiles.md).
+
+```ts
+latitude: number;  longitude: number            // degrees
+onGround: boolean = true;  height: number = 0   // off the ground: what the origin stands for, metres above sea level
+radius: number = 10000                          // metres, 50000 at most
+imagery: MapImageryName;  overlay: MapImageryName;  overlayOpacity: number = 1    // map source ids, '' for none
+date: string = ''                               // YYYY-MM-DD or a timestamp, for sources that keep a day; '' for yesterday
+terrain: MapTerrainName;  exaggeration: number = 1
+colours: 'exact' | 'scene';  brightness: number = 1;  relief: number = 0
+detail: number = 1;  maxZoom: number = 20;  memoryBudget: number = 256;  showCredits: boolean = true
+get drawnTiles / pendingTiles: number;  get problem: string | null;  get credits: { text, url }[]
+toScene(latitude, longitude, height?): vec3 | null       // on the ground without a height
+toMap(point): { latitude, longitude, height } | null
+heightAt(latitude, longitude): number | null             // metres above sea level
+```
+
 ### VolumeScanNode — `'volumeScan'`
 
 A 3D scan (a CT, an MRI, any grid of values) from a volume scan asset (`.volumescan`), with its labels, read slab by

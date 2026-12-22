@@ -13,10 +13,13 @@
 // stretches of data.bin or of the packs it lies in (a long video is cut across several packs), which is how a <video>
 // plays it, seeking as it goes; `data.bin?slice=<offset>-<length>&type=<mime>` is the older form, one stretch of
 // data.bin. Every other file goes through net.fetch, which knows each file's type.
+//
+// Map tiles kept in a folder of this computer, outside the application's own, are served as `cleo-disk/<path>`: a page
+// may not read file:// itself. Only pictures numbered as map tiles are (…/<n>/<n>/<n>.png), nothing else on the disk.
 
 const fs = require('fs');
 const path = require('path');
-const { pathToFileURL } = require('url');
+const { fileURLToPath, pathToFileURL } = require('url');
 
 const SCHEME = 'app';
 const ISOLATION_HEADERS = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' };
@@ -220,10 +223,42 @@ async function serveDataBin(file, rangeHeader, slice = null) {
   return new Response(fileStream(file, base + start, length), { status: range ? 206 : 200, headers });
 }
 
+/** A map tile's file: its last three names are numbers (zoom, column and row, in whatever order the folder has them). */
+const DISK_TILE = /^\/cleo-disk(\/[^/].*\/\d{1,2}\/\d{1,8}\/\d{1,8}\.(png|jpe?g|webp))$/i;
+const PICTURE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+
+/**
+ * The map tile on this computer an app:// path names (`/cleo-disk/D:/tiles/3/1/2.png`): `{ file, type }`, or null for
+ * anything that is not one, or is on another computer. A `..` only leads to another folder of
+ * numbered tiles.
+ */
+function diskTile(pathname) {
+  const m = DISK_TILE.exec(pathname || '');
+  if (!m) return null;
+  let file;
+  // Refuses an encoded slash; on Windows, a path without a drive too.
+  try { file = fileURLToPath('file://' + m[1]); } catch { return null; }
+  if (file.includes('\0') || /^[\\/]{2}/.test(file) || file !== path.normalize(file) || !path.isAbsolute(file)) return null;
+  return { file, type: PICTURE_TYPES[m[2].toLowerCase()] };
+}
+
+/** The answer to a `cleo-disk/` request: the tile, or a 404 for one the folder does not have. */
+async function serveDiskTile(pathname) {
+  const tile = diskTile(pathname);
+  if (!tile) return new Response('Forbidden', { status: 403, headers: ISOLATION_HEADERS });
+  try {
+    const bytes = await fs.promises.readFile(tile.file);
+    return new Response(bytes, { status: 200, headers: { 'Content-Type': tile.type, 'Content-Length': String(bytes.length), ...ISOLATION_HEADERS } });
+  } catch {
+    return new Response('Not found', { status: 404, headers: ISOLATION_HEADERS });
+  }
+}
+
 /** Serve the application folder `root` over app://app. Call once app is ready. */
 function serveApp({ protocol, net }, root) {
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/cleo-disk/')) return serveDiskTile(url.pathname);
     const file = resolveAppPath(root, url.pathname);
     if (!file) return new Response('Forbidden', { status: 403, headers: ISOLATION_HEADERS });
     let rel = '';
@@ -247,4 +282,4 @@ function serveApp({ protocol, net }, root) {
   });
 }
 
-module.exports = { SCHEME, ISOLATION_HEADERS, registerAppScheme, parseRange, parseSlice, parseParts, resolveAppPath, dataBinPath, dataFilePath, serveDataBin, serveParts, serveApp };
+module.exports = { SCHEME, ISOLATION_HEADERS, registerAppScheme, parseRange, parseSlice, parseParts, resolveAppPath, dataBinPath, dataFilePath, serveDataBin, serveParts, diskTile, serveDiskTile, serveApp };

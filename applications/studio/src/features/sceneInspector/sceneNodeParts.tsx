@@ -4,7 +4,7 @@ import { useCleoEngine } from '../EngineContext'
 import { SkyIcon } from '../nodeInspector/sectionIcons'
 import {
   CameraIcon, WideCameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon, NavMeshIcon, ModelIcon, InstancedModelIcon, LightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, ListenerIcon, FootstepsIcon, FaceIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon, SkyboxIcon, SkyLightIcon, CloudsIcon, WindIcon, WeatherIcon,
-  SpriteIcon, AnimatedSpriteIcon, TilemapIcon, LandscapeIcon, VisibleIcon, HiddenIcon, SoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, FluidVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, WheelIcon, JointIcon, DataBindingIcon, ElementModelIcon, PointCloudIcon, SplatsIcon, VolumeScanIcon, VideoIcon,
+  SpriteIcon, AnimatedSpriteIcon, TilemapIcon, LandscapeIcon, VisibleIcon, HiddenIcon, SoundIcon, DecalIcon, ParticlesIcon, SpriteEffectIcon, ForceFieldIcon, WaterVolumeIcon, FluidVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, WheelIcon, JointIcon, DataBindingIcon, ElementModelIcon, PointCloudIcon, SplatsIcon, VolumeScanIcon, MapTilesIcon, VideoIcon,
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, Shape2DIcon, LineIcon, TrailIcon, ColliderIcon, TriggerIcon, StartPointIcon,
   TemplateIcon, EmptyIcon, GroupIcon, SceneRootIcon,
 } from './nodeIcons'
@@ -35,7 +35,7 @@ const TYPE_ICONS: Record<string, () => JSX.Element> = {
   landscape: LandscapeIcon,
   // One glyph for both modes: the tree shows what a node IS, and ambient vs spatial is a property of it.
   sound: SoundIcon, reverbZone: ReverbZoneIcon, listener: ListenerIcon, footsteps: FootstepsIcon, face: FaceIcon, music: MusicIcon, dialogue: DialogueIcon,
-  particleSystem: ParticlesIcon, spriteEffect: SpriteEffectIcon, forceField: ForceFieldIcon, cloth: ClothIcon, vehicle: VehicleIcon, wheel: WheelIcon, joint: JointIcon, dataBinding: DataBindingIcon, elementModel: ElementModelIcon, pointCloud: PointCloudIcon, splats: SplatsIcon, volumeScan: VolumeScanIcon, video: VideoIcon, waterVolume: WaterVolumeIcon, fluidVolume: FluidVolumeIcon, occlusionVolume: OcclusionVolumeIcon,
+  particleSystem: ParticlesIcon, spriteEffect: SpriteEffectIcon, forceField: ForceFieldIcon, cloth: ClothIcon, vehicle: VehicleIcon, wheel: WheelIcon, joint: JointIcon, dataBinding: DataBindingIcon, elementModel: ElementModelIcon, pointCloud: PointCloudIcon, splats: SplatsIcon, volumeScan: VolumeScanIcon, mapTiles: MapTilesIcon, video: VideoIcon, waterVolume: WaterVolumeIcon, fluidVolume: FluidVolumeIcon, occlusionVolume: OcclusionVolumeIcon,
   sequence: SequenceIcon,
   camera2D: Camera2DIcon, room2D: Room2DIcon, parallaxLayer: ParallaxLayerIcon,
   characterBody2D: CharacterBody2DIcon, body2D: Collider2DIcon, lightOccluder2D: LightOccluder2DIcon, shape2D: Shape2DIcon, line: LineIcon, trail: TrailIcon,

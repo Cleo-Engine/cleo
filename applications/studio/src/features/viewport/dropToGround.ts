@@ -3,7 +3,7 @@ import { subtreeBounds } from './frameNode'
 import { surfaceAlong } from './snapping'
 
 // End: drop the selection onto what is under it. Each node is lowered (or raised, when it is sunk into the ground) so
-// the bottom of its bounds rests on the first surface straight below its bounds: a mesh of the scene or a landscape.
+// the bottom of its bounds rests on the first surface straight below its bounds: a mesh of the scene, a landscape or a map.
 // The selection itself, the Studio's own nodes and anything not drawn are never a surface.
 
 /** Where a ray straight down from `origin` first meets a surface, as a world height, or null. */

@@ -1,5 +1,5 @@
 import { Node, type DrawnShape2DNode, type LineNode, type TrailNode, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, PhysicalCameraNode, WideCameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, SpriteEffectNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, FaceNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, StartPointNode, InstancedModelNode, JointNode, DataBindingNode, ElementModelNode, PointCloudNode, SplatNode, ModelNode } from 'cleo'
-import type { VolumeScanNode, VideoNode } from 'cleo'
+import type { VolumeScanNode, MapTilesNode, VideoNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
 import MorphsSlot from '../../morphs/MorphsSlot'
@@ -36,6 +36,7 @@ import ClothEditor from './ClothEditor'
 import { VehicleEditor, WheelEditor } from './VehicleEditor'
 import { JointEditor } from '../physicsEditors/JointEditor'
 import { DataBindingEditor } from '../../data/DataBindingEditor'
+import { MapTilesEditor } from '../../mapTiles/MapTilesEditor'
 import { ElementModelEditor } from '../../elements/ElementModelEditor'
 import { PointCloudEditor } from '../../scans/PointCloudEditor'
 import { SplatEditor } from '../../scans/SplatEditor'
@@ -180,6 +181,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'pointCloud' && <PointCloudEditor key={props.node.id} node={props.node as PointCloudNode} /> }
           { props.node.nodeType === 'splats' && <SplatEditor key={props.node.id} node={props.node as SplatNode} /> }
           { props.node.nodeType === 'volumeScan' && <VolumeScanEditor key={props.node.id} node={props.node as VolumeScanNode} /> }
+          { props.node.nodeType === 'mapTiles' && <MapTilesEditor key={props.node.id} node={props.node as MapTilesNode} /> }
           { props.node.nodeType === 'video' && <VideoEditor key={props.node.id} node={props.node as VideoNode} /> }
           { props.node.nodeType === 'waterVolume' && <WaterVolumeEditor key={props.node.id} node={props.node as WaterVolumeNode} /> }
           { props.node.nodeType === 'occlusionVolume' && <OcclusionVolumeEditor key={props.node.id} node={props.node as OcclusionVolumeNode} /> }

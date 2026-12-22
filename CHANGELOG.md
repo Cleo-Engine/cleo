@@ -12,6 +12,15 @@ Sections written before that are generated commit lists.
 
 ### Features
 
+- **Map Tiles: a real place in the scene.** A new node in Add ▸ Data puts satellite or aerial pictures on their relief,
+  up to 50 km round a latitude and longitude, east along +X and one unit a metre. Tiles are read as the camera needs
+  them. Six open sources need no key: Sentinel-2 cloudless, USGS imagery, two of NASA's by date, and two of the world's
+  heights. A project adds its own in Options ▸ Project ▸ Data ▸ Map sources: a server, a folder beside the application,
+  or a folder on the computer in a desktop application. A Data Binding can write its date, place or source, so a map
+  shows a satellite's latest pass by itself. Scripts place things by latitude and longitude (`toScene`, `toMap`,
+  `heightAt`). Its colours are exact by default, or lit with the scene. In Studio, **Surface snap**, **End** and dropped
+  assets land on it, and the viewport's camera sees to its edge. See [Map tiles](docs/studio/map-tiles.md). Player
+  contract 122.
 - **Lines and trails, in 2D and 3D.** A Line runs through points dragged in the viewport: straight or smooth, open or
   closed, its width in the scene's units or in pixels, with a gradient, dashes or a texture. A Trail leaves a ribbon
   behind the node it is under, or the surface a blade sweeps, with fourteen presets: engine, rocket, smoke, contrail,

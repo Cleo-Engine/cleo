@@ -22,7 +22,7 @@ import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../ut
 import { isEditorOwnedChange } from "../utils/editorOwned";
 import { clearStampPreview, syncStampPreview } from "../utils/tileStamps";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
-import { setRenderLayerNames, setDataSourceConfig, setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
+import { setRenderLayerNames, setDataSourceConfig, setMapSourceConfig, setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
 import type { SaveDocument, AnimationStateMachine, PreparedScene, ExtractClipOptions, Animation, Skin } from "cleo";
 import { SharedGeometry, adoptResidentMeshes, uploadSceneMeshes, parseRuntimeSceneSliced } from "cleo";
 import { keyPlayGeometry } from "../utils/playGeometryKeys";
@@ -169,12 +169,13 @@ import { stackMaterials } from "../utils/terrainAccess";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
 import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
-import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveAppName, twoDOf, dataSourcesOf, renderLayersOf } from "./options/projectSettings";
+import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveAppName, twoDOf, dataSourcesOf, mapSourcesOf, renderLayersOf } from "./options/projectSettings";
 import { apply2DGrid, reset2DGrid, sceneArtPpu, view2DContext } from "./viewport/view2D";
 import { cursorZoomContext } from "./viewport/zoomPick";
 import StudioMaterialEditorHost from "./materials/StudioMaterialEditorHost";
 import { getTilemapBrush } from "./tilemap/tilemapBrushStore";
 import { frameAll } from "./viewport/frameNode";
+import { fitViewToMaps } from "./mapTiles/mapView";
 import { inferTemplateDimension } from "../utils/templateDimension";
 import { getEditorPrefs, editorPrefsStore } from "./options/editorPrefs";
 import { setGizmoSnapSteps } from "@cleo/app-kit/gizmo/gizmoDrag";
@@ -1700,6 +1701,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   useEffect(() => { setUITheme(projectSettings.uiTheme ?? null); }, [projectSettings.uiTheme]);
   // And the live data sources (Options ▸ Project ▸ Data), which Play's Data Bindings and scripts read.
   useEffect(() => { setDataSourceConfig(dataSourcesOf(projectSettings)); }, [projectSettings.data]);
+  // And its own map sources, which a Map Tiles node on screen takes up at the next frame.
+  useEffect(() => { setMapSourceConfig(mapSourcesOf(projectSettings)); }, [projectSettings.data]);
   // And the string tables (Options ▸ Project ▸ Text), shown in UI mode's preview language, which Play starts in too.
   useEffect(() => {
     setUIStrings(projectSettings.strings ?? null);
@@ -8923,7 +8926,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         if (remembered) cameraNode.setPosition(remembered.position).setRotation(remembered.rotation);
         cameraNode.onUpdate = (delta) => {
           const inst = instanceRef.current;
-          if (inst?.scene?.activeCamera === cameraNode) stepViewCamera3D(cameraNode, delta, viewCameraPrefs(), cursorZoomContext(inst));
+          if (inst?.scene?.activeCamera !== cameraNode) return;
+          stepViewCamera3D(cameraNode, delta, viewCameraPrefs(), cursorZoomContext(inst));
+          fitViewToMaps(inst.scene, cameraNode);
         };
 
         // Orient the infinite grid onto the ground (XZ) plane for 3D, at its 3D spacing.

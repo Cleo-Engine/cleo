@@ -16,6 +16,7 @@ import type { WaterPasses } from './water';
 import type { PointCloudPasses } from './pointClouds';
 import type { SplatPasses } from './splats';
 import type { VolumeScanPasses } from './volumeScans';
+import type { MapTilesPasses } from './mapTiles';
 import type { ElementEdgePasses } from './elementEdges';
 import type { RibbonPasses } from './ribbons';
 import { TemporalHistory } from './temporalHistory';
@@ -40,6 +41,7 @@ export const RENDER_FACTORY = {
     pointClouds: 'render.pointClouds',
     splats: 'render.splats',
     volumeScans: 'render.volumeScans',
+    mapTiles: 'render.mapTiles',
     elementEdges: 'render.elementEdges',
     ribbons: 'render.ribbons',
 } as const;
@@ -95,6 +97,15 @@ export type VolumeScanSubsystem = Pick<VolumeScanPasses, 'prepare' | 'visibleNod
 
 export function createNullVolumeScans(): VolumeScanSubsystem {
     return { prepare() {}, visibleNodes: () => [], drawNodes() {}, compositeExact() {}, exactDrawn: false, viewTargets: [], beginView() {}, pendingPipelines: 0, releaseAll() {} };
+}
+
+// --- Map tiles (feature `mapTiles`) --------------------------------------------------------------------------------
+
+/** What the renderer, the forward pass and the post graph use of the map passes (render/mapTiles.ts). */
+export type MapTilesSubsystem = Pick<MapTilesPasses, 'prepare' | 'hasTiles' | 'gBufferPass' | 'forwardPass' | 'exactPass' | 'compositeExact' | 'exactDrawn' | 'viewTargets' | 'beginView' | 'pendingPipelines' | 'releaseAll'>;
+
+export function createNullMapTiles(): MapTilesSubsystem {
+    return { prepare() {}, hasTiles: false, gBufferPass() {}, forwardPass() {}, exactPass() {}, compositeExact() {}, exactDrawn: false, viewTargets: [], beginView() {}, pendingPipelines: 0, releaseAll() {} };
 }
 
 // --- Element Model edges (feature `elements`) -----------------------------------------------------------------------

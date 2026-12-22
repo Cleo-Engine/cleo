@@ -14,7 +14,7 @@ export type NodeType = 'node' | 'model' | 'instancedModel' | 'light' | 'lightPro
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D' | 'tileStamp'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'joint' | 'startPoint'
   | 'line' | 'trail' | 'shape2D'
-  | 'dataBinding' | 'elementModel' | 'pointCloud' | 'splats' | 'volumeScan' | 'video'
+  | 'dataBinding' | 'elementModel' | 'pointCloud' | 'splats' | 'volumeScan' | 'mapTiles' | 'video'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer' | 'uiGrid' | 'uiScroll' | 'uiList'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiKeyCapture' | 'uiVideo';
 

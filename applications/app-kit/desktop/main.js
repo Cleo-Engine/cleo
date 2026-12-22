@@ -7,6 +7,7 @@ const { pathToFileURL } = require('url');
 const {
   APP_INSTALLER_NSH, WEB_HEADERS, appPackageJson, appReadme, writeDesktopShell, appIdFor, isAppId, isAppVersion,
 } = require('./appTemplates');
+const { serveDiskTile } = require('./appProtocol');
 const projectFolder = require('./projectFolder');
 const controlPipe = require('./controlPipe');
 const movieFiles = require('./movieFiles');
@@ -144,7 +145,10 @@ async function exampleFromRelease(name, release = 'examples', types = EXAMPLE_TY
 function registerAppProtocol() {
   const root = editorRoot();
   protocol.handle(APP_SCHEME, async (request) => {
-    let pathname = decodeURIComponent(new URL(request.url).pathname);
+    const asked = new URL(request.url).pathname;
+    // Map tiles in a folder of this computer, for a Map Tiles node that draws them.
+    if (asked.startsWith('/cleo-disk/')) return serveDiskTile(asked);
+    let pathname = decodeURIComponent(asked);
     if (!pathname || pathname === '/') pathname = '/index.html';
     // The gallery's examples, from the release (an unpackaged run serves whatever the local build has).
     else if (app.isPackaged && pathname.startsWith('/examples/')) return isolated(await exampleFromRelease(pathname.slice('/examples/'.length)));

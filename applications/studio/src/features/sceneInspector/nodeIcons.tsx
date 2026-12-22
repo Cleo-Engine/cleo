@@ -303,6 +303,15 @@ export const PointCloudIcon = () => (
     <circle cx="10" cy="5.5" r="1" opacity="0.55" /><circle cx="14" cy="5.5" r="1" opacity="0.55" />
   </S>
 );
+/** Map Tiles: a square of ground cut in four, with the pin of the place it is round. */
+export const MapTilesIcon = () => (
+  <S>
+    <path d="M12 9.5 3.5 14l8.5 6 8.5-6z" fill="currentColor" fillOpacity="0.25" />
+    <path d="M7.75 11.75 16.25 17M16.25 11.75 7.75 17" opacity="0.7" />
+    <path d="M12 14.5c-2.2-2.7-3.3-4.8-3.3-6.6a3.3 3.3 0 0 1 6.6 0c0 1.8-1.1 3.9-3.3 6.6z" fill="currentColor" fillOpacity="0.45" />
+  </S>
+);
+
 /** Volume Scan: a stack of slices, the scan they build up between them. */
 export const VolumeScanIcon = () => (
   <S>

@@ -25,10 +25,11 @@ import elements from "./elements/index";
 import pointClouds from "./pointClouds/index";
 import splats from "./splats/index";
 import volumeScans from "./volumeScans/index";
+import mapTiles from "./mapTiles/index";
 import video from "./video/index";
 import ribbons from "./ribbons/index";
 
 /** The feature modules, in a stable order (installDefaultFeatures puts dependencies first). */
-export const ALL_FEATURE_MODULES = [sequencer, water, cloth, decals, fluids, volumetricClouds, gi, volumetricFog, world2d, physics2d, particles, weather, instancing, landscape, ui, ai, vehicles, joints, data, elements, pointClouds, splats, volumeScans, video, ribbons];
+export const ALL_FEATURE_MODULES = [sequencer, water, cloth, decals, fluids, volumetricClouds, gi, volumetricFog, world2d, physics2d, particles, weather, instancing, landscape, ui, ai, vehicles, joints, data, elements, pointClouds, splats, volumeScans, mapTiles, video, ribbons];
 
 installDefaultFeatures(ALL_FEATURE_MODULES);

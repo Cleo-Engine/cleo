@@ -22,6 +22,7 @@ import './joints';
 import './data';
 import './pointClouds';
 import './volumeScans';
+import './mapTiles';
 import './video';
 import './elements';
 import './ui';

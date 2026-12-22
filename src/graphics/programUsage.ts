@@ -265,6 +265,7 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
         case 'pointCloud': add('pointCloud'); add('pointCloudForward'); add('pointCloudEdl'); break;
         case 'splats': add('splatDraw'); add('splatColor'); break;
         case 'volumeScan': add('volumeScan'); break;
+        case 'mapTiles': add('mapTile'); add('mapTileForward'); add('mapTileCover'); add('mapTileComposite'); break;
         case 'line': case 'trail': add('ribbon'); break;
         case 'shape2D': add('ribbon'); if (node.shape2D?.lit === true) add('ribbonLit'); break;
         // Its ghosts and its Flat with edges look draw their edges through these (render/elementEdges.ts).

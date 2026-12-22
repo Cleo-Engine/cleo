@@ -28,6 +28,7 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   pointClouds: ['pointCloud'],
   splats: ['splats'],
   volumeScans: ['volumeScan'],
+  mapTiles: ['mapTiles'],
   elements: ['boundElementModel'],
   ai: ['navMesh'],
   ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList', 'uiPanel', 'uiText', 'uiImage', 'uiButton',

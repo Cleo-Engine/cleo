@@ -109,6 +109,16 @@ export class ViewProjection {
         return this.clipProjection(this._rasterProjScratch);
     }
 
+    /**
+     * The rasterization projection the opaque scene was drawn with this frame, its jitter in it, whatever has been drawn
+     * since: for geometry drawn again against the depth it left itself. The same arithmetic as {@link rasterProjection},
+     * so the two agree to the last bit.
+     */
+    public sceneProjection(projection: mat4): mat4 {
+        mat4.multiply(this._rasterProjScratch, this.jitterMatrix, projection);
+        return this.clipProjection(this._rasterProjScratch);
+    }
+
     private readonly _rasterProjScratch: mat4 = mat4.create();
 
     /**

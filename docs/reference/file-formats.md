@@ -324,7 +324,10 @@ header (without the part table) and each part as a chunk of its own, stored as i
 before a scene: a node asks for its asset's parts one at a time while the scene runs, each a range read of data.bin.
 They belong to the `pointClouds` and `splats` features, chunks of their own. Player contract 95; a Gaussian Splats
 node's `splatBudget` and `detail`, and the splat payload's tree of detail levels (version 2), contract 97. Volume scans
-(the `volumeScans` feature, its payload a `volumeScan` among the manifest's `scans`), contract 98. Contract 99
+(the `volumeScans` feature, its payload a `volumeScan` among the manifest's `scans`), contract 98. A Map Tiles node
+(`mapTiles`, the `mapTiles` feature) saves its place, its look and the ids of the map sources it draws; the project's own
+sources are `config.data.maps`, each `{ id, name, url, holds, heights, tileSize, minZoom, maxZoom, rows, bounds,
+attribution, attributionUrl }`, and no tile is ever packed. Contract 122. Contract 99
 added fields for reading a node's content from a URL (`contentSource`, `contentUrl`, `contentAuth`,
 `showWhileStreaming`, `contentUp`, `contentCentre`); they are retired: read and ignored, and never written. Content
 from an address comes from a Data Binding under the node, at run time only, and saves nothing on the node. A Volume

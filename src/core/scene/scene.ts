@@ -18,6 +18,7 @@ import type { InstancedModelNode } from "./nodes/instancedModelNode";
 import type { PointCloudNode } from "./nodes/pointCloudNode";
 import type { SplatNode } from "./nodes/splatNode";
 import type { VolumeScanNode } from "./nodes/volumeScanNode";
+import type { MapTilesNode } from "./nodes/mapTilesNode";
 import type { TilemapNode } from "./nodes/tilemapNode";
 import { LightNode } from "./nodes/lightNode";
 import { LightProbeNode } from "./nodes/lightProbeNode";
@@ -301,6 +302,7 @@ export class Scene {
     private _pointClouds: Set<PointCloudNode> = new Set();
     private _splatNodes: Set<SplatNode> = new Set();
     private _volumeScanNodes: Set<VolumeScanNode> = new Set();
+    private _mapTilesNodes: Set<MapTilesNode> = new Set();
     private _tilemaps: Set<TilemapNode> = new Set();
     private _lodGroups: Set<LodGroupNode> = new Set();
     private _drawDistanceNodes: Set<Node> = new Set();
@@ -655,6 +657,7 @@ export class Scene {
                         (node as PointCloudNode | SplatNode).stream.dispose();
                         break;
                     case 'volumeScan': (node as VolumeScanNode).releaseStreams(); break;
+                    case 'mapTiles': (node as MapTilesNode).releaseStreams(); break;
                 }
             } catch (error) { Logger.error(error); }
         }
@@ -1485,6 +1488,7 @@ export class Scene {
         this._pointClouds = new Set();
         this._splatNodes = new Set();
         this._volumeScanNodes = new Set();
+        this._mapTilesNodes = new Set();
         this._tilemaps = new Set();
         this._lodGroups = new Set();
         this._drawDistanceNodes = new Set();
@@ -1556,6 +1560,7 @@ export class Scene {
             if (kinds === 0 && node.nodeType === 'pointCloud') this._pointClouds.add(node as PointCloudNode);
             if (kinds === 0 && node.nodeType === 'splats') this._splatNodes.add(node as SplatNode);
             if (kinds === 0 && node.nodeType === 'volumeScan') this._volumeScanNodes.add(node as VolumeScanNode);
+            if (kinds === 0 && node.nodeType === 'mapTiles') this._mapTilesNodes.add(node as MapTilesNode);
             if (kinds === 0 && !node.socketAttachment && !(node.drawDistance > 0)) continue;
             if (kinds & K.LIGHT)
                 this._lights.add(node as LightNode);
@@ -2084,6 +2089,13 @@ export class Scene {
         if (this._dirty)
             this._breadthFirstTraversal();
         return this._volumeScanNodes;
+    }
+
+    /** Every Map Tiles node ({@link MapTilesNode}) in the scene. */
+    public get mapTilesNodes(): Set<MapTilesNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._mapTilesNodes;
     }
 
     /** Every {@link SequenceNode} in the scene. */

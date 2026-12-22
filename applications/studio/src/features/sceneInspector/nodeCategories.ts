@@ -30,7 +30,7 @@ export const NODE_CATEGORY: Record<NodeType, IconCategory> = {
   model: 'geometry', instancedModel: 'geometry', lodGroup: 'geometry', elementModel: 'geometry', line: 'geometry',
   // Scans: drawn things, as an Element Model is, whatever palette group adds them
   pointCloud: 'geometry', splats: 'geometry',
-  volumeScan: 'geometry',
+  volumeScan: 'geometry', mapTiles: 'geometry',
   // Effects
   decal: 'effects', particleSystem: 'effects', spriteEffect: 'effects', forceField: 'effects', trail: 'effects',
   // Physics

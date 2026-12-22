@@ -114,6 +114,10 @@ export type PropertyPath = string & { readonly __pick?: "propertyPath" };
 export type BusName = string & { readonly __pick?: "bus" };
 /** @experimental One of the project's videos, by id: what `playCutscene` and a Video node's `videoId` take. */
 export type VideoName = string & { readonly __pick?: "video" };
+/** @experimental A map source of pictures, by id (an open one, or one of the project's): a Map Tiles node's `imagery` or `overlay`. */
+export type MapImageryName = string & { readonly __pick?: "mapImagery" };
+/** @experimental A map source of heights, by id: a Map Tiles node's `terrain`. */
+export type MapTerrainName = string & { readonly __pick?: "mapTerrain" };
 /**
  * The trigger names a project's animators declare, one key each. Empty here, so a trigger is any string;
  * Studio augments it for a project's scripts (a generated `.cleo/types/project.d.ts`), which turns
@@ -174,6 +178,10 @@ export const PropertyPath: PropertyToken = propertyToken({ kind: 'name', name: '
 export const BusName: PropertyToken = propertyToken({ kind: 'name', name: 'bus' });
 /** @experimental A video asset's id (the declaration token for {@link VideoName}). */
 export const VideoName: PropertyToken = propertyToken({ kind: 'name', name: 'video' });
+/** @experimental A map source of pictures' id (the declaration token for {@link MapImageryName}). */
+export const MapImageryName: PropertyToken = propertyToken({ kind: 'name', name: 'mapImagery' });
+/** @experimental A map source of heights' id (the declaration token for {@link MapTerrainName}). */
+export const MapTerrainName: PropertyToken = propertyToken({ kind: 'name', name: 'mapTerrain' });
 /** An animator trigger name (the declaration token for {@link TriggerName}). */
 export const TriggerName: PropertyToken = propertyToken({ kind: 'name', name: 'trigger' });
 /** An input action name (the declaration token for {@link ActionName}). */

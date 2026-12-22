@@ -107,6 +107,23 @@ describe('frameKeepingView (View ▸ Frame Selected)', () => {
     expect(d).toBeCloseTo((Math.sqrt(3) / Math.sin(Math.PI / 6)) * 1.15, 3)
   })
 
+  it('keeps the middle of something bigger than its Far in sight, a map kilometres across', () => {
+    const { node, scene } = orthoCamera([30, 0, 0], [0, 5, 0])
+    node.camera.type = 'perspective'
+    const away = (half: number) => {
+      for (const frame of [() => frameKeepingView(node, boxNode([-half, 0, -half], [half, 0, half])), () => frameNode(node, boxNode([-half, 0, -half], [half, 0, half]))]) {
+        frame()
+        scene.root.updateTransforms(null)
+        expect(Math.hypot(...node.worldPosition)).toBeLessThanOrEqual(10000)
+      }
+      return Math.hypot(...node.worldPosition)
+    }
+    expect(away(50000)).toBeCloseTo(5000, 3)
+    expect(away(10000)).toBeCloseTo(5000, 3)
+    // What fits before the Far is framed whole, as ever.
+    expect(away(1000)).toBeCloseTo((Math.SQRT2 * 1000 / Math.sin(Math.PI / 6)) * 1.15, 1)
+  })
+
   it('slides and zooms an orthographic camera, as the agent framing does', () => {
     const { node } = orthoCamera([90, 0, 0], [0, 100, 0], { up: [0, 0, 1], detail: 100 })
     frameKeepingView(node, boxNode([4, 0, -2], [6, 2, 2]))

@@ -320,6 +320,13 @@ export const FEATURES: readonly FeatureDef[] = [
         shaderModules: wgsl('volumeScan'),
         apiNames: ['VolumeScanNode'],
     },
+    {
+        id: 'mapTiles', label: 'Map tiles', group: 'data',
+        description: 'Map Tiles nodes: a real place from satellite or aerial pictures laid on its relief, up to 50 km round it, streamed as the camera needs them.',
+        nodeTypes: ['mapTiles'],
+        shaderModules: wgsl('mapTile', 'mapTileForward', 'mapTileCover', 'mapTileComposite'),
+        apiNames: ['MapTilesNode'],
+    },
 
     // --- Platform --------------------------------------------------------------------------------------------
     {

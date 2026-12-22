@@ -45,6 +45,7 @@ The engine's own nodes use the same types for their properties: a light's colour
 | `SurfaceName` | The project's sound surfaces, by name | The surface's id (`Surfaces.get(id)`) |
 | `BusName` | The mixer's buses, by name | The bus's id (`sfx`, `music`, or one of the project's own) |
 | `VideoName` | The project's videos, by name | The video's id (`playCutscene(id)`, a Video node's `videoId`) |
+| `MapImageryName`, `MapTerrainName` | The [map sources](../studio/map-tiles.md#map-sources) of pictures, and of heights, by name | The source's id (a Map Tiles node's `imagery`, `overlay` or `terrain`) |
 | `Material` | The material picker: thumbnails, "+ New material", and a drop from the Assets panel | The Material |
 | `Texture` | A texture tile: pick, upload or drop | The Texture |
 | `Sound` | The project's sound samples | The Sound (`play()`, `stop()`) |

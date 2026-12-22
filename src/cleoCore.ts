@@ -672,7 +672,7 @@ export {
     SOUNDS_GROUP, ownedSoundsGroup,
     Color, ColorAlpha, Vec2, Vec3, Vec4, CollisionLayer, CollisionMask, RenderLayerMask,
     ClipName, SoundName, SocketName, TemplateName, NodeName, TriggerName, SpriteClipName, ActionName, SceneName, LayerName, ParamName, SliceName,
-    SurfaceName, DataSourceName, DataFieldName, PropertyPath, BusName, VideoName,
+    SurfaceName, DataSourceName, DataFieldName, PropertyPath, BusName, VideoName, MapImageryName, MapTerrainName,
 } from "./core/scripting/fieldTypes";
 export type { ProjectTriggers, ProjectActions } from "./core/scripting/fieldTypes";
 export {
@@ -689,6 +689,7 @@ export { relativeNodePath, nodeAtRelativePath, livePathOf, liveNodeAtPath } from
 // Live data's seams into the core (the feature itself is src/modules/data): the sources an application was published
 // with, and its hub.
 export { setDataSourceConfig, dataSourceConfig, onDataSourceConfig, setDataHubAccess, dataHubAccess, type DataHubAccess } from "./core/data/dataConfig";
+export { setMapSourceConfig, mapSourceConfig, mapSourceConfigVersion } from "./core/data/mapSourceConfig";
 export {
     compilePropertyPath, isTransformPath, captureVisibility, snapshotValue, type PropertyAccessor,
 } from "./core/properties/propertyPath";

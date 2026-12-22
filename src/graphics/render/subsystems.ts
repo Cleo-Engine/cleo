@@ -16,6 +16,7 @@ import type { WaterSubsystem } from './featureSubsystems';
 import type { FoliageSubsystem } from './featureSubsystems';
 import type { PointCloudSubsystem, SplatSubsystem } from './featureSubsystems';
 import type { VolumeScanSubsystem } from './featureSubsystems';
+import type { MapTilesSubsystem } from './featureSubsystems';
 import type { ElementEdgeSubsystem } from './featureSubsystems';
 import type { RibbonSubsystem } from './featureSubsystems';
 import type { TransparentFogPasses } from './transparentFog';
@@ -61,6 +62,8 @@ export interface RenderSubsystems {
     readonly splats: SplatSubsystem;
     /** Volume Scans' scans (render/volumeScans.ts), or the stand-in. */
     readonly volumeScans: VolumeScanSubsystem;
+    /** Map Tiles nodes' ground (render/mapTiles.ts), or the stand-in. */
+    readonly mapTiles: MapTilesSubsystem;
     /** Element Models' edges (render/elementEdges.ts), or the stand-in. */
     readonly elementEdges: ElementEdgeSubsystem;
     /** Lines, trails and 2D shapes (render/ribbons.ts), or the stand-in. */

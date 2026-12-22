@@ -48,6 +48,7 @@ const FEATURE_ROOTS: Record<string, string[]> = {
   // hundred bytes.
   splats: ['src/core/scene/nodes/splatNode.ts', 'src/graphics/render/splats.ts', 'src/splats/stream.ts', 'src/splats/sorter.ts'],
   volumeScans: ['src/core/scene/nodes/volumeScanNode.ts', 'src/graphics/render/volumeScans.ts', 'src/volumeScans/stream.ts', 'src/volumeScans/pick.ts'],
+  mapTiles: ['src/core/scene/nodes/mapTilesNode.ts', 'src/graphics/render/mapTiles.ts', 'src/mapTiles/content.ts', 'src/mapTiles/loader.ts'],
   // The players and the cutscene, and the mixer route a video's sound takes; only where a video plays from
   // (src/core/assets/videoSources.ts, a leaf the renderer reads too) is core.
   video: ['src/core/scene/nodes/videoNode.ts', 'src/core/scene/nodes/ui/uiVideo.ts', 'src/video/playback.ts', 'src/video/cutscene.ts', 'src/audio/mediaAudio.ts'],

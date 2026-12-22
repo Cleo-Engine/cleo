@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { DataBindingNode, Node, Scene, dataHub, setDataSourceConfig } from 'cleo'
-import { dataSourcesOf, parseProjectSettings, projectSettingsConfig } from '../src/features/options/projectSettings'
+import { DataBindingNode, MapTilesNode, Node, OPEN_MAP_SOURCES, Scene, dataHub, setDataSourceConfig, setMapSourceConfig } from 'cleo'
+import { dataSourcesOf, mapSourcesOf, parseProjectSettings, projectSettingsConfig } from '../src/features/options/projectSettings'
+import { mapAddressProblem } from '../src/features/options/MapSourcesSection'
 import { pickChoices, type PickContext } from '../src/features/nodeInspector/scriptEditor/pickSources'
 
 // Live data in Studio: the project's data sources (Options ▸ Project ▸ Data) as they are kept and published, and what a
@@ -81,5 +82,40 @@ describe('a Data Binding\'s pickers', () => {
     binding.target = 'match'
     binding.matchRootId = floor.id
     expect(pickChoices('propertyPath', binding, ctx([])).map(c => c.value)).toContain('variables.level.value')
+  })
+})
+
+describe('the project\'s own map sources', () => {
+  it('are kept and published beside the data sources, or without any', () => {
+    const maps = [{ id: 'm', name: 'Survey', url: 'tiles/{z}/{x}/{y}.png', maxZoom: 20 }]
+    const s = parseProjectSettings({ data: { sources: [], maps: [...maps, { id: 'm', name: 'Again' }, { id: 'n' }, null] } })
+    expect(mapSourcesOf(s)).toEqual(maps)
+    expect(projectSettingsConfig(s).data).toEqual({ maps })
+    const both = parseProjectSettings({ data: { sources: [{ id: 'a', name: 'Sensors', fields: [] }], maps } })
+    expect(projectSettingsConfig(both).data).toEqual({ sources: [{ id: 'a', name: 'Sensors', fields: [] }], maps })
+    expect(mapSourcesOf(parseProjectSettings({ data: { sources: [] } }))).toEqual([])
+    expect(projectSettingsConfig(parseProjectSettings({ data: { sources: [] } })).data).toBeUndefined()
+  })
+
+  it('are offered after the open ones, pictures and heights apart', () => {
+    setMapSourceConfig([{ id: 'm', name: 'Survey', url: 'x' }, { id: 'h', name: 'Survey heights', url: 'x', holds: 'terrain' }])
+    const ctx: PickContext = { sceneRoot: null, rigs: [], animations: [], templates: [] }
+    const node = new MapTilesNode('Map')
+    const pictures = pickChoices('mapImagery', node, ctx), heights = pickChoices('mapTerrain', node, ctx)
+    setMapSourceConfig([])
+    expect(pictures.at(-1)).toEqual({ value: 'm', label: 'Survey', group: 'This project' })
+    expect(heights.at(-1)).toEqual({ value: 'h', label: 'Survey heights', group: 'This project' })
+    expect(pictures.length + heights.length).toBe(OPEN_MAP_SOURCES.length + 2)
+    // What a new node draws is among them.
+    expect(pictures.map(c => c.value)).toContain(node.imagery)
+    expect(heights.map(c => c.value)).toContain(node.terrain)
+  })
+
+  it('say what an address lacks', () => {
+    expect(mapAddressProblem('https://t/{z}/{x}/{y}.png')).toBeNull()
+    expect(mapAddressProblem('tiles/{z}/{x}/{-y}.png')).toBeNull()
+    expect(mapAddressProblem('')).toMatch(/missing/)
+    expect(mapAddressProblem('https://t/{z}/{x}.png')).toMatch(/\{y\}/)
+    expect(mapAddressProblem('D:\\tiles\\{z}\\{x}\\{y}.png')).toMatch(/desktop application/)
   })
 })

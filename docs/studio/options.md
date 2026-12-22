@@ -450,6 +450,28 @@ carry them. Data Binding nodes write them into the scene, and scripts read them 
 reading** lists the values it carries as fields. **Record** keeps every message that arrives until **Stop**, to play
 back with **Use recording**: a twin that runs without its live feed.
 
+The page also holds the project's own map sources, which [Map Tiles](map-tiles.md#map-sources) nodes read their tiles
+from beside the open ones every project has:
+
+- **Map sources** — the project's: pick one to edit it, **+** makes a new one.
+- **Map source** — the one picked:
+- **Map name** — what nodes list it as.
+- **Tile address** — a server, a path beside the application or a folder on this computer, with `{z}`, `{x}` and `{y}`
+  where a tile's zoom, column and row go, and `{date}` for the node's Date.
+- **Holds** — Pictures, or Heights.
+- **Heights as** — how a height tile's colours are metres: Terrarium or Terrain-RGB.
+- **Tile size** — a tile's side, 256 or 512 pixels.
+- **First zoom** — the coarsest zoom it has.
+- **Last zoom** — the finest zoom it has.
+- **Rows from** — North (XYZ, the usual) or South (TMS).
+- **Covers** — the world, or a part of it, whose edges follow: nothing is asked for outside.
+- **West** — the part's west edge, in degrees.
+- **South** — its south edge.
+- **East** — its east edge.
+- **North** — its north edge.
+- **Credit** — who the tiles are by, shown on screen with the map.
+- **Credit link** — the page the credit opens.
+
 ### Input
 
 The action map editor; see [Input](input.md). While this page is open the viewport previews the

@@ -70,7 +70,8 @@ import { createNullClouds, createNullDecals, createNullFluids, createNullFog, cr
 import type { PointCloudPasses } from './render/pointClouds';
 import type { SplatPasses } from './render/splats';
 import type { VolumeScanPasses } from './render/volumeScans';
-import { createNullVolumeScans, createNullElementEdges, createNullRibbons } from './render/featureSubsystems';
+import type { MapTilesPasses } from './render/mapTiles';
+import { createNullVolumeScans, createNullMapTiles, createNullElementEdges, createNullRibbons } from './render/featureSubsystems';
 import type { ElementEdgePasses } from './render/elementEdges';
 import type { RibbonPasses } from './render/ribbons';
 import type { CloudSubsystem, DecalSubsystem, FluidSubsystem, FogSubsystem, FoliageSubsystem, GiSubsystem, ParticleSubsystem } from './render/featureSubsystems';
@@ -713,6 +714,17 @@ export class Renderer {
                 get movieActive() { return renderer._movie.active; },
             }, this._view, this._targets, this._passes, this._projection, this._fullscreen, this._subsystems)
                 ?? createNullVolumeScans(),
+            mapTiles: featureFactory<(...a: ConstructorParameters<typeof MapTilesPasses>) => MapTilesPasses>(RENDER_FACTORY.mapTiles)?.({
+                get renderHeight() { return renderer._renderHeight; },
+                get renderWidth() { return renderer._renderWidth; },
+                get deferred() { return renderer._deferred; },
+                get thumbnailMode() { return renderer._thumbnailMode; },
+                get deferPipelines() { return renderer._pipelines.deferring; },
+                get movieActive() { return renderer._movie.active; },
+                get canvasParent() { return renderer._canvas.parentElement; },
+                cameraMoved: () => renderer._temporal.cameraMoved(),
+            }, this._view, this._targets, this._passes, this._bindGroups, this._projection, this._fullscreen, this._subsystems)
+                ?? createNullMapTiles(),
             elementEdges: featureFactory<(...a: ConstructorParameters<typeof ElementEdgePasses>) => ElementEdgePasses>(RENDER_FACTORY.elementEdges)?.({
                 get renderHeight() { return renderer._renderHeight; },
                 get renderWidth() { return renderer._renderWidth; },
@@ -1165,7 +1177,7 @@ export class Renderer {
                 // Programs compiling in the background while a stand-in draws (a particle variant) count too.
                 building: () => this._pipelines.pendingBuilds + pendingCustomCompiles() + this._programs.compileQueue.pendingCount
                     + this._particlePasses.pendingPipelines + this._subsystems.pointClouds.pendingPipelines
-                    + this._subsystems.splats.pendingPipelines > 0 || this._pipelines.warming,
+                    + this._subsystems.splats.pendingPipelines + this._subsystems.mapTiles.pendingPipelines > 0 || this._pipelines.warming,
                 counts: () => shaderActivity.counts(),
                 warm: () => shaderActivity.snapshot().warm,
             }, sweep, { onProgress: options.onProgress, signal: options.signal, timeoutMs: options.timeoutMs });
@@ -1178,7 +1190,8 @@ export class Renderer {
         if (sweep.rendered > 0) this.invalidateTemporalHistory();
         if (options.warmup?.count) this.snapExposure();
         const remaining = this._pipelines.pendingBuilds + pendingCustomCompiles() + this._programs.compileQueue.pendingCount
-            + this._particlePasses.pendingPipelines + this._subsystems.pointClouds.pendingPipelines + this._subsystems.splats.pendingPipelines;
+            + this._particlePasses.pendingPipelines + this._subsystems.pointClouds.pendingPipelines + this._subsystems.splats.pendingPipelines
+            + this._subsystems.mapTiles.pendingPipelines;
         const seconds = (performance.now() - t0) / 1000; // wall-clock: as above
         this._reportShaders(t0, seconds, result, remaining, sweep, customs.length, options.warmup?.count ?? 0);
         return { built: result.built, remaining, frames: sweep.rendered, timedOut: result.timedOut, seconds,
@@ -1503,6 +1516,7 @@ export class Renderer {
         this._subsystems.pointClouds.prepare(scene);
         this._subsystems.splats.prepare(scene);
         this._subsystems.volumeScans.prepare(scene);
+        this._subsystems.mapTiles.prepare(scene);
         this._subsystems.ribbons.prepare(scene);
         this._passes.endScope();
         this._stats.checkGLErrors('framePrologue');
@@ -1551,6 +1565,7 @@ export class Renderer {
 
             if (this._deferred) this._renderDeferred(scene, shadowLight);
             else this._renderForward(scene, shadowLight);
+            this._subsystems.mapTiles.exactPass();
             this._stats.checkGLErrors('scene');
 
             // Apply post processing
@@ -1719,6 +1734,7 @@ export class Renderer {
         this._subsystems.pointClouds.releaseAll();
         this._subsystems.splats.releaseAll();
         this._subsystems.volumeScans.releaseAll();
+        this._subsystems.mapTiles.releaseAll();
         this._subsystems.elementEdges.releaseAll();
         this._subsystems.ribbons.releaseAll();
         this._outputs.releaseAll();
@@ -1846,9 +1862,14 @@ export class Renderer {
             if (this._passes.beginPass('pointClouds.edl')) points.edlPass();
             this._stats.checkGLErrors('pointClouds');
         }
+        // 1''. Maps' ground, likewise (render/mapTiles.ts): lit with everything else below.
+        if (this._subsystems.mapTiles.hasTiles && this._passes.beginPass('mapTiles')) {
+            this._subsystems.mapTiles.gBufferPass();
+            this._stats.checkGLErrors('mapTiles');
+        }
         // BOTH counters, not just `objects`: instanced foliage bumps only `instances`, and a landscape
         // whose only deferred geometry is grass would otherwise lose its AO.
-        const gBufferHasGeometry = frameStats.objects > 0 || frameStats.instances > 0 || frameStats.pointsDrawn > 0;
+        const gBufferHasGeometry = frameStats.objects > 0 || frameStats.instances > 0 || frameStats.pointsDrawn > 0 || frameStats.mapTilesDrawn > 0;
         // 1a. Surface decals, resolved into the G-buffer before anything reads it — SSIL occludes the
         // decal's normal and the lighting pass shades its albedo like the surface's own.
         if (this._decals.surfaceDecals.length > 0 && gBufferHasGeometry && this._passes.beginPass('decals')) {
@@ -2504,6 +2525,7 @@ export class Renderer {
         this._setPreviewMatrices(camera);
         this._subsystems.splats.beginView();
         this._subsystems.volumeScans.beginView();
+        this._subsystems.mapTiles.beginView();
 
         // The editing view's per-pass flags, reset for this view: no camera hole, no velocity or blur, and
         // an overlay buffer this view clears on its own first draw.
@@ -2542,6 +2564,7 @@ export class Renderer {
         this._decals.decalReceiverPass(scene);
         if (this._deferred) this._renderDeferred(scene, shadowLight);
         else this._renderForward(scene, shadowLight);
+        this._subsystems.mapTiles.exactPass();
         this._applyPostProcessing(scene);
     }
 
@@ -2627,6 +2650,7 @@ export class Renderer {
                     this._setPreviewMatrices(view.camera);
                     this._subsystems.splats.beginView();
                     this._subsystems.volumeScans.beginView();
+                    this._subsystems.mapTiles.beginView();
                     this._materials.updateCameraHole(scene);
                     this._foliage.preparePreview(scene);
                     this._passes.scope('lightGrid');
@@ -2757,7 +2781,7 @@ export class Renderer {
         const each = [t.scene, t.sceneDepth, t.gBuffer, t.overlay, t.refraction, this._ssil.ssaoFBO, this._ssil.ssaoBlurFBO,
             ...this._post.bloomMips, this._post.outlineMaskFBO, this._post.outlineRowsFBO, ...this._post.localExposure.targets,
             d.dBufferFBO, d.gBufferCopyFBO, d.decalReceiverFBO, d.decalExclusionFBO, this._subsurface.split, this._subsurface.temp,
-            ...s.transparentFog.targets, ...s.splats.viewTargets, ...s.volumeScans.viewTargets, ...s.elementEdges.viewTargets,
+            ...s.transparentFog.targets, ...s.splats.viewTargets, ...s.volumeScans.viewTargets, ...s.mapTiles.viewTargets, ...s.elementEdges.viewTargets,
             ...this._gi.viewTargets, ...this._frame2D.viewTargets];
         return each.filter((fbo): fbo is Framebuffer => !!fbo);
     }
@@ -3523,6 +3547,10 @@ export class Renderer {
         // NOT on `_passEnabled['overlay']`, deliberately. That switch turns off the helper DRAWS; the
         // composite is the only way anything already in the buffer reaches the screen, so gating it
         // there would make one profiler toggle silently hide the grid and the gizmos too.
+        // Maps in Exact colours, then the scans over them: each its own display-referred layer (render/mapTiles.ts).
+        if (this._subsystems.mapTiles.exactDrawn && (this._debugViews.debugView === 'final' || paneTarget) && !this._movie.active)
+            graph.addPass({ id: 'mapTiles.exact', scope: 'overlay',
+                            execute: () => this._subsystems.mapTiles.compositeExact(paneTarget) });
         // Volume Scans drawn in Exact colours: their own display-referred layer, under the chrome (render/volumeScans.ts).
         if (this._subsystems.volumeScans.exactDrawn && (this._debugViews.debugView === 'final' || paneTarget) && !this._movie.active)
             graph.addPass({ id: 'volumeScans.exact', scope: 'overlay',

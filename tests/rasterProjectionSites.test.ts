@@ -63,6 +63,9 @@ describe('the camera projection reaches every pass through one wrapper', () => {
         expect([...callers('rasterProjection').keys()].sort()).toEqual([
             // --- Before the resolve: these ARE the TAA input, and must jitter. ---
             '_drawInstancedGroup',
+            // Maps' ground (MapTilesPasses): jittered in the G-buffer, before the resolve, and again without it in the
+            // Exact layer, which is drawn after and laid over the resolved image.
+            '_drawTiles',
             // Every deferred opaque (terrain included) AND every forward model: ModelDraw.beginModel sets the
             // projection for both, so forward opaques jitter and transparents, drawn after the resolve, do not.
             'beginModel',
@@ -151,6 +154,7 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             '_drawShadowCards',       // lightSpace (sprite effects' shadow cards)
             'foliageShadowPass',      // lightSpace
             'rasterProjection',       // the wrapper's own two returns
+            'sceneProjection',        // the scene's own jitter again, after the resolve (maps' coverage mask, itself mixed over frames)
             '_renderAtmosphereFaces', // _captureProj (the sky bake and the cloud-sky bake)
             '_renderShadowCasters',   // lightSpace
             '_drawTintLayer',         // lightSpace (Translucent Shadow's tint layers)

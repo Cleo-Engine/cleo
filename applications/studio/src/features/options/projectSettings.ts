@@ -263,7 +263,8 @@ export interface ProjectSettings {
    * The application's live data sources (Options ▸ Project ▸ Data; the Live data feature, src/data in the engine):
    * where each reads its readings from and how. Published as `config.data.sources`, minus nothing secret (a token is
    * never kept here). Absent until one is made, and kept absent by the parse when the file does not say it: read it
-   * through {@link dataSourcesOf}.
+   * through {@link dataSourcesOf}. The map sources of its own that Map Tiles nodes draw are here too (`config.data.maps`,
+   * {@link mapSourcesOf}).
    */
   data?: ProjectDataSettings;
 }
@@ -272,7 +273,15 @@ export interface ProjectSettings {
 export interface ProjectDataSettings {
   /** Each source's settings, as the engine's parseDataSourceDef reads them (Studio edits them through it). */
   sources: DataSourceSettings[];
+  /** Each map source's, as the engine's parseMapSourceDef reads them. Absent until one is made. */
+  maps?: MapSourceSettings[];
 }
+
+/** A map source as kept here: the engine reads the rest of it (src/mapTiles/sources.ts). */
+export type MapSourceSettings = { id: string; name: string } & Record<string, unknown>;
+
+/** The project's own map sources (see ProjectDataSettings.maps): none until one is made. The open ones are the engine's. */
+export const mapSourcesOf = (s: { data?: ProjectDataSettings } | null | undefined): MapSourceSettings[] => s?.data?.maps ?? [];
 
 /** A data source as kept here: the engine reads the rest of it (src/data/source.ts). */
 export type DataSourceSettings = { id: string; name: string; fields: { name: string }[] } & Record<string, unknown>;
@@ -292,7 +301,15 @@ function parseDataSettings(raw: unknown): ProjectDataSettings {
     seen.add(o.id);
     sources.push({ ...o, id: o.id, name: o.name, fields: Array.isArray(o.fields) ? (o.fields as { name: string }[]).filter(f => f && typeof f.name === 'string') : [] });
   }
-  return { sources };
+  const maps: MapSourceSettings[] = [];
+  const mapIds = new Set<string>();
+  for (const m of Array.isArray((raw as any)?.maps) ? (raw as any).maps as unknown[] : []) {
+    const o = m as Record<string, unknown> | null;
+    if (!o || typeof o !== 'object' || typeof o.id !== 'string' || !o.id || typeof o.name !== 'string' || !o.name.trim() || mapIds.has(o.id)) continue;
+    mapIds.add(o.id);
+    maps.push({ ...o, id: o.id, name: o.name });
+  }
+  return { sources, ...(maps.length ? { maps } : {}) };
 }
 
 /** The project's embedding settings (see ProjectSettings.embed): off, with no page allowed, until set. */
@@ -696,7 +713,11 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
     // The string tables: the player picks the language closest to the player's own.
     ...(s.strings?.locales?.length ? { strings: s.strings } : {}),
     // The live data sources (the Live data feature): the player hands them to the engine before the first scene.
-    ...(s.data?.sources?.length ? { data: { sources: s.data.sources.map(source => ({ ...source })) } } : {}),
+    // And the project's own map sources (the Map tiles feature), which go the same way.
+    ...(s.data?.sources?.length || s.data?.maps?.length ? { data: {
+      ...(s.data.sources?.length ? { sources: s.data.sources.map(source => ({ ...source })) } : {}),
+      ...(s.data.maps?.length ? { maps: s.data.maps.map(map => ({ ...map })) } : {}),
+    } } : {}),
     // Embedding (the player's embed/bridge.ts): only in an application that allows it, so others ship none of the
     // bridge.
     ...(s.embed?.enabled ? { embed: {

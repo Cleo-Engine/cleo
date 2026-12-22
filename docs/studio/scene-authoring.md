@@ -359,6 +359,7 @@ What brings the world outside the application into it: readings from sensors, ma
 | **Point Cloud** | A scanned site or survey: pick its point cloud asset in its card, or drop the asset from the Assets panel instead. Its points stream in as the camera needs them ([Point clouds](point-clouds.md)). |
 | **Gaussian Splats** | A place or object captured from photographs: pick its splat asset in its card, or drop the asset from the Assets panel instead ([Gaussian splats](splats.md)). |
 | **Volume Scan** | A CT, MRI or other 3D scan, with its labels: pick its volume scan asset in its card, or drop the asset from the Assets panel instead ([Volume scans](volume-scans.md)). |
+| **Map Tiles** | A real place, up to 50 km round a latitude and longitude: satellite or aerial pictures on its relief, read as the camera needs them ([Map tiles](map-tiles.md)). |
 | **Model (Data Binding)** | An empty model with a Data Binding under it: a live record names the `.glb` (or template) it shows while the application runs ([Models from data](models-and-materials.md#models-from-data)). |
 | **Element Model (Data Binding)** | An empty Element Model with a Data Binding under it: a live record names the BIM model it shows while the application runs, an element file, an IFC file, a template or one of the project's Element Models ([Models from live data](elements.md#models-from-live-data)). |
 | **Skybox (Data Binding)** | A Skybox with a Data Binding under it: a live record names the panorama it shows while the application runs, a texture of the project or an image at an address ([Assets from data](data.md#assets-from-data)). **Removes any Sky Atmosphere.** |
@@ -473,7 +474,7 @@ keyboard):
 | **Delete** | Deletes the selected nodes, as one undo step. With a collision shape picked, deletes that shape instead. |
 | **H**, **Alt+H** | Hides the selection, or shows it again when all of it is hidden; Alt+H shows again everything H hid since the scene opened. |
 | **Shift+H** | Isolates the selection: only it is drawn, with the scene's lights and sky, until Shift+H again (or the chip at the top of the view, or another scene, or Play). Like H, it is Studio's view only: nothing of it is saved. |
-| **End** | Drops each selected node straight down onto what is below it: the bottom of its bounds comes to rest on the first mesh or landscape under it (or rises out of one it is sunk into). One undo step. |
+| **End** | Drops each selected node straight down onto what is below it: the bottom of its bounds comes to rest on the first mesh, landscape or map under it (or rises out of one it is sunk into). One undo step. |
 | **Home** | Frames everything in the scene, keeping the way the camera looks (View ▸ Frame All). |
 | **=**, **-**, **Alt+0** | In an orthographic view (the [2D view](tilemap-2d.md#the-2d-view), a Top or Front pane): zoom in and out a step about the pointer, and show the art 1:1. |
 | **Ctrl+1** … **Ctrl+9** | Keeps the camera's view under that digit, for this scene or template. |
@@ -547,8 +548,8 @@ letting go of the button, or Enter, keeps it.
 
 **Vertex snap:** hold **V** while moving: the node's pivot jumps onto the mesh corner nearest it on screen (within
 a short distance), so pieces meet exactly. **Surface snap** (the button beside the gizmo
-modes): dragging the Move gizmo's centre drops what it drags onto the surface under the pointer, its bottom resting
-on it. The 2D view has **Grid snap** and **Pixel snap** in its place (see [Moving things in 2D](tilemap-2d.md#moving-things-in-2d)).
+modes): dragging the Move gizmo's centre drops what it drags onto the surface under the pointer (a mesh, a landscape or a
+[map](map-tiles.md)), its bottom resting on it. The 2D view has **Grid snap** and **Pixel snap** in its place (see [Moving things in 2D](tilemap-2d.md#moving-things-in-2d)).
 
 With several nodes selected, the gizmo moves them all: by default it hangs on the last one clicked, and the others
 keep where they stand relative to it. A rotation turns them about that node, a scale scales their distances from it

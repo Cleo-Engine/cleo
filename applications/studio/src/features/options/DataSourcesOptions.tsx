@@ -10,6 +10,7 @@ import { useCleoEngine } from '../EngineContext'
 import { DeleteIcon } from '../topbarIcons'
 import { activeProjectId } from '../../utils/projectScope'
 import { dataSourcesOf, type DataSourceSettings } from './projectSettings'
+import MapSourcesSection from './MapSourcesSection'
 
 // Options ▸ Project ▸ Data: the application's live data sources (the Live data feature; docs/studio/data.md). Each says
 // where its readings come from and how a message carries them; Connect shows what arrives, Record keeps it to play
@@ -48,7 +49,7 @@ export default function DataSourcesOptions() {
   const [selectedId, setSelectedId] = useState<string | null>(sources[0]?.id ?? null)
   const selected = sources.find(s => s.id === selectedId) ?? sources[0] ?? null
 
-  const write = (next: DataSourceSettings[]) => setProjectSettings(prev => ({ ...prev, data: { sources: next } }))
+  const write = (next: DataSourceSettings[]) => setProjectSettings(prev => ({ ...prev, data: { ...prev.data, sources: next } }))
   const update = (id: string, patch: Partial<DataSourceDef>) =>
     write(dataSourcesOf(projectSettings).map(s => (s.id === id ? { ...s, ...patch } as DataSourceSettings : s)))
   const add = () => {
@@ -82,6 +83,7 @@ export default function DataSourcesOptions() {
       </Section>
       {selected && <SourceEditor key={selected.id} source={asDef(selected)} names={sources.filter(s => s.id !== selected.id).map(s => s.name)}
         onChange={patch => update(selected.id, patch)} />}
+      <MapSourcesSection />
     </OptionsPageBody>
   )
 }

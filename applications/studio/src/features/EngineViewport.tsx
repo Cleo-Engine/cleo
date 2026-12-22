@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEngineViewport } from '@cleo/app-kit/engine/useEngineViewport';
 import { useCleoEngine } from "./EngineContext";
-import { Raycaster, Node, Vec, Logger, SequenceNode, SpriteEffectNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey, UINode, Terrain } from "cleo";
+import { Raycaster, Node, Vec, Logger, SequenceNode, SpriteEffectNode, ModelNode, MapTilesNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey, UINode, Terrain } from "cleo";
 import { LANDSCAPE_GEOMETRY_DRAG_MIME, landscapeConfigFor, linkLandscape } from "../utils/landscapeGeometry";
 import { SPRITE_EFFECT_DRAG_MIME } from "../utils/spriteEffects";
 import { carriesScan, scanNodeFor, scanOfDrop } from "../utils/scanNodes";
@@ -786,11 +786,12 @@ export default function EngineViewport() {
         }
 
         // Raycaster already skips the __editor__/__debug__ helpers; drop the gizmo too, as click-select does.
-        // Surfaces only: a mesh (its triangles, or a skinned one's bounds). Anything else is picked by its bounding box,
+        // Surfaces only: a mesh (its triangles, or a skinned one's bounds) or a map's ground. Anything else is picked by its bounding box,
         // so a group (the scene root included), a light or a camera would catch the drop on the face of a box nobody
         // sees, in mid-air; the ground plane below takes it instead.
         const hits = Raycaster.raycast(ray, Array.from(editorScene.nodes).filter(n => !(n as any).isGizmo))
-            .filter(h => h.node instanceof ModelNode || h.triangle !== undefined);
+            .filter(h => h.node instanceof ModelNode || h.node instanceof MapTilesNode || h.triangle !== undefined);
+        if (hits[0]?.node instanceof MapTilesNode) return { point: hits[0].point as Vec.vec3 };
         if (hits.length > 0) return { point: hits[0].point as Vec.vec3, node: hits[0].node, triangle: hits[0].triangle };
 
         // The ground plane (y = 0). The 2D view, whatever the scene calls itself, was answered above on z = 0: the

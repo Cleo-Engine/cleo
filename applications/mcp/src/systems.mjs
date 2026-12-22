@@ -250,6 +250,15 @@ export const SYSTEMS = [
         avoid: 'a mesh per point or part', script: 'picking and what a pick shows',
     },
     {
+        id: 'maps', title: 'Maps: a real place from satellite pictures and its relief',
+        find: ['map', 'satellite', 'aerial', 'imagery', 'terrain of a real place', 'latitude', 'longitude', 'gps', 'geospatial', 'gis', 'earth', 'site plan'],
+        features: ['mapTiles', 'data'], nodes: ['mapTiles', 'dataBinding'],
+        use: ['scene_edit create mapTiles at a latitude and longitude, up to 50 km round it: east is +X, north is -Z, one unit a metre', 'open sources are there already; project {"section":"data"} maps adds the project\'s own', 'a dataBinding under it writes its date, place or source from live data', 'raise the camera\'s far to reach it'],
+        api: ['MapTilesNode.toScene', 'MapTilesNode.toMap', 'MapTilesNode.heightAt'],
+        docs: ['studio/map-tiles.md#the-map-tiles-card', 'studio/map-tiles.md#map-sources', 'studio/map-tiles.md#satellite-data'],
+        avoid: 'a landscape or textured planes made to look like a place', script: 'placing things by latitude and longitude (toScene)',
+    },
+    {
         id: 'video', title: 'Video on screens, in the UI and as cutscenes',
         find: ['video', 'video screen', 'tv', 'mp4', 'film'],
         features: ['video'], nodes: ['videoScreen', 'video', 'uiVideo'], assets: ['video'],

@@ -1,8 +1,8 @@
 import {
   ModelNode, AnimatedModel, AnimatedSpriteNode, SoundNode, MusicNode, DialogueNode, JointNode, DataBindingNode, ownedSoundsGroup, isEditorOwnedName,
-  dataHub, keyableProperties,
+  dataHub, keyableProperties, mapSources, OPEN_MAP_SOURCES,
   splitEventName, eventChannelOr, MUSIC_EVENTS, DIALOGUE_EVENTS, JOINT_EVENTS, ANIMATION_CHANNEL,
-  type Node, type AnimationStateMachine, type NameKind,
+  type Node, type AnimationStateMachine, type NameKind, type MapSourceDef,
 } from 'cleo'
 import { skinnedModelNodeOf } from '../../../utils/models'
 import type { AnimationAsset } from '../../../utils/animationAssets'
@@ -231,6 +231,8 @@ export function pickChoices(kind: NameKind, node: Node, ctx: PickContext): PickC
     case 'propertyPath': return unique(propertyPathChoices(node))
     case 'bus': return (ctx.buses ?? []).map(b => ({ value: b.id, label: b.name }))
     case 'video': return (ctx.videos ?? []).map(v => ({ value: v.id, label: v.name }))
+    case 'mapImagery': return mapSourceChoices('imagery')
+    case 'mapTerrain': return mapSourceChoices('terrain')
   }
 }
 
@@ -270,16 +272,22 @@ function propertyPathChoices(node: Node): PickChoice[] {
   return keyableProperties(target).map(p => ({ value: p.path, label: p.label ? `${p.label} (${p.path})` : p.path }))
 }
 
+/** The map sources that hold `holds`: the open ones, then the project's (the engine has them: EngineContext sets them). */
+function mapSourceChoices(holds: MapSourceDef['holds']): PickChoice[] {
+  const open = new Set(OPEN_MAP_SOURCES.map(s => s.id))
+  return mapSources().filter(s => s.holds === holds).map(s => ({ value: s.id, label: s.name, group: open.has(s.id) ? 'Open data' : 'This project' }))
+}
+
 /** Header text for a field's picker, e.g. "Clips of Player". */
 export const PICK_LABEL: Record<NameKind, string> = {
   clip: 'clip', sound: 'sound cue', socket: 'socket', template: 'template', node: 'node', trigger: 'animator trigger',
   spriteClip: 'sprite clip', param: 'animator parameter', action: 'input action', scene: 'scene', layer: 'collision layer',
   slice: 'sound slice', surface: 'surface', dataSource: 'data source', dataField: 'data field', propertyPath: 'property',
-  bus: 'mixer bus', video: 'video',
+  bus: 'mixer bus', video: 'video', mapImagery: 'map source', mapTerrain: 'map source',
 }
 
 /** Names only those the project declares can be: picked from the list, never typed. */
-export const PICK_ONLY: ReadonlySet<NameKind> = new Set<NameKind>(['trigger', 'action', 'scene', 'layer', 'surface', 'dataSource', 'bus', 'video'])
+export const PICK_ONLY: ReadonlySet<NameKind> = new Set<NameKind>(['trigger', 'action', 'scene', 'layer', 'surface', 'dataSource', 'bus', 'video', 'mapImagery', 'mapTerrain'])
 
 /** What an animator fires of its own on the animation channel, besides its clips' markers. */
 const ANIMATION_EVENTS = ['StateEnter', 'StateExit', 'ActionFinished', 'ClipFinished', 'TriggerStarted', 'TriggerEnded'] as const
